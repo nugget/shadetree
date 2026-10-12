@@ -13,11 +13,108 @@ For the product experience, start with the [overview](overview.md). For
 orchestration, storage, recovery, and updates, read the
 [installation guide](install.md).
 
-## First layer: vehicles
+## Phase 1: public service foundation
 
-The first executable milestone is a secure Go service with a small JSON API and
-versioned PostgreSQL migrations. It should support creating, listing, viewing,
-updating, and archiving vehicles within an authorized garage.
+The first executable milestone is a hardened, internet-facing service on the
+production host. Its purpose is to prove secure access and reliable operations;
+vehicle utility comes in the next layer. Both built-in authentication and
+Authelia/OIDC are required in phase 1. Built-in authentication uses passwords
+plus TOTP, with single-use recovery codes.
+
+### Deliverables
+
+| Area | Phase-1 scope |
+| --- | --- |
+| Service | One Go service and a versioned API, backed by PostgreSQL |
+| Browser surface | Same-origin login, MFA enrollment and challenge, recovery-code use, an authenticated identity/status page, and logout |
+| API proof | `GET /v1/me`, `GET /v1/garages`, and `GET /v1/garages/{id}`, with explicit membership checks |
+| Administration | Privileged operator commands for provisioning owners/accounts, garages and memberships, linking verified OIDC identities, credential/factor recovery, account disabling, and session revocation |
+| Database | Versioned migrations with separate migration-owner and runtime roles; only accounts, garages, credentials/MFA, memberships, sessions, and necessary authentication transaction/audit records |
+| Runtime | Validated configuration, minimal liveness/readiness, structured redacted logs, graceful shutdown, bounded requests, and authentication throttling |
+| Delivery | Versioned Linux amd64/arm64 OCI images, a hardened runtime, and a production Portainer deployment behind Traefik |
+| Operations | Documented provisioning, backup and isolated restore, plus a controlled application update with an explicit rollback boundary |
+
+There are no default credentials, open signup, or self-service password/factor
+reset flows. Recovery-code login is included.
+Provisioning and emergency recovery use privileged operator access to the
+installation. Ordinary users do not receive that authority. Email alone never
+links an OIDC identity to an existing account. Cookie-authenticated requests are
+enough to prove the initial API; native-client token handoff and machine tokens
+are separate work.
+
+The application uses server-managed sessions for both sign-in methods. Local
+password verification alone does not grant API access. Authelia's OIDC client
+must use its
+[`two_factor` authorization policy](https://www.authelia.com/configuration/identity-providers/openid-connect/clients/);
+reverse-proxy access rules do not establish that OIDC policy. Generic OIDC support
+requires a documented provider MFA policy for public installations.
+
+The production target is one service instance on the existing Portainer host,
+with public HTTPS through Traefik and private database connectivity. Either an
+existing or a bundled PostgreSQL container can satisfy that deployment; building
+a complete database appliance lifecycle is outside this phase. The host, domain,
+deployment-repository destination, database endpoint, and OIDC client settings
+must be established before deployment.
+
+### Initial operator configuration
+
+Keep the configuration surface small:
+
+- Canonical public HTTPS URL, listening address, and explicitly trusted proxy
+  addresses or CIDRs.
+- Runtime PostgreSQL connection secret file. A separate one-shot migration
+  command receives migration-owner credentials; the serving process does not.
+- Enabled authentication mode: local, OIDC, or both. The phase-1 production
+  acceptance run exercises both.
+- OIDC issuer, client ID, and client-secret file when OIDC is enabled.
+- A separately supplied key file for protecting local TOTP secrets.
+- Bounded session lifetime policy and operational log level.
+
+Missing required or invalid authentication/secret configuration fails before
+serving.
+Database connectivity and supported schema version determine readiness. Security
+limits have reviewed defaults; tuning every internal constant is not an MVP
+configuration requirement.
+
+### Completion criteria
+
+Phase 1 is complete only when these scenarios have been demonstrated:
+
+1. **Fresh deployment:** validate configuration, migrate with the owner role,
+   provision an owner and garage, serve the public domain over HTTPS, and deny
+   anonymous access to protected APIs. The ordinary runtime role cannot change
+   the schema; the application has no published host port.
+2. **Authentication and permissions:** real Authelia sign-in and local password
+   plus TOTP establish app sessions with the same membership enforcement.
+   Enrollment requires a confirming code. Recovery codes work once and do not
+   disable MFA. OTP/recovery replay, concurrent code reuse, wrong-garage access,
+   CSRF attempts, expired sessions, and revoked sessions are rejected.
+3. **Replacement and failure:** accounts, memberships, MFA state, and revocation
+   survive container replacement. Required-secret or schema failures prevent
+   readiness. A provider outage blocks external sign-in without enabling a weaker
+   fallback or weakening configured local authentication.
+4. **Recovery and update:** restore the database and required key material into
+   an isolated deployment and verify authentication and garage access. Before
+   reopening public access, invalidate restored sessions, pending authentication
+   transactions, and old recovery codes; review account/membership changes since
+   the backup. The restore procedure must not make consumed authentication codes
+   reusable. Perform one controlled application update and verify its documented
+   rollback limits; reverting an image does not undo a destructive migration.
+
+The local `just ci` gate and GitHub CI must cover the code, real PostgreSQL,
+negative authentication/authorization cases, concurrent code consumption,
+migrations, and container startup under the promised runtime restrictions.
+Passing the current documentation gate does not establish any of this behavior.
+
+Vehicle CRUD, repair/fuel/service records, media, inventory, rich branding,
+native clients, offline sync, federation, Home Assistant, OCR/LLM workers, MCP,
+self-service invitations/email recovery, web administration, and machine tokens
+are deferred. Their existing design direction remains intact.
+
+## Next layer: vehicles
+
+After the public service foundation, add creating, listing, viewing, updating,
+and archiving vehicles within an authorized garage.
 
 The proposed foundation is intentionally small:
 
@@ -51,7 +148,7 @@ them, rather than hide future features inside an unrestricted JSON column.
 | Database access | `database/sql`, parameterized SQL, and a narrow domain-specific store |
 | Server database | PostgreSQL; proposed driver `github.com/jackc/pgx/v5/stdlib` |
 | Schema changes | Embedded, ordered PostgreSQL migrations |
-| Deployment | OCI container behind Traefik, deployed through the existing Portainer configuration repository |
+| Deployment | OCI container behind Traefik, deployed through a Portainer service repository |
 | Clients | Adaptive web UI and native iOS/macOS clients consuming the same API |
 
 Prefer the standard library wherever it is a good fit. A SQL driver and reviewed
@@ -87,9 +184,9 @@ worker interfaces as their layers arrive.
 Traefik terminates HTTPS. Shadetree remains responsible for application security:
 
 - Fail closed when authentication or required configuration is missing. There
-  is no default password or anonymous vehicle access.
-- Authenticate and authorize every vehicle operation, with garage scope enforced
-  in database access. An opaque ID is not an authorization check.
+  is no default password or anonymous access to protected records.
+- Authenticate and authorize every protected API operation, with garage scope
+  enforced in database access. An opaque ID is not an authorization check.
 - Trust forwarded headers only from explicitly configured proxy addresses;
   network isolation alone is not proof that a header is trustworthy.
 - Set HTTP header/read/write/idle timeouts, request deadlines, body and pagination
@@ -97,7 +194,8 @@ Traefik terminates HTTPS. Shadetree remains responsible for application security
   for SQL values and allowlists for any dynamic SQL identifiers.
 - Keep credentials, access tokens, connection strings, VINs, registration
   numbers, and request bodies out of routine logs. Keep operational logs distinct
-  from access-controlled audit records of vehicle changes.
+  from access-controlled audit records of authentication, administrative actions,
+  and later vehicle changes.
 - Run the application container as a non-root user, with a read-only root
   filesystem, dropped capabilities, no privilege escalation, and only required
   writable storage.
@@ -106,8 +204,8 @@ Traefik terminates HTTPS. Shadetree remains responsible for application security
   PostgreSQL through a private database network or configured private endpoint.
   Supply secrets separately from committed configuration.
 - Provide minimal liveness/readiness information without exposing configuration,
-  and verify persistence, backup, and restore behavior before calling a release
-  ready for vehicle records.
+  and verify persistence, backup, and restore behavior for identity and
+  authentication records in phase 1, then each later data layer.
 
 Shadetree will support **built-in accounts and optional OpenID Connect (OIDC)
 sign-in**. An installation can enable local sign-in, external sign-in, or both.
@@ -123,23 +221,50 @@ Both login methods use the same account, membership, and session model:
   username are profile information, not account-linking keys. Authelia documents
   this distinction in its
   [claims guide](https://www.authelia.com/integration/openid-connect/openid-connect-1.0-claims/).
-- Linking login methods requires explicit authorization and proof of both
-  identities. Credential changes and unlinking require recent reauthentication;
-  they must not strand the last usable login or garage administrator.
+- Self-service linking requires explicit authorization and proof of both
+  identities; credential changes and unlinking require recent reauthentication.
+  Phase 1 instead uses privileged operator provisioning and recovery with verified
+  provider identities. Changes must not strand the last usable login or garage
+  administrator.
 - Garage access is granted explicitly. Provider login or reverse-proxy access
   alone does not grant permission to vehicle records. Shadetree enforces
   authorization on every API operation.
 - A successful login establishes a Shadetree-managed session. Provider ID tokens
   prove identity during sign-in; they are not vehicle API bearer credentials.
-- First-owner provisioning and account recovery need explicit secure flows.
-  There is no default password or open registration by default.
+- Phase-1 first-owner provisioning and account recovery use privileged operator
+  commands. There is no default password, public registration, or self-service
+  password/factor reset flow.
 
 Where local passwords are used, use Argon2id with random salts and versioned
 parameters through a reviewed cryptographic library, with login rate limits
 and bounded password-hashing concurrency. See
 [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
-Credential methods, additional authentication factors, provisioning, and
-recovery details remain design decisions before implementation.
+Use generic login errors, a reviewed password policy, and throttling keyed to
+both the account and trusted client address. Exact parameters and library choices
+will be reviewed before implementation.
+
+### Built-in MFA
+
+Built-in accounts require a password plus TOTP or an unused recovery code.
+Enrollment is pending until a valid code confirms the authenticator; incomplete
+enrollment never grants access to protected APIs. Accepted TOTP codes cannot be
+replayed, including concurrent attempts, as required by
+[RFC 6238](https://www.rfc-editor.org/rfc/rfc6238.html).
+
+Generate random recovery codes, store only their hashes, and consume them
+atomically. A recovery code substitutes for TOTP for one login; it does not
+disable MFA. TOTP seeds must remain recoverable for verification and are encrypted
+with a separately supplied deployment key. Backups must preserve the key material
+needed to restore them. Privileged credential/factor resets invalidate affected
+sessions and superseded recovery material without creating password-only access.
+
+### OIDC and sessions
+
+Use Authorization Code with PKCE, transaction-bound state and nonce, exact
+callback URLs, and validation of issuer, audience, signature, and expiry through
+reviewed protocol libraries. Follow
+[RFC 9700](https://www.rfc-editor.org/rfc/rfc9700.html). Provider login establishes
+a Shadetree session, not an alternative authorization path.
 
 Provider outages do not change the configured login policy or enable a fallback
 password. In mixed mode, already configured local credentials remain usable.
@@ -148,8 +273,8 @@ logout or account changes must not be assumed to revoke independent Shadetree
 sessions automatically. Session lifetimes and provider revocation integration
 need an explicit policy before release.
 
-A same-origin web UI can use server-managed sessions with Secure, HttpOnly
-cookies and CSRF protection. Native clients should use system-browser sign-in
+The phase-1 same-origin web surface uses server-managed sessions with Secure,
+HttpOnly, SameSite cookies, rotation after sign-in, and CSRF protection. Native clients should use system-browser sign-in
 and Authorization Code with PKCE wherever OAuth is used, following
 [RFC 8252](https://www.rfc-editor.org/rfc/rfc8252.html). The native-client
 session/token handoff remains a separate design decision; supporting OIDC login
@@ -224,11 +349,12 @@ workflows justify it. MQTT discovery is the initial interoperability target.
 
 ## Build one layer at a time
 
-1. Finalize account provisioning, credential and session policies, PostgreSQL
-   version and migration tooling, and the initial data/API contract.
-2. Build and test the vehicle schema, migrations, authorized API, and hardened
-   container against PostgreSQL.
-3. Add the first usable web and Apple client surfaces, with garage branding
+1. Deliver the [public service foundation](#phase-1-public-service-foundation):
+   both authentication paths, the minimal permission-checked API, and verified
+   deployment/recovery/update operations.
+2. Build and test garage-scoped vehicle records and authorized CRUD on that
+   foundation.
+3. Add the first useful fleet web and Apple client surfaces, with garage branding
    and shared theme foundations in the adaptive web UI.
 4. Add maintenance, fuel, costs, reminders, and vehicle history in focused layers.
    Expose useful state through optional Home Assistant MQTT discovery as these

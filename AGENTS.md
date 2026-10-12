@@ -21,7 +21,14 @@ scope and read existing code before making changes.
 ## Go and dependencies
 
 - Prefer the standard library: `net/http`, `database/sql`, `log/slog`, and focused
-  packages. Keep command entry points thin and domain logic testable.
+  packages. Keep domain logic testable.
+- Keep `main` limited to binding process inputs and exiting. Delegate the command
+  lifecycle to `runme(ctx, stdout, stderr, args)`, which returns errors and routes
+  all terminal output, including diagnostics, through injected writers. Tests
+  drive `runme` without replacing process globals or exiting the test process.
+  Inject stdin and other environment/filesystem/database/network dependencies
+  explicitly as their consumers arrive; terminal writers alone do not intercept
+  those operations.
 - Discuss the concrete benefit and maintenance cost before adding a third-party
   dependency. Reviewed database drivers and authentication/cryptographic
   libraries are appropriate; do not implement cryptographic protocols yourself.

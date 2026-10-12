@@ -58,10 +58,16 @@ records.
 The repository currently contains documentation, the Apache-2.0 license, and a
 documentation CI gate. There is no application to run yet.
 
-Start with a secure Go API for creating, listing, viewing, updating, and archiving
-vehicles inside an authorized garage. Add usable client surfaces and related
-records in small, validated layers. Offline synchronization and federation will
-receive their own designs as those layers arrive.
+Phase 1 establishes a hardened service on the public internet. It includes
+built-in passwords with TOTP and recovery codes, Authelia/OIDC sign-in, and a
+small API that proves account identity and garage permissions. Deployment,
+restart persistence, backup/restore, and a controlled update must work before
+we move on; this phase does not yet manage vehicles.
+
+Vehicle records and usable fleet interfaces follow in small, validated layers.
+Offline synchronization and federation will receive their own designs as those
+layers arrive. The [design guide](design.md#phase-1-public-service-foundation)
+defines the phase-1 boundaries and completion criteria.
 
 ## Read next
 

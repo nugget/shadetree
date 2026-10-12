@@ -10,8 +10,10 @@ infrastructure.
 ## Status
 
 Design and bootstrap stage. There is no executable service, database schema,
-container image, web UI, or native client yet. The first milestone is a secure
-Go API for garage-scoped vehicle records, backed by PostgreSQL.
+container image, web UI, or native client yet. Phase 1 is a hardened,
+internet-facing Go service with built-in and OIDC authentication, a minimal
+permission-checked API, and verified production operations. Vehicle workflows
+follow. See the [phase-1 scope](docs/design.md#phase-1-public-service-foundation).
 
 ## Start here
 

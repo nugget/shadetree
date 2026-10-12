@@ -23,9 +23,8 @@ working layers and validate each layer before expanding the scope.
 ## First layer: vehicles
 
 The first executable milestone is a secure Go service with a small JSON API and
-versioned migrations for SQLite and PostgreSQL. It should support creating,
-listing, viewing, updating, and archiving vehicles within an authorized garage.
-Both databases must provide the same API behavior.
+versioned PostgreSQL migrations. It should support creating, listing, viewing,
+updating, and archiving vehicles within an authorized garage.
 
 The proposed foundation is intentionally small:
 
@@ -57,34 +56,49 @@ them, rather than hide future features inside an unrestricted JSON column.
 | HTTP | Standard-library `net/http` and `ServeMux` |
 | Logging and configuration | `log/slog`, explicit validated configuration, and secret-file support |
 | Database access | `database/sql`, parameterized SQL, and a narrow domain-specific store |
-| SQLite | Proposed `modernc.org/sqlite`; driver choice remains open |
-| PostgreSQL | Proposed `github.com/jackc/pgx/v5/stdlib` |
-| Schema changes | Embedded, ordered SQL migrations with explicit dialect differences |
+| Server database | PostgreSQL; proposed driver `github.com/jackc/pgx/v5/stdlib` |
+| Schema changes | Embedded, ordered PostgreSQL migrations |
 | Deployment | OCI container behind Traefik, deployed through the existing Portainer configuration repository |
 | Clients | Adaptive web UI and native iOS/macOS clients consuming the same API |
 
-Prefer the standard library wherever it is a good fit. SQL drivers and reviewed
+Prefer the standard library wherever it is a good fit. A SQL driver and reviewed
 authentication libraries are justified dependencies; a broad web framework or
 ORM is not currently needed. New dependencies should solve a concrete problem
 and have an understood maintenance cost.
 
-`modernc.org/sqlite` avoids CGO and simplifies static Linux amd64/arm64 images,
-but brings generated code and transitive dependencies. `mattn/go-sqlite3` uses
-SQLite's C implementation and requires CGO and a C toolchain. We will choose
-between these before adding a driver. No driver is installed in this bootstrap.
+PostgreSQL is the sole server database. A single backend lets us concentrate on
+one set of migrations, constraints, transaction behavior, and integration tests.
+Its concurrency and permission capabilities fit collaborative work and future
+processing and analysis workers. The server database choice is independent of
+local storage for future offline clients. No driver is installed in this
+bootstrap.
 
-Keep SQL dialect differences inside storage and migration code. Both backends
-need migration and integration tests, including ownership checks, persistence,
-constraints, transactions, and concurrent updates. Migration tooling is still
-an open choice: safe locking, version tracking, and failure handling matter more
-than avoiding a small, useful dependency.
+Keep SQL inside storage and migration code. PostgreSQL migration and integration
+tests must cover ownership checks, persistence, constraints, transactions, and
+concurrent updates. Migration tooling remains an open choice: safe locking,
+version tracking, and failure handling matter more than avoiding a small, useful
+dependency.
 
-SQLite is intended for a single service instance using durable local storage.
-Enable foreign keys on every connection, bound writer concurrency and busy
-waiting, and use consistent backups. A WAL database must not be placed on a
-shared network filesystem. PostgreSQL is the server backend for larger or
-shared deployments. Off-host PostgreSQL connections must use certificate-verified
-TLS.
+An appliance deployment can bundle separate Shadetree and private PostgreSQL
+containers in one orchestrated stack. Connecting to an existing PostgreSQL
+server should also be supported. Database and managed media storage must survive
+container replacement; off-host PostgreSQL connections must use
+certificate-verified TLS.
+
+The deployment layer must pin a supported PostgreSQL major version and tested
+container images, provide controlled updates, and verify backup and restore.
+Major-version upgrades require explicit data migration, as described in the
+[PostgreSQL upgrade guide](https://www.postgresql.org/docs/current/upgrading.html).
+As media features arrive, recovery must restore database records and their
+managed files together. The appliance packaging and lifecycle tasks will be
+built with the deployment layer.
+
+Use separate migration-owner and ordinary application roles. Future processing
+workers can have narrowly granted access to assigned inputs and result tables;
+analysis can use deliberately maintained views or scoped tools. Garage scope
+must remain enforced on each access path, and canonical record changes must use
+the same domain validation, transaction, and audit rules as the API. Design those
+worker interfaces as their layers arrive.
 
 ## Security from the first executable layer
 
@@ -102,11 +116,13 @@ Traefik terminates HTTPS. Shadetree remains responsible for application security
 - Keep credentials, access tokens, connection strings, VINs, registration
   numbers, and request bodies out of routine logs. Keep operational logs distinct
   from access-controlled audit records of vehicle changes.
-- Run the container as a non-root user, with a read-only root filesystem, dropped
-  capabilities, no privilege escalation, and only required writable storage.
-- Publish no application or database host port in the Portainer deployment.
-  Attach the API to the private Traefik network and, when using PostgreSQL, the
-  database network. Supply secrets separately from committed configuration.
+- Run the application container as a non-root user, with a read-only root
+  filesystem, dropped capabilities, no privilege escalation, and only required
+  writable storage.
+- Publish no application or bundled database host port in the Portainer
+  deployment. Attach the API to the private Traefik network and connect to
+  PostgreSQL through a private database network or configured private endpoint.
+  Supply secrets separately from committed configuration.
 - Provide minimal liveness/readiness information without exposing configuration,
   and verify persistence, backup, and restore behavior before calling a release
   ready for vehicle records.
@@ -226,10 +242,10 @@ workflows justify it. MQTT discovery is the initial interoperability target.
 
 ## Build one layer at a time
 
-1. Finalize account provisioning, credential and session policies, the SQLite
-   driver, and the initial data/API contract.
+1. Finalize account provisioning, credential and session policies, PostgreSQL
+   version and migration tooling, and the initial data/API contract.
 2. Build and test the vehicle schema, migrations, authorized API, and hardened
-   container against both databases.
+   container against PostgreSQL.
 3. Add the first usable web and Apple client surfaces, with garage branding
    and shared theme foundations in the adaptive web UI.
 4. Add maintenance, fuel, costs, reminders, and vehicle history in focused layers.
@@ -263,8 +279,8 @@ Borrow the useful patterns from Thane, Spivot/OpenCaravan, and vanitykeygen:
 - One local `just ci` gate that GitHub also runs; signed conventional commits,
   feature branches, and focused pull requests.
 - When code arrives: an exact supported Go toolchain, formatting and dependency
-  consistency checks, static analysis, race-enabled tests, and both database
-  integration suites. Keep development tools out of application dependencies.
+  consistency checks, static analysis, race-enabled tests, and PostgreSQL
+  integration tests. Keep development tools out of application dependencies.
 - Treat the OCI image as the deployment artifact. Test startup, health, version
   metadata, non-root execution, read-only operation, and durable storage.
 - Add release tasks only when there is something to release. Validate before

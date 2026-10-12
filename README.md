@@ -35,8 +35,9 @@ The proposed foundation is intentionally small:
   make/model/year, optional VIN, optional registration and jurisdiction,
   creation/update timestamps, archive state, and a revision for detecting
   concurrent changes.
-- Authentication maps a verified identity to explicit garage access. The exact
-  account and membership schema follows the authentication decision below.
+- A stable Shadetree account has explicit garage memberships. Local credentials
+  and external login identities attach to that account; permissions and work
+  attribution do not depend on the login method.
 - VINs are optional, and historic vehicles need not have a modern 17-character
   VIN. Registration is not a globally unique vehicle identity.
 - Database constraints and transactions enforce relationships and invariants;
@@ -110,22 +111,58 @@ Traefik terminates HTTPS. Shadetree remains responsible for application security
   and verify persistence, backup, and restore behavior before calling a release
   ready for vehicle records.
 
-Authentication remains open for discussion before implementing the API. One
-proposal is a self-hosted OpenID Connect provider, with reviewed protocol and
-token-verification libraries. Map identities by issuer and subject, not email.
-An installation must explicitly grant garage access; a successful identity
-provider login is not automatically permission to view vehicles.
+Shadetree will support **built-in accounts and optional OpenID Connect (OIDC)
+sign-in**. An installation can enable local sign-in, external sign-in, or both.
+Built-in accounts allow a standalone installation; a generic OIDC integration
+will support homelab identity providers, with
+[Authelia](https://www.authelia.com/integration/openid-connect/introduction/) as
+the first interoperability target. These are design requirements; no
+authentication implementation or dependencies are installed yet.
 
-Future native clients should use Authorization Code with PKCE and the system
-browser. A same-origin web UI can use server-managed sessions with Secure,
-HttpOnly cookies and CSRF protection. CORS will allow only configured origins.
-Standalone accounts remain an option to discuss if requiring an identity
-provider makes a small home installation unnecessarily difficult. We will not
-invent an OAuth protocol or ship an unauthenticated API while deciding.
+Both login methods use the same account, membership, and session model:
+
+- External identities are keyed by verified issuer and subject. Email and
+  username are profile information, not account-linking keys. Authelia documents
+  this distinction in its
+  [claims guide](https://www.authelia.com/integration/openid-connect/openid-connect-1.0-claims/).
+- Linking login methods requires explicit authorization and proof of both
+  identities. Credential changes and unlinking require recent reauthentication;
+  they must not strand the last usable login or garage administrator.
+- Garage access is granted explicitly. Provider login or reverse-proxy access
+  alone does not grant permission to vehicle records. Shadetree enforces
+  authorization on every API operation.
+- A successful login establishes a Shadetree-managed session. Provider ID tokens
+  prove identity during sign-in; they are not vehicle API bearer credentials.
+- First-owner provisioning and account recovery need explicit secure flows.
+  There is no default password or open registration by default.
+
+Where local passwords are used, use Argon2id with random salts and versioned
+parameters through a reviewed cryptographic library, with login rate limits
+and bounded password-hashing concurrency. See
+[OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+Credential methods, additional authentication factors, provisioning, and
+recovery details remain design decisions before implementation.
+
+Provider outages do not change the configured login policy or enable a fallback
+password. In mixed mode, already configured local credentials remain usable.
+Application sessions have bounded lifetimes and explicit revocation; provider
+logout or account changes must not be assumed to revoke independent Shadetree
+sessions automatically. Session lifetimes and provider revocation integration
+need an explicit policy before release.
+
+A same-origin web UI can use server-managed sessions with Secure, HttpOnly
+cookies and CSRF protection. Native clients should use system-browser sign-in
+and Authorization Code with PKCE wherever OAuth is used, following
+[RFC 8252](https://www.rfc-editor.org/rfc/rfc8252.html). The native-client
+session/token handoff remains a separate design decision; supporting OIDC login
+does not itself make Shadetree an OAuth authorization server. CORS will allow
+only configured origins. We will use reviewed protocol libraries and will not
+ship an unauthenticated API while designing these flows.
 
 ## Build one layer at a time
 
-1. Agree on authentication, the SQLite driver, and the initial data/API contract.
+1. Finalize account provisioning, credential and session policies, the SQLite
+   driver, and the initial data/API contract.
 2. Build and test the vehicle schema, migrations, authorized API, and hardened
    container against both databases.
 3. Add the first usable web and Apple client surfaces.

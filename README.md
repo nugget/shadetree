@@ -159,6 +159,41 @@ does not itself make Shadetree an OAuth authorization server. CORS will allow
 only configured origins. We will use reviewed protocol libraries and will not
 ship an unauthenticated API while designing these flows.
 
+## Home Assistant integration
+
+Optional Home Assistant integration is part of the product direction. Start with
+[MQTT device discovery](https://www.home-assistant.io/integrations/mqtt/#mqtt-discovery)
+through an existing broker, publishing read-only state for explicitly selected
+garages and vehicles. No MQTT client dependency or integration is installed yet.
+
+A vehicle can appear as a Home Assistant device with related entities for
+readiness, last recorded odometer or operating hours, next service date or
+reading, overdue maintenance, active jobs, and work blockers. Garage entities
+can summarize fleet readiness and outstanding work as those features arrive.
+These are proposed entities, not live vehicle telemetry.
+
+The integration should preserve the following boundaries:
+
+- Use stable installation, garage, vehicle, and entity identifiers independent
+  of display names, VINs, and registration numbers.
+- Report publisher availability separately from vehicle readiness. Include
+  observation/update times so recorded mileage and service estimates retain
+  their meaning when the underlying readings are old or missing.
+- Publish database-derived state after it is committed. Broker outages must not
+  prevent core API operations; reconnecting refreshes current state.
+- Handle Home Assistant restarts and discovery lifecycle changes, including
+  removing retained discovery and state when an export is disabled or removed.
+- Export only the vehicles and fields explicitly authorized for the integration.
+  Use a dedicated broker identity with narrowly scoped topic permissions and
+  certificate-verified TLS for network connections. Private media, documents,
+  credentials, and precise location are not part of the default export.
+- Keep the initial integration free of record-changing MQTT commands. Any later
+  control path needs explicit authorization and the same validation and audit
+  rules as the API.
+
+A dedicated Home Assistant integration remains an option if richer setup or
+workflows justify it. MQTT discovery is the initial interoperability target.
+
 ## Build one layer at a time
 
 1. Finalize account provisioning, credential and session policies, the SQLite
@@ -167,6 +202,8 @@ ship an unauthenticated API while designing these flows.
    container against both databases.
 3. Add the first usable web and Apple client surfaces.
 4. Add maintenance, fuel, costs, reminders, and vehicle history in focused layers.
+   Expose useful state through optional Home Assistant MQTT discovery as these
+   features become available.
 5. Design import/export, offline synchronization, and federation with explicit
    privacy, identity, conflict, and revocation rules.
 

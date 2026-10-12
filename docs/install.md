@@ -4,8 +4,8 @@
 
 Not yet. Shadetree is at the design and bootstrap stage: there is no executable
 service, container image, deployment bundle, or supported installation procedure.
-The repository's `just ci` command checks documentation; it does not start an
-application.
+The repository's `just ci` command validates the Go development foundation; it
+does not start a service. The bootstrap command only reports build identity.
 
 This page describes the intended operator experience. Versioned installation
 steps and deployment artifacts will arrive with the first runnable service.

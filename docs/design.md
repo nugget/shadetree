@@ -3,9 +3,10 @@
 Use this guide to decide whether Shadetree's direction fits your needs and to
 understand the intended implementation boundaries.
 
-The repository is at the design and bootstrap stage. It currently contains
-documentation, an Apache-2.0 license, a `just ci` documentation gate, and a GitHub
-Actions workflow. There is no executable service, schema, image, or client yet.
+The repository is at the design and bootstrap stage. It contains documentation,
+an Apache-2.0 license, a standard-library-only Go build-identity command, and a
+shared local/GitHub CI gate. There is no running service, schema, image, or client
+yet.
 The sections below describe design direction and proposals; detailed choices
 will be validated as each implementation layer arrives.
 
@@ -364,25 +365,62 @@ workflows justify it. MQTT discovery is the initial interoperability target.
 
 ## Development and release direction
 
-For the current documentation bootstrap, install
-[just](https://github.com/casey/just) and Git, then run:
+Install Git, [just](https://github.com/casey/just), and a Go installation that
+supports toolchain selection. Run on a
+[host supported by Go's race detector](https://go.dev/doc/articles/race_detector)
+with cgo enabled (`CGO_ENABLED=1`); do not disable cgo for the local CI gate.
+Non-macOS hosts also require a working C compiler; on Linux, use GCC or Clang.
+Apple's Command Line Tools provide a compiler for cgo development on macOS.
+Then run:
 
 ```sh
 just ci
 ```
 
-This checks the required documents and whitespace in the working changes,
-staged changes, and latest commit. GitHub Actions runs the same gate, with
-read-only repository permissions and immutable action references. It does not
-yet claim to build or test an application.
+`go.mod` pins the exact Go toolchain for both local recipes and GitHub Actions.
+The first run downloads that toolchain and the pinned development tools. The
+application module currently uses only the standard library. Golangci-lint and
+Go's govulncheck live in separate tool modules, so their dependency graphs cannot
+change each other or the application. Run `just tools-tidy` after a deliberate
+tool-version update; update tool versions rather than their transitive packages.
+
+The current full gate checks:
+
+- Required documents and whitespace in working changes, staged changes, and the
+  latest commit.
+- Formatting using the pinned toolchain's formatter, non-mutating module tidiness
+  for all three modules, and downloaded-module integrity.
+- Linter configuration, `go vet`, standard golangci checks, package/exported
+  documentation, explicit error handling, HTTP/SQL resource use, and structured
+  logging conventions.
+- Fresh race-enabled tests and a coverage report in one pass, plus reachable
+  vulnerability checks for both Linux production architectures against Go's
+  vulnerability database.
+- Pure-Go cross-builds for Linux amd64 and arm64. These production builds set
+  `CGO_ENABLED=0`; the host's race-enabled test run still requires cgo.
+
+GitHub runs exactly `just ci` in one bounded job, with read-only repository
+permissions, immutable action references, disabled persisted Git credentials,
+and dependency/build caching. Pull requests and pushes to `main` trigger the
+full gate; feature pushes rely on their PR run to avoid duplicate work. Coverage
+is saved as a GitHub artifact. Dependabot
+proposes weekly application, tool-version, and action updates; tool transitive
+packages are not independently upgraded.
+
+Useful local recipes include `just fmt`, `just lint`, `just test`, `just vuln`,
+`just build`, and `just version`. The bootstrap command accepts only `version`,
+returning JSON with the development/module version, Go version, and available
+source revision/dirty state. It has no serving, authentication, or database
+behavior yet. Container and PostgreSQL integration checks arrive with those
+implementations; the current gate does not claim to validate them.
 
 Borrow the useful patterns from Thane, Spivot/OpenCaravan, and vanitykeygen:
 
 - One local `just ci` gate that GitHub also runs; signed conventional commits,
   feature branches, and focused pull requests.
-- When code arrives: an exact supported Go toolchain, formatting and dependency
-  consistency checks, static analysis, race-enabled tests, and PostgreSQL
-  integration tests. Keep development tools out of application dependencies.
+- Keep the exact supported Go toolchain, formatting/module checks, static
+  analysis, and race tests as the baseline. Add real PostgreSQL integration tests
+  with the database layer. Keep development tools out of application dependencies.
 - Treat the OCI image as the deployment artifact. Test startup, health, version
   metadata, non-root execution, read-only operation, and durable storage.
 - Add release tasks only when there is something to release. Validate before
@@ -391,8 +429,9 @@ Borrow the useful patterns from Thane, Spivot/OpenCaravan, and vanitykeygen:
 - Keep site-specific Traefik labels, secrets, networks, and volume bindings in
   the deployment repository.
 
-Build, test, container, and release recipes will be introduced with the layers
-they validate. There is no deployment or release automation in this bootstrap.
+Build and test recipes are present for the Go bootstrap. Container, database,
+and release recipes will arrive with the layers they validate. There is no
+deployment or release automation yet.
 
 ## License
 

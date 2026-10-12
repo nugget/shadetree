@@ -29,14 +29,20 @@ Browse the [documentation](docs/README.md), or choose a guide below.
 
 ## Development
 
-With Git and [just](https://github.com/casey/just) installed, run:
+With Git, [just](https://github.com/casey/just), a Go installation that supports
+toolchain selection, cgo enabled on a
+[Go race-detector-supported host](https://go.dev/doc/articles/race_detector), and
+a working C compiler on non-macOS systems, run:
 
 ```sh
 just ci
 ```
 
-The current gate checks documentation and whitespace. See
-[development and release direction](docs/design.md#development-and-release-direction)
+The gate pins the Go toolchain from `go.mod` and checks formatting, modules,
+lint, race tests, vulnerabilities, and Linux amd64/arm64 builds. Development tools
+are isolated from the standard-library-only application module. `just version`
+builds the bootstrap command and reports its build identity; it does not start a
+service. See [development and release direction](docs/design.md#development-and-release-direction)
 for details.
 
 ## License

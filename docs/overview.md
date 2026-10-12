@@ -55,8 +55,9 @@ records.
 
 ## What comes first
 
-The repository currently contains documentation, the Apache-2.0 license, and a
-documentation CI gate. There is no application to run yet.
+The repository contains documentation, the Apache-2.0 license, and a Go
+foundation with CI and a build-identity command. There is no fleet service to
+run yet.
 
 Phase 1 establishes a hardened service on the public internet. It includes
 built-in passwords with TOTP and recovery codes, Authelia/OIDC sign-in, and a

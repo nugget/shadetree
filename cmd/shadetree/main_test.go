@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -9,7 +10,7 @@ import (
 	"testing"
 )
 
-func TestRun(t *testing.T) {
+func TestRunme(t *testing.T) {
 	tests := []struct {
 		name      string
 		args      []string
@@ -23,16 +24,20 @@ func TestRun(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			var output bytes.Buffer
-			err := run(test.args, &output)
+			var output, diagnostics bytes.Buffer
+			err := runme(context.Background(), &output, &diagnostics, test.args)
 			if (err != nil) != test.wantError {
-				t.Fatalf("run() error = %v, want error %v", err, test.wantError)
+				t.Fatalf("runme() error = %v, want error %v", err, test.wantError)
 			}
 			if test.wantError {
 				if output.Len() != 0 {
 					t.Fatalf("invalid command wrote %q", output.String())
 				}
+				assertCommandError(t, &diagnostics, err.Error())
 				return
+			}
+			if diagnostics.Len() != 0 {
+				t.Fatalf("successful command wrote diagnostics %q", diagnostics.String())
 			}
 			var got identity
 			decoder := json.NewDecoder(&output)
@@ -49,11 +54,48 @@ func TestRun(t *testing.T) {
 	}
 }
 
-func TestRunOutputError(t *testing.T) {
+func TestRunmeOutputError(t *testing.T) {
 	t.Parallel()
 	cause := errors.New("output unavailable")
-	if err := run([]string{"version"}, failingWriter{err: cause}); !errors.Is(err, cause) {
-		t.Fatalf("run() error = %v, want wrapped %v", err, cause)
+	var diagnostics bytes.Buffer
+	err := runme(context.Background(), failingWriter{err: cause}, &diagnostics, []string{"version"})
+	if !errors.Is(err, cause) {
+		t.Fatalf("runme() error = %v, want wrapped %v", err, cause)
+	}
+	assertCommandError(t, &diagnostics, err.Error())
+}
+
+func TestRunmeCanceled(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var output, diagnostics bytes.Buffer
+	err := runme(ctx, &output, &diagnostics, []string{"version"})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("runme() error = %v, want context cancellation", err)
+	}
+	if output.Len() != 0 {
+		t.Fatalf("canceled command wrote %q", output.String())
+	}
+	assertCommandError(t, &diagnostics, err.Error())
+}
+
+func assertCommandError(t *testing.T, diagnostics *bytes.Buffer, wantError string) {
+	t.Helper()
+	var event struct {
+		Level   string `json:"level"`
+		Message string `json:"msg"`
+		Error   string `json:"error"`
+	}
+	decoder := json.NewDecoder(diagnostics)
+	if err := decoder.Decode(&event); err != nil {
+		t.Fatalf("decode command diagnostic: %v", err)
+	}
+	if event.Level != "ERROR" || event.Message != "command failed" || event.Error != wantError {
+		t.Fatalf("unexpected command diagnostic: %+v", event)
+	}
+	if err := decoder.Decode(new(any)); !errors.Is(err, io.EOF) {
+		t.Fatalf("expected one diagnostic, got %v", err)
 	}
 }
 

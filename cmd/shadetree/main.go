@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,15 +13,28 @@ import (
 	"runtime/debug"
 )
 
+// main binds process inputs and confines process exit to the OS boundary.
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stderr, nil))
-	if err := run(os.Args[1:], os.Stdout); err != nil {
-		logger.Error("command failed", "error", err)
+	if err := runme(context.Background(), os.Stdout, os.Stderr, os.Args[1:]); err != nil {
 		os.Exit(1)
 	}
 }
 
-func run(args []string, output io.Writer) error {
+// runme drives the command with injected arguments, streams, and cancellation.
+// It renders diagnostics to stderr and returns errors without exiting the process.
+func runme(ctx context.Context, stdout, stderr io.Writer, args []string) error {
+	if err := runCommand(ctx, args, stdout); err != nil {
+		logger := slog.New(slog.NewJSONHandler(stderr, nil))
+		logger.ErrorContext(ctx, "command failed", "error", err)
+		return err
+	}
+	return nil
+}
+
+func runCommand(ctx context.Context, args []string, output io.Writer) error {
+	if err := ctx.Err(); err != nil {
+		return fmt.Errorf("command canceled: %w", err)
+	}
 	if len(args) != 1 || args[0] != "version" {
 		return errors.New("usage: shadetree version")
 	}

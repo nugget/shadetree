@@ -159,6 +159,36 @@ does not itself make Shadetree an OAuth authorization server. CORS will allow
 only configured origins. We will use reviewed protocol libraries and will not
 ship an unauthenticated API while designing these flows.
 
+## Garage identity and web theming
+
+Shadetree is the project and codebase name. The adaptive web UI should feel like
+each garage's own workshop, with rich naming and branding choices that can be
+configured without maintaining a fork. A personal garage and a larger workshop
+should both have a useful default appearance and room for their own identity.
+
+- Keep a stable garage ID separate from its editable display name, short name,
+  tagline, and branding. Renaming or restyling a garage must preserve records,
+  permissions, links, and integration identifiers.
+- Support a garage branding profile with a logo or wordmark, icon, color palette,
+  and optional imagery. Authorized garage administrators can preview and apply
+  changes; uploaded brand assets use the platform's managed media and access
+  rules.
+- Build shared UI components around semantic theme tokens for colors,
+  typography, spacing, and surfaces. Branding should be applied consistently
+  through structured settings, with customization designed into the UI from
+  its first layer.
+- Carry the garage identity through phone, tablet, desktop, and workshop wall
+  views while adapting layout, control size, and information density to the
+  setting. Keep the selected garage recognizable when switching between garages.
+- Separate garage branding from personal or shared-display preferences such as
+  light/dark mode, larger text, and display density. Themes must preserve readable
+  contrast, visible keyboard focus, and clear status labels; readiness, overdue
+  service, and blocked work cannot depend on color alone.
+
+Branding is garage-scoped presentation configuration, separate from ownership
+and authorization. Design its detailed schema with the web UI layer while
+preserving that distinction in the initial garage model.
+
 ## Home Assistant integration
 
 Optional Home Assistant integration is part of the product direction. Start with
@@ -200,7 +230,8 @@ workflows justify it. MQTT discovery is the initial interoperability target.
    driver, and the initial data/API contract.
 2. Build and test the vehicle schema, migrations, authorized API, and hardened
    container against both databases.
-3. Add the first usable web and Apple client surfaces.
+3. Add the first usable web and Apple client surfaces, with garage branding
+   and shared theme foundations in the adaptive web UI.
 4. Add maintenance, fuel, costs, reminders, and vehicle history in focused layers.
    Expose useful state through optional Home Assistant MQTT discovery as these
    features become available.

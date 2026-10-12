@@ -12,6 +12,7 @@ updates:
       interval: weekly
     allow:
       - dependency-name: github.com/golangci/golangci-lint/v2
+        dependency-type: all
     commit-message:
       prefix: chore
   - package-ecosystem: gomod
@@ -20,6 +21,7 @@ updates:
       interval: weekly
     allow:
       - dependency-name: golang.org/x/vuln
+        dependency-type: all
     commit-message:
       prefix: chore
   - package-ecosystem: github-actions

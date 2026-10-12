@@ -27,8 +27,10 @@ Browse the [documentation](docs/README.md), or choose a guide below.
 
 ## Development
 
-With Git, a Go installation that supports toolchain selection, and
-[just](https://github.com/casey/just) installed, run:
+With Git, [just](https://github.com/casey/just), a Go installation that supports
+toolchain selection, cgo enabled on a
+[Go race-detector-supported host](https://go.dev/doc/articles/race_detector), and
+a working C compiler on non-macOS systems, run:
 
 ```sh
 just ci

@@ -240,7 +240,12 @@ workflows justify it. MQTT discovery is the initial interoperability target.
 ## Development and release direction
 
 Install Git, [just](https://github.com/casey/just), and a Go installation that
-supports toolchain selection, then run:
+supports toolchain selection. Run on a
+[host supported by Go's race detector](https://go.dev/doc/articles/race_detector)
+with cgo enabled (`CGO_ENABLED=1`); do not disable cgo for the local CI gate.
+Non-macOS hosts also require a working C compiler; on Linux, use GCC or Clang.
+Apple's Command Line Tools provide a compiler for cgo development on macOS.
+Then run:
 
 ```sh
 just ci
@@ -265,7 +270,8 @@ The current full gate checks:
 - Fresh race-enabled tests and a coverage report in one pass, plus reachable
   vulnerability checks for both Linux production architectures against Go's
   vulnerability database.
-- Pure-Go cross-builds for Linux amd64 and arm64.
+- Pure-Go cross-builds for Linux amd64 and arm64. These production builds set
+  `CGO_ENABLED=0`; the host's race-enabled test run still requires cgo.
 
 GitHub runs exactly `just ci` in one bounded job, with read-only repository
 permissions, immutable action references, disabled persisted Git credentials,

@@ -55,8 +55,9 @@ records.
 
 ## What comes first
 
-The repository currently contains documentation, the Apache-2.0 license, and a
-documentation CI gate. There is no application to run yet.
+The repository contains documentation, the Apache-2.0 license, and a Go
+foundation with CI and a build-identity command. There is no fleet service to
+run yet.
 
 Start with a secure Go API for creating, listing, viewing, updating, and archiving
 vehicles inside an authorized garage. Add usable client surfaces and related

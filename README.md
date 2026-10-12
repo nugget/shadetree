@@ -15,6 +15,8 @@ Go API for garage-scoped vehicle records, backed by PostgreSQL.
 
 ## Start here
 
+Browse the [documentation](docs/README.md), or choose a guide below.
+
 - **Understand the project:** [Overview](docs/overview.md) explains the intended
   experience, who it is for, and how we will build it in layers.
 - **Install and operate:** [Installation guide](docs/install.md) explains current

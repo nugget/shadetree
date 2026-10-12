@@ -7,6 +7,7 @@ default:
 check:
     @test -s README.md
     @test -s LICENSE
+    @test -s docs/README.md
     @test -s docs/overview.md
     @test -s docs/install.md
     @test -s docs/design.md

@@ -263,12 +263,15 @@ The current full gate checks:
   documentation, explicit error handling, HTTP/SQL resource use, and structured
   logging conventions.
 - Fresh race-enabled tests and a coverage report in one pass, plus reachable
-  vulnerability checks against Go's vulnerability database.
+  vulnerability checks for both Linux production architectures against Go's
+  vulnerability database.
 - Pure-Go cross-builds for Linux amd64 and arm64.
 
 GitHub runs exactly `just ci` in one bounded job, with read-only repository
 permissions, immutable action references, disabled persisted Git credentials,
-and dependency/build caching. Coverage is saved as a GitHub artifact. Dependabot
+and dependency/build caching. Pull requests and pushes to `main` trigger the
+full gate; feature pushes rely on their PR run to avoid duplicate work. Coverage
+is saved as a GitHub artifact. Dependabot
 proposes weekly application, tool-version, and action updates; tool transitive
 packages are not independently upgraded.
 

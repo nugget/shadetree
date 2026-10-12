@@ -7,7 +7,6 @@ export GOWORK := "off"
 export GOFLAGS := "-mod=readonly"
 
 golangci := "go tool -modfile=tools/golangci-lint/go.mod golangci-lint"
-govulncheck := "go tool -modfile=tools/govulncheck/go.mod govulncheck"
 
 default:
     just --list
@@ -66,8 +65,15 @@ vet:
 test:
     go test -race -count=1 -timeout=5m -coverprofile=coverage.out ./...
 
-vuln:
-    {{govulncheck}} ./...
+# Build the scanner for the host before selecting source-analysis targets.
+_vuln-tool:
+    mkdir -p dist/tools
+    go build -modfile=tools/govulncheck/go.mod -o dist/tools/govulncheck golang.org/x/vuln/cmd/govulncheck
+
+# Scan both production platforms, including platform-specific standard library.
+vuln: _vuln-tool
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 dist/tools/govulncheck ./...
+    CGO_ENABLED=0 GOOS=linux GOARCH=arm64 dist/tools/govulncheck ./...
 
 # Build the local command; Go embeds the source revision in build metadata.
 build:

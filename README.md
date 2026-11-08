@@ -2,30 +2,72 @@
 
 An open home for your garage.
 
-Shadetree is a self-hosted vehicle and fleet management platform for people who
-take pride in keeping things in good order. Know what you own, what has been
-done, and what needs attention next. Your garage, your records, your
-infrastructure.
+Shadetree is a self-hosted vehicle and fleet manager for a home garage or a
+small shop. It tracks what you own, what has been done to it, what it costs, and
+what needs attention next. Your garage, your records, your infrastructure.
 
 ## Status
 
-Design and bootstrap stage. There is no executable service, database schema,
-container image, web UI, or native client yet. Phase 1 is a hardened,
-internet-facing Go service with built-in and OIDC authentication, a minimal
-permission-checked API, and verified production operations. Vehicle workflows
-follow. See the [phase-1 scope](docs/design.md#phase-1-public-service-foundation).
+Pre-alpha. The repository holds the Go foundation and its CI gate; there is no
+runnable service yet. The current milestone is **M0 Reset** in the
+[roadmap](#roadmap).
 
-## Start here
+## Scope
 
-Browse the [documentation](docs/README.md), or choose a guide below.
+- **One garage per installation.** The garage's name, logo, and timezone are
+  configuration. Shadetree is the project, not the shop.
+- **A handful of people.** An admin, family, and shop staff each sign in with a
+  local account, and records show who entered them.
+- **The records a garage keeps:** vehicles, fuel fill-ups with MPG,
+  service/repair/upgrade work with parts and attachments, and costs.
+- **Phone first.** Fuel is logged at the pump and work in the shop, so every
+  entry form has to work well on a phone.
+- **Bring your history.** Import from [LubeLogger](https://github.com/hargata/lubelog)
+  and [Road Trip MPG](https://darrensoft.ca/roadtrip/), then retire them.
 
-- **Understand the project:** [Overview](docs/overview.md) explains the intended
-  experience, who it is for, and how we will build it in layers.
-- **Install and operate:** [Installation guide](docs/install.md) explains current
-  readiness and the intended deployment, storage, and maintenance model.
-- **Evaluate the codebase:** [Design and project fit](docs/design.md) covers
-  technology choices, data boundaries, security, integrations, and development
-  practices. It distinguishes current contents from future implementation.
+## Roadmap
+
+Each milestone is a usable slice that builds on the last. Build only the current
+milestone.
+
+- **M0 Reset.** Docs and agent guidance match this plan; repository
+  housekeeping.
+  *Done when* `just ci` passes and no doc presents parked work as a requirement.
+- **M1 Fuel history (local).** Vehicles and fuel logs. A Road Trip CSV importer,
+  a LubeLogger importer for vehicles and directly entered fuel, a fleet list,
+  and a per-vehicle fuel log with MPG. Listens on localhost only, without
+  sign-in.
+  *Done when* per-vehicle fill counts, volume, and cost match the Road Trip
+  export plus LubeLogger's directly entered fuel, and computed MPG matches Road
+  Trip's on every full fill whose calculation uses only Road Trip fills.
+- **M2 Fuel goes live.** Local accounts and sessions, phone fuel entry, a
+  container image, a Portainer stack, and verified nightly backups. After a
+  final fuel import, fuel is logged only in Shadetree.
+  *Done when* two weeks of fills, including one away from home, exist only in
+  Shadetree, and one backup has been restored.
+- **M3 Shop work, v0.1.** Work records with parts lines and attachments,
+  LubeLogger and Road Trip maintenance import, phone work entry, a vehicle
+  timeline, and cost totals. LubeLogger is then retired.
+  *Done when* shop staff have logged a week of real jobs only in Shadetree and
+  LubeLogger's address serves Shadetree.
+
+After v0.1, pick by need: reminders by date or mileage, repeat-job templates, a
+shop attention board, cost per mile, email reminders, a JSON API with tokens,
+and Home Assistant MQTT discovery.
+
+### Parked
+
+Not planned until explicitly requested: multiple garages per installation, OIDC
+or other single sign-on, TOTP and other second factors, inventory beyond what
+M3 needs, track events, receipt import by email, AI extraction, native clients,
+offline sync, a branding editor, federation between installations, and
+multi-architecture or attested release images.
+
+## Documentation
+
+- [Design](docs/design.md): fixed decisions, data model, imports, security, and
+  development practices.
+- [Install](docs/install.md): the target deployment and what an operator needs.
 
 ## Development
 
@@ -39,11 +81,9 @@ just ci
 ```
 
 The gate pins the Go toolchain from `go.mod` and checks formatting, modules,
-lint, race tests, vulnerabilities, and Linux amd64/arm64 builds. Development tools
-are isolated from the standard-library-only application module. `just version`
-builds the bootstrap command and reports its build identity; it does not start a
-service. See [development and release direction](docs/design.md#development-and-release-direction)
-for details.
+lint, race tests, vulnerabilities, and Linux builds. Development tools live in
+their own modules, apart from the application. `just version` builds the command
+and prints its build identity; it does not start a service yet.
 
 ## License
 

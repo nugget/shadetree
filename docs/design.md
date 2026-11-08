@@ -25,7 +25,9 @@ Tables arrive with the milestone that uses them:
 
 - **M1:** `vehicles` and `fuel_logs`.
 - **M2:** `users`, `sessions`, and `import_cutovers`. Records gain nullable
-  `created_by` and `updated_by`, which stay null on imported rows.
+  `created_by` and `updated_by`. `created_by` stays null on imported rows;
+  `updated_by` records whoever edits a row, including an imported row after its
+  cutover.
 - **M3:** `work_records` (kind: service, repair, upgrade, inspection, or expense),
   `work_record_parts`, and `attachments`.
 
@@ -50,7 +52,9 @@ Conventions:
   as following a missed fill (Road Trip's reset flag, LubeLogger's missed
   fuel-up), has no MPG and drops all earlier fuel from the calculation; if it is
   a full fill, it becomes the next baseline. This matches Road Trip's own MPG
-  column.
+  column. The result is in the vehicle's own units, distance per volume: miles
+  per US gallon for vehicles recorded in miles and gallons, kilometers per liter
+  for metric ones. Values are never converted between unit systems.
 - Notes are plain text, rendered escaped with line breaks preserved. There is no
   Markdown renderer.
 - Columns are added when a feature needs them, not held in catch-all JSON.
@@ -69,7 +73,9 @@ maintenance, LubeLogger vehicles, LubeLogger fuel, or LubeLogger work.
 - **Vehicles, work records, costs, and attachments come from LubeLogger.** The
   importer reads them over SQL from a database restored from a fresh `pg_dump`,
   never from production. It opens the source read-only and refuses to run if the
-  source and target are the same database.
+  source and target are the same database. Attachment files come from a
+  read-only copy of LubeLogger's data directory taken together with the dump,
+  and the import fails if any referenced file is missing.
 - **Each run replaces its source.** It hard-deletes the rows it imported before
   and reloads them in one transaction, so a re-run is safe. Rows without an
   `import_source` are never touched. Each imported row records its origin, for

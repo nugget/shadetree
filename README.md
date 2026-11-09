@@ -71,8 +71,8 @@ multi-architecture or attested release images.
 
 ## Development
 
-With Git, [just](https://github.com/casey/just), a Go installation that supports
-toolchain selection, cgo enabled on a
+With Git, [just](https://github.com/casey/just), Docker, a Go installation that
+supports toolchain selection, cgo enabled on a
 [Go race-detector-supported host](https://go.dev/doc/articles/race_detector), and
 a working C compiler on non-macOS systems, run:
 
@@ -84,6 +84,12 @@ The gate pins the Go toolchain from `go.mod` and checks formatting, modules,
 lint, race tests, vulnerabilities, and Linux builds. Development tools live in
 their own modules, apart from the application. `just version` builds the command
 and prints its build identity; it does not start a service yet.
+
+Integration tests need PostgreSQL 17. `just db-up` starts it in a Docker
+container on `127.0.0.1:55432`, and `just test` and `just ci` run it first. Each
+test creates and drops its own database. `just db-down` removes the container
+and keeps its data; `just db-destroy` also deletes the data. Set
+`SHADETREE_TEST_DATABASE_URL` to test against another server.
 
 ## License
 

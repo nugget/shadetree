@@ -37,7 +37,8 @@ Conventions:
   Fuel volume and unit price are `numeric(9,4)` and `numeric(7,4)`; Road Trip
   records some fill volumes to four decimal places.
 - Each vehicle records its distance and volume units. Odometer readings are
-  integers.
+  integers; an importer rounds a fractional reading to the nearest whole unit,
+  half up.
 - Fuel fills are `timestamptz`. A source's naive local times, and dates without a
   time (read as midnight), are interpreted in the garage timezone. Work records
   use `date`, so a calendar day never shifts.

@@ -39,7 +39,8 @@ milestone.
   sign-in.
   *Done when* per-vehicle fill counts, volume, and cost match the Road Trip
   export plus LubeLogger's directly entered fuel, and computed MPG matches Road
-  Trip's on every full fill whose calculation uses only Road Trip fills.
+  Trip's on every full fill whose calculation uses only Road Trip fills with
+  whole-number odometer readings.
 - **M2 Fuel goes live.** Local accounts and sessions, phone fuel entry, a
   container image, a Portainer stack, and verified nightly backups. After a
   final fuel import, fuel is logged only in Shadetree.

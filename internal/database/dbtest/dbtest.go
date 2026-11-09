@@ -61,8 +61,28 @@ func NewDatabase(t testing.TB) string {
 		}
 	})
 
-	target := *adminURL
+	return testDatabaseURL(adminURL, name)
+}
+
+// testDatabaseURL points the admin URL at database name. It drops any dbname
+// or database query parameter, which pgx would otherwise prefer over the path,
+// and keeps every other parameter exactly as written.
+func testDatabaseURL(admin *url.URL, name string) string {
+	target := *admin
 	target.Path = "/" + name
+	target.RawPath = ""
+	var kept []string
+	for pair := range strings.SplitSeq(admin.RawQuery, "&") {
+		key, _, _ := strings.Cut(pair, "=")
+		if decoded, err := url.QueryUnescape(key); err == nil {
+			key = decoded
+		}
+		if pair == "" || key == "dbname" || key == "database" {
+			continue
+		}
+		kept = append(kept, pair)
+	}
+	target.RawQuery = strings.Join(kept, "&")
 	return target.String()
 }
 
@@ -130,11 +150,13 @@ func admin(t testing.TB) (*url.URL, *pgx.ConnConfig) {
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
 		t.Fatalf("%s must be a postgres:// URL", URLEnv)
 	}
-	config, err := pgx.ParseConfig(raw)
+	// pgxpool consumes pool_* options that the server would reject as
+	// startup parameters.
+	config, err := pgxpool.ParseConfig(raw)
 	if err != nil {
 		t.Fatalf("%s is not a valid PostgreSQL connection URL", URLEnv)
 	}
-	return parsed, config
+	return parsed, config.ConnConfig
 }
 
 func connect(ctx context.Context, t testing.TB, config *pgx.ConnConfig) *pgx.Conn {

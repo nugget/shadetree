@@ -5,102 +5,91 @@ scope and read existing code before making changes.
 
 ## Context and scope
 
-- Start with [the documentation index](docs/README.md), then read the relevant
-  [design](docs/design.md) and [operator](docs/install.md) contracts.
-- Build one layer at a time. Phase 1 is an internet-facing service foundation:
-  secure authentication, a minimal authorized API, and reliable operations.
-  Vehicle workflows and richer clients follow that foundation.
-- Built-in passwords plus TOTP/single-use recovery codes and external OIDC
-  sign-in are both phase-1 requirements; Authelia is the first provider target.
-- The project is at the bootstrap stage. Verify current source and checks before
-  claiming a service, schema, authentication flow, container, or deployment works.
-  Design requirements are not evidence of implemented behavior.
-- Ask before changing an agreed architecture or expanding the requested layer.
-  Do not introduce speculative frameworks, plugin systems, or future tables.
+- Read the [README](README.md) first. Its Scope, Roadmap, and Parked sections are
+  the plan of record. Then read [docs/design.md](docs/design.md) for fixed
+  decisions and [docs/install.md](docs/install.md) for operator requirements.
+- This is a sole-developer open-source project: prototype, use, then iterate.
+  Build only the current milestone. Do not build Parked items, speculative
+  frameworks, plugin systems, or tables for features that do not exist yet
+  unless the user asks.
+- Verify current source and checks before claiming something works. Design text
+  is not evidence of implemented behavior.
+- Ask before changing a fixed decision or expanding a milestone. When a smaller
+  choice is ambiguous, make a reasonable one and say why.
 
 ## Go and dependencies
 
-- Prefer the standard library: `net/http`, `database/sql`, `log/slog`, and focused
-  packages. Keep domain logic testable.
+- Prefer the standard library: `net/http` with `ServeMux`, `html/template`,
+  `log/slog`, `embed`, and focused packages. Keep domain logic testable.
 - Keep `main` limited to binding process inputs and exiting. Delegate the command
   lifecycle to `runme(ctx, stdout, stderr, args)`, which returns errors and routes
-  all terminal output, including diagnostics, through injected writers. Tests
-  drive `runme` without replacing process globals or exiting the test process.
-  Inject stdin and other environment/filesystem/database/network dependencies
-  explicitly as their consumers arrive; terminal writers alone do not intercept
-  those operations.
-- Discuss the concrete benefit and maintenance cost before adding a third-party
-  dependency. Reviewed database drivers and authentication/cryptographic
-  libraries are appropriate; do not implement cryptographic protocols yourself.
-- Keep interfaces small and define them where they are consumed. Add abstractions
-  for a demonstrated need; avoid catch-all utility packages and global state.
-- Handle errors explicitly and wrap them with useful context using `%w` when
-  callers need the cause. Handle cleanup errors deliberately; do not silently
-  discard failures.
-- Pass `context.Context` through request and storage operations; respect
-  cancellation, deadlines, and resource limits. Close response bodies and SQL
-  rows and check iteration errors.
+  all terminal output through injected writers. Tests drive `runme` without
+  replacing process globals or exiting the test process. Inject environment,
+  filesystem, clock, database, and network dependencies explicitly as their
+  consumers arrive.
+- Pre-approved dependencies: `github.com/jackc/pgx/v5` and `golang.org/x/crypto`
+  for Argon2id. Discuss any other third-party dependency, its benefit, and its
+  maintenance cost first. Do not implement cryptographic primitives yourself.
+- Keep interfaces small and define them where they are consumed. Avoid catch-all
+  utility packages and global state.
+- Handle errors explicitly and wrap them with useful context using `%w`. Handle
+  cleanup errors deliberately; never silently discard failures.
+- Pass `context.Context` through request and storage operations. Close response
+  bodies and rows, and check iteration errors.
 - Use structured `slog` events with stable snake_case keys. Do not leave print
-  debugging in committed code. Document exported contracts and package purpose.
+  debugging in committed code. Document exported identifiers and package purpose.
 
-## Security and persistence
+## Data and security
 
-These are implementation requirements as the relevant layers arrive:
-
-- PostgreSQL is the sole server database. Keep parameterized SQL in storage and
-  migration code; enforce invariants with constraints and transactions. Do not
-  add SQLite compatibility or an ORM without an agreed change in direction.
-- A garage is the access boundary. Authenticate and authorize every protected
-  operation, including storage, worker, and integration paths. An opaque ID,
-  provider login, or reverse-proxy approval is not an authorization check.
-- Keep migration-owner credentials separate from the ordinary runtime role.
-  Version migrations, preserve existing data, and state compatibility and
-  rollback limits; reverting a container image does not undo a migration.
-- Fail closed on invalid authentication, secret, or required configuration.
-  Do not introduce default credentials, public signup, password-only MFA bypass,
-  automatic email-based identity linking, or weaker provider-outage fallbacks.
-- Both login methods establish Shadetree-managed sessions and use the same
-  account/membership rules. Protect cookie-authenticated writes against CSRF;
-  preserve explicit session expiry and revocation. Follow the design guide for
-  OIDC validation, MFA enrollment, replay prevention, and privileged recovery.
-- Bound HTTP work with timeouts, deadlines, body/pagination limits, validation,
-  and authentication throttling. Trust forwarded headers only from configured
-  proxies; Traefik's TLS termination does not replace application security.
-- Keep secrets, tokens, connection strings, sensitive vehicle/location data, and
-  request bodies out of routine logs. Supply secrets outside committed config;
-  keep access-controlled audit records separate from operational logging.
-- Preserve the planned non-root, read-only container runtime and private
-  application/database connectivity. Site-specific Portainer/Traefik settings
-  belong in the deployment repository.
+- PostgreSQL is the only database. Keep parameterized SQL in storage and
+  migration code, and enforce invariants with constraints and transactions. Do
+  not add an ORM or SQLite compatibility.
+- Follow the data and import rules in docs/design.md: integer cents, explicit
+  units, `import_source` on imported rows, soft deletes for user deletions, and,
+  from M2, nullable `created_by`/`updated_by`.
+- Migrations are forward-only and preserve existing data; reverting a container
+  image does not undo one. Until the first deployment, `0001` may be edited in
+  place.
+- Fail closed on missing or invalid configuration and secrets. No default
+  credentials and no public signup.
+- Accounts arrive in M2 and are local only, as described in docs/design.md.
+  From then on every non-public route requires a session, and admin actions check
+  the admin flag. An opaque ID is not an authorization check. Before M2 there is
+  no sign-in, so `serve` listens only on loopback.
+- Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
+  headers only from configured proxies.
+- Keep secrets, session tokens, connection strings, VINs, plates, locations, and
+  request bodies out of logs.
+- Never commit real LubeLogger or Road Trip exports, receipts, photos, VINs,
+  plates, or location data. Test fixtures are synthetic.
+- The repository ships only an example deployment stack with placeholders.
+  Site-specific Portainer, Traefik, and backup settings live in a private
+  deployment repository.
 
 ## Checks and tests
 
-- Use recipes in `justfile`; `just ci` is the full local gate and must pass before
-  every push. Run focused recipes during development, then the complete gate.
-  Do not rely on GitHub CI to find failures that can be caught locally.
-- Keep local and GitHub gates equivalent. Pin Go and development-tool versions
-  in module manifests; isolate tool dependencies from the application and keep
-  module/format checks non-mutating. Avoid relying on globally installed linters.
-- Write meaningful, preferably table-driven tests for changed behavior and
-  regressions. Do not add tests that only restate implementation details.
-  Run fresh Go tests with the race detector through the repository recipes.
-- As authentication/storage arrive, test denial and wrong-garage cases, expired
-  and revoked sessions, OTP/recovery replay and concurrent consumption, and real
-  PostgreSQL constraints, transactions, and migrations. Add container checks
-  when the runtime exists; do not claim CI covers future features.
-- Keep action references immutable, workflow permissions minimal, secrets out of
-  untrusted PR execution, and dependency updates explicit and reviewable.
+- Use the recipes in `justfile`. `just ci` is the full local gate and must pass
+  before every push. Do not rely on GitHub CI to find what can be caught locally.
+- Keep the local and GitHub gates equivalent. Pin Go and tool versions in module
+  manifests, and keep tool dependencies out of the application module.
+- Write meaningful, preferably table-driven tests for changed behavior. Run tests
+  with the race detector through the recipes.
+- As layers arrive, cover real PostgreSQL migrations and constraints, importer
+  results on synthetic fixtures (a second run gives the same result), anonymous
+  and non-admin denial, CSRF, and expired or revoked sessions.
+- Keep action references pinned to commit SHAs, workflow permissions minimal, and
+  secrets out of untrusted pull request runs.
 
 ## Change workflow
 
 - Inspect the working tree and live branch/PR state first. Preserve unrelated
   user work. Use feature branches and focused PRs; never push directly to `main`.
 - Make signed conventional commits (`feat:`, `fix:`, `docs:`, `refactor:`,
-  `test:`, `chore:`) using the configured identity. Do not add co-author trailers.
-- After green local validation, push and open a draft PR unless the user requests
-  another publication state. Report actual validation and material limitations.
-- Keep changes scoped; do not reformat unrelated code, leave TODO comments, or
+  `test:`, `chore:`) using your agent identity from global git configuration.
+  Never set a repository-local git identity. Do not add co-author trailers.
+- After green local validation, push and open a draft PR unless the user asks
+  otherwise. Report actual validation and material limitations.
+- Keep changes scoped. Do not reformat unrelated code, leave TODO comments, or
   disable checks to make a change pass. Fix issues or file a concrete issue.
-- Update affected existing guides when behavior or operator requirements change.
-  Create additional documentation files only when requested. Keep the README
-  short and put detailed operator/design guidance in the existing `docs/` guides.
+- Update the README roadmap and affected docs when scope, behavior, or operator
+  requirements change. Create new documentation files only when asked.

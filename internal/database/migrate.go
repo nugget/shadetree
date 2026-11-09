@@ -37,7 +37,7 @@ type migration struct {
 
 // beginner starts transactions; *pgxpool.Pool satisfies it.
 type beginner interface {
-	Begin(ctx context.Context) (pgx.Tx, error)
+	BeginTx(ctx context.Context, opts pgx.TxOptions) (pgx.Tx, error)
 }
 
 // Migrate applies the embedded migrations that the database has not yet
@@ -183,9 +183,11 @@ func applyMigration(ctx context.Context, db beginner, m migration) (bool, error)
 }
 
 // inLockedTx runs fn in a transaction holding the migration advisory lock,
-// which PostgreSQL releases when the transaction ends.
+// which PostgreSQL releases when the transaction ends. The transaction is READ
+// COMMITTED whatever the server default, so a runner that waited for the lock
+// sees what the previous holder committed.
 func inLockedTx(ctx context.Context, db beginner, fn func(pgx.Tx) error) (err error) {
-	tx, err := db.Begin(ctx)
+	tx, err := db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
 		return fmt.Errorf("begin migration transaction: %w", err)
 	}

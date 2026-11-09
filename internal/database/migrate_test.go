@@ -85,28 +85,38 @@ func TestMigrateAppliesInOrderOnce(t *testing.T) {
 	assertInts(t, pool, "SELECT version FROM schema_migrations ORDER BY version", []int{1, 2})
 }
 
+// TestMigrateConcurrentRunners starts several runners at once. Each must
+// succeed and every migration must apply once, even when the server's default
+// isolation level would hide another runner's commit.
 func TestMigrateConcurrentRunners(t *testing.T) {
 	t.Parallel()
-	pool := dbtest.OpenPool(t, dbtest.NewDatabase(t))
-	migrations := []database.Migration{
-		database.NewMigration(1, "0001_a.sql", "CREATE TABLE a (id integer)"),
-		database.NewMigration(2, "0002_b.sql", "INSERT INTO a VALUES (2)"),
+	for _, isolation := range []string{"read committed", "repeatable read", "serializable"} {
+		t.Run(isolation, func(t *testing.T) {
+			t.Parallel()
+			// pgx sends unrecognized URL parameters as session settings.
+			url := dbtest.NewDatabase(t) + "&default_transaction_isolation=" + strings.ReplaceAll(isolation, " ", "%20")
+			pool := dbtest.OpenPool(t, url)
+			migrations := []database.Migration{
+				database.NewMigration(1, "0001_a.sql", "CREATE TABLE a (id integer)"),
+				database.NewMigration(2, "0002_b.sql", "INSERT INTO a VALUES (2)"),
+			}
+			const runners = 8
+			errs := make(chan error, runners)
+			var wg sync.WaitGroup
+			for range runners {
+				wg.Go(func() { errs <- database.RunMigrations(t.Context(), pool, migrations, discardLogger()) })
+			}
+			wg.Wait()
+			close(errs)
+			for err := range errs {
+				if err != nil {
+					t.Fatalf("concurrent migrate() error = %v", err)
+				}
+			}
+			assertInts(t, pool, "SELECT id FROM a", []int{2})
+			assertInts(t, pool, "SELECT version FROM schema_migrations ORDER BY version", []int{1, 2})
+		})
 	}
-	const runners = 8
-	errs := make(chan error, runners)
-	var wg sync.WaitGroup
-	for range runners {
-		wg.Go(func() { errs <- database.RunMigrations(t.Context(), pool, migrations, discardLogger()) })
-	}
-	wg.Wait()
-	close(errs)
-	for err := range errs {
-		if err != nil {
-			t.Fatalf("concurrent migrate() error = %v", err)
-		}
-	}
-	assertInts(t, pool, "SELECT id FROM a", []int{2})
-	assertInts(t, pool, "SELECT version FROM schema_migrations ORDER BY version", []int{1, 2})
 }
 
 func TestMigrateRollsBackFailedFile(t *testing.T) {

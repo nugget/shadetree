@@ -103,6 +103,7 @@ db-up:
 
 # Stop and remove the container, keeping its data volume.
 db-down:
+    docker version --format "{{{{.Server.Version}}" >/dev/null
     if docker container inspect {{db_container}} >/dev/null 2>&1; then docker rm --force {{db_container}} >/dev/null; fi
 
 # Remove the container and its data volume.

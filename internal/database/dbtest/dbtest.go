@@ -29,6 +29,10 @@ const defaultURL = "postgres://shadetree:shadetree@127.0.0.1:55432/postgres?sslm
 
 const cleanupTimeout = 30 * time.Second
 
+// testPoolMaxConns bounds each test's pool; pgxpool otherwise opens up to one
+// connection per CPU.
+const testPoolMaxConns = "4"
+
 // NewDatabase creates an empty database for the test, drops it when the test
 // ends, and returns its connection URL.
 func NewDatabase(t testing.TB) string {
@@ -42,12 +46,17 @@ func NewDatabase(t testing.TB) string {
 		t.Fatalf("create test database: %v", err)
 	}
 	t.Cleanup(func() {
+		// t.Fatal here would hide the reason when the test has subtests.
 		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
 		defer cancel()
-		conn := connect(ctx, t, admin.String())
+		conn, err := pgx.Connect(ctx, admin.String())
+		if err != nil {
+			t.Errorf("drop test database %s: connect: %v", name, err)
+			return
+		}
 		defer closeConn(t, conn)
 		if _, err := conn.Exec(ctx, "DROP DATABASE "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)"); err != nil {
-			t.Errorf("drop test database: %v", err)
+			t.Errorf("drop test database %s: %v", name, err)
 		}
 	})
 
@@ -67,15 +76,34 @@ func NewPool(t testing.TB) *pgxpool.Pool {
 	return pool
 }
 
-// OpenPool opens a pool to url and closes it when the test ends.
+// OpenPool opens a pool to url and closes it when the test ends. Unless url
+// sets pool_max_conns, the pool is capped at testPoolMaxConns connections so
+// parallel tests stay within the server's max_connections.
 func OpenPool(t testing.TB, url string) *pgxpool.Pool {
 	t.Helper()
-	pool, err := database.Open(t.Context(), url)
+	pool, err := database.Open(t.Context(), capPool(t, url))
 	if err != nil {
 		t.Fatalf("open test database: %v", err)
 	}
 	t.Cleanup(pool.Close)
 	return pool
+}
+
+func capPool(t testing.TB, raw string) string {
+	t.Helper()
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("test database URL is not a URL")
+	}
+	if parsed.Query().Has("pool_max_conns") {
+		return raw
+	}
+	// Append rather than re-encode: pgx does not read "+" as a space.
+	separator := "?"
+	if parsed.RawQuery != "" {
+		separator = "&"
+	}
+	return raw + separator + "pool_max_conns=" + testPoolMaxConns
 }
 
 func adminURL(t testing.TB) *url.URL {

@@ -15,8 +15,9 @@ import (
 // malformed connection string.
 var errInvalidURL = errors.New("parse database URL: invalid connection string")
 
-// defaultConnectTimeout bounds each new connection when the URL sets no
-// connect_timeout, so an unreachable server fails startup promptly.
+// defaultConnectTimeout bounds each new connection when the URL's
+// connect_timeout is unset or 0 (libpq's "wait forever"), so an unreachable
+// server fails startup promptly.
 const defaultConnectTimeout = 10 * time.Second
 
 // Open connects a pool to the database at url and verifies it with a ping.

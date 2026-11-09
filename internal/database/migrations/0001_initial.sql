@@ -14,7 +14,7 @@ $$;
 -- Values are never converted between unit systems.
 CREATE TABLE vehicles (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name text NOT NULL CHECK (btrim(name) <> ''),
+    name text NOT NULL CHECK (name ~ '\S'),
     model_year smallint CHECK (model_year BETWEEN 1886 AND 2100),
     make text NOT NULL DEFAULT '',
     model text NOT NULL DEFAULT '',
@@ -22,7 +22,7 @@ CREATE TABLE vehicles (
     plate text NOT NULL DEFAULT '',
     distance_unit text NOT NULL CHECK (distance_unit IN ('mi', 'km')),
     volume_unit text NOT NULL CHECK (volume_unit IN ('us_gal', 'l')),
-    import_source text UNIQUE CHECK (btrim(import_source) <> ''),
+    import_source text UNIQUE CHECK (import_source ~ '\S'),
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     deleted_at timestamptz
@@ -47,7 +47,7 @@ CREATE TABLE fuel_logs (
     fuel_grade text NOT NULL DEFAULT '',
     station text NOT NULL DEFAULT '',
     notes text NOT NULL DEFAULT '',
-    import_source text UNIQUE CHECK (btrim(import_source) <> ''),
+    import_source text UNIQUE CHECK (import_source ~ '\S'),
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     deleted_at timestamptz

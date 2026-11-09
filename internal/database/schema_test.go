@@ -77,6 +77,18 @@ func TestSchemaConstraints(t *testing.T) {
 			constraint: "fuel_logs_volume_check",
 		},
 		{
+			name:       "fuel NaN volume",
+			sql:        `INSERT INTO fuel_logs (vehicle_id, filled_at, odometer, volume) VALUES ($1, now(), 1, 'NaN')`,
+			args:       []any{vehicleID},
+			constraint: "fuel_logs_volume_check",
+		},
+		{
+			name:       "fuel NaN unit price",
+			sql:        `INSERT INTO fuel_logs (vehicle_id, filled_at, odometer, volume, unit_price) VALUES ($1, now(), 1, 1, 'NaN')`,
+			args:       []any{vehicleID},
+			constraint: "fuel_logs_unit_price_check",
+		},
+		{
 			name:       "fuel negative odometer",
 			sql:        `INSERT INTO fuel_logs (vehicle_id, filled_at, odometer, volume) VALUES ($1, now(), -1, 1)`,
 			args:       []any{vehicleID},

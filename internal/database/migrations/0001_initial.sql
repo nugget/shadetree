@@ -39,8 +39,9 @@ CREATE TABLE fuel_logs (
     vehicle_id bigint NOT NULL REFERENCES vehicles (id),
     filled_at timestamptz NOT NULL,
     odometer integer NOT NULL CHECK (odometer >= 0),
-    volume numeric(9, 4) NOT NULL CHECK (volume > 0),
-    unit_price numeric(7, 4) CHECK (unit_price >= 0),
+    -- numeric accepts 'NaN', which compares greater than every number.
+    volume numeric(9, 4) NOT NULL CHECK (volume > 0 AND volume <> 'NaN'),
+    unit_price numeric(7, 4) CHECK (unit_price >= 0 AND unit_price <> 'NaN'),
     cost_cents bigint CHECK (cost_cents >= 0),
     partial boolean NOT NULL DEFAULT false,
     follows_missed_fill boolean NOT NULL DEFAULT false,

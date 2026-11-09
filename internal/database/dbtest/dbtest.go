@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,10 +38,10 @@ const testPoolMaxConns = "4"
 // ends, and returns its connection URL.
 func NewDatabase(t testing.TB) string {
 	t.Helper()
-	admin := adminURL(t)
+	adminURL, adminConfig := admin(t)
 	name := "shadetree_test_" + randomSuffix(t)
 
-	conn := connect(t.Context(), t, admin.String())
+	conn := connect(t.Context(), t, adminConfig)
 	defer closeConn(t, conn)
 	if _, err := conn.Exec(t.Context(), "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()); err != nil {
 		t.Fatalf("create test database: %v", err)
@@ -49,7 +50,7 @@ func NewDatabase(t testing.TB) string {
 		// t.Fatal here would hide the reason when the test has subtests.
 		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
 		defer cancel()
-		conn, err := pgx.Connect(ctx, admin.String())
+		conn, err := pgx.ConnectConfig(ctx, adminConfig)
 		if err != nil {
 			t.Errorf("drop test database %s: connect: %v", name, err)
 			return
@@ -60,7 +61,7 @@ func NewDatabase(t testing.TB) string {
 		}
 	})
 
-	target := *admin
+	target := *adminURL
 	target.Path = "/" + name
 	return target.String()
 }
@@ -89,6 +90,21 @@ func OpenPool(t testing.TB, url string) *pgxpool.Pool {
 	return pool
 }
 
+// WithSetting returns url with the query parameter name=value appended,
+// percent-encoded the way pgx decodes it ("+" is not read as a space).
+func WithSetting(t testing.TB, raw, name, value string) string {
+	t.Helper()
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		t.Fatalf("test database URL is not a URL")
+	}
+	separator := "?"
+	if parsed.RawQuery != "" {
+		separator = "&"
+	}
+	return raw + separator + url.QueryEscape(name) + "=" + strings.ReplaceAll(url.QueryEscape(value), "+", "%20")
+}
+
 func capPool(t testing.TB, raw string) string {
 	t.Helper()
 	parsed, err := url.Parse(raw)
@@ -98,15 +114,13 @@ func capPool(t testing.TB, raw string) string {
 	if parsed.Query().Has("pool_max_conns") {
 		return raw
 	}
-	// Append rather than re-encode: pgx does not read "+" as a space.
-	separator := "?"
-	if parsed.RawQuery != "" {
-		separator = "&"
-	}
-	return raw + separator + "pool_max_conns=" + testPoolMaxConns
+	return WithSetting(t, raw, "pool_max_conns", testPoolMaxConns)
 }
 
-func adminURL(t testing.TB) *url.URL {
+// admin returns the administrative URL from URLEnv, or the db-up default, and
+// its pgx configuration. Neither failure message repeats the URL, which can
+// hold a password; pgx's own parse errors may echo it.
+func admin(t testing.TB) (*url.URL, *pgx.ConnConfig) {
 	t.Helper()
 	raw := os.Getenv(URLEnv)
 	if raw == "" {
@@ -116,12 +130,16 @@ func adminURL(t testing.TB) *url.URL {
 	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
 		t.Fatalf("%s must be a postgres:// URL", URLEnv)
 	}
-	return parsed
+	config, err := pgx.ParseConfig(raw)
+	if err != nil {
+		t.Fatalf("%s is not a valid PostgreSQL connection URL", URLEnv)
+	}
+	return parsed, config
 }
 
-func connect(ctx context.Context, t testing.TB, url string) *pgx.Conn {
+func connect(ctx context.Context, t testing.TB, config *pgx.ConnConfig) *pgx.Conn {
 	t.Helper()
-	conn, err := pgx.Connect(ctx, url)
+	conn, err := pgx.ConnectConfig(ctx, config)
 	if err != nil {
 		t.Fatalf("connect to test PostgreSQL (run `just db-up` or set %s): %v", URLEnv, err)
 	}

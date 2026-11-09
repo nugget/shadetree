@@ -89,23 +89,73 @@ func loadMigrations(fsys fs.FS) ([]migration, error) {
 }
 
 func migrate(ctx context.Context, db beginner, migrations []migration, logger *slog.Logger) error {
-	recorded, err := prepareMigrations(ctx, db)
-	if err != nil {
-		return err
-	}
-	if err := checkHistory(recorded, migrations); err != nil {
-		return err
-	}
-	for _, m := range migrations[len(recorded):] {
-		applied, err := applyMigration(ctx, db, m)
+	for {
+		applied, err := applyNext(ctx, db, migrations)
 		if err != nil {
 			return err
 		}
-		if applied {
-			logger.InfoContext(ctx, "migration applied", "version", m.version, "name", m.name)
+		if applied == nil {
+			return nil
 		}
+		logger.InfoContext(ctx, "migration applied", "version", applied.version, "name", applied.name)
 	}
-	return nil
+}
+
+// applyNext applies the first migration the database has not recorded and
+// returns it, or returns nil when none is pending. It reads and checks the
+// recorded history under the lock on every call, so it acts on what any other
+// runner committed while this one waited.
+func applyNext(ctx context.Context, db beginner, migrations []migration) (*migration, error) {
+	var applied *migration
+	err := inLockedTx(ctx, db, func(tx pgx.Tx) error {
+		recorded, err := readHistory(ctx, tx)
+		if err != nil {
+			return err
+		}
+		if err := checkHistory(recorded, migrations); err != nil {
+			return err
+		}
+		if len(recorded) == len(migrations) {
+			return nil
+		}
+		next := migrations[len(recorded)]
+		// Without arguments, pgx uses the simple protocol, which accepts a
+		// file of several statements.
+		if _, err := tx.Exec(ctx, next.sql); err != nil {
+			return fmt.Errorf("apply migration %s: %w", next.name, err)
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations (version, name) VALUES ($1, $2)`, next.version, next.name); err != nil {
+			return fmt.Errorf("record migration %s: %w", next.name, err)
+		}
+		applied = &next
+		return nil
+	})
+	return applied, err
+}
+
+// readHistory creates the version table if needed and returns the recorded
+// migrations in version order, without their SQL.
+func readHistory(ctx context.Context, tx pgx.Tx) ([]migration, error) {
+	if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+		version integer PRIMARY KEY CHECK (version > 0),
+		name text NOT NULL,
+		applied_at timestamptz NOT NULL DEFAULT now()
+	)`); err != nil {
+		return nil, fmt.Errorf("create schema_migrations: %w", err)
+	}
+	rows, err := tx.Query(ctx, `SELECT version, name FROM schema_migrations ORDER BY version`)
+	if err != nil {
+		return nil, fmt.Errorf("read schema_migrations: %w", err)
+	}
+	recorded, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (migration, error) {
+		var m migration
+		err := row.Scan(&m.version, &m.name)
+		return m, err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read schema_migrations: %w", err)
+	}
+	return recorded, nil
 }
 
 // checkHistory requires the recorded migrations to be a prefix of the
@@ -125,61 +175,6 @@ func checkHistory(recorded, migrations []migration) error {
 		}
 	}
 	return nil
-}
-
-// prepareMigrations creates the version table if needed and returns the
-// recorded migrations in version order, without their SQL.
-func prepareMigrations(ctx context.Context, db beginner) ([]migration, error) {
-	var recorded []migration
-	err := inLockedTx(ctx, db, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
-			version integer PRIMARY KEY CHECK (version > 0),
-			name text NOT NULL,
-			applied_at timestamptz NOT NULL DEFAULT now()
-		)`); err != nil {
-			return fmt.Errorf("create schema_migrations: %w", err)
-		}
-		rows, err := tx.Query(ctx, `SELECT version, name FROM schema_migrations ORDER BY version`)
-		if err != nil {
-			return fmt.Errorf("read schema_migrations: %w", err)
-		}
-		recorded, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (migration, error) {
-			var m migration
-			err := row.Scan(&m.version, &m.name)
-			return m, err
-		})
-		if err != nil {
-			return fmt.Errorf("read schema_migrations: %w", err)
-		}
-		return nil
-	})
-	return recorded, err
-}
-
-// applyMigration runs one migration and records it, unless another runner
-// recorded it while this one waited for the lock.
-func applyMigration(ctx context.Context, db beginner, m migration) (bool, error) {
-	applied := false
-	err := inLockedTx(ctx, db, func(tx pgx.Tx) error {
-		var exists bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = $1)`, m.version).Scan(&exists); err != nil {
-			return fmt.Errorf("check migration %s: %w", m.name, err)
-		}
-		if exists {
-			return nil
-		}
-		// Without arguments, pgx uses the simple protocol, which accepts a
-		// file of several statements.
-		if _, err := tx.Exec(ctx, m.sql); err != nil {
-			return fmt.Errorf("apply migration %s: %w", m.name, err)
-		}
-		if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations (version, name) VALUES ($1, $2)`, m.version, m.name); err != nil {
-			return fmt.Errorf("record migration %s: %w", m.name, err)
-		}
-		applied = true
-		return nil
-	})
-	return applied, err
 }
 
 // inLockedTx runs fn in a transaction holding the migration advisory lock,

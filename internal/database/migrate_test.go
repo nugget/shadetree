@@ -94,7 +94,7 @@ func TestMigrateConcurrentRunners(t *testing.T) {
 		t.Run(isolation, func(t *testing.T) {
 			t.Parallel()
 			// pgx sends unrecognized URL parameters as session settings.
-			url := dbtest.NewDatabase(t) + "&default_transaction_isolation=" + strings.ReplaceAll(isolation, " ", "%20")
+			url := dbtest.WithSetting(t, dbtest.NewDatabase(t), "default_transaction_isolation", isolation)
 			pool := dbtest.OpenPool(t, url)
 			migrations := []database.Migration{
 				database.NewMigration(1, "0001_a.sql", "CREATE TABLE a (id integer)"),
@@ -174,6 +174,48 @@ func TestMigrateRefusesDivergentHistory(t *testing.T) {
 			err := database.RunMigrations(t.Context(), pool, migrations, discardLogger())
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("migrate() error = %v, want %q", err, test.want)
+			}
+		})
+	}
+}
+
+// TestMigrateRechecksHistoryEachStep simulates another runner recording
+// history between this runner's steps: the first migration records the extra
+// row itself, so the runner must notice it before its next step.
+func TestMigrateRechecksHistoryEachStep(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		migrations []database.Migration
+		wantErr    error
+		wantText   string
+	}{
+		{
+			name: "newer runner went ahead",
+			migrations: []database.Migration{
+				database.NewMigration(1, "0001_a.sql", "INSERT INTO schema_migrations (version, name) VALUES (2, '0002_future.sql')"),
+			},
+			wantErr: database.ErrSchemaTooNew,
+		},
+		{
+			name: "different file recorded",
+			migrations: []database.Migration{
+				database.NewMigration(1, "0001_a.sql", "INSERT INTO schema_migrations (version, name) VALUES (2, '0002_bar.sql')"),
+				database.NewMigration(2, "0002_foo.sql", "SELECT 2"),
+			},
+			wantText: `recorded as "0002_bar.sql"`,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			pool := dbtest.OpenPool(t, dbtest.NewDatabase(t))
+			err := database.RunMigrations(t.Context(), pool, test.migrations, discardLogger())
+			if test.wantErr != nil && !errors.Is(err, test.wantErr) {
+				t.Fatalf("migrate() error = %v, want %v", err, test.wantErr)
+			}
+			if test.wantText != "" && (err == nil || !strings.Contains(err.Error(), test.wantText)) {
+				t.Fatalf("migrate() error = %v, want %q", err, test.wantText)
 			}
 		})
 	}

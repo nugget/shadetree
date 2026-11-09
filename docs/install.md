@@ -41,6 +41,11 @@ read, and copies the attachments directory. Both are pulled to separate storage.
 Restore one backup into a scratch database by hand before retiring each older
 tool.
 
+A restored dump brings back any sessions and set-password links that were
+revoked or used after it was taken. Before anyone can reach a restored
+installation, run `shadetree user revoke-all` and repeat every account disable
+and reset made since the dump.
+
 ## Upgrades
 
 Pin the PostgreSQL major version and the image tag, and back up before

@@ -109,8 +109,9 @@ this minimum applies before anyone but the developer uses it:
   time as wrong passwords.
 - **Accounts:** `shadetree user add` (optionally as admin) and `shadetree user
   reset` print a single-use set-password link, built from the configured public
-  URL and valid for 24 hours. `shadetree user disable` disables an account. Link
-  tokens are stored only as hashes. Opening a link only shows the form;
+  URL and valid for 24 hours. `shadetree user disable` disables an account, and
+  `shadetree user revoke-all` ends every session and unused link, for use after
+  a database restore. Link tokens are stored only as hashes. Opening a link only shows the form;
   submitting it consumes the token and ends the account's other sessions. There
   are no default credentials, no signup, and no self-service reset.
 - **Sessions:** 256-bit random tokens, stored only as hashes. Cookies are

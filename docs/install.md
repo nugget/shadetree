@@ -26,6 +26,16 @@ in a private deployment repository.
 Environment variables, read by `serve` and `import`:
 
 - `SHADETREE_DATABASE_URL` and `SHADETREE_TIMEZONE` (an IANA name) are required.
+  A connection URL must percent-encode `/`, `?`, `#`, and `@` in its user name
+  and password, and write any other `@` as `%40`. Shadetree refuses an
+  ambiguous URL rather than risk logging part of its password, and a failed
+  connection reports only its cause, such as a SQLSTATE code, never the user,
+  database, or host.
+- `import lubelogger` also requires `SHADETREE_LUBELOGGER_DATABASE_URL`, a
+  database restored from a LubeLogger `pg_dump`. Shadetree opens it read-only
+  and refuses it if it is the Shadetree database, which it detects with
+  `pg_control_system()`. PostgreSQL lets every role run that function unless
+  a server administrator revokes it.
 - `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`.
 - `SHADETREE_GARAGE_NAME` and `SHADETREE_LOGO_PATH` are optional.
 

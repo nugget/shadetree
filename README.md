@@ -8,9 +8,10 @@ what needs attention next. Your garage, your records, your infrastructure.
 
 ## Status
 
-Pre-alpha. The repository holds the Go foundation, its CI gate, and the
-PostgreSQL schema for vehicles and fuel; there is no runnable service yet. The
-current milestone is **M1 Fuel history (local)** in the [roadmap](#roadmap).
+Pre-alpha. The repository holds the Go foundation, its CI gate, the
+PostgreSQL schema for vehicles and fuel, and `shadetree import lubelogger`;
+there is no web service yet. The current milestone is **M1 Fuel history
+(local)** in the [roadmap](#roadmap).
 
 ## Scope
 

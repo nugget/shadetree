@@ -1,0 +1,79 @@
+package database
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"strings"
+	"syscall"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+// TestConnectFailureOmitsConnectionText checks that each kind of connection
+// error is reported by its cause, without the text pgx or the server attached,
+// which can hold part of a mis-encoded password.
+func TestConnectFailureOmitsConnectionText(t *testing.T) {
+	t.Parallel()
+	const fragment = "WvJrLtFb"
+	tests := []struct {
+		name  string
+		cause error
+		want  string
+	}{
+		{
+			name:  "known refusal",
+			cause: &pgconn.PgError{Code: "28P01", Message: `password authentication failed for user "` + fragment + `"`},
+			want:  "connect to database: the server refused it with SQLSTATE 28P01: password authentication failed",
+		},
+		{
+			name:  "other refusal",
+			cause: &pgconn.PgError{Code: "42704", Message: `unrecognized configuration parameter "` + fragment + `"`},
+			want:  "connect to database: the server refused it with SQLSTATE 42704",
+		},
+		{
+			name:  "unresolved host",
+			cause: fmt.Errorf("hostname resolving error: %w", &net.DNSError{Err: "no such host", Name: fragment, IsNotFound: true}),
+			want:  "connect to database: a host name did not resolve",
+		},
+		{
+			name:  "timeout",
+			cause: fmt.Errorf("failed to connect to `user=%s`: %w", fragment, context.DeadlineExceeded),
+			want:  "connect to database: it timed out",
+		},
+		{
+			name:  "canceled",
+			cause: fmt.Errorf("failed to connect to `database=%s`: %w", fragment, context.Canceled),
+			want:  "connect to database: it was canceled",
+		},
+		{
+			name: "refused",
+			cause: &net.OpError{Op: "dial", Net: "tcp", Addr: &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 1},
+				Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)},
+			want: "connect to database: the server refused the network connection",
+		},
+		{
+			name:  "anything else",
+			cause: errors.New("tls error: certificate is not valid for " + fragment),
+			want:  "connect to database: the connection failed",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			err := newConnectFailure(test.cause)
+			if err.Error() != test.want {
+				t.Fatalf("Error() = %q, want %q", err.Error(), test.want)
+			}
+			if strings.Contains(err.Error(), fragment) {
+				t.Fatalf("Error() repeats connection text: %q", err.Error())
+			}
+			if !errors.Is(err, test.cause) {
+				t.Fatalf("errors.Is(%v, cause) = false", err)
+			}
+		})
+	}
+}

@@ -1,4 +1,4 @@
-// Command shadetree reports build identity during the service bootstrap.
+// Command shadetree imports fuel history and reports its build identity.
 package main
 
 import (
@@ -11,37 +11,48 @@ import (
 	"os"
 	"runtime"
 	"runtime/debug"
+	"slices"
+
+	// Embedded zone data lets SHADETREE_TIMEZONE resolve in minimal images.
+	_ "time/tzdata"
 )
 
 // main binds process inputs and confines process exit to the OS boundary.
 func main() {
-	if err := runme(context.Background(), os.Stdout, os.Stderr, os.Args[1:]); err != nil {
+	if err := runme(context.Background(), os.Stdout, os.Stderr, os.Args[1:], os.Getenv); err != nil {
 		os.Exit(1)
 	}
 }
 
-// runme drives the command with injected arguments, streams, and cancellation.
-// It renders diagnostics to stderr and returns errors without exiting the process.
-func runme(ctx context.Context, stdout, stderr io.Writer, args []string) error {
-	if err := runCommand(ctx, args, stdout); err != nil {
-		logger := slog.New(slog.NewJSONHandler(stderr, nil))
+// runme drives the command with injected arguments, streams, environment, and
+// cancellation. It renders diagnostics to stderr and returns errors without
+// exiting the process.
+func runme(ctx context.Context, stdout, stderr io.Writer, args []string, getenv func(string) string) error {
+	logger := slog.New(slog.NewJSONHandler(stderr, nil))
+	if err := runCommand(ctx, args, stdout, logger, getenv); err != nil {
 		logger.ErrorContext(ctx, "command failed", "error", err)
 		return err
 	}
 	return nil
 }
 
-func runCommand(ctx context.Context, args []string, output io.Writer) error {
+const usage = "usage: shadetree version | shadetree import lubelogger"
+
+func runCommand(ctx context.Context, args []string, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("command canceled: %w", err)
 	}
-	if len(args) != 1 || args[0] != "version" {
-		return errors.New("usage: shadetree version")
+	switch {
+	case slices.Equal(args, []string{"version"}):
+		if err := json.NewEncoder(output).Encode(buildIdentity()); err != nil {
+			return fmt.Errorf("write build identity: %w", err)
+		}
+		return nil
+	case slices.Equal(args, []string{"import", "lubelogger"}):
+		return importLubeLogger(ctx, output, logger, getenv)
+	default:
+		return errors.New(usage)
 	}
-	if err := json.NewEncoder(output).Encode(buildIdentity()); err != nil {
-		return fmt.Errorf("write build identity: %w", err)
-	}
-	return nil
 }
 
 type identity struct {

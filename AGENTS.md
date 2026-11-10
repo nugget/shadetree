@@ -22,11 +22,11 @@ scope and read existing code before making changes.
 - Prefer the standard library: `net/http` with `ServeMux`, `html/template`,
   `log/slog`, `embed`, and focused packages. Keep domain logic testable.
 - Keep `main` limited to binding process inputs and exiting. Delegate the command
-  lifecycle to `runme(ctx, stdout, stderr, args)`, which returns errors and routes
-  all terminal output through injected writers. Tests drive `runme` without
-  replacing process globals or exiting the test process. Inject environment,
-  filesystem, clock, database, and network dependencies explicitly as their
-  consumers arrive.
+  lifecycle to `runme(ctx, stdout, stderr, args, getenv)`, which returns errors
+  and routes all terminal output through injected writers. Tests drive `runme`
+  without replacing process globals or exiting the test process. Inject
+  environment, filesystem, clock, database, and network dependencies explicitly
+  as their consumers arrive.
 - Pre-approved dependencies: `github.com/jackc/pgx/v5` and `golang.org/x/crypto`
   for Argon2id. Discuss any other third-party dependency, its benefit, and its
   maintenance cost first. Do not implement cryptographic primitives yourself.

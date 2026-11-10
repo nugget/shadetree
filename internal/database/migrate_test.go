@@ -1,6 +1,7 @@
 package database_test
 
 import (
+	"context"
 	"errors"
 	"log/slog"
 	"slices"
@@ -239,12 +240,54 @@ func TestMigrateEmbeddedSchema(t *testing.T) {
 func TestOpenRejectsInvalidURLWithoutEchoingIt(t *testing.T) {
 	t.Parallel()
 	const secret = "hunter2"
-	_, err := database.Open(t.Context(), "postgres://user:"+secret+"@host:notaport/db")
-	if !errors.Is(err, database.ErrInvalidURL) {
-		t.Fatalf("Open() error = %v, want ErrInvalidURL", err)
+	urls := []string{
+		"postgres://user:" + secret + "@host:notaport/db",
+		// An unescaped "/", "?", "#", or "@" in a user name or password
+		// ends the user information early and moves the rest of the
+		// password into the host list, database name, or query.
+		"postgres://user:p@" + secret + "@127.0.0.1:55432/postgres",
+		"postgres://user:@" + secret + "@127.0.0.1:55432/postgres",
+		"postgres://user:Qx@" + secret + ",4nW8z@127.0.0.1:55432/fleet",
+		"postgres://fleet@home:4821," + secret + "@127.0.0.1:55432/postgres?sslmode=disable",
+		"postgres://user:4821/" + secret + "@127.0.0.1:55432/postgres",
+		"postgres://user:/" + secret + "@127.0.0.1:55432/postgres",
+		"postgresql://user:/" + secret + "?k@127.0.0.1:55432/postgres?sslmode=disable",
+		"postgres://user:4821/" + secret + "?k=v@127.0.0.1:55432/postgres",
+		"postgres://user:p@ss/" + secret + "?k=v@127.0.0.1:55432/postgres",
+		"postgres://user:4821#" + secret + "@127.0.0.1:55432/postgres",
 	}
-	if strings.Contains(err.Error(), secret) {
-		t.Fatalf("Open() error echoes the password: %v", err)
+	openers := map[string]func(context.Context, string) (*pgxpool.Pool, error){
+		"Open": database.Open, "OpenReadOnly": database.OpenReadOnly,
+	}
+	// Strings that parse but put a password fragment in the user, database,
+	// or host fail to connect without repeating it.
+	misquoted := []string{
+		"host=127.0.0.1 port=1 user=u password=KqHmZpRx user=" + secret + " dbname=postgres connect_timeout=1",
+		"postgres://127.0.0.1:1/postgres?user=u&password=KqHmZpRx&dbname=" + secret + "&connect_timeout=1",
+	}
+	for name, open := range openers {
+		for _, dsn := range misquoted {
+			_, err := open(t.Context(), dsn)
+			if err == nil || errors.Is(err, database.ErrInvalidURL) || strings.Contains(err.Error(), secret) {
+				t.Errorf("%s(misquoted %d-character string) error = %v, want a connection failure without the password", name, len(dsn), err)
+			}
+		}
+		// Percent-encoded reserved characters are accepted: this URL fails
+		// only when connecting to a closed port.
+		encoded := "postgres://user:" + "p%2F%3F%23%40ss" + "@127.0.0.1:1/fleet%40home?connect_timeout=1&application_name=a%40b"
+		if _, err := open(t.Context(), encoded); err == nil || errors.Is(err, database.ErrInvalidURL) {
+			t.Errorf("%s(percent-encoded URL) error = %v, want a connection failure", name, err)
+		}
+		for _, url := range urls {
+			_, err := open(t.Context(), url)
+			if !errors.Is(err, database.ErrInvalidURL) {
+				t.Errorf("%s(%d-character URL) error = %v, want ErrInvalidURL", name, len(url), err)
+				continue
+			}
+			if strings.Contains(err.Error(), secret) {
+				t.Errorf("%s() error echoes the password: %v", name, err)
+			}
+		}
 	}
 }
 

@@ -20,12 +20,14 @@ func TestRunme(t *testing.T) {
 		{name: "missing command", wantError: true},
 		{name: "unsupported command", args: []string{"serve"}, wantError: true},
 		{name: "extra argument", args: []string{"version", "extra"}, wantError: true},
+		{name: "unsupported import source", args: []string{"import", "roadtrip"}, wantError: true},
+		{name: "import without configuration", args: []string{"import", "lubelogger"}, wantError: true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			var output, diagnostics bytes.Buffer
-			err := runme(context.Background(), &output, &diagnostics, test.args)
+			err := runme(context.Background(), &output, &diagnostics, test.args, noEnv)
 			if (err != nil) != test.wantError {
 				t.Fatalf("runme() error = %v, want error %v", err, test.wantError)
 			}
@@ -58,7 +60,7 @@ func TestRunmeOutputError(t *testing.T) {
 	t.Parallel()
 	cause := errors.New("output unavailable")
 	var diagnostics bytes.Buffer
-	err := runme(context.Background(), failingWriter{err: cause}, &diagnostics, []string{"version"})
+	err := runme(context.Background(), failingWriter{err: cause}, &diagnostics, []string{"version"}, noEnv)
 	if !errors.Is(err, cause) {
 		t.Fatalf("runme() error = %v, want wrapped %v", err, cause)
 	}
@@ -70,7 +72,7 @@ func TestRunmeCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	var output, diagnostics bytes.Buffer
-	err := runme(ctx, &output, &diagnostics, []string{"version"})
+	err := runme(ctx, &output, &diagnostics, []string{"version"}, noEnv)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("runme() error = %v, want context cancellation", err)
 	}
@@ -98,6 +100,8 @@ func assertCommandError(t *testing.T, diagnostics *bytes.Buffer, wantError strin
 		t.Fatalf("expected one diagnostic, got %v", err)
 	}
 }
+
+func noEnv(string) string { return "" }
 
 type failingWriter struct{ err error }
 

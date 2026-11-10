@@ -37,8 +37,8 @@ Conventions:
   Fuel volume and unit price are `numeric(9,4)` and `numeric(7,4)`; Road Trip
   records some fill volumes to four decimal places.
 - Each vehicle records its distance and volume units. Odometer readings are
-  integers; an importer rounds a fractional reading to the nearest whole unit,
-  half up.
+  integers. Importers round a fractional reading to the nearest whole unit, and
+  money to the nearest cent, half up.
 - Fuel fills are `timestamptz`. A source's naive local times, and dates without a
   time (read as midnight), are interpreted in the garage timezone. Work records
   use `date`, so a calendar day never shifts.
@@ -71,7 +71,12 @@ maintenance, LubeLogger vehicles, LubeLogger fuel, or LubeLogger work.
   unit price, and partial fills. LubeLogger fuel rows whose notes end with the Road
   Trip sync tool's generated text, `<gallons> gallons @ $<price> from
   <station>`, are copies and are skipped; the importer counts them per vehicle.
-  Every other LubeLogger fuel row was entered directly and is imported.
+  Every other LubeLogger fuel row was entered directly and is imported. Its tags
+  and attachments are not.
+- **LubeLogger values are read as miles and US gallons**, the units it was used
+  with. The importer refuses electric and hour-metered vehicles. A vehicle's
+  name is its year, make, and model, and its VIN comes from a `VIN` extra
+  field.
 - **Vehicles, work records, costs, and attachments come from LubeLogger.** The
   importer reads them over SQL from a database restored from a fresh `pg_dump`,
   never from production. It opens the source read-only and refuses to run if the

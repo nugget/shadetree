@@ -1,0 +1,102 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/nugget/shadetree/internal/config"
+	"github.com/nugget/shadetree/internal/database/dbtest"
+)
+
+// roadTripExport is a minimal synthetic Road Trip export with two full fills.
+const roadTripExport = `ROAD TRIP CSV ",."
+Version,Language
+1500,en
+
+FUEL RECORDS
+Odometer (mi),Trip Distance,Date,Fill Amount,Fill Units,Price per Unit,Total Price,Partial Fill,MPG,Note,Octane,Location,Payment,Conditions,Reset,Categories,Flags,Currency Code,Currency Rate,Latitude,Longitude,ID,Trip Comp Fuel Economy,Trip Comp Avg. Speed,Trip Comp Temperature,Trip Comp Drive Time,Tank Number
+1000,,2024-1-2 7:30,10,Gal,3,30,,,,,,,,Reset,,,,,,,1,,,,,
+1300,300,2024-1-9,10,Gal,3,30.01,,30,,,,,,,,,,,,,2,,,,,
+
+VEHICLE
+Name,Odometer,Units,Notes,Tank Capacity,Tank Units,Home Currency,Flags,IconID,FuelUnits,TripComp Units,TripComp Speed,TripComp Temperature,TripComp Time Enabled,Odometer Shift
+Test Car,1300,MPG,,,,,,,0,,,,,
+`
+
+func TestImportRoadTrip(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write := func(name, text string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+		return path
+	}
+	mapping := write("vehicles.json", `{"Test Car": "roadtrip-only"}`)
+	exportPath := write("Test Car.csv", roadTripExport)
+	targetURL := dbtest.NewDatabase(t)
+	env := mapEnv(map[string]string{config.DatabaseURLEnv: targetURL, config.TimezoneEnv: "America/Chicago"})
+	want := `ROAD TRIP VEHICLE  SHADETREE VEHICLE  FILLS  GALLONS  COST   MPG CHECKED  MPG DIFFERENT
+Test Car           Test Car           2      20.0000  60.01  1            0
+Totals: vehicles 1, fills 2, MPG checked 1, MPG different 0.
+`
+	for run := range 2 {
+		var output, diagnostics bytes.Buffer
+		err := runme(t.Context(), &output, &diagnostics, []string{"import", "roadtrip", "-vehicles", mapping, exportPath}, env)
+		if err != nil {
+			t.Fatalf("run %d: runme() error = %v; diagnostics: %s", run, err, diagnostics.String())
+		}
+		if output.String() != want {
+			t.Fatalf("run %d: output =\n%s\nwant\n%s", run, output.String(), want)
+		}
+	}
+	// A naive Road Trip time is read in SHADETREE_TIMEZONE.
+	var filledAt string
+	if err := dbtest.OpenPool(t, targetURL).QueryRow(t.Context(),
+		`SELECT to_char(min(filled_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') FROM fuel_logs`).Scan(&filledAt); err != nil {
+		t.Fatalf("read imported fill: %v", err)
+	}
+	if filledAt != "2024-01-02T13:30:00Z" {
+		t.Fatalf("first fill filled_at = %s, want 2024-01-02T13:30:00Z", filledAt)
+	}
+}
+
+func TestImportRoadTripArguments(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	mapping := filepath.Join(dir, "vehicles.json")
+	if err := os.WriteFile(mapping, []byte(`{"Test Car": "roadtrip-only"}`), 0o600); err != nil {
+		t.Fatalf("write mapping: %v", err)
+	}
+	notExport := filepath.Join(dir, "notes.csv")
+	if err := os.WriteFile(notExport, []byte("a,b\n"), 0o600); err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+	env := mapEnv(map[string]string{config.DatabaseURLEnv: "postgres://u@127.0.0.1:1/x", config.TimezoneEnv: "UTC"})
+	tests := []struct {
+		name    string
+		args    []string
+		wantErr string
+	}{
+		{name: "no mapping", args: []string{notExport}, wantErr: "usage:"},
+		{name: "no exports", args: []string{"-vehicles", mapping}, wantErr: "usage:"},
+		{name: "unknown flag", args: []string{"-mapping", mapping, notExport}, wantErr: "flag provided but not defined"},
+		{name: "missing mapping file", args: []string{"-vehicles", filepath.Join(dir, "none.json"), notExport}, wantErr: "none.json"},
+		{name: "not an export", args: []string{"-vehicles", mapping, notExport}, wantErr: "notes.csv: not a Road Trip CSV export"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			var output, diagnostics bytes.Buffer
+			err := runme(context.Background(), &output, &diagnostics, append([]string{"import", "roadtrip"}, test.args...), env)
+			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+				t.Fatalf("runme() error = %v, want %q", err, test.wantErr)
+			}
+		})
+	}
+}

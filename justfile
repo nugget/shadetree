@@ -8,6 +8,12 @@ export GOFLAGS := "-mod=readonly"
 
 golangci := "go tool -modfile=tools/golangci-lint/go.mod golangci-lint"
 
+# Local PostgreSQL for development and integration tests, on loopback only.
+db_container := "shadetree-postgres"
+db_volume := "shadetree-postgres-data"
+db_image := "postgres:17.11-alpine@sha256:3540c0362c809df084ffac0ae69fe794515f9de92692f02178bcdce0ef0302ac"
+db_port := "55432"
+
 default:
     just --list
 
@@ -60,8 +66,52 @@ lint:
 vet:
     go vet ./...
 
+# Start (or reuse) the PostgreSQL 17 container and wait until it accepts
+# connections. Data persists in a named volume until `just db-destroy`.
+db-up:
+    #!/bin/sh
+    set -eu
+    docker version --format "{{{{.Server.Version}}" >/dev/null
+    # Recreate the container when the pinned image changes; the volume stays.
+    if docker container inspect {{db_container}} >/dev/null 2>&1; then
+        image=$(docker container inspect --format '{{{{.Config.Image}}' {{db_container}})
+        if [ "$image" != "{{db_image}}" ]; then
+            docker rm --force {{db_container}} >/dev/null
+        fi
+    fi
+    if ! docker container inspect {{db_container}} >/dev/null 2>&1; then
+        docker run --quiet --detach --name {{db_container}} \
+            --env POSTGRES_USER=shadetree \
+            --env POSTGRES_PASSWORD=shadetree \
+            --env POSTGRES_DB=shadetree \
+            --publish 127.0.0.1:{{db_port}}:5432 \
+            --volume {{db_volume}}:/var/lib/postgresql/data \
+            {{db_image}} >/dev/null
+    elif [ "$(docker container inspect --format '{{{{.State.Running}}' {{db_container}})" != true ]; then
+        docker start {{db_container}} >/dev/null
+    fi
+    tries=0
+    until docker exec {{db_container}} pg_isready --quiet --host 127.0.0.1 --username shadetree --dbname shadetree; do
+        tries=$((tries + 1))
+        if [ "$tries" -ge 60 ]; then
+            echo "PostgreSQL did not become ready in {{db_container}}" >&2
+            docker logs --tail 20 {{db_container}} >&2
+            exit 1
+        fi
+        sleep 1
+    done
+
+# Stop and remove the container, keeping its data volume.
+db-down:
+    docker version --format "{{{{.Server.Version}}" >/dev/null
+    if docker container inspect {{db_container}} >/dev/null 2>&1; then docker rm --force {{db_container}} >/dev/null; fi
+
+# Remove the container and its data volume.
+db-destroy: db-down
+    if docker volume inspect {{db_volume}} >/dev/null 2>&1; then docker volume rm {{db_volume}} >/dev/null; fi
+
 # Race detection and coverage in one run; tests are never served from cache.
-test:
+test: db-up
     go test -race -count=1 -timeout=5m -coverprofile=coverage.out ./...
 
 # Build the scanner for the host before selecting source-analysis targets.

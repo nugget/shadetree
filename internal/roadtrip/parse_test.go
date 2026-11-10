@@ -100,6 +100,16 @@ func TestParse(t *testing.T) {
 	}
 }
 
+// TestParseNoFills checks that a fuel header with no rows is an export with
+// no fills.
+func TestParseNoFills(t *testing.T) {
+	t.Parallel()
+	got, err := roadtrip.Parse(strings.NewReader(export(t, "Car", "MPG")), time.UTC)
+	if err != nil || got.Vehicle != "Car" || len(got.Fills) != 0 {
+		t.Fatalf("Parse() = %+v, %v; want vehicle Car with no fills", got, err)
+	}
+}
+
 func TestParseRejects(t *testing.T) {
 	t.Parallel()
 	good := fill{odometer: "1000", date: "2024-3-5 9:07", amount: "10"}
@@ -111,6 +121,12 @@ func TestParseRejects(t *testing.T) {
 	}{
 		{name: "not an export", text: "Odometer,Date\n1,2\n", wantErr: "not a Road Trip CSV export"},
 		{name: "no vehicle", text: "ROAD TRIP CSV \",.\"\nFUEL RECORDS\nOdometer (mi)\n", wantErr: "no VEHICLE row"},
+		{name: "no fuel section", text: "ROAD TRIP CSV \",.\"\nVEHICLE\nName,Units\nCar,MPG\n", wantErr: "no FUEL RECORDS header"},
+		{
+			name:    "fuel heading without a header",
+			text:    "ROAD TRIP CSV \",.\"\nFUEL RECORDS\n\nVEHICLE\nName,Units\nCar,MPG\n",
+			wantErr: "no FUEL RECORDS header",
+		},
 		{name: "metric vehicle", text: export(t, "Car", "L/100km", good), wantErr: `records "L/100km"`},
 		{name: "litres", text: export(t, "Car", "MPG", with(func(f *fill) { f.units = "L" })), wantErr: "fuel record 1: Fill Units"},
 		{name: "bad date", text: export(t, "Car", "MPG", good, with(func(f *fill) { f.date = "03/05/2024" })), wantErr: "fuel record 2: Date"},

@@ -163,9 +163,12 @@ func vehicleName(records [][]string) (string, error) {
 	return name, nil
 }
 
+// parseFills reads the FUEL RECORDS section. It requires the section's
+// header, so a file that lacks it is refused rather than read as a vehicle
+// with no fuel, which an import would apply by deleting the vehicle's fills.
 func parseFills(records [][]string, loc *time.Location) ([]Fill, error) {
 	if len(records) == 0 {
-		return nil, nil
+		return nil, errors.New("export has no FUEL RECORDS header")
 	}
 	columns, err := index(records[0], fuelColumns...)
 	if err != nil {

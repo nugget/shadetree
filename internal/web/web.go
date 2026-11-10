@@ -9,8 +9,10 @@ import (
 	"html/template"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/nugget/shadetree/internal/store"
@@ -74,6 +76,7 @@ func New(s Store, opts Options, logger *slog.Logger) (http.Handler, error) {
 	var handler http.Handler = mux
 	handler = http.NewCrossOriginProtection().Handler(handler)
 	handler = http.MaxBytesHandler(handler, maxRequestBody)
+	handler = loopbackHost(handler)
 	handler = securityHeaders(handler)
 	return logRequests(handler, logger), nil
 }
@@ -136,6 +139,24 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, status int, page st
 	if _, err := body.WriteTo(w); err != nil {
 		a.logger.DebugContext(r.Context(), "write response failed", "page", page, "error", err)
 	}
+}
+
+// loopbackHost refuses a request whose Host is not localhost or a loopback
+// address. The pages have no sign-in yet, so a site that rebinds its own
+// name to 127.0.0.1 must not be able to read them from a browser.
+func loopbackHost(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if name, _, err := net.SplitHostPort(host); err == nil {
+			host = name
+		}
+		host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+		if ip := net.ParseIP(host); !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) {
+			http.Error(w, "This server answers only to localhost and loopback addresses.", http.StatusMisdirectedRequest)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func securityHeaders(next http.Handler) http.Handler {

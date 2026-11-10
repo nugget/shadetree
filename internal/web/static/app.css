@@ -16,6 +16,14 @@ body {
 
 a { color: var(--wdw-teal-deep); }
 
+/* tokens.css swaps the outline for a soft shadow that a link cannot show
+ * clearly, so links get a solid outline instead. */
+.wdw a:focus-visible {
+  outline: 2px solid var(--wdw-teal-deep);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
 .site {
   background: var(--wdw-card);
   border-bottom: 1px solid var(--wdw-line);

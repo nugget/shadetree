@@ -39,7 +39,7 @@ func TestRunServer(t *testing.T) {
 	defer cancel()
 	handler := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, "ok") })
 	done := make(chan error, 1)
-	go func() { done <- runServer(ctx, listener, handler, slog.New(slog.DiscardHandler)) }()
+	go func() { done <- runServer(ctx, listener, handler, slog.New(slog.DiscardHandler), time.Second) }()
 
 	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+listener.Addr().String()+"/", nil)
 	if err != nil {
@@ -62,5 +62,50 @@ func TestRunServer(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("runServer() did not return after cancellation")
+	}
+}
+
+// TestRunServerCutsOffStuckRequests checks that a request still running when
+// the grace period ends is canceled rather than holding shutdown open.
+func TestRunServerCutsOffStuckRequests(t *testing.T) {
+	t.Parallel()
+	var listenConfig net.ListenConfig
+	listener, err := listenConfig.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	started, canceled := make(chan struct{}), make(chan struct{})
+	handler := http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+		close(canceled)
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- runServer(ctx, listener, handler, slog.New(slog.DiscardHandler), 100*time.Millisecond) }()
+	go func() {
+		request, err := http.NewRequestWithContext(context.Background(), http.MethodGet, "http://"+listener.Addr().String()+"/", nil)
+		if err != nil {
+			return
+		}
+		if response, err := http.DefaultClient.Do(request); err == nil {
+			_ = response.Body.Close()
+		}
+	}()
+	<-started
+	cancel()
+	select {
+	case err := <-done:
+		if err == nil || !strings.Contains(err.Error(), "shut down") {
+			t.Fatalf("runServer() error = %v, want a shutdown timeout", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("runServer() did not return after the grace period")
+	}
+	select {
+	case <-canceled:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the stuck request's context was not canceled")
 	}
 }

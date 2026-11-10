@@ -52,12 +52,13 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 		return fmt.Errorf("listen: %w", err)
 	}
 	logger.InfoContext(ctx, "serving", "address", "http://"+listener.Addr().String())
-	return runServer(ctx, listener, handler, logger)
+	return runServer(ctx, listener, handler, logger, shutdownTimeout)
 }
 
-// runServer serves handler on listener until ctx is canceled, then lets
-// requests in progress finish.
-func runServer(ctx context.Context, listener net.Listener, handler http.Handler, logger *slog.Logger) error {
+// runServer serves handler on listener until ctx is canceled, then gives
+// requests in progress up to grace to finish before closing their
+// connections, which cancels their contexts and any database work.
+func runServer(ctx context.Context, listener net.Listener, handler http.Handler, logger *slog.Logger, grace time.Duration) error {
 	server := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: readHeaderTimeout,
@@ -73,10 +74,10 @@ func runServer(ctx context.Context, listener net.Listener, handler http.Handler,
 		return fmt.Errorf("serve: %w", err)
 	case <-ctx.Done():
 	}
-	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), grace)
 	defer cancel()
 	if err := server.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("shut down: %w", err)
+		return errors.Join(fmt.Errorf("shut down: %w", err), server.Close())
 	}
 	if err := <-served; !errors.Is(err, http.ErrServerClosed) {
 		return fmt.Errorf("serve: %w", err)

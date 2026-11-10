@@ -53,6 +53,7 @@ func TestPages(t *testing.T) {
 	handler, log := newHandler(t)
 	tests := []struct {
 		name, method, path string
+		host               string
 		header             map[string]string
 		wantStatus         int
 		want               []string // in this order
@@ -92,6 +93,11 @@ func TestPages(t *testing.T) {
 			header: map[string]string{"Sec-Fetch-Site": "cross-site"}, wantStatus: http.StatusForbidden,
 		},
 		{name: "same-origin POST", method: http.MethodPost, path: "/", wantStatus: http.StatusMethodNotAllowed},
+		{name: "localhost", path: "/vehicles/2", host: "localhost:8080", wantStatus: http.StatusOK},
+		{name: "IPv6 loopback", path: "/vehicles/2", host: "[::1]:8080", wantStatus: http.StatusOK},
+		{name: "rebound host name", path: "/vehicles/1", host: "attacker.example:8080", wantStatus: http.StatusMisdirectedRequest,
+			wantNot: []string{"Roadster"}},
+		{name: "LAN address", path: "/", host: "192.168.1.5:8080", wantStatus: http.StatusMisdirectedRequest},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -100,6 +106,10 @@ func TestPages(t *testing.T) {
 				method = http.MethodGet
 			}
 			request := httptest.NewRequestWithContext(t.Context(), method, test.path, nil)
+			request.Host = "127.0.0.1:8080"
+			if test.host != "" {
+				request.Host = test.host
+			}
 			for key, value := range test.header {
 				request.Header.Set(key, value)
 			}

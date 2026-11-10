@@ -55,3 +55,14 @@ func newConnectFailure(err error) error {
 	}
 	return &connectFailure{reason: reason, cause: err}
 }
+
+// Redact reports a connection failure by its cause alone, as Open does, for
+// errors that arise after startup when a pool opens a new connection, such
+// as after the server restarts. Any other error is returned unchanged.
+func Redact(err error) error {
+	var connectErr *pgconn.ConnectError
+	if errors.As(err, &connectErr) {
+		return newConnectFailure(err)
+	}
+	return err
+}

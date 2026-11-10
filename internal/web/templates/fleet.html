@@ -1,0 +1,26 @@
+{{define "content"}}
+<h1>Fleet</h1>
+<p class="lede">{{len .Vehicles}} vehicles</p>
+{{if .Vehicles}}
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Vehicle</th><th class="num">Fills</th><th>Last fill</th><th class="num">Odometer</th><th class="num">Economy</th></tr>
+</thead>
+<tbody>
+{{range .Vehicles}}
+<tr>
+<td><a href="/vehicles/{{.ID}}">{{.Name}}</a></td>
+<td class="num">{{.Fills}}</td>
+<td class="date">{{.LastFill}}</td>
+<td class="num">{{.Odometer}}</td>
+<td class="num">{{.Economy}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+</div>
+{{else}}
+<p class="empty">No vehicles yet. Import them with <code>shadetree import lubelogger</code>.</p>
+{{end}}
+{{end}}

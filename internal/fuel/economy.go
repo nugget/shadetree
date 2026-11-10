@@ -66,3 +66,23 @@ func Compute(fills []Fill) []Economy {
 
 // scale converts a Volume to whole units.
 const scale = 10_000
+
+// Overall returns the economy across every stretch that Compute measured:
+// their total distance divided by their total volume. It reports false when
+// economies holds no valid result for fills.
+func Overall(fills []Fill, economies []Economy) (float64, bool) {
+	var distance, volume int64
+	for i, economy := range economies {
+		if !economy.Valid {
+			continue
+		}
+		distance += fills[i].Odometer - fills[economy.Since].Odometer
+		for _, fill := range fills[economy.Since+1 : i+1] {
+			volume += fill.Volume
+		}
+	}
+	if volume == 0 {
+		return 0, false
+	}
+	return float64(distance) / float64(volume) * scale, true
+}

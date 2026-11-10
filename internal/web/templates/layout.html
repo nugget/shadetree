@@ -1,0 +1,17 @@
+{{define "layout"}}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · {{.Garage}}</title>
+<link rel="stylesheet" href="/static/tokens.css">
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body class="wdw">
+<header class="site"><a href="/">{{.Garage}}</a></header>
+<main>
+{{template "content" .}}
+</main>
+</body>
+</html>
+{{end}}

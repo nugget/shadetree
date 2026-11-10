@@ -27,7 +27,7 @@ func ReadMapping(r io.Reader) (Mapping, error) {
 	if err := decoder.Decode(&raw); err != nil {
 		return nil, fmt.Errorf("read vehicle mapping: %w", err)
 	}
-	if decoder.More() {
+	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return nil, errors.New("read vehicle mapping: unexpected data after the JSON object")
 	}
 	mapping := make(Mapping, len(raw))

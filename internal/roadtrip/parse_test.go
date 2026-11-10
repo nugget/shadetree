@@ -171,6 +171,9 @@ func TestReadMapping(t *testing.T) {
 		{name: "names collide when trimmed", text: `{"Car": 1, "Car ": 2}`, wantErr: "listed twice"},
 		{name: "not an object", text: `[1]`, wantErr: "read vehicle mapping"},
 		{name: "trailing data", text: `{"Car": 1} {}`, wantErr: "unexpected data"},
+		{name: "trailing bracket", text: `{"Car": 1}]`, wantErr: "unexpected data"},
+		{name: "trailing brace", text: `{"Car": 1}}`, wantErr: "unexpected data"},
+		{name: "trailing whitespace", text: "{\"Car\": 1}\n\n", want: roadtrip.Mapping{"Car": 1}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

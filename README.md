@@ -8,9 +8,10 @@ what needs attention next. Your garage, your records, your infrastructure.
 
 ## Status
 
-Pre-alpha. The repository holds the Go foundation, its CI gate, the
-PostgreSQL schema for vehicles and fuel, and the `shadetree import lubelogger`
-and `shadetree import roadtrip` commands; there is no web service yet. The current milestone is **M1 Fuel history
+Pre-alpha. `shadetree import lubelogger` and `shadetree import roadtrip` load
+vehicles and fuel history into PostgreSQL, and `shadetree serve` shows the
+fleet and each vehicle's fuel log with MPG on a loopback address, without
+sign-in. The current milestone is **M1 Fuel history
 (local)** in the [roadmap](#roadmap).
 
 ## Scope

@@ -72,3 +72,39 @@ func TestCompute(t *testing.T) {
 		})
 	}
 }
+
+func TestOverall(t *testing.T) {
+	t.Parallel()
+	gallons := func(v int64) int64 { return v * 10_000 }
+	tests := []struct {
+		name   string
+		fills  []fuel.Fill
+		want   float64
+		wantOK bool
+	}{
+		{name: "no fills"},
+		{name: "one fill", fills: []fuel.Fill{{Odometer: 100, Volume: gallons(10)}}},
+		{
+			name: "stretches weighted by volume, with a missed fill between them",
+			fills: []fuel.Fill{
+				{Odometer: 100, Volume: gallons(10)},
+				{Odometer: 400, Volume: gallons(10)},
+				{Odometer: 500, Volume: gallons(4), Partial: true},
+				{Odometer: 700, Volume: gallons(6)},
+				{Odometer: 5000, Volume: gallons(9), FollowsMissedFill: true},
+				{Odometer: 5100, Volume: gallons(5)},
+			},
+			// (300 + 300 + 100) miles over (10 + 10 + 5) gallons.
+			want: 28, wantOK: true,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			got, ok := fuel.Overall(test.fills, fuel.Compute(test.fills))
+			if ok != test.wantOK || math.Abs(got-test.want) > 1e-9 {
+				t.Fatalf("Overall() = %v, %v; want %v, %v", got, ok, test.want, test.wantOK)
+			}
+		})
+	}
+}

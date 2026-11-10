@@ -36,11 +36,12 @@ Environment variables, read by `serve` and `import`:
   and refuses it if it is the Shadetree database, which it detects with
   `pg_control_system()`. PostgreSQL lets every role run that function unless
   a server administrator revokes it.
-- `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`.
-- `SHADETREE_GARAGE_NAME` and `SHADETREE_LOGO_PATH` are optional.
+- `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`. Until accounts arrive in M2
+  it must be a loopback IP address and port.
+- `SHADETREE_GARAGE_NAME` is optional and titles the pages.
 
 Later milestones add their settings here, such as the public URL and trusted
-proxy networks in M2 and the data directory in M3.
+proxy networks in M2, and the logo and data directory in M3.
 
 ## Importing history
 

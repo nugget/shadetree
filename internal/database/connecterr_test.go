@@ -77,3 +77,24 @@ func TestConnectFailureOmitsConnectionText(t *testing.T) {
 		})
 	}
 }
+
+func TestRedact(t *testing.T) {
+	t.Parallel()
+	_, err := pgconn.Connect(t.Context(), "postgres://exampleuser@127.0.0.1:1/exampledb?connect_timeout=2")
+	var connectErr *pgconn.ConnectError
+	if !errors.As(err, &connectErr) {
+		t.Fatalf("Connect() error = %v, want a *pgconn.ConnectError", err)
+	}
+	redacted := Redact(fmt.Errorf("list vehicles: %w", err))
+	if text := redacted.Error(); strings.Contains(text, "exampleuser") || strings.Contains(text, "exampledb") ||
+		strings.Contains(text, "127.0.0.1") {
+		t.Fatalf("Redact() = %q, want no user, database, or host", text)
+	}
+	if !errors.Is(redacted, err) {
+		t.Fatalf("Redact() lost its cause")
+	}
+	other := errors.New("syntax error")
+	if got := Redact(other); !errors.Is(got, other) || got.Error() != other.Error() {
+		t.Fatalf("Redact() changed an error that is not a connection failure")
+	}
+}

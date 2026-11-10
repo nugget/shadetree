@@ -1,4 +1,5 @@
-// Command shadetree imports fuel history and reports its build identity.
+// Command shadetree serves the garage's pages, imports fuel history, and
+// reports its build identity.
 package main
 
 import (
@@ -9,17 +10,23 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"os/signal"
 	"runtime"
 	"runtime/debug"
 	"slices"
+	"syscall"
 
 	// Embedded zone data lets SHADETREE_TIMEZONE resolve in minimal images.
 	_ "time/tzdata"
 )
 
 // main binds process inputs and confines process exit to the OS boundary.
+// An interrupt or SIGTERM cancels the command's context.
 func main() {
-	if err := runme(context.Background(), os.Stdout, os.Stderr, os.Args[1:], os.Getenv); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	err := runme(ctx, os.Stdout, os.Stderr, os.Args[1:], os.Getenv)
+	stop()
+	if err != nil {
 		os.Exit(1)
 	}
 }
@@ -36,7 +43,7 @@ func runme(ctx context.Context, stdout, stderr io.Writer, args []string, getenv 
 	return nil
 }
 
-const usage = "usage: shadetree version | shadetree import lubelogger | shadetree import roadtrip -vehicles MAPPING.json EXPORT.csv [EXPORT.csv ...]"
+const usage = "usage: shadetree version | shadetree serve | shadetree import lubelogger | shadetree import roadtrip -vehicles MAPPING.json EXPORT.csv [EXPORT.csv ...]"
 
 func runCommand(ctx context.Context, args []string, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
 	if err := ctx.Err(); err != nil {
@@ -48,6 +55,8 @@ func runCommand(ctx context.Context, args []string, output io.Writer, logger *sl
 			return fmt.Errorf("write build identity: %w", err)
 		}
 		return nil
+	case slices.Equal(args, []string{"serve"}):
+		return serve(ctx, logger, getenv)
 	case slices.Equal(args, []string{"import", "lubelogger"}):
 		return importLubeLogger(ctx, output, logger, getenv)
 	case len(args) >= 2 && args[0] == "import" && args[1] == "roadtrip":

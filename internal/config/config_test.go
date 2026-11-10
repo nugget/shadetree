@@ -64,3 +64,37 @@ func TestLoad(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadServe(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, listen, garage string
+		want                 config.Serve
+		wantErr              string
+	}{
+		{name: "defaults", want: config.Serve{Listen: "127.0.0.1:8080", GarageName: "Shadetree"}},
+		{name: "IPv4 loopback", listen: "127.0.0.1:9000", garage: " Example Garage ", want: config.Serve{Listen: "127.0.0.1:9000", GarageName: "Example Garage"}},
+		{name: "IPv6 loopback", listen: "[::1]:8080", want: config.Serve{Listen: "[::1]:8080", GarageName: "Shadetree"}},
+		{name: "all interfaces", listen: ":8080", wantErr: "loopback"},
+		{name: "unspecified address", listen: "0.0.0.0:8080", wantErr: "loopback"},
+		{name: "LAN address", listen: "192.168.1.5:8080", wantErr: "loopback"},
+		{name: "host name", listen: "localhost:8080", wantErr: "loopback"},
+		{name: "no port", listen: "127.0.0.1", wantErr: config.ListenEnv},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			env := map[string]string{config.ListenEnv: test.listen, config.GarageNameEnv: test.garage}
+			got, err := config.LoadServe(func(key string) string { return env[key] })
+			if test.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+					t.Fatalf("LoadServe() error = %v, want %q", err, test.wantErr)
+				}
+				return
+			}
+			if err != nil || got != test.want {
+				t.Fatalf("LoadServe() = %+v, %v; want %+v", got, err, test.want)
+			}
+		})
+	}
+}

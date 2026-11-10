@@ -1,0 +1,32 @@
+package web
+
+import (
+	"testing"
+
+	"github.com/nugget/shadetree/internal/store"
+)
+
+func TestFormatting(t *testing.T) {
+	t.Parallel()
+	tests := []struct{ got, want string }{
+		{groupDigits("0"), "0"},
+		{groupDigits("999"), "999"},
+		{groupDigits("1000"), "1,000"},
+		{groupDigits("45678"), "45,678"},
+		{groupDigits("1234567"), "1,234,567"},
+		{threePlaces(101255), "10.126"},
+		{threePlaces(101245), "10.125"},
+		{threePlaces(45617285), "4,561.729"},
+		{threePlaces(4), "0.000"},
+		{money(1617474), "16,174.74"},
+		{money(5), "0.05"},
+		{unitsOf(store.Vehicle{DistanceUnit: "mi", VolumeUnit: "us_gal"}).Economy, "MPG"},
+		{unitsOf(store.Vehicle{DistanceUnit: "km", VolumeUnit: "l"}).Economy, "km/L"},
+		{unitsOf(store.Vehicle{DistanceUnit: "km", VolumeUnit: "l"}).VolumeTitle, "Liters"},
+	}
+	for i, test := range tests {
+		if test.got != test.want {
+			t.Errorf("case %d = %q, want %q", i, test.got, test.want)
+		}
+	}
+}

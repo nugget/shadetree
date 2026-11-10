@@ -2,13 +2,13 @@ package lubelogger
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
-	"math"
 	"regexp"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/nugget/shadetree/internal/decimal"
 )
 
 // Vehicle is a LubeLogger vehicle in Shadetree's columns. LubeLogger vehicles
@@ -81,9 +81,6 @@ const volumeScale = 4
 // exact format, so a note typed by hand is less likely to be taken for a copy.
 var syncSuffix = regexp.MustCompile(`(?:^|\n)[0-9]+\.[0-9]{2} gallons @ \$[0-9]+\.[0-9]{2} from(?: [^\n]*)?$`)
 
-// decimalText is the plain decimal notation LubeLogger's JSON numbers use.
-var decimalText = regexp.MustCompile(`^([0-9]+)(?:\.([0-9]+))?$`)
-
 // parseVehicle converts one app.vehicles row. Errors name the LubeLogger ID,
 // never the VIN or plate.
 func parseVehicle(id int64, data []byte) (Vehicle, error) {
@@ -147,18 +144,18 @@ func parseFill(id, vehicleID int64, data []byte, loc *time.Location) (fill Fill,
 	if err != nil {
 		return Fill{}, false, fmt.Errorf("LubeLogger fuel record %d: Date: %w", id, err)
 	}
-	odometer, err := scaledHalfUp(src.Mileage.String(), 0)
+	odometer, err := decimal.ParseScaled(src.Mileage.String(), 0)
 	if err != nil {
 		return Fill{}, false, fmt.Errorf("LubeLogger fuel record %d: Mileage: %w", id, err)
 	}
-	volume, err := scaledHalfUp(src.Gallons.String(), volumeScale)
+	volume, err := decimal.ParseScaled(src.Gallons.String(), volumeScale)
 	if err != nil {
 		return Fill{}, false, fmt.Errorf("LubeLogger fuel record %d: Gallons: %w", id, err)
 	}
 	if volume == 0 {
 		return Fill{}, false, fmt.Errorf("LubeLogger fuel record %d: Gallons %q is not positive", id, src.Gallons)
 	}
-	cost, err := scaledHalfUp(src.Cost.String(), 2)
+	cost, err := decimal.ParseScaled(src.Cost.String(), 2)
 	if err != nil {
 		return Fill{}, false, fmt.Errorf("LubeLogger fuel record %d: Cost: %w", id, err)
 	}
@@ -167,7 +164,7 @@ func parseFill(id, vehicleID int64, data []byte, loc *time.Location) (fill Fill,
 		VehicleSourceID:   vehicleID,
 		FilledAt:          filledAt,
 		Odometer:          odometer,
-		Volume:            fmt.Sprintf("%d.%04d", volume/10_000, volume%10_000),
+		Volume:            decimal.FormatScaled(volume, volumeScale),
 		CostCents:         cost,
 		Partial:           !src.IsFillToFull,
 		FollowsMissedFill: src.MissedFuelUp,
@@ -195,34 +192,6 @@ func parseLocalDate(text string, loc *time.Location) (time.Time, error) {
 		return end, nil
 	}
 	return local, nil
-}
-
-// scaledHalfUp returns the non-negative decimal text multiplied by 10^scale
-// and rounded half up to an integer, without floating point.
-func scaledHalfUp(text string, scale int) (int64, error) {
-	match := decimalText.FindStringSubmatch(text)
-	if match == nil {
-		return 0, fmt.Errorf("%q is not a non-negative decimal number", text)
-	}
-	whole, fraction := match[1], match[2]
-	roundUp := false
-	if len(fraction) > scale {
-		roundUp = fraction[scale] >= '5'
-		fraction = fraction[:scale]
-	} else {
-		fraction += strings.Repeat("0", scale-len(fraction))
-	}
-	value, err := strconv.ParseInt(whole+fraction, 10, 64)
-	if errors.Is(err, strconv.ErrRange) || (roundUp && value == math.MaxInt64) {
-		return 0, fmt.Errorf("%q is too large", text)
-	}
-	if err != nil {
-		return 0, fmt.Errorf("parse %q: %w", text, err)
-	}
-	if roundUp {
-		value++
-	}
-	return value, nil
 }
 
 // extraValue returns the value of the first extra field with the given name,

@@ -65,7 +65,8 @@ Conventions:
 
 Shadetree replaces LubeLogger and Road Trip MPG, so it imports their history. An
 import source is one tool's records of one type: Road Trip fuel, Road Trip
-maintenance, LubeLogger vehicles, LubeLogger fuel, or LubeLogger work.
+maintenance, Road Trip-only vehicles, LubeLogger vehicles, LubeLogger fuel, or
+LubeLogger work.
 
 - **Fuel comes from Road Trip CSV exports**, which keep time of day, fuel grade,
   unit price, and partial fills. LubeLogger fuel rows whose notes end with the Road
@@ -101,9 +102,17 @@ maintenance, LubeLogger vehicles, LubeLogger fuel, or LubeLogger work.
   tool before its final import.
 - A vehicle mapping file, kept outside the repository and reviewed by the
   operator, maps each Road Trip vehicle to a LubeLogger vehicle or marks it as
-  Road Trip only. The importer refuses unmapped vehicles.
+  Road Trip only. It is a JSON object keyed by Road Trip vehicle name, whose
+  values are LubeLogger vehicle IDs or `"roadtrip-only"`. The importer refuses
+  unmapped vehicles and a mapped vehicle without an export, so each run replaces
+  all Road Trip fuel. A Road Trip-only vehicle is created with its Road Trip
+  name; the LubeLogger import must run before a Road Trip import that maps to
+  its vehicles.
 - Importers print per-vehicle counts, volume, and cost totals so each run can be
-  reconciled against its source. Real exports stay outside the repository.
+  reconciled against its source. The Road Trip importer also compares computed
+  MPG with Road Trip's on each full fill whose calculation uses only that
+  export's fills with whole-mile readings, and lists any that differ. Real
+  exports stay outside the repository.
 
 ## Accounts and security
 

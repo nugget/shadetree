@@ -36,7 +36,7 @@ func runme(ctx context.Context, stdout, stderr io.Writer, args []string, getenv 
 	return nil
 }
 
-const usage = "usage: shadetree version | shadetree import lubelogger"
+const usage = "usage: shadetree version | shadetree import lubelogger | shadetree import roadtrip -vehicles MAPPING.json EXPORT.csv [EXPORT.csv ...]"
 
 func runCommand(ctx context.Context, args []string, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
 	if err := ctx.Err(); err != nil {
@@ -50,6 +50,8 @@ func runCommand(ctx context.Context, args []string, output io.Writer, logger *sl
 		return nil
 	case slices.Equal(args, []string{"import", "lubelogger"}):
 		return importLubeLogger(ctx, output, logger, getenv)
+	case len(args) >= 2 && args[0] == "import" && args[1] == "roadtrip":
+		return importRoadTrip(ctx, args[2:], output, logger, getenv)
 	default:
 		return errors.New(usage)
 	}

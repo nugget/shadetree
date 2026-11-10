@@ -42,6 +42,13 @@ Environment variables, read by `serve` and `import`:
 Later milestones add their settings here, such as the public URL and trusted
 proxy networks in M2 and the data directory in M3.
 
+## Importing history
+
+Run `shadetree import lubelogger` first, then `shadetree import roadtrip
+-vehicles MAPPING.json EXPORT.csv...` with one Road Trip CSV export per vehicle.
+The mapping file is described in [design.md](design.md#imports). Each command
+prints per-vehicle totals to compare with its source, and can be re-run.
+
 ## Backups
 
 Once people log records in Shadetree, it holds the only copy of them, so backups

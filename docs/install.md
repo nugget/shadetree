@@ -33,7 +33,9 @@ Environment variables, read by `serve` and `import`:
   database, or host.
 - `import lubelogger` also requires `SHADETREE_LUBELOGGER_DATABASE_URL`, a
   database restored from a LubeLogger `pg_dump`. Shadetree opens it read-only
-  and refuses it if it is the Shadetree database.
+  and refuses it if it is the Shadetree database, which it detects with
+  `pg_control_system()`. PostgreSQL lets every role run that function unless
+  a server administrator revokes it.
 - `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`.
 - `SHADETREE_GARAGE_NAME` and `SHADETREE_LOGO_PATH` are optional.
 

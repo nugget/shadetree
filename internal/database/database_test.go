@@ -1,9 +1,14 @@
 package database_test
 
 import (
+	"context"
+	"crypto/rand"
 	"errors"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/nugget/shadetree/internal/database"
@@ -47,5 +52,43 @@ func TestIdentity(t *testing.T) {
 	}
 	if first == other {
 		t.Fatalf("two databases share identity %q", first)
+	}
+}
+
+// TestIdentityAsOrdinaryRole checks that a role with no privileges beyond
+// PostgreSQL's defaults can run Identity, as the owner of a Shadetree or
+// restored LubeLogger database usually is.
+func TestIdentityAsOrdinaryRole(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.OpenPool(t, dbtest.NewDatabase(t))
+	want, err := database.Identity(t.Context(), pool)
+	if err != nil {
+		t.Fatalf("Identity() as the test administrator: %v", err)
+	}
+	// Roles belong to the whole server, so the name is random.
+	role := pgx.Identifier{"shadetree_test_" + strings.ToLower(rand.Text())}.Sanitize()
+	if _, err := pool.Exec(t.Context(), "CREATE ROLE "+role+" NOLOGIN NOSUPERUSER NOINHERIT"); err != nil {
+		t.Fatalf("create role: %v", err)
+	}
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if _, err := pool.Exec(ctx, "DROP ROLE "+role); err != nil {
+			t.Errorf("drop role: %v", err)
+		}
+	})
+	var got string
+	err = pgx.BeginFunc(t.Context(), pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(t.Context(), "SET LOCAL ROLE "+role); err != nil {
+			return err
+		}
+		got, err = database.Identity(t.Context(), tx)
+		return err
+	})
+	if err != nil {
+		t.Fatalf("Identity() as an ordinary role: %v", err)
+	}
+	if got != want {
+		t.Fatalf("Identity() as an ordinary role = %q, want %q", got, want)
 	}
 }

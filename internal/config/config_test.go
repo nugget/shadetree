@@ -76,6 +76,10 @@ func TestLoadServe(t *testing.T) {
 		{name: "IPv4 loopback", listen: "127.0.0.1:9000", garage: " Example Garage ", want: config.Serve{Listen: "127.0.0.1:9000", GarageName: "Example Garage"}},
 		{name: "IPv6 loopback", listen: "[::1]:8080", want: config.Serve{Listen: "[::1]:8080", GarageName: "Shadetree"}},
 		{name: "all interfaces", listen: ":8080", wantErr: "loopback"},
+		{
+			name: "all interfaces behind a proxy", listen: ":8080", publicURL: "https://shadetree.example.net",
+			want: config.Serve{Listen: ":8080", GarageName: "Shadetree", PublicHost: "shadetree.example.net"},
+		},
 		{name: "unspecified address", listen: "0.0.0.0:8080", wantErr: "loopback"},
 		{name: "LAN address", listen: "192.168.1.5:8080", wantErr: "loopback"},
 		{name: "host name", listen: "localhost:8080", wantErr: "loopback"},

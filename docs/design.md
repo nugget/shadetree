@@ -17,7 +17,7 @@ request.
 | Database | PostgreSQL through `pgx/v5` and `pgxpool`, with one application role. Integration tests run against PostgreSQL 17. |
 | Migrations | Numbered SQL files embedded in the binary and applied by a small in-house runner that holds an advisory lock, runs each file in a transaction, and refuses a database newer than the binary. |
 | Files | Attachments are stored on a data volume under SHA-256 names and accessed through `os.Root`. |
-| Deployment | An amd64 OCI image run as a Portainer stack with its own PostgreSQL. Until accounts arrive in M3, the stack is reachable only on a tailnet, through a Tailscale sidecar that serves HTTPS to `serve` on loopback; from M3, Traefik routes a public hostname to it. The repository ships only an example stack; site-specific settings live in a private deployment repository. |
+| Deployment | An amd64 OCI image run as a Portainer stack with its own PostgreSQL. Traefik routes to it over a Docker network: until accounts arrive in M3 only through an entrypoint on the host's tailnet interface, and from M3 also through a public one. The repository ships only an example stack; site-specific settings live in a private deployment repository. |
 
 ## Data model
 
@@ -116,11 +116,11 @@ LubeLogger work.
 
 ## Accounts and security
 
-Until accounts exist in M3, `serve` listens only on a loopback address and
-refuses any other, and a deployment is reachable only on a tailnet. It answers
-only requests addressed to localhost, a loopback address, or the host of the
-configured public URL, so a site that rebinds its name to a loopback address
-cannot read the pages. From M3 a deployment may be reachable from the internet,
+Until accounts exist in M3, a deployment is reachable only on a tailnet.
+`serve` listens on a loopback address unless a public URL is configured for a
+proxy in another container, and it answers only requests addressed to
+localhost, a loopback address, or the public URL's host, so a site that
+rebinds its name to a reachable address cannot read the pages. From M3 a deployment may be reachable from the internet,
 so this minimum applies before anyone but the developer uses it:
 
 - **Passwords:** Argon2id from `golang.org/x/crypto` with fixed, versioned

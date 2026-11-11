@@ -55,8 +55,9 @@ scope and read existing code before making changes.
 - Accounts arrive in M3 and are local only, as described in docs/design.md.
   From then on every non-public route requires a session, and admin actions check
   the admin flag. An opaque ID is not an authorization check. Before M3 there is
-  no sign-in, so `serve` listens only on loopback and a deployment is reachable
-  only on a tailnet.
+  no sign-in, so a deployment is reachable only on a tailnet, and `serve`
+  listens on loopback unless a public URL pins it to one hostname behind a
+  tailnet-only proxy.
 - Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
   headers only from configured proxies.
 - Keep secrets, session tokens, connection strings, VINs, plates, locations, and

@@ -44,8 +44,8 @@ milestone.
   Trip's on every full fill whose calculation uses only Road Trip fills with
   whole-number odometer readings.
 - **M2 Production on a tailnet.** A container image published on version tags
-  and a self-contained Portainer stack: Shadetree, its own PostgreSQL, and a
-  Tailscale sidecar that serves the pages only to the tailnet over HTTPS. The
+  and a Portainer stack of Shadetree and its own PostgreSQL, which the host's
+  Traefik serves over HTTPS only on its tailnet interface. The
   LubeLogger and Road Trip histories are imported into the production database,
   Road Trip fuel is re-imported on a schedule while Road Trip stays in use, and
   the database has verified nightly backups. There is still no sign-in, so there

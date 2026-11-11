@@ -68,18 +68,20 @@ const DefaultListen = "127.0.0.1:8080"
 
 // Serve holds the settings that only `serve` reads.
 type Serve struct {
-	// Listen is a loopback host:port. Until accounts arrive, Shadetree has no
-	// sign-in, so it refuses any other address.
+	// Listen is the host:port to listen on. Until accounts arrive, Shadetree
+	// has no sign-in, so it is a loopback address unless PublicHost is set.
 	Listen string
 	// GarageName titles the pages; it is "Shadetree" when unset.
 	GarageName string
-	// PublicHost is the host name from PublicURLEnv, such as a tailnet name
-	// served by a Tailscale proxy, or "" when unset. Requests may use it as
-	// well as localhost and loopback addresses.
+	// PublicHost is the host name from PublicURLEnv, such as a tailnet-only
+	// name that a reverse proxy routes to Shadetree, or "" when unset.
+	// Requests may use it as well as localhost and loopback addresses.
 	PublicHost string
 }
 
-// LoadServe reads the `serve` settings through getenv.
+// LoadServe reads the `serve` settings through getenv. A listen address other
+// than loopback, which a reverse proxy in another container needs, requires a
+// public URL, so that only requests for that one name are answered.
 func LoadServe(getenv func(string) string) (Serve, error) {
 	listen := getenv(ListenEnv)
 	if listen == "" {
@@ -89,16 +91,17 @@ func LoadServe(getenv func(string) string) (Serve, error) {
 	if err != nil {
 		return Serve{}, fmt.Errorf("%s: %w", ListenEnv, err)
 	}
-	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
-		return Serve{}, fmt.Errorf("%s must be a loopback IP address and port, such as %s; Shadetree has no sign-in yet", ListenEnv, DefaultListen)
+	publicHost, err := publicHost(getenv(PublicURLEnv))
+	if err != nil {
+		return Serve{}, err
+	}
+	if ip := net.ParseIP(host); (ip == nil || !ip.IsLoopback()) && publicHost == "" {
+		return Serve{}, fmt.Errorf("%s must be a loopback IP address and port, such as %s, unless %s is set; Shadetree has no sign-in yet",
+			ListenEnv, DefaultListen, PublicURLEnv)
 	}
 	name := strings.TrimSpace(getenv(GarageNameEnv))
 	if name == "" {
 		name = "Shadetree"
-	}
-	publicHost, err := publicHost(getenv(PublicURLEnv))
-	if err != nil {
-		return Serve{}, err
 	}
 	return Serve{Listen: listen, GarageName: name, PublicHost: publicHost}, nil
 }

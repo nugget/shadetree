@@ -5,6 +5,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -100,5 +101,45 @@ func TestImportRoadTripArguments(t *testing.T) {
 				t.Fatalf("runme() error = %v, want %q", err, test.wantErr)
 			}
 		})
+	}
+}
+
+// TestExportPaths checks that a directory's name is read literally, not as a
+// pattern, and that only the .csv files directly inside it are taken.
+func TestExportPaths(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	mkdir := func(parts ...string) string {
+		dir := filepath.Join(append([]string{base}, parts...)...)
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			t.Fatalf("mkdir: %v", err)
+		}
+		return dir
+	}
+	touch := func(dir, name string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+		return path
+	}
+	bracketed := mkdir("exports[1]")
+	sibling := mkdir("exports1")
+	touch(sibling, "Stale Car.csv")
+	b := touch(bracketed, "B Car.csv")
+	a := touch(bracketed, "A Car.CSV")
+	touch(bracketed, "notes.txt")
+	mkdir("exports[1]", "nested.csv")
+	single := touch(base, "Single.csv")
+
+	got, err := exportPaths([]string{bracketed, single})
+	if err != nil {
+		t.Fatalf("exportPaths() error = %v", err)
+	}
+	if want := []string{a, b, single}; !slices.Equal(got, want) {
+		t.Fatalf("exportPaths() = %q, want %q", got, want)
+	}
+	if _, err := exportPaths([]string{mkdir("empty")}); err == nil || !strings.Contains(err.Error(), "holds no .csv files") {
+		t.Fatalf("exportPaths(empty directory) error = %v", err)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/nugget/shadetree/internal/config"
 	"github.com/nugget/shadetree/internal/database"
@@ -65,7 +66,8 @@ func importRoadTrip(ctx context.Context, args []string, output io.Writer, logger
 
 // exportPaths expands each argument that is a directory into the .csv files
 // directly inside it, in name order, so the command works where no shell
-// expands wildcards, such as through `docker exec`.
+// expands wildcards, such as through `docker exec`. A directory's name is read
+// literally, never as a pattern.
 func exportPaths(args []string) ([]string, error) {
 	var paths []string
 	for _, arg := range args {
@@ -77,14 +79,19 @@ func exportPaths(args []string) ([]string, error) {
 			paths = append(paths, arg)
 			continue
 		}
-		matches, err := filepath.Glob(filepath.Join(arg, "*.csv"))
+		entries, err := os.ReadDir(arg)
 		if err != nil {
 			return nil, fmt.Errorf("list exports in %s: %w", arg, err)
 		}
-		if len(matches) == 0 {
+		found := len(paths)
+		for _, entry := range entries {
+			if !entry.IsDir() && strings.EqualFold(filepath.Ext(entry.Name()), ".csv") {
+				paths = append(paths, filepath.Join(arg, entry.Name()))
+			}
+		}
+		if len(paths) == found {
 			return nil, fmt.Errorf("%s holds no .csv files", arg)
 		}
-		paths = append(paths, matches...)
 	}
 	return paths, nil
 }

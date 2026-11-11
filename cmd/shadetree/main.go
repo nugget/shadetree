@@ -66,6 +66,10 @@ func runCommand(ctx context.Context, args []string, output io.Writer, logger *sl
 	}
 }
 
+// version and revision are set with -ldflags "-X main.version=... -X
+// main.revision=..." by builds without VCS metadata, such as the image.
+var version, revision string
+
 type identity struct {
 	Version   string `json:"version"`
 	GoVersion string `json:"go_version"`
@@ -73,7 +77,20 @@ type identity struct {
 	Modified  bool   `json:"modified"`
 }
 
+// buildIdentity reports the module build information, overridden by the
+// version and revision set at link time.
 func buildIdentity() identity {
+	result := moduleIdentity()
+	if version != "" {
+		result.Version = version
+	}
+	if revision != "" {
+		result.Revision = revision
+	}
+	return result
+}
+
+func moduleIdentity() identity {
 	result := identity{Version: "dev", GoVersion: runtime.Version()}
 	info, ok := debug.ReadBuildInfo()
 	if !ok {

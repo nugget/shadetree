@@ -106,3 +106,14 @@ func noEnv(string) string { return "" }
 type failingWriter struct{ err error }
 
 func (writer failingWriter) Write([]byte) (int, error) { return 0, writer.err }
+
+// TestBuildIdentityLinkTimeValues checks the values an image build sets with
+// -ldflags. It changes package variables, so it does not run in parallel.
+func TestBuildIdentityLinkTimeValues(t *testing.T) {
+	saved := []string{version, revision}
+	t.Cleanup(func() { version, revision = saved[0], saved[1] })
+	version, revision = "v0.0.1", "abc123"
+	if got := buildIdentity(); got.Version != "v0.0.1" || got.Revision != "abc123" {
+		t.Fatalf("buildIdentity() = %+v, want version v0.0.1 and revision abc123", got)
+	}
+}

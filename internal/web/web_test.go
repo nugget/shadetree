@@ -40,7 +40,7 @@ func newHandler(t *testing.T) (http.Handler, *bytes.Buffer) {
 		t.Fatalf("load timezone: %v", err)
 	}
 	var log bytes.Buffer
-	handler, err := web.New(store.New(pool), web.Options{Garage: "Example Garage", Location: chicago},
+	handler, err := web.New(store.New(pool), web.Options{Garage: "Example Garage", Location: chicago, PublicHost: "shadetree.example.ts.net"},
 		slog.New(slog.NewJSONHandler(&log, nil)))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
@@ -98,6 +98,8 @@ func TestPages(t *testing.T) {
 		{name: "rebound host name", path: "/vehicles/1", host: "attacker.example:8080", wantStatus: http.StatusMisdirectedRequest,
 			wantNot: []string{"Roadster"}},
 		{name: "LAN address", path: "/", host: "192.168.1.5:8080", wantStatus: http.StatusMisdirectedRequest},
+		{name: "public host", path: "/vehicles/2", host: "Shadetree.Example.ts.net", wantStatus: http.StatusOK},
+		{name: "another tailnet name", path: "/", host: "other.example.ts.net", wantStatus: http.StatusMisdirectedRequest},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

@@ -132,6 +132,13 @@ build:
 version: build
     dist/shadetree version
 
+# The amd64 release image, tagged shadetree:dev in the local Docker. The
+# version and revision default to the working tree's.
+image version="dev":
+    docker buildx build --platform linux/amd64 --load \
+        --build-arg VERSION={{version}} --build-arg REVISION="$(git rev-parse HEAD)" \
+        --tag shadetree:dev .
+
 # Both production architectures must remain compatible with pure-Go builds.
 build-check:
     mkdir -p dist/linux-amd64 dist/linux-arm64

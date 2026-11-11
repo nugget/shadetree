@@ -68,9 +68,9 @@ func TestLoad(t *testing.T) {
 func TestLoadServe(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name, listen, garage string
-		want                 config.Serve
-		wantErr              string
+		name, listen, garage, publicURL string
+		want                            config.Serve
+		wantErr                         string
 	}{
 		{name: "defaults", want: config.Serve{Listen: "127.0.0.1:8080", GarageName: "Shadetree"}},
 		{name: "IPv4 loopback", listen: "127.0.0.1:9000", garage: " Example Garage ", want: config.Serve{Listen: "127.0.0.1:9000", GarageName: "Example Garage"}},
@@ -80,11 +80,23 @@ func TestLoadServe(t *testing.T) {
 		{name: "LAN address", listen: "192.168.1.5:8080", wantErr: "loopback"},
 		{name: "host name", listen: "localhost:8080", wantErr: "loopback"},
 		{name: "no port", listen: "127.0.0.1", wantErr: config.ListenEnv},
+		{
+			name: "tailnet public URL", publicURL: "https://Shadetree.Example.ts.net/",
+			want: config.Serve{Listen: "127.0.0.1:8080", GarageName: "Shadetree", PublicHost: "shadetree.example.ts.net"},
+		},
+		{
+			name: "public URL with port", publicURL: "http://shadetree.example.ts.net:8443",
+			want: config.Serve{Listen: "127.0.0.1:8080", GarageName: "Shadetree", PublicHost: "shadetree.example.ts.net"},
+		},
+		{name: "public URL without scheme", publicURL: "shadetree.example.ts.net", wantErr: config.PublicURLEnv},
+		{name: "public URL with path", publicURL: "https://example.ts.net/shadetree", wantErr: config.PublicURLEnv},
+		{name: "public URL with a user", publicURL: "https://user@example.ts.net", wantErr: config.PublicURLEnv},
+		{name: "public URL of another scheme", publicURL: "ftp://example.ts.net", wantErr: config.PublicURLEnv},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			env := map[string]string{config.ListenEnv: test.listen, config.GarageNameEnv: test.garage}
+			env := map[string]string{config.ListenEnv: test.listen, config.GarageNameEnv: test.garage, config.PublicURLEnv: test.publicURL}
 			got, err := config.LoadServe(func(key string) string { return env[key] })
 			if test.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), test.wantErr) {

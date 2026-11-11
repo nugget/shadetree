@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"strings"
 	"time"
 )
@@ -59,6 +60,7 @@ func loadLocation(name string) (*time.Location, error) {
 const (
 	ListenEnv     = "SHADETREE_LISTEN"
 	GarageNameEnv = "SHADETREE_GARAGE_NAME"
+	PublicURLEnv  = "SHADETREE_PUBLIC_URL"
 )
 
 // DefaultListen is the address `serve` listens on when ListenEnv is unset.
@@ -71,6 +73,10 @@ type Serve struct {
 	Listen string
 	// GarageName titles the pages; it is "Shadetree" when unset.
 	GarageName string
+	// PublicHost is the host name from PublicURLEnv, such as a tailnet name
+	// served by a Tailscale proxy, or "" when unset. Requests may use it as
+	// well as localhost and loopback addresses.
+	PublicHost string
 }
 
 // LoadServe reads the `serve` settings through getenv.
@@ -90,5 +96,23 @@ func LoadServe(getenv func(string) string) (Serve, error) {
 	if name == "" {
 		name = "Shadetree"
 	}
-	return Serve{Listen: listen, GarageName: name}, nil
+	publicHost, err := publicHost(getenv(PublicURLEnv))
+	if err != nil {
+		return Serve{}, err
+	}
+	return Serve{Listen: listen, GarageName: name, PublicHost: publicHost}, nil
+}
+
+// publicHost returns the host name of an http or https URL with no path,
+// query, or credentials, or "" when raw is empty.
+func publicHost(raw string) (string, error) {
+	if raw == "" {
+		return "", nil
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || parsed.Hostname() == "" ||
+		parsed.User != nil || strings.Trim(parsed.Path, "/") != "" || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", fmt.Errorf("%s must be an http or https URL with only a host and optional port, such as https://shadetree.example.ts.net", PublicURLEnv)
+	}
+	return strings.ToLower(parsed.Hostname()), nil
 }

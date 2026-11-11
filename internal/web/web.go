@@ -44,6 +44,9 @@ type Options struct {
 	Garage string
 	// Location is the garage timezone, in which dates are shown.
 	Location *time.Location
+	// PublicHost, when set, is a host name requests may use besides
+	// localhost and loopback addresses, such as the tailnet name of a proxy.
+	PublicHost string
 }
 
 type app struct {
@@ -76,7 +79,7 @@ func New(s Store, opts Options, logger *slog.Logger) (http.Handler, error) {
 	var handler http.Handler = mux
 	handler = http.NewCrossOriginProtection().Handler(handler)
 	handler = http.MaxBytesHandler(handler, maxRequestBody)
-	handler = loopbackHost(handler)
+	handler = allowedHost(handler, opts.PublicHost)
 	handler = securityHeaders(handler)
 	return logRequests(handler, logger), nil
 }
@@ -141,18 +144,22 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, status int, page st
 	}
 }
 
-// loopbackHost refuses a request whose Host is not localhost or a loopback
-// address. The pages have no sign-in yet, so a site that rebinds its own
-// name to 127.0.0.1 must not be able to read them from a browser.
-func loopbackHost(next http.Handler) http.Handler {
+// allowedHost refuses a request whose Host is not localhost, a loopback
+// address, or publicHost. The pages have no sign-in yet, so a site that
+// rebinds its own name to 127.0.0.1 must not be able to read them from a
+// browser.
+func allowedHost(next http.Handler, publicHost string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host
 		if name, _, err := net.SplitHostPort(host); err == nil {
 			host = name
 		}
 		host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
-		if ip := net.ParseIP(host); !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) {
-			http.Error(w, "This server answers only to localhost and loopback addresses.", http.StatusMisdirectedRequest)
+		ip := net.ParseIP(host)
+		allowed := strings.EqualFold(host, "localhost") || (ip != nil && ip.IsLoopback()) ||
+			(publicHost != "" && strings.EqualFold(host, publicHost))
+		if !allowed {
+			http.Error(w, "This server does not answer to that host name.", http.StatusMisdirectedRequest)
 			return
 		}
 		next.ServeHTTP(w, r)

@@ -1,17 +1,26 @@
 # Install Shadetree
 
-Shadetree cannot be installed yet; the first deployable build arrives with M2 in
-the [roadmap](../README.md#roadmap). This page records the target deployment so
-the code is built to fit it.
+The first deployable build comes with M2 in the
+[roadmap](../README.md#roadmap). [deploy/compose.yaml](../deploy/compose.yaml)
+is an example Portainer stack that runs Shadetree with its own PostgreSQL,
+reachable only on a tailnet. This page records the deployment it targets.
 
 ## Target deployment
 
-- One container from a pinned image tag, run as a Portainer stack behind
-  Traefik, which terminates HTTPS. The container publishes no host ports.
-- An existing PostgreSQL server reached over a private network. Before the first
-  start, a database superuser creates one database and one login role that owns
-  it. Shadetree applies its own migrations.
-- A data volume for attachments.
+- One container from a pinned image tag, published to GitHub Container Registry
+  for each version tag and run as a Portainer stack. The container publishes no
+  host ports.
+- Until accounts arrive in M3, a Tailscale sidecar shares the container's
+  network and serves HTTPS only to the tailnet, proxying to Shadetree on
+  `127.0.0.1`. The tailnet needs MagicDNS and HTTPS certificates enabled in the
+  Tailscale admin console. From M3, Traefik routes a public hostname and
+  terminates HTTPS.
+- The image's GHCR package is private while the repository is, so Portainer
+  pulls it with a GitHub token that has only `read:packages`, added as a
+  ghcr.io registry.
+- PostgreSQL runs in the same stack with its own volume, reachable only from
+  Shadetree. Shadetree applies its own migrations.
+- A data volume for attachments, from M4.
 - Secrets come from the orchestrator, never from committed files. Missing or
   invalid required settings stop startup.
 - The first admin account is created by running `shadetree user add` inside the
@@ -36,19 +45,41 @@ Environment variables, read by `serve` and `import`:
   and refuses it if it is the Shadetree database, which it detects with
   `pg_control_system()`. PostgreSQL lets every role run that function unless
   a server administrator revokes it.
-- `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`. Until accounts arrive in M2
+- `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`. Until accounts arrive in M3
   it must be a loopback IP address and port.
+- `SHADETREE_PUBLIC_URL` is optional: the URL people use, such as
+  `https://shadetree.example-tailnet.ts.net`. Requests may use its host as well
+  as localhost and loopback addresses; any other host gets a 421 response.
 - `SHADETREE_GARAGE_NAME` is optional and titles the pages.
 
-Later milestones add their settings here, such as the public URL and trusted
-proxy networks in M2, and the logo and data directory in M3.
+Later milestones add their settings here, such as trusted proxy networks in
+M3, and the logo and data directory in M4.
 
 ## Importing history
 
 Run `shadetree import lubelogger` first, then `shadetree import roadtrip
--vehicles MAPPING.json EXPORT.csv...` with one Road Trip CSV export per vehicle.
-The mapping file is described in [design.md](design.md#imports). Each command
-prints per-vehicle totals to compare with its source, and can be re-run.
+-vehicles MAPPING.json EXPORT.csv...` with one Road Trip CSV export per vehicle,
+or a directory of them. The mapping file is described in
+[design.md](design.md#imports). Each command prints per-vehicle totals to
+compare with its source, and can be re-run.
+
+In the example stack, put the files in `IMPORT_DIR`, which is mounted read-only
+at `/imports`, and run the commands in the app container. It has no shell, so
+name the export directory rather than a wildcard:
+
+```sh
+docker exec shadetree-app-1 /shadetree import roadtrip -vehicles /imports/vehicles.json /imports/roadtrip
+```
+
+For LubeLogger, restore its `pg_dump` into a separate database on the stack's
+PostgreSQL and pass that database's URL:
+
+```sh
+docker exec shadetree-postgres-1 createdb -U shadetree lubelogger_import
+docker exec -i shadetree-postgres-1 psql -U shadetree -d lubelogger_import < lubelogger.sql
+docker exec -e SHADETREE_LUBELOGGER_DATABASE_URL='postgres://shadetree:PASSWORD@postgres:5432/lubelogger_import?sslmode=disable' \
+  shadetree-app-1 /shadetree import lubelogger
+```
 
 ## Backups
 

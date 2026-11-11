@@ -11,8 +11,8 @@ what needs attention next. Your garage, your records, your infrastructure.
 Pre-alpha. `shadetree import lubelogger` and `shadetree import roadtrip` load
 vehicles and fuel history into PostgreSQL, and `shadetree serve` shows the
 fleet and each vehicle's fuel log with MPG on a loopback address, without
-sign-in. The current milestone is **M1 Fuel history
-(local)** in the [roadmap](#roadmap).
+sign-in. The current milestone is **M2 Production on a tailnet** in the
+[roadmap](#roadmap).
 
 ## Scope
 
@@ -43,12 +43,21 @@ milestone.
   export plus LubeLogger's directly entered fuel, and computed MPG matches Road
   Trip's on every full fill whose calculation uses only Road Trip fills with
   whole-number odometer readings.
-- **M2 Fuel goes live.** Local accounts and sessions, phone fuel entry, a
-  container image, a Portainer stack, and verified nightly backups. After a
-  final fuel import, fuel is logged only in Shadetree.
+- **M2 Production on a tailnet.** A container image published on version tags
+  and a self-contained Portainer stack: Shadetree, its own PostgreSQL, and a
+  Tailscale sidecar that serves the pages only to the tailnet over HTTPS. The
+  LubeLogger and Road Trip histories are imported into the production database,
+  Road Trip fuel is re-imported on a schedule while Road Trip stays in use, and
+  the database has verified nightly backups. There is still no sign-in, so there
+  is no public route.
+  *Done when* production shows the imported fleet over the tailnet, re-imports
+  keep its fuel current, and one backup has been restored.
+- **M3 Fuel goes live.** Local accounts and sessions, a public route through
+  Traefik, and phone fuel entry. After a final fuel import, fuel is logged only
+  in Shadetree.
   *Done when* two weeks of fills, including one away from home, exist only in
-  Shadetree, and one backup has been restored.
-- **M3 Shop work, v0.1.** Work records with parts lines and attachments,
+  Shadetree.
+- **M4 Shop work, v0.1.** Work records with parts lines and attachments,
   LubeLogger and Road Trip maintenance import, phone work entry, a vehicle
   timeline, and cost totals. LubeLogger is then retired.
   *Done when* shop staff have logged a week of real jobs only in Shadetree and
@@ -62,7 +71,7 @@ and Home Assistant MQTT discovery.
 
 Not planned until explicitly requested: multiple garages per installation, OIDC
 or other single sign-on, TOTP and other second factors, inventory beyond what
-M3 needs, track events, receipt import by email, AI extraction, native clients,
+M4 needs, track events, receipt import by email, AI extraction, native clients,
 offline sync, a branding editor, federation between installations, and
 multi-architecture or attested release images.
 
@@ -93,6 +102,10 @@ container on `127.0.0.1:55432`, and `just test` and `just ci` run it first. Each
 test creates and drops its own database. `just db-down` removes the container
 and keeps its data; `just db-destroy` also deletes the data. Set
 `SHADETREE_TEST_DATABASE_URL` to test against another server.
+
+`just image` builds the amd64 release image locally as `shadetree:dev`.
+[deploy/compose.yaml](deploy/compose.yaml) is the example stack, which runs the
+image published for a version tag.
 
 ## License
 

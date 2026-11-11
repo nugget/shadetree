@@ -17,18 +17,18 @@ request.
 | Database | PostgreSQL through `pgx/v5` and `pgxpool`, with one application role. Integration tests run against PostgreSQL 17. |
 | Migrations | Numbered SQL files embedded in the binary and applied by a small in-house runner that holds an advisory lock, runs each file in a transaction, and refuses a database newer than the binary. |
 | Files | Attachments are stored on a data volume under SHA-256 names and accessed through `os.Root`. |
-| Deployment | An amd64 OCI image run as a Portainer stack behind Traefik, using an existing PostgreSQL server. The repository ships only an example stack; site-specific settings live in a private deployment repository. |
+| Deployment | An amd64 OCI image run as a Portainer stack with its own PostgreSQL. Until accounts arrive in M3, the stack is reachable only on a tailnet, through a Tailscale sidecar that serves HTTPS to `serve` on loopback; from M3, Traefik routes a public hostname to it. The repository ships only an example stack; site-specific settings live in a private deployment repository. |
 
 ## Data model
 
 Tables arrive with the milestone that uses them:
 
 - **M1:** `vehicles` and `fuel_logs`.
-- **M2:** `users`, `sessions`, and `import_cutovers`. Records gain nullable
+- **M3:** `users`, `sessions`, and `import_cutovers`. Records gain nullable
   `created_by` and `updated_by`. `created_by` stays null on imported rows;
   `updated_by` records whoever edits a row, including an imported row after its
   cutover.
-- **M3:** `work_records` (kind: service, repair, upgrade, inspection, or expense),
+- **M4:** `work_records` (kind: service, repair, upgrade, inspection, or expense),
   `work_record_parts`, and `attachments`.
 
 Conventions:
@@ -94,8 +94,8 @@ LubeLogger work.
   imported rows are read-only in Shadetree and new entries go into the old tool.
   A cutover follows the source's final import, is recorded in `import_cutovers`,
   and is permanent: the rows become editable and that importer refuses to run
-  again. Fuel cuts over in M2 for both Road Trip and LubeLogger; vehicles and
-  work cut over in M3.
+  again. Fuel cuts over in M3 for both Road Trip and LubeLogger; vehicles and
+  work cut over in M4.
 - **Importers never merge rows.** Rows that look alike within a source, and Road
   Trip maintenance that resembles LubeLogger work, are imported as they are and
   listed per vehicle as likely duplicates. The operator fixes them in the source
@@ -116,9 +116,12 @@ LubeLogger work.
 
 ## Accounts and security
 
-Until accounts exist in M2, `serve` listens only on a loopback address and
-refuses any other. A deployment may be reachable from the internet, so from M2
-this minimum applies before anyone but the developer uses it:
+Until accounts exist in M3, `serve` listens only on a loopback address and
+refuses any other, and a deployment is reachable only on a tailnet. It answers
+only requests addressed to localhost, a loopback address, or the host of the
+configured public URL, so a site that rebinds its name to a loopback address
+cannot read the pages. From M3 a deployment may be reachable from the internet,
+so this minimum applies before anyone but the developer uses it:
 
 - **Passwords:** Argon2id from `golang.org/x/crypto` with fixed, versioned
   parameters and bounded concurrent hashing. Unknown usernames cost the same

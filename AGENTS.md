@@ -46,16 +46,17 @@ scope and read existing code before making changes.
   not add an ORM or SQLite compatibility.
 - Follow the data and import rules in docs/design.md: integer cents, explicit
   units, `import_source` on imported rows, soft deletes for user deletions, and,
-  from M2, nullable `created_by`/`updated_by`.
+  from M3, nullable `created_by`/`updated_by`.
 - Migrations are forward-only and preserve existing data; reverting a container
   image does not undo one. Until the first deployment, `0001` may be edited in
   place.
 - Fail closed on missing or invalid configuration and secrets. No default
   credentials and no public signup.
-- Accounts arrive in M2 and are local only, as described in docs/design.md.
+- Accounts arrive in M3 and are local only, as described in docs/design.md.
   From then on every non-public route requires a session, and admin actions check
-  the admin flag. An opaque ID is not an authorization check. Before M2 there is
-  no sign-in, so `serve` listens only on loopback.
+  the admin flag. An opaque ID is not an authorization check. Before M3 there is
+  no sign-in, so `serve` listens only on loopback and a deployment is reachable
+  only on a tailnet.
 - Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
   headers only from configured proxies.
 - Keep secrets, session tokens, connection strings, VINs, plates, locations, and

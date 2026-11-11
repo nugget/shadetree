@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"path/filepath"
 
 	"github.com/nugget/shadetree/internal/config"
 	"github.com/nugget/shadetree/internal/database"
@@ -35,8 +36,12 @@ func importRoadTrip(ctx context.Context, args []string, output io.Writer, logger
 	if err != nil {
 		return err
 	}
-	exports := make([]roadtrip.Export, 0, flags.NArg())
-	for _, path := range flags.Args() {
+	paths, err := exportPaths(flags.Args())
+	if err != nil {
+		return err
+	}
+	exports := make([]roadtrip.Export, 0, len(paths))
+	for _, path := range paths {
 		export, err := readFile(path, func(r io.Reader) (roadtrip.Export, error) { return roadtrip.Parse(r, cfg.Location) })
 		if err != nil {
 			return fmt.Errorf("read Road Trip export %w", err)
@@ -56,6 +61,32 @@ func importRoadTrip(ctx context.Context, args []string, output io.Writer, logger
 		return err
 	}
 	return report.Write(output)
+}
+
+// exportPaths expands each argument that is a directory into the .csv files
+// directly inside it, in name order, so the command works where no shell
+// expands wildcards, such as through `docker exec`.
+func exportPaths(args []string) ([]string, error) {
+	var paths []string
+	for _, arg := range args {
+		info, err := os.Stat(arg)
+		if err != nil {
+			return nil, err
+		}
+		if !info.IsDir() {
+			paths = append(paths, arg)
+			continue
+		}
+		matches, err := filepath.Glob(filepath.Join(arg, "*.csv"))
+		if err != nil {
+			return nil, fmt.Errorf("list exports in %s: %w", arg, err)
+		}
+		if len(matches) == 0 {
+			return nil, fmt.Errorf("%s holds no .csv files", arg)
+		}
+		paths = append(paths, matches...)
+	}
+	return paths, nil
 }
 
 // readFile opens path and decodes it with read, naming the file in errors.

@@ -45,9 +45,10 @@ func TestImportRoadTrip(t *testing.T) {
 Test Car           Test Car           2      20.0000  60.01  1            0
 Totals: vehicles 1, fills 2, MPG checked 1, MPG different 0.
 `
-	for run := range 2 {
+	// The second run names the directory, as through `docker exec`.
+	for run, export := range []string{exportPath, dir} {
 		var output, diagnostics bytes.Buffer
-		err := runme(t.Context(), &output, &diagnostics, []string{"import", "roadtrip", "-vehicles", mapping, exportPath}, env)
+		err := runme(t.Context(), &output, &diagnostics, []string{"import", "roadtrip", "-vehicles", mapping, export}, env)
 		if err != nil {
 			t.Fatalf("run %d: runme() error = %v; diagnostics: %s", run, err, diagnostics.String())
 		}
@@ -88,6 +89,7 @@ func TestImportRoadTripArguments(t *testing.T) {
 		{name: "unknown flag", args: []string{"-mapping", mapping, notExport}, wantErr: "flag provided but not defined"},
 		{name: "missing mapping file", args: []string{"-vehicles", filepath.Join(dir, "none.json"), notExport}, wantErr: "none.json"},
 		{name: "not an export", args: []string{"-vehicles", mapping, notExport}, wantErr: "notes.csv: not a Road Trip CSV export"},
+		{name: "directory without exports", args: []string{"-vehicles", mapping, t.TempDir()}, wantErr: "holds no .csv files"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

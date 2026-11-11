@@ -42,7 +42,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 	if err := database.Migrate(ctx, pool, logger); err != nil {
 		return err
 	}
-	handler, err := web.New(store.New(pool), web.Options{Garage: serveCfg.GarageName, Location: cfg.Location}, logger)
+	handler, err := web.New(store.New(pool), web.Options{Garage: serveCfg.GarageName, Location: cfg.Location, PublicHost: serveCfg.PublicHost}, logger)
 	if err != nil {
 		return fmt.Errorf("build pages: %w", err)
 	}

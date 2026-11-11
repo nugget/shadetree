@@ -1,0 +1,110 @@
+# Example Portainer stack: Shadetree reachable only on a tailnet, with its own
+# PostgreSQL. Until accounts arrive, Shadetree has no sign-in, so this stack
+# has no Traefik route and publishes no ports.
+#
+# Before deploying:
+#   - In the Tailscale admin console, enable MagicDNS and HTTPS certificates
+#     for the tailnet; Tailscale serve needs them.
+#   - If the image's GHCR package is private, add ghcr.io as a registry in
+#     Portainer with a GitHub token that has only read:packages, and use it
+#     for this stack.
+#
+# Copy it to a private deployment repository and set these variables in the
+# stack's environment. Never commit real values.
+#   SHADETREE_VERSION  image tag, such as v0.1.0
+#   TS_AUTHKEY         Tailscale auth key for the new node; its state is kept
+#                      in a volume, so the key is used only on first start
+#   TS_TAILNET         the tailnet's DNS name, such as example-tailnet.ts.net
+#   POSTGRES_PASSWORD  a URL-safe password, such as `openssl rand -hex 24`
+#   SHADETREE_TIMEZONE the garage's IANA timezone, such as America/Chicago
+#   IMPORT_DIR         host directory holding import files, mounted read-only
+#
+# The pages are then at https://shadetree.<TS_TAILNET>/ on the tailnet.
+
+name: shadetree
+
+services:
+  # Owns the network that tailscale and app share. It never exits on its own,
+  # so a restart of either one rejoins the same network instead of leaving the
+  # other behind without its database or its Tailscale proxy.
+  netns:
+    image: registry.k8s.io/pause:3.10.1@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
+    hostname: shadetree
+    restart: unless-stopped
+
+  tailscale:
+    image: tailscale/tailscale:v1.104.4@sha256:ed6480b33c6eb67c9cbd203ed42b9fb57e361986725b6856def71b7a3d9e276c
+    network_mode: service:netns
+    depends_on:
+      - netns
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:?set TS_AUTHKEY}
+      TS_AUTH_ONCE: "true"
+      TS_HOSTNAME: shadetree
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_USERSPACE: "true"
+    configs:
+      - source: tailscale-serve
+        target: /config/serve.json
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+    restart: unless-stopped
+
+  app:
+    image: ghcr.io/nugget/shadetree:${SHADETREE_VERSION:?set SHADETREE_VERSION}
+    # Shares the network with Tailscale: it listens on loopback, and Tailscale
+    # serves it to the tailnet over HTTPS.
+    network_mode: service:netns
+    depends_on:
+      netns:
+        condition: service_started
+      tailscale:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    environment:
+      SHADETREE_DATABASE_URL: postgres://shadetree:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/shadetree?sslmode=disable
+      SHADETREE_TIMEZONE: ${SHADETREE_TIMEZONE:?set SHADETREE_TIMEZONE}
+      SHADETREE_LISTEN: 127.0.0.1:8080
+      SHADETREE_PUBLIC_URL: https://shadetree.${TS_TAILNET:?set TS_TAILNET}
+    volumes:
+      - ${IMPORT_DIR:?set IMPORT_DIR}:/imports:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17.11-alpine@sha256:3540c0362c809df084ffac0ae69fe794515f9de92692f02178bcdce0ef0302ac
+    environment:
+      POSTGRES_USER: shadetree
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: shadetree
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "--quiet", "--username", "shadetree", "--dbname", "shadetree"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+configs:
+  tailscale-serve:
+    # Tailscale fills in its own name for $${TS_CERT_DOMAIN}. Funnel stays
+    # off, so only the tailnet can reach the pages.
+    content: |
+      {
+        "TCP": {"443": {"HTTPS": true}},
+        "Web": {"$${TS_CERT_DOMAIN}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8080"}}}},
+        "AllowFunnel": {"$${TS_CERT_DOMAIN}:443": false}
+      }
+
+volumes:
+  tailscale-state:
+  postgres-data:

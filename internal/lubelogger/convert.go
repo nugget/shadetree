@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/decimal"
+	"github.com/nugget/shadetree/internal/fuel"
 )
 
 // Vehicle is a LubeLogger vehicle converted to Shadetree's vehicles columns.
@@ -43,11 +44,10 @@ type Fill struct {
 	SourceID int64
 	// VehicleSourceID is the [Vehicle.SourceID] of the record's vehicle.
 	VehicleSourceID int64
-	// FilledAt is the record's timestamp read as wall-clock time in the
-	// garage timezone. LubeLogger stores midnight, so this is the start of
-	// the record's day; where the clocks skip midnight that day, it is the
-	// first instant of the day instead. Read does not check that the stored
-	// time is midnight.
+	// FilledAt is the start of the record's day in the garage timezone:
+	// midnight, or where the clocks skip midnight that day, the first instant
+	// of the day instead. LubeLogger stores midnight, and Read refuses a
+	// record whose stored time is anything else.
 	FilledAt time.Time
 	// Odometer is the mileage in whole miles, rounded half up.
 	Odometer int64
@@ -108,9 +108,6 @@ type extraField struct {
 // midnight, with no zone.
 const sourceDateLayout = "2006-01-02T15:04:05"
 
-// volumeScale is the number of decimal places fuel_logs.volume keeps.
-const volumeScale = 4
-
 // syncSuffix matches the text roadtrip-lubelogger-sync appends to each Road
 // Trip fill it copies into LubeLogger: "\n%0.2f gallons @ $%0.2f from %s",
 // after which it trims the whole note, so a copy with no Road Trip note or
@@ -167,8 +164,8 @@ func parseVehicle(id int64, data []byte) (Vehicle, error) {
 
 // parseFill converts one app.gasrecords row. It reports synced as true, and
 // returns no fill, for a copy made by the Road Trip sync tool. The record's
-// date is read as midnight in loc. Odometer and cost are rounded half up to a
-// whole unit and a whole cent, and volume to four places.
+// date must be midnight and is read in loc. Odometer and cost are rounded
+// half up to a whole unit and a whole cent, and volume to four places.
 func parseFill(id, vehicleID int64, data []byte, loc *time.Location) (fill Fill, synced bool, err error) {
 	var src sourceFill
 	if err := json.Unmarshal(data, &src); err != nil {
@@ -185,7 +182,7 @@ func parseFill(id, vehicleID int64, data []byte, loc *time.Location) (fill Fill,
 	if err != nil {
 		return Fill{}, false, fmt.Errorf("LubeLogger fuel record %d: Mileage: %w", id, err)
 	}
-	volume, err := decimal.ParseScaled(src.Gallons.String(), volumeScale)
+	volume, err := decimal.ParseScaled(src.Gallons.String(), fuel.VolumeScale)
 	if err != nil {
 		return Fill{}, false, fmt.Errorf("LubeLogger fuel record %d: Gallons: %w", id, err)
 	}
@@ -201,7 +198,7 @@ func parseFill(id, vehicleID int64, data []byte, loc *time.Location) (fill Fill,
 		VehicleSourceID:   vehicleID,
 		FilledAt:          filledAt,
 		Odometer:          odometer,
-		Volume:            decimal.FormatScaled(volume, volumeScale),
+		Volume:            decimal.FormatScaled(volume, fuel.VolumeScale),
 		CostCents:         cost,
 		Partial:           !src.IsFillToFull,
 		FollowsMissedFill: src.MissedFuelUp,
@@ -212,13 +209,19 @@ func parseFill(id, vehicleID int64, data []byte, loc *time.Location) (fill Fill,
 
 // parseLocalDate reads one of LubeLogger's naive midnight timestamps in loc.
 // Where the zone's clocks skip midnight that day, time.ParseInLocation lands
-// on the previous evening, so the day's first instant is used instead.
+// on the previous evening, so the day's first instant is used instead. Any
+// other time of day is an error rather than being kept or dropped:
+// LubeLogger records only dates, so a time means the data is not what this
+// importer expects.
 func parseLocalDate(text string, loc *time.Location) (time.Time, error) {
-	local, err := time.ParseInLocation(sourceDateLayout, text, loc)
+	wall, err := time.Parse(sourceDateLayout, text)
 	if err != nil {
 		return time.Time{}, err
 	}
-	wall, err := time.Parse(sourceDateLayout, text)
+	if !wall.Equal(time.Date(wall.Year(), wall.Month(), wall.Day(), 0, 0, 0, 0, time.UTC)) {
+		return time.Time{}, fmt.Errorf("%q is not midnight; LubeLogger stores dates with no time of day", text)
+	}
+	local, err := time.ParseInLocation(sourceDateLayout, text, loc)
 	if err != nil {
 		return time.Time{}, err
 	}

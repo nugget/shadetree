@@ -1,0 +1,207 @@
+package web
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/nugget/shadetree/internal/store"
+)
+
+// stubStore is a synthetic [Store]. With block set, every call waits until
+// its context is done and returns the context's error.
+type stubStore struct {
+	vehicles   []store.Vehicle
+	vehicleErr error
+	fillsErr   error
+	block      bool
+}
+
+func (s stubStore) wait(ctx context.Context) error {
+	if !s.block {
+		return nil
+	}
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+func (s stubStore) Vehicles(ctx context.Context) ([]store.Vehicle, error) {
+	if err := s.wait(ctx); err != nil {
+		return nil, err
+	}
+	return s.vehicles, nil
+}
+
+func (s stubStore) Vehicle(ctx context.Context, id int64) (store.Vehicle, error) {
+	if err := s.wait(ctx); err != nil {
+		return store.Vehicle{}, err
+	}
+	if s.vehicleErr != nil {
+		return store.Vehicle{}, s.vehicleErr
+	}
+	return store.Vehicle{ID: id, Name: "Example Coupe", DistanceUnit: "mi", VolumeUnit: "us_gal"}, nil
+}
+
+func (s stubStore) Fills(ctx context.Context, _ int64) ([]store.Fill, error) {
+	if err := s.wait(ctx); err != nil {
+		return nil, err
+	}
+	return nil, s.fillsErr
+}
+
+func TestNewRejectsMissingInputs(t *testing.T) {
+	t.Parallel()
+	logger := slog.New(slog.DiscardHandler)
+	opts := Options{Garage: "Example Garage", Location: time.UTC}
+	tests := []struct {
+		name    string
+		store   Store
+		opts    Options
+		logger  *slog.Logger
+		wantErr string
+	}{
+		{name: "valid", store: stubStore{}, opts: opts, logger: logger},
+		{name: "nil store", opts: opts, logger: logger, wantErr: "nil Store"},
+		{name: "nil logger", store: stubStore{}, opts: opts, wantErr: "nil logger"},
+		{name: "nil location", store: stubStore{}, opts: Options{Garage: "Example Garage"}, logger: logger,
+			wantErr: "nil Options.Location"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			handler, err := New(test.store, test.opts, test.logger)
+			if test.wantErr == "" {
+				if err != nil || handler == nil {
+					t.Fatalf("New() = %v, %v; want a handler", handler, err)
+				}
+				return
+			}
+			if err == nil || err.Error() != test.wantErr || handler != nil {
+				t.Fatalf("New() = %v, %v; want error %q", handler, err, test.wantErr)
+			}
+		})
+	}
+}
+
+// serve sends a GET for path to a handler over s and returns the response
+// code and body, failing the test if the handler does not return promptly.
+func serve(t *testing.T, s Store, timeout time.Duration, path string) (int, string) {
+	t.Helper()
+	handler, err := newHandler(s, Options{Garage: "Example Garage", Location: time.UTC},
+		slog.New(slog.DiscardHandler), timeout)
+	if err != nil {
+		t.Fatalf("newHandler() error = %v", err)
+	}
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+	request.Host = "127.0.0.1:8080"
+	recorder := httptest.NewRecorder()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		handler.ServeHTTP(recorder, request)
+	}()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("GET %s did not return within 5s", path)
+	}
+	return recorder.Code, recorder.Body.String()
+}
+
+func TestPageStoreFailures(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		store      stubStore
+		path       string
+		wantStatus int
+		want       string
+	}{
+		{name: "fleet store stalls", store: stubStore{block: true}, path: "/",
+			wantStatus: http.StatusInternalServerError, want: "Something went wrong"},
+		{name: "vehicle store stalls", store: stubStore{block: true}, path: "/vehicles/1",
+			wantStatus: http.StatusInternalServerError, want: "Something went wrong"},
+		{name: "missing vehicle", store: stubStore{vehicleErr: store.ErrNotFound}, path: "/vehicles/1",
+			wantStatus: http.StatusNotFound, want: "Not found"},
+		{name: "fills not found is not a missing vehicle", store: stubStore{fillsErr: store.ErrNotFound},
+			path: "/vehicles/1", wantStatus: http.StatusInternalServerError, want: "Something went wrong"},
+		{name: "fills fail", store: stubStore{fillsErr: errors.New("synthetic failure")},
+			path: "/vehicles/1", wantStatus: http.StatusInternalServerError, want: "Something went wrong"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			code, body := serve(t, test.store, 20*time.Millisecond, test.path)
+			if code != test.wantStatus || !strings.Contains(body, test.want) {
+				t.Fatalf("GET %s = %d, want %d with %q; body:\n%s", test.path, code, test.wantStatus, test.want, body)
+			}
+		})
+	}
+}
+
+func TestFleetCount(t *testing.T) {
+	t.Parallel()
+	vehicle := store.Vehicle{ID: 1, Name: "Example Coupe", DistanceUnit: "mi", VolumeUnit: "us_gal"}
+	tests := []struct {
+		vehicles int
+		want     string
+	}{
+		{0, `<p class="lede">0 vehicles</p>`},
+		{1, `<p class="lede">1 vehicle</p>`},
+		{2, `<p class="lede">2 vehicles</p>`},
+	}
+	for _, test := range tests {
+		vehicles := make([]store.Vehicle, test.vehicles)
+		for i := range vehicles {
+			vehicles[i] = vehicle
+		}
+		code, body := serve(t, stubStore{vehicles: vehicles}, pageTimeout, "/")
+		if code != http.StatusOK || !strings.Contains(body, test.want) {
+			t.Errorf("%d vehicles: GET / = %d, want 200 with %q; body:\n%s", test.vehicles, code, test.want, body)
+		}
+	}
+}
+
+func TestLogRequestsStatus(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		handler http.HandlerFunc
+		want    int
+	}{
+		{name: "writes nothing", handler: func(http.ResponseWriter, *http.Request) {}, want: http.StatusOK},
+		{name: "writes a body", handler: func(w http.ResponseWriter, _ *http.Request) {
+			if _, err := w.Write([]byte("ok")); err != nil {
+				t.Errorf("write: %v", err)
+			}
+		}, want: http.StatusOK},
+		{name: "writes a status", handler: func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		}, want: http.StatusNoContent},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			var log bytes.Buffer
+			handler := logRequests(test.handler, slog.New(slog.NewJSONHandler(&log, nil)))
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
+			handler.ServeHTTP(httptest.NewRecorder(), request)
+			var event struct {
+				Status int `json:"status"`
+			}
+			if err := json.Unmarshal(log.Bytes(), &event); err != nil {
+				t.Fatalf("parse log %q: %v", log.String(), err)
+			}
+			if event.Status != test.want {
+				t.Fatalf("logged status = %d, want %d", event.Status, test.want)
+			}
+		})
+	}
+}

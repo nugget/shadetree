@@ -10,36 +10,64 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Import sources, as prefixes of the import_source values this package writes.
+// Import sources, as prefixes of the import_source values this package writes;
+// the LubeLogger ID follows. They must not change: rows already imported carry
+// them, internal/roadtrip repeats vehicleSource to find LubeLogger vehicles,
+// and internal/web matches the shared "lubelogger:" prefix.
 const (
 	vehicleSource = "lubelogger:vehicles:"
 	fillSource    = "lubelogger:gasrecords:"
 )
 
-// Report describes what an import left in Shadetree, for reconciling against
-// LubeLogger.
+// Report describes what an [Import] left in Shadetree, for reconciling against
+// LubeLogger. It counts only fills imported from LubeLogger, not fills from Road
+// Trip or with no import_source on the same vehicles.
 type Report struct {
-	// Vehicles lists every vehicle ever imported from LubeLogger, in the
-	// order Shadetree first imported them.
+	// Vehicles lists every vehicle ever imported from LubeLogger, including
+	// any no longer in the snapshot, in the order Shadetree first imported
+	// them.
 	Vehicles []VehicleReport
 }
 
-// VehicleReport totals one vehicle's imported fuel.
+// VehicleReport totals one vehicle's fuel imported from LubeLogger.
 type VehicleReport struct {
-	Name  string
+	// Name is the vehicle's name in Shadetree.
+	Name string
+	// Fills is the number of imported fills.
 	Fills int
-	// Volume is the total imported fuel, in US gallons, to four places.
-	Volume    string
+	// Volume is the total imported fuel in US gallons with exactly four
+	// places, "0.0000" when there are no fills.
+	Volume string
+	// CostCents is the total imported cost in cents. Import never reports a
+	// negative total, and [Report.Write] assumes one is not negative.
 	CostCents int64
-	// SyncedCopies is the number of fuel records skipped as copies made by
-	// the Road Trip sync tool.
+	// SyncedCopies is the number of fuel records this run skipped as copies
+	// made by the Road Trip sync tool, zero for a vehicle not in the
+	// snapshot.
 	SyncedCopies int
 }
 
-// Import replaces Shadetree's LubeLogger vehicles and fuel with snap in one
-// transaction. Vehicles are upserted by LubeLogger ID and never deleted, so
-// their Shadetree IDs survive re-runs. Every fill imported earlier is deleted
-// and the snapshot's fills are inserted. Rows from other sources are untouched.
+// Import writes snap to Shadetree in one transaction on db, typically a pool from
+// [github.com/nugget/shadetree/internal/database.Open] whose schema
+// [github.com/nugget/shadetree/internal/database.Migrate] has brought up to
+// date.
+//
+// Vehicles are upserted by import_source and never deleted, so their Shadetree
+// IDs survive re-runs; each upsert overwrites the name, year, make, model, VIN,
+// and plate, and sets the units to miles and US gallons. Every fill imported
+// from LubeLogger earlier is then hard-deleted, on any vehicle, and the
+// snapshot's fills are inserted. Against otherwise unchanged data, running
+// Import again with the same snapshot gives the same rows, apart from fill IDs
+// and the timestamps of the rows it rewrites.
+// Vehicles imported earlier but missing from snap are kept unchanged. Rows
+// with any other import_source, or none, are untouched, including Road Trip
+// fills on LubeLogger vehicles.
+//
+// On any error Import rolls back and changes nothing. It fails when ctx ends,
+// when a fill's vehicle is not in snap.Vehicles, or when a value does not fit
+// a Shadetree column type or constraint, such as a volume of 100,000 gallons
+// or more or an odometer above 2,147,483,647. Errors are wrapped with
+// "import LubeLogger" and name the LubeLogger record ID where one applies.
 func Import(ctx context.Context, db beginner, snap Snapshot) (Report, error) {
 	var report Report
 	err := pgx.BeginTxFunc(ctx, db, pgx.TxOptions{}, func(tx pgx.Tx) error {
@@ -142,8 +170,10 @@ func summarize(ctx context.Context, tx pgx.Tx, copies map[int64]int) (Report, er
 	return report, nil
 }
 
-// Write prints the report as a table, one row per vehicle, followed by a
-// summary line.
+// Write prints the report to w as a space-aligned table with a header row and
+// one row per vehicle, in report order, showing volume in gallons and cost in
+// dollars and cents. A totals line follows the table. Errors from w are
+// returned wrapped.
 func (r Report) Write(w io.Writer) error {
 	table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fills, copies := 0, 0

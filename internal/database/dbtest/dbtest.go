@@ -1,6 +1,17 @@
 // Package dbtest gives each integration test its own PostgreSQL database on
-// the server started by `just db-up`. Tests fail, rather than skip, when that
-// server is unreachable.
+// the server started by `just db-up`, or on the server that [URLEnv] names.
+// Tests fail, rather than skip, when that server is unreachable.
+//
+// [NewPool] is the usual entry point: it returns a pool to a freshly migrated
+// database. [NewDatabase] returns the URL of an empty database instead, for
+// tests that build their own schema, such as an import source, or that open it
+// through [database.Open] or [database.OpenReadOnly] themselves. [OpenPool] and
+// [WithSetting] open and adjust those URLs.
+//
+// The helpers report failure with t.Fatal, and those that open or create
+// something register its cleanup with t.Cleanup, so they must be called from
+// the test's own goroutine. Parallel tests may use them freely: each
+// [NewDatabase] or [NewPool] call creates a separate, randomly named database.
 package dbtest
 
 import (
@@ -20,22 +31,32 @@ import (
 	"github.com/nugget/shadetree/internal/database"
 )
 
-// URLEnv names the variable holding an administrative connection URL for the
-// test server. Tests create and drop databases through it.
+// URLEnv names the variable holding an administrative postgres:// URL for the
+// test server. When it is unset or empty, dbtest uses the `just db-up` server on
+// 127.0.0.1:55432. Its role must be able to create databases, and the test
+// databases are owned by and connect as that role.
 const URLEnv = "SHADETREE_TEST_DATABASE_URL"
 
 // defaultURL matches the loopback-only development server that `just db-up`
 // starts; its fixed password is not a deployment secret.
 const defaultURL = "postgres://shadetree:shadetree@127.0.0.1:55432/postgres?sslmode=disable" //nolint:gosec // G101: development server credentials
 
+// cleanupTimeout bounds closing admin connections and dropping test
+// databases. Cleanups run after t.Context is canceled, so that work needs a
+// context of its own.
 const cleanupTimeout = 30 * time.Second
 
-// testPoolMaxConns bounds each test's pool; pgxpool otherwise opens up to one
-// connection per CPU.
+// testPoolMaxConns bounds each test's pool; pgxpool otherwise opens up to the
+// greater of four connections or one per CPU.
 const testPoolMaxConns = "4"
 
-// NewDatabase creates an empty database for the test, drops it when the test
-// ends, and returns its connection URL.
+// NewDatabase creates an empty database for the test, without Shadetree's
+// migrations, and returns its connection URL. The URL is the administrative URL
+// with its path changed to the new database and any dbname or database query
+// parameter removed, so it carries the same role, password, and other query
+// parameters; do not log it. When the test ends, the database is dropped WITH
+// (FORCE), which terminates any connection still open to it, and a failed drop
+// is reported with t.Errorf.
 func NewDatabase(t testing.TB) string {
 	t.Helper()
 	adminURL, adminConfig := admin(t)
@@ -86,8 +107,9 @@ func testDatabaseURL(admin *url.URL, name string) string {
 	return target.String()
 }
 
-// NewPool creates a migrated database for the test and returns a pool that is
-// closed before the database is dropped.
+// NewPool creates a database for the test, applies [database.Migrate] to it,
+// and returns a pool as [OpenPool] does. The pool is closed before the
+// database is dropped.
 func NewPool(t testing.TB) *pgxpool.Pool {
 	t.Helper()
 	pool := OpenPool(t, NewDatabase(t))
@@ -97,9 +119,12 @@ func NewPool(t testing.TB) *pgxpool.Pool {
 	return pool
 }
 
-// OpenPool opens a pool to url and closes it when the test ends. Unless url
-// sets pool_max_conns, the pool is capped at testPoolMaxConns connections so
-// parallel tests stay within the server's max_connections.
+// OpenPool opens a pool to url with [database.Open] and closes it when the
+// test ends. url must be a URL, not a keyword/value string. Unless it sets
+// pool_max_conns, the pool is capped at four connections so parallel tests
+// stay within the server's max_connections.
+// url is usually one that [NewDatabase] returned; a pool opened on it is closed
+// before that database is dropped, because cleanups run in reverse order.
 func OpenPool(t testing.TB, url string) *pgxpool.Pool {
 	t.Helper()
 	pool, err := database.Open(t.Context(), capPool(t, url))
@@ -110,8 +135,13 @@ func OpenPool(t testing.TB, url string) *pgxpool.Pool {
 	return pool
 }
 
-// WithSetting returns url with the query parameter name=value appended,
-// percent-encoded the way pgx decodes it ("+" is not read as a space).
+// WithSetting returns raw with the query parameter name=value appended,
+// percent-encoded the way pgx decodes it ("+" is not read as a space). pgx
+// passes a parameter it does not recognize to the server as a session setting,
+// so this sets, for example, default_transaction_isolation for every
+// connection. WithSetting does not remove an earlier parameter with the same
+// name; pgx uses the last one, so the appended value wins. It fails the test,
+// without repeating raw, if raw is not a URL.
 func WithSetting(t testing.TB, raw, name, value string) string {
 	t.Helper()
 	parsed, err := url.Parse(raw)

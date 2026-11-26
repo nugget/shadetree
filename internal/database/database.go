@@ -1,5 +1,33 @@
-// Package database opens Shadetree's PostgreSQL connection pool and applies
+// Package database opens Shadetree's PostgreSQL connection pools and applies
 // the schema migrations embedded in the binary.
+//
+// A command opens the Shadetree database with [Open], applies pending
+// migrations with [Migrate], and then hands the pool to the packages that read
+// and write it. An importer opens its source database with [OpenReadOnly] and
+// can compare [Identity] values to refuse a source that is the Shadetree
+// database itself.
+//
+// # Migrations
+//
+// Migrations are the files migrations/NNNN_name.sql, numbered from 0001 without
+// gaps and embedded at build time. [Migrate] runs each file inside a
+// transaction, so a file must not begin or end transactions itself or use
+// statements PostgreSQL refuses in one, such as CREATE INDEX CONCURRENTLY.
+// Migrations only run forward: the database records each applied file in its
+// schema_migrations table, and [Migrate] refuses a database whose history the
+// binary does not recognize, including one migrated by a newer binary
+// ([ErrSchemaTooNew]).
+//
+// # Connection errors
+//
+// pgx builds connection error text from the connection string's user,
+// database, and hosts, and a password that is quoted or percent-encoded wrongly
+// can end up in any of them. [Open] and [OpenReadOnly] never repeat that text or
+// the connection string. A connection failure that happens later, when a pool
+// opens a new connection, surfaces through whatever query triggered it, so
+// callers should pass query errors through [Redact] before wrapping them.
+// [Migrate] and [Identity] do not redact, so their errors can still carry pgx's
+// connection text.
 package database
 
 import (
@@ -21,26 +49,50 @@ var errInvalidURL = errors.New("parse database URL: invalid connection string")
 // errAmbiguousURL reports a URL refused by ambiguousUserinfo.
 var errAmbiguousURL = fmt.Errorf("%w: percent-encode /, ?, #, and @ in the user name and password, and write any other @ as %%40", errInvalidURL)
 
-// defaultConnectTimeout bounds each new connection when the URL's
-// connect_timeout is unset or 0 (libpq's "wait forever"), so an unreachable
-// server fails startup promptly.
+// defaultConnectTimeout bounds each new connection when neither the URL nor
+// PGCONNECT_TIMEOUT sets a nonzero connect_timeout (0 is libpq's "wait
+// forever"), so an unreachable server fails startup promptly.
 const defaultConnectTimeout = 10 * time.Second
 
-// Open connects a pool to the database at url and verifies it with a ping.
-// The caller closes the pool.
+// Open connects a pool to the database that url names and pings it once, so an
+// unreachable server or a refused login fails here rather than at first use.
+// The caller owns the returned pool and must close it.
+//
+// url is a PostgreSQL connection URL or keyword/value string as pgx accepts
+// it; settings it omits fall back, as in libpq, to the PG* environment
+// variables (such as PGHOST and PGPASSWORD) and then to pgx's defaults.
+// pgxpool reads pool_* parameters such as pool_max_conns, and pgx sends
+// parameters it does not recognize to the server as session settings. A URL
+// must percent-encode "/", "?", "#", and "@" in its user name and password,
+// and any other "@" as %40. A postgres:// or postgresql:// URL with more than
+// one raw "@", or with an "@" after its first "/", "?", or "#", is refused
+// before parsing, because pgx would otherwise move part of the password into
+// the host list, database name, or query.
+//
+// Unless url or PGCONNECT_TIMEOUT sets a nonzero connect_timeout, connecting
+// to each host times out after 10 seconds; libpq's 0 would wait forever.
+// Unless url or PGAPPNAME sets application_name, it is "shadetree".
+//
+// An invalid url fails with an error that does not repeat it. A failed ping
+// closes the pool and returns an error that states only the cause, such as a
+// timeout or an SQLSTATE code, without the user, database, or host;
+// [errors.Is] and [errors.As] still reach pgx's error.
 func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	return open(ctx, url, nil)
 }
 
-// OpenReadOnly is Open for a database Shadetree only reads, such as an import
-// source. Every transaction in the pool defaults to read-only, so an
-// accidental write fails in PostgreSQL.
+// OpenReadOnly is [Open] for a database Shadetree only reads, such as an import
+// source. It sets default_transaction_read_only for every session, overriding
+// the URL, so an accidental write fails in PostgreSQL with SQLSTATE 25006
+// (read_only_sql_transaction). The setting guards against mistakes, not
+// against SQL that deliberately starts a READ WRITE transaction or changes it.
 func OpenReadOnly(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	return open(ctx, url, map[string]string{"default_transaction_read_only": "on"})
 }
 
 // open connects a pool, adding settings to each session's startup parameters
-// over any the URL sets.
+// over any the URL sets. Neither parse failure returns pgx's error, which can
+// quote the connection string.
 func open(ctx context.Context, url string, settings map[string]string) (*pgxpool.Pool, error) {
 	if ambiguousUserinfo(url) {
 		return nil, errAmbiguousURL
@@ -88,15 +140,22 @@ func ambiguousUserinfo(url string) bool {
 	return strings.Count(rest, "@") > 1 || strings.Contains(rest[end:], "@")
 }
 
-// querier runs a single-row query; *pgxpool.Pool and pgx.Tx satisfy it.
+// querier runs a single-row query; *pgxpool.Pool, *pgx.Conn, and pgx.Tx
+// satisfy it.
 type querier interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-// Identity names the database that db is connected to: its cluster's system
-// identifier and the database name. Two connections report the same identity
-// only when they reach the same database, whatever host names or ports they
-// used. A physical replica shares its primary's identity.
+// Identity names the database that db is connected to, for comparison with
+// another Identity result. db may be a *pgxpool.Pool, a *pgx.Conn, or a pgx.Tx.
+// The value combines the cluster's system identifier and the database name, so
+// two connections report the same identity only when they reach the same
+// database, whatever host names or ports they used. A physical replica shares
+// its primary's identity. Treat the value as opaque; it is not a connection
+// string.
+//
+// Identity reads pg_control_system(), which a role with only PostgreSQL's
+// default privileges may call, and does not write.
 func Identity(ctx context.Context, db querier) (string, error) {
 	var system int64
 	var name string

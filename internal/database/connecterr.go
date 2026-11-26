@@ -34,6 +34,9 @@ var refusalReasons = map[string]string{
 	"57P03": "the server is not accepting connections yet",
 }
 
+// newConnectFailure classifies err, checking a server refusal first because it
+// is the most specific cause; it falls back to a generic reason rather than
+// any of err's text.
 func newConnectFailure(err error) error {
 	reason := "the connection failed"
 	var pgErr *pgconn.PgError
@@ -56,9 +59,15 @@ func newConnectFailure(err error) error {
 	return &connectFailure{reason: reason, cause: err}
 }
 
-// Redact reports a connection failure by its cause alone, as Open does, for
-// errors that arise after startup when a pool opens a new connection, such
-// as after the server restarts. Any other error is returned unchanged.
+// Redact reports a connection failure by its cause alone, as [Open] does, for
+// errors that arise after startup when a pool opens a new connection, such as
+// after the server restarts. If err wraps a *[pgconn.ConnectError], Redact
+// returns an error whose text is "connect to database: " followed by a short
+// reason, such as "it timed out" or an SQLSTATE code. That replaces all of
+// err's text, including context wrapped around it, so redact a query error
+// before wrapping it. [errors.Is] and [errors.As] still reach err and the
+// errors it wraps, whose text should not be logged. Any other error, including
+// nil, is returned unchanged.
 func Redact(err error) error {
 	var connectErr *pgconn.ConnectError
 	if errors.As(err, &connectErr) {

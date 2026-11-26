@@ -19,32 +19,52 @@ import (
 var embeddedMigrations embed.FS
 
 // ErrSchemaTooNew reports a database migrated by a newer Shadetree binary.
-// Migrations only run forward, so an older binary must not use it.
+// Migrations only run forward, so an older binary must not use it. [Migrate]
+// returns it wrapped with both versions; test for it with [errors.Is].
 var ErrSchemaTooNew = errors.New("database schema is newer than this binary")
 
 // migrationLockID is the transaction-level advisory lock key that serializes
 // migration runners sharing a database. Its bytes spell "shadetre".
 const migrationLockID int64 = 0x7368616465747265
 
+// migrationName matches a migration file name and captures its version.
 var migrationName = regexp.MustCompile(`^([0-9]{4})_[a-z0-9_]+\.sql$`)
 
 // migration is one numbered SQL file.
 type migration struct {
 	version int
-	name    string
-	sql     string
+	// name is the file name, recorded in schema_migrations and compared on
+	// every run, so renaming an applied file makes Migrate refuse the database.
+	name string
+	sql  string
 }
 
-// beginner starts transactions; *pgxpool.Pool satisfies it.
+// beginner starts transactions; *pgxpool.Pool and *pgx.Conn satisfy it.
 type beginner interface {
 	BeginTx(ctx context.Context, opts pgx.TxOptions) (pgx.Tx, error)
 }
 
-// Migrate applies the embedded migrations that the database has not yet
-// recorded, in order, each in its own transaction. Concurrent callers are
-// serialized by an advisory lock. A database recorded at a newer version than
-// the binary is refused with ErrSchemaTooNew, and one whose recorded history
-// differs from the embedded files is refused as well.
+// Migrate applies the embedded migrations that db has not yet recorded, in
+// version order, and returns nil once none is pending; a call on an
+// up-to-date database applies nothing. db may be a *pgxpool.Pool or a
+// *pgx.Conn. Every call runs CREATE TABLE IF NOT EXISTS schema_migrations, so
+// even an up-to-date database fails on a read-only connection, such as one
+// from [OpenReadOnly]. Pointed at any other writable database, Migrate creates
+// Shadetree's schema there.
+//
+// Each file runs in its own READ COMMITTED transaction together with its
+// schema_migrations row, under a transaction-level advisory lock, so
+// concurrent callers on the same database (other processes included) apply
+// each file exactly once. If a file fails, its transaction rolls back and
+// Migrate returns an error naming the file; files applied before it stay
+// committed. Migrate logs "migration applied" at Info level, with version and
+// name, for each file it applies; logger must not be nil.
+//
+// Before each step Migrate checks the recorded history under the lock. A
+// database recorded at a newer version than the binary knows is refused with a
+// wrapped [ErrSchemaTooNew]. A history with a missing version, or a recorded
+// file name that differs from the embedded one, is refused with an error that
+// is not a sentinel. Waiting for the lock or for SQL ends when ctx does.
 func Migrate(ctx context.Context, db beginner, logger *slog.Logger) error {
 	migrations, err := loadMigrations(embeddedMigrations)
 	if err != nil {
@@ -88,6 +108,7 @@ func loadMigrations(fsys fs.FS) ([]migration, error) {
 	return migrations, nil
 }
 
+// migrate is Migrate over a given migration list, which tests supply.
 func migrate(ctx context.Context, db beginner, migrations []migration, logger *slog.Logger) error {
 	for {
 		applied, err := applyNext(ctx, db, migrations)
@@ -134,7 +155,9 @@ func applyNext(ctx context.Context, db beginner, migrations []migration) (*migra
 }
 
 // readHistory creates the version table if needed and returns the recorded
-// migrations in version order, without their SQL.
+// migrations in version order, without their SQL. It runs under the migration
+// lock because concurrent CREATE TABLE IF NOT EXISTS statements can still
+// collide in PostgreSQL's catalogs.
 func readHistory(ctx context.Context, tx pgx.Tx) ([]migration, error) {
 	if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		version integer PRIMARY KEY CHECK (version > 0),

@@ -18,8 +18,11 @@ import (
 // LubeLogger dump, which `import lubelogger` reads.
 const lubeLoggerURLEnv = "SHADETREE_LUBELOGGER_DATABASE_URL"
 
-// importLubeLogger replaces Shadetree's LubeLogger vehicles and directly
-// entered fuel with the source's, then prints per-vehicle totals.
+// importLubeLogger runs `import lubelogger`: in one transaction it upserts
+// the source's vehicles and replaces the LubeLogger fuel imported before with
+// the source's directly entered fills, then writes the per-vehicle report to
+// output. The source pool is read-only, and nothing in the target changes
+// until the source has been checked and read in full.
 func importLubeLogger(ctx context.Context, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
 	cfg, err := config.Load(getenv)
 	if err != nil {
@@ -60,6 +63,8 @@ func importLubeLogger(ctx context.Context, output io.Writer, logger *slog.Logger
 }
 
 // requireDistinct refuses a LubeLogger source that is the Shadetree database.
+// It compares [database.Identity] rather than URLs, so another spelling of the
+// same database is caught, and its error names the settings, never the URLs.
 func requireDistinct(ctx context.Context, source, target *pgxpool.Pool) error {
 	sourceID, err := database.Identity(ctx, source)
 	if err != nil {

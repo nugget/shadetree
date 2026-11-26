@@ -27,9 +27,11 @@ type Economy struct {
 	Since int
 }
 
-// Compute returns the economy at each of fills, which must be in odometer
-// order. At a full fill it is the distance since the most recent earlier
-// full fill, the baseline, divided by the volume of every fill after the
+// Compute returns one [Economy] per fill without modifying fills. Nil or empty
+// input returns an empty result. Fills must use the same units, have positive
+// volumes, and be in nondecreasing odometer order; Compute does not validate
+// these preconditions. At a full fill it is the distance since the most recent
+// earlier full fill, the baseline, divided by the volume of every fill after the
 // baseline up to and including this one. A vehicle's first fill, and any fill
 // that follows a missed fill, drops all earlier fuel; if it is a full fill, it
 // becomes the next baseline.
@@ -67,9 +69,10 @@ func Compute(fills []Fill) []Economy {
 // scale converts a Volume to whole units.
 const scale = 10_000
 
-// Overall returns the economy across every stretch that Compute measured:
+// Overall returns the economy across every stretch that [Compute] measured:
 // their total distance divided by their total volume. It reports false when
-// economies holds no valid result for fills.
+// economies holds no valid result for fills. Pass the unchanged fills and the
+// corresponding result of Compute; mismatched slices or indices may panic.
 func Overall(fills []Fill, economies []Economy) (float64, bool) {
 	var distance, volume int64
 	for i, economy := range economies {

@@ -8,8 +8,10 @@ linters:
   enable:
     - bodyclose
     - errorlint
+    - godoclint
     - gosec
     - noctx
+    - nolintlint
     - revive
     - rowserrcheck
     - sloglint
@@ -17,6 +19,15 @@ linters:
   settings:
     errcheck:
       check-type-assertions: true
+    godoclint:
+      default: basic
+      enable:
+        - require-pkg-doc
+        - require-doc
+        - no-unused-link
+    nolintlint:
+      require-explanation: true
+      require-specific: true
     revive:
       rules:
         - name: exported
@@ -27,3 +38,9 @@ linters:
   exclusions:
     generated: strict
     presets: []
+    rules:
+      # Test entry points describe scenarios in their names, not a public API.
+      # Keep other GoDoc checks and every error/security check active in tests.
+      - path: _test\.go$
+        linters: [godoclint]
+        text: 'symbol should have a godoc \("(Test|Benchmark|Fuzz|Example)'

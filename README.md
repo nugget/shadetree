@@ -92,8 +92,9 @@ Integration tests need PostgreSQL 17. `just db-up` starts it in a Docker
 container on `127.0.0.1:55432`, and `just test` and `just ci` run it first. Each
 test creates and drops its own database. `just db-down` removes the container
 and keeps its data; `just db-destroy` also deletes the data. Set
-`SHADETREE_TEST_DATABASE_URL` to a `postgres://` URL to test against another
-server; its role must be able to create databases and roles.
+`SHADETREE_TEST_DATABASE_URL` to a URL beginning with lowercase `postgres://` or
+`postgresql://` to test against another server; its role must be able to
+create databases and roles.
 
 ## License
 

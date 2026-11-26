@@ -36,10 +36,11 @@ Environment variables:
 
 - `SHADETREE_DATABASE_URL` and `SHADETREE_TIMEZONE` (an IANA name) are required.
   A connection URL must percent-encode `/`, `?`, `#`, and `@` in its user name
-  and password, and write any other `@` as `%40`. Shadetree refuses an
-  ambiguous URL rather than risk logging part of its password, and a failure
-  to connect at startup reports only its cause, such as a SQLSTATE code, never
-  the user, database, or host. `Local` is refused as a timezone, so it never
+  and password, and write any other `@` as `%40`. The scheme must be
+  `postgres://` or `postgresql://`, in lowercase, at the very start. Shadetree
+  refuses an ambiguous URL rather than risk logging part of its password, and a
+  failure to connect, at startup or later, reports only its cause, such as a
+  SQLSTATE code, never the user, database, or host. `Local` is refused as a timezone, so it never
   follows the host or container.
 - `import lubelogger` also requires `SHADETREE_LUBELOGGER_DATABASE_URL`, a
   database restored from a LubeLogger `pg_dump`. Shadetree opens it read-only
@@ -50,7 +51,8 @@ Environment variables:
   accounts arrive in M3 it must be a literal loopback IP address and port, such
   as `127.0.0.1:8080` or `[::1]:8080`, unless `SHADETREE_PUBLIC_URL` is set, as
   it is behind Traefik, where it is `:8080`. Without a public URL, host names,
-  including `localhost`, are refused.
+  including `localhost`, are refused. The port must be a number from 1 to
+  65535, so `0`, an empty port, and service names such as `http` are refused.
 - `serve` only: `SHADETREE_PUBLIC_URL` is the URL people use, such as
   `https://shadetree.example.net`. Requests may use its host as well as
   localhost and loopback addresses; any other host gets a 421 response.

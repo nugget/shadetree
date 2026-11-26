@@ -79,8 +79,9 @@
 //
 // Only serve reads:
 //
-//   - SHADETREE_LISTEN: the listen address, 127.0.0.1:8080 when unset or
-//     empty.
+//   - SHADETREE_LISTEN: the listen address, a loopback IP address and a port
+//     from 1 to 65535; 127.0.0.1:8080 when unset or empty. The host may be any
+//     address when SHADETREE_PUBLIC_URL is set.
 //   - SHADETREE_PUBLIC_URL: the URL people use through a reverse proxy, such
 //     as https://shadetree.example.net. Its host is accepted besides localhost
 //     and loopback addresses, and it allows a non-loopback SHADETREE_LISTEN.

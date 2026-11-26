@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/decimal"
 	"github.com/nugget/shadetree/internal/fuel"
 )
@@ -93,25 +94,22 @@ type beginner interface {
 // [github.com/nugget/shadetree/internal/database.Open] after migrations have
 // run; a *[pgx.Conn] also works.
 //
-// Before starting the transaction, Import requires the exports and mapping
-// to name the same Road Trip vehicles, once each, and no two vehicles to map
-// to the same LubeLogger vehicle, so a run always replaces the whole source.
-// Inside it, Import hard-deletes every fuel log whose import_source starts
-// with roadtrip:fuel:, including soft-deleted ones, then, vehicle by vehicle
-// in name order, inserts each fill with import_source
-// roadtrip:fuel:<name>:<number> and reads back the totals and MPG check for
-// the [Report]. A vehicle mapped to a LubeLogger ID must already have been
-// imported from LubeLogger and record miles and US gallons. A vehicle mapped
-// to 0 is created by its Road Trip name in miles and US gallons, or, on later
-// runs, found by its import_source and given its Road Trip name again; its
-// units are not rechecked. Vehicles are never deleted, so one dropped from the
-// mapping keeps its record but loses its Road Trip fuel. Rows from other
-// sources, and rows without an import_source, are never changed.
-//
-// The coverage check means an empty mapping with no exports is accepted and
-// deletes all Road Trip fuel; [ReadMapping] refuses an empty mapping file, but
-// a hand-built [Mapping] is not protected. An export with no fills likewise
-// leaves its vehicle with no Road Trip fuel.
+// Before starting the transaction, Import requires the mapping to list at
+// least one vehicle, the exports and mapping to name the same Road Trip
+// vehicles, once each, and no two vehicles to map to the same LubeLogger
+// vehicle, so a run always replaces the whole source and never just deletes
+// it. Inside the transaction, Import hard-deletes every fuel log whose
+// import_source starts with roadtrip:fuel:, including soft-deleted ones,
+// then, vehicle by vehicle in name order, inserts each fill with
+// import_source roadtrip:fuel:<name>:<number> and reads back the totals and
+// MPG check for the [Report]. A vehicle mapped to a LubeLogger ID must already
+// have been imported from LubeLogger and record miles and US gallons. A
+// vehicle mapped to 0 is created by its Road Trip name in miles and US
+// gallons, or, on later runs, found by its import_source and given its Road
+// Trip name again; it too must still record miles and US gallons. Vehicles are never deleted, so one
+// dropped from the mapping keeps its record but loses its Road Trip fuel. Rows
+// from other sources, and rows without an import_source, are never changed.
+// An export with no fills leaves its vehicle with no Road Trip fuel.
 //
 // Against otherwise unchanged data, a run with the same inputs leaves the
 // same fills and vehicle IDs and returns the same report, but fuel log IDs and
@@ -120,8 +118,12 @@ type beginner interface {
 // unless it succeeds: any error,
 // including ctx ending, rolls the transaction back and returns an empty
 // [Report]. Errors carry context and name the vehicle and fuel record where
-// one is at fault; database errors are wrapped with %w. There are no
-// sentinel errors.
+// one is at fault; database errors are wrapped with %w. A failure to open a
+// database connection is reported as
+// [github.com/nugget/shadetree/internal/database.Redact] reports it, by its
+// cause alone and without the context of the step that hit it, so the error
+// never repeats the connection's user, database, or host; [errors.Is] and
+// [errors.As] still reach the underlying error. There are no sentinel errors.
 func Import(ctx context.Context, db beginner, mapping Mapping, exports []Export) (Report, error) {
 	if err := checkCoverage(mapping, exports); err != nil {
 		return Report{}, err
@@ -151,14 +153,21 @@ func Import(ctx context.Context, db beginner, mapping Mapping, exports []Export)
 		return nil
 	})
 	if err != nil {
-		return Report{}, fmt.Errorf("import Road Trip: %w", err)
+		// Only beginning the transaction can open a connection, so redacting
+		// here covers every connection failure Import can see.
+		return Report{}, fmt.Errorf("import Road Trip: %w", database.Redact(err))
 	}
 	return report, nil
 }
 
-// checkCoverage requires the exports and the mapping to name the same
-// vehicles, once each, and no two vehicles to share a LubeLogger vehicle.
+// checkCoverage requires a nonempty mapping, the exports and the mapping to
+// name the same vehicles, once each, and no two vehicles to share a
+// LubeLogger vehicle. An empty mapping with no exports would otherwise pass
+// and the import would only delete all Road Trip fuel.
 func checkCoverage(mapping Mapping, exports []Export) error {
+	if len(mapping) == 0 {
+		return errors.New("the vehicle mapping lists no vehicles")
+	}
 	seen := make(map[string]bool, len(exports))
 	for _, export := range exports {
 		if seen[export.Vehicle] {
@@ -183,8 +192,9 @@ func checkCoverage(mapping Mapping, exports []Export) error {
 }
 
 // resolveVehicle returns the Shadetree vehicle that receives a Road Trip
-// vehicle's fuel, and its name. The upsert uses DO UPDATE rather than DO
-// NOTHING so that RETURNING yields the existing row on a re-run; setting name
+// vehicle's fuel, and its name, and requires it to record miles and US
+// gallons. The upsert uses DO UPDATE rather than DO NOTHING so that RETURNING
+// yields the existing row, with its current units, on a re-run; setting name
 // also resets a Road Trip-only vehicle to its Road Trip name.
 func resolveVehicle(ctx context.Context, tx pgx.Tx, roadTripName string, lubeLoggerID int64) (int64, string, error) {
 	var id int64
@@ -193,20 +203,21 @@ func resolveVehicle(ctx context.Context, tx pgx.Tx, roadTripName string, lubeLog
 		err := tx.QueryRow(ctx, `INSERT INTO vehicles (name, distance_unit, volume_unit, import_source)
 			VALUES ($1, 'mi', 'us_gal', $2)
 			ON CONFLICT (import_source) DO UPDATE SET name = EXCLUDED.name
-			RETURNING id, name`, roadTripName, vehicleSource+roadTripName).Scan(&id, &name)
+			RETURNING id, name, distance_unit, volume_unit`, roadTripName, vehicleSource+roadTripName).Scan(
+			&id, &name, &distanceUnit, &volumeUnit)
 		if err != nil {
 			return 0, "", fmt.Errorf("write Road Trip vehicle %q: %w", roadTripName, err)
 		}
-		return id, name, nil
-	}
-	err := tx.QueryRow(ctx, `SELECT id, name, distance_unit, volume_unit FROM vehicles WHERE import_source = $1`,
-		lubeLoggerSource+strconv.FormatInt(lubeLoggerID, 10)).Scan(&id, &name, &distanceUnit, &volumeUnit)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, "", fmt.Errorf("the vehicle mapping maps %q to LubeLogger vehicle %d, which Shadetree has not imported; run `shadetree import lubelogger` first",
-			roadTripName, lubeLoggerID)
-	}
-	if err != nil {
-		return 0, "", fmt.Errorf("find LubeLogger vehicle %d: %w", lubeLoggerID, err)
+	} else {
+		err := tx.QueryRow(ctx, `SELECT id, name, distance_unit, volume_unit FROM vehicles WHERE import_source = $1`,
+			lubeLoggerSource+strconv.FormatInt(lubeLoggerID, 10)).Scan(&id, &name, &distanceUnit, &volumeUnit)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return 0, "", fmt.Errorf("the vehicle mapping maps %q to LubeLogger vehicle %d, which Shadetree has not imported; run `shadetree import lubelogger` first",
+				roadTripName, lubeLoggerID)
+		}
+		if err != nil {
+			return 0, "", fmt.Errorf("find LubeLogger vehicle %d: %w", lubeLoggerID, err)
+		}
 	}
 	if distanceUnit != "mi" || volumeUnit != "us_gal" {
 		return 0, "", fmt.Errorf("the vehicle mapping maps %q to %q, which records %s and %s, not miles and US gallons",
@@ -245,9 +256,10 @@ func fillKey(vehicle string, number int) string {
 
 // summarize totals the export's imported fuel and checks Shadetree's MPG,
 // computed from all of the vehicle's fuel logs that are not soft-deleted,
-// against Road Trip's. It reads volume back as an integer scaled by
-// 10^fuel.VolumeScale, which fuel.Compute expects, with the same filter and
-// order as store.Fills, so the check sees the MPG that Shadetree shows.
+// against Road Trip's. It reads volume back as text and scales it by
+// 10^fuel.VolumeScale, as fuel.Compute expects, so the scale has one
+// definition; it uses the same filter and order as store.Fills, so the check
+// sees the MPG that Shadetree shows.
 func summarize(ctx context.Context, tx pgx.Tx, vehicleID int64, export Export) (VehicleReport, error) {
 	report := VehicleReport{RoadTrip: export.Vehicle}
 	err := tx.QueryRow(ctx, `SELECT count(*), coalesce(sum(volume), 0)::numeric(14, 4)::text, coalesce(sum(cost_cents), 0)
@@ -256,7 +268,7 @@ func summarize(ctx context.Context, tx pgx.Tx, vehicleID int64, export Export) (
 	if err != nil {
 		return VehicleReport{}, fmt.Errorf("total Road Trip vehicle %q fuel: %w", export.Vehicle, err)
 	}
-	rows, err := tx.Query(ctx, `SELECT coalesce(import_source, ''), odometer, (volume * 10000)::bigint, partial, follows_missed_fill
+	rows, err := tx.Query(ctx, `SELECT coalesce(import_source, ''), odometer, volume::text, partial, follows_missed_fill
 		FROM fuel_logs WHERE vehicle_id = $1 AND deleted_at IS NULL
 		ORDER BY odometer, filled_at, id`, vehicleID)
 	if err != nil {
@@ -264,9 +276,14 @@ func summarize(ctx context.Context, tx pgx.Tx, vehicleID int64, export Export) (
 	}
 	var sources []string
 	var fills []fuel.Fill
-	var source string
+	var source, volume string
 	var fill fuel.Fill
-	_, err = pgx.ForEachRow(rows, []any{&source, &fill.Odometer, &fill.Volume, &fill.Partial, &fill.FollowsMissedFill}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&source, &fill.Odometer, &volume, &fill.Partial, &fill.FollowsMissedFill}, func() error {
+		scaled, parseErr := decimal.ParseScaled(volume, fuel.VolumeScale)
+		if parseErr != nil {
+			return fmt.Errorf("volume: %w", parseErr)
+		}
+		fill.Volume = scaled
 		sources = append(sources, source)
 		fills = append(fills, fill)
 		return nil

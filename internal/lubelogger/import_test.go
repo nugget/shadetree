@@ -3,6 +3,7 @@ package lubelogger_test
 import (
 	"bytes"
 	_ "embed"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database"
@@ -146,13 +148,134 @@ func TestImport(t *testing.T) {
 	assertRows(t, rows(t, target, othersQuery), others)
 }
 
-func TestReadRefusesOrphanFill(t *testing.T) {
+func TestReadRefuses(t *testing.T) {
 	t.Parallel()
-	source := dbtest.OpenPool(t, dbtest.NewDatabase(t))
-	exec(t, source, sourceSQL+`; INSERT INTO app.gasrecords VALUES (99, 42, '{"Notes": ""}')`)
-	_, err := lubelogger.Read(t.Context(), source, time.UTC)
-	if err == nil || !strings.Contains(err.Error(), "fuel record 99 belongs to vehicle 42") {
-		t.Fatalf("Read() error = %v, want orphan record 99", err)
+	tests := []struct {
+		name    string
+		sql     string
+		loc     *time.Location
+		wantErr string
+	}{
+		{
+			name:    "orphan fill",
+			sql:     `INSERT INTO app.gasrecords VALUES (99, 42, '{"Notes": ""}')`,
+			loc:     time.UTC,
+			wantErr: "read LubeLogger: fuel records: LubeLogger fuel record 99 belongs to vehicle 42",
+		},
+		{name: "nil timezone", wantErr: "read LubeLogger: garage timezone is nil"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			source := dbtest.OpenPool(t, dbtest.NewDatabase(t))
+			exec(t, source, sourceSQL)
+			if test.sql != "" {
+				exec(t, source, test.sql)
+			}
+			snap, err := lubelogger.Read(t.Context(), source, test.loc)
+			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
+				t.Fatalf("Read() error = %v, want %q", err, test.wantErr)
+			}
+			if !reflect.DeepEqual(snap, lubelogger.Snapshot{}) {
+				t.Fatalf("Read() returned a partial snapshot %+v", snap)
+			}
+		})
+	}
+}
+
+// TestRedactsConnectionFailure checks that Read and Import report a failure
+// to connect without the connection string's user, database, or host, and
+// that the pgx error is still reachable.
+func TestRedactsConnectionFailure(t *testing.T) {
+	t.Parallel()
+	// Nothing listens on port 1, and pgxpool connects only when Read or
+	// Import begins its transaction.
+	pool, err := pgxpool.New(t.Context(), "postgres://secretuser:secretpass@127.0.0.1:1/secretdb?connect_timeout=5")
+	if err != nil {
+		t.Fatalf("pgxpool.New() error = %v", err)
+	}
+	t.Cleanup(pool.Close)
+	tests := []struct {
+		name   string
+		call   func() error
+		prefix string
+	}{
+		{name: "Read", prefix: "read LubeLogger: connect to database: ", call: func() error {
+			_, err := lubelogger.Read(t.Context(), pool, time.UTC)
+			return err
+		}},
+		{name: "Import", prefix: "import LubeLogger: connect to database: ", call: func() error {
+			_, err := lubelogger.Import(t.Context(), pool, lubelogger.Snapshot{})
+			return err
+		}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			err := test.call()
+			if err == nil || !strings.HasPrefix(err.Error(), test.prefix) {
+				t.Fatalf("error = %v, want prefix %q", err, test.prefix)
+			}
+			for _, secret := range []string{"secretuser", "secretpass", "secretdb", "127.0.0.1"} {
+				if strings.Contains(err.Error(), secret) {
+					t.Fatalf("error %q repeats %q", err, secret)
+				}
+			}
+			var connectErr *pgconn.ConnectError
+			if !errors.As(err, &connectErr) {
+				t.Fatalf("error %v does not wrap the pgx connect error", err)
+			}
+		})
+	}
+}
+
+// TestImportRefusesInconsistentSnapshot checks that a hand-built snapshot
+// naming a vehicle it does not contain fails, rolling back the vehicle
+// upserts made before the check.
+func TestImportRefusesInconsistentSnapshot(t *testing.T) {
+	t.Parallel()
+	fill := func(sourceID, vehicleSourceID int64) lubelogger.Fill {
+		return lubelogger.Fill{SourceID: sourceID, VehicleSourceID: vehicleSourceID,
+			FilledAt: time.Date(2024, 3, 5, 6, 0, 0, 0, time.UTC), Odometer: 1000, Volume: "10.1250", CostCents: 3543}
+	}
+	// Both bad snapshots rename vehicle 1 and add vehicle 2 before failing.
+	vehicles := []lubelogger.Vehicle{{SourceID: 1, Name: "Renamed"}, {SourceID: 2, Name: "Added"}}
+	tests := []struct {
+		name    string
+		snap    lubelogger.Snapshot
+		wantErr string
+	}{
+		{
+			name:    "fill of a missing vehicle",
+			snap:    lubelogger.Snapshot{Vehicles: vehicles, Fills: []lubelogger.Fill{fill(10, 1), fill(11, 9)}, SyncedCopies: map[int64]int{1: 0, 2: 0}},
+			wantErr: "import LubeLogger: LubeLogger fuel record 11 belongs to vehicle 9, which is not in the snapshot",
+		},
+		{
+			name:    "synced copies of a missing vehicle",
+			snap:    lubelogger.Snapshot{Vehicles: vehicles, Fills: []lubelogger.Fill{fill(10, 1)}, SyncedCopies: map[int64]int{1: 0, 2: 0, 9: 3}},
+			wantErr: "import LubeLogger: synced copies counted for LubeLogger vehicle 9, which is not in the snapshot",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			target := dbtest.NewPool(t)
+			good := lubelogger.Snapshot{
+				Vehicles:     []lubelogger.Vehicle{{SourceID: 1, Name: "Original"}},
+				Fills:        []lubelogger.Fill{fill(10, 1)},
+				SyncedCopies: map[int64]int{1: 0},
+			}
+			if _, err := lubelogger.Import(t.Context(), target, good); err != nil {
+				t.Fatalf("first import: %v", err)
+			}
+			before := slices.Concat(vehicleRows(t, target), fillRows(t, target))
+			report, err := lubelogger.Import(t.Context(), target, test.snap)
+			if err == nil || err.Error() != test.wantErr {
+				t.Fatalf("Import() error = %v, want %q", err, test.wantErr)
+			}
+			assertReport(t, report, lubelogger.Report{})
+			assertRows(t, slices.Concat(vehicleRows(t, target), fillRows(t, target)), before)
+		})
 	}
 }
 
@@ -161,6 +284,8 @@ func TestReportWrite(t *testing.T) {
 	report := lubelogger.Report{Vehicles: []lubelogger.VehicleReport{
 		{Name: "1999 Example Roadster", Fills: 2, Volume: "15.6250", CostCents: 3543, SyncedCopies: 2},
 		{Name: "Hauler", Fills: 0, Volume: "0.0000", CostCents: 5, SyncedCopies: 10},
+		// Import never reports a negative cost; Write still signs one.
+		{Name: "Refund", Fills: 1, Volume: "1.0000", CostCents: -5, SyncedCopies: 0},
 	}}
 	var out bytes.Buffer
 	if err := report.Write(&out); err != nil {
@@ -169,7 +294,8 @@ func TestReportWrite(t *testing.T) {
 	want := `VEHICLE                FILLS  GALLONS  COST   SYNCED COPIES SKIPPED
 1999 Example Roadster  2      15.6250  35.43  2
 Hauler                 0      0.0000   0.05   10
-Totals: vehicles 2, fills 2, synced copies skipped 12.
+Refund                 1      1.0000   -0.05  0
+Totals: vehicles 3, fills 3, synced copies skipped 12.
 `
 	if out.String() != want {
 		t.Fatalf("Write() =\n%s\nwant\n%s", out.String(), want)

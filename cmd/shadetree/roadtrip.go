@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -37,7 +38,7 @@ func importRoadTrip(ctx context.Context, args []string, output io.Writer, logger
 	if err != nil {
 		return err
 	}
-	mapping, err := readFile(*mappingPath, roadtrip.ReadMapping)
+	mapping, err := readFile(*mappingPath, "vehicle mapping", roadtrip.ReadMapping)
 	if err != nil {
 		return err
 	}
@@ -47,9 +48,9 @@ func importRoadTrip(ctx context.Context, args []string, output io.Writer, logger
 	}
 	exports := make([]roadtrip.Export, 0, len(paths))
 	for _, path := range paths {
-		export, err := readFile(path, func(r io.Reader) (roadtrip.Export, error) { return roadtrip.Parse(r, cfg.Location) })
+		export, err := readFile(path, "Road Trip export", func(r io.Reader) (roadtrip.Export, error) { return roadtrip.Parse(r, cfg.Location) })
 		if err != nil {
-			return fmt.Errorf("read Road Trip export %w", err)
+			return err
 		}
 		exports = append(exports, export)
 	}
@@ -71,21 +72,20 @@ func importRoadTrip(ctx context.Context, args []string, output io.Writer, logger
 // exportPaths expands each argument that is a directory into the .csv files
 // directly inside it, in name order, so the command works where no shell
 // expands wildcards, such as through `docker exec`. A directory's name is read
-// literally, never as a pattern.
+// literally, never as a pattern. Any other argument, including one that cannot
+// be examined, passes through unchanged, so [readFile] reports why it cannot
+// be opened. Like readFile's, every error starts with "<directory>: ".
 func exportPaths(args []string) ([]string, error) {
 	var paths []string
 	for _, arg := range args {
 		info, err := os.Stat(arg)
-		if err != nil {
-			return nil, err
-		}
-		if !info.IsDir() {
+		if err != nil || !info.IsDir() {
 			paths = append(paths, arg)
 			continue
 		}
 		entries, err := os.ReadDir(arg)
 		if err != nil {
-			return nil, fmt.Errorf("list exports in %s: %w", arg, err)
+			return nil, fmt.Errorf("%s: list Road Trip exports: %w", arg, pathCause(err))
 		}
 		found := len(paths)
 		for _, entry := range entries {
@@ -94,23 +94,27 @@ func exportPaths(args []string) ([]string, error) {
 			}
 		}
 		if len(paths) == found {
-			return nil, fmt.Errorf("%s holds no .csv files", arg)
+			return nil, fmt.Errorf("%s: directory holds no .csv files", arg)
 		}
 	}
 	return paths, nil
 }
 
-// readFile opens path, decodes it with read, and closes it. A read error is
-// prefixed with path and a close error is joined as "close <path>: ..."; an
-// open error is the *os.PathError, which already names path.
-func readFile[T any](path string, read func(io.Reader) (T, error)) (value T, err error) {
+// readFile opens path, decodes it with read, and closes it. Every error it
+// returns starts with "<path>: ". An open or close failure follows that with
+// "open <kind>: " or "close <kind>: " and the cause, such as "no such file or
+// directory", so the operator learns what the file was for; a close failure
+// is joined to any read error. A read error follows the path unchanged, since
+// read's errors already say what they were decoding. errors.Is still reaches
+// the cause, such as [fs.ErrNotExist].
+func readFile[T any](path, kind string, read func(io.Reader) (T, error)) (value T, err error) {
 	file, err := os.Open(path) //nolint:gosec // G304: the operator names the files to import.
 	if err != nil {
-		return value, err
+		return value, fmt.Errorf("%s: open %s: %w", path, kind, pathCause(err))
 	}
 	defer func() {
 		if closeErr := file.Close(); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("close %s: %w", path, closeErr))
+			err = errors.Join(err, fmt.Errorf("%s: close %s: %w", path, kind, pathCause(closeErr)))
 		}
 	}()
 	value, err = read(file)
@@ -118,4 +122,14 @@ func readFile[T any](path string, read func(io.Reader) (T, error)) (value T, err
 		return value, fmt.Errorf("%s: %w", path, err)
 	}
 	return value, nil
+}
+
+// pathCause unwraps an *[fs.PathError], whose text repeats the path that
+// readFile already leads with, to its underlying cause.
+func pathCause(err error) error {
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		return pathErr.Err
+	}
+	return err
 }

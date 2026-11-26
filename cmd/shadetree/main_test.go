@@ -8,35 +8,45 @@ import (
 	"io"
 	"runtime"
 	"testing"
+
+	"github.com/nugget/shadetree/internal/config"
 )
 
 func TestRunme(t *testing.T) {
+	missingDatabaseURL := config.DatabaseURLEnv + " is required"
 	tests := []struct {
-		name      string
-		args      []string
-		wantError bool
+		name string
+		args []string
+		// wantErr is the exact error text, or empty for success.
+		wantErr string
 	}{
 		{name: "version", args: []string{"version"}},
-		{name: "missing command", wantError: true},
-		{name: "unsupported command", args: []string{"serve"}, wantError: true},
-		{name: "extra argument", args: []string{"version", "extra"}, wantError: true},
-		{name: "unsupported import source", args: []string{"import", "roadtrip"}, wantError: true},
-		{name: "import without configuration", args: []string{"import", "lubelogger"}, wantError: true},
+		{name: "missing command", wantErr: usage},
+		{name: "unknown command", args: []string{"frobnicate"}, wantErr: usage},
+		{name: "extra argument", args: []string{"version", "extra"}, wantErr: usage},
+		{name: "import without source", args: []string{"import"}, wantErr: usage},
+		{name: "unknown import source", args: []string{"import", "other"}, wantErr: usage},
+		{name: "import roadtrip without arguments", args: []string{"import", "roadtrip"}, wantErr: usage},
+		{name: "serve without configuration", args: []string{"serve"}, wantErr: missingDatabaseURL},
+		{name: "import lubelogger without configuration", args: []string{"import", "lubelogger"}, wantErr: missingDatabaseURL},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			var output, diagnostics bytes.Buffer
 			err := runme(context.Background(), &output, &diagnostics, test.args, noEnv)
-			if (err != nil) != test.wantError {
-				t.Fatalf("runme() error = %v, want error %v", err, test.wantError)
-			}
-			if test.wantError {
+			if test.wantErr != "" {
+				if err == nil || err.Error() != test.wantErr {
+					t.Fatalf("runme() error = %v, want %q", err, test.wantErr)
+				}
 				if output.Len() != 0 {
 					t.Fatalf("invalid command wrote %q", output.String())
 				}
 				assertCommandError(t, &diagnostics, err.Error())
 				return
+			}
+			if err != nil {
+				t.Fatalf("runme() error = %v, want nil", err)
 			}
 			if diagnostics.Len() != 0 {
 				t.Fatalf("successful command wrote diagnostics %q", diagnostics.String())

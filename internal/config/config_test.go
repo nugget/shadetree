@@ -96,6 +96,16 @@ func TestLoadServe(t *testing.T) {
 		{name: "public URL with path", publicURL: "https://example.ts.net/shadetree", wantErr: config.PublicURLEnv},
 		{name: "public URL with a user", publicURL: "https://user@example.ts.net", wantErr: config.PublicURLEnv},
 		{name: "public URL of another scheme", publicURL: "ftp://example.ts.net", wantErr: config.PublicURLEnv},
+		{name: "highest port", listen: "127.0.0.1:65535", want: config.Serve{Listen: "127.0.0.1:65535", GarageName: "Shadetree"}},
+		{name: "lowest port", listen: "127.0.0.1:1", want: config.Serve{Listen: "127.0.0.1:1", GarageName: "Shadetree"}},
+		{name: "empty port", listen: "127.0.0.1:", wantErr: "1 to 65535"},
+		{name: "non-numeric port", listen: "127.0.0.1:abc", wantErr: "1 to 65535"},
+		{name: "service name", listen: "127.0.0.1:http", wantErr: "1 to 65535"},
+		{name: "signed port", listen: "127.0.0.1:+80", wantErr: "1 to 65535"},
+		{name: "port 0", listen: "127.0.0.1:0", wantErr: "1 to 65535"},
+		{name: "port 65536", listen: "127.0.0.1:65536", wantErr: "1 to 65535"},
+		{name: "IPv6 empty port", listen: "[::1]:", wantErr: "1 to 65535"},
+		{name: "empty port behind a proxy", listen: ":", publicURL: "https://shadetree.example.ts.net", wantErr: "1 to 65535"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

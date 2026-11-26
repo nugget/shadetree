@@ -1,6 +1,7 @@
 package roadtrip_test
 
 import (
+	"errors"
 	"math"
 	"reflect"
 	"slices"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database/dbtest"
@@ -128,7 +130,8 @@ func TestImportRefusesIncompleteMapping(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.NewPool(t)
 	exec(t, pool, `INSERT INTO vehicles (name, distance_unit, volume_unit, import_source)
-		VALUES ('Example', 'mi', 'us_gal', 'lubelogger:vehicles:1'), ('Metric', 'km', 'l', 'lubelogger:vehicles:2')`)
+		VALUES ('Example', 'mi', 'us_gal', 'lubelogger:vehicles:1'), ('Metric', 'km', 'l', 'lubelogger:vehicles:2'),
+			('Metric Hatch', 'km', 'l', 'roadtrip:vehicles:M')`)
 	parsed := func(vehicle string) roadtrip.Export {
 		parsed, err := roadtrip.Parse(strings.NewReader(export(t, vehicle, "MPG", hatchFills...)), time.UTC)
 		if err != nil {
@@ -142,6 +145,15 @@ func TestImportRefusesIncompleteMapping(t *testing.T) {
 		exports []roadtrip.Export
 		wantErr string
 	}{
+		{
+			name:    "empty mapping and no exports",
+			mapping: roadtrip.Mapping{},
+			wantErr: "lists no vehicles",
+		},
+		{
+			name:    "nil mapping and no exports",
+			wantErr: "lists no vehicles",
+		},
 		{
 			name:    "export without a mapping",
 			mapping: roadtrip.Mapping{"A": 1},
@@ -178,6 +190,12 @@ func TestImportRefusesIncompleteMapping(t *testing.T) {
 			exports: []roadtrip.Export{parsed("A")},
 			wantErr: "not miles and US gallons",
 		},
+		{
+			name:    "Road Trip-only vehicle no longer in miles and US gallons",
+			mapping: roadtrip.Mapping{"M": 0},
+			exports: []roadtrip.Export{parsed("M")},
+			wantErr: `maps "M" to "M", which records km and l, not miles and US gallons`,
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -188,7 +206,34 @@ func TestImportRefusesIncompleteMapping(t *testing.T) {
 			if got := rows(t, pool, `SELECT id::text FROM fuel_logs`); len(got) != 0 {
 				t.Fatalf("refused import left fills %v", got)
 			}
+			// The refused upsert's rename is rolled back with the rest.
+			assertRows(t, rows(t, pool, `SELECT name FROM vehicles WHERE import_source = 'roadtrip:vehicles:M'`),
+				[]string{"Metric Hatch"})
 		})
+	}
+}
+
+// TestImportRedactsConnectionFailure checks that a pool that cannot connect
+// yields an error without the connection's user or database.
+func TestImportRedactsConnectionFailure(t *testing.T) {
+	t.Parallel()
+	pool, err := pgxpool.New(t.Context(), "postgres://exampleuser@127.0.0.1:1/exampledb?connect_timeout=2")
+	if err != nil {
+		t.Fatalf("pgxpool.New() error = %v", err)
+	}
+	t.Cleanup(pool.Close)
+	parsed, err := roadtrip.Parse(strings.NewReader(export(t, "A", "MPG", hatchFills...)), time.UTC)
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	_, err = roadtrip.Import(t.Context(), pool, roadtrip.Mapping{"A": 0}, []roadtrip.Export{parsed})
+	var connectErr *pgconn.ConnectError
+	if !errors.As(err, &connectErr) {
+		t.Fatalf("Import() error = %v, want one wrapping a *pgconn.ConnectError", err)
+	}
+	if text := err.Error(); !strings.Contains(text, "connect to database") ||
+		strings.Contains(text, "exampleuser") || strings.Contains(text, "exampledb") || strings.Contains(text, "127.0.0.1") {
+		t.Fatalf("Import() error = %q, want a redacted connection failure", text)
 	}
 }
 

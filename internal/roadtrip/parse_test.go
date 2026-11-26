@@ -3,9 +3,12 @@ package roadtrip_test
 import (
 	"bytes"
 	"encoding/csv"
+	"errors"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/nugget/shadetree/internal/roadtrip"
@@ -117,8 +120,10 @@ func TestParseRejects(t *testing.T) {
 	tests := []struct {
 		name    string
 		text    string
+		nilLoc  bool
 		wantErr string
 	}{
+		{name: "nil timezone", text: export(t, "Car", "MPG", good), nilLoc: true, wantErr: "garage timezone is nil"},
 		{name: "not an export", text: "Odometer,Date\n1,2\n", wantErr: "not a Road Trip CSV export"},
 		{name: "no vehicle", text: "ROAD TRIP CSV \",.\"\nFUEL RECORDS\nOdometer (mi)\n", wantErr: "no VEHICLE row"},
 		{name: "no fuel section", text: "ROAD TRIP CSV \",.\"\nVEHICLE\nName,Units\nCar,MPG\n", wantErr: "no FUEL RECORDS header"},
@@ -136,6 +141,24 @@ func TestParseRejects(t *testing.T) {
 		{name: "negative price", text: export(t, "Car", "MPG", with(func(f *fill) { f.price = "-3" })), wantErr: "Price per Unit"},
 		{name: "bad MPG", text: export(t, "Car", "MPG", with(func(f *fill) { f.mpg = "fast" })), wantErr: "MPG"},
 		{
+			// Without the check, the unknown section's rows would be read as
+			// a fuel record of the same width.
+			name: "unknown section after fuel",
+			text: strings.Replace(export(t, "Car", "MPG", good), "MAINTENANCE RECORDS",
+				"SERVICE LOG\n"+strings.Join(fuelHeader, ",")+"\n"+strings.Join(good.record(), ",")+"\n\nMAINTENANCE RECORDS", 1),
+			wantErr: `unknown "SERVICE LOG" section`,
+		},
+		{
+			name:    "unknown section before vehicle",
+			text:    strings.Replace(export(t, "Car", "MPG", good), "VEHICLE", "FUEL RECORDS 2\nA,B\n1,2\n\nVEHICLE", 1),
+			wantErr: `unknown "FUEL RECORDS 2" section`,
+		},
+		{
+			name:    "duplicate section",
+			text:    strings.Replace(export(t, "Car", "MPG", good), "TIRE LOG", "FUEL RECORDS", 1),
+			wantErr: "two FUEL RECORDS sections",
+		},
+		{
 			name:    "missing column",
 			text:    strings.Replace(export(t, "Car", "MPG", good), "Octane", "Grade", 1),
 			wantErr: `no "Octane" column`,
@@ -144,7 +167,11 @@ func TestParseRejects(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			_, err := roadtrip.Parse(strings.NewReader(test.text), time.UTC)
+			loc := time.UTC
+			if test.nilLoc {
+				loc = nil
+			}
+			_, err := roadtrip.Parse(strings.NewReader(test.text), loc)
 			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
 				t.Fatalf("Parse() error = %v, want %q", err, test.wantErr)
 			}
@@ -169,6 +196,11 @@ func TestReadMapping(t *testing.T) {
 		{name: "zero ID", text: `{"Car": 0}`, wantErr: "must map to"},
 		{name: "unknown word", text: `{"Car": "skip"}`, wantErr: "must map to"},
 		{name: "names collide when trimmed", text: `{"Car": 1, "Car ": 2}`, wantErr: "listed twice"},
+		{name: "name repeated exactly", text: `{"Car": 1, "Car": 2}`, wantErr: `"Car" is blank or listed twice`},
+		{name: "name repeated with the same value", text: `{"Car": 1, "Car": 1}`, wantErr: "listed twice"},
+		{name: "name repeated after trimming", text: `{" Car": "roadtrip-only", "Car\t": 2}`, wantErr: "listed twice"},
+		{name: "blank name", text: `{" ": 1}`, wantErr: "blank or listed twice"},
+		{name: "truncated", text: `{"Car": 1`, wantErr: "read vehicle mapping"},
 		{name: "not an object", text: `[1]`, wantErr: "read vehicle mapping"},
 		{name: "trailing data", text: `{"Car": 1} {}`, wantErr: "unexpected data"},
 		{name: "trailing bracket", text: `{"Car": 1}]`, wantErr: "unexpected data"},
@@ -187,6 +219,30 @@ func TestReadMapping(t *testing.T) {
 			}
 			if err != nil || !reflect.DeepEqual(got, test.want) {
 				t.Fatalf("ReadMapping() = %v, %v; want %v", got, err, test.want)
+			}
+		})
+	}
+}
+
+// TestReadMappingReadError checks that a failure to read the mapping, before
+// or after its object, is returned wrapped rather than reported as bad JSON.
+func TestReadMappingReadError(t *testing.T) {
+	t.Parallel()
+	errRead := errors.New("synthetic read failure")
+	tests := []struct {
+		name string
+		text string
+	}{
+		{name: "inside the object", text: `{"Car": `},
+		{name: "after the object", text: `{"Car": 1}`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			r := io.MultiReader(strings.NewReader(test.text), iotest.ErrReader(errRead))
+			_, err := roadtrip.ReadMapping(r)
+			if !errors.Is(err, errRead) || strings.Contains(err.Error(), "unexpected data") {
+				t.Fatalf("ReadMapping() error = %v, want it to wrap %v", err, errRead)
 			}
 		})
 	}

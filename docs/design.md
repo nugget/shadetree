@@ -40,8 +40,10 @@ Conventions:
   integers. Importers round a fractional reading to the nearest whole unit, and
   money to the nearest cent, half up.
 - Fuel fills are `timestamptz`. A source's naive local times, and dates without a
-  time (read as midnight), are interpreted in the garage timezone. Work records
-  use `date`, so a calendar day never shifts.
+  time (read as midnight), are interpreted in the garage timezone. LubeLogger
+  stores fuel dates as midnight, so the importer refuses any other time of day
+  rather than guess at it. Work records use `date`, so a calendar day never
+  shifts.
 - VIN, plate, and model year are optional, since historic vehicles may lack a
   modern VIN. A registration is not a vehicle identity.
 - Enumerations are `text` with `CHECK` constraints. Records carry `created_at`
@@ -104,11 +106,12 @@ LubeLogger work.
   operator, maps each Road Trip vehicle to a LubeLogger vehicle or marks it as
   Road Trip only. It is a JSON object keyed by Road Trip vehicle name, matched
   after trimming surrounding space, whose values are LubeLogger vehicle IDs or
-  `"roadtrip-only"`; no two vehicles may map to one LubeLogger ID. The importer
-  refuses unmapped vehicles and a mapped vehicle without an export, so each run
-  replaces all Road Trip fuel. A Road Trip-only vehicle is created with its
-  Road Trip name; the LubeLogger import must run before a Road Trip import that
-  maps to its vehicles.
+  `"roadtrip-only"`; no key may appear twice and no two vehicles may map to one
+  LubeLogger ID. The importer refuses an empty mapping, unmapped vehicles, and a
+  mapped vehicle without an export, so each run replaces all Road Trip fuel. A
+  Road Trip-only vehicle is created with its Road Trip name and, like a mapped
+  LubeLogger vehicle, must record miles and US gallons; the LubeLogger import
+  must run before a Road Trip import that maps to its vehicles.
 - Importers print per-vehicle counts, volume, and cost totals so each run can be
   reconciled against its source. The Road Trip importer also compares computed
   MPG with Road Trip's on each full fill whose calculation uses only that

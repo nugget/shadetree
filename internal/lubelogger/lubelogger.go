@@ -1,7 +1,25 @@
 // Package lubelogger imports vehicles and directly entered fuel records from a
-// database restored from a LubeLogger PostgreSQL dump. Fuel records that the
-// Road Trip sync tool copied into LubeLogger are skipped and counted, since
-// Road Trip's own export is the source for those fills.
+// database restored from a LubeLogger PostgreSQL dump.
+//
+// An import has two steps, each in its own transaction on its own database.
+// [Read] takes a consistent, read-only [Snapshot] of the LubeLogger database
+// and converts its rows to Shadetree's columns, refusing records Shadetree
+// cannot represent. [Import] then upserts the snapshot's vehicles into the
+// Shadetree database, replaces every fill an earlier run imported with the
+// snapshot's fills, and returns a [Report] of the result, which [Report.Write]
+// prints for reconciling against LubeLogger. This package does not check that
+// the two databases are distinct or migrate the Shadetree schema; the caller
+// does both before calling Import.
+//
+// LubeLogger values are read as miles, US gallons, and dollars, the units it
+// was used with. Fuel records whose notes end with the text the Road Trip sync
+// tool appends are copies of Road Trip fills; they are skipped and counted per
+// vehicle, since Road Trip's own export is the source for those fills. Tags,
+// attachments, and other LubeLogger record types are not imported.
+//
+// Every row Import writes has an import_source naming its LubeLogger table
+// and ID, such as lubelogger:vehicles:3 or lubelogger:gasrecords:42. Rows with
+// any other import_source, or none, are never touched.
 package lubelogger
 
 import (
@@ -12,25 +30,53 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Snapshot is what one import reads from LubeLogger.
+// Snapshot is what one import reads from LubeLogger, already converted to
+// Shadetree's columns. [Read] produces it and [Import] consumes it; it holds no
+// database resources.
+//
+// The zero Snapshot is valid input to Import, which then deletes every
+// LubeLogger fill imported earlier and imports nothing in their place.
 type Snapshot struct {
 	// Vehicles are in LubeLogger ID order.
 	Vehicles []Vehicle
 	// Fills are the directly entered fuel records, in LubeLogger ID order.
+	// Each one's VehicleSourceID is the SourceID of an entry in Vehicles.
 	Fills []Fill
 	// SyncedCopies counts, by LubeLogger vehicle ID, the fuel records skipped
-	// as copies made by the Road Trip sync tool.
+	// as copies made by the Road Trip sync tool. Read gives every vehicle in
+	// Vehicles an entry, zero when it has no copies.
 	SyncedCopies map[int64]int
 }
 
-// beginner starts transactions; *pgxpool.Pool satisfies it.
+// beginner is the one method [Read] and [Import] need from a database, so
+// either a *pgxpool.Pool or a *pgx.Conn can be passed.
 type beginner interface {
 	BeginTx(ctx context.Context, opts pgx.TxOptions) (pgx.Tx, error)
 }
 
-// Read reads every vehicle and fuel record from one read-only snapshot of the
-// LubeLogger database. LubeLogger's dates are read as midnight in loc, the
-// garage timezone.
+// Read reads every vehicle and fuel record from the LubeLogger tables
+// app.vehicles and app.gasrecords in db, typically a pool from
+// [github.com/nugget/shadetree/internal/database.OpenReadOnly]; a *[pgx.Conn]
+// also works. It reads in one repeatable-read, read-only transaction, so the
+// [Snapshot] is consistent even if the source changes meanwhile, and it never
+// writes. loc is the garage timezone and must not be nil; Read panics on a
+// nil loc once it parses a directly entered fuel record. LubeLogger stores
+// each fuel record's date as a zoneless midnight timestamp, which Read takes
+// as wall-clock time in loc (see [Fill.FilledAt]).
+//
+// Read returns no partial snapshot. It fails when ctx ends, a query fails, or
+// any record cannot be imported: JSON that does not decode into the expected
+// fields, an electric or hour-metered vehicle, a model year that is not a
+// whole number or is outside 1886 to 2100, a fuel record of a vehicle that
+// does not exist, or a directly entered fuel record whose date is not a
+// zoneless timestamp such as 2024-03-05T00:00:00, whose mileage, volume, or
+// cost is missing, too large, or not a plain non-negative decimal, or whose
+// volume rounds to zero at four places. A synced copy is recognized from its
+// notes as soon as its JSON decodes, before its date and numbers are checked,
+// so an otherwise invalid copy is still skipped; a copy of a vehicle that does
+// not exist is still an error. Errors about a record name its LubeLogger ID,
+// never its VIN or plate, and query and record errors are wrapped with
+// context; there are no sentinel errors.
 func Read(ctx context.Context, db beginner, loc *time.Location) (Snapshot, error) {
 	var snap Snapshot
 	err := pgx.BeginTxFunc(ctx, db, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {

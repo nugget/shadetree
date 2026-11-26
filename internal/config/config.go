@@ -1,5 +1,14 @@
-// Package config reads the settings that Shadetree's commands share from the
-// environment and fails closed on missing or invalid values.
+// Package config reads Shadetree's settings from environment variables and
+// fails closed: a required setting has no default, and a missing or invalid
+// value is an error rather than a guess.
+//
+// [Load] reads the settings that `serve` and `import` share, the database URL
+// and garage timezone. [LoadServe] reads the optional settings that only
+// `serve` uses and refuses a listen address that is not loopback unless a
+// public URL pins `serve` to one host name behind a proxy. Both take
+// a getenv function, normally [os.Getenv], so callers and tests supply the
+// environment explicitly. An import source's database URL is read by the
+// import command that uses it, not here.
 package config
 
 import (
@@ -11,23 +20,34 @@ import (
 	"time"
 )
 
-// Environment variable names.
+// Names of the environment variables that [Load] reads. Both are required.
 const (
+	// DatabaseURLEnv names the PostgreSQL connection URL for the Shadetree
+	// database.
 	DatabaseURLEnv = "SHADETREE_DATABASE_URL"
-	TimezoneEnv    = "SHADETREE_TIMEZONE"
+	// TimezoneEnv names the garage timezone, an IANA name such as
+	// "America/Chicago".
+	TimezoneEnv = "SHADETREE_TIMEZONE"
 )
 
-// Config holds the settings that `serve` and `import` share.
+// Config holds the settings that `serve` and `import` share. [Load] returns
+// it with every field set.
 type Config struct {
-	// DatabaseURL is the Shadetree database's connection URL. It can hold a
-	// password, so it never appears in errors or logs.
+	// DatabaseURL is the Shadetree database's connection URL, exactly as set.
+	// It can hold a password, so it never appears in errors or logs. Load
+	// checks only that it is non-empty; opening the database parses it.
 	DatabaseURL string
-	// Location is the garage timezone, used to read a source's naive local
-	// times and dates.
+	// Location is the garage timezone. Importers read a source's naive local
+	// times and dates in it, and pages show times in it. Load never sets it
+	// to nil or [time.Local].
 	Location *time.Location
 }
 
-// Load reads the configuration through getenv, normally os.Getenv.
+// Load reads [DatabaseURLEnv] and [TimezoneEnv] through getenv, normally
+// [os.Getenv]. It returns an error that names the variable when either is
+// unset or empty, checking DatabaseURLEnv first, or when the timezone is
+// "Local" or not a known IANA name; an unknown name's error wraps the one from
+// [time.LoadLocation]. No error includes the database URL.
 func Load(getenv func(string) string) (Config, error) {
 	databaseURL := getenv(DatabaseURLEnv)
 	if databaseURL == "" {
@@ -41,7 +61,8 @@ func Load(getenv func(string) string) (Config, error) {
 }
 
 // loadLocation requires an IANA timezone name. time.LoadLocation would read ""
-// as UTC and "Local" as the host's zone, so both are refused.
+// as UTC and "Local" as the host's zone, so both are refused: the garage
+// timezone must not change with the container or machine Shadetree runs on.
 func loadLocation(name string) (*time.Location, error) {
 	if name == "" {
 		return nil, fmt.Errorf("%s is required", TimezoneEnv)
@@ -56,22 +77,35 @@ func loadLocation(name string) (*time.Location, error) {
 	return location, nil
 }
 
-// Settings that only `serve` reads.
+// Names of the environment variables that [LoadServe] reads. All are
+// optional.
 const (
-	ListenEnv     = "SHADETREE_LISTEN"
+	// ListenEnv names the address `serve` listens on; see [Serve.Listen].
+	ListenEnv = "SHADETREE_LISTEN"
+	// GarageNameEnv names the garage name that titles the pages.
 	GarageNameEnv = "SHADETREE_GARAGE_NAME"
-	PublicURLEnv  = "SHADETREE_PUBLIC_URL"
+	// PublicURLEnv names the URL people use to reach `serve` through a
+	// reverse proxy; see [Serve.PublicHost].
+	PublicURLEnv = "SHADETREE_PUBLIC_URL"
 )
 
-// DefaultListen is the address `serve` listens on when ListenEnv is unset.
+// DefaultListen is the address `serve` listens on when [ListenEnv] is unset or
+// empty.
 const DefaultListen = "127.0.0.1:8080"
 
 // Serve holds the settings that only `serve` reads.
 type Serve struct {
-	// Listen is the host:port to listen on. Until accounts arrive, Shadetree
-	// has no sign-in, so it is a loopback address unless PublicHost is set.
+	// Listen is a host:port to listen on. Until accounts arrive, Shadetree has
+	// no sign-in, so LoadServe accepts only a literal loopback IP address, such
+	// as 127.0.0.1 or [::1], unless PublicHost is set for a reverse proxy in
+	// another container. Without PublicHost it refuses any other host,
+	// including host names such as localhost and an empty host that would
+	// listen on every interface. LoadServe does not check the port: an empty
+	// one makes `serve` listen on an ephemeral port, and an invalid one fails
+	// only when `serve` listens.
 	Listen string
-	// GarageName titles the pages; it is "Shadetree" when unset.
+	// GarageName titles the pages. LoadServe trims surrounding white space
+	// and uses "Shadetree" when nothing remains.
 	GarageName string
 	// PublicHost is the host name from PublicURLEnv, such as a tailnet-only
 	// name that a reverse proxy routes to Shadetree, or "" when unset.
@@ -79,9 +113,13 @@ type Serve struct {
 	PublicHost string
 }
 
-// LoadServe reads the `serve` settings through getenv. A listen address other
-// than loopback, which a reverse proxy in another container needs, requires a
-// public URL, so that only requests for that one name are answered.
+// LoadServe reads [ListenEnv], [GarageNameEnv], and [PublicURLEnv] through
+// getenv, normally [os.Getenv]. It uses [DefaultListen] when ListenEnv is unset
+// or empty, and sets GarageName and PublicHost as described on [Serve]. It
+// returns an error naming ListenEnv when the address is not host:port, or when
+// its host is not a loopback IP address and PublicURLEnv is unset, and one
+// naming PublicURLEnv when that URL is not an http or https URL with only a
+// host and optional port.
 func LoadServe(getenv func(string) string) (Serve, error) {
 	listen := getenv(ListenEnv)
 	if listen == "" {

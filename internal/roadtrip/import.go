@@ -18,62 +18,110 @@ import (
 )
 
 // Import sources, as prefixes of the import_source values this package
-// writes or reads.
+// writes or reads. lubeLoggerSource must match the vehicle prefix that
+// internal/lubelogger writes, since that is how a [Mapping] ID finds its
+// vehicle.
 const (
 	fillSource       = "roadtrip:fuel:"
 	vehicleSource    = "roadtrip:vehicles:"
 	lubeLoggerSource = "lubelogger:vehicles:"
 )
 
-// mpgTolerance allows for Road Trip rounding its MPG to four places.
+// mpgTolerance is the largest absolute difference, in miles per gallon, that
+// still counts as agreement; it allows for Road Trip rounding its MPG to four
+// places.
 const mpgTolerance = 0.0005
 
-// Report describes what an import left in Shadetree, for reconciling against
-// the exports.
+// Report describes what an [Import] left in Shadetree, read back from the
+// database inside the import's transaction, for reconciling against the
+// exports. [Report.Write] prints it.
 type Report struct {
-	// Vehicles are in Road Trip name order.
+	// Vehicles holds one entry per export, sorted by Road Trip vehicle name
+	// in byte order.
 	Vehicles []VehicleReport
 }
 
 // VehicleReport totals one export's imported fuel and its MPG check.
 type VehicleReport struct {
-	// RoadTrip is the vehicle's name in Road Trip; Vehicle is its name in
-	// Shadetree.
+	// RoadTrip is the vehicle's name in Road Trip.
 	RoadTrip string
-	Vehicle  string
-	Fills    int
-	// Volume is the total imported fuel, in US gallons, to four places.
-	Volume    string
+	// Vehicle is the current name of the Shadetree vehicle that received the
+	// fuel: the Road Trip name for a vehicle known only to Road Trip, or the
+	// mapped LubeLogger vehicle's name in Shadetree.
+	Vehicle string
+	// Fills counts the vehicle's imported Road Trip fills.
+	Fills int
+	// Volume is the total imported fuel in US gallons, formatted by
+	// PostgreSQL with exactly four decimal places, such as "59.0000".
+	Volume string
+	// CostCents is the total of the imported fills' costs in cents; a fill
+	// without a total price adds nothing.
 	CostCents int64
-	// MPGChecked counts full fills whose MPG Shadetree computes only from
-	// this export's fills with whole-mile odometer readings; those are
-	// compared with Road Trip's figure.
+	// MPGChecked counts the export's full fills that have a computed MPG
+	// and whose calculation, from its baseline full fill through the fill
+	// itself, uses only this export's fills with whole-mile odometer
+	// readings. Shadetree computes MPG from all of the vehicle's fuel logs
+	// that are not soft-deleted, so a calculation that spans a fill from
+	// LubeLogger or any other source is not checked.
 	MPGChecked int
-	// MPGDifferent lists the checked fills whose MPG differs.
+	// MPGDifferent lists the checked fills whose computed MPG differs from
+	// Road Trip's by more than 0.0005, or for which Road Trip has none, in
+	// odometer order, then fill time. It is nil when every checked fill
+	// agrees.
 	MPGDifferent []Difference
 }
 
-// Difference is a checked fill whose MPG differs from Road Trip's.
+// Difference is a checked fill whose computed MPG differs from Road Trip's.
 type Difference struct {
-	// Fill is the record's number in its export.
-	Fill     int
+	// Fill is the record's [Fill.Number] in its export.
+	Fill int
+	// Odometer is the fill's reading in whole miles.
 	Odometer int64
-	// RoadTrip and Shadetree are the two MPG figures; RoadTrip is nil when
-	// Road Trip has none.
-	RoadTrip  *float64
+	// RoadTrip is Road Trip's MPG, or nil when Road Trip has none.
+	RoadTrip *float64
+	// Shadetree is the MPG Shadetree computes, in miles per US gallon.
 	Shadetree float64
 }
 
-// beginner starts transactions; *pgxpool.Pool satisfies it.
+// beginner starts transactions. *pgxpool.Pool and *pgx.Conn satisfy it.
 type beginner interface {
 	BeginTx(ctx context.Context, opts pgx.TxOptions) (pgx.Tx, error)
 }
 
 // Import replaces all of Shadetree's Road Trip fuel with the exports' fills
-// in one transaction. Every mapped vehicle needs exactly one export and every
-// export a mapping, so a run always replaces the whole source. A vehicle
-// mapped to LubeLogger must already have been imported from LubeLogger; one
-// known only to Road Trip is created, or renamed, by its Road Trip name.
+// in one transaction on db, typically a pool from
+// [github.com/nugget/shadetree/internal/database.Open] after migrations have
+// run; a *[pgx.Conn] also works.
+//
+// Before starting the transaction, Import requires the exports and mapping
+// to name the same Road Trip vehicles, once each, and no two vehicles to map
+// to the same LubeLogger vehicle, so a run always replaces the whole source.
+// Inside it, Import hard-deletes every fuel log whose import_source starts
+// with roadtrip:fuel:, including soft-deleted ones, then, vehicle by vehicle
+// in name order, inserts each fill with import_source
+// roadtrip:fuel:<name>:<number> and reads back the totals and MPG check for
+// the [Report]. A vehicle mapped to a LubeLogger ID must already have been
+// imported from LubeLogger and record miles and US gallons. A vehicle mapped
+// to 0 is created by its Road Trip name in miles and US gallons, or, on later
+// runs, found by its import_source and given its Road Trip name again; its
+// units are not rechecked. Vehicles are never deleted, so one dropped from the
+// mapping keeps its record but loses its Road Trip fuel. Rows from other
+// sources, and rows without an import_source, are never changed.
+//
+// The coverage check means an empty mapping with no exports is accepted and
+// deletes all Road Trip fuel; [ReadMapping] refuses an empty mapping file, but
+// a hand-built [Mapping] is not protected. An export with no fills likewise
+// leaves its vehicle with no Road Trip fuel.
+//
+// Against otherwise unchanged data, a run with the same inputs leaves the
+// same fills and vehicle IDs and returns the same report, but fuel log IDs and
+// the timestamps of the rows it rewrites change on every run because fills are
+// reinserted and vehicles upserted. Import writes nothing
+// unless it succeeds: any error,
+// including ctx ending, rolls the transaction back and returns an empty
+// [Report]. Errors carry context and name the vehicle and fuel record where
+// one is at fault; database errors are wrapped with %w. There are no
+// sentinel errors.
 func Import(ctx context.Context, db beginner, mapping Mapping, exports []Export) (Report, error) {
 	if err := checkCoverage(mapping, exports); err != nil {
 		return Report{}, err
@@ -135,7 +183,9 @@ func checkCoverage(mapping Mapping, exports []Export) error {
 }
 
 // resolveVehicle returns the Shadetree vehicle that receives a Road Trip
-// vehicle's fuel, and its name.
+// vehicle's fuel, and its name. The upsert uses DO UPDATE rather than DO
+// NOTHING so that RETURNING yields the existing row on a re-run; setting name
+// also resets a Road Trip-only vehicle to its Road Trip name.
 func resolveVehicle(ctx context.Context, tx pgx.Tx, roadTripName string, lubeLoggerID int64) (int64, string, error) {
 	var id int64
 	var name, distanceUnit, volumeUnit string
@@ -186,12 +236,18 @@ func insertFills(ctx context.Context, tx pgx.Tx, vehicleID int64, export Export)
 	return nil
 }
 
+// fillKey is a fill's import_source. Every run replaces all Road Trip fuel,
+// so a key only has to be unique within one run, and the record's position
+// suffices.
 func fillKey(vehicle string, number int) string {
 	return fillSource + vehicle + ":" + strconv.Itoa(number)
 }
 
 // summarize totals the export's imported fuel and checks Shadetree's MPG,
-// computed from all of the vehicle's fills, against Road Trip's.
+// computed from all of the vehicle's fuel logs that are not soft-deleted,
+// against Road Trip's. It reads volume back as an integer scaled by
+// 10^fuel.VolumeScale, which fuel.Compute expects, with the same filter and
+// order as store.Fills, so the check sees the MPG that Shadetree shows.
 func summarize(ctx context.Context, tx pgx.Tx, vehicleID int64, export Export) (VehicleReport, error) {
 	report := VehicleReport{RoadTrip: export.Vehicle}
 	err := tx.QueryRow(ctx, `SELECT count(*), coalesce(sum(volume), 0)::numeric(14, 4)::text, coalesce(sum(cost_cents), 0)
@@ -224,6 +280,7 @@ func summarize(ctx context.Context, tx pgx.Tx, vehicleID int64, export Export) (
 
 // checkMPG compares each full fill's computed MPG with Road Trip's where the
 // calculation uses only this export's fills, all with whole-mile readings.
+// sources and economies are parallel to the fills passed to fuel.Compute.
 func checkMPG(report *VehicleReport, export Export, sources []string, economies []fuel.Economy) {
 	byKey := make(map[string]Fill, len(export.Fills))
 	for _, fill := range export.Fills {
@@ -249,8 +306,11 @@ func checkMPG(report *VehicleReport, export Export, sources []string, economies 
 	}
 }
 
-// Write prints the report as a table, one row per vehicle, then a summary
-// line and any fills whose MPG differs.
+// Write prints the report to w as plain text: a space-aligned table with one
+// row per vehicle, its cost in currency units with two decimal places, then a
+// line of totals across vehicles, then one line per fill whose MPG differs.
+// A zero Report prints only the header and zero totals. Write returns the
+// first write error, wrapped; output before it has already been written.
 func (r Report) Write(w io.Writer) error {
 	table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	var fills, checked, different int

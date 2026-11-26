@@ -32,26 +32,30 @@ in a private deployment repository.
 
 ## Configuration
 
-Environment variables, read by `serve` and `import`:
+Environment variables:
 
 - `SHADETREE_DATABASE_URL` and `SHADETREE_TIMEZONE` (an IANA name) are required.
   A connection URL must percent-encode `/`, `?`, `#`, and `@` in its user name
   and password, and write any other `@` as `%40`. Shadetree refuses an
-  ambiguous URL rather than risk logging part of its password, and a failed
-  connection reports only its cause, such as a SQLSTATE code, never the user,
-  database, or host.
+  ambiguous URL rather than risk logging part of its password, and a failure
+  to connect at startup reports only its cause, such as a SQLSTATE code, never
+  the user, database, or host. `Local` is refused as a timezone, so it never
+  follows the host or container.
 - `import lubelogger` also requires `SHADETREE_LUBELOGGER_DATABASE_URL`, a
   database restored from a LubeLogger `pg_dump`. Shadetree opens it read-only
   and refuses it if it is the Shadetree database, which it detects with
   `pg_control_system()`. PostgreSQL lets every role run that function unless
   a server administrator revokes it.
-- `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`. Until accounts arrive in M3
-  it must be a loopback IP address and port unless `SHADETREE_PUBLIC_URL` is
-  set, as it is behind Traefik, where it is `:8080`.
-- `SHADETREE_PUBLIC_URL` is the URL people use, such as
+- `serve` only: `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`. Until
+  accounts arrive in M3 it must be a literal loopback IP address and port, such
+  as `127.0.0.1:8080` or `[::1]:8080`, unless `SHADETREE_PUBLIC_URL` is set, as
+  it is behind Traefik, where it is `:8080`. Without a public URL, host names,
+  including `localhost`, are refused.
+- `serve` only: `SHADETREE_PUBLIC_URL` is the URL people use, such as
   `https://shadetree.example.net`. Requests may use its host as well as
   localhost and loopback addresses; any other host gets a 421 response.
-- `SHADETREE_GARAGE_NAME` is optional and titles the pages.
+- `serve` only: `SHADETREE_GARAGE_NAME` is optional, titles the pages, and
+  defaults to `Shadetree`.
 
 Later milestones add their settings here, such as trusted proxy networks in
 M3, and the logo and data directory in M4.

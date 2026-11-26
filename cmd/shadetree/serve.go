@@ -15,7 +15,11 @@ import (
 	"github.com/nugget/shadetree/internal/web"
 )
 
-// Server timeouts bound each connection's work.
+// Server timeouts bound how long a client can hold a connection: reading a
+// request's headers, reading the whole request, writing the response
+// (measured from the end of the headers), and waiting idle between requests.
+// shutdownTimeout is the grace that serve gives requests in progress once its
+// context is canceled.
 const (
 	readHeaderTimeout = 5 * time.Second
 	readTimeout       = 10 * time.Second
@@ -24,7 +28,10 @@ const (
 	shutdownTimeout   = 10 * time.Second
 )
 
-// serve runs the web pages on a loopback address until ctx is canceled.
+// serve runs `serve`: it migrates the Shadetree database, then serves the
+// web pages on the listen address from [config.LoadServe] until ctx is
+// canceled. Listening happens after migration, so the logged address is only
+// reachable once the schema is current.
 func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
 	cfg, err := config.Load(getenv)
 	if err != nil {
@@ -55,9 +62,11 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 	return runServer(ctx, listener, handler, logger, shutdownTimeout)
 }
 
-// runServer serves handler on listener until ctx is canceled, then gives
-// requests in progress up to grace to finish before closing their
-// connections, which cancels their contexts and any database work.
+// runServer serves handler on listener, which it closes, until ctx is
+// canceled, then gives requests in progress up to grace to finish before
+// closing their connections, which cancels their contexts and any database
+// work. It returns nil after a clean shutdown, an error wrapping the cause if
+// serving fails first, and a "shut down" error if grace runs out.
 func runServer(ctx context.Context, listener net.Listener, handler http.Handler, logger *slog.Logger, grace time.Duration) error {
 	server := &http.Server{
 		Handler:           handler,

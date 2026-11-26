@@ -13,9 +13,12 @@ import (
 	"github.com/nugget/shadetree/internal/store"
 )
 
-// noValue stands in for a value a fill lacks.
+// noValue stands in for a value that is unknown or cannot be computed.
 const noValue = "—"
 
+// fleetPage is the fleet template's data. Like the other page types, it
+// holds values already formatted for display, so the templates only place
+// them and never format numbers, dates, or units.
 type fleetPage struct {
 	Garage, Title string
 	Vehicles      []fleetRow
@@ -46,6 +49,8 @@ func (a *app) fleetPage(ctx context.Context) (fleetPage, error) {
 		if len(fills) > 0 {
 			latest := slices.MaxFunc(fills, func(x, y store.Fill) int { return x.FilledAt.Compare(y.FilledAt) })
 			row.LastFill = a.date(latest.FilledAt)
+			// Fills come in odometer order, so the last is the highest
+			// reading even when it is not the latest by time.
 			row.Odometer = groupDigits(strconv.FormatInt(fills[len(fills)-1].Odometer, 10))
 		}
 		page.Vehicles = append(page.Vehicles, row)
@@ -93,6 +98,8 @@ func (a *app) vehiclePage(ctx context.Context, id int64) (vehiclePage, error) {
 		Units: u, Fills: len(fills), Overall: overall(fills, u),
 	}
 	var volume, cost int64
+	// Walk backward to list the highest odometer reading first; economies
+	// shares the fills' odometer-order index.
 	for i := len(fills) - 1; i >= 0; i-- {
 		fill := fills[i]
 		volume += fill.Volume
@@ -129,11 +136,14 @@ func (a *app) vehiclePage(ctx context.Context, id int64) (vehiclePage, error) {
 	return page, nil
 }
 
-// units labels a vehicle's distance, volume, and economy.
+// units labels a vehicle's distance, volume, and economy. Distance and Volume
+// are lowercase for prose; VolumeTitle and Economy head columns and stats.
 type units struct {
 	Distance, Volume, VolumeTitle, Economy string
 }
 
+// unitsOf maps a vehicle's stored units to labels. Any value other than
+// "km" or "l" reads as miles or US gallons; the schema allows no others.
 func unitsOf(v store.Vehicle) units {
 	u := units{Distance: "mi", Volume: "US gallons", VolumeTitle: "Gallons", Economy: "MPG"}
 	if v.DistanceUnit == "km" {
@@ -153,6 +163,8 @@ func unitsOf(v store.Vehicle) units {
 	return u
 }
 
+// describe returns the vehicle page's lede: the model year, make, and model
+// that are known, then the units its fuel log is recorded in.
 func describe(v store.Vehicle, u units) string {
 	var parts []string
 	if v.ModelYear != nil {
@@ -170,6 +182,8 @@ func describe(v store.Vehicle, u units) string {
 	return strings.Join(parts, " ") + ". " + unitText
 }
 
+// overall formats a vehicle's economy across all its fills, or noValue when
+// no full fill has a baseline. fills must be in odometer order.
 func overall(fills []store.Fill, u units) string {
 	converted := fuelFills(fills)
 	value, ok := fuel.Overall(converted, fuel.Compute(converted))
@@ -187,7 +201,9 @@ func fuelFills(fills []store.Fill) []fuel.Fill {
 	return converted
 }
 
-// detail summarizes a fill's grade, station, and source.
+// detail summarizes a fill's grade, station, and source. It names only the
+// importer from import_source, not the source's record key, and names no
+// source when import_source is empty or has an unrecognized prefix.
 func detail(f store.Fill) string {
 	var parts []string
 	for _, part := range []string{strings.TrimSpace(f.FuelGrade), strings.TrimSpace(f.Station)} {
@@ -214,20 +230,25 @@ func (a *app) date(t time.Time) string {
 	return local.Format("2006-01-02 15:04")
 }
 
-// threePlaces shows a value scaled by 10^4 to three places, rounded half up.
+// threePlaces shows a value scaled by 10^4 to three places, rounded half up,
+// with thousands separated. v must be non-negative, as the schema requires of
+// volumes and unit prices; the integer rounding is wrong for negatives.
 func threePlaces(v int64) string {
 	text := decimal.FormatScaled((v+5)/10, 3)
 	whole, fraction, _ := strings.Cut(text, ".")
 	return groupDigits(whole) + "." + fraction
 }
 
+// money shows non-negative integer cents as a decimal amount with two places
+// and thousands separated, without a currency symbol.
 func money(cents int64) string {
 	text := decimal.FormatScaled(cents, 2)
 	whole, fraction, _ := strings.Cut(text, ".")
 	return groupDigits(whole) + "." + fraction
 }
 
-// groupDigits separates thousands in a non-negative integer with commas.
+// groupDigits separates thousands in the decimal digits of a non-negative
+// integer with commas. A sign would be grouped as a digit.
 func groupDigits(digits string) string {
 	if len(digits) <= 3 {
 		return digits

@@ -1,5 +1,92 @@
-// Command shadetree serves the garage's pages, imports fuel history, and
-// reports its build identity.
+// Command shadetree imports a garage's fuel history into PostgreSQL, serves
+// the fleet list and each vehicle's fuel log, and reports its build identity.
+//
+// Usage:
+//
+//	shadetree version
+//	shadetree serve
+//	shadetree import lubelogger
+//	shadetree import roadtrip -vehicles MAPPING.json EXPORT.csv [EXPORT.csv ...]
+//
+// Any other arguments, including extra ones, are a usage error.
+//
+// # Commands
+//
+// version writes one JSON object to standard output: "version" (the module
+// version the go command stamped, or "dev"), "go_version", "revision" (the
+// VCS revision, omitted when unknown), and "modified" (whether the build's
+// working tree had uncommitted changes). It reads no configuration.
+//
+// serve applies pending migrations, then serves the fleet list and each
+// vehicle's fuel log, with MPG, over HTTP on SHADETREE_LISTEN. There is no
+// sign-in before M2, so that address must be a loopback IP address and port,
+// and the pages answer only requests whose Host is localhost or a loopback IP
+// address. It serves until interrupted, then gives requests in progress up to
+// 10 seconds to finish. It exits with status 0 when they all finish in time;
+// otherwise it closes their connections and fails with a "shut down" error.
+//
+// import lubelogger reads vehicles and directly entered fuel from the
+// database at SHADETREE_LUBELOGGER_DATABASE_URL, a restored LubeLogger dump
+// that it opens read-only. It refuses a source that is the Shadetree database
+// before migrating anything, and reads the whole source before writing, so a
+// record Shadetree cannot represent, such as an electric vehicle, changes
+// nothing. It then, in one transaction, upserts the vehicles, which are never
+// deleted, and replaces the LubeLogger fuel it imported before. Fuel copied in
+// by the Road Trip sync tool is skipped and counted.
+//
+// import roadtrip replaces all Road Trip fuel, in one transaction, with the
+// fills of one Road Trip CSV export per vehicle. The -vehicles flag names the
+// vehicle mapping file, a JSON object from each Road Trip vehicle name to a
+// LubeLogger vehicle ID or "roadtrip-only", such as
+//
+//	{"Test Roadster": 1, "Old Hatch": "roadtrip-only"}
+//
+// The mapping must list exactly the vehicles the exports name, each once. The
+// flag must come before the exports; any argument after the first export is
+// read as another export's path. Every file is read before the database is
+// opened, so an unreadable or invalid file changes nothing. Run import
+// lubelogger first when the mapping names LubeLogger vehicles; a
+// "roadtrip-only" vehicle is upserted under its Road Trip name.
+//
+// Each import writes a per-vehicle table of fills, gallons, and cost to
+// standard output for reconciling with its source; Road Trip's also counts the
+// fills whose MPG was checked against Road Trip's and lists those that differ.
+// The report is written after the import commits; any earlier failure leaves
+// the imported rows unchanged. Against otherwise unchanged data, a re-run with
+// the same input leaves the same vehicles, fills, and report; only fill IDs and
+// the timestamps of the rows it rewrites change. Rows not imported from that source are never touched.
+//
+// # Environment
+//
+// serve and both imports read:
+//
+//   - SHADETREE_DATABASE_URL (required): the Shadetree database's connection
+//     URL. Errors and logs never include it.
+//   - SHADETREE_TIMEZONE (required): the garage's IANA timezone name, such as
+//     America/Chicago, in which imports read naive dates and times and pages
+//     show them. "Local" is refused.
+//
+// Only import lubelogger reads:
+//
+//   - SHADETREE_LUBELOGGER_DATABASE_URL (required): the LubeLogger source
+//     database's connection URL. Errors and logs never include it.
+//
+// Only serve reads:
+//
+//   - SHADETREE_LISTEN: the listen address, 127.0.0.1:8080 when unset or
+//     empty.
+//   - SHADETREE_GARAGE_NAME: the pages' title, "Shadetree" when unset or
+//     blank.
+//
+// # Diagnostics
+//
+// Standard output carries only a command's result. Diagnostics are JSON
+// events from [log/slog] on standard error, such as each applied migration and,
+// from serve, its address and each request. A failed command logs one
+// "command failed" event at level ERROR whose "error" key holds the cause,
+// and exits with status 1. An interrupt or SIGTERM cancels work in progress:
+// serve shuts down as described above, and an import that has not yet
+// committed fails without changing the imported rows.
 package main
 
 import (
@@ -21,7 +108,9 @@ import (
 )
 
 // main binds process inputs and confines process exit to the OS boundary.
-// An interrupt or SIGTERM cancels the command's context.
+// An interrupt or SIGTERM cancels the command's context. It exits with status
+// 1 after runme has logged a failure; stop runs first because os.Exit skips
+// deferred calls.
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := runme(ctx, os.Stdout, os.Stderr, os.Args[1:], os.Getenv)
@@ -32,8 +121,10 @@ func main() {
 }
 
 // runme drives the command with injected arguments, streams, environment, and
-// cancellation. It renders diagnostics to stderr and returns errors without
-// exiting the process.
+// cancellation, so tests can run it without touching process globals. args
+// excludes the program name. The command's result goes to stdout and JSON
+// slog events to stderr. On failure it logs exactly one "command failed" event
+// and returns that same error; it never exits the process.
 func runme(ctx context.Context, stdout, stderr io.Writer, args []string, getenv func(string) string) error {
 	logger := slog.New(slog.NewJSONHandler(stderr, nil))
 	if err := runCommand(ctx, args, stdout, logger, getenv); err != nil {
@@ -43,8 +134,14 @@ func runme(ctx context.Context, stdout, stderr io.Writer, args []string, getenv 
 	return nil
 }
 
+// usage is the synopsis returned as the error for arguments that match no
+// command, and by import roadtrip for missing or invalid arguments, so it
+// reaches the operator through the "command failed" event.
 const usage = "usage: shadetree version | shadetree serve | shadetree import lubelogger | shadetree import roadtrip -vehicles MAPPING.json EXPORT.csv [EXPORT.csv ...]"
 
+// runCommand dispatches on the exact shape of args and returns the command's
+// error unlogged, leaving that to runme. When ctx is already canceled it
+// runs nothing and returns a "command canceled" error wrapping ctx.Err().
 func runCommand(ctx context.Context, args []string, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("command canceled: %w", err)
@@ -66,6 +163,8 @@ func runCommand(ctx context.Context, args []string, output io.Writer, logger *sl
 	}
 }
 
+// identity is the build identity that `version` prints. Its JSON field names
+// are the command's output format; see the package documentation.
 type identity struct {
 	Version   string `json:"version"`
 	GoVersion string `json:"go_version"`
@@ -73,6 +172,10 @@ type identity struct {
 	Modified  bool   `json:"modified"`
 }
 
+// buildIdentity reads the identity the go command stamped into the binary.
+// Version stays "dev" when the build recorded no module version or only
+// "(devel)"; Revision and Modified stay zero without VCS stamping, such as
+// under -buildvcs=false.
 func buildIdentity() identity {
 	result := identity{Version: "dev", GoVersion: runtime.Version()}
 	info, ok := debug.ReadBuildInfo()

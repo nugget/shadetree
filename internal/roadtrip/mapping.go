@@ -8,19 +8,33 @@ import (
 	"strings"
 )
 
-// roadTripOnly marks a mapping entry for a vehicle that LubeLogger lacks.
+// roadTripOnly marks a mapping file entry for a vehicle that LubeLogger
+// lacks; [ReadMapping] stores it as 0.
 const roadTripOnly = "roadtrip-only"
 
 // Mapping says, by Road Trip vehicle name, which Shadetree vehicle receives
 // each export's fuel: the vehicle imported from LubeLogger with the given
-// LubeLogger ID, or, for 0, a vehicle known only to Road Trip.
+// LubeLogger vehicle ID, or, for 0, a vehicle known only to Road Trip. Keys
+// are compared exactly with [Export.Vehicle], which is trimmed, so a key with
+// surrounding whitespace never matches; [ReadMapping] trims its keys.
+// [Import] requires exactly one export per key and refuses two keys with the
+// same nonzero ID.
 type Mapping map[string]int64
 
-// ReadMapping reads a vehicle mapping file: a JSON object whose keys are Road
-// Trip vehicle names and whose values are LubeLogger vehicle IDs or
-// "roadtrip-only", for example
+// ReadMapping reads a vehicle mapping file from r: one JSON object whose keys
+// are Road Trip vehicle names and whose values are positive LubeLogger
+// vehicle IDs or "roadtrip-only", for example
 //
-//	{"2007 GT3 RS": 1, "2011 Lotus Elise": "roadtrip-only"}
+//	{"Test Roadster": 1, "Old Hatch": "roadtrip-only"}
+//
+// Keys are trimmed, and "roadtrip-only" becomes 0 in the [Mapping]. Only
+// whitespace may follow the object. ReadMapping fails on input that is not one
+// JSON object, a blank key, two keys that differ only in surrounding
+// whitespace, any other value (including 0, a negative or fractional number,
+// or a numeric string), or an empty object. A key repeated exactly is not
+// detected: encoding/json keeps its last value. Errors carry context; an error
+// from decoding the object, such as a [*json.SyntaxError], is wrapped, and
+// there are no sentinel errors. The caller owns and closes r.
 func ReadMapping(r io.Reader) (Mapping, error) {
 	decoder := json.NewDecoder(r)
 	var raw map[string]json.RawMessage

@@ -14,11 +14,15 @@ import (
 	"github.com/nugget/shadetree/internal/roadtrip"
 )
 
-// importRoadTrip replaces Shadetree's Road Trip fuel with the given exports,
-// one CSV file per vehicle, then prints per-vehicle totals and the MPG check.
-// It reads every file before connecting, so a bad file changes nothing.
+// importRoadTrip runs `import roadtrip` with the arguments after its name:
+// in one transaction it replaces all of Shadetree's Road Trip fuel with the
+// given exports, one CSV file per vehicle, then writes per-vehicle totals and
+// the MPG check to output. It reads every file before connecting, so a bad
+// file changes nothing.
 func importRoadTrip(ctx context.Context, args []string, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
 	flags := flag.NewFlagSet("import roadtrip", flag.ContinueOnError)
+	// The flag package would print its own usage text to os.Stderr; parse
+	// errors are returned instead and reach stderr as the one JSON event.
 	flags.SetOutput(io.Discard)
 	mappingPath := flags.String("vehicles", "", "vehicle mapping file")
 	if err := flags.Parse(args); err != nil {
@@ -58,7 +62,9 @@ func importRoadTrip(ctx context.Context, args []string, output io.Writer, logger
 	return report.Write(output)
 }
 
-// readFile opens path and decodes it with read, naming the file in errors.
+// readFile opens path, decodes it with read, and closes it. A read error is
+// prefixed with path and a close error is joined as "close <path>: ..."; an
+// open error is the *os.PathError, which already names path.
 func readFile[T any](path string, read func(io.Reader) (T, error)) (value T, err error) {
 	file, err := os.Open(path) //nolint:gosec // G304: the operator names the files to import.
 	if err != nil {

@@ -1,5 +1,34 @@
 // Package roadtrip imports fuel history from Road Trip MPG CSV exports, one
-// file per vehicle, and checks Shadetree's MPG against Road Trip's own.
+// file per vehicle, and checks Shadetree's computed MPG against Road Trip's
+// own.
+//
+// An import has three steps. [Parse] reads one vehicle's export into an
+// [Export], and [ReadMapping] reads the operator's vehicle mapping file into a
+// [Mapping]; neither touches the database, so a caller can read every file
+// before connecting. [Import] then replaces all of Shadetree's Road Trip fuel
+// with the exports' fills in one transaction and returns a [Report], which
+// [Report.Write] prints for reconciling against Road Trip.
+//
+// # Units and columns
+//
+// Only vehicles that Road Trip records in MPG, with fills in US gallons, are
+// accepted; Shadetree never converts between unit systems. Parse reads the
+// VEHICLE section's Name and Units and these FUEL RECORDS columns: Odometer
+// (mi), Date, Fill Amount, Fill Units, Price per Unit, Total Price, Partial
+// Fill, MPG, Note, Octane, Location, and Reset, found by name in any order.
+// Every other column, including Latitude, Longitude, and Currency Code, is
+// ignored, as are the MAINTENANCE RECORDS, ROAD TRIPS, TIRE LOG, and
+// VALUATIONS sections. Parse knows no other section headings, so an unknown
+// heading and its rows are read as part of the section before it.
+//
+// # Import sources
+//
+// Each imported fill's import_source is
+// roadtrip:fuel:<Road Trip vehicle name>:<record number>. A vehicle known only
+// to Road Trip is upserted with import_source roadtrip:vehicles:<Road Trip
+// vehicle name>; fuel for a vehicle mapped to LubeLogger goes to the existing
+// vehicle with import_source lubelogger:vehicles:<LubeLogger ID>, which the
+// LubeLogger import creates.
 package roadtrip
 
 import (
@@ -16,51 +45,74 @@ import (
 	"github.com/nugget/shadetree/internal/fuel"
 )
 
-// Export is one vehicle's Road Trip CSV export.
+// Export is one vehicle's Road Trip CSV export, as returned by [Parse].
 type Export struct {
-	// Vehicle is the vehicle's name in Road Trip, trimmed.
+	// Vehicle is the vehicle's name in Road Trip, with surrounding
+	// whitespace trimmed. It is never empty, and it is the key that a
+	// [Mapping] and the import_source of each imported fill use.
 	Vehicle string
-	// Fills are the FUEL RECORDS rows in file order.
+	// Fills are the FUEL RECORDS rows in file order. Parse returns an empty,
+	// non-nil slice for a FUEL RECORDS section that has a header but no
+	// rows.
 	Fills []Fill
 }
 
-// Fill is one Road Trip fuel record in Shadetree's units: miles and US
-// gallons.
+// Fill is one Road Trip fuel record in Shadetree's units: whole miles and US
+// gallons. Money is in the export's currency, which is not read or checked.
 type Fill struct {
 	// Number is the record's position among the export's fuel records,
-	// from 1.
-	Number   int
+	// from 1. It names the record in errors and in import_source; because it
+	// is a position, it shifts when an earlier record is removed in Road
+	// Trip.
+	Number int
+	// FilledAt is Road Trip's naive date and time read in the location
+	// given to [Parse]; a date without a time is midnight.
 	FilledAt time.Time
+	// Odometer is the reading in whole miles, rounded half up.
 	Odometer int64
-	// Rounded reports that Road Trip's odometer reading had a fraction,
-	// which Odometer rounds half up.
+	// Rounded reports that Road Trip's odometer reading had a nonzero
+	// fraction at four decimal places. [Import] does not check MPG on any
+	// calculation that uses such a fill.
 	Rounded bool
-	// Volume is in units of 10^-fuel.VolumeScale gallons.
+	// Volume is in units of 10^-[fuel.VolumeScale] US gallons, rounded half
+	// up, and always positive.
 	Volume int64
-	// UnitPrice is in units of 10^-4 of the currency, or nil when Road
-	// Trip has none.
+	// UnitPrice is the price per US gallon in units of 10^-4 of the
+	// currency, rounded half up, or nil when Road Trip has none.
 	UnitPrice *int64
-	// CostCents is nil when Road Trip has no total price.
-	CostCents         *int64
-	Partial           bool
+	// CostCents is the total price in cents, rounded half up, or nil when
+	// Road Trip has none.
+	CostCents *int64
+	// Partial reports a partial fill: Road Trip's Partial Fill column holds
+	// "Partial".
+	Partial bool
+	// FollowsMissedFill reports that Road Trip's Reset column holds
+	// "Reset", so the fill starts a new MPG calculation.
 	FollowsMissedFill bool
-	FuelGrade         string
-	Station           string
-	Notes             string
+	// FuelGrade is Road Trip's Octane column, trimmed.
+	FuelGrade string
+	// Station is Road Trip's Location column text, trimmed. Road Trip's
+	// Latitude and Longitude are not read.
+	Station string
+	// Notes is Road Trip's Note column, untrimmed, with line breaks kept.
+	Notes string
 	// MPG is Road Trip's own figure, or nil when it has none.
 	MPG *float64
 }
 
-// signature starts the first line of every Road Trip CSV export.
+// signature starts the first line of every Road Trip CSV export, after an
+// optional UTF-8 byte order mark.
 const signature = "ROAD TRIP CSV"
 
-// sections are the headings that start each part of an export.
+// sections are the headings that start each part of an export. Each is a
+// one-field record; rows before the first heading, such as the version line,
+// belong to no section and are dropped.
 var sections = map[string]bool{
 	"FUEL RECORDS": true, "MAINTENANCE RECORDS": true, "ROAD TRIPS": true,
 	"VEHICLE": true, "TIRE LOG": true, "VALUATIONS": true,
 }
 
-// Fuel record columns that Shadetree reads.
+// Fuel record columns that Shadetree reads, by their Road Trip header names.
 const (
 	colOdometer  = "Odometer (mi)"
 	colDate      = "Date"
@@ -76,6 +128,7 @@ const (
 	colReset     = "Reset"
 )
 
+// fuelColumns are the columns a FUEL RECORDS header must contain.
 var fuelColumns = []string{
 	colOdometer, colDate, colAmount, colUnits, colUnitPrice, colTotal,
 	colPartial, colMPG, colNote, colOctane, colLocation, colReset,
@@ -84,9 +137,29 @@ var fuelColumns = []string{
 // Road Trip writes dates as naive local times, sometimes without a time.
 var dateLayouts = []string{"2006-1-2 15:04", "2006-1-2"}
 
-// Parse reads one export. Naive dates are read in loc, the garage timezone,
-// and a date without a time as midnight. Errors name the fuel record by its
-// number, never its location or note.
+// Parse reads one vehicle's Road Trip CSV export from r. Naive dates are
+// read in loc, the garage timezone, which must not be nil, and a date without
+// a time as midnight. Parse only reads; the caller owns and closes r.
+//
+// Parse refuses the whole export, returning a zero [Export], when:
+//   - the first line is not Road Trip's signature or the CSV is malformed;
+//   - a section heading appears twice;
+//   - the VEHICLE section has no row, lacks its Name or Units column, has a
+//     row shorter than its header, names no vehicle, or records anything but
+//     MPG;
+//   - the FUEL RECORDS header is missing or lacks a column Parse reads; or
+//   - a fuel record is shorter than the header, is not in US gallons (Gal),
+//     rounds to no fuel, or has a date, number, or Partial Fill or Reset
+//     marker that Parse cannot read.
+//
+// A missing FUEL RECORDS header is an error rather than a vehicle with no
+// fuel, because [Import] would apply that by deleting the vehicle's Road Trip
+// fuel.
+//
+// Errors carry context, read errors are wrapped, and there are no sentinel
+// errors. Those about a fill name the vehicle and the fuel record's
+// [Fill.Number], and, where a value is at fault, its column; they may quote
+// that value, but never the record's Location or Note.
 func Parse(r io.Reader, loc *time.Location) (Export, error) {
 	parts, err := readSections(r)
 	if err != nil {
@@ -166,6 +239,8 @@ func vehicleName(records [][]string) (string, error) {
 // parseFills reads the FUEL RECORDS section. It requires the section's
 // header, so a file that lacks it is refused rather than read as a vehicle
 // with no fuel, which an import would apply by deleting the vehicle's fills.
+// Columns are found by name, so their order and any extra columns do not
+// matter.
 func parseFills(records [][]string, loc *time.Location) ([]Fill, error) {
 	if len(records) == 0 {
 		return nil, errors.New("export has no FUEL RECORDS header")
@@ -244,7 +319,9 @@ func parseDate(text string, loc *time.Location) (time.Time, error) {
 }
 
 // parseOdometer rounds a reading half up to a whole mile and reports
-// whether it had a fraction.
+// whether it had a fraction. The fraction is detected at four decimal places,
+// borrowing fuel.VolumeScale, so trailing zeros such as "1000.0" are not a
+// fraction.
 func parseOdometer(text string) (miles int64, rounded bool, err error) {
 	exact, err := decimal.ParseScaled(text, fuel.VolumeScale)
 	if err != nil {
@@ -283,7 +360,8 @@ func flag(text, word string) (bool, error) {
 	}
 }
 
-// index maps each named column to its position in header.
+// index maps each named column to its position in header. A name that
+// appears twice maps to its first position.
 func index(header []string, names ...string) (map[string]int, error) {
 	positions := make(map[string]int, len(header))
 	for i, name := range header {

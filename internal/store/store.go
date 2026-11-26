@@ -1,4 +1,10 @@
-// Package store reads Shadetree's vehicles and fuel logs for the web pages.
+// Package store reads Shadetree's vehicles and fuel logs from PostgreSQL for
+// the web pages.
+//
+// A [Store] wraps a connection pool and only reads: it skips rows that have
+// been soft-deleted, and returns values in each vehicle's own units without
+// converting them. Economy is not stored; callers compute it from [Fill]
+// values with package fuel.
 package store
 
 import (
@@ -13,50 +19,77 @@ import (
 	"github.com/nugget/shadetree/internal/database"
 )
 
-// ErrNotFound reports a vehicle that does not exist or has been deleted.
+// ErrNotFound is returned, unwrapped, by [Store.Vehicle] for a vehicle that
+// does not exist or has been deleted. Test for it with [errors.Is].
 var ErrNotFound = errors.New("not found")
 
 // Vehicle is a vehicle and the units its fuel is recorded in.
 type Vehicle struct {
-	ID           int64
-	Name         string
-	ModelYear    *int
-	Make         string
-	Model        string
+	// ID is the vehicle's database identity. Imports upsert vehicles, so it
+	// survives re-runs.
+	ID int64
+	// Name is non-empty and not only white space.
+	Name string
+	// ModelYear is nil when unknown.
+	ModelYear *int
+	// Make and Model are empty when unknown.
+	Make  string
+	Model string
+	// DistanceUnit is "mi" or "km": the unit of its odometer readings.
 	DistanceUnit string
-	VolumeUnit   string
+	// VolumeUnit is "us_gal" or "l": the unit of its fuel volumes.
+	VolumeUnit string
 }
 
 // Fill is one fuel log in its vehicle's units.
 type Fill struct {
-	ID       int64
+	// ID is the fuel log's database identity.
+	ID int64
+	// FilledAt is the instant of the fill. Its location carries no meaning;
+	// convert it to the garage timezone with [time.Time.In] before showing it.
 	FilledAt time.Time
+	// Odometer is a non-negative reading in whole units of the vehicle's
+	// DistanceUnit.
 	Odometer int64
-	// Volume is in units of 10^-4 of the vehicle's volume unit.
+	// Volume is in units of 10^-4 of the vehicle's VolumeUnit, the scale of
+	// fuel_logs.volume and of fuel.VolumeScale, and is positive.
 	Volume int64
-	// UnitPrice is in units of 10^-4 of the currency, or nil when unknown.
+	// UnitPrice is the non-negative price per VolumeUnit in units of 10^-4 of
+	// the currency, so $3.4590 is 34590, or nil when unknown.
 	UnitPrice *int64
-	// CostCents is nil when unknown.
-	CostCents         *int64
-	Partial           bool
+	// CostCents is the fill's non-negative total cost in cents, or nil when
+	// unknown.
+	CostCents *int64
+	// Partial is true when the tank was not filled to full.
+	Partial bool
+	// FollowsMissedFill is true when at least one fill between the previous
+	// recorded fill and this one went unrecorded.
 	FollowsMissedFill bool
-	FuelGrade         string
-	Station           string
-	Notes             string
-	// ImportSource is empty for a fill entered in Shadetree.
+	// FuelGrade, Station, and Notes are free text, empty when unrecorded.
+	FuelGrade string
+	Station   string
+	Notes     string
+	// ImportSource is the fill's import_source, which names the source tool
+	// and record, as in "roadtrip:fuel:..." or "lubelogger:gasrecords:...".
+	// It is empty for a fill that was not imported.
 	ImportSource string
 }
 
-// Store reads from a Shadetree database. Its errors never carry the
-// connection string's user, database, or host; see database.Redact.
+// Store reads from a Shadetree database. It holds no state beyond its pool,
+// so it is safe for concurrent use. Its errors never carry the connection
+// string's user, database, or host; see [database.Redact].
 type Store struct {
 	db *pgxpool.Pool
 }
 
-// New returns a Store that reads through db.
+// New returns a Store that reads through db, which must be non-nil and
+// already migrated. The caller keeps ownership of db and closes it after the
+// Store is no longer used.
 func New(db *pgxpool.Pool) *Store { return &Store{db: db} }
 
-// Vehicles returns every vehicle that has not been deleted, by name.
+// Vehicles returns every vehicle that has not been deleted, ordered by name
+// ignoring case, then by ID. It returns an empty slice, not nil, when there
+// are none.
 func (s *Store) Vehicles(ctx context.Context) ([]Vehicle, error) {
 	rows, err := s.db.Query(ctx, `SELECT id, name, model_year, make, model, distance_unit, volume_unit
 		FROM vehicles WHERE deleted_at IS NULL ORDER BY lower(name), id`)
@@ -70,7 +103,9 @@ func (s *Store) Vehicles(ctx context.Context) ([]Vehicle, error) {
 	return vehicles, nil
 }
 
-// Vehicle returns the vehicle with the given ID, or ErrNotFound.
+// Vehicle returns the vehicle with the given ID. It returns [ErrNotFound] if
+// no such vehicle exists or it has been deleted, and a wrapped error if the
+// query fails.
 func (s *Store) Vehicle(ctx context.Context, id int64) (Vehicle, error) {
 	rows, err := s.db.Query(ctx, `SELECT id, name, model_year, make, model, distance_unit, volume_unit
 		FROM vehicles WHERE id = $1 AND deleted_at IS NULL`, id)
@@ -88,8 +123,13 @@ func (s *Store) Vehicle(ctx context.Context, id int64) (Vehicle, error) {
 }
 
 // Fills returns a vehicle's fuel logs that have not been deleted, in the
-// order economy is computed: by odometer, then time, then ID.
+// order that fuel.Compute needs: by odometer, then by time, then by ID. It
+// returns an empty slice, not nil, when there are none. It does not check the
+// vehicle itself, so an unknown or deleted vehicle's ID is not an error;
+// callers that need that check call [Store.Vehicle] first.
 func (s *Store) Fills(ctx context.Context, vehicleID int64) ([]Fill, error) {
+	// volume and unit_price have four decimal places, so scaling them by
+	// 10^4 gives exact integers and Go never handles a numeric.
 	rows, err := s.db.Query(ctx, `SELECT id, filled_at, odometer, (volume * 10000)::bigint,
 			(unit_price * 10000)::bigint, cost_cents, partial, follows_missed_fill,
 			fuel_grade, station, notes, coalesce(import_source, '')

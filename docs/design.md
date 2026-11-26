@@ -12,7 +12,7 @@ request.
 | Tenancy | One garage per installation. The garage name, IANA timezone, and optional logo are configuration; there is no settings table. |
 | People | Local accounts created by an admin from the command line. An admin flag gates administrative actions; any signed-in user can enter and edit records. Accounts are disabled, never deleted. |
 | Sign-in | Argon2id password hashes and server-side sessions. No OIDC or single sign-on. Second factors are parked. |
-| Service | One Go binary. Subcommands under `runme`: `serve`, `import`, `user`, and `version`. `serve` and `import` share configuration and apply pending migrations before doing any work. |
+| Service | One Go binary. Subcommands under `runme`: `serve`, `import`, `user`, and `version`. `serve` and `import` share configuration and apply pending migrations before writing to Shadetree's database. |
 | Web | Standard-library `net/http` and server-rendered `html/template` pages using plain forms and POST-redirect-GET. A vendored HTMX file is added only when an interaction needs it. A JSON API waits until after v0.1. |
 | Database | PostgreSQL through `pgx/v5` and `pgxpool`, with one application role. Integration tests run against PostgreSQL 17. |
 | Migrations | Numbered SQL files embedded in the binary and applied by a small in-house runner that holds an advisory lock, runs each file in a transaction, and refuses a database newer than the binary. |
@@ -102,12 +102,13 @@ LubeLogger work.
   tool before its final import.
 - A vehicle mapping file, kept outside the repository and reviewed by the
   operator, maps each Road Trip vehicle to a LubeLogger vehicle or marks it as
-  Road Trip only. It is a JSON object keyed by Road Trip vehicle name, whose
-  values are LubeLogger vehicle IDs or `"roadtrip-only"`. The importer refuses
-  unmapped vehicles and a mapped vehicle without an export, so each run replaces
-  all Road Trip fuel. A Road Trip-only vehicle is created with its Road Trip
-  name; the LubeLogger import must run before a Road Trip import that maps to
-  its vehicles.
+  Road Trip only. It is a JSON object keyed by Road Trip vehicle name, matched
+  after trimming surrounding space, whose values are LubeLogger vehicle IDs or
+  `"roadtrip-only"`; no two vehicles may map to one LubeLogger ID. The importer
+  refuses unmapped vehicles and a mapped vehicle without an export, so each run
+  replaces all Road Trip fuel. A Road Trip-only vehicle is created with its
+  Road Trip name; the LubeLogger import must run before a Road Trip import that
+  maps to its vehicles.
 - Importers print per-vehicle counts, volume, and cost totals so each run can be
   reconciled against its source. The Road Trip importer also compares computed
   MPG with Road Trip's on each full fill whose calculation uses only that

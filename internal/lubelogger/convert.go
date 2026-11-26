@@ -11,35 +11,66 @@ import (
 	"github.com/nugget/shadetree/internal/decimal"
 )
 
-// Vehicle is a LubeLogger vehicle in Shadetree's columns. LubeLogger vehicles
-// are imported with odometers in miles and fuel in US gallons.
+// Vehicle is a LubeLogger vehicle converted to Shadetree's vehicles columns.
+// [Import] records every LubeLogger vehicle with odometers in miles and fuel in
+// US gallons. String fields have surrounding space trimmed and are "" when
+// LubeLogger has no value.
+//
+// VIN and Plate identify a real vehicle; keep them out of logs and errors.
 type Vehicle struct {
-	SourceID  int64
-	Name      string
+	// SourceID is the vehicle's ID in LubeLogger's app.vehicles table.
+	SourceID int64
+	// Name is the model year, make, and model joined by spaces, leaving out
+	// any that are empty, or "LubeLogger vehicle <SourceID>" when all are.
+	Name string
+	// ModelYear is nil when LubeLogger has no year, which it stores as 0 or
+	// omits; otherwise it is between 1886 and 2100.
 	ModelYear *int
 	Make      string
 	Model     string
-	VIN       string
-	Plate     string
+	// VIN is the value of the vehicle's first extra field named "VIN", in any
+	// case; LubeLogger has no VIN column of its own.
+	VIN string
+	// Plate is LubeLogger's license plate.
+	Plate string
 }
 
-// Fill is a directly entered LubeLogger fuel record in Shadetree's columns.
-// LubeLogger keeps no time of day, fuel grade, or unit price.
+// Fill is a directly entered LubeLogger fuel record converted to Shadetree's
+// fuel_logs columns. LubeLogger keeps no time of day, fuel grade, or unit
+// price, so a Fill has none.
 type Fill struct {
-	SourceID        int64
+	// SourceID is the record's ID in LubeLogger's app.gasrecords table.
+	SourceID int64
+	// VehicleSourceID is the [Vehicle.SourceID] of the record's vehicle.
 	VehicleSourceID int64
-	FilledAt        time.Time
-	Odometer        int64
-	// Volume is an exact decimal with four places, in US gallons.
-	Volume            string
-	CostCents         int64
-	Partial           bool
+	// FilledAt is the record's timestamp read as wall-clock time in the
+	// garage timezone. LubeLogger stores midnight, so this is the start of
+	// the record's day; where the clocks skip midnight that day, it is the
+	// first instant of the day instead. Read does not check that the stored
+	// time is midnight.
+	FilledAt time.Time
+	// Odometer is the mileage in whole miles, rounded half up.
+	Odometer int64
+	// Volume is a positive exact decimal in US gallons with exactly four
+	// places, such as "10.1250", rounded half up.
+	Volume string
+	// CostCents is the fill's total cost in cents, rounded half up and never
+	// negative. A cost of 0 is imported as 0, not as an unknown cost.
+	CostCents int64
+	// Partial is true when the record is not marked as a fill to full.
+	Partial bool
+	// FollowsMissedFill is LubeLogger's missed fuel-up flag: at least one
+	// fill between the previous recorded fill and this one went unrecorded.
 	FollowsMissedFill bool
-	Station           string
-	Notes             string
+	// Station is the trimmed value of the record's first extra field named
+	// "Location", in any case.
+	Station string
+	// Notes are LubeLogger's notes, unchanged.
+	Notes string
 }
 
 // sourceVehicle holds the fields Shadetree reads from app.vehicles.data.
+// Field names match LubeLogger's JSON keys.
 type sourceVehicle struct {
 	Year         json.Number
 	Make         string
@@ -51,6 +82,9 @@ type sourceVehicle struct {
 }
 
 // sourceFill holds the fields Shadetree reads from app.gasrecords.data.
+// Field names match LubeLogger's JSON keys. Numbers are [json.Number] so their
+// decimal text reaches [decimal.ParseScaled] exactly, without float rounding,
+// and a missing or null number is "", which ParseScaled rejects.
 type sourceFill struct {
 	Date         string
 	Mileage      json.Number
@@ -62,6 +96,9 @@ type sourceFill struct {
 	ExtraFields  []extraField
 }
 
+// extraField is one of the user-defined name and value pairs LubeLogger keeps
+// in a record's ExtraFields, where Shadetree finds a vehicle's VIN and a
+// fill's station.
 type extraField struct {
 	Name  string
 	Value string

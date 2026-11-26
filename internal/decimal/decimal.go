@@ -1,6 +1,14 @@
-// Package decimal converts the plain decimal text that import sources use
-// for odometers, volumes, and prices to and from scaled integers, without
-// floating point.
+// Package decimal converts between plain decimal text and integers scaled by
+// a power of ten, without floating point. Importers parse a source's odometer
+// readings, fuel volumes, prices, and costs with it; importers and pages
+// format scaled values back to text.
+//
+// A scale is a count of decimal places: at scale 2, "35.43" is 3543, as for
+// cents; at scale 4, "10.125" is 101250, as for fuel volumes. Only
+// non-negative values are supported. [ParseScaled] of [FormatScaled]'s result
+// at the same scale returns the original value. The reverse need not return
+// the original text: parsing rounds extra decimal places, and formatting
+// writes exactly scale of them and no extra leading zeros.
 package decimal
 
 import (
@@ -12,16 +20,27 @@ import (
 	"strings"
 )
 
+// plain is the only accepted syntax: ASCII digits with an optional fraction.
+// It has no sign, exponent, separator, or white space, so a value that a
+// source formats unexpectedly fails rather than being misread.
 var plain = regexp.MustCompile(`^([0-9]+)(?:\.([0-9]+))?$`)
 
-// ParseScaled returns the non-negative decimal text multiplied by 10^scale
-// and rounded half up to an integer.
+// ParseScaled returns text multiplied by 10^scale, rounded half up to an
+// integer when text has more than scale decimal places.
+//
+// Text must be one or more ASCII digits, optionally followed by "." and one
+// or more digits; leading zeros are allowed. A sign, exponent, leading or
+// trailing ".", digit separator, or surrounding white space is an error, as is
+// a result larger than [math.MaxInt64]. Errors quote text and wrap no sentinel
+// value. ParseScaled panics if scale is negative.
 func ParseScaled(text string, scale int) (int64, error) {
 	match := plain.FindStringSubmatch(text)
 	if match == nil {
 		return 0, fmt.Errorf("%q is not a non-negative decimal number", text)
 	}
 	whole, fraction := match[1], match[2]
+	// Half up needs only the first dropped digit: the digits after it cannot
+	// carry the value across the halfway point.
 	roundUp := false
 	if len(fraction) > scale {
 		roundUp = fraction[scale] >= '5'
@@ -42,8 +61,12 @@ func ParseScaled(text string, scale int) (int64, error) {
 	return value, nil
 }
 
-// FormatScaled formats a non-negative value ÷ 10^scale with scale decimal
-// places, the inverse of ParseScaled.
+// FormatScaled returns value ÷ 10^scale as plain decimal text with exactly
+// scale decimal places, keeping trailing zeros and at least one digit before
+// the point, and with no point when scale is 0. For a non-negative value,
+// [ParseScaled] of the result at the same scale returns value. The result for
+// a negative value is unspecified, and FormatScaled panics if scale is
+// negative.
 func FormatScaled(value int64, scale int) string {
 	text := strconv.FormatInt(value, 10)
 	if scale == 0 {

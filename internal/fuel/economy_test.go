@@ -1,11 +1,38 @@
 package fuel_test
 
 import (
+	"fmt"
 	"math"
 	"testing"
 
 	"github.com/nugget/shadetree/internal/fuel"
 )
+
+func ExampleCompute() {
+	fills := []fuel.Fill{
+		{Odometer: 1000, Volume: 100000},
+		{Odometer: 1120, Volume: 40000, Partial: true},
+		{Odometer: 1300, Volume: 60000},
+	}
+	results := fuel.Compute(fills)
+	for i, result := range results {
+		if result.Valid {
+			fmt.Printf("Fill %d: %.2f MPG\n", i+1, result.Value)
+		}
+	}
+	// Output: Fill 3: 30.00 MPG
+}
+
+func ExampleOverall() {
+	fills := []fuel.Fill{
+		{Odometer: 1000, Volume: 100000},
+		{Odometer: 1300, Volume: 100000},
+		{Odometer: 1500, Volume: 50000},
+	}
+	value, valid := fuel.Overall(fills, fuel.Compute(fills))
+	fmt.Printf("%.2f MPG (valid: %t)\n", value, valid)
+	// Output: 33.33 MPG (valid: true)
+}
 
 func TestCompute(t *testing.T) {
 	t.Parallel()

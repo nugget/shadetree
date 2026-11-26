@@ -36,8 +36,31 @@ scope and read existing code before making changes.
   cleanup errors deliberately; never silently discard failures.
 - Pass `context.Context` through request and storage operations. Close response
   bodies and rows, and check iteration errors.
+- Preserve the caller's cancellation and deadlines. Do not replace an available
+  context with `context.Background()`; detached cleanup needs a deliberate,
+  bounded lifetime. Keep HTTP handlers thin and bound their database work as
+  well as socket reads and writes.
 - Use structured `slog` events with stable snake_case keys. Do not leave print
   debugging in committed code. Document exported identifiers and package purpose.
+
+## Documentation
+
+- Treat GoDoc as an interface: a reader should be able to use a package correctly
+  without reading its implementation. Document exported symbols with complete
+  sentences starting with their names, and each library package with
+  `Package name ...`.
+- Describe contracts, not signatures: units, ordering, valid inputs, zero and nil
+  behavior, ownership and cleanup, errors, and concurrency guarantees where they
+  matter. Distinguish implemented behavior from future requirements.
+- Use `[Identifier]` links for related Go symbols and GoDoc headings for longer
+  package documentation. Add runnable `Example*` tests for primary usage patterns
+  where they help explain the contract; keep data synthetic and output stable.
+- Comment unexported code when its rationale is not evident. Explain why a
+  constraint, retained field, or unusual implementation is necessary; do not
+  restate obvious code or add comments solely to fill space.
+- Update affected GoDoc, README, operator documentation, and agent guidance in
+  the same PR as the behavior they describe. Linters check documentation's
+  presence and structure; review must still check its accuracy and usefulness.
 
 ## Data and security
 
@@ -72,6 +95,10 @@ scope and read existing code before making changes.
   before every push. Do not rely on GitHub CI to find what can be caught locally.
 - Keep the local and GitHub gates equivalent. Pin Go and tool versions in module
   manifests, and keep tool dependencies out of the application module.
+- `just lint` enforces GoDoc and error, context, resource, security, and structured
+  logging checks through the pinned golangci-lint configuration. Do not add
+  blanket exclusions for tests or existing code. A necessary `nolint` must name
+  the specific linter and explain why the finding is safe to suppress.
 - Write meaningful, preferably table-driven tests for changed behavior. Run tests
   with the race detector through the recipes.
 - As layers arrive, cover real PostgreSQL migrations and constraints, importer
@@ -93,3 +120,6 @@ scope and read existing code before making changes.
   disable checks to make a change pass. Fix issues or file a concrete issue.
 - Update the README roadmap and affected docs when scope, behavior, or operator
   requirements change. Create new documentation files only when asked.
+- When addressing review feedback, fix valid findings, reply with the commit and
+  explanation, resolve addressed threads, and recheck live review state. Keep
+  the PR description and validation claims accurate as the change evolves.

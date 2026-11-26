@@ -178,6 +178,10 @@ this minimum applies before anyone but the developer uses it:
   tests with coverage, reachable vulnerabilities, and pure-Go Linux amd64 and
   arm64 builds. The release image is amd64 only for now; the arm64 build keeps
   the code portable.
+- Go linting requires package and exported-symbol documentation, checks GoDoc
+  structure, and requires specific, explained lint suppressions. Error-handling
+  checks also apply to tests. Review checks the accuracy of documented contracts;
+  runnable examples exercise primary usage patterns.
 - From M1, `just ci` starts PostgreSQL 17 with `just db-up`, locally and on the
   GitHub runner alike. Integration tests fail rather than skip when the database
   is unreachable.

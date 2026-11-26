@@ -34,6 +34,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"strings"
 	"time"
 
@@ -48,8 +49,13 @@ var errInvalidURL = errors.New("parse database URL: invalid connection string")
 // errAmbiguousURL reports a URL refused by ambiguousUserinfo.
 var errAmbiguousURL = fmt.Errorf("%w: percent-encode /, ?, #, and @ in the user name and password, and write any other @ as %%40", errInvalidURL)
 
-// errURLScheme reports a URL refused by misspelledScheme.
-var errURLScheme = fmt.Errorf("%w: write the scheme as postgres:// or postgresql://, in lowercase, at the very start", errInvalidURL)
+// errSettingName reports a connection string refused by
+// [invalidSettingName].
+var errSettingName = fmt.Errorf("%w: a setting name is not a PostgreSQL parameter name; write a URL's scheme as postgres:// or postgresql://, in lowercase, at the very start", errInvalidURL)
+
+// settingName matches a PostgreSQL configuration parameter name, including a
+// custom one such as "prefix.name".
+var settingName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.]*$`)
 
 // defaultConnectTimeout bounds each new connection when neither the URL nor
 // PGCONNECT_TIMEOUT sets a nonzero connect_timeout (0 is libpq's "wait
@@ -69,12 +75,13 @@ const defaultConnectTimeout = 10 * time.Second
 // and any other "@" as %40. A postgres:// or postgresql:// URL with more than
 // one raw "@", or with an "@" after its first "/", "?", or "#", is refused
 // before parsing, because pgx would otherwise move part of the password into
-// the host list, database name, or query. A URL whose scheme is not written
-// exactly postgres:// or postgresql:// at the start of url, such as
-// POSTGRES:// or one after leading spaces, is refused too: pgx would read it as
-// a keyword/value string and send its text before the first "=", password
-// included, as the name of a session setting to the host that the PG*
-// variables or pgx's defaults name.
+// the host list, database name, or query. A connection string is also refused
+// when it would send a session setting whose name is not a PostgreSQL
+// parameter name. That catches a URL whose scheme is not written exactly
+// postgres:// or postgresql:// at the start, such as POSTGRES://, postgre://,
+// or one after leading spaces: pgx would read it as a keyword/value string and
+// send its text before the first "=", password included, as the name of a
+// session setting to the host that the PG* variables or pgx's defaults name.
 //
 // Unless url or PGCONNECT_TIMEOUT sets a nonzero connect_timeout, connecting
 // to each host times out after 10 seconds; libpq's 0 would wait forever.
@@ -101,15 +108,15 @@ func OpenReadOnly(ctx context.Context, url string) (*pgxpool.Pool, error) {
 // over any the URL sets. Neither parse failure returns pgx's error, which can
 // quote the connection string.
 func open(ctx context.Context, url string, settings map[string]string) (*pgxpool.Pool, error) {
-	if misspelledScheme(url) {
-		return nil, errURLScheme
-	}
 	if ambiguousUserinfo(url) {
 		return nil, errAmbiguousURL
 	}
 	config, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		return nil, errInvalidURL
+	}
+	if invalidSettingName(config.ConnConfig.RuntimeParams) {
+		return nil, errSettingName
 	}
 	maps.Copy(config.ConnConfig.RuntimeParams, settings)
 	if config.ConnConfig.ConnectTimeout == 0 {
@@ -129,20 +136,18 @@ func open(ctx context.Context, url string, settings map[string]string) (*pgxpool
 	return pool, nil
 }
 
-// misspelledScheme reports a string that, ignoring case and leading white
-// space, begins with postgres:// or postgresql:// but does not begin with
-// either exactly. pgx, like ambiguousUserinfo, recognizes a URL only by its
-// exact lowercase prefix and parses anything else as keyword/value pairs. A
-// URL with a query parses that way without error, so its text up to the first
-// "=", password included, becomes the name of a setting sent to whatever host
-// the PG* variables or pgx's defaults name.
-func misspelledScheme(url string) bool {
-	if strings.HasPrefix(url, "postgres://") || strings.HasPrefix(url, "postgresql://") {
-		return false
-	}
-	trimmed := strings.TrimLeft(url, " \t\n\v\f\r")
-	for _, scheme := range []string{"postgres://", "postgresql://"} {
-		if len(trimmed) >= len(scheme) && strings.EqualFold(trimmed[:len(scheme)], scheme) {
+// invalidSettingName reports a setting whose name is not shaped like a
+// PostgreSQL parameter name. pgx recognizes a URL only by its exact lowercase
+// postgres:// or postgresql:// prefix and parses anything else as keyword/value
+// pairs, sending each keyword it does not know to the server as a session
+// setting. So any misspelled URL with a query, such as POSTGRES://, postgre://,
+// or one after leading spaces, parses without error, and its text before the
+// first "=", password included, becomes a setting name sent to whatever host
+// the PG* variables or pgx's defaults name. That text always holds a ":" or "/",
+// which no parameter name can.
+func invalidSettingName(params map[string]string) bool {
+	for name := range params {
+		if !settingName.MatchString(name) {
 			return true
 		}
 	}

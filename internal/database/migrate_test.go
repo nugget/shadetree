@@ -259,7 +259,13 @@ func TestOpenRejectsInvalidURLWithoutEchoingIt(t *testing.T) {
 		"postgres://user:4821#" + secret + "@127.0.0.1:55432/postgres",
 		// pgx recognizes a URL only by its exact lowercase scheme at the very
 		// start, and parses anything else as keyword/value pairs: one with a
-		// query would send its text, password included, as a setting name.
+		// query would send its text, password included, as a setting name,
+		// whatever the misspelling.
+		"postgre://user:" + secret + "@127.0.0.1:1/postgres?sslmode=disable",
+		"postgress://user:" + secret + "@127.0.0.1:1/postgres?sslmode=disable",
+		"pgsql://user:" + secret + "@127.0.0.1:1/postgres?connect_timeout=1",
+		"postgres:/user:" + secret + "@127.0.0.1:1/postgres?sslmode=disable",
+		"postgresql:user:" + secret + "@127.0.0.1:1/postgres?sslmode=disable",
 		"POSTGRES://user:" + secret + "@127.0.0.1:1/postgres?sslmode=disable",
 		"Postgresql://user:" + secret + "@127.0.0.1:1/postgres?connect_timeout=1",
 		"POSTGRES://user:p@" + secret + "@127.0.0.1:1/postgres",
@@ -288,6 +294,7 @@ func TestOpenRejectsInvalidURLWithoutEchoingIt(t *testing.T) {
 		accepted := []string{
 			"postgres://user:" + "p%2F%3F%23%40ss" + "@127.0.0.1:1/fleet%40home?connect_timeout=1&application_name=a%40b",
 			"host=127.0.0.1 port=1 application_name=POSTGRES://x connect_timeout=1",
+			"host=127.0.0.1 port=1 search_path=public shadetree.example_option=1 connect_timeout=1",
 		}
 		for _, dsn := range accepted {
 			if _, err := open(t.Context(), dsn); err == nil || errors.Is(err, database.ErrInvalidURL) {

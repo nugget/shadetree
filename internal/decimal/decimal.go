@@ -4,11 +4,14 @@
 // format scaled values back to text.
 //
 // A scale is a count of decimal places: at scale 2, "35.43" is 3543, as for
-// cents; at scale 4, "10.125" is 101250, as for fuel volumes. Only
-// non-negative values are supported. [ParseScaled] of [FormatScaled]'s result
-// at the same scale returns the original value. The reverse need not return
-// the original text: parsing rounds extra decimal places, and formatting
-// writes exactly scale of them and no extra leading zeros.
+// cents; at scale 4, "10.125" is 101250, as for fuel volumes. A negative
+// scale is refused: [ParseScaled] returns an error and [FormatScaled] panics.
+// ParseScaled accepts only non-negative text; FormatScaled formats any value,
+// writing a negative one with a leading "-". For a non-negative value,
+// ParseScaled of FormatScaled's result at the same scale returns the original
+// value. The reverse need not return the original text: parsing rounds extra
+// decimal places, and formatting writes exactly scale of them and no extra
+// leading zeros.
 package decimal
 
 import (
@@ -31,9 +34,12 @@ var plain = regexp.MustCompile(`^([0-9]+)(?:\.([0-9]+))?$`)
 // Text must be one or more ASCII digits, optionally followed by "." and one
 // or more digits; leading zeros are allowed. A sign, exponent, leading or
 // trailing ".", digit separator, or surrounding white space is an error, as is
-// a result larger than [math.MaxInt64]. Errors quote text and wrap no sentinel
-// value. ParseScaled panics if scale is negative.
+// a result larger than [math.MaxInt64]. A negative scale is an error. Errors
+// quote text and wrap no sentinel value.
 func ParseScaled(text string, scale int) (int64, error) {
+	if scale < 0 {
+		return 0, fmt.Errorf("parse %q: scale %d is negative", text, scale)
+	}
 	match := plain.FindStringSubmatch(text)
 	if match == nil {
 		return 0, fmt.Errorf("%q is not a non-negative decimal number", text)
@@ -63,17 +69,31 @@ func ParseScaled(text string, scale int) (int64, error) {
 
 // FormatScaled returns value ÷ 10^scale as plain decimal text with exactly
 // scale decimal places, keeping trailing zeros and at least one digit before
-// the point, and with no point when scale is 0. For a non-negative value,
-// [ParseScaled] of the result at the same scale returns value. The result for
-// a negative value is unspecified, and FormatScaled panics if scale is
-// negative.
+// the point, and with no point when scale is 0. A negative value is written
+// as "-" followed by its magnitude, so FormatScaled(-5, 2) is "-0.05"; it
+// is correct for every int64, including [math.MinInt64]. For a non-negative
+// value, [ParseScaled] of the result at the same scale returns value;
+// ParseScaled refuses the sign of a negative one.
+//
+// FormatScaled panics if scale is negative. A scale is a fixed property of
+// the quantity being formatted, so a negative one is a programming error
+// rather than bad input.
 func FormatScaled(value int64, scale int) string {
+	if scale < 0 {
+		panic(fmt.Sprintf("decimal.FormatScaled: scale %d is negative", scale))
+	}
+	// Cutting the sign from the text, rather than negating value, also works
+	// for math.MinInt64, whose magnitude does not fit in an int64.
 	text := strconv.FormatInt(value, 10)
+	sign := ""
+	if magnitude, negative := strings.CutPrefix(text, "-"); negative {
+		sign, text = "-", magnitude
+	}
 	if scale == 0 {
-		return text
+		return sign + text
 	}
 	if len(text) <= scale {
 		text = strings.Repeat("0", scale-len(text)+1) + text
 	}
-	return text[:len(text)-scale] + "." + text[len(text)-scale:]
+	return sign + text[:len(text)-scale] + "." + text[len(text)-scale:]
 }

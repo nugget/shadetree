@@ -18,8 +18,9 @@
 // Fill, MPG, Note, Octane, Location, and Reset, found by name in any order.
 // Every other column, including Latitude, Longitude, and Currency Code, is
 // ignored, as are the MAINTENANCE RECORDS, ROAD TRIPS, TIRE LOG, and
-// VALUATIONS sections. Parse knows no other section headings, so an unknown
-// heading and its rows are read as part of the section before it.
+// VALUATIONS sections. Parse knows no other sections and refuses an export
+// with any other heading, rather than read that section's rows as part of the
+// one before it.
 //
 // # Import sources
 //
@@ -112,6 +113,26 @@ var sections = map[string]bool{
 	"VEHICLE": true, "TIRE LOG": true, "VALUATIONS": true,
 }
 
+// headingLike reports whether a one-field record has the shape of a section
+// heading: an uppercase ASCII letter, then only uppercase ASCII letters,
+// digits, and spaces. Road Trip writes every data row with all of its
+// section's columns, and every section has more than one, so a lone field of
+// this shape that is not a known heading is a section Parse does not know.
+// Its rows cannot be told from the section before it, so Parse refuses the
+// export instead of guessing; a false match fails loudly rather than
+// dropping or misreading fills.
+func headingLike(field string) bool {
+	if field == "" || field[0] < 'A' || field[0] > 'Z' {
+		return false
+	}
+	for _, c := range []byte(field) {
+		if (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != ' ' {
+			return false
+		}
+	}
+	return true
+}
+
 // Fuel record columns that Shadetree reads, by their Road Trip header names.
 const (
 	colOdometer  = "Odometer (mi)"
@@ -138,12 +159,14 @@ var fuelColumns = []string{
 var dateLayouts = []string{"2006-1-2 15:04", "2006-1-2"}
 
 // Parse reads one vehicle's Road Trip CSV export from r. Naive dates are
-// read in loc, the garage timezone, which must not be nil, and a date without
-// a time as midnight. Parse only reads; the caller owns and closes r.
+// read in loc, the garage timezone, and a date without a time as midnight. A
+// nil loc is refused before r is read. Parse only reads; the caller owns and closes r.
 //
 // Parse refuses the whole export, returning a zero [Export], when:
 //   - the first line is not Road Trip's signature or the CSV is malformed;
-//   - a section heading appears twice;
+//   - a section heading appears twice, or a one-field row shaped like a
+//     heading (uppercase letters, digits, and spaces, starting with a letter)
+//     is not one of the sections Parse knows;
 //   - the VEHICLE section has no row, lacks its Name or Units column, has a
 //     row shorter than its header, names no vehicle, or records anything but
 //     MPG;
@@ -161,6 +184,9 @@ var dateLayouts = []string{"2006-1-2 15:04", "2006-1-2"}
 // [Fill.Number], and, where a value is at fault, its column; they may quote
 // that value, but never the record's Location or Note.
 func Parse(r io.Reader, loc *time.Location) (Export, error) {
+	if loc == nil {
+		return Export{}, errors.New("read Road Trip export: garage timezone is nil")
+	}
 	parts, err := readSections(r)
 	if err != nil {
 		return Export{}, err
@@ -198,6 +224,9 @@ func readSections(r io.Reader) (map[string][][]string, error) {
 		}
 		if err != nil {
 			return nil, fmt.Errorf("read Road Trip export: %w", err)
+		}
+		if len(record) == 1 && !sections[record[0]] && headingLike(record[0]) {
+			return nil, fmt.Errorf("export has an unknown %q section", record[0])
 		}
 		if len(record) == 1 && sections[record[0]] {
 			current = record[0]
@@ -318,12 +347,21 @@ func parseDate(text string, loc *time.Location) (time.Time, error) {
 	return time.Time{}, fmt.Errorf("%s %q is not a Road Trip date", colDate, text)
 }
 
+// odometerScale is the number of decimal places at which parseOdometer looks
+// for a fraction of a mile, and odometerUnit is 10^odometerScale, one mile at
+// that scale; Go has no exponent operator for constants, so it is written
+// out. Four places cover what Road Trip writes. The scale is the odometer's
+// own and does not follow fuel.VolumeScale.
+const (
+	odometerScale = 4
+	odometerUnit  = 10_000
+)
+
 // parseOdometer rounds a reading half up to a whole mile and reports
-// whether it had a fraction. The fraction is detected at four decimal places,
-// borrowing fuel.VolumeScale, so trailing zeros such as "1000.0" are not a
-// fraction.
+// whether it had a fraction. The fraction is detected at odometerScale
+// decimal places, so trailing zeros such as "1000.0" are not a fraction.
 func parseOdometer(text string) (miles int64, rounded bool, err error) {
-	exact, err := decimal.ParseScaled(text, fuel.VolumeScale)
+	exact, err := decimal.ParseScaled(text, odometerScale)
 	if err != nil {
 		return 0, false, fmt.Errorf("%s: %w", colOdometer, err)
 	}
@@ -331,7 +369,7 @@ func parseOdometer(text string) (miles int64, rounded bool, err error) {
 	if err != nil {
 		return 0, false, fmt.Errorf("%s: %w", colOdometer, err)
 	}
-	return miles, exact%10_000 != 0, nil
+	return miles, exact%odometerUnit != 0, nil
 }
 
 // optionalScaled is decimal.ParseScaled for a value Road Trip may leave

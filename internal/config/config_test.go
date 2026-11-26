@@ -80,6 +80,15 @@ func TestLoadServe(t *testing.T) {
 		{name: "LAN address", listen: "192.168.1.5:8080", wantErr: "loopback"},
 		{name: "host name", listen: "localhost:8080", wantErr: "loopback"},
 		{name: "no port", listen: "127.0.0.1", wantErr: config.ListenEnv},
+		{name: "highest port", listen: "127.0.0.1:65535", want: config.Serve{Listen: "127.0.0.1:65535", GarageName: "Shadetree"}},
+		{name: "lowest port", listen: "127.0.0.1:1", want: config.Serve{Listen: "127.0.0.1:1", GarageName: "Shadetree"}},
+		{name: "empty port", listen: "127.0.0.1:", wantErr: "1 to 65535"},
+		{name: "non-numeric port", listen: "127.0.0.1:abc", wantErr: "1 to 65535"},
+		{name: "service name", listen: "127.0.0.1:http", wantErr: "1 to 65535"},
+		{name: "signed port", listen: "127.0.0.1:+80", wantErr: "1 to 65535"},
+		{name: "port 0", listen: "127.0.0.1:0", wantErr: "1 to 65535"},
+		{name: "port 65536", listen: "127.0.0.1:65536", wantErr: "1 to 65535"},
+		{name: "IPv6 empty port", listen: "[::1]:", wantErr: "1 to 65535"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

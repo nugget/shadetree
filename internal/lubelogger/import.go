@@ -8,6 +8,9 @@ import (
 	"text/tabwriter"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/decimal"
 )
 
 // Import sources, as prefixes of the import_source values this package writes;
@@ -39,7 +42,7 @@ type VehicleReport struct {
 	// places, "0.0000" when there are no fills.
 	Volume string
 	// CostCents is the total imported cost in cents. Import never reports a
-	// negative total, and [Report.Write] assumes one is not negative.
+	// negative total; [Report.Write] would print one with a leading "-".
 	CostCents int64
 	// SyncedCopies is the number of fuel records this run skipped as copies
 	// made by the Road Trip sync tool, zero for a vehicle not in the
@@ -64,10 +67,14 @@ type VehicleReport struct {
 // fills on LubeLogger vehicles.
 //
 // On any error Import rolls back and changes nothing. It fails when ctx ends,
-// when a fill's vehicle is not in snap.Vehicles, or when a value does not fit
-// a Shadetree column type or constraint, such as a volume of 100,000 gallons
-// or more or an odometer above 2,147,483,647. Errors are wrapped with
-// "import LubeLogger" and name the LubeLogger record ID where one applies.
+// when the transaction cannot begin or commit, when a fill's vehicle or a
+// vehicle ID in snap.SyncedCopies is not in snap.Vehicles, or when a value
+// does not fit a Shadetree column type or constraint, such as a volume of
+// 100,000 gallons or more or an odometer above 2,147,483,647. Errors are
+// wrapped with "import LubeLogger" and name the LubeLogger record ID where
+// one applies. A failure to connect is reported by its cause alone, as
+// [github.com/nugget/shadetree/internal/database.Redact] does, so the error
+// text never repeats the connection string's user, database, or hosts.
 func Import(ctx context.Context, db beginner, snap Snapshot) (Report, error) {
 	var report Report
 	err := pgx.BeginTxFunc(ctx, db, pgx.TxOptions{}, func(tx pgx.Tx) error {
@@ -80,13 +87,19 @@ func Import(ctx context.Context, db beginner, snap Snapshot) (Report, error) {
 		}
 		copies := make(map[int64]int, len(snap.SyncedCopies))
 		for sourceID, count := range snap.SyncedCopies {
-			copies[vehicleIDs[sourceID]] = count
+			vehicleID, ok := vehicleIDs[sourceID]
+			if !ok {
+				return fmt.Errorf("synced copies counted for LubeLogger vehicle %d, which is not in the snapshot", sourceID)
+			}
+			copies[vehicleID] = count
 		}
 		report, err = summarize(ctx, tx, copies)
 		return err
 	})
 	if err != nil {
-		return Report{}, fmt.Errorf("import LubeLogger: %w", err)
+		// Only beginning the transaction can open a connection, so redacting
+		// here covers every connection failure Import can see.
+		return Report{}, fmt.Errorf("import LubeLogger: %w", database.Redact(err))
 	}
 	return report, nil
 }
@@ -172,8 +185,9 @@ func summarize(ctx context.Context, tx pgx.Tx, copies map[int64]int) (Report, er
 
 // Write prints the report to w as a space-aligned table with a header row and
 // one row per vehicle, in report order, showing volume in gallons and cost in
-// dollars and cents. A totals line follows the table. Errors from w are
-// returned wrapped.
+// dollars with two places, such as "35.43" or "-0.05", as
+// [decimal.FormatScaled] writes them. A totals line follows the table. Errors
+// from w are returned wrapped.
 func (r Report) Write(w io.Writer) error {
 	table := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
 	fills, copies := 0, 0
@@ -183,8 +197,8 @@ func (r Report) Write(w io.Writer) error {
 	for _, vehicle := range r.Vehicles {
 		fills += vehicle.Fills
 		copies += vehicle.SyncedCopies
-		if _, err := fmt.Fprintf(table, "%s\t%d\t%s\t%d.%02d\t%d\n", vehicle.Name, vehicle.Fills, vehicle.Volume,
-			vehicle.CostCents/100, vehicle.CostCents%100, vehicle.SyncedCopies); err != nil {
+		if _, err := fmt.Fprintf(table, "%s\t%d\t%s\t%s\t%d\n", vehicle.Name, vehicle.Fills, vehicle.Volume,
+			decimal.FormatScaled(vehicle.CostCents, 2), vehicle.SyncedCopies); err != nil {
 			return fmt.Errorf("write report: %w", err)
 		}
 	}

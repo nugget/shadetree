@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -93,9 +94,10 @@ type Serve struct {
 	// Listen is a host:port whose host is a literal loopback IP address, such
 	// as 127.0.0.1 or [::1]. Until accounts arrive, Shadetree has no sign-in,
 	// so LoadServe refuses any other host, including host names such as
-	// localhost and an empty host that would listen on every interface.
-	// LoadServe does not check the port: an empty one makes `serve` listen on
-	// an ephemeral port, and an invalid one fails only when `serve` listens.
+	// localhost and an empty host that would listen on every interface. The
+	// port must be decimal digits naming a port from 1 to 65535, so a missing
+	// or zero port, which would listen on an ephemeral port, and a service
+	// name such as http are refused.
 	Listen string
 	// GarageName titles the pages. LoadServe trims surrounding white space
 	// and uses "Shadetree" when nothing remains.
@@ -105,23 +107,39 @@ type Serve struct {
 // LoadServe reads [ListenEnv] and [GarageNameEnv] through getenv, normally
 // [os.Getenv]. It uses [DefaultListen] when ListenEnv is unset or empty, and
 // sets GarageName as described on [Serve]. It returns an error naming
-// ListenEnv when the address is not host:port or its host is not a loopback
-// IP address.
+// ListenEnv when the address is not host:port, its host is not a loopback IP
+// address, or its port is not a number from 1 to 65535.
 func LoadServe(getenv func(string) string) (Serve, error) {
 	listen := getenv(ListenEnv)
 	if listen == "" {
 		listen = DefaultListen
 	}
-	host, _, err := net.SplitHostPort(listen)
+	host, port, err := net.SplitHostPort(listen)
 	if err != nil {
 		return Serve{}, fmt.Errorf("%s: %w", ListenEnv, err)
 	}
 	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
 		return Serve{}, fmt.Errorf("%s must be a loopback IP address and port, such as %s; Shadetree has no sign-in yet", ListenEnv, DefaultListen)
 	}
+	if err := checkPort(port); err != nil {
+		return Serve{}, fmt.Errorf("%s: %w", ListenEnv, err)
+	}
 	name := strings.TrimSpace(getenv(GarageNameEnv))
 	if name == "" {
 		name = "Shadetree"
 	}
 	return Serve{Listen: listen, GarageName: name}, nil
+}
+
+// checkPort requires a port number from 1 to 65535 in decimal digits.
+// net.Listen would read an empty port or 0 as a request for an ephemeral port
+// and resolve a service name, so both would hide a misconfiguration.
+func checkPort(port string) error {
+	// ParseUint with base 10 accepts only digits: no sign, prefix, or
+	// separator.
+	n, err := strconv.ParseUint(port, 10, 16)
+	if err != nil || n == 0 {
+		return fmt.Errorf("port %q must be a number from 1 to 65535", port)
+	}
+	return nil
 }

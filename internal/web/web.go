@@ -17,9 +17,13 @@
 // fill by time, the highest odometer reading, and overall economy. A vehicle's
 // page shows its fill, volume, and cost totals and overall economy, then its
 // fills in reverse of the odometer order the Store returns, so the highest
-// reading, normally the newest fill, comes first. A vehicle ID that is not a positive integer, or that the Store reports as
-// [store.ErrNotFound], gets a 404 error page. Any other path gets the plain-text
-// 404 of [http.ServeMux], and another method on a known path gets 405.
+// reading, normally the newest fill, comes first. A vehicle ID that is not a
+// positive integer in canonical decimal form, without a sign or leading zeros,
+// or that [Store.Vehicle] reports as [store.ErrNotFound], gets a 404 error
+// page, so each vehicle has exactly one URL. A static file name that does not
+// exist, and the bare /static/ directory, get the plain-text 404 of
+// [http.ServeMux]; there are no directory listings. Any other path gets that
+// plain-text 404 too, and another method on a known path gets 405.
 //
 // # Values
 //
@@ -53,7 +57,11 @@
 //
 // The handler logs one "http request" event at Info level per request, with
 // its method, path without the query string, status, and duration_ms; refused
-// requests are logged too. A Store error is logged at Error level as "page
+// requests are logged too, and a response with no explicit status or body is
+// logged as the 200 that net/http sends. Each page's Store calls share a
+// deadline of 10 seconds, well inside serve's 30-second write timeout, so a
+// stalled database ends in a 500 page the browser still receives. A Store
+// error, including that deadline passing, is logged at Error level as "page
 // failed", with the path and the error, and shown to the browser only as a
 // generic 500 page. A template failure is logged at Error level as "render
 // failed" and answered with a plain 500 before any of the page is written. A
@@ -66,6 +74,7 @@ import (
 	"context"
 	"embed"
 	"errors"
+	"fmt"
 	"html/template"
 	"io/fs"
 	"log/slog"
@@ -84,6 +93,13 @@ var templateFiles embed.FS
 //go:embed static
 var staticFiles embed.FS
 
+// pageTimeout bounds the Store work of one page request. net/http's
+// WriteTimeout does not cancel a request's context, so without it a stalled
+// database would hold the handler after the connection's write deadline has
+// passed, and the browser would get no response. It is well under serve's
+// 30-second WriteTimeout so the error page can still be written.
+const pageTimeout = 10 * time.Second
+
 // maxRequestBody bounds request bodies in bytes. No page accepts one yet;
 // the limit is in place before the first form arrives.
 const maxRequestBody = 1 << 20
@@ -94,9 +110,11 @@ const contentSecurityPolicy = "default-src 'none'; style-src 'self'; img-src 'se
 	"form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 // Store is the read access the pages need; [store.Store] implements it. The
-// handler passes each request's context to every call, and it is safe for
-// concurrent requests when the Store is safe for concurrent use. The fleet
-// page calls Fills once per vehicle.
+// handler passes every call a context derived from the request's, which
+// carries its cancellation and adds a 10-second deadline shared by all of one
+// page's calls; a Store should return promptly once that context is done. The
+// handler is safe for concurrent requests when the Store is safe for
+// concurrent use. The fleet page calls Fills once per vehicle.
 //
 // Vehicles returns the vehicles to list, in display order, and should leave
 // out deleted ones. Vehicle returns one vehicle, or an error matching
@@ -116,45 +134,64 @@ type Options struct {
 	// Garage names the garage in every page's title and header. It is shown
 	// as given; New supplies no default when it is empty.
 	Garage string
-	// Location is the garage timezone, in which fill dates are shown. It must
-	// not be nil: New does not check it, and showing a fill's date with a nil
-	// Location panics.
+	// Location is the garage timezone, in which fill dates are shown. New
+	// returns an error when it is nil.
 	Location *time.Location
 }
 
 // app holds what the handlers share. It is not modified after New returns,
 // so concurrent requests need no locking. pages holds one template set per
 // page, keyed by page name: each is parsed with its own copy of the layout
-// because every page defines the same "content" template.
+// because every page defines the same "content" template. pageTimeout is a
+// field rather than the constant so tests can shorten it.
 type app struct {
-	store  Store
-	opts   Options
-	pages  map[string]*template.Template
-	logger *slog.Logger
+	store       Store
+	opts        Options
+	pages       map[string]*template.Template
+	logger      *slog.Logger
+	pageTimeout time.Duration
 }
 
 // New returns the handler for every route described in the package
-// documentation. It parses the embedded templates once; an error means they
-// are malformed, a defect in the build rather than in configuration, and is
-// not a sentinel. s and logger must not be nil, nor may opts.Location. New
-// does not call s; the handler calls it on each page request.
+// documentation. It returns an error, and no handler, when s or logger is nil
+// or opts.Location is nil; a non-nil interface holding a nil pointer is not
+// detected. It parses the embedded templates once; a parse error names the
+// page and means the templates are malformed, a defect in the build rather
+// than in configuration. No error is a sentinel. New does not call s; the
+// handler calls it on each page request.
 func New(s Store, opts Options, logger *slog.Logger) (http.Handler, error) {
-	a := &app{store: s, opts: opts, pages: map[string]*template.Template{}, logger: logger}
+	return newHandler(s, opts, logger, pageTimeout)
+}
+
+// newHandler is [New] with the per-page Store deadline as a parameter, so
+// tests can exercise it without waiting for [pageTimeout].
+func newHandler(s Store, opts Options, logger *slog.Logger, timeout time.Duration) (http.Handler, error) {
+	switch {
+	case s == nil:
+		return nil, errors.New("nil Store")
+	case logger == nil:
+		return nil, errors.New("nil logger")
+	case opts.Location == nil:
+		return nil, errors.New("nil Options.Location")
+	}
+	a := &app{store: s, opts: opts, pages: map[string]*template.Template{}, logger: logger, pageTimeout: timeout}
 	for _, page := range []string{"fleet", "vehicle", "error"} {
 		parsed, err := template.ParseFS(templateFiles, "templates/layout.html", "templates/"+page+".html")
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("parse %s page templates: %w", page, err)
 		}
 		a.pages[page] = parsed
 	}
 	static, err := fs.Sub(staticFiles, "static")
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("open embedded static files: %w", err)
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", a.fleet)
 	mux.HandleFunc("GET /vehicles/{id}", a.vehicle)
-	mux.Handle("GET /static/", http.StripPrefix("/static/", http.FileServerFS(static)))
+	// {file} matches one nonempty segment, so GET /static/ itself is a 404
+	// rather than the file server's directory listing.
+	mux.Handle("GET /static/{file}", http.StripPrefix("/static/", http.FileServerFS(static)))
 
 	var handler http.Handler = mux
 	handler = http.NewCrossOriginProtection().Handler(handler)
@@ -165,7 +202,9 @@ func New(s Store, opts Options, logger *slog.Logger) (http.Handler, error) {
 }
 
 func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
-	page, err := a.fleetPage(r.Context())
+	ctx, cancel := context.WithTimeout(r.Context(), a.pageTimeout)
+	defer cancel()
+	page, err := a.fleetPage(ctx)
 	if err != nil {
 		a.serverError(w, r, err)
 		return
@@ -174,16 +213,27 @@ func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) vehicle(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil || id <= 0 {
+	text := r.PathValue("id")
+	id, err := strconv.ParseInt(text, 10, 64)
+	// Only the canonical form is accepted, so "+7" and "007" are not also
+	// vehicle 7.
+	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != text {
 		a.notFound(w, r)
 		return
 	}
-	page, err := a.vehiclePage(r.Context(), id)
+	ctx, cancel := context.WithTimeout(r.Context(), a.pageTimeout)
+	defer cancel()
+	vehicle, err := a.store.Vehicle(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
 		a.notFound(w, r)
 		return
 	}
+	if err != nil {
+		a.serverError(w, r, err)
+		return
+	}
+	// ErrNotFound from Fills is not a missing vehicle, so it is a 500.
+	page, err := a.vehiclePage(ctx, vehicle)
 	if err != nil {
 		a.serverError(w, r, err)
 		return
@@ -259,8 +309,9 @@ func securityHeaders(next http.Handler) http.Handler {
 
 // statusRecorder remembers the status a handler wrote, for the request log.
 // A Write without a WriteHeader records 200, as net/http sends. A handler
-// that writes nothing at all leaves the status 0. Unwrap lets
-// [http.ResponseController] reach the underlying writer.
+// that writes nothing at all leaves the status 0, which [logRequests] logs as
+// the 200 net/http sends then. Unwrap lets [http.ResponseController] reach
+// the underlying writer.
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
@@ -288,7 +339,11 @@ func logRequests(next http.Handler, logger *slog.Logger) http.Handler {
 		start := time.Now()
 		recorder := &statusRecorder{ResponseWriter: w}
 		next.ServeHTTP(recorder, r)
+		status := recorder.status
+		if status == 0 {
+			status = http.StatusOK
+		}
 		logger.InfoContext(r.Context(), "http request", "method", r.Method, "path", r.URL.Path,
-			"status", recorder.status, "duration_ms", time.Since(start).Milliseconds())
+			"status", status, "duration_ms", time.Since(start).Milliseconds())
 	})
 }

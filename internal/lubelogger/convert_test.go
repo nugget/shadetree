@@ -116,6 +116,8 @@ func TestParseFill(t *testing.T) {
 			wantSynced: true,
 		},
 		{name: "invalid date", data: `{"Date": "03/05/2024", "Mileage": 1, "Gallons": 1, "Cost": 1}`, wantErr: "Date"},
+		{name: "time of day", data: `{"Date": "2024-03-05T13:45:00", "Mileage": 1, "Gallons": 1, "Cost": 1}`, wantErr: "not midnight"},
+		{name: "fraction of a second", data: `{"Date": "2024-03-05T00:00:00.5", "Mileage": 1, "Gallons": 1, "Cost": 1}`, wantErr: "not midnight"},
 		{name: "missing mileage", data: `{"Date": "2024-03-05T00:00:00", "Gallons": 1, "Cost": 1}`, wantErr: "Mileage"},
 		{name: "zero gallons", data: `{"Date": "2024-03-05T00:00:00", "Mileage": 1, "Gallons": 0.00004, "Cost": 1}`, wantErr: "not positive"},
 		{name: "negative cost", data: `{"Date": "2024-03-05T00:00:00", "Mileage": 1, "Gallons": 1, "Cost": -1}`, wantErr: "Cost"},

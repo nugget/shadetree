@@ -1,7 +1,10 @@
 package dbtest
 
 import (
+	"fmt"
 	"net/url"
+	"runtime"
+	"strings"
 	"testing"
 )
 
@@ -65,4 +68,52 @@ func TestWithSetting(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestAdminRefusesMisspelledScheme checks that admin fails, without repeating
+// the URL, unless URLEnv starts with a lowercase postgres:// or postgresql://.
+// It sets URLEnv, so it cannot run in parallel.
+func TestAdminRefusesMisspelledScheme(t *testing.T) {
+	const secret = "s3cr3t-admin-password"
+	tests := []struct {
+		name   string
+		raw    string
+		refuse bool
+	}{
+		{name: "postgres", raw: "postgres://u:" + secret + "@127.0.0.1:1/postgres?sslmode=disable"},
+		{name: "postgresql", raw: "postgresql://u:" + secret + "@127.0.0.1:1/postgres?sslmode=disable"},
+		{name: "uppercase", raw: "POSTGRES://u:" + secret + "@127.0.0.1:1/postgres?sslmode=disable", refuse: true},
+		{name: "mixed case", raw: "Postgresql://u:" + secret + "@127.0.0.1:1/postgres?sslmode=disable", refuse: true},
+		{name: "leading space", raw: " postgres://u:" + secret + "@127.0.0.1:1/postgres?sslmode=disable", refuse: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Setenv(URLEnv, test.raw)
+			fatal := &fatalRecorder{TB: t}
+			done := make(chan struct{})
+			go func() {
+				defer close(done)
+				admin(fatal)
+			}()
+			<-done
+			if (fatal.message != "") != test.refuse {
+				t.Fatalf("admin() failure = %q, want refused %v", fatal.message, test.refuse)
+			}
+			if strings.Contains(fatal.message, secret) {
+				t.Fatalf("admin() failure repeats the password")
+			}
+		})
+	}
+}
+
+// fatalRecorder records a Fatalf message and stops the calling goroutine, as
+// testing.T does, without failing the test that wraps it.
+type fatalRecorder struct {
+	testing.TB
+	message string
+}
+
+func (f *fatalRecorder) Fatalf(format string, args ...any) {
+	f.message = fmt.Sprintf(format, args...)
+	runtime.Goexit()
 }

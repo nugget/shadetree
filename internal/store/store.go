@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/fuel"
 )
 
 // ErrNotFound is returned, unwrapped, by [Store.Vehicle] for a vehicle that
@@ -51,11 +52,13 @@ type Fill struct {
 	// Odometer is a non-negative reading in whole units of the vehicle's
 	// DistanceUnit.
 	Odometer int64
-	// Volume is in units of 10^-4 of the vehicle's VolumeUnit, the scale of
-	// fuel_logs.volume and of fuel.VolumeScale, and is positive.
+	// Volume is in units of 10^-[fuel.VolumeScale] of the vehicle's
+	// VolumeUnit, the scale fuel.Compute expects, and is positive. The
+	// fuel_logs.volume column keeps the same four decimal places.
 	Volume int64
 	// UnitPrice is the non-negative price per VolumeUnit in units of 10^-4 of
-	// the currency, so $3.4590 is 34590, or nil when unknown.
+	// the currency, the four decimal places of fuel_logs.unit_price, so
+	// $3.4590 is 34590, or nil when unknown.
 	UnitPrice *int64
 	// CostCents is the fill's non-negative total cost in cents, or nil when
 	// unknown.
@@ -128,13 +131,15 @@ func (s *Store) Vehicle(ctx context.Context, id int64) (Vehicle, error) {
 // vehicle itself, so an unknown or deleted vehicle's ID is not an error;
 // callers that need that check call [Store.Vehicle] first.
 func (s *Store) Fills(ctx context.Context, vehicleID int64) ([]Fill, error) {
-	// volume and unit_price have four decimal places, so scaling them by
-	// 10^4 gives exact integers and Go never handles a numeric.
-	rows, err := s.db.Query(ctx, `SELECT id, filled_at, odometer, (volume * 10000)::bigint,
-			(unit_price * 10000)::bigint, cost_cents, partial, follows_missed_fill,
+	// Scaling volume and unit_price in SQL gives exact integers, so Go never
+	// handles a numeric. The multipliers come from the Go scales rather than
+	// literals so that the query cannot drift from fuel.VolumeScale; the
+	// store tests check both against the columns' four decimal places.
+	rows, err := s.db.Query(ctx, `SELECT id, filled_at, odometer, (volume * $2::bigint)::bigint,
+			(unit_price * $3::bigint)::bigint, cost_cents, partial, follows_missed_fill,
 			fuel_grade, station, notes, coalesce(import_source, '')
 		FROM fuel_logs WHERE vehicle_id = $1 AND deleted_at IS NULL
-		ORDER BY odometer, filled_at, id`, vehicleID)
+		ORDER BY odometer, filled_at, id`, vehicleID, pow10(fuel.VolumeScale), pow10(unitPriceScale))
 	if err != nil {
 		return nil, fmt.Errorf("list vehicle %d fuel: %w", vehicleID, database.Redact(err))
 	}
@@ -148,6 +153,20 @@ func (s *Store) Fills(ctx context.Context, vehicleID int64) ([]Fill, error) {
 		return nil, fmt.Errorf("list vehicle %d fuel: %w", vehicleID, database.Redact(err))
 	}
 	return fills, nil
+}
+
+// unitPriceScale is the number of decimal places that [Fill.UnitPrice]
+// keeps, as in the fuel_logs.unit_price column.
+const unitPriceScale = 4
+
+// pow10 returns 10^n for a small non-negative n; the scales it converts are
+// constants, so overflow cannot occur.
+func pow10(n int) int64 {
+	p := int64(1)
+	for range n {
+		p *= 10
+	}
+	return p
 }
 
 func scanVehicle(row pgx.CollectableRow) (Vehicle, error) {

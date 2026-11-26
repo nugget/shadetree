@@ -56,13 +56,14 @@ func TestPages(t *testing.T) {
 		host               string
 		header             map[string]string
 		wantStatus         int
+		wantHeader         map[string]string
 		want               []string // in this order
 		wantNot            []string
 	}{
 		{
 			name: "fleet", path: "/", wantStatus: http.StatusOK,
 			want: []string{
-				"<title>Fleet · Example Garage</title>", "2 vehicles",
+				"<title>Fleet · Example Garage</title>", "2 vehicles<",
 				`<a href="/vehicles/1">1999 Example Roadster</a>`, ">4<", "2024-03-22", "1,700", "36.84 MPG",
 				`<a href="/vehicles/2">Old Hatch</a>`, ">0<", "—",
 			},
@@ -85,8 +86,17 @@ func TestPages(t *testing.T) {
 		{name: "unknown vehicle", path: "/vehicles/99", wantStatus: http.StatusNotFound},
 		{name: "vehicle ID not a number", path: "/vehicles/abc", wantStatus: http.StatusNotFound},
 		{name: "negative vehicle ID", path: "/vehicles/-1", wantStatus: http.StatusNotFound},
+		{name: "zero vehicle ID", path: "/vehicles/0", wantStatus: http.StatusNotFound},
+		{name: "vehicle ID with a plus sign", path: "/vehicles/+1", wantStatus: http.StatusNotFound, wantNot: []string{"Roadster"}},
+		{name: "vehicle ID with a leading zero", path: "/vehicles/01", wantStatus: http.StatusNotFound, wantNot: []string{"Roadster"}},
+		{name: "vehicle ID out of range", path: "/vehicles/9223372036854775808", wantStatus: http.StatusNotFound},
 		{name: "unknown page", path: "/settings", wantStatus: http.StatusNotFound},
-		{name: "stylesheet", path: "/static/app.css", wantStatus: http.StatusOK, want: []string{"--wdw-font-sans"}},
+		{
+			name: "stylesheet", path: "/static/app.css", wantStatus: http.StatusOK, want: []string{"--wdw-font-sans"},
+			wantHeader: map[string]string{"Content-Type": "text/css; charset=utf-8"},
+		},
+		{name: "no static directory listing", path: "/static/", wantStatus: http.StatusNotFound, wantNot: []string{"app.css"}},
+		{name: "unknown static file", path: "/static/missing.css", wantStatus: http.StatusNotFound},
 		{name: "tokens keep their license", path: "/static/tokens.css", wantStatus: http.StatusOK, want: []string{"MIT License", "Wheels Down Workshop"}},
 		{
 			name: "cross-origin POST", method: http.MethodPost, path: "/",
@@ -129,6 +139,11 @@ func TestPages(t *testing.T) {
 			if csp := response.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "default-src 'none'") ||
 				response.Header.Get("X-Content-Type-Options") != "nosniff" {
 				t.Fatalf("missing security headers: %v", response.Header)
+			}
+			for key, want := range test.wantHeader {
+				if got := response.Header.Get(key); got != want {
+					t.Fatalf("header %s = %q, want %q", key, got, want)
+				}
 			}
 			rest := string(body)
 			for _, want := range test.want {

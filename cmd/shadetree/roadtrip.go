@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 
@@ -35,15 +36,15 @@ func importRoadTrip(ctx context.Context, args []string, output io.Writer, logger
 	if err != nil {
 		return err
 	}
-	mapping, err := readFile(*mappingPath, roadtrip.ReadMapping)
+	mapping, err := readFile(*mappingPath, "vehicle mapping", roadtrip.ReadMapping)
 	if err != nil {
 		return err
 	}
 	exports := make([]roadtrip.Export, 0, flags.NArg())
 	for _, path := range flags.Args() {
-		export, err := readFile(path, func(r io.Reader) (roadtrip.Export, error) { return roadtrip.Parse(r, cfg.Location) })
+		export, err := readFile(path, "Road Trip export", func(r io.Reader) (roadtrip.Export, error) { return roadtrip.Parse(r, cfg.Location) })
 		if err != nil {
-			return fmt.Errorf("read Road Trip export %w", err)
+			return err
 		}
 		exports = append(exports, export)
 	}
@@ -62,17 +63,21 @@ func importRoadTrip(ctx context.Context, args []string, output io.Writer, logger
 	return report.Write(output)
 }
 
-// readFile opens path, decodes it with read, and closes it. A read error is
-// prefixed with path and a close error is joined as "close <path>: ..."; an
-// open error is the *os.PathError, which already names path.
-func readFile[T any](path string, read func(io.Reader) (T, error)) (value T, err error) {
+// readFile opens path, decodes it with read, and closes it. Every error it
+// returns starts with "<path>: ". An open or close failure follows that with
+// "open <kind>: " or "close <kind>: " and the cause, such as "no such file or
+// directory", so the operator learns what the file was for; a close failure
+// is joined to any read error. A read error follows the path unchanged, since
+// read's errors already say what they were decoding. errors.Is still reaches
+// the cause, such as [fs.ErrNotExist].
+func readFile[T any](path, kind string, read func(io.Reader) (T, error)) (value T, err error) {
 	file, err := os.Open(path) //nolint:gosec // G304: the operator names the files to import.
 	if err != nil {
-		return value, err
+		return value, fmt.Errorf("%s: open %s: %w", path, kind, pathCause(err))
 	}
 	defer func() {
 		if closeErr := file.Close(); closeErr != nil {
-			err = errors.Join(err, fmt.Errorf("close %s: %w", path, closeErr))
+			err = errors.Join(err, fmt.Errorf("%s: close %s: %w", path, kind, pathCause(closeErr)))
 		}
 	}()
 	value, err = read(file)
@@ -80,4 +85,14 @@ func readFile[T any](path string, read func(io.Reader) (T, error)) (value T, err
 		return value, fmt.Errorf("%s: %w", path, err)
 	}
 	return value, nil
+}
+
+// pathCause unwraps an *[fs.PathError], whose text repeats the path that
+// readFile already leads with, to its underlying cause.
+func pathCause(err error) error {
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		return pathErr.Err
+	}
+	return err
 }

@@ -91,7 +91,8 @@ func Compute(fills []Fill) []Economy {
 }
 
 // scale converts a Volume to whole units. It must equal 10^VolumeScale; Go
-// has no exponent operator for constants, so it is written out.
+// has no exponent operator for constants, so it is written out and TestScale
+// checks it.
 const scale = 10_000
 
 // Overall returns the economy across every stretch that [Compute] measured:

@@ -26,8 +26,7 @@
 // the connection string. A connection failure that happens later, when a pool
 // opens a new connection, surfaces through whatever query triggered it, so
 // callers should pass query errors through [Redact] before wrapping them.
-// [Migrate] and [Identity] do not redact, so their errors can still carry pgx's
-// connection text.
+// [Migrate] and [Identity] redact their own errors this way.
 package database
 
 import (
@@ -35,6 +34,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"strings"
 	"time"
 
@@ -48,6 +48,14 @@ var errInvalidURL = errors.New("parse database URL: invalid connection string")
 
 // errAmbiguousURL reports a URL refused by ambiguousUserinfo.
 var errAmbiguousURL = fmt.Errorf("%w: percent-encode /, ?, #, and @ in the user name and password, and write any other @ as %%40", errInvalidURL)
+
+// errSettingName reports a connection string refused by
+// [invalidSettingName].
+var errSettingName = fmt.Errorf("%w: a setting name is not a PostgreSQL parameter name; write a URL's scheme as postgres:// or postgresql://, in lowercase, at the very start", errInvalidURL)
+
+// settingName matches a PostgreSQL configuration parameter name, including a
+// custom one such as "prefix.name".
+var settingName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.]*$`)
 
 // defaultConnectTimeout bounds each new connection when neither the URL nor
 // PGCONNECT_TIMEOUT sets a nonzero connect_timeout (0 is libpq's "wait
@@ -67,7 +75,13 @@ const defaultConnectTimeout = 10 * time.Second
 // and any other "@" as %40. A postgres:// or postgresql:// URL with more than
 // one raw "@", or with an "@" after its first "/", "?", or "#", is refused
 // before parsing, because pgx would otherwise move part of the password into
-// the host list, database name, or query.
+// the host list, database name, or query. A connection string is also refused
+// when it would send a session setting whose name is not a PostgreSQL
+// parameter name. That catches a URL whose scheme is not written exactly
+// postgres:// or postgresql:// at the start, such as POSTGRES://, postgre://,
+// or one after leading spaces: pgx would read it as a keyword/value string and
+// send its text before the first "=", password included, as the name of a
+// session setting to the host that the PG* variables or pgx's defaults name.
 //
 // Unless url or PGCONNECT_TIMEOUT sets a nonzero connect_timeout, connecting
 // to each host times out after 10 seconds; libpq's 0 would wait forever.
@@ -101,6 +115,9 @@ func open(ctx context.Context, url string, settings map[string]string) (*pgxpool
 	if err != nil {
 		return nil, errInvalidURL
 	}
+	if invalidSettingName(config.ConnConfig.RuntimeParams) {
+		return nil, errSettingName
+	}
 	maps.Copy(config.ConnConfig.RuntimeParams, settings)
 	if config.ConnConfig.ConnectTimeout == 0 {
 		config.ConnConfig.ConnectTimeout = defaultConnectTimeout
@@ -117,6 +134,24 @@ func open(ctx context.Context, url string, settings map[string]string) (*pgxpool
 		return nil, newConnectFailure(err)
 	}
 	return pool, nil
+}
+
+// invalidSettingName reports a setting whose name is not shaped like a
+// PostgreSQL parameter name. pgx recognizes a URL only by its exact lowercase
+// postgres:// or postgresql:// prefix and parses anything else as keyword/value
+// pairs, sending each keyword it does not know to the server as a session
+// setting. So any misspelled URL with a query, such as POSTGRES://, postgre://,
+// or one after leading spaces, parses without error, and its text before the
+// first "=", password included, becomes a setting name sent to whatever host
+// the PG* variables or pgx's defaults name. That text always holds a ":" or "/",
+// which no parameter name can.
+func invalidSettingName(params map[string]string) bool {
+	for name := range params {
+		if !settingName.MatchString(name) {
+			return true
+		}
+	}
+	return false
 }
 
 // ambiguousUserinfo reports a postgres:// URL with more than one raw "@", or
@@ -155,12 +190,14 @@ type querier interface {
 // string.
 //
 // Identity reads pg_control_system(), which a role with only PostgreSQL's
-// default privileges may call, and does not write.
+// default privileges may call, and does not write. A failure to open a pool
+// connection is reported as [Redact] reports it, without the user, database,
+// or host.
 func Identity(ctx context.Context, db querier) (string, error) {
 	var system int64
 	var name string
 	if err := db.QueryRow(ctx, `SELECT system_identifier, current_database() FROM pg_control_system()`).Scan(&system, &name); err != nil {
-		return "", fmt.Errorf("identify database: %w", err)
+		return "", fmt.Errorf("identify database: %w", Redact(err))
 	}
 	return fmt.Sprintf("%d/%s", system, name), nil
 }

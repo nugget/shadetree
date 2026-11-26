@@ -21,6 +21,7 @@ const noValue = "—"
 // them and never format numbers, dates, or units.
 type fleetPage struct {
 	Garage, Title string
+	Count         string
 	Vehicles      []fleetRow
 }
 
@@ -38,7 +39,7 @@ func (a *app) fleetPage(ctx context.Context) (fleetPage, error) {
 	if err != nil {
 		return fleetPage{}, err
 	}
-	page := fleetPage{Garage: a.opts.Garage, Title: "Fleet"}
+	page := fleetPage{Garage: a.opts.Garage, Title: "Fleet", Count: vehicleCount(len(vehicles))}
 	for _, vehicle := range vehicles {
 		fills, err := a.store.Fills(ctx, vehicle.ID)
 		if err != nil {
@@ -82,12 +83,10 @@ type fillRow struct {
 	Notes     string
 }
 
-func (a *app) vehiclePage(ctx context.Context, id int64) (vehiclePage, error) {
-	vehicle, err := a.store.Vehicle(ctx, id)
-	if err != nil {
-		return vehiclePage{}, err
-	}
-	fills, err := a.store.Fills(ctx, id)
+// vehiclePage builds a found vehicle's page. The caller looks the vehicle up
+// itself, so that only that lookup's [store.ErrNotFound] means a 404.
+func (a *app) vehiclePage(ctx context.Context, vehicle store.Vehicle) (vehiclePage, error) {
+	fills, err := a.store.Fills(ctx, vehicle.ID)
 	if err != nil {
 		return vehiclePage{}, err
 	}
@@ -106,7 +105,7 @@ func (a *app) vehiclePage(ctx context.Context, id int64) (vehiclePage, error) {
 		row := fillRow{
 			Date:      a.date(fill.FilledAt),
 			Odometer:  groupDigits(strconv.FormatInt(fill.Odometer, 10)),
-			Volume:    threePlaces(fill.Volume),
+			Volume:    threePlaces(fill.Volume, fuel.VolumeScale),
 			UnitPrice: noValue,
 			Cost:      noValue,
 			Economy:   "",
@@ -114,7 +113,7 @@ func (a *app) vehiclePage(ctx context.Context, id int64) (vehiclePage, error) {
 			Notes:     strings.TrimSpace(fill.Notes),
 		}
 		if fill.UnitPrice != nil {
-			row.UnitPrice = threePlaces(*fill.UnitPrice)
+			row.UnitPrice = threePlaces(*fill.UnitPrice, unitPriceScale)
 		}
 		if fill.CostCents != nil {
 			cost += *fill.CostCents
@@ -131,9 +130,18 @@ func (a *app) vehiclePage(ctx context.Context, id int64) (vehiclePage, error) {
 		}
 		page.Rows = append(page.Rows, row)
 	}
-	page.TotalVolume = threePlaces(volume)
+	page.TotalVolume = threePlaces(volume, fuel.VolumeScale)
 	page.TotalCost = money(cost)
 	return page, nil
+}
+
+// vehicleCount is the fleet's lede: the number of vehicles, with the noun
+// singular for exactly one.
+func vehicleCount(n int) string {
+	if n == 1 {
+		return "1 vehicle"
+	}
+	return strconv.Itoa(n) + " vehicles"
 }
 
 // units labels a vehicle's distance, volume, and economy. Distance and Volume
@@ -230,11 +238,33 @@ func (a *app) date(t time.Time) string {
 	return local.Format("2006-01-02 15:04")
 }
 
-// threePlaces shows a value scaled by 10^4 to three places, rounded half up,
-// with thousands separated. v must be non-negative, as the schema requires of
-// volumes and unit prices; the integer rounding is wrong for negatives.
-func threePlaces(v int64) string {
-	text := decimal.FormatScaled((v+5)/10, 3)
+// shownPlaces is the number of decimal places shown for volumes and unit
+// prices.
+const shownPlaces = 3
+
+// unitPriceScale is the number of decimal places [store.Fill.UnitPrice]
+// keeps, as its documentation states; the store does not export its own
+// constant for it.
+const unitPriceScale = 4
+
+// These fail to compile if a scale falls below shownPlaces, since
+// threePlaces would have digits to add rather than drop.
+const (
+	_ = uint(fuel.VolumeScale - shownPlaces)
+	_ = uint(unitPriceScale - shownPlaces)
+)
+
+// threePlaces shows v, an integer in units of 10^-scale, to three places,
+// rounded half up, with thousands separated. Volumes pass
+// [fuel.VolumeScale] and unit prices [unitPriceScale]; scale must be at least
+// shownPlaces. v must be non-negative, as the schema requires of volumes and
+// unit prices; the integer rounding is wrong for negatives.
+func threePlaces(v int64, scale int) string {
+	divisor := int64(1)
+	for range scale - shownPlaces {
+		divisor *= 10
+	}
+	text := decimal.FormatScaled((v+divisor/2)/divisor, shownPlaces)
 	whole, fraction, _ := strings.Cut(text, ".")
 	return groupDigits(whole) + "." + fraction
 }

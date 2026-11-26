@@ -10,6 +10,8 @@ import (
 	"testing"
 	"testing/fstest"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database"
@@ -255,6 +257,20 @@ func TestOpenRejectsInvalidURLWithoutEchoingIt(t *testing.T) {
 		"postgres://user:4821/" + secret + "?k=v@127.0.0.1:55432/postgres",
 		"postgres://user:p@ss/" + secret + "?k=v@127.0.0.1:55432/postgres",
 		"postgres://user:4821#" + secret + "@127.0.0.1:55432/postgres",
+		// pgx recognizes a URL only by its exact lowercase scheme at the very
+		// start, and parses anything else as keyword/value pairs: one with a
+		// query would send its text, password included, as a setting name,
+		// whatever the misspelling.
+		"postgre://user:" + secret + "@127.0.0.1:1/postgres?sslmode=disable",
+		"postgress://user:" + secret + "@127.0.0.1:1/postgres?sslmode=disable",
+		"pgsql://user:" + secret + "@127.0.0.1:1/postgres?connect_timeout=1",
+		"postgres:/user:" + secret + "@127.0.0.1:1/postgres?sslmode=disable",
+		"postgresql:user:" + secret + "@127.0.0.1:1/postgres?sslmode=disable",
+		"POSTGRES://user:" + secret + "@127.0.0.1:1/postgres?sslmode=disable",
+		"Postgresql://user:" + secret + "@127.0.0.1:1/postgres?connect_timeout=1",
+		"POSTGRES://user:p@" + secret + "@127.0.0.1:1/postgres",
+		" postgres://user:" + secret + "@127.0.0.1:1/postgres?sslmode=disable",
+		"\tpostgresql://user:" + secret + "@127.0.0.1:1/postgres",
 	}
 	openers := map[string]func(context.Context, string) (*pgxpool.Pool, error){
 		"Open": database.Open, "OpenReadOnly": database.OpenReadOnly,
@@ -272,11 +288,18 @@ func TestOpenRejectsInvalidURLWithoutEchoingIt(t *testing.T) {
 				t.Errorf("%s(misquoted %d-character string) error = %v, want a connection failure without the password", name, len(dsn), err)
 			}
 		}
-		// Percent-encoded reserved characters are accepted: this URL fails
-		// only when connecting to a closed port.
-		encoded := "postgres://user:" + "p%2F%3F%23%40ss" + "@127.0.0.1:1/fleet%40home?connect_timeout=1&application_name=a%40b"
-		if _, err := open(t.Context(), encoded); err == nil || errors.Is(err, database.ErrInvalidURL) {
-			t.Errorf("%s(percent-encoded URL) error = %v, want a connection failure", name, err)
+		// Percent-encoded reserved characters are accepted, and so is a
+		// keyword/value string with a URL as a value: these fail only when
+		// connecting to a closed port.
+		accepted := []string{
+			"postgres://user:" + "p%2F%3F%23%40ss" + "@127.0.0.1:1/fleet%40home?connect_timeout=1&application_name=a%40b",
+			"host=127.0.0.1 port=1 application_name=POSTGRES://x connect_timeout=1",
+			"host=127.0.0.1 port=1 search_path=public shadetree.example_option=1 connect_timeout=1",
+		}
+		for _, dsn := range accepted {
+			if _, err := open(t.Context(), dsn); err == nil || errors.Is(err, database.ErrInvalidURL) {
+				t.Errorf("%s(%d-character accepted string) error = %v, want a connection failure", name, len(dsn), err)
+			}
 		}
 		for _, url := range urls {
 			_, err := open(t.Context(), url)
@@ -289,6 +312,77 @@ func TestOpenRejectsInvalidURLWithoutEchoingIt(t *testing.T) {
 			}
 		}
 	}
+}
+
+// TestMigrateRefusesNilLogger checks that Migrate fails before any database
+// work rather than panicking after the first migration commits.
+func TestMigrateRefusesNilLogger(t *testing.T) {
+	t.Parallel()
+	db := &unusedBeginner{}
+	err := database.Migrate(t.Context(), db, nil)
+	if err == nil || !strings.Contains(err.Error(), "logger is nil") {
+		t.Fatalf("Migrate(nil logger) error = %v, want a nil logger error", err)
+	}
+	if db.calls != 0 {
+		t.Fatalf("Migrate(nil logger) began %d transactions, want 0", db.calls)
+	}
+}
+
+// TestRedactsConnectionFailures checks that Migrate and Identity report a
+// connection a pool fails to open by its cause alone. pgxpool.New connects
+// lazily, so the closed port fails at the first query, as a reconnect would.
+func TestRedactsConnectionFailures(t *testing.T) {
+	t.Parallel()
+	pool, err := pgxpool.New(t.Context(), "postgres://exampleuser@127.0.0.1:1/exampledb?connect_timeout=2")
+	if err != nil {
+		t.Fatalf("create pool: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	tests := []struct {
+		name string
+		run  func(context.Context) error
+		want string
+	}{
+		{
+			name: "Migrate",
+			run:  func(ctx context.Context) error { return database.Migrate(ctx, pool, discardLogger()) },
+			want: "begin migration transaction: connect to database: ",
+		},
+		{
+			name: "Identity",
+			run: func(ctx context.Context) error {
+				_, err := database.Identity(ctx, pool)
+				return err
+			},
+			want: "identify database: connect to database: ",
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			err := test.run(t.Context())
+			if err == nil || !strings.HasPrefix(err.Error(), test.want) {
+				t.Fatalf("error = %v, want prefix %q", err, test.want)
+			}
+			for _, part := range []string{"exampleuser", "exampledb", "127.0.0.1"} {
+				if strings.Contains(err.Error(), part) {
+					t.Fatalf("error = %q, repeats %q", err.Error(), part)
+				}
+			}
+			var connectErr *pgconn.ConnectError
+			if !errors.As(err, &connectErr) {
+				t.Fatalf("errors.As(%v, *pgconn.ConnectError) = false", err)
+			}
+		})
+	}
+}
+
+// unusedBeginner fails any attempt to begin a transaction and counts them.
+type unusedBeginner struct{ calls int }
+
+func (b *unusedBeginner) BeginTx(context.Context, pgx.TxOptions) (pgx.Tx, error) {
+	b.calls++
+	return nil, errors.New("unexpected BeginTx")
 }
 
 func discardLogger() *slog.Logger { return slog.New(slog.DiscardHandler) }

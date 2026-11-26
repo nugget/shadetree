@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -26,6 +27,14 @@ var ErrSchemaTooNew = errors.New("database schema is newer than this binary")
 // migrationLockID is the transaction-level advisory lock key that serializes
 // migration runners sharing a database. Its bytes spell "shadetre".
 const migrationLockID int64 = 0x7368616465747265
+
+// rollbackTimeout bounds the rollback that inLockedTx runs after a failure.
+// That rollback ignores the caller's cancellation, so a canceled run still
+// ends its transaction and releases the lock, but a server that stops
+// answering must not hold Migrate open forever. A rollback that does not
+// finish in time leaves the connection broken, and PostgreSQL ends the
+// transaction when the connection closes.
+const rollbackTimeout = 5 * time.Second
 
 // migrationName matches a migration file name and captures its version.
 var migrationName = regexp.MustCompile(`^([0-9]{4})_[a-z0-9_]+\.sql$`)
@@ -58,14 +67,22 @@ type beginner interface {
 // each file exactly once. If a file fails, its transaction rolls back and
 // Migrate returns an error naming the file; files applied before it stay
 // committed. Migrate logs "migration applied" at Info level, with version and
-// name, for each file it applies; logger must not be nil.
+// name, for each file it applies. A nil logger is refused with an error before
+// Migrate touches db.
 //
 // Before each step Migrate checks the recorded history under the lock. A
 // database recorded at a newer version than the binary knows is refused with a
 // wrapped [ErrSchemaTooNew]. A history with a missing version, or a recorded
 // file name that differs from the embedded one, is refused with an error that
-// is not a sentinel. Waiting for the lock or for SQL ends when ctx does.
+// is not a sentinel. Waiting for the lock or for SQL ends when ctx does; the
+// rollback after a failure ignores ctx's cancellation but gives up after 5
+// seconds. A failure to open a pool connection is reported as [Redact]
+// reports it, without the user, database, or host, after the step that
+// failed; [errors.Is] and [errors.As] still reach pgx's error.
 func Migrate(ctx context.Context, db beginner, logger *slog.Logger) error {
+	if logger == nil {
+		return errors.New("migrate database: logger is nil")
+	}
 	migrations, err := loadMigrations(embeddedMigrations)
 	if err != nil {
 		return err
@@ -143,10 +160,10 @@ func applyNext(ctx context.Context, db beginner, migrations []migration) (*migra
 		// Without arguments, pgx uses the simple protocol, which accepts a
 		// file of several statements.
 		if _, err := tx.Exec(ctx, next.sql); err != nil {
-			return fmt.Errorf("apply migration %s: %w", next.name, err)
+			return fmt.Errorf("apply migration %s: %w", next.name, Redact(err))
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations (version, name) VALUES ($1, $2)`, next.version, next.name); err != nil {
-			return fmt.Errorf("record migration %s: %w", next.name, err)
+			return fmt.Errorf("record migration %s: %w", next.name, Redact(err))
 		}
 		applied = &next
 		return nil
@@ -164,11 +181,11 @@ func readHistory(ctx context.Context, tx pgx.Tx) ([]migration, error) {
 		name text NOT NULL,
 		applied_at timestamptz NOT NULL DEFAULT now()
 	)`); err != nil {
-		return nil, fmt.Errorf("create schema_migrations: %w", err)
+		return nil, fmt.Errorf("create schema_migrations: %w", Redact(err))
 	}
 	rows, err := tx.Query(ctx, `SELECT version, name FROM schema_migrations ORDER BY version`)
 	if err != nil {
-		return nil, fmt.Errorf("read schema_migrations: %w", err)
+		return nil, fmt.Errorf("read schema_migrations: %w", Redact(err))
 	}
 	recorded, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (migration, error) {
 		var m migration
@@ -176,7 +193,7 @@ func readHistory(ctx context.Context, tx pgx.Tx) ([]migration, error) {
 		return m, err
 	})
 	if err != nil {
-		return nil, fmt.Errorf("read schema_migrations: %w", err)
+		return nil, fmt.Errorf("read schema_migrations: %w", Redact(err))
 	}
 	return recorded, nil
 }
@@ -203,27 +220,30 @@ func checkHistory(recorded, migrations []migration) error {
 // inLockedTx runs fn in a transaction holding the migration advisory lock,
 // which PostgreSQL releases when the transaction ends. The transaction is READ
 // COMMITTED whatever the server default, so a runner that waited for the lock
-// sees what the previous holder committed.
+// sees what the previous holder committed. Errors that can stem from opening a
+// connection pass through Redact.
 func inLockedTx(ctx context.Context, db beginner, fn func(pgx.Tx) error) (err error) {
 	tx, err := db.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.ReadCommitted})
 	if err != nil {
-		return fmt.Errorf("begin migration transaction: %w", err)
+		return fmt.Errorf("begin migration transaction: %w", Redact(err))
 	}
 	defer func() {
 		// Roll back even when ctx is canceled; after a commit this is a no-op.
-		rollbackErr := tx.Rollback(context.WithoutCancel(ctx))
+		rollbackCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rollbackTimeout)
+		defer cancel()
+		rollbackErr := tx.Rollback(rollbackCtx)
 		if rollbackErr != nil && !errors.Is(rollbackErr, pgx.ErrTxClosed) {
 			err = errors.Join(err, fmt.Errorf("roll back migration transaction: %w", rollbackErr))
 		}
 	}()
 	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, migrationLockID); err != nil {
-		return fmt.Errorf("acquire migration lock: %w", err)
+		return fmt.Errorf("acquire migration lock: %w", Redact(err))
 	}
 	if err := fn(tx); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return fmt.Errorf("commit migration transaction: %w", err)
+		return fmt.Errorf("commit migration transaction: %w", Redact(err))
 	}
 	return nil
 }

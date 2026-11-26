@@ -73,8 +73,8 @@
 //
 // Only serve reads:
 //
-//   - SHADETREE_LISTEN: the listen address, 127.0.0.1:8080 when unset or
-//     empty.
+//   - SHADETREE_LISTEN: the listen address, a loopback IP address and a port
+//     from 1 to 65535; 127.0.0.1:8080 when unset or empty.
 //   - SHADETREE_GARAGE_NAME: the pages' title, "Shadetree" when unset or
 //     blank.
 //

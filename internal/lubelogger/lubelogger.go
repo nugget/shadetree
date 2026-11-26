@@ -24,10 +24,13 @@ package lubelogger
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/nugget/shadetree/internal/database"
 )
 
 // Snapshot is what one import reads from LubeLogger, already converted to
@@ -43,8 +46,9 @@ type Snapshot struct {
 	// Each one's VehicleSourceID is the SourceID of an entry in Vehicles.
 	Fills []Fill
 	// SyncedCopies counts, by LubeLogger vehicle ID, the fuel records skipped
-	// as copies made by the Road Trip sync tool. Read gives every vehicle in
-	// Vehicles an entry, zero when it has no copies.
+	// as copies made by the Road Trip sync tool. Each key is the SourceID of
+	// an entry in Vehicles. Read gives every vehicle in Vehicles an entry,
+	// zero when it has no copies.
 	SyncedCopies map[int64]int
 }
 
@@ -59,25 +63,31 @@ type beginner interface {
 // [github.com/nugget/shadetree/internal/database.OpenReadOnly]; a *[pgx.Conn]
 // also works. It reads in one repeatable-read, read-only transaction, so the
 // [Snapshot] is consistent even if the source changes meanwhile, and it never
-// writes. loc is the garage timezone and must not be nil; Read panics on a
-// nil loc once it parses a directly entered fuel record. LubeLogger stores
-// each fuel record's date as a zoneless midnight timestamp, which Read takes
-// as wall-clock time in loc (see [Fill.FilledAt]).
+// writes. loc is the garage timezone. LubeLogger stores each fuel record's
+// date as a zoneless midnight timestamp, which Read takes as wall-clock time
+// in loc (see [Fill.FilledAt]).
 //
-// Read returns no partial snapshot. It fails when ctx ends, a query fails, or
-// any record cannot be imported: JSON that does not decode into the expected
-// fields, an electric or hour-metered vehicle, a model year that is not a
-// whole number or is outside 1886 to 2100, a fuel record of a vehicle that
-// does not exist, or a directly entered fuel record whose date is not a
-// zoneless timestamp such as 2024-03-05T00:00:00, whose mileage, volume, or
-// cost is missing, too large, or not a plain non-negative decimal, or whose
-// volume rounds to zero at four places. A synced copy is recognized from its
+// Read returns no partial snapshot. It fails when loc is nil, ctx ends, the
+// transaction cannot begin or commit, a query fails, or any record cannot be
+// imported: JSON that does not decode into the expected fields, an electric
+// or hour-metered vehicle, a model year that is not a whole number or is
+// outside 1886 to 2100, a fuel record of a vehicle that does not exist, or a
+// directly entered fuel record whose date is not a zoneless midnight
+// timestamp such as 2024-03-05T00:00:00, whose mileage, volume, or cost is
+// missing, too large, or not a plain non-negative decimal, or whose volume
+// rounds to zero at four places. A synced copy is recognized from its
 // notes as soon as its JSON decodes, before its date and numbers are checked,
 // so an otherwise invalid copy is still skipped; a copy of a vehicle that does
 // not exist is still an error. Errors about a record name its LubeLogger ID,
-// never its VIN or plate, and query and record errors are wrapped with
-// context; there are no sentinel errors.
+// never its VIN or plate. Errors begin with "read LubeLogger" and wrap their
+// cause; there are no sentinel errors. A failure to connect is reported by
+// its cause alone, as [github.com/nugget/shadetree/internal/database.Redact]
+// does, so the error text never repeats the connection string's user,
+// database, or hosts.
 func Read(ctx context.Context, db beginner, loc *time.Location) (Snapshot, error) {
+	if loc == nil {
+		return Snapshot{}, errors.New("read LubeLogger: garage timezone is nil")
+	}
 	var snap Snapshot
 	err := pgx.BeginTxFunc(ctx, db, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		vehicles, err := readVehicles(ctx, tx)
@@ -88,7 +98,9 @@ func Read(ctx context.Context, db beginner, loc *time.Location) (Snapshot, error
 		return err
 	})
 	if err != nil {
-		return Snapshot{}, err
+		// Only beginning the transaction can open a connection, so redacting
+		// here covers every connection failure Read can see.
+		return Snapshot{}, fmt.Errorf("read LubeLogger: %w", database.Redact(err))
 	}
 	return snap, nil
 }
@@ -96,7 +108,7 @@ func Read(ctx context.Context, db beginner, loc *time.Location) (Snapshot, error
 func readVehicles(ctx context.Context, tx pgx.Tx) ([]Vehicle, error) {
 	rows, err := tx.Query(ctx, `SELECT id, data FROM app.vehicles ORDER BY id`)
 	if err != nil {
-		return nil, fmt.Errorf("read LubeLogger vehicles: %w", err)
+		return nil, fmt.Errorf("vehicles: %w", err)
 	}
 	vehicles, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Vehicle, error) {
 		var id int64
@@ -107,7 +119,7 @@ func readVehicles(ctx context.Context, tx pgx.Tx) ([]Vehicle, error) {
 		return parseVehicle(id, data)
 	})
 	if err != nil {
-		return nil, fmt.Errorf("read LubeLogger vehicles: %w", err)
+		return nil, fmt.Errorf("vehicles: %w", err)
 	}
 	return vehicles, nil
 }
@@ -121,7 +133,7 @@ func readFills(ctx context.Context, tx pgx.Tx, vehicles []Vehicle, loc *time.Loc
 	}
 	rows, err := tx.Query(ctx, `SELECT id, vehicleid, data FROM app.gasrecords ORDER BY id`)
 	if err != nil {
-		return Snapshot{}, fmt.Errorf("read LubeLogger fuel records: %w", err)
+		return Snapshot{}, fmt.Errorf("fuel records: %w", err)
 	}
 	var id, vehicleID int64
 	var data []byte
@@ -142,7 +154,7 @@ func readFills(ctx context.Context, tx pgx.Tx, vehicles []Vehicle, loc *time.Loc
 		return nil
 	})
 	if err != nil {
-		return Snapshot{}, fmt.Errorf("read LubeLogger fuel records: %w", err)
+		return Snapshot{}, fmt.Errorf("fuel records: %w", err)
 	}
 	return snap, nil
 }

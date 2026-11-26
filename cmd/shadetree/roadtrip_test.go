@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -77,25 +79,58 @@ func TestImportRoadTripArguments(t *testing.T) {
 	if err := os.WriteFile(notExport, []byte("a,b\n"), 0o600); err != nil {
 		t.Fatalf("write file: %v", err)
 	}
+	badMapping := filepath.Join(dir, "bad.json")
+	if err := os.WriteFile(badMapping, []byte(`["Test Car"]`), 0o600); err != nil {
+		t.Fatalf("write bad mapping: %v", err)
+	}
+	missingMapping := filepath.Join(dir, "none.json")
+	missingExport := filepath.Join(dir, "none.csv")
 	env := mapEnv(map[string]string{config.DatabaseURLEnv: "postgres://u@127.0.0.1:1/x", config.TimezoneEnv: "UTC"})
 	tests := []struct {
-		name    string
-		args    []string
-		wantErr string
+		name string
+		args []string
+		// wantPrefix starts the error, so it shows that no context precedes
+		// a file's path.
+		wantPrefix string
+		// wantIs, when set, must be in the error's chain.
+		wantIs error
 	}{
-		{name: "no mapping", args: []string{notExport}, wantErr: "usage:"},
-		{name: "no exports", args: []string{"-vehicles", mapping}, wantErr: "usage:"},
-		{name: "unknown flag", args: []string{"-mapping", mapping, notExport}, wantErr: "flag provided but not defined"},
-		{name: "missing mapping file", args: []string{"-vehicles", filepath.Join(dir, "none.json"), notExport}, wantErr: "none.json"},
-		{name: "not an export", args: []string{"-vehicles", mapping, notExport}, wantErr: "notes.csv: not a Road Trip CSV export"},
+		{name: "no mapping", args: []string{notExport}, wantPrefix: "usage:"},
+		{name: "no exports", args: []string{"-vehicles", mapping}, wantPrefix: "usage:"},
+		{name: "unknown flag", args: []string{"-mapping", mapping, notExport}, wantPrefix: "flag provided but not defined"},
+		{
+			name:       "missing mapping file",
+			args:       []string{"-vehicles", missingMapping, notExport},
+			wantPrefix: missingMapping + ": open vehicle mapping: ",
+			wantIs:     fs.ErrNotExist,
+		},
+		{
+			// ReadMapping's own context is not repeated.
+			name:       "invalid mapping file",
+			args:       []string{"-vehicles", badMapping, notExport},
+			wantPrefix: badMapping + ": read vehicle mapping: ",
+		},
+		{
+			name:       "missing export",
+			args:       []string{"-vehicles", mapping, missingExport},
+			wantPrefix: missingExport + ": open Road Trip export: ",
+			wantIs:     fs.ErrNotExist,
+		},
+		{name: "not an export", args: []string{"-vehicles", mapping, notExport}, wantPrefix: notExport + ": not a Road Trip CSV export"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			var output, diagnostics bytes.Buffer
 			err := runme(context.Background(), &output, &diagnostics, append([]string{"import", "roadtrip"}, test.args...), env)
-			if err == nil || !strings.Contains(err.Error(), test.wantErr) {
-				t.Fatalf("runme() error = %v, want %q", err, test.wantErr)
+			if err == nil || !strings.HasPrefix(err.Error(), test.wantPrefix) {
+				t.Fatalf("runme() error = %v, want prefix %q", err, test.wantPrefix)
+			}
+			if strings.Count(err.Error(), "vehicle mapping") > 1 {
+				t.Fatalf("runme() error = %v repeats its context", err)
+			}
+			if test.wantIs != nil && !errors.Is(err, test.wantIs) {
+				t.Fatalf("runme() error = %v, want %v in its chain", err, test.wantIs)
 			}
 		})
 	}

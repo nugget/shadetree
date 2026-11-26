@@ -22,8 +22,8 @@
 // sign-in before M2, so that address must be a loopback IP address and port,
 // and the pages answer only requests whose Host is localhost or a loopback IP
 // address. It serves until interrupted, then gives requests in progress up to
-// 10 seconds to finish before closing their connections, and exits with
-// status 0.
+// 10 seconds to finish. It exits with status 0 when they all finish in time;
+// otherwise it closes their connections and fails with a "shut down" error.
 //
 // import lubelogger reads vehicles and directly entered fuel from the
 // database at SHADETREE_LUBELOGGER_DATABASE_URL, a restored LubeLogger dump

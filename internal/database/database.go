@@ -26,8 +26,7 @@
 // the connection string. A connection failure that happens later, when a pool
 // opens a new connection, surfaces through whatever query triggered it, so
 // callers should pass query errors through [Redact] before wrapping them.
-// [Migrate] and [Identity] do not redact, so their errors can still carry pgx's
-// connection text.
+// [Migrate] and [Identity] redact their own errors this way.
 package database
 
 import (
@@ -49,6 +48,9 @@ var errInvalidURL = errors.New("parse database URL: invalid connection string")
 // errAmbiguousURL reports a URL refused by ambiguousUserinfo.
 var errAmbiguousURL = fmt.Errorf("%w: percent-encode /, ?, #, and @ in the user name and password, and write any other @ as %%40", errInvalidURL)
 
+// errURLScheme reports a URL refused by misspelledScheme.
+var errURLScheme = fmt.Errorf("%w: write the scheme as postgres:// or postgresql://, in lowercase, at the very start", errInvalidURL)
+
 // defaultConnectTimeout bounds each new connection when neither the URL nor
 // PGCONNECT_TIMEOUT sets a nonzero connect_timeout (0 is libpq's "wait
 // forever"), so an unreachable server fails startup promptly.
@@ -67,7 +69,12 @@ const defaultConnectTimeout = 10 * time.Second
 // and any other "@" as %40. A postgres:// or postgresql:// URL with more than
 // one raw "@", or with an "@" after its first "/", "?", or "#", is refused
 // before parsing, because pgx would otherwise move part of the password into
-// the host list, database name, or query.
+// the host list, database name, or query. A URL whose scheme is not written
+// exactly postgres:// or postgresql:// at the start of url, such as
+// POSTGRES:// or one after leading spaces, is refused too: pgx would read it as
+// a keyword/value string and send its text before the first "=", password
+// included, as the name of a session setting to the host that the PG*
+// variables or pgx's defaults name.
 //
 // Unless url or PGCONNECT_TIMEOUT sets a nonzero connect_timeout, connecting
 // to each host times out after 10 seconds; libpq's 0 would wait forever.
@@ -94,6 +101,9 @@ func OpenReadOnly(ctx context.Context, url string) (*pgxpool.Pool, error) {
 // over any the URL sets. Neither parse failure returns pgx's error, which can
 // quote the connection string.
 func open(ctx context.Context, url string, settings map[string]string) (*pgxpool.Pool, error) {
+	if misspelledScheme(url) {
+		return nil, errURLScheme
+	}
 	if ambiguousUserinfo(url) {
 		return nil, errAmbiguousURL
 	}
@@ -117,6 +127,26 @@ func open(ctx context.Context, url string, settings map[string]string) (*pgxpool
 		return nil, newConnectFailure(err)
 	}
 	return pool, nil
+}
+
+// misspelledScheme reports a string that, ignoring case and leading white
+// space, begins with postgres:// or postgresql:// but does not begin with
+// either exactly. pgx, like ambiguousUserinfo, recognizes a URL only by its
+// exact lowercase prefix and parses anything else as keyword/value pairs. A
+// URL with a query parses that way without error, so its text up to the first
+// "=", password included, becomes the name of a setting sent to whatever host
+// the PG* variables or pgx's defaults name.
+func misspelledScheme(url string) bool {
+	if strings.HasPrefix(url, "postgres://") || strings.HasPrefix(url, "postgresql://") {
+		return false
+	}
+	trimmed := strings.TrimLeft(url, " \t\n\v\f\r")
+	for _, scheme := range []string{"postgres://", "postgresql://"} {
+		if len(trimmed) >= len(scheme) && strings.EqualFold(trimmed[:len(scheme)], scheme) {
+			return true
+		}
+	}
+	return false
 }
 
 // ambiguousUserinfo reports a postgres:// URL with more than one raw "@", or
@@ -155,12 +185,14 @@ type querier interface {
 // string.
 //
 // Identity reads pg_control_system(), which a role with only PostgreSQL's
-// default privileges may call, and does not write.
+// default privileges may call, and does not write. A failure to open a pool
+// connection is reported as [Redact] reports it, without the user, database,
+// or host.
 func Identity(ctx context.Context, db querier) (string, error) {
 	var system int64
 	var name string
 	if err := db.QueryRow(ctx, `SELECT system_identifier, current_database() FROM pg_control_system()`).Scan(&system, &name); err != nil {
-		return "", fmt.Errorf("identify database: %w", err)
+		return "", fmt.Errorf("identify database: %w", Redact(err))
 	}
 	return fmt.Sprintf("%d/%s", system, name), nil
 }

@@ -65,7 +65,7 @@ func NewDatabase(t testing.TB) string {
 	conn := connect(t.Context(), t, adminConfig)
 	defer closeConn(t, conn)
 	if _, err := conn.Exec(t.Context(), "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()); err != nil {
-		t.Fatalf("create test database: %v", err)
+		t.Fatalf("create test database: %v", database.Redact(err))
 	}
 	t.Cleanup(func() {
 		// t.Fatal here would hide the reason when the test has subtests.
@@ -73,12 +73,12 @@ func NewDatabase(t testing.TB) string {
 		defer cancel()
 		conn, err := pgx.ConnectConfig(ctx, adminConfig)
 		if err != nil {
-			t.Errorf("drop test database %s: connect: %v", name, err)
+			t.Errorf("drop test database %s: connect: %v", name, database.Redact(err))
 			return
 		}
 		defer closeConn(t, conn)
 		if _, err := conn.Exec(ctx, "DROP DATABASE "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)"); err != nil {
-			t.Errorf("drop test database %s: %v", name, err)
+			t.Errorf("drop test database %s: %v", name, database.Redact(err))
 		}
 	})
 
@@ -169,7 +169,12 @@ func capPool(t testing.TB, raw string) string {
 
 // admin returns the administrative URL from URLEnv, or the db-up default, and
 // its pgx configuration. Neither failure message repeats the URL, which can
-// hold a password; pgx's own parse errors may echo it.
+// hold a password; pgx's own parse errors may echo it. The scheme must be
+// exactly postgres:// or postgresql:// at the start, as [database.Open]
+// requires: pgx parses anything else, such as POSTGRES://, as keyword/value
+// pairs and would send its text before the first "=", password included, as a
+// session setting name to the host that the PG* variables or pgx's defaults
+// name.
 func admin(t testing.TB) (*url.URL, *pgx.ConnConfig) {
 	t.Helper()
 	raw := os.Getenv(URLEnv)
@@ -177,7 +182,8 @@ func admin(t testing.TB) (*url.URL, *pgx.ConnConfig) {
 		raw = defaultURL
 	}
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+	lowercaseScheme := strings.HasPrefix(raw, "postgres://") || strings.HasPrefix(raw, "postgresql://")
+	if err != nil || !lowercaseScheme || parsed.Host == "" {
 		t.Fatalf("%s must be a postgres:// URL", URLEnv)
 	}
 	// pgxpool consumes pool_* options that the server would reject as
@@ -189,11 +195,14 @@ func admin(t testing.TB) (*url.URL, *pgx.ConnConfig) {
 	return parsed, config.ConnConfig
 }
 
+// connect opens an admin connection. Its failure message passes pgx's error
+// through [database.Redact], which keeps the admin role, database, and hosts,
+// and so any mis-encoded part of the URLEnv password, out of test logs.
 func connect(ctx context.Context, t testing.TB, config *pgx.ConnConfig) *pgx.Conn {
 	t.Helper()
 	conn, err := pgx.ConnectConfig(ctx, config)
 	if err != nil {
-		t.Fatalf("connect to test PostgreSQL (run `just db-up` or set %s): %v", URLEnv, err)
+		t.Fatalf("connect to test PostgreSQL (run `just db-up` or set %s): %v", URLEnv, database.Redact(err))
 	}
 	return conn
 }

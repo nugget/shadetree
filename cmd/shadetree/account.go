@@ -50,11 +50,21 @@ func newFlags(name string) *flag.FlagSet {
 // arguments after them. Flags must come first, so a flag after a positional
 // argument is refused rather than silently read as one.
 func parseArgs(flags *flag.FlagSet, args []string, want int) error {
-	if err := flags.Parse(args); err != nil {
-		return fmt.Errorf("%w; %s", err, usage)
+	if err := parseFlags(flags, args); err != nil {
+		return err
 	}
 	if flags.NArg() != want {
 		return errors.New(usage)
+	}
+	return nil
+}
+
+// parseFlags parses args into flags. Its error names the command but not
+// the flag or value that failed, which the flag package's own errors quote,
+// because a mistyped argument can be a pasted token and runme logs the error.
+func parseFlags(flags *flag.FlagSet, args []string) error {
+	if err := flags.Parse(args); err != nil {
+		return fmt.Errorf("%s: unknown flag, or a flag value that does not parse; %s", flags.Name(), usage)
 	}
 	return nil
 }
@@ -163,8 +173,8 @@ func runToken(ctx context.Context, args []string, output io.Writer, logger *slog
 		// The token alone, so a script can capture it. This is its only copy.
 		return writeLine(output, "%s", issued.Token)
 	case "list":
-		if err := flags.Parse(args[1:]); err != nil {
-			return fmt.Errorf("%w; %s", err, usage)
+		if err := parseFlags(flags, args[1:]); err != nil {
+			return err
 		}
 		if flags.NArg() > 1 {
 			return errors.New(usage)
@@ -199,6 +209,10 @@ func runToken(ctx context.Context, args []string, output io.Writer, logger *slog
 	}
 }
 
+// errLifetime refuses an -expires value without repeating it, because it can
+// be a token pasted into the wrong place and runme logs the error.
+var errLifetime = errors.New("-expires must be a whole number of days, such as 90d, or a duration, such as 12h")
+
 // parseLifetime reads a token lifetime: a whole number of days such as
 // "90d", or a duration that [time.ParseDuration] accepts, such as "12h".
 // [account.Service.CreateToken] enforces the bounds.
@@ -206,13 +220,13 @@ func parseLifetime(text string) (time.Duration, error) {
 	if days, ok := strings.CutSuffix(text, "d"); ok {
 		n, err := strconv.ParseUint(days, 10, 16)
 		if err != nil || n == 0 {
-			return 0, fmt.Errorf("-expires %q must be a whole number of days, such as 90d, or a duration, such as 12h", text)
+			return 0, errLifetime
 		}
 		return time.Duration(n) * 24 * time.Hour, nil
 	}
 	lifetime, err := time.ParseDuration(text)
 	if err != nil {
-		return 0, fmt.Errorf("-expires %q must be a whole number of days, such as 90d, or a duration, such as 12h", text)
+		return 0, errLifetime
 	}
 	return lifetime, nil
 }

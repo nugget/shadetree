@@ -146,22 +146,25 @@ func LoadServe(getenv func(string) string) (Serve, error) {
 	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
 		return Serve{}, fmt.Errorf("%s must be a loopback IP address and port, such as %s; the pages it serves have no sign-in", ListenEnv, DefaultListen)
 	}
-	if err := checkPort(port); err != nil {
+	listenPort, err := checkPort(port)
+	if err != nil {
 		return Serve{}, fmt.Errorf("%s: %w", ListenEnv, err)
 	}
 	apiListen := getenv(APIListenEnv)
 	if apiListen != "" {
-		apiHost, apiPort, err := net.SplitHostPort(apiListen)
+		apiHost, apiPortText, err := net.SplitHostPort(apiListen)
 		if err != nil {
 			return Serve{}, fmt.Errorf("%s: %w", APIListenEnv, err)
 		}
 		if apiHost != "" && net.ParseIP(apiHost) == nil {
 			return Serve{}, fmt.Errorf("%s must be a literal IP address and port, or a port alone such as :8081", APIListenEnv)
 		}
-		if err := checkPort(apiPort); err != nil {
+		apiPort, err := checkPort(apiPortText)
+		if err != nil {
 			return Serve{}, fmt.Errorf("%s: %w", APIListenEnv, err)
 		}
-		if apiPort == port {
+		// Ports compare as numbers, since 08080 and 8080 are one port.
+		if apiPort == listenPort {
 			return Serve{}, fmt.Errorf("%s must use a different port from %s", APIListenEnv, ListenEnv)
 		}
 	}
@@ -172,15 +175,16 @@ func LoadServe(getenv func(string) string) (Serve, error) {
 	return Serve{Listen: listen, APIListen: apiListen, GarageName: name}, nil
 }
 
-// checkPort requires a port number from 1 to 65535 in decimal digits.
-// net.Listen would read an empty port or 0 as a request for an ephemeral port
-// and resolve a service name, so both would hide a misconfiguration.
-func checkPort(port string) error {
+// checkPort requires a port number from 1 to 65535 in decimal digits, and
+// returns it. net.Listen would read an empty port or 0 as a request for an
+// ephemeral port and resolve a service name, so both would hide a
+// misconfiguration.
+func checkPort(port string) (uint64, error) {
 	// ParseUint with base 10 accepts only digits: no sign, prefix, or
 	// separator.
 	n, err := strconv.ParseUint(port, 10, 16)
 	if err != nil || n == 0 {
-		return fmt.Errorf("port %q must be a number from 1 to 65535", port)
+		return 0, fmt.Errorf("port %q must be a number from 1 to 65535", port)
 	}
-	return nil
+	return n, nil
 }

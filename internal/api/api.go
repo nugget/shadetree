@@ -26,10 +26,13 @@
 //
 // Bodies are JSON objects with snake_case keys, and times are RFC 3339 in
 // UTC. A failure gets an object with one "error" key holding a short code,
-// never the cause. Every response carries Cache-Control: no-store,
-// X-Content-Type-Options: nosniff, Referrer-Policy: no-referrer, and a
-// Content-Security-Policy that allows nothing. Request bodies are capped at
-// 1 MiB, though no route accepts one yet.
+// never the cause. When a route's database work fails, the request gets 503
+// with {"error":"unavailable"} if [database.Unavailable] reports an outage,
+// such as a lost connection or a passed deadline, and 500 with
+// {"error":"internal_error"} otherwise. Every response carries
+// Cache-Control: no-store, X-Content-Type-Options: nosniff, Referrer-Policy:
+// no-referrer, and a Content-Security-Policy that allows nothing. Request
+// bodies are capped at 1 MiB, though no route accepts one yet.
 //
 // # Logging
 //
@@ -52,6 +55,7 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/account"
+	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -167,8 +171,7 @@ func (h *handler) vehicles(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	vehicles, err := h.store.Vehicles(ctx)
 	if err != nil {
-		h.logger.ErrorContext(r.Context(), "api request failed", "path", r.URL.Path, "error", err)
-		h.writeJSON(w, r, http.StatusInternalServerError, errorResponse{Error: "internal_error"})
+		h.fail(w, r, err)
 		return
 	}
 	body := vehiclesResponse{Vehicles: make([]vehicleJSON, 0, len(vehicles))}
@@ -182,6 +185,19 @@ func (h *handler) vehicles(w http.ResponseWriter, r *http.Request) {
 // errorResponse is the body of every failure this package writes.
 type errorResponse struct {
 	Error string `json:"error"`
+}
+
+// fail answers a route whose database work failed, after logging err at
+// Error level as "api request failed": 503 {"error":"unavailable"} when
+// [database.Unavailable] says the database could not be reached or did not
+// answer in time, and 500 {"error":"internal_error"} for any other failure.
+func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
+	h.logger.ErrorContext(r.Context(), "api request failed", "path", r.URL.Path, "error", err)
+	if database.Unavailable(err) {
+		h.writeJSON(w, r, http.StatusServiceUnavailable, errorResponse{Error: "unavailable"})
+		return
+	}
+	h.writeJSON(w, r, http.StatusInternalServerError, errorResponse{Error: "internal_error"})
 }
 
 // writeJSON writes body as the response with status. A body that cannot be

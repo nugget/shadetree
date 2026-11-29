@@ -156,3 +156,34 @@ func TestAccountCommandsRefuse(t *testing.T) {
 		})
 	}
 }
+
+// TestAccountCommandsDoNotEchoArguments checks that a token pasted into the
+// wrong place never reaches the error, which runme logs.
+func TestAccountCommandsDoNotEchoArguments(t *testing.T) {
+	t.Parallel()
+	secret := strings.Repeat("5e", 32)
+	token := "shadetree_0123456789abcdef_" + secret
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{name: "as a flag value", args: []string{"user", "add", "-admin=" + token, "alice"}, want: "flag"},
+		{name: "as an unknown flag", args: []string{"token", "list", "-" + token}, want: "flag"},
+		{name: "as an unknown revoke flag", args: []string{"token", "revoke", "-" + token}, want: "flag"},
+		{name: "as a lifetime", args: []string{"token", "create", "-name", "x", "-expires", token, "alice"}, want: "-expires"},
+		{name: "as a lifetime in days", args: []string{"token", "create", "-name", "x", "-expires", token + "d", "alice"}, want: "-expires"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			_, log, err := run(t, "", test.args...)
+			if err == nil || !strings.Contains(err.Error(), test.want) {
+				t.Fatalf("error = %v, want one mentioning %q", err, test.want)
+			}
+			if strings.Contains(err.Error(), secret) || strings.Contains(log, secret) {
+				t.Errorf("the error or log repeats the token's secret: %v\n%s", err, log)
+			}
+		})
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"strings"
@@ -96,5 +97,33 @@ func TestRedact(t *testing.T) {
 	other := errors.New("syntax error")
 	if got := Redact(other); !errors.Is(got, other) || got.Error() != other.Error() {
 		t.Fatalf("Redact() changed an error that is not a connection failure")
+	}
+}
+
+func TestUnavailable(t *testing.T) {
+	t.Parallel()
+	_, connectErr := pgconn.Connect(t.Context(), "postgres://exampleuser@127.0.0.1:1/exampledb?connect_timeout=2")
+	tests := []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "nil", err: nil, want: false},
+		{name: "a failed connection", err: fmt.Errorf("list vehicles: %w", connectErr), want: true},
+		{name: "a redacted connection failure", err: Redact(connectErr), want: true},
+		{name: "a passed deadline", err: fmt.Errorf("list vehicles: %w", context.DeadlineExceeded), want: true},
+		{name: "a closed connection", err: fmt.Errorf("list vehicles: %w", pgconn.ErrConnClosed), want: true},
+		{name: "a reset connection", err: &net.OpError{Op: "read", Net: "tcp", Err: syscall.ECONNRESET}, want: true},
+		{name: "a dropped connection", err: fmt.Errorf("list vehicles: %w", io.ErrUnexpectedEOF), want: true},
+		{name: "a server shutting down", err: &pgconn.PgError{Code: "57P01"}, want: true},
+		{name: "a connection failure the server reports", err: &pgconn.PgError{Code: "08006"}, want: true},
+		{name: "a unique violation", err: &pgconn.PgError{Code: "23505"}, want: false},
+		{name: "a canceled request", err: context.Canceled, want: false},
+		{name: "a fault", err: errors.New("scan vehicle: unexpected type"), want: false},
+	}
+	for _, test := range tests {
+		if got := Unavailable(test.err); got != test.want {
+			t.Errorf("Unavailable(%s) = %t, want %t", test.name, got, test.want)
+		}
 	}
 }

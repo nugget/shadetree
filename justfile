@@ -134,6 +134,32 @@ build:
 version: build
     dist/shadetree version
 
+# The version defaults to "dev" and the revision to the working tree's HEAD.
+# Build the amd64 release image into the local Docker as shadetree:dev.
+image version="dev":
+    docker buildx build --platform linux/amd64 --load \
+        --build-arg VERSION={{version}} --build-arg REVISION="$(git rev-parse HEAD)" \
+        --tag shadetree:dev .
+
+# A broken Dockerfile should fail the gate, not a release, and the Go image
+# it builds with must match go.mod.
+# Build the release image without keeping it.
+image-check:
+    #!/bin/sh
+    set -eu
+    want=$(awk '$1 == "go" { print $2 }' go.mod)
+    if ! grep -Eq "^FROM --platform=[$]BUILDPLATFORM golang:${want}-alpine@sha256:[0-9a-f]{64} " Dockerfile; then
+        echo "Dockerfile must build with golang:${want}-alpine, pinned by digest, to match go.mod" >&2
+        exit 1
+    fi
+    docker buildx build --platform linux/amd64 --output type=cacheonly .
+
+# Releases are the maintainer's, from their own checkout; agents never run
+# this. `just release --dry-run` only checks. See docs/design.md.
+# Sign and push a version tag on main for the release workflow to publish.
+release *args:
+    scripts/release {{args}}
+
 # Both production architectures must remain compatible with pure-Go builds.
 build-check:
     mkdir -p dist/linux-amd64 dist/linux-arm64
@@ -141,4 +167,4 @@ build-check:
     CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=true -o dist/linux-arm64/ ./...
 
 # Identical full gate for developers and GitHub Actions.
-ci: check fmt-check mod-tidy-check mod-verify lint-config-check vet lint test vuln build-check
+ci: check fmt-check mod-tidy-check mod-verify lint-config-check vet lint test vuln build-check image-check

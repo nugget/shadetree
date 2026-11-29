@@ -12,10 +12,12 @@
 //
 // # Commands
 //
-// version writes one JSON object to standard output: "version" (the module
-// version the go command stamped, or "dev"), "go_version", "revision" (the
+// version writes one JSON object to standard output: "version" (the version
+// set at link time, else the module version the go command stamped, else
+// "dev"), "go_version", "revision" (the revision set at link time, else the
 // VCS revision, omitted when unknown), and "modified" (whether the build's
-// working tree had uncommitted changes). It reads no configuration.
+// working tree had uncommitted changes). The release image sets the version
+// and revision at link time. It reads no configuration.
 //
 // serve applies pending migrations, then serves the fleet list and each
 // vehicle's fuel log, with MPG, over HTTP on SHADETREE_LISTEN. There is no
@@ -163,6 +165,12 @@ func runCommand(ctx context.Context, args []string, output io.Writer, logger *sl
 	}
 }
 
+// version and revision are set with -ldflags "-X main.version=... -X
+// main.revision=..." by builds that have no VCS metadata to stamp, such as the
+// release image, whose build context leaves out .git. They are never changed
+// at run time.
+var version, revision string
+
 // identity is the build identity that `version` prints. Its JSON field names
 // are the command's output format; see the package documentation.
 type identity struct {
@@ -172,11 +180,24 @@ type identity struct {
 	Modified  bool   `json:"modified"`
 }
 
-// buildIdentity reads the identity the go command stamped into the binary.
+// buildIdentity reads the identity the go command stamped into the binary,
+// then applies the version and revision set at link time, if any.
+func buildIdentity() identity {
+	result := moduleIdentity()
+	if version != "" {
+		result.Version = version
+	}
+	if revision != "" {
+		result.Revision = revision
+	}
+	return result
+}
+
+// moduleIdentity reads the identity the go command stamped into the binary.
 // Version stays "dev" when the build recorded no module version or only
 // "(devel)"; Revision and Modified stay zero without VCS stamping, such as
 // under -buildvcs=false.
-func buildIdentity() identity {
+func moduleIdentity() identity {
 	result := identity{Version: "dev", GoVersion: runtime.Version()}
 	info, ok := debug.ReadBuildInfo()
 	if !ok {

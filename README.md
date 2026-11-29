@@ -94,9 +94,10 @@ just ci
 ```
 
 The gate pins the Go toolchain from `go.mod` and checks formatting, modules,
-lint, race tests, vulnerabilities, and Linux builds. Development tools live in
-their own modules, apart from the application. `just version` builds the command
-and prints its build identity.
+lint, race tests, vulnerabilities, Linux builds, and the release image.
+Development tools live in their own modules, apart from the application. `just
+version` builds the command and prints its build identity, and `just image`
+builds the release image into the local Docker as `shadetree:dev`.
 
 Integration tests need PostgreSQL 19. `just db-up` starts it in a Docker
 container on `127.0.0.1:55432`, and `just test` and `just ci` run it first. Each
@@ -107,6 +108,12 @@ volume and leaves the old one for `docker volume rm`. Set
 `SHADETREE_TEST_DATABASE_URL` to a URL beginning with lowercase `postgres://` or
 `postgresql://` to test against another server; its role must be able to
 create databases and roles.
+
+Releases are cut by the maintainer with `just release` from their own checkout
+of a clean `main` whose CI has passed. It signs a version tag with their git
+signing key and pushes it, and GitHub Actions then builds, attests, and
+publishes an immutable release. `just release --dry-run` runs the checks only.
+[design.md](docs/design.md#development-and-ci) describes the release path.
 
 ## License
 

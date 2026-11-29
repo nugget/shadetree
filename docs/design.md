@@ -263,5 +263,20 @@ Browser sign-in arrives with the web UI in M3 and adds:
 - From M1, `just ci` starts PostgreSQL 19 with `just db-up`, locally and on the
   GitHub runner alike. Integration tests fail rather than skip when the database
   is unreachable.
-- From M2, a version tag builds the amd64 image and publishes it to GitHub
-  Container Registry. Multi-architecture images are parked.
+- Merges to `main` require the Go CI check to pass, along with the review
+  and signed-commit rules of the repository's ruleset. A weekly scheduled run
+  of the gate catches newly published vulnerabilities between changes.
+- Releases are immutable GitHub releases with attested images:
+  - The repository owner runs `just release` from their own checkout. On a
+    clean `main` that matches `origin/main` and passed CI, it signs an
+    annotated version tag (`v0.0.1`, then the next patch unless a version is
+    given) with the owner's git signing key and pushes it.
+  - The release workflow accepts only a `vMAJOR.MINOR.PATCH` tag that the
+    owner pushed, that GitHub verifies as signed, and that points at a commit
+    on `main`. It runs the same CI gate on that commit, builds the amd64
+    image, pushes it to GitHub Container Registry, and attests its build
+    provenance.
+  - It then publishes the release with an `image.txt` asset naming the image
+    by digest, and fails if the published release is not immutable. Deploys
+    use that digest, never a mutable tag.
+  - Multi-architecture images are parked.

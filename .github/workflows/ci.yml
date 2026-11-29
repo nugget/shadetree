@@ -4,14 +4,23 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release workflow runs this same gate on the tagged commit.
+  workflow_call:
+  # A weekly run on main catches newly published vulnerabilities even when
+  # nothing is pushed.
+  schedule:
+    - cron: '23 9 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A literal prefix, because a called workflow sees its caller's name in
+  # github.workflow and would share the release workflow's group. Only pull
+  # request runs give way to newer pushes; runs on main and releases finish.
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:

@@ -73,5 +73,9 @@ and reset made since the dump.
 
 ## Upgrades
 
-Pin the PostgreSQL major version and the image tag, and back up before
-upgrading. Migrations only run forward: reverting the image does not undo them.
+Each release is an immutable GitHub release whose `image.txt` names its image
+by digest. Before deploying one, check the release, that file, and the image's
+build provenance with the `gh` commands in the release notes, then deploy that
+digest rather than a tag, which can move. Pin the PostgreSQL major version, and
+back up before upgrading. Migrations only run forward: reverting the image does
+not undo them.

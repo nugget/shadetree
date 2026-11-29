@@ -60,6 +60,9 @@ jobs:
           [ "$1" = true ] || fail "GitHub could not verify the signature on $TAG ($2)"
           [ "$5" = "$TAGGER" ] || fail "$TAG was tagged by $5, not the owner's RELEASE_TAGGER_EMAIL"
           [ "$3" = commit ] || fail "$TAG does not point at a commit"
+          # The CI gate and the image check out the commit that triggered this
+          # run, so the tag must still name that commit.
+          [ "$4" = "$GITHUB_SHA" ] || fail "$TAG now points at $4, not $GITHUB_SHA, the commit this run builds"
           status=$(gh api "repos/$REPO/compare/$4...main" --jq .status)
           case $status in
             identical | ahead) ;;
@@ -159,13 +162,22 @@ jobs:
           These notes stay editable after publishing; the release's assets and
           tag do not. Check a release with the commands in docs/install.md.
           EOF
-          # One non-draft create publishes the release it made, and refuses
-          # if a published release for this tag already exists.
-          gh release create "$TAG" image.txt --repo "$REPO" --verify-tag \
-            --title "Shadetree $TAG" --notes-file notes.md --generate-notes
+          # The REST lookup by tag sees only published releases. On a re-run
+          # after a publish that succeeded, skip straight to the checks below,
+          # which still require this run's image.txt. Otherwise one non-draft
+          # create publishes the release it made.
+          if gh api "repos/$REPO/releases/tags/$TAG" --jq .id >/dev/null 2>&1; then
+            echo "$TAG is already published; checking it instead"
+          else
+            gh release create "$TAG" image.txt --repo "$REPO" --verify-tag \
+              --title "Shadetree $TAG" --notes-file notes.md --generate-notes
+          fi
           want="sha256:$(sha256sum image.txt | cut -d ' ' -f 1)"
-          got=$(gh release view "$TAG" --repo "$REPO" --json assets \
-            --jq '[.assets[] | select(.name == "image.txt") | .digest] | join(" ")')
-          [ "$got" = "$want" ] || fail "the published $TAG does not carry this run's image.txt"
-          immutable=$(gh release view "$TAG" --repo "$REPO" --json isImmutable --jq .isImmutable)
-          [ "$immutable" = true ] || fail "$TAG was published but is not immutable. Turn on release immutability, delete this release with 'gh release delete $TAG --yes', and re-run this job."
+          got=$(gh api "repos/$REPO/releases/tags/$TAG" \
+            --jq '[.immutable, ([.assets[] | select(.name == "image.txt") | .digest] | join(","))] | map(tostring) | join(" ")')
+          [ "${got#* }" = "$want" ] || fail "the published $TAG does not carry this run's image.txt"
+          [ "${got%% *}" = true ] || fail "$TAG was published but is not immutable. Turn on release immutability, delete this release with 'gh release delete $TAG --yes', and re-run this job."
+          # Immutability locks the tag at publication, so it must be locked
+          # on the object the tag job checked.
+          after=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha)
+          [ "$after" = "$OBJECT" ] || fail "$TAG moved while it was being published; it now names $after, not $OBJECT"

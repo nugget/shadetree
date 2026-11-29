@@ -282,10 +282,11 @@ Browser sign-in arrives with the web UI in M3 and adds:
     the same CI gate on that commit, builds the amd64 image, pushes it to
     GitHub Container Registry, and attests its build provenance.
   - It then publishes the release with an `image.txt` asset naming the image
-    by digest, after checking that the tag has not moved, and fails unless
-    the published release carries that asset and is immutable. Deploys use
-    that digest, never a mutable tag, after the checks in
-    [install.md](install.md#upgrades).
+    by digest. It fails unless the tag still names the commit the run built,
+    both before and after publishing, and unless the published release
+    carries that asset and is immutable. A re-run after a successful publish
+    only repeats these checks. Deploys use that digest, never a mutable tag,
+    after the checks in [install.md](install.md#upgrades).
   - A tag push runs the release workflow as it is in the tagged commit, so
     the workflow's own checks bind only tags on reviewed code. The repository
     settings below are what keep releases the owner's.

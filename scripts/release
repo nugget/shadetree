@@ -56,9 +56,14 @@ version=${1:-}
 command -v gh >/dev/null 2>&1 || die "the GitHub CLI (gh) is required"
 
 # Reading this setting needs the owner's admin access, and a release
-# published without it could never be made immutable.
+# published without it could never be made immutable. GitHub answers the same
+# way when it is off and when the account cannot read it, so the error names
+# the account.
 immutable=$(gh api 'repos/{owner}/{repo}/immutable-releases' --jq .enabled 2>/dev/null || true)
-[ "$immutable" = true ] || die "release immutability is off, or your gh account cannot read it; turn it on in the repository settings first"
+if [ "$immutable" != true ]; then
+    login=$(gh api user --jq .login 2>/dev/null || true)
+    die "release immutability is off, or ${login:-your gh account} cannot read it, which needs admin access; turn it on under Settings > General > Releases"
+fi
 
 # The tag must name exactly what origin/main holds, and CI must have passed
 # on it. Untracked files cannot change what the tag points at, so only

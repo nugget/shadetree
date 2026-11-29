@@ -8,7 +8,9 @@ name: Release
 # A tag push runs the copy of this file in the tagged commit, so its checks
 # bind only tags on reviewed code. The repository's tag ruleset, which lets
 # only the owner create, move, or delete v* tags, is what keeps anyone else
-# from releasing; see docs/design.md.
+# from releasing; see docs/design.md. This workflow requires a signature that
+# GitHub verifies but does not pin the key: `just verify-release` checks the
+# tag against the deployer's own trusted keys before every deploy.
 
 on:
   push:
@@ -39,26 +41,20 @@ jobs:
           ACTOR: ${{ github.actor }}
           OWNER: ${{ github.repository_owner }}
           REPO: ${{ github.repository }}
-          # The owner's tagging address, set by the owner as a repository
-          # variable. GitHub verifies a signature only for a key on the
-          # account that owns the tagger's address, so this pins the key.
-          TAGGER: ${{ vars.RELEASE_TAGGER_EMAIL }}
         run: |
           set -eu
           fail() { echo "::error::$*"; exit 1; }
           printf '%s\n' "$TAG" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' ||
             fail "release tags look like v1.2.3"
-          [ -n "$TAGGER" ] || fail "set the RELEASE_TAGGER_EMAIL repository variable to the owner's tagging address"
           [ "$ACTOR" = "$OWNER" ] || fail "only $OWNER can release; $ACTOR pushed this tag"
           ref=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha')
           [ "${ref% *}" = tag ] || fail "$TAG is a lightweight tag; a release needs a signed annotated tag"
           object=${ref#* }
           tag=$(gh api "repos/$REPO/git/tags/$object" \
-            --jq '[.verification.verified, .verification.reason, .object.type, .object.sha, .tagger.email] | join(" ")')
-          # shellcheck disable=SC2086 # The five fields are single words.
+            --jq '[.verification.verified, .verification.reason, .object.type, .object.sha] | join(" ")')
+          # shellcheck disable=SC2086 # The four fields are single words.
           set -- $tag
           [ "$1" = true ] || fail "GitHub could not verify the signature on $TAG ($2)"
-          [ "$5" = "$TAGGER" ] || fail "$TAG was tagged by $5, not the owner's RELEASE_TAGGER_EMAIL"
           [ "$3" = commit ] || fail "$TAG does not point at a commit"
           # The CI gate and the image check out the commit that triggered this
           # run, so the tag must still name that commit.

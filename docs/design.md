@@ -284,9 +284,10 @@ Browser sign-in arrives with the web UI in M3 and adds:
     and pushes it. It never tags a commit twice on its own: a failed release
     is retried with `gh run rerun`.
   - The release workflow accepts only a `vMAJOR.MINOR.PATCH` tag that the
-    owner pushed, whose tagger is the owner's `RELEASE_TAGGER_EMAIL`, that
-    GitHub verifies as signed, and that points at a commit on `main`. It runs
-    the same CI gate on that commit, builds the amd64 image, pushes it to
+    owner pushed, that GitHub verifies as signed, and that points at a commit
+    on `main`. It does not pin the signing key: `just verify-release` checks
+    the tag against the deployer's own trusted keys before every deploy. It
+    runs the same CI gate on that commit, builds the amd64 image, pushes it to
     GitHub Container Registry, and attests its build provenance.
   - It then publishes the release with an `image.txt` asset naming the image
     by digest. It fails unless the tag still names the commit the run built,
@@ -304,9 +305,8 @@ Browser sign-in arrives with the web UI in M3 and adds:
   - a tag ruleset for `refs/tags/v*` that restricts creations, updates, and
     deletions and blocks force pushes, with only the repository admin role
     allowed to bypass it;
-  - the `RELEASE_TAGGER_EMAIL` Actions variable, set to the address the
-    owner tags with, whose signing key is added to their GitHub account as a
-    signing key;
+  - the owner's tag signing key, added to their GitHub account as a signing
+    key, so that GitHub verifies their tags;
   - the Go CI required check on the `main` ruleset, with GitHub Actions as
     its source; and
   - after the first release, public visibility for the

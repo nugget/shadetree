@@ -22,12 +22,10 @@
 //
 // # Commands
 //
-// version writes one JSON object to standard output: "version" (the version
-// set at link time, else the module version the go command stamped, else
-// "dev"), "go_version", "revision" (the revision set at link time, else the
-// VCS revision, omitted when unknown), and "modified" (whether the build's
-// working tree had uncommitted changes). The release image sets the version
-// and revision at link time. It reads no configuration.
+// version writes the build identity to standard output as one JSON object,
+// [buildinfo.Info]: "version", "revision", "branch", "modified",
+// "build_date", "build_user", "go_version", and "platform", leaving out
+// fields the build did not record. It reads no configuration.
 //
 // serve applies pending migrations, then serves the fleet list and each
 // vehicle's fuel log, with MPG, and the JSON API under /api/, over HTTP on
@@ -129,13 +127,15 @@
 // # Diagnostics
 //
 // Standard output carries only a command's result. Diagnostics are JSON
-// events from [log/slog] on standard error, such as each applied migration and,
-// from serve, its address and each request, except passing health checks,
-// which are logged at Debug level and so not shown. A failed command logs one
-// "command failed" event at level ERROR whose "error" key holds the cause,
-// and exits with status 1. An interrupt or SIGTERM cancels work in progress:
-// serve shuts down as described above, and an import that has not yet
-// committed fails without changing the imported rows.
+// events from [log/slog] on standard error, such as each applied migration
+// and, from serve, a "starting" event whose "build" attribute is the build
+// identity that `version` prints, its address, and each request, except
+// passing health checks, which are logged at Debug level and so not shown. A
+// failed command logs one "command failed" event at level ERROR whose
+// "error" key holds the cause, and exits with status 1. An interrupt or
+// SIGTERM cancels work in progress: serve shuts down as described above, and
+// an import that has not yet committed fails without changing the imported
+// rows.
 package main
 
 import (
@@ -147,13 +147,13 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	"runtime"
-	"runtime/debug"
 	"slices"
 	"syscall"
 
 	// Embedded zone data lets SHADETREE_TIMEZONE resolve in minimal images.
 	_ "time/tzdata"
+
+	"github.com/nugget/shadetree/internal/buildinfo"
 )
 
 // main binds process inputs and confines process exit to the OS boundary.
@@ -201,7 +201,7 @@ func runCommand(ctx context.Context, args []string, output io.Writer, logger *sl
 	}
 	switch {
 	case slices.Equal(args, []string{"version"}):
-		if err := json.NewEncoder(output).Encode(buildIdentity()); err != nil {
+		if err := json.NewEncoder(output).Encode(buildinfo.Read()); err != nil {
 			return fmt.Errorf("write build identity: %w", err)
 		}
 		return nil
@@ -220,56 +220,4 @@ func runCommand(ctx context.Context, args []string, output io.Writer, logger *sl
 	default:
 		return errors.New(usage)
 	}
-}
-
-// version and revision are set with -ldflags "-X main.version=... -X
-// main.revision=..." by builds that have no VCS metadata to stamp, such as the
-// release image, whose build context leaves out .git. They are never changed
-// at run time.
-var version, revision string
-
-// identity is the build identity that `version` prints. Its JSON field names
-// are the command's output format; see the package documentation.
-type identity struct {
-	Version   string `json:"version"`
-	GoVersion string `json:"go_version"`
-	Revision  string `json:"revision,omitempty"`
-	Modified  bool   `json:"modified"`
-}
-
-// buildIdentity reads the identity the go command stamped into the binary,
-// then applies the version and revision set at link time, if any.
-func buildIdentity() identity {
-	result := moduleIdentity()
-	if version != "" {
-		result.Version = version
-	}
-	if revision != "" {
-		result.Revision = revision
-	}
-	return result
-}
-
-// moduleIdentity reads the identity the go command stamped into the binary.
-// Version stays "dev" when the build recorded no module version or only
-// "(devel)"; Revision and Modified stay zero without VCS stamping, such as
-// under -buildvcs=false.
-func moduleIdentity() identity {
-	result := identity{Version: "dev", GoVersion: runtime.Version()}
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
-		return result
-	}
-	if info.Main.Version != "" && info.Main.Version != "(devel)" {
-		result.Version = info.Main.Version
-	}
-	for _, setting := range info.Settings {
-		switch setting.Key {
-		case "vcs.revision":
-			result.Revision = setting.Value
-		case "vcs.modified":
-			result.Modified = setting.Value == "true"
-		}
-	}
-	return result
 }

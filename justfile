@@ -126,19 +126,35 @@ vuln: _vuln-tool
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 dist/tools/govulncheck ./...
     CGO_ENABLED=0 GOOS=linux GOARCH=arm64 dist/tools/govulncheck ./...
 
-# Build the local command; Go embeds the source revision in build metadata.
+# Build the local command, stamped with this checkout's identity: git
+# describe's version, the commit, the branch, the time, and user@host. See
+# internal/buildinfo.
 build:
+    #!/bin/sh
+    set -eu
     mkdir -p dist
-    CGO_ENABLED=0 go build -trimpath -buildvcs=true -o dist/shadetree ./cmd/shadetree
+    pkg=github.com/nugget/shadetree/internal/buildinfo
+    CGO_ENABLED=0 go build -trimpath -buildvcs=true -ldflags "\
+        -X '$pkg.Version=$(git describe --always --dirty --match 'v[0-9]*')' \
+        -X '$pkg.Revision=$(git rev-parse HEAD)' -X '$pkg.Branch=$(git rev-parse --abbrev-ref HEAD)' \
+        -X '$pkg.BuildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ)' -X '$pkg.BuildUser=$(id -un)@$(hostname -s)'" \
+        -o dist/shadetree ./cmd/shadetree
 
 version: build
     dist/shadetree version
 
-# The version defaults to "dev" and the revision to the working tree's HEAD.
-# Build the amd64 release image into the local Docker as shadetree:dev.
-image version="dev":
+# Build the amd64 release image into the local Docker as shadetree:dev,
+# stamped like `just build` and labeled with the base image that the
+# Dockerfile's final FROM line names.
+image:
+    #!/bin/sh
+    set -eu
+    base=$(awk '$1 == "FROM" { for (i = 2; i <= NF; i++) if ($i !~ /^--/) { ref = $i; break } } END { print ref }' Dockerfile)
     docker buildx build --platform linux/amd64 --load \
-        --build-arg VERSION={{version}} --build-arg REVISION="$(git rev-parse HEAD)" \
+        --build-arg VERSION="$(git describe --always --dirty --match 'v[0-9]*')" \
+        --build-arg REVISION="$(git rev-parse HEAD)" --build-arg BRANCH="$(git rev-parse --abbrev-ref HEAD)" \
+        --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" --build-arg BUILD_USER="$(id -un)@$(hostname -s)" \
+        --build-arg BASE_NAME="${base%@*}" --build-arg BASE_DIGEST="${base#*@}" \
         --tag shadetree:dev .
 
 # A broken Dockerfile should fail the gate, not a release, and the Go image

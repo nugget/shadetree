@@ -11,6 +11,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/api"
+	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/config"
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/store"
@@ -30,13 +31,16 @@ const (
 	shutdownTimeout   = 10 * time.Second
 )
 
-// serve runs `serve`: it migrates the Shadetree database, then serves until
-// ctx is canceled. The loopback address from [config.LoadServe] answers the
-// pages, the health check, and the API under /api/. The API listen address,
-// when set, answers only the API, so the pages, which have no sign-in, never
-// leave loopback. Listening happens after migration, so the logged addresses
-// are only reachable once the schema is current.
+// serve runs `serve`: once its configuration loads, it logs a "starting"
+// event carrying the build identity, migrates the Shadetree database, then
+// serves until ctx is canceled. The loopback address from
+// [config.LoadServe] answers the pages, the health check, and the API under
+// /api/. The API listen address, when set, answers only the API, so the
+// pages, which have no sign-in, never leave loopback. Listening happens after
+// migration, so the logged addresses are only reachable once the schema is
+// current.
 func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
+	started := time.Now()
 	cfg, err := config.Load(getenv)
 	if err != nil {
 		return err
@@ -45,6 +49,8 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 	if err != nil {
 		return err
 	}
+	build := buildinfo.Read()
+	logger.InfoContext(ctx, "starting", "build", build)
 	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return fmt.Errorf("open Shadetree database: %w", err)
@@ -58,7 +64,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 	if err != nil {
 		return fmt.Errorf("build pages: %w", err)
 	}
-	apiHandler, err := api.New(account.New(pool, account.Options{}), records, logger)
+	apiHandler, err := api.New(account.New(pool, account.Options{}), records, api.Options{Build: build, StartedAt: started}, logger)
 	if err != nil {
 		return fmt.Errorf("build API: %w", err)
 	}

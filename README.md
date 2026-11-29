@@ -97,8 +97,11 @@ just ci
 The gate pins the Go toolchain from `go.mod` and checks formatting, modules,
 lint, race tests, vulnerabilities, Linux builds, and the release image.
 Development tools live in their own modules, apart from the application. `just
-version` builds the command and prints its build identity, and `just image`
-builds the release image into the local Docker as `shadetree:dev`.
+version` builds the command and prints its build identity: `git describe`'s
+version, the commit and branch, the build's time and `user@host`, and the Go
+version and platform. `just image` builds the release image into the local
+Docker as `shadetree:dev`, stamped the same way and labeled with the OCI image
+annotations.
 
 Integration tests need PostgreSQL 19. `just db-up` starts it in a Docker
 container on `127.0.0.1:55432`, and `just test` and `just ci` run it first. Each

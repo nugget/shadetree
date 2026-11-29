@@ -290,6 +290,14 @@ Browser sign-in arrives with the web UI in M3 and adds:
     the tag against the deployer's own trusted keys before every deploy. It
     runs the same CI gate on that commit, builds the amd64 image, pushes it to
     GitHub Container Registry, and attests its build provenance.
+  - Every build stamps its identity into the binary (`internal/buildinfo`):
+    the version, the commit and branch, the build's time and `user@host`,
+    and the Go version and platform. `shadetree version`, `serve`'s
+    "starting" event, and `GET /api/v1/version` report it. A release image
+    carries the OCI image annotations, as labels on its config and as
+    annotations on its manifest: title, description, URLs, licenses,
+    version, revision, creation time, and the base image that the
+    Dockerfile names.
   - It then publishes the release with an `image.txt` asset naming the image
     by digest. It fails unless the tag still names the commit the run built,
     both before and after publishing, and unless the published release

@@ -5,6 +5,7 @@
 //
 //	GET /api/v1/whoami    the authenticated user and token
 //	GET /api/v1/vehicles  every vehicle that has not been deleted
+//	GET /api/v1/version   the running build and when the server started
 //
 // GET routes also answer HEAD. An unknown path gets 404 and another method
 // on a known path gets 405, both as the plain text that [http.ServeMux]
@@ -57,6 +58,7 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/account"
+	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/store"
 )
@@ -83,19 +85,31 @@ type Store interface {
 	Vehicles(ctx context.Context) ([]store.Vehicle, error)
 }
 
+// Options describes the running server, which GET /api/v1/version reports
+// as given.
+type Options struct {
+	// Build is the running binary's identity, usually [buildinfo.Read].
+	Build buildinfo.Info
+	// StartedAt is when the server started. It is reported in UTC to the
+	// second, and left out when zero.
+	StartedAt time.Time
+}
+
 // handler holds what the routes share. It is not modified after New
 // returns, so concurrent requests need no locking.
 type handler struct {
-	auth   Authenticator
-	store  Store
-	logger *slog.Logger
+	auth    Authenticator
+	store   Store
+	logger  *slog.Logger
+	release versionResponse
 }
 
 // New returns the handler for every route described in the package
-// documentation, to be mounted at /api/. It returns an error when auth, s,
-// or logger is nil; a non-nil interface holding a nil pointer is not
-// detected. The handler is safe for concurrent requests when auth and s are.
-func New(auth Authenticator, s Store, logger *slog.Logger) (http.Handler, error) {
+// documentation, to be mounted at /api/, with opts describing the running
+// server. It returns an error when auth, s, or logger is nil; a non-nil
+// interface holding a nil pointer is not detected. The handler is safe for
+// concurrent requests when auth and s are.
+func New(auth Authenticator, s Store, opts Options, logger *slog.Logger) (http.Handler, error) {
 	switch {
 	case auth == nil:
 		return nil, errors.New("nil Authenticator")
@@ -104,7 +118,8 @@ func New(auth Authenticator, s Store, logger *slog.Logger) (http.Handler, error)
 	case logger == nil:
 		return nil, errors.New("nil logger")
 	}
-	h := &handler{auth: auth, store: s, logger: logger}
+	h := &handler{auth: auth, store: s, logger: logger,
+		release: versionResponse{Info: opts.Build, StartedAt: opts.StartedAt.UTC().Truncate(time.Second)}}
 	mux := http.NewServeMux()
 	for pattern, route := range h.routes() {
 		mux.HandleFunc(pattern, route)
@@ -124,7 +139,20 @@ func (h *handler) routes() map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
 		"GET /api/v1/whoami":   h.whoami,
 		"GET /api/v1/vehicles": h.vehicles,
+		"GET /api/v1/version":  h.version,
 	}
+}
+
+// versionResponse is the body of GET /api/v1/version: the build identity
+// that `shadetree version` prints, with the same keys, and when the server
+// started.
+type versionResponse struct {
+	buildinfo.Info
+	StartedAt time.Time `json:"started_at,omitzero"`
+}
+
+func (h *handler) version(w http.ResponseWriter, r *http.Request) {
+	h.writeJSON(w, r, http.StatusOK, h.release)
 }
 
 // whoamiResponse is the body of GET /api/v1/whoami.

@@ -101,6 +101,20 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # The build's time and user@host, and the base image that the
+      # Dockerfile's final FROM line names, for the binary's build identity
+      # and the image's OCI labels and annotations.
+      - name: Stamp the build
+        id: stamp
+        run: |
+          set -eu
+          base=$(awk '$1 == "FROM" { for (i = 2; i <= NF; i++) if ($i !~ /^--/) { ref = $i; break } } END { print ref }' Dockerfile)
+          {
+            echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "user=$(id -un)@$(hostname -s)"
+            echo "base_name=${base%@*}"
+            echo "base_digest=${base#*@}"
+          } >> "$GITHUB_OUTPUT"
       - name: Build and push the amd64 image
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -112,12 +126,31 @@ jobs:
           # wrap the image in an index and change what the digest names.
           provenance: false
           sbom: false
+          # The tag job checked that the tagged commit is on main. The
+          # Dockerfile turns these into the same OCI values as labels.
           build-args: |
             VERSION=${{ needs.tag.outputs.version }}
             REVISION=${{ needs.tag.outputs.revision }}
-          labels: |
-            org.opencontainers.image.version=${{ needs.tag.outputs.version }}
-            org.opencontainers.image.revision=${{ needs.tag.outputs.revision }}
+            BRANCH=main
+            BUILD_DATE=${{ steps.stamp.outputs.date }}
+            BUILD_USER=${{ steps.stamp.outputs.user }}
+            BASE_NAME=${{ steps.stamp.outputs.base_name }}
+            BASE_DIGEST=${{ steps.stamp.outputs.base_digest }}
+          # The same OCI values on the image manifest, where registries and
+          # tools look for annotations. The static ones match the
+          # Dockerfile's labels.
+          annotations: |
+            manifest:org.opencontainers.image.title=Shadetree
+            manifest:org.opencontainers.image.description=A self-hosted vehicle and fleet manager for a home garage or small shop
+            manifest:org.opencontainers.image.url=https://github.com/${{ github.repository }}
+            manifest:org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            manifest:org.opencontainers.image.documentation=https://github.com/${{ github.repository }}/blob/main/docs/install.md
+            manifest:org.opencontainers.image.licenses=Apache-2.0
+            manifest:org.opencontainers.image.version=${{ needs.tag.outputs.version }}
+            manifest:org.opencontainers.image.revision=${{ needs.tag.outputs.revision }}
+            manifest:org.opencontainers.image.created=${{ steps.stamp.outputs.date }}
+            manifest:org.opencontainers.image.base.name=${{ steps.stamp.outputs.base_name }}
+            manifest:org.opencontainers.image.base.digest=${{ steps.stamp.outputs.base_digest }}
           tags: ghcr.io/${{ github.repository }}:${{ needs.tag.outputs.version }}
       - name: Attest the image's build provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2

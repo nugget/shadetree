@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/api"
+	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/config"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/web"
@@ -28,6 +30,30 @@ func TestServeRefusesNonLoopbackAddress(t *testing.T) {
 	err := runme(t.Context(), &output, &diagnostics, []string{"serve"}, env)
 	if err == nil || !strings.Contains(err.Error(), "loopback") {
 		t.Fatalf("runme(serve) error = %v, want a loopback refusal", err)
+	}
+}
+
+// TestServeLogsBuildIdentity checks that serve's first event, once its
+// configuration loads, names the build, before serve touches the database.
+func TestServeLogsBuildIdentity(t *testing.T) {
+	t.Parallel()
+	env := mapEnv(map[string]string{
+		config.DatabaseURLEnv: "postgres://u@127.0.0.1:1/x?connect_timeout=2", config.TimezoneEnv: "UTC",
+	})
+	var output, diagnostics bytes.Buffer
+	if err := runme(t.Context(), &output, &diagnostics, []string{"serve"}, env); err == nil {
+		t.Fatal("runme(serve) succeeded against an unreachable database")
+	}
+	first, _, _ := strings.Cut(diagnostics.String(), "\n")
+	var event struct {
+		Msg   string         `json:"msg"`
+		Build buildinfo.Info `json:"build"`
+	}
+	if err := json.Unmarshal([]byte(first), &event); err != nil {
+		t.Fatalf("parse the first event %q: %v", first, err)
+	}
+	if event.Msg != "starting" || event.Build != buildinfo.Read() {
+		t.Fatalf("first event = %+v, want starting with the build %+v", event, buildinfo.Read())
 	}
 }
 
@@ -152,7 +178,7 @@ func TestListenKeepsPagesOnLoopback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("web.New() error = %v", err)
 	}
-	apiHandler, err := api.New(acceptGood{}, pageStore{}, logger)
+	apiHandler, err := api.New(acceptGood{}, pageStore{}, api.Options{}, logger)
 	if err != nil {
 		t.Fatalf("api.New() error = %v", err)
 	}

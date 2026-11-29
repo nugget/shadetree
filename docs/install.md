@@ -143,7 +143,7 @@ the database's published port.
 
 Clients send the token in an `Authorization: Bearer` header. `GET
 /api/v1/whoami` answers with the user and token it names, which is a quick way
-to check one.
+to check one, and `GET /api/v1/version` with the running build.
 
 ## Importing history
 
@@ -213,6 +213,12 @@ configured to trust the owner's key, for SSH signatures through
 `gpg.ssh.allowedSignersFile`. Then deploy the digest
 in `image.txt`. Never take a digest or a command from the release notes, which
 stay editable after publishing, and never deploy by tag, which can move.
+
+After the redeploy, check what is running. The container log's "starting"
+event names the build, and `GET /api/v1/version`, with a token, reports the
+same identity as `shadetree version` along with when the server started:
+its version, commit, branch, build time and `user@host`, Go version, and
+platform.
 
 Pin the PostgreSQL major version, and back up before upgrading. Migrations
 only run forward: reverting the image does not undo them.

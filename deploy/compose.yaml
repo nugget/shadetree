@@ -1,10 +1,10 @@
 # Shadetree's production stack: Shadetree and its own PostgreSQL 19, which
-# share an internal network. Shadetree also joins a network that only it and
-# Traefik share, so Traefik can reach its API. Portainer deploys this file from
-# the repository as a git stack whose reference is a verified release's tag,
-# refs/tags/vX.Y.Z, so the owner's signature covers this file as well as the
-# image. Every site-specific value is a stack environment variable set in
-# Portainer and never committed here:
+# share an internal network. Shadetree also joins Traefik's network, so
+# Traefik can reach its API. Portainer deploys this file from the repository
+# as a git stack whose reference is a verified release's tag, refs/tags/vX.Y.Z,
+# so the owner's signature covers this file as well as the image. Every
+# site-specific value is a stack environment variable set in Portainer and
+# never committed here:
 #
 #   SHADETREE_IMAGE        Required. The image named in the same release's
 #                          image.txt, ghcr.io/nugget/shadetree@sha256:...;
@@ -26,13 +26,11 @@
 #   TRAEFIK_CERTRESOLVER   Required. The Traefik certificate resolver for it.
 #   TRAEFIK_ENTRYPOINT     Optional. The Traefik entrypoint; websecure when
 #                          unset.
-#   SHADETREE_EDGE_NETWORK Required. A Docker network that only Traefik and
-#                          Shadetree join, created once as internal and added
-#                          to Traefik's own stack, as docs/install.md shows.
-#                          Never Traefik's shared network: Traefik forwards
-#                          each API request there as plain HTTP, token
-#                          included, and a compromised container beside it can
-#                          intercept that traffic.
+#   SHADETREE_EDGE_NETWORK Required. The existing Docker network on which
+#                          Traefik reaches the containers it routes to.
+#                          Traefik forwards each API request there as plain
+#                          HTTP, token included; docs/install.md describes
+#                          what that exposes.
 #
 # Traefik routes only the API to Shadetree: requests for /api/ on
 # TRAEFIK_HOSTNAME reach a listener that answers the API alone, and every API
@@ -67,7 +65,7 @@ services:
     # on one Traefik never merge.
     labels:
       - "traefik.enable=true"
-      - "traefik.docker.network=${SHADETREE_EDGE_NETWORK:?set SHADETREE_EDGE_NETWORK to the network that only Traefik and Shadetree join}"
+      - "traefik.docker.network=${SHADETREE_EDGE_NETWORK:?set SHADETREE_EDGE_NETWORK to Traefik's Docker network}"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api.rule=Host(`${TRAEFIK_HOSTNAME:?set TRAEFIK_HOSTNAME to the API's host name}`) && PathPrefix(`/api/`)"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
       - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api.tls.certresolver=${TRAEFIK_CERTRESOLVER:?set TRAEFIK_CERTRESOLVER to a Traefik certificate resolver}"
@@ -129,11 +127,11 @@ networks:
   # Docker publishes ports only from a network that is not internal, so
   # PostgreSQL alone also joins this one.
   published: {}
-  # The network that only Traefik and Shadetree join, which Traefik reaches
-  # the API on; see SHADETREE_EDGE_NETWORK above.
+  # Traefik's own network, which Shadetree joins so Traefik can reach the
+  # API; see SHADETREE_EDGE_NETWORK above.
   edge:
     external: true
-    name: ${SHADETREE_EDGE_NETWORK:?set SHADETREE_EDGE_NETWORK to the network that only Traefik and Shadetree join}
+    name: ${SHADETREE_EDGE_NETWORK:?set SHADETREE_EDGE_NETWORK to Traefik's Docker network}
 
 volumes:
   postgres19:

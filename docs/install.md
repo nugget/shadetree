@@ -19,9 +19,11 @@ well as the image:
   read-only root filesystem, no capabilities, and a tmpfs at `/tmp`, and
   publishes no ports. Its health check, `shadetree health`, passes only while
   the database answers.
-- Until sign-in arrives, Shadetree listens only on loopback inside its
-  container, so the app is not reachable from outside it. Sign-in brings a
-  Traefik route that terminates HTTPS.
+- Traefik routes only the API to Shadetree: requests for `/api/` on
+  `TRAEFIK_HOSTNAME`, over HTTPS, reach a listener inside the container that
+  answers the API alone, and every API request needs a token. The pages, which
+  have no sign-in, and the health check stay on loopback inside the container,
+  where neither Traefik nor any other container can reach them.
 - PostgreSQL's port is published where `POSTGRES_PUBLISH` says, for `psql` or
   pgAdmin, such as on the host's tailnet address; without it, only on the
   host's loopback at a random port. Every login needs the password. Its
@@ -52,6 +54,13 @@ starts:
 - `SHADETREE_GARAGE_NAME` (optional): titles the pages.
 - `POSTGRES_PUBLISH` (optional): where to publish PostgreSQL, as
   `ADDRESS:PORT`, such as the host's tailnet address and `5432`.
+- `TRAEFIK_HOSTNAME` (required): the API's public host name.
+- `TRAEFIK_CERTRESOLVER` (required): the Traefik certificate resolver for that
+  name.
+- `SHADETREE_EDGE_NETWORK` (required): the existing Docker network on which
+  Traefik reaches the containers it routes to.
+- `TRAEFIK_ENTRYPOINT` (optional): the Traefik entrypoint, `websecure` when
+  unset.
 
 To set it up in Portainer, add a stack from a Git repository: this
 repository's URL, the reference `refs/tags/vX.Y.Z` of a release that

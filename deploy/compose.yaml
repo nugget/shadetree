@@ -20,10 +20,17 @@
 #                          psql or pgAdmin, as ADDRESS:PORT, such as the host's
 #                          tailnet address and 5432. Unset, it is published
 #                          only on the host's loopback, on a random port.
+#   TRAEFIK_HOSTNAME       Required. The API's public host name.
+#   TRAEFIK_CERTRESOLVER   Required. The Traefik certificate resolver for it.
+#   TRAEFIK_ENTRYPOINT     Optional. The Traefik entrypoint; websecure when
+#                          unset.
+#   SHADETREE_EDGE_NETWORK Required. The existing Docker network on which
+#                          Traefik reaches the containers it routes to.
 #
-# Until sign-in arrives, Shadetree listens only on loopback inside its
-# container, so the app is not reachable from outside it. The Traefik route
-# comes with sign-in.
+# Traefik routes only the API to Shadetree: requests for /api/ on
+# TRAEFIK_HOSTNAME reach a listener that answers the API alone, and every API
+# request needs a token. The pages, which have no sign-in, and the health
+# check stay on loopback inside the container.
 
 services:
   app:
@@ -35,6 +42,17 @@ services:
       SHADETREE_DATABASE_URL: postgres://shadetree:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/shadetree?sslmode=disable
       SHADETREE_TIMEZONE: ${SHADETREE_TIMEZONE:?set SHADETREE_TIMEZONE to the garage's IANA timezone}
       SHADETREE_GARAGE_NAME: ${SHADETREE_GARAGE_NAME:-}
+      # Answers the API alone, on every interface, for Traefik. The pages stay
+      # on SHADETREE_LISTEN, which defaults to loopback.
+      SHADETREE_API_LISTEN: ":8081"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${SHADETREE_EDGE_NETWORK:?set SHADETREE_EDGE_NETWORK to Traefik's Docker network}"
+      - "traefik.http.routers.shadetree-api.rule=Host(`${TRAEFIK_HOSTNAME:?set TRAEFIK_HOSTNAME to the API's host name}`) && PathPrefix(`/api/`)"
+      - "traefik.http.routers.shadetree-api.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.shadetree-api.tls.certresolver=${TRAEFIK_CERTRESOLVER:?set TRAEFIK_CERTRESOLVER to a Traefik certificate resolver}"
+      - "traefik.http.routers.shadetree-api.service=shadetree-api"
+      - "traefik.http.services.shadetree-api.loadbalancer.server.port=8081"
     healthcheck:
       # The image has no shell or HTTP client; `shadetree health` asks the
       # server for GET /healthz, which checks the database.
@@ -45,6 +63,7 @@ services:
       start_period: 30s
     networks:
       - backend
+      - edge
     read_only: true
     tmpfs:
       - /tmp
@@ -83,12 +102,16 @@ services:
     restart: unless-stopped
 
 networks:
-  # No route in or out of the stack. Shadetree uses only this one.
+  # Shadetree and PostgreSQL talk here, with no route in or out of the stack.
   backend:
     internal: true
   # Docker publishes ports only from a network that is not internal, so
   # PostgreSQL alone also joins this one.
   published: {}
+  # Traefik's own network, which Shadetree joins so Traefik can reach the API.
+  edge:
+    external: true
+    name: ${SHADETREE_EDGE_NETWORK:?set SHADETREE_EDGE_NETWORK to Traefik's Docker network}
 
 volumes:
   postgres19:

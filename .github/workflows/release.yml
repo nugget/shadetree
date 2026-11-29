@@ -1,0 +1,183 @@
+name: Release
+
+# A release starts when the repository owner pushes a signed version tag from
+# their own checkout with `just release`. This workflow checks the tag, runs
+# the CI gate on it, builds and attests the amd64 image, and publishes an
+# immutable GitHub release whose image.txt names the image by digest.
+#
+# A tag push runs the copy of this file in the tagged commit, so its checks
+# bind only tags on reviewed code. The repository's tag ruleset, which lets
+# only the owner create, move, or delete v* tags, is what keeps anyone else
+# from releasing; see docs/design.md.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    name: Check the tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      revision: ${{ steps.check.outputs.revision }}
+      object: ${{ steps.check.outputs.object }}
+    steps:
+      - name: Require the owner's signed tag on main
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+          REPO: ${{ github.repository }}
+          # The owner's tagging address, set by the owner as a repository
+          # variable. GitHub verifies a signature only for a key on the
+          # account that owns the tagger's address, so this pins the key.
+          TAGGER: ${{ vars.RELEASE_TAGGER_EMAIL }}
+        run: |
+          set -eu
+          fail() { echo "::error::$*"; exit 1; }
+          printf '%s\n' "$TAG" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' ||
+            fail "release tags look like v1.2.3"
+          [ -n "$TAGGER" ] || fail "set the RELEASE_TAGGER_EMAIL repository variable to the owner's tagging address"
+          [ "$ACTOR" = "$OWNER" ] || fail "only $OWNER can release; $ACTOR pushed this tag"
+          ref=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha')
+          [ "${ref% *}" = tag ] || fail "$TAG is a lightweight tag; a release needs a signed annotated tag"
+          object=${ref#* }
+          tag=$(gh api "repos/$REPO/git/tags/$object" \
+            --jq '[.verification.verified, .verification.reason, .object.type, .object.sha, .tagger.email] | join(" ")')
+          # shellcheck disable=SC2086 # The five fields are single words.
+          set -- $tag
+          [ "$1" = true ] || fail "GitHub could not verify the signature on $TAG ($2)"
+          [ "$5" = "$TAGGER" ] || fail "$TAG was tagged by $5, not the owner's RELEASE_TAGGER_EMAIL"
+          [ "$3" = commit ] || fail "$TAG does not point at a commit"
+          # The CI gate and the image check out the commit that triggered this
+          # run, so the tag must still name that commit.
+          [ "$4" = "$GITHUB_SHA" ] || fail "$TAG now points at $4, not $GITHUB_SHA, the commit this run builds"
+          status=$(gh api "repos/$REPO/compare/$4...main" --jq .status)
+          case $status in
+            identical | ahead) ;;
+            *) fail "$TAG points at $4, which is not on main" ;;
+          esac
+          {
+            echo "version=$TAG"
+            echo "revision=$4"
+            echo "object=$object"
+          } >> "$GITHUB_OUTPUT"
+
+  ci:
+    name: CI gate
+    needs: tag
+    uses: ./.github/workflows/ci.yml
+
+  image:
+    name: Build and attest the image
+    needs: [tag, ci]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push the amd64 image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          # The attest step below records provenance; BuildKit's own would
+          # wrap the image in an index and change what the digest names.
+          provenance: false
+          sbom: false
+          build-args: |
+            VERSION=${{ needs.tag.outputs.version }}
+            REVISION=${{ needs.tag.outputs.revision }}
+          labels: |
+            org.opencontainers.image.version=${{ needs.tag.outputs.version }}
+            org.opencontainers.image.revision=${{ needs.tag.outputs.revision }}
+          tags: ghcr.io/${{ github.repository }}:${{ needs.tag.outputs.version }}
+      - name: Attest the image's build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+  release:
+    name: Publish the immutable release
+    needs: [tag, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Publish the release with the image digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.tag.outputs.version }}
+          OBJECT: ${{ needs.tag.outputs.object }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          fail() { echo "::error::$*"; exit 1; }
+          # This step runs again on every re-run, and the tag must still be
+          # the object the tag job checked.
+          now=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha)
+          [ "$now" = "$OBJECT" ] || fail "$TAG moved after it was checked; release it again with a new tag"
+          image="ghcr.io/$REPO@$DIGEST"
+          printf '%s\n' "$image" > image.txt
+          cat > notes.md <<EOF
+          Deploy this release by the image digest in its image.txt:
+
+              $image
+
+          These notes stay editable after publishing; the release's assets and
+          tag do not. Check a release with the commands in docs/install.md.
+          EOF
+          # The REST lookup by tag sees only published releases. On a re-run
+          # after a publish that succeeded, skip straight to the checks below,
+          # which still require this run's image.txt. Otherwise one non-draft
+          # create publishes the release it made.
+          if gh api "repos/$REPO/releases/tags/$TAG" --jq .id >/dev/null 2>&1; then
+            echo "$TAG is already published; checking it instead"
+          else
+            gh release create "$TAG" image.txt --repo "$REPO" --verify-tag \
+              --title "Shadetree $TAG" --notes-file notes.md --generate-notes
+          fi
+          want="sha256:$(sha256sum image.txt | cut -d ' ' -f 1)"
+          got=$(gh api "repos/$REPO/releases/tags/$TAG" \
+            --jq '[.immutable, ([.assets[] | select(.name == "image.txt") | .digest] | join(","))] | map(tostring) | join(" ")')
+          [ "${got#* }" = "$want" ] || fail "the published $TAG does not carry this run's image.txt"
+          [ "${got%% *}" = true ] || fail "$TAG was published but is not immutable. Turn on release immutability, delete this release with 'gh release delete $TAG --yes', and re-run this job."
+          # Immutability locks the tag at publication, so it must be locked
+          # on the object the tag job checked.
+          after=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha)
+          [ "$after" = "$OBJECT" ] || fail "$TAG moved while it was being published; it now names $after, not $OBJECT"

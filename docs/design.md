@@ -263,5 +263,44 @@ Browser sign-in arrives with the web UI in M3 and adds:
 - From M1, `just ci` starts PostgreSQL 19 with `just db-up`, locally and on the
   GitHub runner alike. Integration tests fail rather than skip when the database
   is unreachable.
-- From M2, a version tag builds the amd64 image and publishes it to GitHub
-  Container Registry. Multi-architecture images are parked.
+- Merges to `main` require the Go CI check, reported by GitHub Actions, to
+  pass, along with the review and signed-commit rules of the repository's
+  ruleset. A weekly workflow runs the same gate on `main` to catch newly
+  published vulnerabilities between changes; GitHub pauses it after 60 days
+  without repository activity, and it is kept apart from `ci.yml` so the
+  required check never pauses with it.
+- Releases are immutable GitHub releases with attested images:
+  - The repository owner runs `just release` from their own checkout. On a
+    clean `main` that matches `origin/main` and passed CI, with release
+    immutability on, it signs an annotated version tag (`v0.0.1`, then the
+    next patch unless a version is given) with the owner's git signing key
+    and pushes it. It never tags a commit twice on its own: a failed release
+    is retried with `gh run rerun`.
+  - The release workflow accepts only a `vMAJOR.MINOR.PATCH` tag that the
+    owner pushed, whose tagger is the owner's `RELEASE_TAGGER_EMAIL`, that
+    GitHub verifies as signed, and that points at a commit on `main`. It runs
+    the same CI gate on that commit, builds the amd64 image, pushes it to
+    GitHub Container Registry, and attests its build provenance.
+  - It then publishes the release with an `image.txt` asset naming the image
+    by digest. It fails unless the tag still names the commit the run built,
+    both before and after publishing, and unless the published release
+    carries that asset and is immutable. A re-run after a successful publish
+    only repeats these checks. Deploys use that digest, never a mutable tag,
+    after the checks in [install.md](install.md#upgrades).
+  - A tag push runs the release workflow as it is in the tagged commit, so
+    the workflow's own checks bind only tags on reviewed code. The repository
+    settings below are what keep releases the owner's.
+  - Multi-architecture images are parked.
+- Before the first release, the owner sets these once in the repository
+  settings, which need admin access:
+  - release immutability, on;
+  - a tag ruleset for `refs/tags/v*` that restricts creations, updates, and
+    deletions and blocks force pushes, with only the repository admin role
+    allowed to bypass it;
+  - the `RELEASE_TAGGER_EMAIL` Actions variable, set to the address the
+    owner tags with, whose signing key is added to their GitHub account as a
+    signing key;
+  - the Go CI required check on the `main` ruleset, with GitHub Actions as
+    its source; and
+  - after the first release, public visibility for the
+    `ghcr.io/nugget/shadetree` package, if it is not already public.

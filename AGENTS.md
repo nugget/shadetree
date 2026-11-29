@@ -122,6 +122,8 @@ scope and read existing code before making changes.
 - Make signed conventional commits (`feat:`, `fix:`, `docs:`, `refactor:`,
   `test:`, `chore:`) using your agent identity from global git configuration.
   Never set a repository-local git identity. Do not add co-author trailers.
+- Never create or push `v*` tags, run `just release`, or deploy. Releases and
+  deploys are the maintainer's, from their own checkout with their own keys.
 - After green local validation, push and open a draft PR unless the user asks
   otherwise. Report actual validation and material limitations.
 - Keep changes scoped. Do not reformat unrelated code, leave TODO comments, or

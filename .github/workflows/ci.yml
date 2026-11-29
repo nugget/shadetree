@@ -4,14 +4,20 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release and weekly workflows run this same gate.
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A literal prefix, because a called workflow sees its caller's name in
+  # github.workflow and would share the caller's group. The event keeps push,
+  # weekly, and release runs from replacing each other. Only pull request runs
+  # give way to newer pushes.
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:

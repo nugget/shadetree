@@ -5,6 +5,7 @@
 //
 //	shadetree version
 //	shadetree serve
+//	shadetree health
 //	shadetree import lubelogger
 //	shadetree import roadtrip -vehicles MAPPING.json EXPORT.csv [EXPORT.csv ...]
 //
@@ -26,6 +27,12 @@
 // address. It serves until interrupted, then gives requests in progress up to
 // 10 seconds to finish. It exits with status 0 when they all finish in time;
 // otherwise it closes their connections and fails with a "shut down" error.
+//
+// health asks the server that serve runs on SHADETREE_LISTEN for GET
+// /healthz, waits at most 4 seconds, and succeeds, writing "ok" to standard
+// output, only when the answer is 200, which means the database answers. It
+// is the deployment stack's container health check, since the image has no
+// shell or HTTP client of its own. It reads only SHADETREE_LISTEN.
 //
 // import lubelogger reads vehicles and directly entered fuel from the
 // database at SHADETREE_LUBELOGGER_DATABASE_URL, a restored LubeLogger dump
@@ -73,7 +80,8 @@
 //   - SHADETREE_LUBELOGGER_DATABASE_URL (required): the LubeLogger source
 //     database's connection URL. Errors and logs never include it.
 //
-// Only serve reads:
+// Only serve reads these, except that health also reads SHADETREE_LISTEN to
+// find the server it checks:
 //
 //   - SHADETREE_LISTEN: the listen address, a loopback IP address and a port
 //     from 1 to 65535; 127.0.0.1:8080 when unset or empty.
@@ -84,7 +92,8 @@
 //
 // Standard output carries only a command's result. Diagnostics are JSON
 // events from [log/slog] on standard error, such as each applied migration and,
-// from serve, its address and each request. A failed command logs one
+// from serve, its address and each request, except passing health checks,
+// which are logged at Debug level and so not shown. A failed command logs one
 // "command failed" event at level ERROR whose "error" key holds the cause,
 // and exits with status 1. An interrupt or SIGTERM cancels work in progress:
 // serve shuts down as described above, and an import that has not yet
@@ -139,7 +148,7 @@ func runme(ctx context.Context, stdout, stderr io.Writer, args []string, getenv 
 // usage is the synopsis returned as the error for arguments that match no
 // command, and by import roadtrip for missing or invalid arguments, so it
 // reaches the operator through the "command failed" event.
-const usage = "usage: shadetree version | shadetree serve | shadetree import lubelogger | shadetree import roadtrip -vehicles MAPPING.json EXPORT.csv [EXPORT.csv ...]"
+const usage = "usage: shadetree version | shadetree serve | shadetree health | shadetree import lubelogger | shadetree import roadtrip -vehicles MAPPING.json EXPORT.csv [EXPORT.csv ...]"
 
 // runCommand dispatches on the exact shape of args and returns the command's
 // error unlogged, leaving that to runme. When ctx is already canceled it
@@ -156,6 +165,8 @@ func runCommand(ctx context.Context, args []string, output io.Writer, logger *sl
 		return nil
 	case slices.Equal(args, []string{"serve"}):
 		return serve(ctx, logger, getenv)
+	case slices.Equal(args, []string{"health"}):
+		return health(ctx, output, getenv)
 	case slices.Equal(args, []string{"import", "lubelogger"}):
 		return importLubeLogger(ctx, output, logger, getenv)
 	case len(args) >= 2 && args[0] == "import" && args[1] == "roadtrip":

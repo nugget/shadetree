@@ -1,6 +1,7 @@
 package store_test
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"testing"
@@ -141,5 +142,20 @@ func TestFillScales(t *testing.T) {
 	// Fill.UnitPrice documents four decimal places.
 	if got := decimal.FormatScaled(*fills[0].UnitPrice, 4); got != priceText {
 		t.Errorf("UnitPrice %d at scale 4 is %s, want the column's %s", *fills[0].UnitPrice, got, priceText)
+	}
+}
+
+// TestPing checks that Ping succeeds against a live database and reports a
+// context that is already done.
+func TestPing(t *testing.T) {
+	t.Parallel()
+	s := store.New(dbtest.NewPool(t))
+	if err := s.Ping(t.Context()); err != nil {
+		t.Fatalf("Ping() = %v, want nil", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := s.Ping(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Ping() with a canceled context = %v, want an error matching context.Canceled", err)
 	}
 }

@@ -1,27 +1,62 @@
 # Install Shadetree
 
-Shadetree cannot be installed yet; the first deployable build arrives with M2 in
-the [roadmap](../README.md#roadmap). This page records the target deployment so
-the code is built to fit it.
+Shadetree deploys as a Portainer stack from this repository. Until sign-in
+arrives with M2 in the [roadmap](../README.md#roadmap), a deployment migrates
+its database and passes its health check but serves nothing outside its
+container. This page records the deployment as it is and as it will grow.
 
 ## Target deployment
 
-- One container from a release's image, pinned by the digest in that
-  release's `image.txt`, run as a Portainer stack behind Traefik, which
-  terminates HTTPS. The container publishes no host ports.
-- An existing PostgreSQL 19 server, the version the tests run against, reached
-  over a private network. Before the first start, a database superuser creates
-  one database and one login role that owns it. Shadetree applies its own
-  migrations.
-- A data volume for attachments.
-- Secrets come from the orchestrator, never from committed files. Missing or
-  invalid required settings stop startup.
-- The first admin account is created by running `shadetree user add` inside the
-  container.
+[`deploy/compose.yaml`](../deploy/compose.yaml) is the production stack, and
+Portainer deploys it from this repository as a git stack whose reference is a
+verified release's tag, so the owner's signed tag covers the stack file as
+well as the image:
 
-The repository ships only an example stack with placeholder hostnames and
-secrets. Site-specific Portainer and Traefik settings and the backup job belong
-in a private deployment repository.
+- Shadetree, from a release's image pinned by the digest in that release's
+  `image.txt`, and its own PostgreSQL 19, the version the tests run against.
+  Shadetree applies its own migrations at startup.
+- Both run on an internal network. Shadetree runs as a non-root user with a
+  read-only root filesystem, no capabilities, and a tmpfs at `/tmp`, and
+  publishes no ports. Its health check, `shadetree health`, passes only while
+  the database answers.
+- Until sign-in arrives, Shadetree listens only on loopback inside its
+  container, so the app is not reachable from outside it. Sign-in brings a
+  Traefik route that terminates HTTPS.
+- PostgreSQL's port is published where `POSTGRES_PUBLISH` says, for `psql` or
+  pgAdmin, such as on the host's tailnet address; without it, only on the
+  host's loopback at a random port. Every login needs the password. Its
+  `shadetree` role is a superuser, as the official image creates it, and
+  Shadetree uses the same role, so treat the password as full control of the
+  database.
+- PostgreSQL keeps its data in a named volume whose name carries the major
+  version. Attachments get a data volume when they arrive.
+- The first admin account will be created by running `shadetree user add`
+  inside the container.
+
+Every site-specific value is a stack environment variable set in Portainer,
+never a committed file, and missing required values stop the stack before it
+starts:
+
+- `SHADETREE_IMAGE` (required): the image from a verified release's
+  `image.txt`, as `just verify-release` prints it.
+- `POSTGRES_PASSWORD` (required): a URL-safe secret, such as the output of
+  `openssl rand -hex 32`, because it is part of Shadetree's database URL.
+  PostgreSQL reads it only when its volume is first created; after that,
+  changing the variable alone locks Shadetree out. To change it, first set the
+  new password in PostgreSQL with `docker exec -it <stack>-postgres-1 psql -U
+  shadetree -d shadetree -c '\password shadetree'`, then update the variable
+  and redeploy. If a first deploy failed and you change the password before
+  retrying, remove the `<stack>_postgres19` volume first; deleting the stack
+  in Portainer keeps it.
+- `SHADETREE_TIMEZONE` (required): the garage's IANA timezone.
+- `SHADETREE_GARAGE_NAME` (optional): titles the pages.
+- `POSTGRES_PUBLISH` (optional): where to publish PostgreSQL, as
+  `ADDRESS:PORT`, such as the host's tailnet address and `5432`.
+
+To set it up in Portainer, add a stack from a Git repository: this
+repository's URL, the reference `refs/tags/vX.Y.Z` of a release that
+`just verify-release` checked, and the compose path `deploy/compose.yaml`,
+with the variables above.
 
 ## Configuration
 
@@ -40,7 +75,8 @@ Environment variables:
   and refuses it if it is the Shadetree database, which it detects with
   `pg_control_system()`. PostgreSQL lets every role run that function unless
   a server administrator revokes it.
-- `serve` only: `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`. Until
+- `serve` and `health`: `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`;
+  `health` reads it to find the server it checks. Until
   accounts arrive in M2 it must be a literal loopback IP address and port, such
   as `127.0.0.1:8080` or `[::1]:8080`; host names, including `localhost`, are
   refused. The port must be a number from 1 to 65535, so `0`, an empty port,
@@ -61,9 +97,16 @@ prints per-vehicle totals to compare with its source, and can be re-run.
 ## Backups
 
 Once people log records in Shadetree, it holds the only copy of them, so backups
-come first. A scheduled job in the deployment stack, not the Shadetree binary,
-writes a nightly `pg_dump -Fc`, discards any dump that `pg_restore --list` cannot
-read, and copies the attachments directory. Both are pulled to separate storage.
+come first. The stack has no backup job yet. M2 adds one as a service in
+`deploy/compose.yaml`, not the Shadetree binary, that writes a nightly `pg_dump
+-Fc`, discards any dump that `pg_restore --list` cannot read, and copies the
+attachments directory, for pulling to separate storage. Until then, back up by
+hand, at least before each upgrade:
+
+```sh
+docker exec <stack>-postgres-1 pg_dump -Fc -U shadetree shadetree > shadetree.dump
+```
+
 Restore one backup into a scratch database by hand before retiring each older
 tool.
 
@@ -75,26 +118,37 @@ and reset made since the dump.
 ## Upgrades
 
 Each release is an immutable GitHub release whose `image.txt` names its image
-by digest. Before deploying one, check it from a checkout of this repository:
+by digest. To deploy one, check it from a checkout of this repository with
+`just verify-release vX.Y.Z`, which runs the commands below and prints the
+image. In the Portainer stack, set the reference to `refs/tags/vX.Y.Z` and
+`SHADETREE_IMAGE` to that image, together, so the stack file and the image
+always come from the same release, then pull and redeploy. Never deploy the
+stack from a branch, whose stack file no signature covers. The checks are:
 
 ```sh
 v=v0.0.1
 gh release download "$v" -R nugget/shadetree -p image.txt
 gh release verify "$v" -R nugget/shadetree
 gh release verify-asset "$v" image.txt -R nugget/shadetree
+git fetch --no-tags https://github.com/nugget/shadetree.git \
+    "+refs/tags/$v:refs/verify/$v" "+refs/heads/main:refs/verify/main"
+git verify-tag "refs/verify/$v"
+git merge-base --is-ancestor "refs/verify/$v" refs/verify/main
 gh attestation verify "oci://$(cat image.txt)" -R nugget/shadetree \
     --signer-workflow nugget/shadetree/.github/workflows/release.yml \
-    --source-ref "refs/tags/$v"
-git fetch --tags origin main
-git verify-tag "$v"
-git merge-base --is-ancestor "$v" origin/main
+    --source-ref "refs/tags/$v" \
+    --source-digest "$(git rev-parse "refs/verify/$v^{commit}")"
+git update-ref -d "refs/verify/$v" && git update-ref -d refs/verify/main
 ```
 
 These check that the release and its `image.txt` are unchanged since GitHub
-published them, that the release workflow built and attested the image from
-that tag, that the tag carries the owner's signature, and that it points at
-`main`. `git verify-tag` needs your git configured to trust the owner's key,
-for SSH signatures through `gpg.ssh.allowedSignersFile`. Then deploy the digest
+published them, that the tag carries the owner's signature and points at
+`main`, and that the release workflow built and attested the image from
+exactly the commit that tag names. The tag and `main` are fetched from the
+canonical repository rather than `origin`, which in a fork or mirror could
+serve a different tag of the same name. `git verify-tag` needs your git
+configured to trust the owner's key, for SSH signatures through
+`gpg.ssh.allowedSignersFile`. Then deploy the digest
 in `image.txt`. Never take a digest or a command from the release notes, which
 stay editable after publishing, and never deploy by tag, which can move.
 

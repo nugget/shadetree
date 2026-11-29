@@ -21,7 +21,15 @@ type stubStore struct {
 	vehicles   []store.Vehicle
 	vehicleErr error
 	fillsErr   error
+	pingErr    error
 	block      bool
+}
+
+func (s stubStore) Ping(ctx context.Context) error {
+	if err := s.wait(ctx); err != nil {
+		return err
+	}
+	return s.pingErr
 }
 
 func (s stubStore) wait(ctx context.Context) error {
@@ -201,6 +209,71 @@ func TestLogRequestsStatus(t *testing.T) {
 			}
 			if event.Status != test.want {
 				t.Fatalf("logged status = %d, want %d", event.Status, test.want)
+			}
+		})
+	}
+}
+
+// TestHealth checks GET /healthz's answer for a database that answers, one
+// that fails, and one that stalls past the health deadline. The failure's
+// cause must not reach the response.
+func TestHealth(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name       string
+		store      stubStore
+		wantStatus int
+		wantBody   string
+	}{
+		{name: "database answers", store: stubStore{}, wantStatus: http.StatusOK, wantBody: "ok\n"},
+		{name: "database fails", store: stubStore{pingErr: errors.New("ping Shadetree database: refused by db.example.internal")},
+			wantStatus: http.StatusServiceUnavailable, wantBody: "unavailable\n"},
+		{name: "database stalls", store: stubStore{block: true},
+			wantStatus: http.StatusServiceUnavailable, wantBody: "unavailable\n"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			code, body := serve(t, test.store, pageTimeout, "/healthz")
+			if code != test.wantStatus || body != test.wantBody {
+				t.Fatalf("GET /healthz = %d %q, want %d %q", code, body, test.wantStatus, test.wantBody)
+			}
+		})
+	}
+}
+
+// TestHealthLogLevel checks that a passing health check stays out of the
+// Info log, so frequent checks do not crowd it, while a failing one is logged.
+func TestHealthLogLevel(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name    string
+		store   stubStore
+		wantLog []string
+	}{
+		{name: "passing check", store: stubStore{}},
+		{name: "failing check", store: stubStore{pingErr: errors.New("ping failed")},
+			wantLog: []string{`"msg":"health check failed"`, `"msg":"http request"`, `"status":503`}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			var log bytes.Buffer
+			handler, err := newHandler(test.store, Options{Garage: "Example Garage", Location: time.UTC},
+				slog.New(slog.NewJSONHandler(&log, nil)), pageTimeout)
+			if err != nil {
+				t.Fatalf("newHandler() error = %v", err)
+			}
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/healthz", nil)
+			request.Host = "127.0.0.1:8080"
+			handler.ServeHTTP(httptest.NewRecorder(), request)
+			if len(test.wantLog) == 0 && log.Len() != 0 {
+				t.Fatalf("log = %q, want nothing at Info level", log.String())
+			}
+			for _, want := range test.wantLog {
+				if !strings.Contains(log.String(), want) {
+					t.Errorf("log = %q, want it to contain %s", log.String(), want)
+				}
 			}
 		})
 	}

@@ -19,6 +19,9 @@ type memoryStore struct {
 	fills   []store.Fill // in odometer order
 }
 
+// Ping always succeeds, since memory needs no database.
+func (memoryStore) Ping(context.Context) error { return nil }
+
 func (m memoryStore) Vehicles(context.Context) ([]store.Vehicle, error) {
 	return []store.Vehicle{m.vehicle}, nil
 }

@@ -1,5 +1,5 @@
-// Package web serves Shadetree's server-rendered, read-only pages: the fleet
-// and each vehicle's fuel log with its fuel economy.
+// Package web serves Shadetree's server-rendered, read-only pages, the fleet
+// and each vehicle's fuel log with its fuel economy, and a health check.
 //
 // [New] builds a single [http.Handler] for every route. It reads vehicles and
 // fills through a [Store], which [store.Store] implements, and takes the garage
@@ -11,6 +11,12 @@
 //	GET /               the fleet
 //	GET /vehicles/{id}  one vehicle's fuel log
 //	GET /static/{file}  the embedded stylesheets
+//	GET /healthz        "ok" when the database answers, else 503
+//
+// GET /healthz answers 200 with the plain-text body "ok" when [Store.Ping]
+// succeeds within 2 seconds, and 503 with "unavailable" otherwise. It says
+// nothing else about the failure, which it logs at Warn level as "health
+// check failed".
 //
 // GET routes also answer HEAD. The fleet lists every vehicle the Store
 // returns, in its order, with the number of fills, the date of the latest
@@ -58,7 +64,9 @@
 // The handler logs one "http request" event at Info level per request, with
 // its method, path without the query string, status, and duration_ms; refused
 // requests are logged too, and a response with no explicit status or body is
-// logged as the 200 that net/http sends. Each page's Store calls share a
+// logged as the 200 that net/http sends. A successful GET /healthz is logged
+// at Debug level instead, so a health check every few seconds does not crowd
+// the log. Each page's Store calls share a
 // deadline of 10 seconds, well inside serve's 30-second write timeout, so a
 // stalled database ends in a 500 page the browser still receives. A Store
 // error, including that deadline passing, is logged at Error level as "page
@@ -76,6 +84,7 @@ import (
 	"errors"
 	"fmt"
 	"html/template"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net"
@@ -122,8 +131,10 @@ const contentSecurityPolicy = "default-src 'none'; style-src 'self'; img-src 'se
 // which the handler shows as a 404 page. Fills returns a vehicle's fills that
 // are not deleted, in nondecreasing odometer order, as the fuel package's
 // economy calculation requires; a vehicle without fills returns no fills and
-// no error. Any other error becomes a 500 page.
+// no error. Any other error becomes a 500 page. Ping returns nil when the
+// database answers; GET /healthz calls it with a 2-second deadline.
 type Store interface {
+	Ping(ctx context.Context) error
 	Vehicles(ctx context.Context) ([]store.Vehicle, error)
 	Vehicle(ctx context.Context, id int64) (store.Vehicle, error)
 	Fills(ctx context.Context, vehicleID int64) ([]store.Fill, error)
@@ -192,6 +203,7 @@ func newHandler(s Store, opts Options, logger *slog.Logger, timeout time.Duratio
 	// {file} matches one nonempty segment, so GET /static/ itself is a 404
 	// rather than the file server's directory listing.
 	mux.Handle("GET /static/{file}", http.StripPrefix("/static/", http.FileServerFS(static)))
+	mux.HandleFunc("GET /healthz", a.health)
 
 	var handler http.Handler = mux
 	handler = http.NewCrossOriginProtection().Handler(handler)
@@ -210,6 +222,28 @@ func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.render(w, r, http.StatusOK, "fleet", page)
+}
+
+// healthTimeout bounds the database check behind GET /healthz, inside the
+// health command's own deadline so the check always gets an answer.
+const healthTimeout = 2 * time.Second
+
+// health answers GET /healthz with whether the database answers, and nothing
+// more, so the route can be public once Shadetree is reachable.
+func (a *app) health(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), healthTimeout)
+	defer cancel()
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	status, body := http.StatusOK, "ok\n"
+	if err := a.store.Ping(ctx); err != nil {
+		a.logger.WarnContext(r.Context(), "health check failed", "error", err)
+		status, body = http.StatusServiceUnavailable, "unavailable\n"
+	}
+	w.WriteHeader(status)
+	if _, err := io.WriteString(w, body); err != nil {
+		a.logger.DebugContext(r.Context(), "write response failed", "page", "health", "error", err)
+	}
 }
 
 func (a *app) vehicle(w http.ResponseWriter, r *http.Request) {
@@ -343,7 +377,11 @@ func logRequests(next http.Handler, logger *slog.Logger) http.Handler {
 		if status == 0 {
 			status = http.StatusOK
 		}
-		logger.InfoContext(r.Context(), "http request", "method", r.Method, "path", r.URL.Path,
+		level := slog.LevelInfo
+		if r.URL.Path == "/healthz" && status == http.StatusOK {
+			level = slog.LevelDebug
+		}
+		logger.Log(r.Context(), level, "http request", "method", r.Method, "path", r.URL.Path,
 			"status", status, "duration_ms", time.Since(start).Milliseconds())
 	})
 }

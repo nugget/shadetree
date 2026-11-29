@@ -1,5 +1,6 @@
 // Package store reads Shadetree's vehicles and fuel logs from PostgreSQL for
-// the web pages.
+// the web pages, and reports whether the database answers for the health
+// check.
 //
 // A [Store] wraps a connection pool and only reads: it skips rows that have
 // been soft-deleted, and returns values in each vehicle's own units without
@@ -89,6 +90,16 @@ type Store struct {
 // already migrated. The caller keeps ownership of db and closes it after the
 // Store is no longer used.
 func New(db *pgxpool.Pool) *Store { return &Store{db: db} }
+
+// Ping reports whether the database answers, by pinging it over a pooled
+// connection. It returns nil when it does, and otherwise an error wrapped with
+// "ping Shadetree database", which also matches ctx's error once ctx is done.
+func (s *Store) Ping(ctx context.Context) error {
+	if err := s.db.Ping(ctx); err != nil {
+		return fmt.Errorf("ping Shadetree database: %w", database.Redact(err))
+	}
+	return nil
+}
 
 // Vehicles returns every vehicle that has not been deleted, ordered by name
 // ignoring case, then by ID. It returns an empty slice, not nil, when there

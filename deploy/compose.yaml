@@ -1,0 +1,94 @@
+# Shadetree's production stack: Shadetree and its own PostgreSQL 19, on an
+# internal network. Portainer deploys this file from the repository as a git
+# stack whose reference is a verified release's tag, refs/tags/vX.Y.Z, so the
+# owner's signature covers this file as well as the image. Every
+# site-specific value is a stack environment variable set in Portainer and
+# never committed here:
+#
+#   SHADETREE_IMAGE        Required. The image named in the same release's
+#                          image.txt, ghcr.io/nugget/shadetree@sha256:...;
+#                          `just verify-release vX.Y.Z` checks the release and
+#                          prints it. Never a tag, which can move.
+#   POSTGRES_PASSWORD      Required. A URL-safe secret, such as the output of
+#                          `openssl rand -hex 32`, since it goes into a URL.
+#                          PostgreSQL reads it only when its volume is first
+#                          created; see docs/install.md to change it later.
+#   SHADETREE_TIMEZONE     Required. The garage's IANA timezone, such as
+#                          America/Denver.
+#   SHADETREE_GARAGE_NAME  Optional. Titles the pages; Shadetree when unset.
+#   POSTGRES_PUBLISH       Optional. Where the host publishes PostgreSQL for
+#                          psql or pgAdmin, as ADDRESS:PORT, such as the host's
+#                          tailnet address and 5432. Unset, it is published
+#                          only on the host's loopback, on a random port.
+#
+# Until sign-in arrives, Shadetree listens only on loopback inside its
+# container, so the app is not reachable from outside it. The Traefik route
+# comes with sign-in.
+
+services:
+  app:
+    image: ${SHADETREE_IMAGE:?set SHADETREE_IMAGE to the image in a verified release's image.txt}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SHADETREE_DATABASE_URL: postgres://shadetree:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/shadetree?sslmode=disable
+      SHADETREE_TIMEZONE: ${SHADETREE_TIMEZONE:?set SHADETREE_TIMEZONE to the garage's IANA timezone}
+      SHADETREE_GARAGE_NAME: ${SHADETREE_GARAGE_NAME:-}
+    healthcheck:
+      # The image has no shell or HTTP client; `shadetree health` asks the
+      # server for GET /healthz, which checks the database.
+      test: ["CMD", "/shadetree", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    networks:
+      - backend
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:19.0-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+    environment:
+      POSTGRES_USER: shadetree
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: shadetree
+    volumes:
+      # 18 and later keep PGDATA at /var/lib/postgresql/<major>/docker. The
+      # volume's name carries the major version, because a data directory
+      # opens only with the major version that wrote it.
+      - postgres19:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "--quiet", "--host", "127.0.0.1", "--username", "shadetree", "--dbname", "shadetree"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+    # Logins need POSTGRES_PASSWORD; the official image requires a password
+    # for every connection that does not use its local socket.
+    ports:
+      - "${POSTGRES_PUBLISH:-127.0.0.1:}:5432"
+    networks:
+      - backend
+      - published
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+networks:
+  # No route in or out of the stack. Shadetree uses only this one.
+  backend:
+    internal: true
+  # Docker publishes ports only from a network that is not internal, so
+  # PostgreSQL alone also joins this one.
+  published: {}
+
+volumes:
+  postgres19:

@@ -149,8 +149,10 @@ Run `shadetree import lubelogger` first, then `shadetree import roadtrip
 -vehicles MAPPING.json EXPORT.csv...` with one Road Trip CSV export per vehicle.
 The mapping file is described in [design.md](design.md#imports). Each command
 prints per-vehicle totals to compare with its source, and can be re-run.
-Inside the deployed container they can reach another database only by IP
-address, because the container looks up no names outside its stack.
+Inside the deployed container, they can name only a database whose
+container shares one of Shadetree's networks, including Traefik's, because
+Docker answers those names itself and the container sends no lookups to
+outside DNS. Reach any other database by its IP address.
 
 ## Backups
 

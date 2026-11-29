@@ -23,8 +23,8 @@ yet. The current milestone is **M2 API in production** in the
 - **A handful of people.** An admin, family, and shop staff each sign in with a
   local account, and records show who entered them.
 - **The records a garage keeps:** vehicles, fuel fill-ups with MPG,
-  maintenance schedules, service/repair/upgrade work with parts and
-  attachments, and costs.
+  registrations and renewals, maintenance schedules, service/repair/upgrade
+  work with parts and attachments, and costs.
 - **Phone first.** Fuel is logged at the pump and work in the shop, so every
   entry form has to work well on a phone.
 - **Bring your history.** Import from [LubeLogger](https://github.com/hargata/lubelog)
@@ -47,20 +47,21 @@ milestone.
   Trip's on every full fill whose calculation uses only Road Trip fills with
   whole-number odometer readings.
 - **M2 API in production.** The schema drives the API, and the API drives the
-  web UI, so the data comes first: a prototype schema for vehicles, fuel, job
-  types with per-vehicle schedules, worklists, work records, attachments, and
-  a change history. Then tooling that builds, signs, and deploys the stack to
-  production in one painless step, since that will happen constantly; local
-  users with API tokens; a JSON API over the schema behind Traefik's HTTPS;
-  and verified nightly backups. The first clients are curl, scripts, and other
-  HTTP clients.
+  web UI, so the data comes first: a prototype schema for vehicles, fuel,
+  registrations, job types with per-vehicle schedules, worklists, work
+  records, attachments, and a change history. Then tooling that builds, signs,
+  and deploys the stack to production in one painless step, since that will
+  happen constantly; local users with API tokens; a JSON API over the schema
+  behind Traefik's HTTPS; and verified nightly backups. The first clients are
+  curl, scripts, and other HTTP clients.
   *Done when* a deploy is one command, a client with a token reads and writes
   records through the production API, and one backup has been restored.
 - **M3 Web UI, v0.1.** Browser sign-in and pages built on the API: phone fuel
-  and work entry, a vehicle timeline, schedules and pick lists, and cost
-  totals. The LubeLogger work and attachment import and the Road Trip
-  maintenance import arrive too. Fuel, then vehicles and work, cut over from
-  Road Trip and LubeLogger after a final import, and both are retired.
+  and work entry, a vehicle timeline, schedules and pick lists, registration
+  renewals, and cost totals. The LubeLogger work and attachment import and the
+  Road Trip maintenance import arrive too. Fuel, then vehicles and work, cut
+  over from Road Trip and LubeLogger after a final import, and both are
+  retired.
   *Done when* two weeks of fills and a week of real shop jobs exist only in
   Shadetree, and LubeLogger's address serves Shadetree.
 

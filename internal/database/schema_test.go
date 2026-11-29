@@ -99,6 +99,23 @@ func TestSchemaRejects(t *testing.T) {
 			code: uniqueViolation, want: "fuel_logs_import_source_key",
 		},
 		{
+			name: "registration for an unknown vehicle",
+			sql:  `INSERT INTO registrations (vehicle_id, jurisdiction, issued_on) VALUES (-1, 'US-TX', '2026-01-01')`,
+			code: foreignKeyViolation, want: "registrations_vehicle_id_fkey",
+		},
+		{
+			name: "registration without a jurisdiction",
+			sql:  `INSERT INTO registrations (vehicle_id, issued_on) VALUES ($1, '2026-01-01')`,
+			args: []any{p.vehicle},
+			code: notNullViolation, want: "jurisdiction",
+		},
+		{
+			name: "registration without an issue date",
+			sql:  `INSERT INTO registrations (vehicle_id, jurisdiction) VALUES ($1, 'US-TX')`,
+			args: []any{p.vehicle},
+			code: notNullViolation, want: "issued_on",
+		},
+		{
 			name: "users sharing a username",
 			sql:  `INSERT INTO users (username) VALUES ('tester')`,
 			code: uniqueViolation, want: "users_username_key",

@@ -90,6 +90,44 @@ CREATE TABLE fuel_logs (
 );
 CREATE INDEX fuel_logs_vehicle_odometer ON fuel_logs (vehicle_id, odometer);
 
+-- One registration period for a vehicle. Renewing adds a row, so the rows are
+-- the vehicle's registration history, and the most recently issued one is
+-- current. The jurisdiction sets the expiry, so a renewal is due at the
+-- current row's expires_on rather than computed like a maintenance schedule.
+-- A vehicle that is never registered, such as a mower, has no rows.
+CREATE TABLE registrations (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    vehicle_id bigint NOT NULL REFERENCES vehicles,
+    -- Where it is registered, as an ISO 3166-2 code such as 'US-TX', or an
+    -- ISO 3166-1 alpha-2 code such as 'DE' where registration is national.
+    jurisdiction text NOT NULL,
+    -- The plate this registration was issued for; vehicles.plate is the one
+    -- on the vehicle now.
+    plate text NOT NULL DEFAULT '',
+    -- The kind of registration, such as 'passenger', 'antique', 'trailer', or
+    -- 'non-operation' for a vehicle kept off the road.
+    class text NOT NULL DEFAULT '',
+    -- When it was issued or renewed. The latest issued registration is the
+    -- current one, so every row needs this date.
+    issued_on date NOT NULL,
+    -- When it lapses. Null means it does not expire, so there is nothing to
+    -- renew, as for a vehicle filed as kept off the road.
+    expires_on date,
+    -- The fees and taxes paid for this period.
+    cost_cents bigint,
+    -- Anything jurisdiction-specific, such as the county or a sticker number:
+    -- {"county": "…", "sticker": "…"}.
+    details jsonb NOT NULL DEFAULT '{}',
+    notes text NOT NULL DEFAULT '',
+    import_source text UNIQUE,
+    created_by bigint REFERENCES users,
+    updated_by bigint REFERENCES users,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    deleted_at timestamptz
+);
+CREATE INDEX registrations_vehicle ON registrations (vehicle_id, issued_on);
+
 -- A kind of job: "Oil change", "Brake pad service". The parts and tools here
 -- are the defaults for any vehicle.
 CREATE TABLE job_types (
@@ -115,8 +153,9 @@ CREATE TABLE vehicle_jobs (
     vehicle_id bigint NOT NULL REFERENCES vehicles,
     job_type_id bigint NOT NULL REFERENCES job_types,
     -- What the manual says: {"every_distance": 10000, "every_months": 12}.
-    -- Also first-at ("first_distance"), one-time, and wear limits
-    -- ({"wear": {"limit_mm": 3, "positions": ["front_left", …]}}).
+    -- Also first-at ("first_distance"), one-time, wear limits
+    -- ({"wear": {"limit_mm": 3, "positions": ["front_left", …]}}), and a lead
+    -- time before the registration expires ({"before_registration_days": 90}).
     factory_rule jsonb NOT NULL DEFAULT '{}',
     -- Your override, same shape. Null means follow the factory rule.
     rule jsonb,
@@ -210,8 +249,8 @@ CREATE TABLE work_record_jobs (
 );
 
 -- A file or a link attached to anything: a vehicle, a job type, a vehicle
--- job, a work record or a fill. Files live on the data volume under their
--- SHA-256.
+-- job, a work record, a fill or a registration. Files live on the data volume
+-- under their SHA-256.
 CREATE TABLE attachments (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     -- The table the attachment belongs to, such as 'vehicle_jobs'.

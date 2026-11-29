@@ -154,8 +154,8 @@ CREATE TABLE vehicle_jobs (
     job_type_id bigint NOT NULL REFERENCES job_types,
     -- What the manual says: {"every_distance": 10000, "every_months": 12}.
     -- Also first-at ("first_distance"), one-time, wear limits
-    -- ({"wear": {"limit_mm": 3, "positions": ["front_left", …]}}), and a
-    -- window before the registration expires ({"before_registration_days": 90}).
+    -- ({"wear": {"limit_mm": 3, "positions": ["front_left", …]}}), and a lead
+    -- time before the registration expires ({"before_registration_days": 90}).
     factory_rule jsonb NOT NULL DEFAULT '{}',
     -- Your override, same shape. Null means follow the factory rule.
     rule jsonb,

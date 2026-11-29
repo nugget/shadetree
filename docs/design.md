@@ -59,7 +59,7 @@ Schedules, odometer readings, and due jobs:
 
 - A schedule rule is JSON, such as `{"every_distance": 5000, "every_months":
   6}`; whichever limit comes first makes the job due. A rule may also give a
-  first interval, a wear limit, or a window before the registration expires.
+  first interval, a wear limit, or a lead time before the registration expires.
   `factory_rule` holds what the manual says and `rule` the owner's override,
   with `rule_note` saying why, so an override never loses the factory value.
   An override, or switching a job off, also writes an event.
@@ -79,8 +79,9 @@ Schedules, odometer readings, and due jobs:
 - An inspection that must pass before renewal, such as an emissions test in a
   Texas emissions county, is a vehicle job with a rule such as
   `{"before_registration_days": 90}`. It comes due that many days before the
-  current registration expires, and only a test done inside that window
-  counts, because Texas accepts the test only in the 90 days before expiry.
+  current registration expires. A test counts toward that renewal if it was
+  done no earlier than that, so one done after the registration lapsed still
+  counts for a late renewal, as Texas allows.
 
 Conventions:
 

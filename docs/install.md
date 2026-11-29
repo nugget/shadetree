@@ -76,16 +76,43 @@ Environment variables:
   `pg_control_system()`. PostgreSQL lets every role run that function unless
   a server administrator revokes it.
 - `serve` and `health`: `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`;
-  `health` reads it to find the server it checks. Until
-  accounts arrive in M2 it must be a literal loopback IP address and port, such
+  `health` reads it to find the server it checks. It serves the pages, which
+  have no sign-in, so it must be a literal loopback IP address and port, such
   as `127.0.0.1:8080` or `[::1]:8080`; host names, including `localhost`, are
   refused. The port must be a number from 1 to 65535, so `0`, an empty port,
   and service names such as `http` are refused.
+- `serve` only: `SHADETREE_API_LISTEN` is optional. When set, `serve` also
+  listens there and answers only the API, which needs a token on every
+  request, so a reverse proxy can expose it without the pages. Its host must
+  be a literal IP address, or empty for every interface, such as `:8081`, and
+  its port must differ from `SHADETREE_LISTEN`'s.
 - `serve` only: `SHADETREE_GARAGE_NAME` is optional, titles the pages, and
   defaults to `Shadetree`.
 
 Later milestones add their settings here, such as trusted proxy networks in
 M2, and the public URL, logo, and data directory in M3.
+
+## Accounts and tokens
+
+API clients authenticate with tokens, which the `user` and `token` commands
+manage. They need only `SHADETREE_DATABASE_URL`, never migrate the database,
+and refuse one whose schema does not match their build. Run them inside the
+container, where the build always matches; Portainer's console can run
+`/shadetree token list` as a custom command even though the image has no
+shell. They also run from a checkout of the matching release against the
+database's published port.
+
+```sh
+shadetree user add -admin -name "Your Name" you
+shadetree token create -name laptop -expires 90d you   # prints the token once
+shadetree token list
+shadetree token revoke TOKEN_ID                        # the ID that token list shows
+shadetree user disable someone                         # also revokes their tokens
+```
+
+Clients send the token in an `Authorization: Bearer` header. `GET
+/api/v1/whoami` answers with the user and token it names, which is a quick way
+to check one.
 
 ## Importing history
 

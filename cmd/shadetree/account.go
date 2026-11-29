@@ -1,0 +1,291 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"strconv"
+	"strings"
+	"text/tabwriter"
+	"time"
+
+	"github.com/nugget/shadetree/internal/account"
+	"github.com/nugget/shadetree/internal/config"
+	"github.com/nugget/shadetree/internal/database"
+)
+
+// openAccounts opens the database that SHADETREE_DATABASE_URL names and
+// requires its schema to match this binary, without migrating it, so an
+// administrative command run from a newer checkout never migrates a deployed
+// database ahead of its server. It returns the account service and a
+// function that closes the pool.
+func openAccounts(ctx context.Context, getenv func(string) string) (*account.Service, func(), error) {
+	url, err := config.LoadDatabaseURL(getenv)
+	if err != nil {
+		return nil, nil, err
+	}
+	pool, err := database.Open(ctx, url)
+	if err != nil {
+		return nil, nil, fmt.Errorf("open Shadetree database: %w", err)
+	}
+	if err := database.RequireCurrent(ctx, pool); err != nil {
+		pool.Close()
+		return nil, nil, err
+	}
+	return account.New(pool, account.Options{}), pool.Close, nil
+}
+
+// newFlags returns a flag set whose parse errors are returned rather than
+// printed, so they reach stderr as the one "command failed" event.
+func newFlags(name string) *flag.FlagSet {
+	flags := flag.NewFlagSet(name, flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	return flags
+}
+
+// parseArgs parses args into flags and requires exactly want positional
+// arguments after them. Flags must come first, so a flag after a positional
+// argument is refused rather than silently read as one.
+func parseArgs(flags *flag.FlagSet, args []string, want int) error {
+	if err := flags.Parse(args); err != nil {
+		return fmt.Errorf("%w; %s", err, usage)
+	}
+	if flags.NArg() != want {
+		return errors.New(usage)
+	}
+	return nil
+}
+
+// runUser runs `user add`, `user list`, `user disable`, and `user revoke-all`.
+func runUser(ctx context.Context, args []string, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
+	if len(args) == 0 {
+		return errors.New(usage)
+	}
+	flags := newFlags("user " + args[0])
+	switch args[0] {
+	case "add":
+		admin := flags.Bool("admin", false, "make the user an administrator")
+		name := flags.String("name", "", "the user's display name")
+		if err := parseArgs(flags, args[1:], 1); err != nil {
+			return err
+		}
+		accounts, done, err := openAccounts(ctx, getenv)
+		if err != nil {
+			return err
+		}
+		defer done()
+		user, err := accounts.AddUser(ctx, flags.Arg(0), *name, *admin)
+		if err != nil {
+			return err
+		}
+		logger.InfoContext(ctx, "user added", "username", user.Username, "admin", user.Admin)
+		return writeLine(output, "Added user %s.", user.Username)
+	case "list":
+		if err := parseArgs(flags, args[1:], 0); err != nil {
+			return err
+		}
+		accounts, done, err := openAccounts(ctx, getenv)
+		if err != nil {
+			return err
+		}
+		defer done()
+		users, err := accounts.Users(ctx)
+		if err != nil {
+			return err
+		}
+		return writeUsers(output, users)
+	case "disable":
+		if err := parseArgs(flags, args[1:], 1); err != nil {
+			return err
+		}
+		accounts, done, err := openAccounts(ctx, getenv)
+		if err != nil {
+			return err
+		}
+		defer done()
+		revoked, err := accounts.DisableUser(ctx, flags.Arg(0))
+		if err != nil {
+			return err
+		}
+		logger.InfoContext(ctx, "user disabled", "username", flags.Arg(0), "tokens_revoked", revoked)
+		return writeLine(output, "Disabled user %s and revoked %s.", flags.Arg(0), tokenCount(revoked))
+	case "revoke-all":
+		if err := parseArgs(flags, args[1:], 0); err != nil {
+			return err
+		}
+		accounts, done, err := openAccounts(ctx, getenv)
+		if err != nil {
+			return err
+		}
+		defer done()
+		revoked, err := accounts.RevokeAllTokens(ctx)
+		if err != nil {
+			return err
+		}
+		logger.InfoContext(ctx, "all tokens revoked", "tokens_revoked", revoked)
+		return writeLine(output, "Revoked %s.", tokenCount(revoked))
+	default:
+		return errors.New(usage)
+	}
+}
+
+// runToken runs `token create`, `token list`, and `token revoke`.
+func runToken(ctx context.Context, args []string, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
+	if len(args) == 0 {
+		return errors.New(usage)
+	}
+	flags := newFlags("token " + args[0])
+	switch args[0] {
+	case "create":
+		name := flags.String("name", "", "what the token is for, such as laptop")
+		expires := flags.String("expires", "90d", "lifetime: days such as 90d, or a duration such as 12h")
+		if err := parseArgs(flags, args[1:], 1); err != nil {
+			return err
+		}
+		lifetime, err := parseLifetime(*expires)
+		if err != nil {
+			return err
+		}
+		accounts, done, err := openAccounts(ctx, getenv)
+		if err != nil {
+			return err
+		}
+		defer done()
+		issued, err := accounts.CreateToken(ctx, flags.Arg(0), *name, lifetime)
+		if err != nil {
+			return err
+		}
+		logger.InfoContext(ctx, "token created", "username", flags.Arg(0), "token", issued.PublicID,
+			"name", strings.TrimSpace(*name), "expires_at", issued.ExpiresAt)
+		// The token alone, so a script can capture it. This is its only copy.
+		return writeLine(output, "%s", issued.Token)
+	case "list":
+		if err := flags.Parse(args[1:]); err != nil {
+			return fmt.Errorf("%w; %s", err, usage)
+		}
+		if flags.NArg() > 1 {
+			return errors.New(usage)
+		}
+		accounts, done, err := openAccounts(ctx, getenv)
+		if err != nil {
+			return err
+		}
+		defer done()
+		tokens, err := accounts.Tokens(ctx, flags.Arg(0))
+		if err != nil {
+			return err
+		}
+		return writeTokens(output, tokens, time.Now())
+	case "revoke":
+		if err := parseArgs(flags, args[1:], 1); err != nil {
+			return err
+		}
+		accounts, done, err := openAccounts(ctx, getenv)
+		if err != nil {
+			return err
+		}
+		defer done()
+		if err := accounts.RevokeToken(ctx, flags.Arg(0)); err != nil {
+			return err
+		}
+		logger.InfoContext(ctx, "token revoked", "token", flags.Arg(0))
+		return writeLine(output, "Revoked token %s.", flags.Arg(0))
+	default:
+		return errors.New(usage)
+	}
+}
+
+// parseLifetime reads a token lifetime: a whole number of days such as
+// "90d", or a duration that [time.ParseDuration] accepts, such as "12h".
+// [account.Service.CreateToken] enforces the bounds.
+func parseLifetime(text string) (time.Duration, error) {
+	if days, ok := strings.CutSuffix(text, "d"); ok {
+		n, err := strconv.ParseUint(days, 10, 16)
+		if err != nil || n == 0 {
+			return 0, fmt.Errorf("-expires %q must be a whole number of days, such as 90d, or a duration, such as 12h", text)
+		}
+		return time.Duration(n) * 24 * time.Hour, nil
+	}
+	lifetime, err := time.ParseDuration(text)
+	if err != nil {
+		return 0, fmt.Errorf("-expires %q must be a whole number of days, such as 90d, or a duration, such as 12h", text)
+	}
+	return lifetime, nil
+}
+
+func tokenCount(n int64) string {
+	if n == 1 {
+		return "1 token"
+	}
+	return strconv.FormatInt(n, 10) + " tokens"
+}
+
+func writeLine(output io.Writer, format string, args ...any) error {
+	if _, err := fmt.Fprintf(output, format+"\n", args...); err != nil {
+		return fmt.Errorf("write output: %w", err)
+	}
+	return nil
+}
+
+// writeUsers prints users as a table, in the order given.
+func writeUsers(output io.Writer, users []account.User) error {
+	rows := make([][]string, 0, len(users))
+	for _, u := range users {
+		state := "active"
+		if u.DisabledAt != nil {
+			state = "disabled " + formatTime(*u.DisabledAt)
+		}
+		rows = append(rows, []string{u.Username, orDash(u.DisplayName), strconv.FormatBool(u.Admin), formatTime(u.CreatedAt), state})
+	}
+	return writeTable(output, []string{"USERNAME", "NAME", "ADMIN", "CREATED", "STATE"}, rows)
+}
+
+// writeTokens prints tokens as a table, in the order given, with each one's
+// state as of now. It never prints a secret, since the tokens hold none.
+func writeTokens(output io.Writer, tokens []account.Token, now time.Time) error {
+	rows := make([][]string, 0, len(tokens))
+	for _, t := range tokens {
+		state := "active"
+		switch {
+		case t.RevokedAt != nil:
+			state = "revoked " + formatTime(*t.RevokedAt)
+		case !now.Before(t.ExpiresAt):
+			state = "expired"
+		}
+		lastUsed := "never"
+		if t.LastUsedAt != nil {
+			lastUsed = formatTime(*t.LastUsedAt)
+		}
+		rows = append(rows, []string{t.PublicID, t.Username, t.Name, formatTime(t.CreatedAt), formatTime(t.ExpiresAt), lastUsed, state})
+	}
+	return writeTable(output, []string{"ID", "USER", "NAME", "CREATED", "EXPIRES", "LAST USED", "STATE"}, rows)
+}
+
+// writeTable prints a header and rows as space-aligned columns.
+func writeTable(output io.Writer, header []string, rows [][]string) error {
+	table := tabwriter.NewWriter(output, 0, 0, 2, ' ', 0)
+	for _, row := range append([][]string{header}, rows...) {
+		if _, err := fmt.Fprintln(table, strings.Join(row, "\t")); err != nil {
+			return fmt.Errorf("write output: %w", err)
+		}
+	}
+	if err := table.Flush(); err != nil {
+		return fmt.Errorf("write output: %w", err)
+	}
+	return nil
+}
+
+// formatTime shows a time in UTC to the minute.
+func formatTime(t time.Time) string {
+	return t.UTC().Format("2006-01-02 15:04Z")
+}
+
+func orDash(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
+}

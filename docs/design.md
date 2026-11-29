@@ -181,9 +181,12 @@ LubeLogger work.
 
 ## Accounts and security
 
-Until accounts exist in M2, `serve` listens only on a loopback address and
-refuses any other. A deployment may be reachable from the internet, so from M2
-this minimum applies before anyone but the developer uses it:
+The pages have no sign-in, so they are served only on `serve`'s loopback
+address, which refuses any other. The API, under `/api/v1/`, needs a token on
+every request and may also have its own listen address, which answers the API
+alone, so a reverse proxy can expose it without the pages. A deployment may be
+reachable from the internet, so from M2 this minimum applies before anyone but
+the developer uses it:
 
 - **API tokens:** a token is minted from the command line for a named user,
   has an expiry, and is printed once. It pairs a public ID with a 256-bit
@@ -191,12 +194,16 @@ this minimum applies before anyone but the developer uses it:
   secret is compared with it in constant time. Clients send a token only in an
   `Authorization: Bearer` header, never in a URL. A token can be revoked, and
   records when it was last used. Any valid token has full access for now;
-  scopes wait until a client needs less.
+  scopes wait until a client needs less. Every refusal, whatever its reason,
+  is the same 401, and a database outage is a 503, never a 401.
 - **Accounts:** `shadetree user add` (optionally as admin) creates an account,
   and `shadetree user disable` disables one, which stops its tokens and
   sessions working. `shadetree user revoke-all` ends every token, session, and
   unused link, for use after a database restore. There are no default
-  credentials and no signup.
+  credentials and no signup. These commands, and `shadetree token create`,
+  `list`, and `revoke`, write an audit event for each change and never
+  migrate the database: they refuse a schema that does not match their
+  build, so one run from a newer checkout cannot migrate a deployed database.
 - **Routes deny by default.** A test checks that every non-public route rejects
   anonymous requests and that admin routes reject non-admins.
 - **HTTP:** server and handler timeouts, request body limits, strict input

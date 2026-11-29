@@ -3,11 +3,13 @@
 // value is an error rather than a guess.
 //
 // [Load] reads the settings that `serve` and `import` share, the database URL
-// and garage timezone. [LoadServe] reads the optional settings that only
-// `serve` uses and refuses any listen address that is not loopback. Both take
-// a getenv function, normally [os.Getenv], so callers and tests supply the
-// environment explicitly. An import source's database URL is read by the
-// import command that uses it, not here.
+// and garage timezone, and [LoadDatabaseURL] reads the database URL alone for
+// the administrative commands. [LoadServe] reads the optional settings that
+// only `serve` uses: it refuses any pages listen address that is not loopback,
+// and allows the API its own listen address. All take a getenv function,
+// normally [os.Getenv], so callers and tests supply the environment
+// explicitly. An import source's database URL is read by the import command
+// that uses it, not here.
 package config
 
 import (
@@ -48,15 +50,26 @@ type Config struct {
 // "Local" or not a known IANA name; an unknown name's error wraps the one from
 // [time.LoadLocation]. No error includes the database URL.
 func Load(getenv func(string) string) (Config, error) {
-	databaseURL := getenv(DatabaseURLEnv)
-	if databaseURL == "" {
-		return Config{}, fmt.Errorf("%s is required", DatabaseURLEnv)
+	databaseURL, err := LoadDatabaseURL(getenv)
+	if err != nil {
+		return Config{}, err
 	}
 	location, err := loadLocation(getenv(TimezoneEnv))
 	if err != nil {
 		return Config{}, err
 	}
 	return Config{DatabaseURL: databaseURL, Location: location}, nil
+}
+
+// LoadDatabaseURL reads [DatabaseURLEnv] alone through getenv, for commands
+// that need the database but not the garage timezone. It returns an error
+// naming the variable when it is unset or empty; no error includes the URL.
+func LoadDatabaseURL(getenv func(string) string) (string, error) {
+	databaseURL := getenv(DatabaseURLEnv)
+	if databaseURL == "" {
+		return "", fmt.Errorf("%s is required", DatabaseURLEnv)
+	}
+	return databaseURL, nil
 }
 
 // loadLocation requires an IANA timezone name. time.LoadLocation would read ""
@@ -76,11 +89,14 @@ func loadLocation(name string) (*time.Location, error) {
 	return location, nil
 }
 
-// Names of the environment variables that [LoadServe] reads. Both are
+// Names of the environment variables that [LoadServe] reads. All are
 // optional.
 const (
 	// ListenEnv names the address `serve` listens on; see [Serve.Listen].
 	ListenEnv = "SHADETREE_LISTEN"
+	// APIListenEnv names the address where `serve` also answers the API
+	// alone; see [Serve.APIListen].
+	APIListenEnv = "SHADETREE_API_LISTEN"
 	// GarageNameEnv names the garage name that titles the pages.
 	GarageNameEnv = "SHADETREE_GARAGE_NAME"
 )
@@ -92,23 +108,32 @@ const DefaultListen = "127.0.0.1:8080"
 // Serve holds the settings that only `serve` reads.
 type Serve struct {
 	// Listen is a host:port whose host is a literal loopback IP address, such
-	// as 127.0.0.1 or [::1]. Until accounts arrive, Shadetree has no sign-in,
+	// as 127.0.0.1 or [::1]. It serves the pages, which have no sign-in,
 	// so LoadServe refuses any other host, including host names such as
 	// localhost and an empty host that would listen on every interface. The
 	// port must be decimal digits naming a port from 1 to 65535, so a missing
 	// or zero port, which would listen on an ephemeral port, and a service
 	// name such as http are refused.
 	Listen string
+	// APIListen is empty, or a host:port where serve also listens and answers
+	// only the API, which every request must authenticate to, and never the
+	// pages. Its host is a literal IP address of any kind, or empty to listen
+	// on every interface; a host name is refused, so the address never
+	// depends on name resolution. Its port follows Listen's rules and must
+	// differ from Listen's port.
+	APIListen string
 	// GarageName titles the pages. LoadServe trims surrounding white space
 	// and uses "Shadetree" when nothing remains.
 	GarageName string
 }
 
-// LoadServe reads [ListenEnv] and [GarageNameEnv] through getenv, normally
-// [os.Getenv]. It uses [DefaultListen] when ListenEnv is unset or empty, and
-// sets GarageName as described on [Serve]. It returns an error naming
-// ListenEnv when the address is not host:port, its host is not a loopback IP
-// address, or its port is not a number from 1 to 65535.
+// LoadServe reads [ListenEnv], [APIListenEnv], and [GarageNameEnv] through
+// getenv, normally [os.Getenv]. It uses [DefaultListen] when ListenEnv is
+// unset or empty, and sets GarageName as described on [Serve]. It returns an
+// error naming ListenEnv when that address is not host:port, its host is not
+// a loopback IP address, or its port is not a number from 1 to 65535, and an
+// error naming APIListenEnv when that address breaks the rules on
+// [Serve.APIListen].
 func LoadServe(getenv func(string) string) (Serve, error) {
 	listen := getenv(ListenEnv)
 	if listen == "" {
@@ -119,16 +144,32 @@ func LoadServe(getenv func(string) string) (Serve, error) {
 		return Serve{}, fmt.Errorf("%s: %w", ListenEnv, err)
 	}
 	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
-		return Serve{}, fmt.Errorf("%s must be a loopback IP address and port, such as %s; Shadetree has no sign-in yet", ListenEnv, DefaultListen)
+		return Serve{}, fmt.Errorf("%s must be a loopback IP address and port, such as %s; the pages it serves have no sign-in", ListenEnv, DefaultListen)
 	}
 	if err := checkPort(port); err != nil {
 		return Serve{}, fmt.Errorf("%s: %w", ListenEnv, err)
+	}
+	apiListen := getenv(APIListenEnv)
+	if apiListen != "" {
+		apiHost, apiPort, err := net.SplitHostPort(apiListen)
+		if err != nil {
+			return Serve{}, fmt.Errorf("%s: %w", APIListenEnv, err)
+		}
+		if apiHost != "" && net.ParseIP(apiHost) == nil {
+			return Serve{}, fmt.Errorf("%s must be a literal IP address and port, or a port alone such as :8081", APIListenEnv)
+		}
+		if err := checkPort(apiPort); err != nil {
+			return Serve{}, fmt.Errorf("%s: %w", APIListenEnv, err)
+		}
+		if apiPort == port {
+			return Serve{}, fmt.Errorf("%s must use a different port from %s", APIListenEnv, ListenEnv)
+		}
 	}
 	name := strings.TrimSpace(getenv(GarageNameEnv))
 	if name == "" {
 		name = "Shadetree"
 	}
-	return Serve{Listen: listen, GarageName: name}, nil
+	return Serve{Listen: listen, APIListen: apiListen, GarageName: name}, nil
 }
 
 // checkPort requires a port number from 1 to 65535 in decimal digits.

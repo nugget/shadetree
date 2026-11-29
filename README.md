@@ -11,7 +11,8 @@ what needs attention next. Your garage, your records, your infrastructure.
 Pre-alpha. `shadetree import lubelogger` and `shadetree import roadtrip` load
 vehicles and fuel history into PostgreSQL, and `shadetree serve` shows the
 fleet and each vehicle's fuel log with MPG on a loopback address, without
-sign-in. The database holds a prototype schema for the whole MVP object model,
+sign-in. A first JSON API, under `/api/v1/`, answers clients that present an
+API token, which `shadetree token create` issues. The database holds a prototype schema for the whole MVP object model,
 including maintenance schedules and work records that nothing reads or writes
 yet. The current milestone is **M2 API in production** in the
 [roadmap](#roadmap).

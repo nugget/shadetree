@@ -68,11 +68,22 @@ func TestLoad(t *testing.T) {
 func TestLoadServe(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name, listen, garage string
-		want                 config.Serve
-		wantErr              string
+		name, listen, garage, apiListen string
+		want                            config.Serve
+		wantErr                         string
 	}{
 		{name: "defaults", want: config.Serve{Listen: "127.0.0.1:8080", GarageName: "Shadetree"}},
+		{name: "API on every interface", apiListen: ":8081",
+			want: config.Serve{Listen: "127.0.0.1:8080", APIListen: ":8081", GarageName: "Shadetree"}},
+		{name: "API on an IPv4 address", apiListen: "0.0.0.0:8081",
+			want: config.Serve{Listen: "127.0.0.1:8080", APIListen: "0.0.0.0:8081", GarageName: "Shadetree"}},
+		{name: "API on an IPv6 address", apiListen: "[::]:8081",
+			want: config.Serve{Listen: "127.0.0.1:8080", APIListen: "[::]:8081", GarageName: "Shadetree"}},
+		{name: "API on a host name", apiListen: "api.example.com:8081", wantErr: config.APIListenEnv},
+		{name: "API without a port", apiListen: "0.0.0.0", wantErr: config.APIListenEnv},
+		{name: "API on port 0", apiListen: ":0", wantErr: "1 to 65535"},
+		{name: "API on a service name", apiListen: ":http", wantErr: "1 to 65535"},
+		{name: "API on the pages port", apiListen: ":8080", wantErr: "different port"},
 		{name: "IPv4 loopback", listen: "127.0.0.1:9000", garage: " Example Garage ", want: config.Serve{Listen: "127.0.0.1:9000", GarageName: "Example Garage"}},
 		{name: "IPv6 loopback", listen: "[::1]:8080", want: config.Serve{Listen: "[::1]:8080", GarageName: "Shadetree"}},
 		{name: "all interfaces", listen: ":8080", wantErr: "loopback"},
@@ -93,7 +104,7 @@ func TestLoadServe(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			env := map[string]string{config.ListenEnv: test.listen, config.GarageNameEnv: test.garage}
+			env := map[string]string{config.ListenEnv: test.listen, config.GarageNameEnv: test.garage, config.APIListenEnv: test.apiListen}
 			got, err := config.LoadServe(func(key string) string { return env[key] })
 			if test.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), test.wantErr) {

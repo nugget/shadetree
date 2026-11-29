@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/nugget/shadetree/internal/account"
+	"github.com/nugget/shadetree/internal/api"
 	"github.com/nugget/shadetree/internal/config"
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/store"
@@ -28,10 +30,12 @@ const (
 	shutdownTimeout   = 10 * time.Second
 )
 
-// serve runs `serve`: it migrates the Shadetree database, then serves the
-// web pages on the loopback address from [config.LoadServe] until ctx is
-// canceled. Listening happens after migration, so the logged address is only
-// reachable once the schema is current.
+// serve runs `serve`: it migrates the Shadetree database, then serves until
+// ctx is canceled. The loopback address from [config.LoadServe] answers the
+// pages, the health check, and the API under /api/. The API listen address,
+// when set, answers only the API, so the pages, which have no sign-in, never
+// leave loopback. Listening happens after migration, so the logged addresses
+// are only reachable once the schema is current.
 func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
 	cfg, err := config.Load(getenv)
 	if err != nil {
@@ -49,17 +53,64 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 	if err := database.Migrate(ctx, pool, logger); err != nil {
 		return err
 	}
-	handler, err := web.New(store.New(pool), web.Options{Garage: serveCfg.GarageName, Location: cfg.Location}, logger)
+	records := store.New(pool)
+	pages, err := web.New(records, web.Options{Garage: serveCfg.GarageName, Location: cfg.Location}, logger)
 	if err != nil {
 		return fmt.Errorf("build pages: %w", err)
 	}
+	apiHandler, err := api.New(account.New(pool, account.Options{}), records, logger)
+	if err != nil {
+		return fmt.Errorf("build API: %w", err)
+	}
+	loopback := http.NewServeMux()
+	loopback.Handle("/api/", apiHandler)
+	loopback.Handle("/", pages)
+
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(ctx, "tcp", serveCfg.Listen)
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
 	}
+	servers := []server{{listener: listener, handler: loopback}}
+	if serveCfg.APIListen != "" {
+		apiListener, err := listenConfig.Listen(ctx, "tcp", serveCfg.APIListen)
+		if err != nil {
+			return errors.Join(fmt.Errorf("listen for the API: %w", err), listener.Close())
+		}
+		servers = append(servers, server{listener: apiListener, handler: apiHandler})
+		logger.InfoContext(ctx, "serving API", "address", "http://"+apiListener.Addr().String())
+	}
 	logger.InfoContext(ctx, "serving", "address", "http://"+listener.Addr().String())
-	return runServer(ctx, listener, handler, logger, shutdownTimeout)
+	return runServers(ctx, logger, shutdownTimeout, servers...)
+}
+
+// server is one listener and the handler that answers on it.
+type server struct {
+	listener net.Listener
+	handler  http.Handler
+}
+
+// runServers runs [runServer] for each server until ctx is canceled or any
+// of them stops, then shuts all of them down, and returns their errors
+// joined: nil after a clean shutdown of every one.
+func runServers(ctx context.Context, logger *slog.Logger, grace time.Duration, servers ...server) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	results := make(chan error, len(servers))
+	for _, s := range servers {
+		go func() {
+			err := runServer(ctx, s.listener, s.handler, logger, grace)
+			cancel()
+			results <- err
+		}()
+	}
+	var errs []error
+	for range servers {
+		if err := <-results; err != nil {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // runServer serves handler on listener, which it closes, until ctx is

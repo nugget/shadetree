@@ -278,11 +278,12 @@ Browser sign-in arrives with the web UI in M3 and adds:
   required check never pauses with it.
 - Releases are immutable GitHub releases with attested images:
   - The repository owner runs `just release` from their own checkout. On a
-    clean `main` that matches `origin/main` and passed CI, with release
-    immutability on, it signs an annotated version tag (`v0.0.1`, then the
-    next patch unless a version is given) with the owner's git signing key
-    and pushes it. It never tags a commit twice on its own: a failed release
-    is retried with `gh run rerun`.
+    clean `main` that matches `origin/main` and passed CI, it signs an
+    annotated version tag (`v0.0.1`, then the next patch unless a version is
+    given) with the owner's git signing key and pushes it. It needs no admin
+    access, so `gh` may be signed in as any account that can read the
+    repository. It never tags a commit twice on its own: a failed release is
+    retried with `gh run rerun`.
   - The release workflow accepts only a `vMAJOR.MINOR.PATCH` tag that the
     owner pushed, that GitHub verifies as signed, and that points at a commit
     on `main`. It does not pin the signing key: `just verify-release` checks

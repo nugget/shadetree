@@ -31,6 +31,13 @@ SQL comments describe each table and column.
 - **Vehicles and fuel:** `vehicles` and `fuel_logs`. A vehicle also records
   when it entered service and when, and at what odometer reading, it was
   acquired; `details` holds facts such as oil capacity or tire sizes.
+- **Registrations:** a `registrations` row is one registration period: the
+  jurisdiction as an ISO 3166-2 code such as `US-TX`, or an ISO 3166-1 alpha-2
+  code such as `DE` where registration is national, the plate and class, when
+  it was issued, when it expires, and what it cost. Renewing adds a row, so
+  earlier rows are the history. Anything jurisdiction-specific, such as the
+  county or a sticker number, goes in `details`. A vehicle that is never
+  registered, such as a mower, has none.
 - **Maintenance plans:** a `job_types` row is a kind of job, such as an oil
   change, with default parts and tools. A `vehicle_jobs` row pairs a job type
   with a vehicle and holds its schedule, its own parts and tools, and notes.
@@ -52,10 +59,10 @@ Schedules, odometer readings, and due jobs:
 
 - A schedule rule is JSON, such as `{"every_distance": 5000, "every_months":
   6}`; whichever limit comes first makes the job due. A rule may also give a
-  first interval or a wear limit. `factory_rule` holds what the manual says
-  and `rule` the owner's override, with `rule_note` saying why, so an override
-  never loses the factory value. An override, or switching a job off, also
-  writes an event.
+  first interval, a wear limit, or a window before the registration expires.
+  `factory_rule` holds what the manual says and `rule` the owner's override,
+  with `rule_note` saying why, so an override never loses the factory value.
+  An override, or switching a job off, also writes an event.
 - The current odometer reading is the highest among a vehicle's fills and done
   work records; there is no separate odometer log.
 - A job's next due point is computed in Go from the effective rule (the
@@ -64,6 +71,16 @@ Schedules, odometer readings, and due jobs:
   is `done` and not deleted. A skipped job stays due, and jobs on planned or
   in-progress records don't count. Due points are never stored, so completing
   a planned work record is what resets a schedule.
+- A vehicle's current registration is its most recently issued one that is
+  not deleted; the later row breaks a tie. Its renewal is due at `expires_on`,
+  which the jurisdiction sets, so the date is stored rather than computed, and
+  reminders count back from it. A current registration with no expiry, such
+  as a vehicle filed as kept off the road, has nothing to renew.
+- An inspection that must pass before renewal, such as an emissions test in a
+  Texas emissions county, is a vehicle job with a rule such as
+  `{"before_registration_days": 90}`. It comes due that many days before the
+  current registration expires, and only a test done inside that window
+  counts, because Texas accepts the test only in the 90 days before expiry.
 
 Conventions:
 

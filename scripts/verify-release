@@ -7,12 +7,17 @@
 #
 # It checks that the release and its image.txt are unchanged since GitHub
 # published them, that the release workflow built and attested the image from
-# that tag, that the tag carries a signature your git trusts, and that it
-# points at a commit on main. Run it from a checkout of the repository. Only
-# the image reference goes to standard output.
+# exactly the commit that tag names, that the tag carries a signature your
+# git trusts, and that it points at a commit on main. The tag and main come
+# from the canonical repository, whatever origin is. Run it from a checkout of
+# the repository. Only the image reference goes to standard output.
 set -eu
 
 repo=nugget/shadetree
+# The git checks read the tag and main from the canonical repository, never
+# from origin, which in a fork or mirror could serve a different tag of the
+# same name.
+canonical=https://github.com/$repo.git
 
 die() {
     printf 'verify-release: %s\n' "$*" >&2
@@ -26,7 +31,15 @@ printf '%s\n' "$version" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9
 command -v gh >/dev/null 2>&1 || die "the GitHub CLI (gh) is required"
 
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# The canonical tag and main are fetched into these refs, removed on exit.
+tagref=refs/verify-release/tags/$version
+mainref=refs/verify-release/main
+cleanup() {
+    rm -rf "$work"
+    git update-ref -d "$tagref" 2>/dev/null || true
+    git update-ref -d "$mainref" 2>/dev/null || true
+}
+trap cleanup EXIT
 
 gh release download "$version" -R "$repo" -p image.txt -D "$work" ||
     die "could not download $version's image.txt"
@@ -37,18 +50,24 @@ gh release verify "$version" -R "$repo" >/dev/null ||
     die "$version's release attestation did not verify"
 gh release verify-asset "$version" "$work/image.txt" -R "$repo" >/dev/null ||
     die "$version's image.txt is not the one GitHub attested for the release"
-gh attestation verify "oci://$image" -R "$repo" \
-    --signer-workflow "$repo/.github/workflows/release.yml" \
-    --source-ref "refs/tags/$version" >/dev/null ||
-    die "the image's build provenance did not verify"
 
-git fetch --quiet --tags origin main
-if ! signature=$(git verify-tag "$version" 2>&1); then
+git fetch --quiet --no-tags "$canonical" "+refs/tags/$version:$tagref" "+refs/heads/main:$mainref" ||
+    die "could not fetch $version and main from $canonical"
+if ! signature=$(git verify-tag "$tagref" 2>&1); then
     printf '%s\n' "$signature" >&2
     die "$version is not signed by a key your git trusts; for SSH signatures, set gpg.ssh.allowedSignersFile"
 fi
-git merge-base --is-ancestor "$version" origin/main ||
+git merge-base --is-ancestor "$tagref" "$mainref" ||
     die "$version does not point at a commit on main"
+commit=$(git rev-parse --verify "$tagref^{commit}") ||
+    die "could not find the commit that $version points at"
+
+# The attestation must be for a build of exactly the commit that the signed
+# tag names.
+gh attestation verify "oci://$image" -R "$repo" \
+    --signer-workflow "$repo/.github/workflows/release.yml" \
+    --source-ref "refs/tags/$version" --source-digest "$commit" >/dev/null ||
+    die "the image's build provenance did not verify for $version at $commit"
 
 printf 'Verified %s. In the Portainer stack, set the reference to refs/tags/%s and SHADETREE_IMAGE to:\n' \
     "$version" "$version" >&2

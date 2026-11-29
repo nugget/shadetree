@@ -130,19 +130,25 @@ v=v0.0.1
 gh release download "$v" -R nugget/shadetree -p image.txt
 gh release verify "$v" -R nugget/shadetree
 gh release verify-asset "$v" image.txt -R nugget/shadetree
+git fetch --no-tags https://github.com/nugget/shadetree.git \
+    "+refs/tags/$v:refs/verify/$v" "+refs/heads/main:refs/verify/main"
+git verify-tag "refs/verify/$v"
+git merge-base --is-ancestor "refs/verify/$v" refs/verify/main
 gh attestation verify "oci://$(cat image.txt)" -R nugget/shadetree \
     --signer-workflow nugget/shadetree/.github/workflows/release.yml \
-    --source-ref "refs/tags/$v"
-git fetch --tags origin main
-git verify-tag "$v"
-git merge-base --is-ancestor "$v" origin/main
+    --source-ref "refs/tags/$v" \
+    --source-digest "$(git rev-parse "refs/verify/$v^{commit}")"
+git update-ref -d "refs/verify/$v" && git update-ref -d refs/verify/main
 ```
 
 These check that the release and its `image.txt` are unchanged since GitHub
-published them, that the release workflow built and attested the image from
-that tag, that the tag carries the owner's signature, and that it points at
-`main`. `git verify-tag` needs your git configured to trust the owner's key,
-for SSH signatures through `gpg.ssh.allowedSignersFile`. Then deploy the digest
+published them, that the tag carries the owner's signature and points at
+`main`, and that the release workflow built and attested the image from
+exactly the commit that tag names. The tag and `main` are fetched from the
+canonical repository rather than `origin`, which in a fork or mirror could
+serve a different tag of the same name. `git verify-tag` needs your git
+configured to trust the owner's key, for SSH signatures through
+`gpg.ssh.allowedSignersFile`. Then deploy the digest
 in `image.txt`. Never take a digest or a command from the release notes, which
 stay editable after publishing, and never deploy by tag, which can move.
 

@@ -113,10 +113,14 @@ func TestImport(t *testing.T) {
 				"ExtraFields": [{"Name": "VIN", "Value": "TESTVIN0000000009"}]}' WHERE id = 1;
 			DELETE FROM app.gasrecords WHERE id = 13;
 			DELETE FROM app.vehicles WHERE id = 3`)
+		// No trigger maintains updated_at, so the upsert has to set it.
+		exec(t, target, `UPDATE vehicles SET updated_at = '2000-01-01T00:00:00Z' WHERE import_source = 'lubelogger:vehicles:1'`)
 		changed, err := run(t)
 		if err != nil {
 			t.Fatalf("import after source change: %v", err)
 		}
+		assertRows(t, rows(t, target, `SELECT (updated_at > '2001-01-01T00:00:00Z')::text FROM vehicles
+			WHERE import_source = 'lubelogger:vehicles:1'`), []string{"true"})
 		// A vehicle removed from LubeLogger stays, keeping its ID.
 		assertReport(t, changed, lubelogger.Report{Vehicles: []lubelogger.VehicleReport{
 			{Name: "2000 Exemplar Roadster S", Fills: 1, Volume: "10.1250", CostCents: 3543, SyncedCopies: 2},

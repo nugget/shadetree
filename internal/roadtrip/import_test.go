@@ -92,10 +92,14 @@ func TestImport(t *testing.T) {
 	ids := rows(t, pool, `SELECT format('%s=%s', import_source, id) FROM vehicles ORDER BY id`)
 
 	t.Run("re-run gives the same result", func(t *testing.T) {
+		// No trigger maintains updated_at, so the upsert has to set it.
+		exec(t, pool, `UPDATE vehicles SET updated_at = '2000-01-01T00:00:00Z' WHERE import_source = 'roadtrip:vehicles:Old Hatch'`)
 		again, err := roadtrip.Import(ctx, pool, mapping, exports(t, roadsterFills))
 		if err != nil {
 			t.Fatalf("second import: %v", err)
 		}
+		assertRows(t, rows(t, pool, `SELECT (updated_at > '2001-01-01T00:00:00Z')::text FROM vehicles
+			WHERE import_source = 'roadtrip:vehicles:Old Hatch'`), []string{"true"})
 		assertReport(t, again, wantReport)
 		assertRows(t, fillRows(t, pool), stored)
 		assertRows(t, rows(t, pool, `SELECT format('%s=%s', import_source, id) FROM vehicles ORDER BY id`), ids)

@@ -151,7 +151,8 @@ type units struct {
 }
 
 // unitsOf maps a vehicle's stored units to labels. Any value other than
-// "km" or "l" reads as miles or US gallons; the schema allows no others.
+// "km" or "l" reads as miles or US gallons. Shadetree's writers store no
+// others; the schema does not check.
 func unitsOf(v store.Vehicle) units {
 	u := units{Distance: "mi", Volume: "US gallons", VolumeTitle: "Gallons", Economy: "MPG"}
 	if v.DistanceUnit == "km" {
@@ -257,8 +258,9 @@ const (
 // threePlaces shows v, an integer in units of 10^-scale, to three places,
 // rounded half up, with thousands separated. Volumes pass
 // [fuel.VolumeScale] and unit prices [unitPriceScale]; scale must be at least
-// shownPlaces. v must be non-negative, as the schema requires of volumes and
-// unit prices; the integer rounding is wrong for negatives.
+// shownPlaces. v must be non-negative, as Shadetree's writers ensure for
+// volumes and unit prices (the schema does not check); the integer rounding is
+// wrong for negatives.
 func threePlaces(v int64, scale int) string {
 	divisor := int64(1)
 	for range scale - shownPlaces {

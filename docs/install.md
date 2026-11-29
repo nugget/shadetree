@@ -8,9 +8,10 @@ the code is built to fit it.
 
 - One container from a pinned image tag, run as a Portainer stack behind
   Traefik, which terminates HTTPS. The container publishes no host ports.
-- An existing PostgreSQL server reached over a private network. Before the first
-  start, a database superuser creates one database and one login role that owns
-  it. Shadetree applies its own migrations.
+- An existing PostgreSQL 19 server, the version the tests run against, reached
+  over a private network. Before the first start, a database superuser creates
+  one database and one login role that owns it. Shadetree applies its own
+  migrations.
 - A data volume for attachments.
 - Secrets come from the orchestrator, never from committed files. Missing or
   invalid required settings stop startup.
@@ -46,8 +47,8 @@ Environment variables:
 - `serve` only: `SHADETREE_GARAGE_NAME` is optional, titles the pages, and
   defaults to `Shadetree`.
 
-Later milestones add their settings here, such as the public URL and trusted
-proxy networks in M2, and the logo and data directory in M3.
+Later milestones add their settings here, such as trusted proxy networks in
+M2, and the public URL, logo, and data directory in M3.
 
 ## Importing history
 
@@ -65,8 +66,8 @@ read, and copies the attachments directory. Both are pulled to separate storage.
 Restore one backup into a scratch database by hand before retiring each older
 tool.
 
-A restored dump brings back any sessions and set-password links that were
-revoked or used after it was taken. Before anyone can reach a restored
+A restored dump brings back any API tokens, sessions, and set-password links
+that were revoked or used after it was taken. Before anyone can reach a restored
 installation, run `shadetree user revoke-all` and repeat every account disable
 and reset made since the dump.
 

@@ -11,8 +11,10 @@ what needs attention next. Your garage, your records, your infrastructure.
 Pre-alpha. `shadetree import lubelogger` and `shadetree import roadtrip` load
 vehicles and fuel history into PostgreSQL, and `shadetree serve` shows the
 fleet and each vehicle's fuel log with MPG on a loopback address, without
-sign-in. The current milestone is **M1 Fuel history
-(local)** in the [roadmap](#roadmap).
+sign-in. The database holds a prototype schema for the whole MVP object model,
+including maintenance schedules and work records that nothing reads or writes
+yet. The current milestone is **M2 API in production** in the
+[roadmap](#roadmap).
 
 ## Scope
 
@@ -21,7 +23,8 @@ sign-in. The current milestone is **M1 Fuel history
 - **A handful of people.** An admin, family, and shop staff each sign in with a
   local account, and records show who entered them.
 - **The records a garage keeps:** vehicles, fuel fill-ups with MPG,
-  service/repair/upgrade work with parts and attachments, and costs.
+  maintenance schedules, service/repair/upgrade work with parts and
+  attachments, and costs.
 - **Phone first.** Fuel is logged at the pump and work in the shop, so every
   entry form has to work well on a phone.
 - **Bring your history.** Import from [LubeLogger](https://github.com/hargata/lubelog)
@@ -43,20 +46,26 @@ milestone.
   export plus LubeLogger's directly entered fuel, and computed MPG matches Road
   Trip's on every full fill whose calculation uses only Road Trip fills with
   whole-number odometer readings.
-- **M2 Fuel goes live.** Local accounts and sessions, phone fuel entry, a
-  container image, a Portainer stack, and verified nightly backups. After a
-  final fuel import, fuel is logged only in Shadetree.
-  *Done when* two weeks of fills, including one away from home, exist only in
-  Shadetree, and one backup has been restored.
-- **M3 Shop work, v0.1.** Work records with parts lines and attachments,
-  LubeLogger and Road Trip maintenance import, phone work entry, a vehicle
-  timeline, and cost totals. LubeLogger is then retired.
-  *Done when* shop staff have logged a week of real jobs only in Shadetree and
-  LubeLogger's address serves Shadetree.
+- **M2 API in production.** The schema drives the API, and the API drives the
+  web UI, so the data comes first: a prototype schema for vehicles, fuel, job
+  types with per-vehicle schedules, worklists, work records, attachments, and
+  a change history. Then tooling that builds, signs, and deploys the stack to
+  production in one painless step, since that will happen constantly; local
+  users with API tokens; a JSON API over the schema behind Traefik's HTTPS;
+  and verified nightly backups. The first clients are curl, scripts, and other
+  HTTP clients.
+  *Done when* a deploy is one command, a client with a token reads and writes
+  records through the production API, and one backup has been restored.
+- **M3 Web UI, v0.1.** Browser sign-in and pages built on the API: phone fuel
+  and work entry, a vehicle timeline, schedules and pick lists, and cost
+  totals. The LubeLogger work and attachment import and the Road Trip
+  maintenance import arrive too. Fuel, then vehicles and work, cut over from
+  Road Trip and LubeLogger after a final import, and both are retired.
+  *Done when* two weeks of fills and a week of real shop jobs exist only in
+  Shadetree, and LubeLogger's address serves Shadetree.
 
-After v0.1, pick by need: reminders by date or mileage, repeat-job templates, a
-shop attention board, cost per mile, email reminders, a JSON API with tokens,
-and Home Assistant MQTT discovery.
+After v0.1, pick by need: a shop attention board, cost per mile, email
+reminders, and Home Assistant MQTT discovery.
 
 ### Parked
 
@@ -64,7 +73,7 @@ Not planned until explicitly requested: multiple garages per installation, OIDC
 or other single sign-on, TOTP and other second factors, inventory beyond what
 M3 needs, track events, receipt import by email, AI extraction, native clients,
 offline sync, a branding editor, federation between installations, and
-multi-architecture or attested release images.
+multi-architecture release images.
 
 ## Documentation
 
@@ -88,10 +97,12 @@ lint, race tests, vulnerabilities, and Linux builds. Development tools live in
 their own modules, apart from the application. `just version` builds the command
 and prints its build identity.
 
-Integration tests need PostgreSQL 17. `just db-up` starts it in a Docker
+Integration tests need PostgreSQL 19. `just db-up` starts it in a Docker
 container on `127.0.0.1:55432`, and `just test` and `just ci` run it first. Each
 test creates and drops its own database. `just db-down` removes the container
-and keeps its data; `just db-destroy` also deletes the data. Set
+and keeps its data; `just db-destroy` also deletes the data. The data volume's
+name carries the major version, so a PostgreSQL upgrade starts with an empty
+volume and leaves the old one for `docker volume rm`. Set
 `SHADETREE_TEST_DATABASE_URL` to a URL beginning with lowercase `postgres://` or
 `postgresql://` to test against another server; its role must be able to
 create databases and roles.

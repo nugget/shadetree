@@ -20,10 +20,6 @@ func TestHealth(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	closed := httptest.NewServer(http.NotFoundHandler())
-	closedAddress := closed.Listener.Addr().String()
-	closed.Close()
-
 	tests := []struct {
 		name    string
 		listen  string
@@ -31,7 +27,8 @@ func TestHealth(t *testing.T) {
 		wantErr string
 	}{
 		{name: "healthy", listen: server.Listener.Addr().String(), wantOut: "ok\n"},
-		{name: "nothing listening", listen: closedAddress, wantErr: "health check"},
+		// Port 1 is outside every ephemeral range, so nothing answers there.
+		{name: "nothing listening", listen: "127.0.0.1:1", wantErr: "health check"},
 		{name: "not loopback", listen: "192.0.2.1:8080", wantErr: config.ListenEnv},
 	}
 	for _, test := range tests {

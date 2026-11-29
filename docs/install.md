@@ -8,18 +8,26 @@ container. This page records the deployment as it is and as it will grow.
 ## Target deployment
 
 [`deploy/compose.yaml`](../deploy/compose.yaml) is the production stack, and
-Portainer deploys it straight from this repository as a git stack:
+Portainer deploys it from this repository as a git stack whose reference is a
+verified release's tag, so the owner's signed tag covers the stack file as
+well as the image:
 
 - Shadetree, from a release's image pinned by the digest in that release's
   `image.txt`, and its own PostgreSQL 19, the version the tests run against.
   Shadetree applies its own migrations at startup.
-- Both run on an internal network with no published ports. Shadetree runs as a
-  non-root user with a read-only root filesystem, no capabilities, and a tmpfs
-  at `/tmp`. Its health check, `shadetree health`, passes only while the
-  database answers.
+- Both run on an internal network. Shadetree runs as a non-root user with a
+  read-only root filesystem, no capabilities, and a tmpfs at `/tmp`, and
+  publishes no ports. Its health check, `shadetree health`, passes only while
+  the database answers.
 - Until sign-in arrives, Shadetree listens only on loopback inside its
-  container, so nothing in the stack is reachable from outside it. Sign-in
-  brings a Traefik route that terminates HTTPS.
+  container, so the app is not reachable from outside it. Sign-in brings a
+  Traefik route that terminates HTTPS.
+- PostgreSQL's port is published where `POSTGRES_PUBLISH` says, for `psql` or
+  pgAdmin, such as on the host's tailnet address; without it, only on the
+  host's loopback at a random port. Every login needs the password. Its
+  `shadetree` role is a superuser, as the official image creates it, and
+  Shadetree uses the same role, so treat the password as full control of the
+  database.
 - PostgreSQL keeps its data in a named volume whose name carries the major
   version. Attachments get a data volume when they arrive.
 - The first admin account will be created by running `shadetree user add`
@@ -33,12 +41,22 @@ starts:
   `image.txt`, as `just verify-release` prints it.
 - `POSTGRES_PASSWORD` (required): a URL-safe secret, such as the output of
   `openssl rand -hex 32`, because it is part of Shadetree's database URL.
+  PostgreSQL reads it only when its volume is first created; after that,
+  changing the variable alone locks Shadetree out. To change it, first set the
+  new password in PostgreSQL with `docker exec -it <stack>-postgres-1 psql -U
+  shadetree -d shadetree -c '\password shadetree'`, then update the variable
+  and redeploy. If a first deploy failed and you change the password before
+  retrying, remove the `<stack>_postgres19` volume first; deleting the stack
+  in Portainer keeps it.
 - `SHADETREE_TIMEZONE` (required): the garage's IANA timezone.
 - `SHADETREE_GARAGE_NAME` (optional): titles the pages.
+- `POSTGRES_PUBLISH` (optional): where to publish PostgreSQL, as
+  `ADDRESS:PORT`, such as the host's tailnet address and `5432`.
 
 To set it up in Portainer, add a stack from a Git repository: this
-repository's URL, the `main` branch, and the compose path
-`deploy/compose.yaml`, with the variables above.
+repository's URL, the reference `refs/tags/vX.Y.Z` of a release that
+`just verify-release` checked, and the compose path `deploy/compose.yaml`,
+with the variables above.
 
 ## Configuration
 
@@ -57,7 +75,8 @@ Environment variables:
   and refuses it if it is the Shadetree database, which it detects with
   `pg_control_system()`. PostgreSQL lets every role run that function unless
   a server administrator revokes it.
-- `serve` only: `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`. Until
+- `serve` and `health`: `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`;
+  `health` reads it to find the server it checks. Until
   accounts arrive in M2 it must be a literal loopback IP address and port, such
   as `127.0.0.1:8080` or `[::1]:8080`; host names, including `localhost`, are
   refused. The port must be a number from 1 to 65535, so `0`, an empty port,
@@ -78,9 +97,16 @@ prints per-vehicle totals to compare with its source, and can be re-run.
 ## Backups
 
 Once people log records in Shadetree, it holds the only copy of them, so backups
-come first. A scheduled job in the deployment stack, not the Shadetree binary,
-writes a nightly `pg_dump -Fc`, discards any dump that `pg_restore --list` cannot
-read, and copies the attachments directory. Both are pulled to separate storage.
+come first. The stack has no backup job yet. M2 adds one as a service in
+`deploy/compose.yaml`, not the Shadetree binary, that writes a nightly `pg_dump
+-Fc`, discards any dump that `pg_restore --list` cannot read, and copies the
+attachments directory, for pulling to separate storage. Until then, back up by
+hand, at least before each upgrade:
+
+```sh
+docker exec <stack>-postgres-1 pg_dump -Fc -U shadetree shadetree > shadetree.dump
+```
+
 Restore one backup into a scratch database by hand before retiring each older
 tool.
 
@@ -94,8 +120,10 @@ and reset made since the dump.
 Each release is an immutable GitHub release whose `image.txt` names its image
 by digest. To deploy one, check it from a checkout of this repository with
 `just verify-release vX.Y.Z`, which runs the commands below and prints the
-image. Set `SHADETREE_IMAGE` in the Portainer stack to that image, then pull
-and redeploy the stack. The checks are:
+image. In the Portainer stack, set the reference to `refs/tags/vX.Y.Z` and
+`SHADETREE_IMAGE` to that image, together, so the stack file and the image
+always come from the same release, then pull and redeploy. Never deploy the
+stack from a branch, whose stack file no signature covers. The checks are:
 
 ```sh
 v=v0.0.1

@@ -92,7 +92,8 @@
 //
 // Standard output carries only a command's result. Diagnostics are JSON
 // events from [log/slog] on standard error, such as each applied migration and,
-// from serve, its address and each request. A failed command logs one
+// from serve, its address and each request, except passing health checks,
+// which are logged at Debug level and so not shown. A failed command logs one
 // "command failed" event at level ERROR whose "error" key holds the cause,
 // and exits with status 1. An interrupt or SIGTERM cancels work in progress:
 // serve shuts down as described above, and an import that has not yet

@@ -62,9 +62,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 	if err != nil {
 		return fmt.Errorf("build API: %w", err)
 	}
-	loopback := http.NewServeMux()
-	loopback.Handle("/api/", apiHandler)
-	loopback.Handle("/", pages)
+	loopback, apiOnly := routes(pages, apiHandler)
 
 	var listenConfig net.ListenConfig
 	listener, err := listenConfig.Listen(ctx, "tcp", serveCfg.Listen)
@@ -77,11 +75,22 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 		if err != nil {
 			return errors.Join(fmt.Errorf("listen for the API: %w", err), listener.Close())
 		}
-		servers = append(servers, server{listener: apiListener, handler: apiHandler})
+		servers = append(servers, server{listener: apiListener, handler: apiOnly})
 		logger.InfoContext(ctx, "serving API", "address", "http://"+apiListener.Addr().String())
 	}
 	logger.InfoContext(ctx, "serving", "address", "http://"+listener.Addr().String())
 	return runServers(ctx, logger, shutdownTimeout, servers...)
+}
+
+// routes returns the handlers for serve's two listeners. loopback answers
+// the pages, the health check, and the API under /api/. apiOnly answers the
+// API alone, whatever the request's path or Host header, because the pages
+// have no sign-in and must never be served anywhere but loopback.
+func routes(pages, apiHandler http.Handler) (loopback, apiOnly http.Handler) {
+	mux := http.NewServeMux()
+	mux.Handle("/api/", apiHandler)
+	mux.Handle("/", pages)
+	return mux, apiHandler
 }
 
 // server is one listener and the handler that answers on it.

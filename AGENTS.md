@@ -81,12 +81,12 @@ scope and read existing code before making changes.
   place.
 - Fail closed on missing or invalid configuration and secrets. No default
   credentials and no public signup.
-- Accounts and API tokens arrive in M2 and are local only, as described in
-  docs/design.md. From then on every non-public route requires a valid token,
-  or a session once the web UI adds browser sign-in, and admin actions check
-  the admin flag. Any valid token has full access for now. An opaque ID is not
-  an authorization check. Before M2 there is no sign-in, so `serve` listens
-  only on loopback.
+- Accounts and API tokens are local only, as described in docs/design.md.
+  Every API route requires a valid token, and admin actions check the admin
+  flag. Any valid token has full access for now. An opaque ID is not an
+  authorization check. The pages have no sign-in until the web UI adds browser
+  sign-in in M3, so `serve` serves them only on loopback, and the API's own
+  listener never serves them.
 - Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
   headers only from configured proxies.
 - Keep secrets, session tokens, connection strings, VINs, plates, locations, and

@@ -188,11 +188,12 @@ func runToken(ctx context.Context, args []string, output io.Writer, logger *slog
 			return err
 		}
 		defer done()
-		if err := accounts.RevokeToken(ctx, flags.Arg(0)); err != nil {
+		publicID, err := accounts.RevokeToken(ctx, flags.Arg(0))
+		if err != nil {
 			return err
 		}
-		logger.InfoContext(ctx, "token revoked", "token", flags.Arg(0))
-		return writeLine(output, "Revoked token %s.", flags.Arg(0))
+		logger.InfoContext(ctx, "token revoked", "token", publicID)
+		return writeLine(output, "Revoked token %s.", publicID)
 	default:
 		return errors.New(usage)
 	}

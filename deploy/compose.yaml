@@ -1,7 +1,8 @@
-# Shadetree's production stack: Shadetree and its own PostgreSQL 19, on an
-# internal network. Portainer deploys this file from the repository as a git
-# stack whose reference is a verified release's tag, refs/tags/vX.Y.Z, so the
-# owner's signature covers this file as well as the image. Every
+# Shadetree's production stack: Shadetree and its own PostgreSQL 19, which
+# share an internal network. Shadetree also joins Traefik's network, so
+# Traefik can reach its API. Portainer deploys this file from the repository
+# as a git stack whose reference is a verified release's tag, refs/tags/vX.Y.Z,
+# so the owner's signature covers this file as well as the image. Every
 # site-specific value is a stack environment variable set in Portainer and
 # never committed here:
 #
@@ -33,13 +34,19 @@
 # check stay on loopback inside the container.
 
 services:
-  app:
+  # Named for what it is, since other stacks on Traefik's network can look
+  # it up by this name.
+  shadetree:
     image: ${SHADETREE_IMAGE:?set SHADETREE_IMAGE to the image in a verified release's image.txt}
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      SHADETREE_DATABASE_URL: postgres://shadetree:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/shadetree?sslmode=disable
+      # The database host names the backend network, because Docker looks a
+      # bare name up on Traefik's shared network first, where any container
+      # called postgres would answer. require_auth keeps the password from
+      # ever being sent in the clear, even to a server that asks for it.
+      SHADETREE_DATABASE_URL: postgres://shadetree:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres.shadetree_backend:5432/shadetree?sslmode=disable&require_auth=scram-sha-256
       SHADETREE_TIMEZONE: ${SHADETREE_TIMEZONE:?set SHADETREE_TIMEZONE to the garage's IANA timezone}
       SHADETREE_GARAGE_NAME: ${SHADETREE_GARAGE_NAME:-}
       # Answers the API alone, on every interface, for Traefik. The pages stay
@@ -103,7 +110,10 @@ services:
 
 networks:
   # Shadetree and PostgreSQL talk here, with no route in or out of the stack.
+  # The fixed name lets the database URL name this network, so a host runs one
+  # Shadetree stack.
   backend:
+    name: shadetree_backend
     internal: true
   # Docker publishes ports only from a network that is not internal, so
   # PostgreSQL alone also joins this one.

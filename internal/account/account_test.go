@@ -102,11 +102,14 @@ func TestTokenLifecycle(t *testing.T) {
 	if !strings.HasPrefix(issued.Token, account.TokenPrefix+issued.PublicID+"_") || len(issued.Token) != 91 {
 		t.Fatalf("token %q does not have the expected layout for public ID %s", issued.Token, issued.PublicID)
 	}
-	// The secret must not be stored anywhere, only its hash.
+	// Only the secret's SHA-256 is stored, and no event holds the secret.
 	secret := issued.Token[strings.LastIndex(issued.Token, "_")+1:]
-	if n := count(t, pool, `SELECT count(*) FROM auth_tokens t, events e
-		WHERE position($1 IN encode(t.secret_hash, 'hex')) > 0 OR position($1 IN e.data::text) > 0`, secret); n != 0 {
-		t.Fatalf("the secret appears in %d stored rows", n)
+	if n := count(t, pool, `SELECT count(*) FROM auth_tokens
+		WHERE public_id = $2 AND secret_hash = sha256(convert_to($1, 'UTF8'))`, secret, issued.PublicID); n != 1 {
+		t.Fatalf("auth_tokens has %d rows whose secret_hash is the SHA-256 of the secret, want 1", n)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM events WHERE position($1 IN data::text) > 0`, secret); n != 0 {
+		t.Fatalf("the secret appears in %d events", n)
 	}
 
 	principal, err := s.Authenticate(ctx, issued.Token)
@@ -197,30 +200,42 @@ func TestRevocation(t *testing.T) {
 	}
 	aliceLaptop, aliceScript, bobLaptop := issue("alice", "laptop"), issue("alice", "script"), issue("bob", "laptop")
 
-	if err := s.RevokeToken(ctx, aliceLaptop.PublicID); err != nil {
-		t.Fatalf("RevokeToken() error = %v", err)
+	if id, err := s.RevokeToken(ctx, aliceLaptop.PublicID); err != nil || id != aliceLaptop.PublicID {
+		t.Fatalf("RevokeToken() = %q, %v; want %q", id, err, aliceLaptop.PublicID)
 	}
-	if err := s.RevokeToken(ctx, aliceLaptop.PublicID); err != nil {
+	if _, err := s.RevokeToken(ctx, aliceLaptop.PublicID); err != nil {
 		t.Fatalf("RevokeToken() again error = %v, want nil", err)
 	}
 	if _, err := s.Authenticate(ctx, aliceLaptop.Token); !errors.Is(err, account.ErrInvalidToken) || !strings.Contains(err.Error(), "revoked") {
 		t.Fatalf("Authenticate(revoked) error = %v, want revoked", err)
 	}
-	for _, id := range []string{strings.Repeat("0", 16), "not-a-token-id"} {
-		if err := s.RevokeToken(ctx, id); !errors.Is(err, account.ErrNotFound) {
+	for _, id := range []string{strings.Repeat("0", 16), "not-a-token-id", "shadetree_secret-looking-text"} {
+		_, err := s.RevokeToken(ctx, id)
+		if !errors.Is(err, account.ErrNotFound) {
 			t.Errorf("RevokeToken(%q) error = %v, want ErrNotFound", id, err)
 		}
+		if id != strings.Repeat("0", 16) && strings.Contains(err.Error(), id) {
+			t.Errorf("RevokeToken(%q) error %q repeats an argument that is not a token ID", id, err)
+		}
+	}
+	// A whole token, such as a leaked one, revokes that token.
+	if id, err := s.RevokeToken(ctx, aliceScript.Token); err != nil || id != aliceScript.PublicID {
+		t.Fatalf("RevokeToken(whole token) = %q, %v; want %q", id, err, aliceScript.PublicID)
+	}
+	if _, err := s.Authenticate(ctx, aliceScript.Token); !errors.Is(err, account.ErrInvalidToken) {
+		t.Fatalf("Authenticate after revoking by whole token error = %v, want ErrInvalidToken", err)
+	}
+	// A token pasted where a username belongs is never echoed back.
+	if _, err := s.Tokens(ctx, bobLaptop.Token); err == nil || strings.Contains(err.Error(), bobLaptop.Token[len(bobLaptop.Token)-64:]) {
+		t.Fatalf("Tokens(a token) error = %v, want one that does not repeat it", err)
 	}
 
 	revoked, err := s.DisableUser(ctx, "alice")
-	if err != nil || revoked != 1 {
-		t.Fatalf("DisableUser(alice) = %d, %v; want 1 token revoked", revoked, err)
+	if err != nil || revoked != 0 {
+		t.Fatalf("DisableUser(alice) = %d, %v; want 0, since both her tokens are revoked", revoked, err)
 	}
 	if again, err := s.DisableUser(ctx, "alice"); err != nil || again != 0 {
 		t.Fatalf("DisableUser(alice) again = %d, %v; want 0, nil", again, err)
-	}
-	if _, err := s.Authenticate(ctx, aliceScript.Token); !errors.Is(err, account.ErrInvalidToken) {
-		t.Fatalf("Authenticate(disabled user's token) error = %v, want ErrInvalidToken", err)
 	}
 	if _, err := s.CreateToken(ctx, "alice", "new", account.DefaultTokenLifetime); !errors.Is(err, account.ErrUserDisabled) {
 		t.Fatalf("CreateToken(disabled user) error = %v, want ErrUserDisabled", err)
@@ -281,5 +296,27 @@ func TestCreateTokenRefuses(t *testing.T) {
 				t.Fatalf("CreateToken() error = %v, want one mentioning %q", err, test.wantText)
 			}
 		})
+	}
+}
+
+// TestAuthenticateDisabledUser checks that a disabled user's token is
+// refused even when the token itself was never revoked, as when a user is
+// disabled outside DisableUser.
+func TestAuthenticateDisabledUser(t *testing.T) {
+	t.Parallel()
+	s, _, pool := newService(t)
+	ctx := t.Context()
+	if _, err := s.AddUser(ctx, "carol", "", false); err != nil {
+		t.Fatalf("AddUser() error = %v", err)
+	}
+	issued, err := s.CreateToken(ctx, "carol", "laptop", account.DefaultTokenLifetime)
+	if err != nil {
+		t.Fatalf("CreateToken() error = %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE users SET disabled_at = now() WHERE username = 'carol'`); err != nil {
+		t.Fatalf("disable carol: %v", err)
+	}
+	if _, err := s.Authenticate(ctx, issued.Token); !errors.Is(err, account.ErrInvalidToken) || !strings.Contains(err.Error(), "disabled") {
+		t.Fatalf("Authenticate(disabled user's token) error = %v, want ErrInvalidToken for a disabled user", err)
 	}
 }

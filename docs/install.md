@@ -1,9 +1,10 @@
 # Install Shadetree
 
-Shadetree deploys as a Portainer stack from this repository. Until sign-in
-arrives with M2 in the [roadmap](../README.md#roadmap), a deployment migrates
-its database and passes its health check but serves nothing outside its
-container. This page records the deployment as it is and as it will grow.
+Shadetree deploys as a Portainer stack from this repository. A deployment
+serves its token-protected API publicly through Traefik; the pages, which have
+no sign-in until the web UI arrives in the [roadmap](../README.md#roadmap),
+never leave the container. This page records the deployment as it is and as
+it will grow.
 
 ## Target deployment
 
@@ -15,10 +16,17 @@ well as the image:
 - Shadetree, from a release's image pinned by the digest in that release's
   `image.txt`, and its own PostgreSQL 19, the version the tests run against.
   Shadetree applies its own migrations at startup.
-- Both run on an internal network. Shadetree runs as a non-root user with a
-  read-only root filesystem, no capabilities, and a tmpfs at `/tmp`, and
-  publishes no ports. Its health check, `shadetree health`, passes only while
-  the database answers.
+- Shadetree and PostgreSQL share an internal network, fixed as
+  `shadetree_backend`, so a Docker host runs one Shadetree stack. Shadetree
+  also joins `SHADETREE_EDGE_NETWORK` so Traefik can reach its API, which
+  gives it outbound access and puts it beside every container on that
+  network. It reaches PostgreSQL by a name only the internal network
+  resolves, and requires SCRAM authentication, so a container on Traefik's
+  network that answers to `postgres` gets neither the connection nor the
+  password.
+- Shadetree runs as a non-root user with a read-only root filesystem, no
+  capabilities, and a tmpfs at `/tmp`, and publishes no ports. Its health
+  check, `shadetree health`, passes only while the database answers.
 - Traefik routes only the API to Shadetree: requests for `/api/` on
   `TRAEFIK_HOSTNAME`, over HTTPS, reach a listener inside the container that
   answers the API alone, and every API request needs a token. The pages, which
@@ -32,8 +40,8 @@ well as the image:
   database.
 - PostgreSQL keeps its data in a named volume whose name carries the major
   version. Attachments get a data volume when they arrive.
-- The first admin account will be created by running `shadetree user add`
-  inside the container.
+- The first admin account is created inside the container, as in
+  [Accounts and tokens](#accounts-and-tokens).
 
 Every site-specific value is a stack environment variable set in Portainer,
 never a committed file, and missing required values stop the stack before it
@@ -106,18 +114,20 @@ M2, and the public URL, logo, and data directory in M3.
 API clients authenticate with tokens, which the `user` and `token` commands
 manage. They need only `SHADETREE_DATABASE_URL`, never migrate the database,
 and refuse one whose schema does not match their build. Run them inside the
-container, where the build always matches; Portainer's console can run
-`/shadetree token list` as a custom command even though the image has no
-shell. They also run from a checkout of the matching release against the
-database's published port.
+container, where the build always matches. The image has no shell and its
+binary is `/shadetree`, so use the full path: in Portainer's console, as a
+custom command such as `/shadetree token list`, or with `docker exec`:
 
 ```sh
-shadetree user add -admin -name "Your Name" you
-shadetree token create -name laptop -expires 90d you   # prints the token once
-shadetree token list
-shadetree token revoke TOKEN_ID                        # the ID that token list shows
-shadetree user disable someone                         # also revokes their tokens
+docker exec <stack>-shadetree-1 /shadetree user add -admin -name "Your Name" you
+docker exec <stack>-shadetree-1 /shadetree token create -name laptop -expires 90d you  # prints the token once
+docker exec <stack>-shadetree-1 /shadetree token list
+docker exec <stack>-shadetree-1 /shadetree token revoke TOKEN_ID     # or the whole token, if it leaked
+docker exec <stack>-shadetree-1 /shadetree user disable someone      # also revokes their tokens
 ```
+
+They also run as `shadetree` from a build of the matching release, against
+the database's published port.
 
 Clients send the token in an `Authorization: Bearer` header. `GET
 /api/v1/whoami` answers with the user and token it names, which is a quick way

@@ -98,6 +98,17 @@ func TestAccountCommands(t *testing.T) {
 	if list := must("token", "list", "alice"); !strings.Contains(list, "revoked") {
 		t.Errorf("token list after revoke = %q, want it revoked", list)
 	}
+	// A leaked token can be revoked by pasting it whole, without its secret
+	// reaching the output or the log.
+	leaked := strings.TrimSpace(must("token", "create", "-name", "leaked", "alice"))
+	leakedID := tokenPattern.FindStringSubmatch(leaked + "\n")[1]
+	out, log, err = run(t, url, "token", "revoke", leaked)
+	if err != nil || out != "Revoked token "+leakedID+".\n" {
+		t.Fatalf("token revoke <whole token> = %q, %v; want token %s revoked", out, err, leakedID)
+	}
+	if strings.Contains(out+log, leaked[len(leaked)-64:]) {
+		t.Fatalf("token revoke repeated the secret:\n%s%s", out, log)
+	}
 	must("token", "create", "-name", "script", "alice")
 	if out := must("user", "disable", "alice"); out != "Disabled user alice and revoked 1 token.\n" {
 		t.Errorf("user disable output = %q", out)

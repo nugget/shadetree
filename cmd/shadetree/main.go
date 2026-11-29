@@ -94,8 +94,8 @@
 //     days such as 30d or a duration such as 12h, from 1 hour to 366 days.
 //   - token list prints the tokens of one user, or of every user, without
 //     their secrets.
-//   - token revoke revokes the token with the given public ID, as token list
-//     shows it.
+//   - token revoke revokes a token given its public ID, as token list shows
+//     it, or the whole token, such as one that leaked.
 //
 // # Environment
 //

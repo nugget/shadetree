@@ -36,6 +36,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -165,7 +166,7 @@ func New(db *pgxpool.Pool, opts Options) *Service {
 // display name that is not allowed; displayName may be empty.
 func (s *Service) AddUser(ctx context.Context, username, displayName string, admin bool) (User, error) {
 	if !usernamePattern.MatchString(username) {
-		return User{}, fmt.Errorf("username %q must be 1 to 32 lowercase letters, digits, underscores, or hyphens, starting with a letter", username)
+		return User{}, fmt.Errorf("username %s must be 1 to 32 lowercase letters, digits, underscores, or hyphens, starting with a letter", quoteUsername(username))
 	}
 	displayName = strings.TrimSpace(displayName)
 	if err := checkName("display name", displayName, true); err != nil {
@@ -176,10 +177,10 @@ func (s *Service) AddUser(ctx context.Context, username, displayName string, adm
 		err := tx.QueryRow(ctx, `INSERT INTO users (username, display_name, is_admin) VALUES ($1, $2, $3)
 			RETURNING id, created_at`, username, displayName, admin).Scan(&user.ID, &user.CreatedAt)
 		if isUniqueViolation(err) {
-			return fmt.Errorf("user %q: %w", username, ErrExists)
+			return fmt.Errorf("user %s: %w", quoteUsername(username), ErrExists)
 		}
 		if err != nil {
-			return fmt.Errorf("add user %q: %w", username, database.Redact(err))
+			return fmt.Errorf("add user %s: %w", quoteUsername(username), database.Redact(err))
 		}
 		return writeEvent(ctx, tx, "users", user.ID, "user_added", map[string]any{"username": username, "admin": admin})
 	})
@@ -218,16 +219,16 @@ func (s *Service) DisableUser(ctx context.Context, username string) (int64, erro
 		var disabledAt *time.Time
 		err := tx.QueryRow(ctx, `SELECT id, disabled_at FROM users WHERE username = $1 FOR UPDATE`, username).Scan(&id, &disabledAt)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("user %q: %w", username, ErrNotFound)
+			return fmt.Errorf("user %s: %w", quoteUsername(username), ErrNotFound)
 		}
 		if err != nil {
-			return fmt.Errorf("find user %q: %w", username, database.Redact(err))
+			return fmt.Errorf("find user %s: %w", quoteUsername(username), database.Redact(err))
 		}
 		if disabledAt != nil {
 			return nil
 		}
 		if _, err := tx.Exec(ctx, `UPDATE users SET disabled_at = now() WHERE id = $1`, id); err != nil {
-			return fmt.Errorf("disable user %q: %w", username, database.Redact(err))
+			return fmt.Errorf("disable user %s: %w", quoteUsername(username), database.Redact(err))
 		}
 		revoked, err = revokeTokens(ctx, tx, revokeByUser, "user disabled", id)
 		if err != nil {
@@ -265,13 +266,13 @@ func (s *Service) CreateToken(ctx context.Context, username, name string, lifeti
 		var disabledAt *time.Time
 		err := tx.QueryRow(ctx, `SELECT id, disabled_at FROM users WHERE username = $1 FOR SHARE`, username).Scan(&userID, &disabledAt)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return fmt.Errorf("user %q: %w", username, ErrNotFound)
+			return fmt.Errorf("user %s: %w", quoteUsername(username), ErrNotFound)
 		}
 		if err != nil {
-			return fmt.Errorf("find user %q: %w", username, database.Redact(err))
+			return fmt.Errorf("find user %s: %w", quoteUsername(username), database.Redact(err))
 		}
 		if disabledAt != nil {
-			return fmt.Errorf("user %q: %w", username, ErrUserDisabled)
+			return fmt.Errorf("user %s: %w", quoteUsername(username), ErrUserDisabled)
 		}
 		var tokenID int64
 		if err := tx.QueryRow(ctx, `INSERT INTO auth_tokens (user_id, public_id, secret_hash, name, expires_at)
@@ -295,10 +296,10 @@ func (s *Service) Tokens(ctx context.Context, username string) ([]Token, error) 
 	if username != "" {
 		var exists bool
 		if err := s.db.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM users WHERE username = $1)`, username).Scan(&exists); err != nil {
-			return nil, fmt.Errorf("find user %q: %w", username, database.Redact(err))
+			return nil, fmt.Errorf("find user %s: %w", quoteUsername(username), database.Redact(err))
 		}
 		if !exists {
-			return nil, fmt.Errorf("user %q: %w", username, ErrNotFound)
+			return nil, fmt.Errorf("user %s: %w", quoteUsername(username), ErrNotFound)
 		}
 	}
 	rows, err := s.db.Query(ctx, `SELECT t.public_id, u.username, t.name, t.created_at, t.expires_at, t.last_used_at, t.revoked_at
@@ -319,14 +320,22 @@ func (s *Service) Tokens(ctx context.Context, username string) ([]Token, error) 
 	return tokens, nil
 }
 
-// RevokeToken revokes the token with the given public ID. Revoking a token
-// that is already revoked changes nothing. A public ID that does not exist,
-// or is not in the public ID's form, is an error wrapping [ErrNotFound].
-func (s *Service) RevokeToken(ctx context.Context, publicID string) error {
-	if !isPublicID(publicID) {
-		return fmt.Errorf("token %q: %w", publicID, ErrNotFound)
+// RevokeToken revokes a token named by its public ID, as [Service.Tokens]
+// reports it, or by the whole token, so an operator holding a leaked token
+// can revoke it as it is. It returns the public ID it revoked. Revoking a
+// token that is already revoked changes nothing. An argument that is
+// neither, or a public ID that does not exist, is an error wrapping
+// [ErrNotFound]. No error repeats an argument that is not a public ID, since
+// it may hold a secret.
+func (s *Service) RevokeToken(ctx context.Context, token string) (string, error) {
+	publicID := token
+	if id, _, ok := parseToken(token); ok {
+		publicID = id
 	}
-	return pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{}, func(tx pgx.Tx) error {
+	if !isPublicID(publicID) {
+		return "", fmt.Errorf("a token ID is the 16 lowercase hexadecimal characters that token list shows: %w", ErrNotFound)
+	}
+	err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		var exists bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM auth_tokens WHERE public_id = $1)`, publicID).Scan(&exists); err != nil {
 			return fmt.Errorf("find token %s: %w", publicID, database.Redact(err))
@@ -337,6 +346,10 @@ func (s *Service) RevokeToken(ctx context.Context, publicID string) error {
 		_, err := revokeTokens(ctx, tx, revokeByPublicID, "revoked", publicID)
 		return err
 	})
+	if err != nil {
+		return "", err
+	}
+	return publicID, nil
 }
 
 // RevokeAllTokens revokes every token that is not already revoked, for use
@@ -475,4 +488,14 @@ func checkName(kind, name string, optional bool) error {
 func isUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
+// quoteUsername quotes a username for an error message, or describes it
+// without its text when it is not in the username form, since an operator
+// may have pasted a token, or another secret, where a username belongs.
+func quoteUsername(username string) string {
+	if usernamePattern.MatchString(username) {
+		return strconv.Quote(username)
+	}
+	return "(not a valid username)"
 }

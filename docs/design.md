@@ -12,12 +12,12 @@ request.
 | Tenancy | One garage per installation. The garage name, IANA timezone, and optional logo are configuration; there is no settings table. |
 | People | Local accounts created by an admin from the command line. An admin flag gates administrative actions; any signed-in user or valid API token can enter and edit records. Accounts are disabled, never deleted. |
 | Sign-in | API clients send a bearer token minted from the command line. Browser sign-in, with Argon2id password hashes and server-side sessions, arrives with the web UI. No OIDC or single sign-on. Second factors are parked. |
-| Service | One Go binary. Subcommands under `runme`: `serve`, `health`, `import`, `user`, and `version`. `serve` and `import` share configuration and apply pending migrations before writing to Shadetree's database. |
+| Service | One Go binary. Subcommands under `runme`: `serve`, `health`, `import`, `user`, `token`, and `version`. `serve` and `import` share configuration and apply pending migrations before writing to Shadetree's database. |
 | Web | Standard-library `net/http`. The schema drives a JSON API, and the API drives the web UI, which is built after it. Pages are server-rendered `html/template` using plain forms and POST-redirect-GET. A vendored HTMX file is added only when an interaction needs it. |
 | Database | PostgreSQL through `pgx/v5` and `pgxpool`, with one application role. Integration tests run against PostgreSQL 19. |
 | Migrations | Numbered SQL files embedded in the binary and applied by a small in-house runner that holds an advisory lock, runs each file in a transaction, and refuses a database newer than the binary. |
 | Files | Attachments are stored on a data volume under SHA-256 names and accessed through `os.Root`. |
-| Deployment | `deploy/compose.yaml` is the production stack: the amd64 image, pinned by a release's digest, and its own PostgreSQL, on an internal network. Portainer deploys it from this repository as a git stack whose reference is the same verified release's tag, behind Traefik once sign-in arrives. Every site-specific value, from the image digest to passwords and hostnames, is a Portainer stack environment variable and never committed. |
+| Deployment | `deploy/compose.yaml` is the production stack: the amd64 image, pinned by a release's digest, and its own PostgreSQL, which share an internal network. Portainer deploys it from this repository as a git stack whose reference is the same verified release's tag. Traefik routes only the token-protected API to it; the pages never leave the container. Every site-specific value, from the image digest to passwords and hostnames, is a Portainer stack environment variable and never committed. |
 
 ## Data model
 

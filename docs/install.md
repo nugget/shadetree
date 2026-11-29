@@ -22,12 +22,14 @@ well as the image:
   container's networks, so a container elsewhere that answers to `postgres`
   cannot take the connection, even while PostgreSQL restarts. It also
   requires SCRAM authentication, so the password is never sent in the clear.
-- Shadetree also joins `SHADETREE_EDGE_NETWORK`, a network that only Traefik
-  and Shadetree join, so Traefik can reach its API. Traefik forwards each API
-  request there as plain HTTP, token included, so it must not be Traefik's
-  shared network, where a compromised container beside them could intercept
-  tokens. Created as internal, the network also gives Shadetree no outbound
-  access.
+- Shadetree also joins `SHADETREE_EDGE_NETWORK`, the Docker network on which
+  Traefik reaches the containers it routes to, so Traefik can reach its API.
+  Traefik forwards each API request over that network as plain HTTP, token
+  included. Docker's default capabilities let a container redirect its
+  neighbors' traffic, so any other container on that network that is
+  compromised could intercept tokens. Dropping the `NET_RAW` capability from
+  every container on it, or giving Traefik and Shadetree a network of their
+  own, prevents that.
 - Shadetree runs as a non-root user with a read-only root filesystem, no
   capabilities, and a tmpfs at `/tmp`, and publishes no ports. Its health
   check, `shadetree health`, passes only while the database answers.
@@ -71,33 +73,15 @@ starts:
 - `TRAEFIK_HOSTNAME` (required): the API's public host name.
 - `TRAEFIK_CERTRESOLVER` (required): the Traefik certificate resolver for that
   name.
-- `SHADETREE_EDGE_NETWORK` (required): the network that only Traefik and
-  Shadetree join, such as `shadetree_edge`, set up as below.
+- `SHADETREE_EDGE_NETWORK` (required): the existing Docker network on which
+  Traefik reaches the containers it routes to.
 - `TRAEFIK_ENTRYPOINT` (optional): the Traefik entrypoint, `websecure` when
   unset.
 
-To set it up:
-
-1. Create the edge network once, on the Docker host that runs Traefik:
-   `docker network create --internal shadetree_edge`.
-2. Add that network to Traefik's own stack, beside the networks Traefik
-   already uses, then redeploy Traefik:
-
-   ```yaml
-   services:
-     traefik:
-       networks:
-         - shadetree
-   networks:
-     shadetree:
-       external: true
-       name: shadetree_edge
-   ```
-
-3. In Portainer, add a stack from a Git repository: this repository's URL,
-   the reference `refs/tags/vX.Y.Z` of a release that `just verify-release`
-   checked, and the compose path `deploy/compose.yaml`, with the variables
-   above.
+To set it up in Portainer, add a stack from a Git repository: this
+repository's URL, the reference `refs/tags/vX.Y.Z` of a release that
+`just verify-release` checked, and the compose path `deploy/compose.yaml`,
+with the variables above.
 
 Each Shadetree stack on a host gets its own backend network, volume, and
 Traefik router, all named for the stack.
@@ -167,9 +151,10 @@ Run `shadetree import lubelogger` first, then `shadetree import roadtrip
 -vehicles MAPPING.json EXPORT.csv...` with one Road Trip CSV export per vehicle.
 The mapping file is described in [design.md](design.md#imports). Each command
 prints per-vehicle totals to compare with its source, and can be re-run.
-Inside the deployed container they can reach only the stack's own
-PostgreSQL, because the container looks up no outside names and, with an
-internal edge network, has no outbound route.
+Inside the deployed container, they can name only a database whose
+container shares one of Shadetree's networks, including Traefik's, because
+Docker answers those names itself and the container sends no lookups to
+outside DNS. Reach any other database by its IP address.
 
 ## Backups
 

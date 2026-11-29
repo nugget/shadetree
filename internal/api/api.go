@@ -19,20 +19,21 @@
 // {"error":"unauthorized"} and a WWW-Authenticate: Bearer header, whatever
 // the reason, so a client learns nothing about the tokens that exist. When
 // the Authenticator fails for another reason, such as an unreachable
-// database, the request gets 503 with {"error":"unavailable"} instead.
-// Any valid token may use every route.
+// database, the request is answered as a failed route is, under Responses,
+// and never with 401. Any valid token may use every route.
 //
 // # Responses
 //
 // Bodies are JSON objects with snake_case keys, and times are RFC 3339 in
 // UTC. A failure gets an object with one "error" key holding a short code,
-// never the cause. When a route's database work fails, the request gets 503
-// with {"error":"unavailable"} if [database.Unavailable] reports an outage,
-// such as a lost connection or a passed deadline, and 500 with
-// {"error":"internal_error"} otherwise. Every response carries
-// Cache-Control: no-store, X-Content-Type-Options: nosniff, Referrer-Policy:
-// no-referrer, and a Content-Security-Policy that allows nothing. Request
-// bodies are capped at 1 MiB, though no route accepts one yet.
+// never the cause. When a request's database work fails, in authentication
+// or in a route, the request gets 503 with {"error":"unavailable"} if
+// [database.Unavailable] reports an outage, such as a lost connection or a
+// passed deadline, and 500 with {"error":"internal_error"} otherwise. Every
+// response carries Cache-Control: no-store, X-Content-Type-Options: nosniff,
+// Referrer-Policy: no-referrer, and a Content-Security-Policy that allows
+// nothing. Request bodies are capped at 1 MiB, though no route accepts one
+// yet.
 //
 // # Logging
 //
@@ -41,8 +42,9 @@
 // the user and the token's public ID when it authenticated. A refused token
 // is logged at Warn level as "api authentication refused" with the reason,
 // which names at most the token's public ID. Neither the Authorization
-// header nor any token secret is ever logged. A route's failure is logged at
-// Error level as "api request failed" with the error.
+// header nor any token secret is ever logged. A failure of a request's
+// database work, in authentication or in a route, is logged at Error level
+// as "api request failed" with the error.
 package api
 
 import (
@@ -69,7 +71,8 @@ const maxRequestBody = 1 << 20
 
 // Authenticator checks a presented token; [account.Service] implements it.
 // Authenticate returns an error wrapping [account.ErrInvalidToken] for a
-// token it refuses, and any other error when it cannot decide.
+// token it refuses, and any other error when it cannot decide, which the
+// handler answers as an outage or a fault by [database.Unavailable].
 type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (account.Principal, error)
 }
@@ -187,10 +190,11 @@ type errorResponse struct {
 	Error string `json:"error"`
 }
 
-// fail answers a route whose database work failed, after logging err at
-// Error level as "api request failed": 503 {"error":"unavailable"} when
-// [database.Unavailable] says the database could not be reached or did not
-// answer in time, and 500 {"error":"internal_error"} for any other failure.
+// fail answers a request whose database work failed, in authentication or in
+// a route, after logging err at Error level as "api request failed": 503
+// {"error":"unavailable"} when [database.Unavailable] says the database could
+// not be reached or did not answer in time, and 500 {"error":"internal_error"}
+// for any other failure.
 func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
 	h.logger.ErrorContext(r.Context(), "api request failed", "path", r.URL.Path, "error", err)
 	if database.Unavailable(err) {
@@ -234,8 +238,7 @@ func (h *handler) authenticate(next http.Handler) http.Handler {
 			return
 		}
 		if err != nil {
-			h.logger.ErrorContext(r.Context(), "api request failed", "path", r.URL.Path, "error", err)
-			h.writeJSON(w, r, http.StatusServiceUnavailable, errorResponse{Error: "unavailable"})
+			h.fail(w, r, err)
 			return
 		}
 		if info, ok := r.Context().Value(requestInfoKey{}).(*requestInfo); ok {

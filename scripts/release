@@ -3,11 +3,12 @@
 #
 #   scripts/release [--dry-run] [vMAJOR.MINOR.PATCH]
 #
-# It checks that release immutability is on, that main is checked out, has no
-# uncommitted changes to tracked files, matches origin/main, and passed CI.
-# Then it creates an annotated version tag signed with your git signing key,
-# pushes it, and follows the release workflow that the tag starts. That
-# workflow builds, attests, and publishes the release; see docs/design.md.
+# It checks that main is checked out, has no uncommitted changes to tracked
+# files, matches origin/main, and passed CI. Then it creates an annotated
+# version tag signed with your git signing key, pushes it, and follows the
+# release workflow that the tag starts. That workflow builds, attests, and
+# publishes the release, and fails unless the release is immutable, which the
+# repository settings must turn on first; see docs/design.md.
 #
 # Without a version it takes the next patch version after the newest release
 # tag, or v0.0.1 for the first release, and refuses a commit that already has
@@ -54,16 +55,6 @@ fi
 version=${1:-}
 
 command -v gh >/dev/null 2>&1 || die "the GitHub CLI (gh) is required"
-
-# Reading this setting needs the owner's admin access, and a release
-# published without it could never be made immutable. GitHub answers the same
-# way when it is off and when the account cannot read it, so the error names
-# the account.
-immutable=$(gh api 'repos/{owner}/{repo}/immutable-releases' --jq .enabled 2>/dev/null || true)
-if [ "$immutable" != true ]; then
-    login=$(gh api user --jq .login 2>/dev/null || true)
-    die "release immutability is off, or ${login:-your gh account} cannot read it, which needs admin access; turn it on under Settings > General > Releases"
-fi
 
 # The tag must name exactly what origin/main holds, and CI must have passed
 # on it. Untracked files cannot change what the tag points at, so only

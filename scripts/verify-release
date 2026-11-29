@@ -31,15 +31,23 @@ printf '%s\n' "$version" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9
 command -v gh >/dev/null 2>&1 || die "the GitHub CLI (gh) is required"
 
 work=$(mktemp -d)
-# The canonical tag and main are fetched into these refs, removed on exit.
-tagref=refs/verify-release/tags/$version
-mainref=refs/verify-release/main
+# The canonical tag and main are fetched into refs named after this run's
+# temporary directory, so verifications running at the same time in one
+# checkout never overwrite or delete each other's. They are removed on exit.
+refs=refs/verify-release/${work##*/}
+tagref=$refs/tag
+mainref=$refs/main
 cleanup() {
     rm -rf "$work"
     git update-ref -d "$tagref" 2>/dev/null || true
     git update-ref -d "$mainref" 2>/dev/null || true
 }
 trap cleanup EXIT
+# Some shells, such as dash, skip the EXIT trap when a signal ends them, which
+# would leave this run's refs behind for good. Exiting from these traps runs it.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 gh release download "$version" -R "$repo" -p image.txt -D "$work" ||
     die "could not download $version's image.txt"

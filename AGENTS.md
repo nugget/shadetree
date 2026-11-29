@@ -93,9 +93,10 @@ scope and read existing code before making changes.
   request bodies out of logs.
 - Never commit real LubeLogger or Road Trip exports, receipts, photos, VINs,
   plates, or location data. Test fixtures are synthetic.
-- The repository ships only an example deployment stack with placeholders.
-  Site-specific Portainer, Traefik, and backup settings live in a private
-  deployment repository.
+- `deploy/compose.yaml` is the production stack, which Portainer deploys from
+  this repository. It holds no site-specific values: image digests, passwords,
+  hostnames, and other site settings are Portainer stack environment
+  variables, and real ones are never committed.
 
 ## Checks and tests
 

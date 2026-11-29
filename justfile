@@ -160,6 +160,11 @@ image-check:
 release *args:
     scripts/release {{args}}
 
+# Check a release as docs/install.md describes and print its verified image,
+# the value for the Portainer stack's SHADETREE_IMAGE.
+verify-release version:
+    scripts/verify-release {{version}}
+
 # Both production architectures must remain compatible with pure-Go builds.
 build-check:
     mkdir -p dist/linux-amd64 dist/linux-arm64

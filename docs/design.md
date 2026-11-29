@@ -17,7 +17,7 @@ request.
 | Database | PostgreSQL through `pgx/v5` and `pgxpool`, with one application role. Integration tests run against PostgreSQL 19. |
 | Migrations | Numbered SQL files embedded in the binary and applied by a small in-house runner that holds an advisory lock, runs each file in a transaction, and refuses a database newer than the binary. |
 | Files | Attachments are stored on a data volume under SHA-256 names and accessed through `os.Root`. |
-| Deployment | An amd64 OCI image run as a Portainer stack behind Traefik, using an existing PostgreSQL server. The repository ships only an example stack; site-specific settings live in a private deployment repository. |
+| Deployment | `deploy/compose.yaml` is the production stack: the amd64 image, pinned by a release's digest, and its own PostgreSQL, on an internal network. Portainer deploys it from this repository as a git stack, behind Traefik once sign-in arrives. Every site-specific value, from the image digest to passwords and hostnames, is a Portainer stack environment variable and never committed. |
 
 ## Data model
 

@@ -1,27 +1,44 @@
 # Install Shadetree
 
-Shadetree cannot be installed yet; the first deployable build arrives with M2 in
-the [roadmap](../README.md#roadmap). This page records the target deployment so
-the code is built to fit it.
+Shadetree deploys as a Portainer stack from this repository. Until sign-in
+arrives with M2 in the [roadmap](../README.md#roadmap), a deployment migrates
+its database and passes its health check but serves nothing outside its
+container. This page records the deployment as it is and as it will grow.
 
 ## Target deployment
 
-- One container from a release's image, pinned by the digest in that
-  release's `image.txt`, run as a Portainer stack behind Traefik, which
-  terminates HTTPS. The container publishes no host ports.
-- An existing PostgreSQL 19 server, the version the tests run against, reached
-  over a private network. Before the first start, a database superuser creates
-  one database and one login role that owns it. Shadetree applies its own
-  migrations.
-- A data volume for attachments.
-- Secrets come from the orchestrator, never from committed files. Missing or
-  invalid required settings stop startup.
-- The first admin account is created by running `shadetree user add` inside the
-  container.
+[`deploy/compose.yaml`](../deploy/compose.yaml) is the production stack, and
+Portainer deploys it straight from this repository as a git stack:
 
-The repository ships only an example stack with placeholder hostnames and
-secrets. Site-specific Portainer and Traefik settings and the backup job belong
-in a private deployment repository.
+- Shadetree, from a release's image pinned by the digest in that release's
+  `image.txt`, and its own PostgreSQL 19, the version the tests run against.
+  Shadetree applies its own migrations at startup.
+- Both run on an internal network with no published ports. Shadetree runs as a
+  non-root user with a read-only root filesystem, no capabilities, and a tmpfs
+  at `/tmp`. Its health check, `shadetree health`, passes only while the
+  database answers.
+- Until sign-in arrives, Shadetree listens only on loopback inside its
+  container, so nothing in the stack is reachable from outside it. Sign-in
+  brings a Traefik route that terminates HTTPS.
+- PostgreSQL keeps its data in a named volume whose name carries the major
+  version. Attachments get a data volume when they arrive.
+- The first admin account will be created by running `shadetree user add`
+  inside the container.
+
+Every site-specific value is a stack environment variable set in Portainer,
+never a committed file, and missing required values stop the stack before it
+starts:
+
+- `SHADETREE_IMAGE` (required): the image from a verified release's
+  `image.txt`, as `just verify-release` prints it.
+- `POSTGRES_PASSWORD` (required): a URL-safe secret, such as the output of
+  `openssl rand -hex 32`, because it is part of Shadetree's database URL.
+- `SHADETREE_TIMEZONE` (required): the garage's IANA timezone.
+- `SHADETREE_GARAGE_NAME` (optional): titles the pages.
+
+To set it up in Portainer, add a stack from a Git repository: this
+repository's URL, the `main` branch, and the compose path
+`deploy/compose.yaml`, with the variables above.
 
 ## Configuration
 
@@ -75,7 +92,10 @@ and reset made since the dump.
 ## Upgrades
 
 Each release is an immutable GitHub release whose `image.txt` names its image
-by digest. Before deploying one, check it from a checkout of this repository:
+by digest. To deploy one, check it from a checkout of this repository with
+`just verify-release vX.Y.Z`, which runs the commands below and prints the
+image. Set `SHADETREE_IMAGE` in the Portainer stack to that image, then pull
+and redeploy the stack. The checks are:
 
 ```sh
 v=v0.0.1

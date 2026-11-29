@@ -1,0 +1,53 @@
+#!/bin/sh
+# Checks a Shadetree release before it is deployed, as docs/install.md
+# describes, and prints the verified image reference for SHADETREE_IMAGE.
+#
+#   scripts/verify-release vMAJOR.MINOR.PATCH
+#
+# It checks that the release and its image.txt are unchanged since GitHub
+# published them, that the release workflow built and attested the image from
+# that tag, that the tag carries a signature your git trusts, and that it
+# points at a commit on main. Run it from a checkout of the repository. Only
+# the image reference goes to standard output.
+set -eu
+
+repo=nugget/shadetree
+
+die() {
+    printf 'verify-release: %s\n' "$*" >&2
+    exit 1
+}
+
+[ $# -eq 1 ] || die "usage: scripts/verify-release vMAJOR.MINOR.PATCH"
+version=$1
+printf '%s\n' "$version" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' ||
+    die "a version looks like v1.2.3, not $version"
+command -v gh >/dev/null 2>&1 || die "the GitHub CLI (gh) is required"
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+gh release download "$version" -R "$repo" -p image.txt -D "$work" ||
+    die "could not download $version's image.txt"
+image=$(cat "$work/image.txt")
+printf '%s\n' "$image" | grep -Eq "^ghcr\.io/$repo@sha256:[0-9a-f]{64}\$" ||
+    die "$version's image.txt does not name a $repo image by digest"
+gh release verify "$version" -R "$repo" >/dev/null ||
+    die "$version's release attestation did not verify"
+gh release verify-asset "$version" "$work/image.txt" -R "$repo" >/dev/null ||
+    die "$version's image.txt is not the one GitHub attested for the release"
+gh attestation verify "oci://$image" -R "$repo" \
+    --signer-workflow "$repo/.github/workflows/release.yml" \
+    --source-ref "refs/tags/$version" >/dev/null ||
+    die "the image's build provenance did not verify"
+
+git fetch --quiet --tags origin main
+if ! signature=$(git verify-tag "$version" 2>&1); then
+    printf '%s\n' "$signature" >&2
+    die "$version is not signed by a key your git trusts; for SSH signatures, set gpg.ssh.allowedSignersFile"
+fi
+git merge-base --is-ancestor "$version" origin/main ||
+    die "$version does not point at a commit on main"
+
+printf 'Verified %s. Set SHADETREE_IMAGE in the Portainer stack to:\n' "$version" >&2
+printf '%s\n' "$image"

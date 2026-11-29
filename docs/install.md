@@ -31,6 +31,8 @@ well as the image:
 - Shadetree runs as a non-root user with a read-only root filesystem, no
   capabilities, and a tmpfs at `/tmp`, and publishes no ports. Its health
   check, `shadetree health`, passes only while the database answers.
+- Each container keeps at most three 10 MB log files, so `docker logs` and
+  Portainer show recent history only.
 - Traefik routes only the API to Shadetree: requests for `/api/` on
   `TRAEFIK_HOSTNAME`, over HTTPS, reach a listener inside the container that
   answers the API alone, and every API request needs a token. The pages, which

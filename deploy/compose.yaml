@@ -39,6 +39,14 @@
 # request needs a token. The pages, which have no sign-in, and the health
 # check stay on loopback inside the container.
 
+# Docker's json-file driver otherwise keeps every log line for good, so each
+# container keeps at most three 10 MB files.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # docs/install.md's commands name its container, <stack>-shadetree-1.
   shadetree:
@@ -91,6 +99,7 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    logging: *default-logging
     restart: unless-stopped
 
   postgres:
@@ -119,6 +128,7 @@ services:
       - published
     security_opt:
       - no-new-privileges:true
+    logging: *default-logging
     restart: unless-stopped
 
 networks:

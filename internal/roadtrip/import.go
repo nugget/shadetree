@@ -202,7 +202,7 @@ func resolveVehicle(ctx context.Context, tx pgx.Tx, roadTripName string, lubeLog
 	if lubeLoggerID == 0 {
 		err := tx.QueryRow(ctx, `INSERT INTO vehicles (name, distance_unit, volume_unit, import_source)
 			VALUES ($1, 'mi', 'us_gal', $2)
-			ON CONFLICT (import_source) DO UPDATE SET name = EXCLUDED.name
+			ON CONFLICT (import_source) DO UPDATE SET name = EXCLUDED.name, updated_at = now()
 			RETURNING id, name, distance_unit, volume_unit`, roadTripName, vehicleSource+roadTripName).Scan(
 			&id, &name, &distanceUnit, &volumeUnit)
 		if err != nil {

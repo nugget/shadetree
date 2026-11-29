@@ -10,29 +10,70 @@ request.
 | Area | Decision |
 | --- | --- |
 | Tenancy | One garage per installation. The garage name, IANA timezone, and optional logo are configuration; there is no settings table. |
-| People | Local accounts created by an admin from the command line. An admin flag gates administrative actions; any signed-in user can enter and edit records. Accounts are disabled, never deleted. |
-| Sign-in | Argon2id password hashes and server-side sessions. No OIDC or single sign-on. Second factors are parked. |
+| People | Local accounts created by an admin from the command line. An admin flag gates administrative actions; any signed-in user or valid API token can enter and edit records. Accounts are disabled, never deleted. |
+| Sign-in | API clients send a bearer token minted from the command line. Browser sign-in, with Argon2id password hashes and server-side sessions, arrives with the web UI. No OIDC or single sign-on. Second factors are parked. |
 | Service | One Go binary. Subcommands under `runme`: `serve`, `import`, `user`, and `version`. `serve` and `import` share configuration and apply pending migrations before writing to Shadetree's database. |
-| Web | Standard-library `net/http` and server-rendered `html/template` pages using plain forms and POST-redirect-GET. A vendored HTMX file is added only when an interaction needs it. A JSON API waits until after v0.1. |
-| Database | PostgreSQL through `pgx/v5` and `pgxpool`, with one application role. Integration tests run against PostgreSQL 17. |
+| Web | Standard-library `net/http`. The schema drives a JSON API, and the API drives the web UI, which is built after it. Pages are server-rendered `html/template` using plain forms and POST-redirect-GET. A vendored HTMX file is added only when an interaction needs it. |
+| Database | PostgreSQL through `pgx/v5` and `pgxpool`, with one application role. Integration tests run against PostgreSQL 19. |
 | Migrations | Numbered SQL files embedded in the binary and applied by a small in-house runner that holds an advisory lock, runs each file in a transaction, and refuses a database newer than the binary. |
 | Files | Attachments are stored on a data volume under SHA-256 names and accessed through `os.Root`. |
 | Deployment | An amd64 OCI image run as a Portainer stack behind Traefik, using an existing PostgreSQL server. The repository ships only an example stack; site-specific settings live in a private deployment repository. |
 
 ## Data model
 
-Tables arrive with the milestone that uses them:
+A prototype schema,
+[`0001_initial.sql`](../internal/database/migrations/0001_initial.sql), maps
+the whole MVP object model ahead of the code that uses it, so the API and the
+web UI have a shape to grow into. It is meant to change as they arrive; the
+SQL comments describe each table and column.
 
-- **M1:** `vehicles` and `fuel_logs`.
-- **M2:** `users`, `sessions`, and `import_cutovers`. Records gain nullable
-  `created_by` and `updated_by`. `created_by` stays null on imported rows;
-  `updated_by` records whoever edits a row, including an imported row after its
-  cutover.
-- **M3:** `work_records` (kind: service, repair, upgrade, inspection, or expense),
-  `work_record_parts`, and `attachments`.
+- **People:** `users` and their `auth_tokens`.
+- **Vehicles and fuel:** `vehicles` and `fuel_logs`. A vehicle also records
+  when it entered service and when, and at what odometer reading, it was
+  acquired; `details` holds facts such as oil capacity or tire sizes.
+- **Maintenance plans:** a `job_types` row is a kind of job, such as an oil
+  change, with default parts and tools. A `vehicle_jobs` row pairs a job type
+  with a vehicle and holds its schedule, its own parts and tools, and notes.
+  `worklists` group job types, such as a 30k service, for one vehicle or the
+  whole garage.
+- **Work:** a `work_records` row is a visit to the shop or the driveway. It
+  starts as `planned` when someone is about to do a job, and becomes `done`.
+  Its `work_record_lines` are the parts, labor, and fees it used or charged,
+  and its `work_record_jobs` are the vehicle jobs it covers, each done or
+  skipped, with any measurements taken. Work known only secondhand, such as a
+  previous owner's receipts, is a work record of kind `baseline`; imported
+  history keeps its own kind.
+- **Files and history:** `attachments` belong to a row of any table, named by
+  table and ID, and are either a stored file or a link. `events` record who
+  changed what, when, and why, with the values before and after; nothing
+  updates or deletes them.
+
+Schedules, odometer readings, and due jobs:
+
+- A schedule rule is JSON, such as `{"every_distance": 5000, "every_months":
+  6}`; whichever limit comes first makes the job due. A rule may also give a
+  first interval or a wear limit. `factory_rule` holds what the manual says
+  and `rule` the owner's override, with `rule_note` saying why, so an override
+  never loses the factory value. An override, or switching a job off, also
+  writes an event.
+- The current odometer reading is the highest among a vehicle's fills and done
+  work records; there is no separate odometer log.
+- A job's next due point is computed in Go from the effective rule (the
+  override, or else the factory rule) and the job's latest `work_record_jobs`
+  row, by date and then odometer, whose outcome is `done` on a work record that
+  is `done` and not deleted. A skipped job stays due, and jobs on planned or
+  in-progress records don't count. Due points are never stored, so completing
+  a planned work record is what resets a schedule.
 
 Conventions:
 
+- The schema stays simple while it settles: foreign keys to parent rows,
+  `NOT NULL` on the columns every row needs, and `UNIQUE` where imports,
+  tokens, and pairings need it. Shapes still in flux, such as schedule rules,
+  parts and tools lists, measurements, and vehicle details, are JSONB; a field
+  moves into its own column once its shape settles or a query needs it. There
+  are no `CHECK` constraints or triggers: Go validates values, and every
+  writer that updates a row sets `updated_at`.
 - Money is integer cents in columns ending in `_cents`, never floating point.
   Fuel volume and unit price are `numeric(9,4)` and `numeric(7,4)`; Road Trip
   records some fill volumes to four decimal places.
@@ -46,8 +87,11 @@ Conventions:
   shifts.
 - VIN, plate, and model year are optional, since historic vehicles may lack a
   modern VIN. A registration is not a vehicle identity.
-- Enumerations are `text` with `CHECK` constraints. Records carry `created_at`
-  and `updated_at`, and a user's delete sets `deleted_at`.
+- Enumerations are `text`, validated in Go. Records carry `created_at` and
+  `updated_at`, and a user's delete sets `deleted_at`. Records also carry
+  nullable `created_by` and `updated_by`: `created_by` stays null on imported
+  rows, and `updated_by` records whoever edits a row, including an imported
+  row after its cutover.
 - MPG is computed, never stored, and only at full fills, taking a vehicle's fills
   in odometer order. MPG is (this odometer − baseline odometer) ÷ (the volume of
   every fill after the baseline, up to and including this one). The baseline is
@@ -61,7 +105,6 @@ Conventions:
   for metric ones. Values are never converted between unit systems.
 - Notes are plain text, rendered escaped with line breaks preserved. There is no
   Markdown renderer.
-- Columns are added when a feature needs them, not held in catch-all JSON.
 
 ## Imports
 
@@ -94,10 +137,10 @@ LubeLogger work.
   IDs and entry URLs survive re-runs.
 - **There is one writer per record type.** Before a source's cutover, its
   imported rows are read-only in Shadetree and new entries go into the old tool.
-  A cutover follows the source's final import, is recorded in `import_cutovers`,
-  and is permanent: the rows become editable and that importer refuses to run
-  again. Fuel cuts over in M2 for both Road Trip and LubeLogger; vehicles and
-  work cut over in M3.
+  A cutover follows the source's final import, is recorded in Shadetree, and is
+  permanent: the rows become editable and that importer refuses to run again.
+  The table that records cutovers arrives with the first one. Fuel cuts over
+  first, for both Road Trip and LubeLogger; vehicles and work follow.
 - **Importers never merge rows.** Rows that look alike within a source, and Road
   Trip maintenance that resembles LubeLogger work, are imported as they are and
   listed per vehicle as likely duplicates. The operator fixes them in the source
@@ -124,30 +167,24 @@ Until accounts exist in M2, `serve` listens only on a loopback address and
 refuses any other. A deployment may be reachable from the internet, so from M2
 this minimum applies before anyone but the developer uses it:
 
-- **Passwords:** Argon2id from `golang.org/x/crypto` with fixed, versioned
-  parameters and bounded concurrent hashing. Unknown usernames cost the same
-  time as wrong passwords.
-- **Accounts:** `shadetree user add` (optionally as admin) and `shadetree user
-  reset` print a single-use set-password link, built from the configured public
-  URL and valid for 24 hours. `shadetree user disable` disables an account, and
-  `shadetree user revoke-all` ends every session and unused link, for use after
-  a database restore. Link tokens are stored only as hashes. Opening a link only shows the form;
-  submitting it consumes the token and ends the account's other sessions. There
-  are no default credentials, no signup, and no self-service reset.
-- **Sessions:** 256-bit random tokens, stored only as hashes. Cookies are
-  `Secure`, `HttpOnly`, and `SameSite=Lax`, and a new token is issued at sign-in.
-  Expiry is long and sliding so phones stay signed in. Sign-out and per-session
-  revocation are supported, and disabling an account revokes all its sessions.
-- **CSRF:** `net/http.CrossOriginProtection` wraps every route. GET and HEAD never
-  change state, and sign-out is a POST.
-- **Throttling:** sign-in attempts are limited per account and per client
-  address. Forwarded client addresses are trusted only from configured proxy
-  networks.
+- **API tokens:** a token is minted from the command line for a named user,
+  has an expiry, and is printed once. It pairs a public ID with a 256-bit
+  random secret; only the secret's SHA-256 hash is stored, and a presented
+  secret is compared with it in constant time. Clients send a token only in an
+  `Authorization: Bearer` header, never in a URL. A token can be revoked, and
+  records when it was last used. Any valid token has full access for now;
+  scopes wait until a client needs less.
+- **Accounts:** `shadetree user add` (optionally as admin) creates an account,
+  and `shadetree user disable` disables one, which stops its tokens and
+  sessions working. `shadetree user revoke-all` ends every token, session, and
+  unused link, for use after a database restore. There are no default
+  credentials and no signup.
 - **Routes deny by default.** A test checks that every non-public route rejects
   anonymous requests and that admin routes reject non-admins.
-- **HTTP:** server and handler timeouts, request body limits, strict form
+- **HTTP:** server and handler timeouts, request body limits, strict input
   validation, and security headers (CSP, `frame-ancestors 'none'`, `nosniff`,
-  `Referrer-Policy`, and HSTS).
+  `Referrer-Policy`, and HSTS). Forwarded client addresses are trusted only
+  from configured proxy networks.
 - **Uploads:** PDF, JPEG, and PNG only, identified with `http.DetectContentType`,
   with a size cap. File inputs accept only those types, so iOS uploads HEIC
   photos as JPEG. Files are served with their recorded type and `nosniff`;
@@ -156,6 +193,25 @@ this minimum applies before anyone but the developer uses it:
   connection strings, VINs, plates, locations, or request bodies.
 - **Container:** runs as non-root with a read-only root filesystem, a tmpfs at
   `/tmp`, and no published ports. Only the data volume and `/tmp` are writable.
+
+Browser sign-in arrives with the web UI in M3 and adds:
+
+- **Passwords:** Argon2id from `golang.org/x/crypto` with fixed, versioned
+  parameters and bounded concurrent hashing. Unknown usernames cost the same
+  time as wrong passwords.
+- **Set-password links:** `shadetree user add` and `shadetree user reset` print
+  a single-use set-password link, built from the configured public URL and
+  valid for 24 hours. Link tokens are stored only as hashes. Opening a link
+  only shows the form; submitting it consumes the token and ends the account's
+  other sessions. There is no self-service reset.
+- **Sessions:** 256-bit random tokens, stored only as hashes. Cookies are
+  `Secure`, `HttpOnly`, and `SameSite=Lax`, and a new token is issued at sign-in.
+  Expiry is long and sliding so phones stay signed in. Sign-out and per-session
+  revocation are supported, and disabling an account revokes all its sessions.
+- **CSRF:** `net/http.CrossOriginProtection` wraps every route. GET and HEAD never
+  change state, and sign-out is a POST.
+- **Throttling:** sign-in attempts are limited per account and per client
+  address.
 
 ## Web UI
 
@@ -186,8 +242,8 @@ this minimum applies before anyone but the developer uses it:
   structure, and requires specific, explained lint suppressions. Error-handling
   checks also apply to tests. Review checks the accuracy of documented contracts;
   runnable examples exercise primary usage patterns.
-- From M1, `just ci` starts PostgreSQL 17 with `just db-up`, locally and on the
+- From M1, `just ci` starts PostgreSQL 19 with `just db-up`, locally and on the
   GitHub runner alike. Integration tests fail rather than skip when the database
   is unreachable.
 - From M2, a version tag builds the amd64 image and publishes it to GitHub
-  Container Registry. Multi-architecture and attested images are parked.
+  Container Registry. Multi-architecture images are parked.

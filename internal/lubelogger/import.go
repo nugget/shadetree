@@ -121,7 +121,8 @@ func upsertVehicles(ctx context.Context, tx pgx.Tx, vehicles []Vehicle) (map[int
 				vin = EXCLUDED.vin,
 				plate = EXCLUDED.plate,
 				distance_unit = EXCLUDED.distance_unit,
-				volume_unit = EXCLUDED.volume_unit
+				volume_unit = EXCLUDED.volume_unit,
+				updated_at = now()
 			RETURNING id`,
 			vehicle.Name, vehicle.ModelYear, vehicle.Make, vehicle.Model, vehicle.VIN, vehicle.Plate,
 			vehicleSource+strconv.FormatInt(vehicle.SourceID, 10),

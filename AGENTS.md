@@ -10,8 +10,9 @@ scope and read existing code before making changes.
   decisions and [docs/install.md](docs/install.md) for operator requirements.
 - This is a sole-developer open-source project: prototype, use, then iterate.
   Build only the current milestone. Do not build Parked items, speculative
-  frameworks, plugin systems, or tables for features that do not exist yet
-  unless the user asks.
+  frameworks, or plugin systems unless the user asks. The prototype schema
+  maps the MVP object model ahead of the code on purpose; add tables beyond it
+  only when the user asks.
 - Verify current source and checks before claiming something works. Design text
   is not evidence of implemented behavior.
 - Ask before changing a fixed decision or expanding a milestone. When a smaller
@@ -65,20 +66,27 @@ scope and read existing code before making changes.
 ## Data and security
 
 - PostgreSQL is the only database. Keep parameterized SQL in storage and
-  migration code, and enforce invariants with constraints and transactions. Do
-  not add an ORM or SQLite compatibility.
+  migration code, and use transactions for changes that span rows. Do not add
+  an ORM or SQLite compatibility.
+- Keep the prototype schema simple and easy to change: foreign keys to parent
+  rows, `NOT NULL` on what every row needs, `UNIQUE` where imports, tokens, and
+  pairings need it, and JSONB for shapes still settling. Validate values in Go.
+  Do not add `CHECK` constraints, triggers, or database-enforced business rules
+  while the schema is a prototype.
 - Follow the data and import rules in docs/design.md: integer cents, explicit
-  units, `import_source` on imported rows, soft deletes for user deletions, and,
-  from M2, nullable `created_by`/`updated_by`.
+  units, `import_source` on imported rows, soft deletes for user deletions,
+  nullable `created_by`/`updated_by`, and writers that set `updated_at`.
 - Migrations are forward-only and preserve existing data; reverting a container
   image does not undo one. Until the first deployment, `0001` may be edited in
   place.
 - Fail closed on missing or invalid configuration and secrets. No default
   credentials and no public signup.
-- Accounts arrive in M2 and are local only, as described in docs/design.md.
-  From then on every non-public route requires a session, and admin actions check
-  the admin flag. An opaque ID is not an authorization check. Before M2 there is
-  no sign-in, so `serve` listens only on loopback.
+- Accounts and API tokens arrive in M2 and are local only, as described in
+  docs/design.md. From then on every non-public route requires a valid token,
+  or a session once the web UI adds browser sign-in, and admin actions check
+  the admin flag. Any valid token has full access for now. An opaque ID is not
+  an authorization check. Before M2 there is no sign-in, so `serve` listens
+  only on loopback.
 - Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
   headers only from configured proxies.
 - Keep secrets, session tokens, connection strings, VINs, plates, locations, and
@@ -103,7 +111,7 @@ scope and read existing code before making changes.
   with the race detector through the recipes.
 - As layers arrive, cover real PostgreSQL migrations and constraints, importer
   results on synthetic fixtures (a second run gives the same result), anonymous
-  and non-admin denial, CSRF, and expired or revoked sessions.
+  and non-admin denial, expired or revoked tokens and sessions, and CSRF.
 - Keep action references pinned to commit SHAs, workflow permissions minimal, and
   secrets out of untrusted pull request runs.
 

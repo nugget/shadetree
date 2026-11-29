@@ -9,9 +9,11 @@ export GOFLAGS := "-mod=readonly"
 golangci := "go tool -modfile=tools/golangci-lint/go.mod golangci-lint"
 
 # Local PostgreSQL for development and integration tests, on loopback only.
+# The volume's name carries the major version because a data directory only
+# opens with the major version that wrote it; a new major starts empty.
 db_container := "shadetree-postgres"
-db_volume := "shadetree-postgres-data"
-db_image := "postgres:17.11-alpine@sha256:3540c0362c809df084ffac0ae69fe794515f9de92692f02178bcdce0ef0302ac"
+db_volume := "shadetree-postgres19-data"
+db_image := "postgres:19.0-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f"
 db_port := "55432"
 
 default:
@@ -66,7 +68,7 @@ lint:
 vet:
     go vet ./...
 
-# Start (or reuse) the PostgreSQL 17 container and wait until it accepts
+# Start (or reuse) the PostgreSQL 19 container and wait until it accepts
 # connections. Data persists in a named volume until `just db-destroy`.
 db-up:
     #!/bin/sh
@@ -85,7 +87,7 @@ db-up:
             --env POSTGRES_PASSWORD=shadetree \
             --env POSTGRES_DB=shadetree \
             --publish 127.0.0.1:{{db_port}}:5432 \
-            --volume {{db_volume}}:/var/lib/postgresql/data \
+            --volume {{db_volume}}:/var/lib/postgresql \
             {{db_image}} >/dev/null
     elif [ "$(docker container inspect --format '{{{{.State.Running}}' {{db_container}})" != true ]; then
         docker start {{db_container}} >/dev/null

@@ -2,14 +2,19 @@ package account_test
 
 import (
 	"errors"
+	"log/slog"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/account"
+	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 )
 
@@ -318,5 +323,73 @@ func TestAuthenticateDisabledUser(t *testing.T) {
 	}
 	if _, err := s.Authenticate(ctx, issued.Token); !errors.Is(err, account.ErrInvalidToken) || !strings.Contains(err.Error(), "disabled") {
 		t.Fatalf("Authenticate(disabled user's token) error = %v, want ErrInvalidToken for a disabled user", err)
+	}
+}
+
+// TestRedactsConnectionFailures checks that when the pool must open a
+// connection and the server refuses it, as after a restart, no method's
+// error repeats the connection's user, database, or host.
+func TestRedactsConnectionFailures(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	raw := dbtest.NewDatabase(t)
+	pool := dbtest.OpenPool(t, raw)
+	if err := database.Migrate(ctx, pool, slog.New(slog.DiscardHandler)); err != nil {
+		t.Fatalf("Migrate() error = %v", err)
+	}
+	s := account.New(pool, account.Options{})
+	if _, err := s.AddUser(ctx, "alice", "", true); err != nil {
+		t.Fatalf("AddUser() error = %v", err)
+	}
+	issued, err := s.CreateToken(ctx, "alice", "laptop", account.DefaultTokenLifetime)
+	if err != nil {
+		t.Fatalf("CreateToken() error = %v", err)
+	}
+	parsed, err := url.Parse(raw)
+	if err != nil {
+		t.Fatal("test database URL is not a URL")
+	}
+	// From here the server refuses new connections to the database and the
+	// pool holds none, so every call must connect and fails. PostgreSQL takes
+	// that change only from a session in another database, so a second
+	// scratch database issues it. Both are dropped at the end all the same.
+	var name string
+	if err := pool.QueryRow(ctx, `SELECT current_database()`).Scan(&name); err != nil {
+		t.Fatalf("read the database name: %v", err)
+	}
+	other := dbtest.OpenPool(t, dbtest.NewDatabase(t))
+	if _, err := other.Exec(ctx, "ALTER DATABASE "+pgx.Identifier{name}.Sanitize()+" ALLOW_CONNECTIONS false"); err != nil {
+		t.Fatalf("refuse new connections: %v", err)
+	}
+	pool.Reset()
+
+	tests := []struct {
+		name string
+		call func() error
+	}{
+		{name: "AddUser", call: func() error { _, err := s.AddUser(ctx, "bob", "", false); return err }},
+		{name: "DisableUser", call: func() error { _, err := s.DisableUser(ctx, "alice"); return err }},
+		{name: "CreateToken", call: func() error {
+			_, err := s.CreateToken(ctx, "alice", "phone", account.DefaultTokenLifetime)
+			return err
+		}},
+		{name: "RevokeToken", call: func() error { _, err := s.RevokeToken(ctx, issued.PublicID); return err }},
+		{name: "RevokeAllTokens", call: func() error { _, err := s.RevokeAllTokens(ctx); return err }},
+		{name: "Users", call: func() error { _, err := s.Users(ctx); return err }},
+		{name: "Tokens", call: func() error { _, err := s.Tokens(ctx, ""); return err }},
+		{name: "Authenticate", call: func() error { _, err := s.Authenticate(ctx, issued.Token); return err }},
+	}
+	for _, test := range tests {
+		err := test.call()
+		var connectErr *pgconn.ConnectError
+		if !errors.As(err, &connectErr) {
+			t.Errorf("%s() error = %v, want a connection failure", test.name, err)
+			continue
+		}
+		for _, leaked := range []string{"user=", name, parsed.Hostname()} {
+			if strings.Contains(err.Error(), leaked) {
+				t.Errorf("%s() error %q repeats %q", test.name, err, leaked)
+			}
+		}
 	}
 }

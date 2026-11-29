@@ -161,6 +161,14 @@ func New(db *pgxpool.Pool, opts Options) *Service {
 	return s
 }
 
+// inTx runs fn in a transaction, as [pgx.BeginTxFunc] does. Only beginning
+// the transaction can open a connection, so redacting its error here covers
+// every connection failure the methods that change records can see. fn's
+// own errors carry their context and pass through unchanged.
+func (s *Service) inTx(ctx context.Context, fn func(pgx.Tx) error) error {
+	return database.Redact(pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{}, fn))
+}
+
 // AddUser creates an active user. It returns an error wrapping [ErrExists]
 // when the username is taken, and a validation error for a username or
 // display name that is not allowed; displayName may be empty.
@@ -173,7 +181,7 @@ func (s *Service) AddUser(ctx context.Context, username, displayName string, adm
 		return User{}, err
 	}
 	user := User{Username: username, DisplayName: displayName, Admin: admin}
-	err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{}, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `INSERT INTO users (username, display_name, is_admin) VALUES ($1, $2, $3)
 			RETURNING id, created_at`, username, displayName, admin).Scan(&user.ID, &user.CreatedAt)
 		if isUniqueViolation(err) {
@@ -214,7 +222,7 @@ func (s *Service) Users(ctx context.Context) ([]User, error) {
 // [ErrNotFound].
 func (s *Service) DisableUser(ctx context.Context, username string) (int64, error) {
 	var revoked int64
-	err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{}, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, func(tx pgx.Tx) error {
 		var id int64
 		var disabledAt *time.Time
 		err := tx.QueryRow(ctx, `SELECT id, disabled_at FROM users WHERE username = $1 FOR UPDATE`, username).Scan(&id, &disabledAt)
@@ -261,7 +269,7 @@ func (s *Service) CreateToken(ctx context.Context, username, name string, lifeti
 		return Issued{}, fmt.Errorf("create token: %w", err)
 	}
 	expiresAt := s.now().Add(lifetime).UTC().Truncate(time.Second)
-	err = pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{}, func(tx pgx.Tx) error {
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
 		var userID int64
 		var disabledAt *time.Time
 		err := tx.QueryRow(ctx, `SELECT id, disabled_at FROM users WHERE username = $1 FOR SHARE`, username).Scan(&userID, &disabledAt)
@@ -335,7 +343,7 @@ func (s *Service) RevokeToken(ctx context.Context, token string) (string, error)
 	if !isPublicID(publicID) {
 		return "", fmt.Errorf("a token ID is the 16 lowercase hexadecimal characters that token list shows: %w", ErrNotFound)
 	}
-	err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{}, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, func(tx pgx.Tx) error {
 		var exists bool
 		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM auth_tokens WHERE public_id = $1)`, publicID).Scan(&exists); err != nil {
 			return fmt.Errorf("find token %s: %w", publicID, database.Redact(err))
@@ -356,7 +364,7 @@ func (s *Service) RevokeToken(ctx context.Context, token string) (string, error)
 // after restoring a backup, and returns how many it revoked.
 func (s *Service) RevokeAllTokens(ctx context.Context) (int64, error) {
 	var revoked int64
-	err := pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{}, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, func(tx pgx.Tx) error {
 		var err error
 		revoked, err = revokeTokens(ctx, tx, revokeEvery, "revoke-all")
 		return err

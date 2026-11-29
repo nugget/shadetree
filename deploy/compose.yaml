@@ -1,19 +1,20 @@
 # Shadetree's production stack: Shadetree and its own PostgreSQL 19, which
-# share an internal network. Shadetree also joins Traefik's network, so
-# Traefik can reach its API. Portainer deploys this file from the repository
-# as a git stack whose reference is a verified release's tag, refs/tags/vX.Y.Z,
-# so the owner's signature covers this file as well as the image. Every
-# site-specific value is a stack environment variable set in Portainer and
-# never committed here:
+# share an internal network. Shadetree also joins a network that only it and
+# Traefik share, so Traefik can reach its API. Portainer deploys this file from
+# the repository as a git stack whose reference is a verified release's tag,
+# refs/tags/vX.Y.Z, so the owner's signature covers this file as well as the
+# image. Every site-specific value is a stack environment variable set in
+# Portainer and never committed here:
 #
 #   SHADETREE_IMAGE        Required. The image named in the same release's
 #                          image.txt, ghcr.io/nugget/shadetree@sha256:...;
 #                          `just verify-release vX.Y.Z` checks the release and
 #                          prints it. Never a tag, which can move.
-#   POSTGRES_PASSWORD      Required. A URL-safe secret, such as the output of
-#                          `openssl rand -hex 32`, since it goes into a URL.
-#                          PostgreSQL reads it only when its volume is first
-#                          created; see docs/install.md to change it later.
+#   POSTGRES_PASSWORD      Required. A long random secret that is URL-safe,
+#                          since it goes into a URL, such as the output of
+#                          `openssl rand -hex 32`. PostgreSQL reads it only
+#                          when its volume is first created; see
+#                          docs/install.md to change it later.
 #   SHADETREE_TIMEZONE     Required. The garage's IANA timezone, such as
 #                          America/Denver.
 #   SHADETREE_GARAGE_NAME  Optional. Titles the pages; Shadetree when unset.
@@ -25,8 +26,13 @@
 #   TRAEFIK_CERTRESOLVER   Required. The Traefik certificate resolver for it.
 #   TRAEFIK_ENTRYPOINT     Optional. The Traefik entrypoint; websecure when
 #                          unset.
-#   SHADETREE_EDGE_NETWORK Required. The existing Docker network on which
-#                          Traefik reaches the containers it routes to.
+#   SHADETREE_EDGE_NETWORK Required. A Docker network that only Traefik and
+#                          Shadetree join, created once as internal and added
+#                          to Traefik's own stack, as docs/install.md shows.
+#                          Never Traefik's shared network: Traefik forwards
+#                          each API request there as plain HTTP, token
+#                          included, and a compromised container beside it can
+#                          intercept that traffic.
 #
 # Traefik routes only the API to Shadetree: requests for /api/ on
 # TRAEFIK_HOSTNAME reach a listener that answers the API alone, and every API
@@ -34,32 +40,39 @@
 # check stay on loopback inside the container.
 
 services:
-  # Named for what it is, since other stacks on Traefik's network can look
-  # it up by this name.
+  # docs/install.md's commands name its container, <stack>-shadetree-1.
   shadetree:
     image: ${SHADETREE_IMAGE:?set SHADETREE_IMAGE to the image in a verified release's image.txt}
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      # The database host names the backend network, because Docker looks a
-      # bare name up on Traefik's shared network first, where any container
-      # called postgres would answer. require_auth keeps the password from
-      # ever being sent in the clear, even to a server that asks for it.
-      SHADETREE_DATABASE_URL: postgres://shadetree:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres.shadetree_backend:5432/shadetree?sslmode=disable&require_auth=scram-sha-256
+      # The database host names this stack's backend network, so a container
+      # on another network that answers to postgres cannot take the
+      # connection. require_auth keeps the password from ever being sent in
+      # the clear, even to a server that asks for it.
+      SHADETREE_DATABASE_URL: postgres://shadetree:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres.${COMPOSE_PROJECT_NAME:?deploy this file as a Compose project, such as a Portainer stack}_backend:5432/shadetree?sslmode=disable&require_auth=scram-sha-256
       SHADETREE_TIMEZONE: ${SHADETREE_TIMEZONE:?set SHADETREE_TIMEZONE to the garage's IANA timezone}
       SHADETREE_GARAGE_NAME: ${SHADETREE_GARAGE_NAME:-}
       # Answers the API alone, on every interface, for Traefik. The pages stay
       # on SHADETREE_LISTEN, which defaults to loopback.
       SHADETREE_API_LISTEN: ":8081"
+    # Shadetree looks up no names outside the stack. Pointing Docker's
+    # resolver at loopback means a name it cannot answer, such as the
+    # database's while PostgreSQL restarts, is never looked up over the
+    # container's networks, where another container could answer it.
+    dns:
+      - 127.0.0.1
+    # The router and service carry the stack's name, so two Shadetree stacks
+    # on one Traefik never merge.
     labels:
       - "traefik.enable=true"
-      - "traefik.docker.network=${SHADETREE_EDGE_NETWORK:?set SHADETREE_EDGE_NETWORK to Traefik's Docker network}"
-      - "traefik.http.routers.shadetree-api.rule=Host(`${TRAEFIK_HOSTNAME:?set TRAEFIK_HOSTNAME to the API's host name}`) && PathPrefix(`/api/`)"
-      - "traefik.http.routers.shadetree-api.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
-      - "traefik.http.routers.shadetree-api.tls.certresolver=${TRAEFIK_CERTRESOLVER:?set TRAEFIK_CERTRESOLVER to a Traefik certificate resolver}"
-      - "traefik.http.routers.shadetree-api.service=shadetree-api"
-      - "traefik.http.services.shadetree-api.loadbalancer.server.port=8081"
+      - "traefik.docker.network=${SHADETREE_EDGE_NETWORK:?set SHADETREE_EDGE_NETWORK to the network that only Traefik and Shadetree join}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api.rule=Host(`${TRAEFIK_HOSTNAME:?set TRAEFIK_HOSTNAME to the API's host name}`) && PathPrefix(`/api/`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api.tls.certresolver=${TRAEFIK_CERTRESOLVER:?set TRAEFIK_CERTRESOLVER to a Traefik certificate resolver}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api.service=${COMPOSE_PROJECT_NAME}-api"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-api.loadbalancer.server.port=8081"
     healthcheck:
       # The image has no shell or HTTP client; `shadetree health` asks the
       # server for GET /healthz, which checks the database.
@@ -110,18 +123,17 @@ services:
 
 networks:
   # Shadetree and PostgreSQL talk here, with no route in or out of the stack.
-  # The fixed name lets the database URL name this network, so a host runs one
-  # Shadetree stack.
+  # Compose names it <stack>_backend, which the database URL names.
   backend:
-    name: shadetree_backend
     internal: true
   # Docker publishes ports only from a network that is not internal, so
   # PostgreSQL alone also joins this one.
   published: {}
-  # Traefik's own network, which Shadetree joins so Traefik can reach the API.
+  # The network that only Traefik and Shadetree join, which Traefik reaches
+  # the API on; see SHADETREE_EDGE_NETWORK above.
   edge:
     external: true
-    name: ${SHADETREE_EDGE_NETWORK:?set SHADETREE_EDGE_NETWORK to Traefik's Docker network}
+    name: ${SHADETREE_EDGE_NETWORK:?set SHADETREE_EDGE_NETWORK to the network that only Traefik and Shadetree join}
 
 volumes:
   postgres19:

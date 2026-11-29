@@ -16,14 +16,18 @@ well as the image:
 - Shadetree, from a release's image pinned by the digest in that release's
   `image.txt`, and its own PostgreSQL 19, the version the tests run against.
   Shadetree applies its own migrations at startup.
-- Shadetree and PostgreSQL share an internal network, fixed as
-  `shadetree_backend`, so a Docker host runs one Shadetree stack. Shadetree
-  also joins `SHADETREE_EDGE_NETWORK` so Traefik can reach its API, which
-  gives it outbound access and puts it beside every container on that
-  network. It reaches PostgreSQL by a name only the internal network
-  resolves, and requires SCRAM authentication, so a container on Traefik's
-  network that answers to `postgres` gets neither the connection nor the
-  password.
+- Shadetree and PostgreSQL share an internal network, `<stack>_backend`.
+  Shadetree reaches PostgreSQL as `postgres.<stack>_backend`, a name only
+  that network answers. Its DNS resolver never looks names up over the
+  container's networks, so a container elsewhere that answers to `postgres`
+  cannot take the connection, even while PostgreSQL restarts. It also
+  requires SCRAM authentication, so the password is never sent in the clear.
+- Shadetree also joins `SHADETREE_EDGE_NETWORK`, a network that only Traefik
+  and Shadetree join, so Traefik can reach its API. Traefik forwards each API
+  request there as plain HTTP, token included, so it must not be Traefik's
+  shared network, where a compromised container beside them could intercept
+  tokens. Created as internal, the network also gives Shadetree no outbound
+  access.
 - Shadetree runs as a non-root user with a read-only root filesystem, no
   capabilities, and a tmpfs at `/tmp`, and publishes no ports. Its health
   check, `shadetree health`, passes only while the database answers.
@@ -49,15 +53,15 @@ starts:
 
 - `SHADETREE_IMAGE` (required): the image from a verified release's
   `image.txt`, as `just verify-release` prints it.
-- `POSTGRES_PASSWORD` (required): a URL-safe secret, such as the output of
-  `openssl rand -hex 32`, because it is part of Shadetree's database URL.
-  PostgreSQL reads it only when its volume is first created; after that,
-  changing the variable alone locks Shadetree out. To change it, first set the
-  new password in PostgreSQL with `docker exec -it <stack>-postgres-1 psql -U
-  shadetree -d shadetree -c '\password shadetree'`, then update the variable
-  and redeploy. If a first deploy failed and you change the password before
-  retrying, remove the `<stack>_postgres19` volume first; deleting the stack
-  in Portainer keeps it.
+- `POSTGRES_PASSWORD` (required): a long random secret that is URL-safe,
+  because it is part of Shadetree's database URL, such as the output of
+  `openssl rand -hex 32`. PostgreSQL reads it only when its volume is first
+  created; after that, changing the variable alone locks Shadetree out. To
+  change it, first set the new password in PostgreSQL with `docker exec -it
+  <stack>-postgres-1 psql -U shadetree -d shadetree -c '\password
+  shadetree'`, then update the variable and redeploy. If a first deploy
+  failed and you change the password before retrying, remove the
+  `<stack>_postgres19` volume first; deleting the stack in Portainer keeps it.
 - `SHADETREE_TIMEZONE` (required): the garage's IANA timezone.
 - `SHADETREE_GARAGE_NAME` (optional): titles the pages.
 - `POSTGRES_PUBLISH` (optional): where to publish PostgreSQL, as
@@ -65,15 +69,36 @@ starts:
 - `TRAEFIK_HOSTNAME` (required): the API's public host name.
 - `TRAEFIK_CERTRESOLVER` (required): the Traefik certificate resolver for that
   name.
-- `SHADETREE_EDGE_NETWORK` (required): the existing Docker network on which
-  Traefik reaches the containers it routes to.
+- `SHADETREE_EDGE_NETWORK` (required): the network that only Traefik and
+  Shadetree join, such as `shadetree_edge`, set up as below.
 - `TRAEFIK_ENTRYPOINT` (optional): the Traefik entrypoint, `websecure` when
   unset.
 
-To set it up in Portainer, add a stack from a Git repository: this
-repository's URL, the reference `refs/tags/vX.Y.Z` of a release that
-`just verify-release` checked, and the compose path `deploy/compose.yaml`,
-with the variables above.
+To set it up:
+
+1. Create the edge network once, on the Docker host that runs Traefik:
+   `docker network create --internal shadetree_edge`.
+2. Add that network to Traefik's own stack, beside the networks Traefik
+   already uses, then redeploy Traefik:
+
+   ```yaml
+   services:
+     traefik:
+       networks:
+         - shadetree
+   networks:
+     shadetree:
+       external: true
+       name: shadetree_edge
+   ```
+
+3. In Portainer, add a stack from a Git repository: this repository's URL,
+   the reference `refs/tags/vX.Y.Z` of a release that `just verify-release`
+   checked, and the compose path `deploy/compose.yaml`, with the variables
+   above.
+
+Each Shadetree stack on a host gets its own backend network, volume, and
+Traefik router, all named for the stack.
 
 ## Configuration
 
@@ -98,11 +123,12 @@ Environment variables:
   as `127.0.0.1:8080` or `[::1]:8080`; host names, including `localhost`, are
   refused. The port must be a number from 1 to 65535, so `0`, an empty port,
   and service names such as `http` are refused.
-- `serve` only: `SHADETREE_API_LISTEN` is optional. When set, `serve` also
+- `serve`: `SHADETREE_API_LISTEN` is optional. When set, `serve` also
   listens there and answers only the API, which needs a token on every
   request, so a reverse proxy can expose it without the pages. Its host must
   be a literal IP address, or empty for every interface, such as `:8081`, and
-  its port must differ from `SHADETREE_LISTEN`'s.
+  its port must differ from `SHADETREE_LISTEN`'s. `health` refuses the same
+  invalid values, though it does not use the address.
 - `serve` only: `SHADETREE_GARAGE_NAME` is optional, titles the pages, and
   defaults to `Shadetree`.
 
@@ -139,6 +165,9 @@ Run `shadetree import lubelogger` first, then `shadetree import roadtrip
 -vehicles MAPPING.json EXPORT.csv...` with one Road Trip CSV export per vehicle.
 The mapping file is described in [design.md](design.md#imports). Each command
 prints per-vehicle totals to compare with its source, and can be re-run.
+Inside the deployed container they can reach only the stack's own
+PostgreSQL, because the container looks up no outside names and, with an
+internal edge network, has no outbound route.
 
 ## Backups
 

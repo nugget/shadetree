@@ -135,6 +135,33 @@ func TestAuthentication(t *testing.T) {
 	}
 }
 
+// TestEveryRouteRequiresAToken sends each route that New registers, with GET
+// and HEAD and no token, and expects the uniform refusal, so a route that
+// skips authentication fails here.
+func TestEveryRouteRequiresAToken(t *testing.T) {
+	t.Parallel()
+	routes := (&handler{}).routes()
+	if len(routes) == 0 {
+		t.Fatal("routes() is empty")
+	}
+	for pattern := range routes {
+		method, path, ok := strings.Cut(pattern, " ")
+		if !ok || method != http.MethodGet {
+			t.Fatalf("route %q is not a GET pattern; teach this test its methods", pattern)
+		}
+		for _, method := range []string{http.MethodGet, http.MethodHead} {
+			w, _ := call(t, stubAuth{}, stubStore{}, method, path)
+			if w.Code != http.StatusUnauthorized || w.Header().Get("WWW-Authenticate") != `Bearer realm="shadetree"` {
+				t.Errorf("%s %s without a token = %d with WWW-Authenticate %q, want 401 with the Bearer challenge",
+					method, path, w.Code, w.Header().Get("WWW-Authenticate"))
+			}
+			if body := strings.TrimSpace(w.Body.String()); method == http.MethodGet && body != `{"error":"unauthorized"}` {
+				t.Errorf("GET %s without a token body = %s, want the uniform refusal", path, body)
+			}
+		}
+	}
+}
+
 // TestRequestLog checks the "api request" event for an authenticated
 // request: it names the user and token, never the secret.
 func TestRequestLog(t *testing.T) {

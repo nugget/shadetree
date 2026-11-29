@@ -19,8 +19,9 @@ const healthCheckTimeout = 4 * time.Second
 
 // health runs `health`: it asks the server that `serve` runs on
 // SHADETREE_LISTEN for GET /healthz and succeeds only when the answer is 200,
-// writing "ok" to output. It reads only the listen address, through
-// [config.LoadServe], so it checks the address serve listens on.
+// writing "ok" to output. It loads serve's settings through
+// [config.LoadServe], so it checks the address serve listens on and refuses
+// any setting that serve would refuse, but uses only the listen address.
 func health(ctx context.Context, output io.Writer, getenv func(string) string) error {
 	cfg, err := config.LoadServe(getenv)
 	if err != nil {

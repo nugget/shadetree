@@ -44,7 +44,8 @@
 // /healthz, waits at most 4 seconds, and succeeds, writing "ok" to standard
 // output, only when the answer is 200, which means the database answers. It
 // is the deployment stack's container health check, since the image has no
-// shell or HTTP client of its own. It reads only SHADETREE_LISTEN.
+// shell or HTTP client of its own. It uses only SHADETREE_LISTEN, though it
+// refuses any invalid setting that serve would refuse.
 //
 // import lubelogger reads vehicles and directly entered fuel from the
 // database at SHADETREE_LUBELOGGER_DATABASE_URL, a restored LubeLogger dump
@@ -114,8 +115,8 @@
 //   - SHADETREE_LUBELOGGER_DATABASE_URL (required): the LubeLogger source
 //     database's connection URL. Errors and logs never include it.
 //
-// Only serve reads these, except that health also reads SHADETREE_LISTEN to
-// find the server it checks:
+// Only serve uses these, except that health uses SHADETREE_LISTEN to find the
+// server it checks. health refuses the same invalid values that serve does:
 //
 //   - SHADETREE_LISTEN: the listen address, a loopback IP address and a port
 //     from 1 to 65535; 127.0.0.1:8080 when unset or empty.

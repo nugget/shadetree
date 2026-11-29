@@ -62,35 +62,49 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 	if err != nil {
 		return fmt.Errorf("build API: %w", err)
 	}
-	loopback, apiOnly := routes(pages, apiHandler)
-
-	var listenConfig net.ListenConfig
-	listener, err := listenConfig.Listen(ctx, "tcp", serveCfg.Listen)
+	servers, err := listen(ctx, logger, listenTCP, serveCfg, pages, apiHandler)
 	if err != nil {
-		return fmt.Errorf("listen: %w", err)
+		return err
 	}
-	servers := []server{{listener: listener, handler: loopback}}
-	if serveCfg.APIListen != "" {
-		apiListener, err := listenConfig.Listen(ctx, "tcp", serveCfg.APIListen)
-		if err != nil {
-			return errors.Join(fmt.Errorf("listen for the API: %w", err), listener.Close())
-		}
-		servers = append(servers, server{listener: apiListener, handler: apiOnly})
-		logger.InfoContext(ctx, "serving API", "address", "http://"+apiListener.Addr().String())
-	}
-	logger.InfoContext(ctx, "serving", "address", "http://"+listener.Addr().String())
 	return runServers(ctx, logger, shutdownTimeout, servers...)
 }
 
-// routes returns the handlers for serve's two listeners. loopback answers
-// the pages, the health check, and the API under /api/. apiOnly answers the
-// API alone, whatever the request's path or Host header, because the pages
-// have no sign-in and must never be served anywhere but loopback.
-func routes(pages, apiHandler http.Handler) (loopback, apiOnly http.Handler) {
+// listenFunc opens a TCP listener on address. serve uses [listenTCP]; tests
+// substitute their own to see which listener was opened for which address.
+type listenFunc func(ctx context.Context, address string) (net.Listener, error)
+
+// listenTCP opens a TCP listener on address.
+func listenTCP(ctx context.Context, address string) (net.Listener, error) {
+	var listenConfig net.ListenConfig
+	return listenConfig.Listen(ctx, "tcp", address)
+}
+
+// listen opens serve's listeners with open, gives each its handler, and logs
+// its address. The listener on cfg.Listen answers the pages, the health
+// check, and the API under /api/. The one on cfg.APIListen, when that is set,
+// answers the API alone, whatever the request's path or Host header, because
+// the pages have no sign-in and must never be served anywhere but loopback.
+// The loopback server comes first. On failure, listen closes any listener it
+// opened.
+func listen(ctx context.Context, logger *slog.Logger, open listenFunc, cfg config.Serve, pages, apiHandler http.Handler) ([]server, error) {
 	mux := http.NewServeMux()
 	mux.Handle("/api/", apiHandler)
 	mux.Handle("/", pages)
-	return mux, apiHandler
+	listener, err := open(ctx, cfg.Listen)
+	if err != nil {
+		return nil, fmt.Errorf("listen: %w", err)
+	}
+	servers := []server{{listener: listener, handler: mux}}
+	if cfg.APIListen != "" {
+		apiListener, err := open(ctx, cfg.APIListen)
+		if err != nil {
+			return nil, errors.Join(fmt.Errorf("listen for the API: %w", err), listener.Close())
+		}
+		servers = append(servers, server{listener: apiListener, handler: apiHandler})
+		logger.InfoContext(ctx, "serving API", "address", "http://"+apiListener.Addr().String())
+	}
+	logger.InfoContext(ctx, "serving", "address", "http://"+listener.Addr().String())
+	return servers, nil
 }
 
 // server is one listener and the handler that answers on it.

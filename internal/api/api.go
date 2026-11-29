@@ -99,14 +99,25 @@ func New(auth Authenticator, s Store, logger *slog.Logger) (http.Handler, error)
 	}
 	h := &handler{auth: auth, store: s, logger: logger}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /api/v1/whoami", h.whoami)
-	mux.HandleFunc("GET /api/v1/vehicles", h.vehicles)
+	for pattern, route := range h.routes() {
+		mux.HandleFunc(pattern, route)
+	}
 
 	var next http.Handler = mux
 	next = h.authenticate(next)
 	next = http.MaxBytesHandler(next, maxRequestBody)
 	next = securityHeaders(next)
 	return h.logRequests(next), nil
+}
+
+// routes returns every route in the package documentation by its
+// [http.ServeMux] pattern. New registers exactly these, and the tests send
+// each one without a token.
+func (h *handler) routes() map[string]http.HandlerFunc {
+	return map[string]http.HandlerFunc{
+		"GET /api/v1/whoami":   h.whoami,
+		"GET /api/v1/vehicles": h.vehicles,
+	}
 }
 
 // whoamiResponse is the body of GET /api/v1/whoami.

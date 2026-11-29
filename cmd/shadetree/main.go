@@ -1,5 +1,6 @@
 // Command shadetree imports a garage's fuel history into PostgreSQL, serves
-// the fleet list and each vehicle's fuel log, and reports its build identity.
+// the fleet list, each vehicle's fuel log, and a token-protected JSON API,
+// manages the users and API tokens, and reports its build identity.
 //
 // Usage:
 //
@@ -8,7 +9,15 @@
 //	shadetree health
 //	shadetree import lubelogger
 //	shadetree import roadtrip -vehicles MAPPING.json EXPORT.csv [EXPORT.csv ...]
+//	shadetree user add [-admin] [-name NAME] USERNAME
+//	shadetree user list
+//	shadetree user disable USERNAME
+//	shadetree user revoke-all
+//	shadetree token create -name NAME [-expires 90d] USERNAME
+//	shadetree token list [USERNAME]
+//	shadetree token revoke TOKEN_ID
 //
+// Flags come before the other arguments.
 // Any other arguments, including extra ones, are a usage error.
 //
 // # Commands
@@ -21,18 +30,22 @@
 // and revision at link time. It reads no configuration.
 //
 // serve applies pending migrations, then serves the fleet list and each
-// vehicle's fuel log, with MPG, over HTTP on SHADETREE_LISTEN. There is no
-// sign-in before M2, so that address must be a loopback IP address and port,
-// and the pages answer only requests whose Host is localhost or a loopback IP
-// address. It serves until interrupted, then gives requests in progress up to
-// 10 seconds to finish. It exits with status 0 when they all finish in time;
+// vehicle's fuel log, with MPG, and the JSON API under /api/, over HTTP on
+// SHADETREE_LISTEN. The pages have no sign-in, so that address must be a
+// loopback IP address and port, and the pages answer only requests whose Host
+// is localhost or a loopback IP address. When SHADETREE_API_LISTEN is set,
+// serve also listens there and answers only the API, whose every request must
+// carry a valid API token; see package [github.com/nugget/shadetree/internal/api].
+// It serves until interrupted, then gives requests in progress up to 10
+// seconds to finish. It exits with status 0 when they all finish in time;
 // otherwise it closes their connections and fails with a "shut down" error.
 //
 // health asks the server that serve runs on SHADETREE_LISTEN for GET
 // /healthz, waits at most 4 seconds, and succeeds, writing "ok" to standard
 // output, only when the answer is 200, which means the database answers. It
 // is the deployment stack's container health check, since the image has no
-// shell or HTTP client of its own. It reads only SHADETREE_LISTEN.
+// shell or HTTP client of its own. It uses only SHADETREE_LISTEN, though it
+// refuses any invalid setting that serve would refuse.
 //
 // import lubelogger reads vehicles and directly entered fuel from the
 // database at SHADETREE_LUBELOGGER_DATABASE_URL, a restored LubeLogger dump
@@ -65,6 +78,26 @@
 // the same input leaves the same vehicles, fills, and report; only fill IDs and
 // the timestamps of the rows it rewrites change. Rows not imported from that source are never touched.
 //
+// user and token manage accounts and API tokens; see package
+// [github.com/nugget/shadetree/internal/account] for the rules. They never
+// migrate the database: they refuse one whose schema does not match this
+// binary exactly, so a newer build run against a deployed database cannot
+// migrate it ahead of its server. They can run inside the container or from
+// any machine that reaches the database.
+//
+//   - user add creates a user, an administrator with -admin, titled -name.
+//   - user list prints every user.
+//   - user disable disables a user and revokes the user's tokens.
+//   - user revoke-all revokes every token, for use after restoring a backup.
+//   - token create issues a token for a user and prints only the token on
+//     standard output, its only copy; -name says what it is for and is
+//     required, and -expires sets its lifetime, 90 days unless given as whole
+//     days such as 30d or a duration such as 12h, from 1 hour to 366 days.
+//   - token list prints the tokens of one user, or of every user, without
+//     their secrets.
+//   - token revoke revokes a token given its public ID, as token list shows
+//     it, or the whole token, such as one that leaked.
+//
 // # Environment
 //
 // serve and both imports read:
@@ -75,16 +108,21 @@
 //     America/Chicago, in which imports read naive dates and times and pages
 //     show them. "Local" is refused.
 //
+// user and token read only SHADETREE_DATABASE_URL.
+//
 // Only import lubelogger reads:
 //
 //   - SHADETREE_LUBELOGGER_DATABASE_URL (required): the LubeLogger source
 //     database's connection URL. Errors and logs never include it.
 //
-// Only serve reads these, except that health also reads SHADETREE_LISTEN to
-// find the server it checks:
+// Only serve uses these, except that health uses SHADETREE_LISTEN to find the
+// server it checks. health refuses the same invalid values that serve does:
 //
 //   - SHADETREE_LISTEN: the listen address, a loopback IP address and a port
 //     from 1 to 65535; 127.0.0.1:8080 when unset or empty.
+//   - SHADETREE_API_LISTEN: optional, an address that answers only the API,
+//     such as :8081 for every interface; its host must be a literal IP
+//     address or empty, and its port must differ from SHADETREE_LISTEN's.
 //   - SHADETREE_GARAGE_NAME: the pages' title, "Shadetree" when unset or
 //     blank.
 //
@@ -148,7 +186,11 @@ func runme(ctx context.Context, stdout, stderr io.Writer, args []string, getenv 
 // usage is the synopsis returned as the error for arguments that match no
 // command, and by import roadtrip for missing or invalid arguments, so it
 // reaches the operator through the "command failed" event.
-const usage = "usage: shadetree version | shadetree serve | shadetree health | shadetree import lubelogger | shadetree import roadtrip -vehicles MAPPING.json EXPORT.csv [EXPORT.csv ...]"
+const usage = "usage: shadetree version | shadetree serve | shadetree health | shadetree import lubelogger | " +
+	"shadetree import roadtrip -vehicles MAPPING.json EXPORT.csv [EXPORT.csv ...] | " +
+	"shadetree user add [-admin] [-name NAME] USERNAME | shadetree user list | shadetree user disable USERNAME | " +
+	"shadetree user revoke-all | shadetree token create -name NAME [-expires 90d] USERNAME | " +
+	"shadetree token list [USERNAME] | shadetree token revoke TOKEN_ID"
 
 // runCommand dispatches on the exact shape of args and returns the command's
 // error unlogged, leaving that to runme. When ctx is already canceled it
@@ -171,6 +213,10 @@ func runCommand(ctx context.Context, args []string, output io.Writer, logger *sl
 		return importLubeLogger(ctx, output, logger, getenv)
 	case len(args) >= 2 && args[0] == "import" && args[1] == "roadtrip":
 		return importRoadTrip(ctx, args[2:], output, logger, getenv)
+	case len(args) >= 1 && args[0] == "user":
+		return runUser(ctx, args[1:], output, logger, getenv)
+	case len(args) >= 1 && args[0] == "token":
+		return runToken(ctx, args[1:], output, logger, getenv)
 	default:
 		return errors.New(usage)
 	}

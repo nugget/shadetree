@@ -12,12 +12,12 @@ request.
 | Tenancy | One garage per installation. The garage name, IANA timezone, and optional logo are configuration; there is no settings table. |
 | People | Local accounts created by an admin from the command line. An admin flag gates administrative actions; any signed-in user or valid API token can enter and edit records. Accounts are disabled, never deleted. |
 | Sign-in | API clients send a bearer token minted from the command line. Browser sign-in, with Argon2id password hashes and server-side sessions, arrives with the web UI. No OIDC or single sign-on. Second factors are parked. |
-| Service | One Go binary. Subcommands under `runme`: `serve`, `health`, `import`, `user`, and `version`. `serve` and `import` share configuration and apply pending migrations before writing to Shadetree's database. |
+| Service | One Go binary. Subcommands under `runme`: `serve`, `health`, `import`, `user`, `token`, and `version`. `serve` and `import` share configuration and apply pending migrations before writing to Shadetree's database. |
 | Web | Standard-library `net/http`. The schema drives a JSON API, and the API drives the web UI, which is built after it. Pages are server-rendered `html/template` using plain forms and POST-redirect-GET. A vendored HTMX file is added only when an interaction needs it. |
 | Database | PostgreSQL through `pgx/v5` and `pgxpool`, with one application role. Integration tests run against PostgreSQL 19. |
 | Migrations | Numbered SQL files embedded in the binary and applied by a small in-house runner that holds an advisory lock, runs each file in a transaction, and refuses a database newer than the binary. |
 | Files | Attachments are stored on a data volume under SHA-256 names and accessed through `os.Root`. |
-| Deployment | `deploy/compose.yaml` is the production stack: the amd64 image, pinned by a release's digest, and its own PostgreSQL, on an internal network. Portainer deploys it from this repository as a git stack whose reference is the same verified release's tag, behind Traefik once sign-in arrives. Every site-specific value, from the image digest to passwords and hostnames, is a Portainer stack environment variable and never committed. |
+| Deployment | `deploy/compose.yaml` is the production stack: the amd64 image, pinned by a release's digest, and its own PostgreSQL, which share an internal network. Portainer deploys it from this repository as a git stack whose reference is the same verified release's tag. Traefik routes only the token-protected API to it, over a network that only the two join; the pages never leave the container. Every site-specific value, from the image digest to passwords and hostnames, is a Portainer stack environment variable and never committed. |
 
 ## Data model
 
@@ -181,9 +181,12 @@ LubeLogger work.
 
 ## Accounts and security
 
-Until accounts exist in M2, `serve` listens only on a loopback address and
-refuses any other. A deployment may be reachable from the internet, so from M2
-this minimum applies before anyone but the developer uses it:
+The pages have no sign-in, so they are served only on `serve`'s loopback
+address, which refuses any other. The API, under `/api/v1/`, needs a token on
+every request and may also have its own listen address, which answers the API
+alone, so a reverse proxy can expose it without the pages. A deployment may be
+reachable from the internet, so from M2 this minimum applies before anyone but
+the developer uses it:
 
 - **API tokens:** a token is minted from the command line for a named user,
   has an expiry, and is printed once. It pairs a public ID with a 256-bit
@@ -191,12 +194,16 @@ this minimum applies before anyone but the developer uses it:
   secret is compared with it in constant time. Clients send a token only in an
   `Authorization: Bearer` header, never in a URL. A token can be revoked, and
   records when it was last used. Any valid token has full access for now;
-  scopes wait until a client needs less.
+  scopes wait until a client needs less. Every refusal, whatever its reason,
+  is the same 401, and a database outage is a 503, never a 401.
 - **Accounts:** `shadetree user add` (optionally as admin) creates an account,
   and `shadetree user disable` disables one, which stops its tokens and
   sessions working. `shadetree user revoke-all` ends every token, session, and
   unused link, for use after a database restore. There are no default
-  credentials and no signup.
+  credentials and no signup. These commands, and `shadetree token create`,
+  `list`, and `revoke`, write an audit event for each change and never
+  migrate the database: they refuse a schema that does not match their
+  build, so one run from a newer checkout cannot migrate a deployed database.
 - **Routes deny by default.** A test checks that every non-public route rejects
   anonymous requests and that admin routes reject non-admins.
 - **HTTP:** server and handler timeouts, request body limits, strict input

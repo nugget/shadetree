@@ -47,7 +47,7 @@
 //
 // # Security
 //
-// There is no sign-in before M2. The handler therefore answers only requests
+// The pages have no sign-in. The handler therefore answers only requests
 // whose Host is localhost or a loopback IP address and refuses others with 421
 // Misdirected Request, so a web site that rebinds its own host name to
 // 127.0.0.1 cannot read the fleet through a visitor's browser. This

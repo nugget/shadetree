@@ -1,0 +1,341 @@
+// Package api serves Shadetree's JSON API under /api/v1/ to clients that
+// authenticate with an API token.
+//
+// # Routes
+//
+//	GET /api/v1/whoami    the authenticated user and token
+//	GET /api/v1/vehicles  every vehicle that has not been deleted
+//
+// GET routes also answer HEAD. An unknown path gets 404 and another method
+// on a known path gets 405, both as the plain text that [http.ServeMux]
+// writes, but only after authentication succeeds.
+//
+// # Authentication
+//
+// Every request, to any path, must carry exactly one Authorization header
+// of the form "Bearer TOKEN", with the scheme in any case. A request without
+// one, or whose token [Authenticator] refuses with an error wrapping
+// [account.ErrInvalidToken], gets 401 with the JSON body
+// {"error":"unauthorized"} and a WWW-Authenticate: Bearer header, whatever
+// the reason, so a client learns nothing about the tokens that exist. When
+// the Authenticator fails for another reason, such as an unreachable
+// database, the request is answered as a failed route is, under Responses,
+// and never with 401. Any valid token may use every route.
+//
+// # Responses
+//
+// Bodies are JSON objects with snake_case keys, and times are RFC 3339 in
+// UTC. A failure gets an object with one "error" key holding a short code,
+// never the cause. When a request's database work fails, in authentication
+// or in a route, the request gets 503 with {"error":"unavailable"} if
+// [database.Unavailable] reports an outage, such as a lost connection or a
+// passed deadline, and 500 with {"error":"internal_error"} otherwise. Every
+// response carries Cache-Control: no-store, X-Content-Type-Options: nosniff,
+// Referrer-Policy: no-referrer, and a Content-Security-Policy that allows
+// nothing. Request bodies are capped at 1 MiB, though no route accepts one
+// yet.
+//
+// # Logging
+//
+// The handler logs one "api request" event at Info level per request, with
+// its method, path without the query string, status, and duration_ms, plus
+// the user and the token's public ID when it authenticated. A refused token
+// is logged at Warn level as "api authentication refused" with the reason,
+// which names at most the token's public ID. Neither the Authorization
+// header nor any token secret is ever logged. A failure of a request's
+// database work, in authentication or in a route, is logged at Error level
+// as "api request failed" with the error.
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/nugget/shadetree/internal/account"
+	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/store"
+)
+
+// requestTimeout bounds each request's database work, authentication
+// included, inside the server's write timeout so the response still gets
+// written.
+const requestTimeout = 10 * time.Second
+
+// maxRequestBody bounds request bodies in bytes.
+const maxRequestBody = 1 << 20
+
+// Authenticator checks a presented token; [account.Service] implements it.
+// Authenticate returns an error wrapping [account.ErrInvalidToken] for a
+// token it refuses, and any other error when it cannot decide, which the
+// handler answers as an outage or a fault by [database.Unavailable].
+type Authenticator interface {
+	Authenticate(ctx context.Context, token string) (account.Principal, error)
+}
+
+// Store is the read access the routes need; [store.Store] implements it.
+// Vehicles returns the vehicles that are not deleted, in display order.
+type Store interface {
+	Vehicles(ctx context.Context) ([]store.Vehicle, error)
+}
+
+// handler holds what the routes share. It is not modified after New
+// returns, so concurrent requests need no locking.
+type handler struct {
+	auth   Authenticator
+	store  Store
+	logger *slog.Logger
+}
+
+// New returns the handler for every route described in the package
+// documentation, to be mounted at /api/. It returns an error when auth, s,
+// or logger is nil; a non-nil interface holding a nil pointer is not
+// detected. The handler is safe for concurrent requests when auth and s are.
+func New(auth Authenticator, s Store, logger *slog.Logger) (http.Handler, error) {
+	switch {
+	case auth == nil:
+		return nil, errors.New("nil Authenticator")
+	case s == nil:
+		return nil, errors.New("nil Store")
+	case logger == nil:
+		return nil, errors.New("nil logger")
+	}
+	h := &handler{auth: auth, store: s, logger: logger}
+	mux := http.NewServeMux()
+	for pattern, route := range h.routes() {
+		mux.HandleFunc(pattern, route)
+	}
+
+	var next http.Handler = mux
+	next = h.authenticate(next)
+	next = http.MaxBytesHandler(next, maxRequestBody)
+	next = securityHeaders(next)
+	return h.logRequests(next), nil
+}
+
+// routes returns every route in the package documentation by its
+// [http.ServeMux] pattern. New registers exactly these, and the tests send
+// each one without a token.
+func (h *handler) routes() map[string]http.HandlerFunc {
+	return map[string]http.HandlerFunc{
+		"GET /api/v1/whoami":   h.whoami,
+		"GET /api/v1/vehicles": h.vehicles,
+	}
+}
+
+// whoamiResponse is the body of GET /api/v1/whoami.
+type whoamiResponse struct {
+	User  userJSON  `json:"user"`
+	Token tokenJSON `json:"token"`
+}
+
+type userJSON struct {
+	Username    string `json:"username"`
+	DisplayName string `json:"display_name"`
+	Admin       bool   `json:"admin"`
+}
+
+type tokenJSON struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	CreatedAt time.Time `json:"created_at"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
+func (h *handler) whoami(w http.ResponseWriter, r *http.Request) {
+	p := principal(r.Context())
+	h.writeJSON(w, r, http.StatusOK, whoamiResponse{
+		User:  userJSON{Username: p.Username, DisplayName: p.DisplayName, Admin: p.Admin},
+		Token: tokenJSON{ID: p.TokenPublicID, Name: p.TokenName, CreatedAt: p.TokenCreatedAt.UTC(), ExpiresAt: p.TokenExpiresAt.UTC()},
+	})
+}
+
+// vehiclesResponse is the body of GET /api/v1/vehicles.
+type vehiclesResponse struct {
+	Vehicles []vehicleJSON `json:"vehicles"`
+}
+
+type vehicleJSON struct {
+	ID           int64  `json:"id"`
+	Name         string `json:"name"`
+	ModelYear    *int   `json:"model_year"`
+	Make         string `json:"make"`
+	Model        string `json:"model"`
+	DistanceUnit string `json:"distance_unit"`
+	VolumeUnit   string `json:"volume_unit"`
+}
+
+func (h *handler) vehicles(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
+	defer cancel()
+	vehicles, err := h.store.Vehicles(ctx)
+	if err != nil {
+		h.fail(w, r, err)
+		return
+	}
+	body := vehiclesResponse{Vehicles: make([]vehicleJSON, 0, len(vehicles))}
+	for _, v := range vehicles {
+		body.Vehicles = append(body.Vehicles, vehicleJSON{ID: v.ID, Name: v.Name, ModelYear: v.ModelYear, Make: v.Make,
+			Model: v.Model, DistanceUnit: v.DistanceUnit, VolumeUnit: v.VolumeUnit})
+	}
+	h.writeJSON(w, r, http.StatusOK, body)
+}
+
+// errorResponse is the body of every failure this package writes.
+type errorResponse struct {
+	Error string `json:"error"`
+}
+
+// fail answers a request whose database work failed, in authentication or in
+// a route, after logging err at Error level as "api request failed": 503
+// {"error":"unavailable"} when [database.Unavailable] says the database could
+// not be reached or did not answer in time, and 500 {"error":"internal_error"}
+// for any other failure.
+func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error) {
+	h.logger.ErrorContext(r.Context(), "api request failed", "path", r.URL.Path, "error", err)
+	if database.Unavailable(err) {
+		h.writeJSON(w, r, http.StatusServiceUnavailable, errorResponse{Error: "unavailable"})
+		return
+	}
+	h.writeJSON(w, r, http.StatusInternalServerError, errorResponse{Error: "internal_error"})
+}
+
+// writeJSON writes body as the response with status. A body that cannot be
+// encoded is a programming error and gets a plain 500; a failure to write,
+// usually a client that went away, is logged only at Debug level.
+func (h *handler) writeJSON(w http.ResponseWriter, r *http.Request, status int, body any) {
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		h.logger.ErrorContext(r.Context(), "api request failed", "path", r.URL.Path, "error", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	if _, err := w.Write(append(encoded, '\n')); err != nil {
+		h.logger.DebugContext(r.Context(), "write response failed", "path", r.URL.Path, "error", err)
+	}
+}
+
+// authenticate admits only requests with a token that Authenticate accepts,
+// and passes the [account.Principal] on in the request's context.
+func (h *handler) authenticate(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token, ok := bearerToken(r)
+		if !ok {
+			h.refuse(w, r, "no bearer token")
+			return
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
+		p, err := h.auth.Authenticate(ctx, token)
+		cancel()
+		if errors.Is(err, account.ErrInvalidToken) {
+			h.refuse(w, r, err.Error())
+			return
+		}
+		if err != nil {
+			h.fail(w, r, err)
+			return
+		}
+		if info, ok := r.Context().Value(requestInfoKey{}).(*requestInfo); ok {
+			info.user, info.token = p.Username, p.TokenPublicID
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey{}, p)))
+	})
+}
+
+// refuse answers 401 and logs why, at Warn level.
+func (h *handler) refuse(w http.ResponseWriter, r *http.Request, reason string) {
+	h.logger.WarnContext(r.Context(), "api authentication refused", "path", r.URL.Path, "reason", reason)
+	w.Header().Set("WWW-Authenticate", `Bearer realm="shadetree"`)
+	h.writeJSON(w, r, http.StatusUnauthorized, errorResponse{Error: "unauthorized"})
+}
+
+// bearerToken returns the token from the request's one Authorization
+// header, or false when there is not exactly one header of the form
+// "Bearer TOKEN" with a nonempty token and no other spaces.
+func bearerToken(r *http.Request) (string, bool) {
+	values := r.Header.Values("Authorization")
+	if len(values) != 1 {
+		return "", false
+	}
+	scheme, token, ok := strings.Cut(values[0], " ")
+	if !ok || !strings.EqualFold(scheme, "Bearer") || token == "" || strings.ContainsAny(token, " \t") {
+		return "", false
+	}
+	return token, true
+}
+
+type principalKey struct{}
+
+// principal returns the request's authenticated principal. Every route runs
+// behind authenticate, so it is always present.
+func principal(ctx context.Context) account.Principal {
+	p, _ := ctx.Value(principalKey{}).(account.Principal)
+	return p
+}
+
+// securityHeaders sets the headers every response carries.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		header := w.Header()
+		header.Set("Cache-Control", "no-store")
+		header.Set("X-Content-Type-Options", "nosniff")
+		header.Set("Referrer-Policy", "no-referrer")
+		header.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// requestInfo carries what authenticate learns to the request log.
+type requestInfo struct {
+	user, token string
+}
+
+type requestInfoKey struct{}
+
+// logRequests logs each request once it is answered.
+func (h *handler) logRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		info := &requestInfo{}
+		recorder := &statusRecorder{ResponseWriter: w}
+		next.ServeHTTP(recorder, r.WithContext(context.WithValue(r.Context(), requestInfoKey{}, info)))
+		status := recorder.status
+		if status == 0 {
+			status = http.StatusOK
+		}
+		attrs := []any{"method", r.Method, "path", r.URL.Path, "status", status, "duration_ms", time.Since(start).Milliseconds()}
+		if info.token != "" {
+			attrs = append(attrs, "user", info.user, "token", info.token)
+		}
+		h.logger.InfoContext(r.Context(), "api request", attrs...)
+	})
+}
+
+// statusRecorder remembers the status a handler writes.
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(status int) {
+	if r.status == 0 {
+		r.status = status
+	}
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *statusRecorder) Write(b []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	return r.ResponseWriter.Write(b)
+}
+
+// Unwrap lets [http.ResponseController] reach the underlying writer.
+func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }

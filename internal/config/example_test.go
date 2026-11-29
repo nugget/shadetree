@@ -45,5 +45,5 @@ func ExampleLoadServe() {
 	fmt.Println(err)
 	// Output:
 	// 127.0.0.1:8080 "Shadetree"
-	// SHADETREE_LISTEN must be a loopback IP address and port, such as 127.0.0.1:8080; Shadetree has no sign-in yet
+	// SHADETREE_LISTEN must be a loopback IP address and port, such as 127.0.0.1:8080; the pages it serves have no sign-in
 }

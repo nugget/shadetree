@@ -1,9 +1,10 @@
 # Install Shadetree
 
-Shadetree deploys as a Portainer stack from this repository. Until sign-in
-arrives with M2 in the [roadmap](../README.md#roadmap), a deployment migrates
-its database and passes its health check but serves nothing outside its
-container. This page records the deployment as it is and as it will grow.
+Shadetree deploys as a Portainer stack from this repository. A deployment
+serves its token-protected API publicly through Traefik; the pages, which have
+no sign-in until the web UI arrives in the [roadmap](../README.md#roadmap),
+never leave the container. This page records the deployment as it is and as
+it will grow.
 
 ## Target deployment
 
@@ -15,13 +16,26 @@ well as the image:
 - Shadetree, from a release's image pinned by the digest in that release's
   `image.txt`, and its own PostgreSQL 19, the version the tests run against.
   Shadetree applies its own migrations at startup.
-- Both run on an internal network. Shadetree runs as a non-root user with a
-  read-only root filesystem, no capabilities, and a tmpfs at `/tmp`, and
-  publishes no ports. Its health check, `shadetree health`, passes only while
-  the database answers.
-- Until sign-in arrives, Shadetree listens only on loopback inside its
-  container, so the app is not reachable from outside it. Sign-in brings a
-  Traefik route that terminates HTTPS.
+- Shadetree and PostgreSQL share an internal network, `<stack>_backend`.
+  Shadetree reaches PostgreSQL as `postgres.<stack>_backend`, a name only
+  that network answers. Its DNS resolver never looks names up over the
+  container's networks, so a container elsewhere that answers to `postgres`
+  cannot take the connection, even while PostgreSQL restarts. It also
+  requires SCRAM authentication, so the password is never sent in the clear.
+- Shadetree also joins `SHADETREE_EDGE_NETWORK`, a network that only Traefik
+  and Shadetree join, so Traefik can reach its API. Traefik forwards each API
+  request there as plain HTTP, token included, so it must not be Traefik's
+  shared network, where a compromised container beside them could intercept
+  tokens. Created as internal, the network also gives Shadetree no outbound
+  access.
+- Shadetree runs as a non-root user with a read-only root filesystem, no
+  capabilities, and a tmpfs at `/tmp`, and publishes no ports. Its health
+  check, `shadetree health`, passes only while the database answers.
+- Traefik routes only the API to Shadetree: requests for `/api/` on
+  `TRAEFIK_HOSTNAME`, over HTTPS, reach a listener inside the container that
+  answers the API alone, and every API request needs a token. The pages, which
+  have no sign-in, and the health check stay on loopback inside the container,
+  where neither Traefik nor any other container can reach them.
 - PostgreSQL's port is published where `POSTGRES_PUBLISH` says, for `psql` or
   pgAdmin, such as on the host's tailnet address; without it, only on the
   host's loopback at a random port. Every login needs the password. Its
@@ -30,8 +44,8 @@ well as the image:
   database.
 - PostgreSQL keeps its data in a named volume whose name carries the major
   version. Attachments get a data volume when they arrive.
-- The first admin account will be created by running `shadetree user add`
-  inside the container.
+- The first admin account is created inside the container, as in
+  [Accounts and tokens](#accounts-and-tokens).
 
 Every site-specific value is a stack environment variable set in Portainer,
 never a committed file, and missing required values stop the stack before it
@@ -39,24 +53,52 @@ starts:
 
 - `SHADETREE_IMAGE` (required): the image from a verified release's
   `image.txt`, as `just verify-release` prints it.
-- `POSTGRES_PASSWORD` (required): a URL-safe secret, such as the output of
-  `openssl rand -hex 32`, because it is part of Shadetree's database URL.
-  PostgreSQL reads it only when its volume is first created; after that,
-  changing the variable alone locks Shadetree out. To change it, first set the
-  new password in PostgreSQL with `docker exec -it <stack>-postgres-1 psql -U
-  shadetree -d shadetree -c '\password shadetree'`, then update the variable
-  and redeploy. If a first deploy failed and you change the password before
-  retrying, remove the `<stack>_postgres19` volume first; deleting the stack
-  in Portainer keeps it.
+- `POSTGRES_PASSWORD` (required): a long random secret that is URL-safe,
+  because it is part of Shadetree's database URL, such as the output of
+  `openssl rand -hex 32`. PostgreSQL reads it only when its volume is first
+  created; after that, changing the variable alone locks Shadetree out. To
+  change it, first set the new password in PostgreSQL with `docker exec -it
+  <stack>-postgres-1 psql -U shadetree -d shadetree -c '\password
+  shadetree'`, then update the variable and redeploy. If a first deploy
+  failed and you change the password before retrying, remove the
+  `<stack>_postgres19` volume first; deleting the stack in Portainer keeps it.
 - `SHADETREE_TIMEZONE` (required): the garage's IANA timezone.
 - `SHADETREE_GARAGE_NAME` (optional): titles the pages.
 - `POSTGRES_PUBLISH` (optional): where to publish PostgreSQL, as
   `ADDRESS:PORT`, such as the host's tailnet address and `5432`.
+- `TRAEFIK_HOSTNAME` (required): the API's public host name.
+- `TRAEFIK_CERTRESOLVER` (required): the Traefik certificate resolver for that
+  name.
+- `SHADETREE_EDGE_NETWORK` (required): the network that only Traefik and
+  Shadetree join, such as `shadetree_edge`, set up as below.
+- `TRAEFIK_ENTRYPOINT` (optional): the Traefik entrypoint, `websecure` when
+  unset.
 
-To set it up in Portainer, add a stack from a Git repository: this
-repository's URL, the reference `refs/tags/vX.Y.Z` of a release that
-`just verify-release` checked, and the compose path `deploy/compose.yaml`,
-with the variables above.
+To set it up:
+
+1. Create the edge network once, on the Docker host that runs Traefik:
+   `docker network create --internal shadetree_edge`.
+2. Add that network to Traefik's own stack, beside the networks Traefik
+   already uses, then redeploy Traefik:
+
+   ```yaml
+   services:
+     traefik:
+       networks:
+         - shadetree
+   networks:
+     shadetree:
+       external: true
+       name: shadetree_edge
+   ```
+
+3. In Portainer, add a stack from a Git repository: this repository's URL,
+   the reference `refs/tags/vX.Y.Z` of a release that `just verify-release`
+   checked, and the compose path `deploy/compose.yaml`, with the variables
+   above.
+
+Each Shadetree stack on a host gets its own backend network, volume, and
+Traefik router, all named for the stack.
 
 ## Configuration
 
@@ -76,16 +118,46 @@ Environment variables:
   `pg_control_system()`. PostgreSQL lets every role run that function unless
   a server administrator revokes it.
 - `serve` and `health`: `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`;
-  `health` reads it to find the server it checks. Until
-  accounts arrive in M2 it must be a literal loopback IP address and port, such
+  `health` reads it to find the server it checks. It serves the pages, which
+  have no sign-in, so it must be a literal loopback IP address and port, such
   as `127.0.0.1:8080` or `[::1]:8080`; host names, including `localhost`, are
   refused. The port must be a number from 1 to 65535, so `0`, an empty port,
   and service names such as `http` are refused.
+- `serve`: `SHADETREE_API_LISTEN` is optional. When set, `serve` also
+  listens there and answers only the API, which needs a token on every
+  request, so a reverse proxy can expose it without the pages. Its host must
+  be a literal IP address, or empty for every interface, such as `:8081`, and
+  its port must differ from `SHADETREE_LISTEN`'s. `health` refuses the same
+  invalid values, though it does not use the address.
 - `serve` only: `SHADETREE_GARAGE_NAME` is optional, titles the pages, and
   defaults to `Shadetree`.
 
 Later milestones add their settings here, such as trusted proxy networks in
 M2, and the public URL, logo, and data directory in M3.
+
+## Accounts and tokens
+
+API clients authenticate with tokens, which the `user` and `token` commands
+manage. They need only `SHADETREE_DATABASE_URL`, never migrate the database,
+and refuse one whose schema does not match their build. Run them inside the
+container, where the build always matches. The image has no shell and its
+binary is `/shadetree`, so use the full path: in Portainer's console, as a
+custom command such as `/shadetree token list`, or with `docker exec`:
+
+```sh
+docker exec <stack>-shadetree-1 /shadetree user add -admin -name "Your Name" you
+docker exec <stack>-shadetree-1 /shadetree token create -name laptop -expires 90d you  # prints the token once
+docker exec <stack>-shadetree-1 /shadetree token list
+docker exec <stack>-shadetree-1 /shadetree token revoke TOKEN_ID     # or the whole token, if it leaked
+docker exec <stack>-shadetree-1 /shadetree user disable someone      # also revokes their tokens
+```
+
+They also run as `shadetree` from a build of the matching release, against
+the database's published port.
+
+Clients send the token in an `Authorization: Bearer` header. `GET
+/api/v1/whoami` answers with the user and token it names, which is a quick way
+to check one.
 
 ## Importing history
 
@@ -93,6 +165,9 @@ Run `shadetree import lubelogger` first, then `shadetree import roadtrip
 -vehicles MAPPING.json EXPORT.csv...` with one Road Trip CSV export per vehicle.
 The mapping file is described in [design.md](design.md#imports). Each command
 prints per-vehicle totals to compare with its source, and can be re-run.
+Inside the deployed container they can reach only the stack's own
+PostgreSQL, because the container looks up no outside names and, with an
+internal edge network, has no outbound route.
 
 ## Backups
 

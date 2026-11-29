@@ -3,15 +3,17 @@
 #
 #   scripts/release [--dry-run] [vMAJOR.MINOR.PATCH]
 #
-# It checks that main is checked out, has no uncommitted changes to tracked
-# files, matches origin/main, and passed CI. Then it creates an annotated
-# version tag signed with your git signing key, pushes it, and follows the
-# release workflow that the tag starts. That workflow builds, attests, and
-# publishes the release; see docs/design.md.
+# It checks that release immutability is on, that main is checked out, has no
+# uncommitted changes to tracked files, matches origin/main, and passed CI.
+# Then it creates an annotated version tag signed with your git signing key,
+# pushes it, and follows the release workflow that the tag starts. That
+# workflow builds, attests, and publishes the release; see docs/design.md.
 #
 # Without a version it takes the next patch version after the newest release
-# tag, or v0.0.1 for the first release. A version you give must be newer than
-# the newest tag. --dry-run runs every check and says which tag it would push.
+# tag, or v0.0.1 for the first release, and refuses a commit that already has
+# a version tag: retry that tag's run instead. A version you give must be
+# newer than the newest tag. --dry-run runs every check and says which tag it
+# would push.
 set -eu
 
 die() {
@@ -35,6 +37,14 @@ newer() {
     [ "$3" -gt "$6" ]
 }
 
+# newest_run WORKFLOW prints "ID STATUS/CONCLUSION" for the newest run of
+# WORKFLOW on main at $head that a pull request did not start, or nothing.
+newest_run() {
+    gh run list --workflow "$1" --branch main --commit "$head" \
+        --json databaseId,event,status,conclusion \
+        --jq 'map(select(.event != "pull_request")) | .[0] // empty | "\(.databaseId) \(.status)/\(.conclusion // "none")"'
+}
+
 dry_run=false
 if [ "${1:-}" = --dry-run ]; then
     dry_run=true
@@ -45,6 +55,11 @@ version=${1:-}
 
 command -v gh >/dev/null 2>&1 || die "the GitHub CLI (gh) is required"
 
+# Reading this setting needs the owner's admin access, and a release
+# published without it could never be made immutable.
+immutable=$(gh api 'repos/{owner}/{repo}/immutable-releases' --jq .enabled 2>/dev/null || true)
+[ "$immutable" = true ] || die "release immutability is off, or your gh account cannot read it; turn it on in the repository settings first"
+
 # The tag must name exactly what origin/main holds, and CI must have passed
 # on it. Untracked files cannot change what the tag points at, so only
 # changes to tracked files stop a release.
@@ -53,12 +68,21 @@ command -v gh >/dev/null 2>&1 || die "the GitHub CLI (gh) is required"
 git fetch --quiet --tags origin main
 head=$(git rev-parse HEAD)
 [ "$head" = "$(git rev-parse origin/main)" ] || die "main is not the same as origin/main; pull or push first"
-ci=$(gh run list --workflow ci.yml --branch main --event push --commit "$head" \
-    --json status,conclusion --jq '.[0] // {} | "\(.status // "none")/\(.conclusion // "none")"')
-[ "$ci" = completed/success ] || die "CI has not passed on main at $head (run status: $ci)"
+
+# The newest of the push and weekly gate runs on this commit decides, so a
+# failure the weekly run found after a green push still stops a release.
+push_run=$(newest_run ci.yml) || die "could not read the CI runs for $head"
+weekly_run=$(newest_run weekly.yml) || die "could not read the weekly runs for $head"
+if [ -n "$weekly_run" ] && { [ -z "$push_run" ] || [ "${weekly_run%% *}" -gt "${push_run%% *}" ]; }; then
+    push_run=$weekly_run
+fi
+ci=${push_run#* }
+[ "$ci" = completed/success ] || die "CI has not passed on main at $head (newest run: ${ci:-none})"
 
 latest=$(git tag --list 'v*' --sort=-version:refname | grep -E "$semver" | head -n 1 || true)
 if [ -z "$version" ]; then
+    tagged=$(git tag --points-at "$head" --list 'v*' | grep -E "$semver" | head -n 1 || true)
+    [ -z "$tagged" ] || die "$head is already tagged $tagged; retry its run with 'gh run rerun <id> --failed', or name a version to tag this commit again"
     if [ -z "$latest" ]; then
         version=v0.0.1
     else
@@ -79,8 +103,15 @@ if $dry_run; then
     exit 0
 fi
 
+# Runs of an earlier tag with this name are older than this one will be.
+before=$(gh run list --workflow release.yml --event push --branch "$version" \
+    --json databaseId --jq '.[0].databaseId // 0') || die "could not read earlier release runs"
+
 git tag --sign --message "Shadetree $version" "$version" "$head"
-git push origin "refs/tags/$version"
+if ! git push origin "refs/tags/$version"; then
+    git tag --delete "$version" >/dev/null
+    die "pushing $version failed; the local tag is removed, so it is safe to run this again"
+fi
 printf 'Pushed %s at %s (%s).\n' "$version" "$head" "$subject"
 
 # The workflow run appears a few seconds after the push.
@@ -91,7 +122,8 @@ while [ -z "$run" ]; do
     [ "$tries" -le 24 ] || die "the release workflow has not started for $version; check GitHub Actions"
     sleep 5
     run=$(gh run list --workflow release.yml --event push --branch "$version" \
-        --json databaseId --jq '.[0].databaseId // empty')
+        --json databaseId --jq "map(select(.databaseId > $before)) | .[0].databaseId // empty") || run=
 done
-gh run watch "$run" --exit-status --compact
+gh run watch "$run" --exit-status --compact ||
+    die "release run $run did not succeed; see 'gh run view $run --log-failed', then retry it with 'gh run rerun $run --failed' rather than running this again"
 gh release view "$version" --json url,isImmutable --jq '"Released \(.url), immutable: \(.isImmutable)"'

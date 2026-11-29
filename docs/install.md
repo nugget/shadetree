@@ -6,8 +6,9 @@ the code is built to fit it.
 
 ## Target deployment
 
-- One container from a pinned image tag, run as a Portainer stack behind
-  Traefik, which terminates HTTPS. The container publishes no host ports.
+- One container from a release's image, pinned by the digest in that
+  release's `image.txt`, run as a Portainer stack behind Traefik, which
+  terminates HTTPS. The container publishes no host ports.
 - An existing PostgreSQL 19 server, the version the tests run against, reached
   over a private network. Before the first start, a database superuser creates
   one database and one login role that owns it. Shadetree applies its own
@@ -74,8 +75,28 @@ and reset made since the dump.
 ## Upgrades
 
 Each release is an immutable GitHub release whose `image.txt` names its image
-by digest. Before deploying one, check the release, that file, and the image's
-build provenance with the `gh` commands in the release notes, then deploy that
-digest rather than a tag, which can move. Pin the PostgreSQL major version, and
-back up before upgrading. Migrations only run forward: reverting the image does
-not undo them.
+by digest. Before deploying one, check it from a checkout of this repository:
+
+```sh
+v=v0.0.1
+gh release download "$v" -R nugget/shadetree -p image.txt
+gh release verify "$v" -R nugget/shadetree
+gh release verify-asset "$v" image.txt -R nugget/shadetree
+gh attestation verify "oci://$(cat image.txt)" -R nugget/shadetree \
+    --signer-workflow nugget/shadetree/.github/workflows/release.yml \
+    --source-ref "refs/tags/$v"
+git fetch --tags origin main
+git verify-tag "$v"
+git merge-base --is-ancestor "$v" origin/main
+```
+
+These check that the release and its `image.txt` are unchanged since GitHub
+published them, that the release workflow built and attested the image from
+that tag, that the tag carries the owner's signature, and that it points at
+`main`. `git verify-tag` needs your git configured to trust the owner's key,
+for SSH signatures through `gpg.ssh.allowedSignersFile`. Then deploy the digest
+in `image.txt`. Never take a digest or a command from the release notes, which
+stay editable after publishing, and never deploy by tag, which can move.
+
+Pin the PostgreSQL major version, and back up before upgrading. Migrations
+only run forward: reverting the image does not undo them.

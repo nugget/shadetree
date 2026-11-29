@@ -1,0 +1,19 @@
+name: Weekly
+
+# Runs the CI gate on main every week, so a newly published vulnerability
+# fails a run even when nothing is pushed. It lives apart from ci.yml because
+# GitHub disables a scheduled workflow after 60 days without repository
+# activity, and the required Go CI check must never be the one disabled.
+
+on:
+  schedule:
+    - cron: '23 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    name: CI gate
+    uses: ./.github/workflows/ci.yml

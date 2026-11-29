@@ -113,7 +113,9 @@ Releases are cut by the maintainer with `just release` from their own checkout
 of a clean `main` whose CI has passed. It signs a version tag with their git
 signing key and pushes it, and GitHub Actions then builds, attests, and
 publishes an immutable release. `just release --dry-run` runs the checks only.
-[design.md](docs/design.md#development-and-ci) describes the release path.
+[design.md](docs/design.md#development-and-ci) describes the release path and
+the repository settings it relies on, and [install.md](docs/install.md#upgrades)
+how to check a release before deploying it.
 
 ## License
 

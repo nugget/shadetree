@@ -95,7 +95,8 @@ just ci
 ```
 
 The gate pins the Go toolchain from `go.mod` and checks formatting, modules,
-lint, race tests, vulnerabilities, Linux builds, and the release image.
+lint, race tests, vulnerabilities, Linux builds, the release image, and the
+example stack.
 Development tools live in their own modules, apart from the application. `just
 version` builds the command and prints its build identity: `git describe`'s
 version, the commit and branch, the build's time and `user@host`, and the Go
@@ -119,11 +120,12 @@ signing key and pushes it, and GitHub Actions then builds, attests, and
 publishes an immutable release, and moves the `:release` image tag to it.
 `just release --dry-run` runs the checks only.
 [design.md](docs/design.md#development-and-ci) describes the release path and
-the repository settings it relies on. The production stack in
+the repository settings it relies on. The example production stack in
 [`deploy/compose.yaml`](deploy/compose.yaml) runs `:release`, so a release
-deploys itself; `just verify-release vX.Y.Z` checks one release by hand and
-prints its digest, for a stack that pins it. See
-[install.md](docs/install.md).
+deploys itself, and it backs the database up each night. `just verify-release
+vX.Y.Z` checks one release by hand and prints its digest, for a stack that
+pins it. `just backup-check FILE` restores one backup into a throwaway
+database. See [install.md](docs/install.md).
 
 ## License
 

@@ -111,10 +111,11 @@ commit messages, pull requests, issues, and release notes.
   request bodies out of logs.
 - Never commit real LubeLogger or Road Trip exports, receipts, photos, VINs,
   plates, or location data. Test fixtures are synthetic.
-- `deploy/compose.yaml` is the production stack, which Portainer deploys from
-  this repository. It holds no site-specific values: image digests, passwords,
-  hostnames, and other site settings are Portainer stack environment
-  variables, and real ones are never committed.
+- `deploy/compose.yaml` is the example production stack. Operators deploy it
+  from this repository or from a copy in their own, which changes only when
+  they copy a change into it. It holds no site-specific values: image
+  digests, passwords, hostnames, host paths, and other site settings are
+  Portainer stack environment variables, and real ones are never committed.
 
 ## Checks and tests
 

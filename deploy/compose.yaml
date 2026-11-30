@@ -1,22 +1,27 @@
-# Shadetree's production stack: Shadetree and its own PostgreSQL 19, which
-# share an internal network. Shadetree also joins Traefik's network, so
-# Traefik can reach its API. Portainer deploys this file from the
-# repository's main branch as a git stack. Every site-specific value is a
-# stack environment variable set in Portainer and never committed here:
+# An example production stack for Shadetree: Shadetree, its own PostgreSQL 19
+# on an internal network, and a service that writes a verified backup each
+# night for another machine to pull. Shadetree also joins Traefik's network,
+# so Traefik can reach its API.
 #
-#   SHADETREE_IMAGE        Required. The image to run. Production runs
-#                          ghcr.io/nugget/shadetree:release, which the release
-#                          workflow moves to each new release once it is
-#                          published. To pin one release instead, use the
-#                          digest in its image.txt, as `just verify-release
-#                          vX.Y.Z` prints it.
+# Deploy it as a Portainer git stack from this repository's main branch, and
+# each change here reaches your production at its next update. Or copy it
+# into a repository of your own and deploy that, and a change here reaches
+# your production only when you copy it. Every site-specific value here is a
+# stack environment variable, never committed:
+#
+#   SHADETREE_IMAGE        Required. The image to run.
+#                          ghcr.io/nugget/shadetree:release follows each new
+#                          release, because the release workflow moves it
+#                          once a release is published. To pin one release
+#                          instead, use the digest in its image.txt, as `just
+#                          verify-release vX.Y.Z` prints it.
 #   POSTGRES_PASSWORD      Required. A long random secret that is URL-safe,
 #                          since it goes into a URL, such as the output of
 #                          `openssl rand -hex 32`. PostgreSQL reads it only
 #                          when its volume is first created; see
 #                          docs/install.md to change it later.
 #   SHADETREE_TIMEZONE     Required. The garage's IANA timezone, such as
-#                          America/Denver.
+#                          America/Denver. SHADETREE_BACKUP_HOUR is in it.
 #   SHADETREE_GARAGE_NAME  Optional. Titles the pages; Shadetree when unset.
 #   POSTGRES_PUBLISH       Optional. Where the host publishes PostgreSQL for
 #                          psql or pgAdmin, as ADDRESS:PORT, such as the host's
@@ -31,6 +36,16 @@
 #                          Traefik forwards each API request there as plain
 #                          HTTP, token included; docs/install.md describes
 #                          what that exposes.
+#   SHADETREE_BACKUP_DIR   Required. The host directory, as an absolute path,
+#                          that receives each verified backup. It must exist
+#                          and be writable by SHADETREE_BACKUP_USER;
+#                          docs/install.md shows how to prepare it for a pull.
+#   SHADETREE_BACKUP_USER  Optional. The UID:GID the backup service runs as
+#                          and writes its files as; 1000:1000 when unset.
+#   SHADETREE_BACKUP_HOUR  Optional. The hour, 0 to 23 in SHADETREE_TIMEZONE,
+#                          of the nightly backup; 2 when unset.
+#   SHADETREE_BACKUP_KEEP  Optional. How many verified backups to keep; 14
+#                          when unset.
 #
 # Traefik routes only the API to Shadetree: requests for /api/ on
 # TRAEFIK_HOSTNAME reach a listener that answers the API alone, and every API
@@ -129,9 +144,237 @@ services:
     logging: *default-logging
     restart: unless-stopped
 
+  # Each night at SHADETREE_BACKUP_HOUR, and at start when no backup was kept
+  # since that hour last came around, dumps the database to a .part file,
+  # restores the dump into a scratch database, and keeps it only if every
+  # table there has as many rows as the live one. It refuses a database with
+  # no rows at all and deletes the oldest backups only after a new one is
+  # verified. It is unhealthy while its last attempt failed or its newest
+  # backup is more than 26 hours old, which only helps if something watches;
+  # docs/install.md describes the backups and how to restore one.
+  backup:
+    # The server's own image, so its pg_dump and pg_restore always match the
+    # server's major version. Dependabot bumps both image lines together.
+    image: postgres:19.0-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f
+    depends_on:
+      postgres:
+        condition: service_healthy
+    user: "${SHADETREE_BACKUP_USER:-1000:1000}"
+    environment:
+      PGHOST: postgres.${COMPOSE_PROJECT_NAME}_backend
+      PGUSER: shadetree
+      PGDATABASE: shadetree
+      PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      PGSSLMODE: disable
+      PGREQUIREAUTH: scram-sha-256
+      PGCONNECT_TIMEOUT: "10"
+      # Keeps notices such as "database does not exist, skipping" out of the
+      # log, so a failure is what stands out.
+      PGOPTIONS: -c client_min_messages=warning
+      TZ: ${SHADETREE_TIMEZONE:?set SHADETREE_TIMEZONE to the garage's IANA timezone}
+      HOUR: ${SHADETREE_BACKUP_HOUR:-2}
+      KEEP: ${SHADETREE_BACKUP_KEEP:-14}
+      RETRY: "300"
+    volumes:
+      # A missing directory fails the deploy. Docker would otherwise create
+      # it owned by root, where the backup service cannot write.
+      - type: bind
+        source: ${SHADETREE_BACKUP_DIR:?set SHADETREE_BACKUP_DIR to the host directory for backups}
+        target: /backups
+        bind:
+          create_host_path: false
+    dns:
+      - 127.0.0.1
+    networks:
+      - backend
+    read_only: true
+    # The image declares a volume for a server's data, which this service
+    # never uses; a tmpfs there keeps Docker from leaving an empty volume
+    # behind each time the container is recreated.
+    tmpfs:
+      - /tmp
+      - /var/lib/postgresql
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "test ! -e /tmp/backup.failed && test -n \"$$(find /backups -maxdepth 1 -name 'shadetree-[0-9]*Z.dump' -mmin -1560)\""]
+      interval: 5m
+      timeout: 10s
+      retries: 1
+      start_period: 15m
+    entrypoint: ["/bin/sh", "-eu", "-c"]
+    command:
+      - |
+        # Backups hold the whole database: readable by their group, which a
+        # pull account can share, and by no one else.
+        umask 027
+        log() { echo "$$(date -Is) backup: $$*"; }
+
+        # Each table's exact row count, as table|rows lines in name order, or
+        # nothing when the database has no tables yet.
+        counts() {
+          sql=$$(psql -AtqX -d "$$1" -c "SELECT string_agg(format('SELECT %L, count(*) FROM %I.%I', c.relname, n.nspname, c.relname), ' UNION ALL ' ORDER BY c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')") || return 1
+          if [ -n "$$sql" ]; then
+            psql -AtqX -d "$$1" -c "$$sql ORDER BY 1"
+          fi
+        }
+
+        # The rows in counts' output, apart from the migration history.
+        sum_rows() { awk -F'|' '$$1 != "schema_migrations" { n += $$2 } END { print n + 0 }'; }
+        count_tables() { awk 'NF { n++ } END { print n + 0 }'; }
+
+        backup_once() {
+          live=$$(counts shadetree) || {
+            log "FAILED: cannot read the shadetree database"
+            return 1
+          }
+          if [ -z "$$live" ]; then
+            log "FAILED: the shadetree database has no tables yet"
+            return 1
+          fi
+          rows=$$(printf '%s\n' "$$live" | sum_rows)
+          tables=$$(printf '%s\n' "$$live" | count_tables)
+          if [ "$$rows" -eq 0 ]; then
+            log "FAILED: the database holds no rows - refusing to keep an empty backup"
+            return 1
+          fi
+
+          name=shadetree-$$(date -u +%Y%m%dT%H%M%SZ).dump
+          part=/backups/$$name.part
+          if ! pg_dump --format=custom --file="$$part" shadetree; then
+            log "FAILED: pg_dump could not write $$name"
+            rm -f "$$part"
+            return 1
+          fi
+          # The counts must describe what the dump holds. A write since they
+          # were taken means trying again, not a bad dump.
+          after=$$(counts shadetree) || {
+            log "FAILED: cannot read the shadetree database"
+            rm -f "$$part"
+            return 1
+          }
+          if [ "$$after" != "$$live" ]; then
+            log "FAILED: the database changed during the backup - discarding $$name"
+            rm -f "$$part"
+            return 1
+          fi
+
+          # Prove the dump restores, to the same row counts, before keeping it.
+          # pg_restore's messages can quote rows, so they go to a file in this
+          # container and, for its session, nowhere in the server's log.
+          restored=
+          if psql -qX -d postgres -c 'DROP DATABASE IF EXISTS shadetree_verify WITH (FORCE)' &&
+            psql -qX -d postgres -c 'CREATE DATABASE shadetree_verify'; then
+            if PGOPTIONS="$$PGOPTIONS -c log_min_messages=panic -c log_min_error_statement=panic" \
+              pg_restore --exit-on-error --single-transaction --dbname=shadetree_verify "$$part" 2>/tmp/restore.err; then
+              restored=$$(counts shadetree_verify) || restored=
+              why="restored $$(printf '%s\n' "$$restored" | sum_rows) rows in $$(printf '%s\n' "$$restored" | count_tables) tables, not $$rows in $$tables"
+            else
+              why="did not restore; pg_restore's messages are in /tmp/restore.err in this container"
+            fi
+          else
+            why="could not be checked, because shadetree_verify could not be created"
+          fi
+          psql -qX -d postgres -c 'DROP DATABASE IF EXISTS shadetree_verify WITH (FORCE)' ||
+            log "warning: could not drop shadetree_verify"
+          if [ "$$restored" != "$$live" ]; then
+            log "FAILED: $$name $$why - discarding it"
+            rm -f "$$part"
+            return 1
+          fi
+
+          if ! mv "$$part" "/backups/$$name"; then
+            log "FAILED: could not keep $$name"
+            rm -f "$$part"
+            return 1
+          fi
+          log "verified $$name: $$rows rows in $$tables tables, $$(du -h "/backups/$$name" | cut -f1)"
+
+          # Prune only after a verified backup lands. Names sort by time, and
+          # a file named any other way is never counted or deleted.
+          for f in /backups/shadetree-*.dump; do
+            case "$${f#/backups/}" in
+              shadetree-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z.dump) echo "$$f" ;;
+            esac
+          done | sort -r | tail -n "+$$((KEEP + 1))" | while read -r old; do
+            if rm -f "$$old"; then
+              log "pruned $${old#/backups/}"
+            else
+              log "warning: could not prune $${old#/backups/}"
+            fi
+          done
+          return 0
+        }
+
+        # Seconds until the next HOUR:00 in TZ. Dates come from noon, so a
+        # daylight saving change keeps the hour, except on the night it
+        # skips, when the backup runs an hour early.
+        until_next() {
+          now=$$(date +%s)
+          next=$$(date -d "$$HOUR:00" +%s)
+          if [ "$$next" -le "$$now" ]; then
+            tomorrow=$$(date -d "@$$(( $$(date -d 12:00 +%s) + 86400 ))" +%Y-%m-%d)
+            next=$$(date -d "$$tomorrow $$HOUR:00" +%s)
+          fi
+          echo $$((next - now))
+        }
+
+        case "$$HOUR" in
+          [0-9] | [01][0-9] | 2[0-3]) ;;
+          *)
+            log "FAILED: the backup hour must be 0 to 23, not $$HOUR"
+            exit 1
+            ;;
+        esac
+        for n in "$$KEEP" "$$RETRY"; do
+          case "$$n" in
+            '' | *[!0-9]* | 0*)
+              log "FAILED: KEEP and RETRY must be whole numbers from 1, without a leading zero, not $$n"
+              exit 1
+              ;;
+          esac
+        done
+
+        trap 'log "stopping"; exit 0' TERM INT
+        # A cycle cut short leaves its partial file behind.
+        rm -f /backups/*.part || log "warning: could not remove a partial backup"
+        log "starting: nightly at $$HOUR:00 $$TZ, keeping $$KEEP, retrying every $${RETRY}s"
+
+        # Back up at once unless a backup was kept since HOUR:00 last came
+        # around, so a restart neither skips a night nor forgets a failure.
+        slot=$$(date -d "$$HOUR:00" +%s)
+        if [ "$$slot" -gt "$$(date +%s)" ]; then
+          yesterday=$$(date -d "@$$(( $$(date -d 12:00 +%s) - 86400 ))" +%Y-%m-%d)
+          slot=$$(date -d "$$yesterday $$HOUR:00" +%s)
+        fi
+        touch -d "@$$slot" /tmp/slot
+        wait_for=0
+        if [ -n "$$(find /backups -maxdepth 1 -name 'shadetree-[0-9]*Z.dump' -newer /tmp/slot)" ]; then
+          wait_for=$$(until_next)
+        fi
+        while :; do
+          sleep "$$wait_for" &
+          wait $$!
+          if backup_once; then
+            rm -f /tmp/backup.failed
+            wait_for=$$(until_next)
+            at=$$(( $$(date +%s) + wait_for ))
+            log "next backup at $$(date -d "@$$at" -Is)"
+          else
+            touch /tmp/backup.failed
+            wait_for=$$RETRY
+            log "retrying in $${RETRY}s; earlier backups are untouched"
+          fi
+        done
+    logging: *default-logging
+    restart: unless-stopped
+
 networks:
-  # Shadetree and PostgreSQL talk here, with no route in or out of the stack.
-  # Compose names it <stack>_backend, which the database URL names.
+  # Shadetree, PostgreSQL, and the backup service talk here, with no route in
+  # or out of the stack. Compose names it <stack>_backend, which the database
+  # URL names.
   backend:
     internal: true
   # Docker publishes ports only from a network that is not internal, so

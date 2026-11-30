@@ -179,6 +179,63 @@ image-check:
     fi
     docker buildx build --platform linux/amd64 --output type=cacheonly .
 
+# The example stack must stay valid Compose once its required variables are
+# set, and run the PostgreSQL that the tests run against, for the database
+# and the backup service alike.
+compose-check:
+    #!/bin/sh
+    set -eu
+    if [ "$(grep -Fxc '    image: {{db_image}}' deploy/compose.yaml)" != 2 ]; then
+        echo "deploy/compose.yaml must run {{db_image}} for postgres and backup, as the tests do" >&2
+        exit 1
+    fi
+    env_file=$(mktemp)
+    trap 'rm -f "$env_file"' EXIT
+    printf '%s\n' SHADETREE_IMAGE=shadetree:dev POSTGRES_PASSWORD=compose-check \
+        SHADETREE_TIMEZONE=UTC TRAEFIK_HOSTNAME=shadetree.invalid \
+        TRAEFIK_CERTRESOLVER=compose-check SHADETREE_EDGE_NETWORK=compose-check \
+        SHADETREE_BACKUP_DIR=/srv/shadetree/backups > "$env_file"
+    docker compose --project-name compose-check --file deploy/compose.yaml --env-file "$env_file" config --quiet
+
+# Restore a backup that the example stack wrote into a throwaway PostgreSQL
+# container, as docs/install.md's restore does, then print each table's row
+# count and the row and table totals that the backup service logged for it.
+# The restored data lives in memory only, and the container has no network.
+backup-check file:
+    #!/bin/sh
+    set -eu
+    file={{quote(file)}}
+    if [ ! -f "$file" ]; then
+        echo "backup-check: no such file: $file" >&2
+        exit 1
+    fi
+    docker version --format "{{{{.Server.Version}}" >/dev/null
+    name="shadetree-backup-check-$$"
+    docker run --quiet --detach --rm --name "$name" --network none \
+        --mount type=tmpfs,destination=/var/lib/postgresql \
+        --env POSTGRES_USER=shadetree --env POSTGRES_PASSWORD=backup-check --env POSTGRES_DB=shadetree \
+        {{db_image}} >/dev/null
+    trap 'docker rm --force --volumes "$name" >/dev/null 2>&1 || true' EXIT
+    tries=0
+    until docker exec "$name" pg_isready --quiet --host 127.0.0.1 --username shadetree --dbname shadetree; do
+        tries=$((tries + 1))
+        if [ "$tries" -ge 60 ]; then
+            echo "backup-check: PostgreSQL did not start" >&2
+            exit 1
+        fi
+        sleep 1
+    done
+    docker exec -i "$name" pg_restore --username shadetree --dbname shadetree --exit-on-error --single-transaction < "$file"
+    sql=$(docker exec "$name" psql -AtqX --username shadetree --dbname shadetree -c "SELECT string_agg(format('SELECT %L, count(*) FROM %I.%I', c.relname, n.nspname, c.relname), ' UNION ALL ' ORDER BY c.relname) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')")
+    if [ -z "$sql" ]; then
+        echo "backup-check: $file restored no tables" >&2
+        exit 1
+    fi
+    counts=$(docker exec "$name" psql -AtqX --username shadetree --dbname shadetree -c "$sql ORDER BY 1")
+    printf '%s\n' "$counts"
+    printf '%s\n' "$counts" | awk -F'|' -v file="$(basename "$file")" \
+        '$1 != "schema_migrations" { rows += $2 } NF { tables++ } END { printf "%s: %d rows in %d tables\n", file, rows, tables }'
+
 # Releases are the maintainer's, from their own checkout; agents never run
 # this. `just release --dry-run` only checks. See docs/design.md.
 # Sign and push a version tag on main for the release workflow to publish.
@@ -197,4 +254,4 @@ build-check:
     CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=true -o dist/linux-arm64/ ./...
 
 # Identical full gate for developers and GitHub Actions.
-ci: check fmt-check mod-tidy-check mod-verify lint-config-check vet lint test vuln build-check image-check
+ci: check compose-check fmt-check mod-tidy-check mod-verify lint-config-check vet lint test vuln build-check image-check

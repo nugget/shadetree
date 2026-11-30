@@ -1,21 +1,29 @@
 # Install Shadetree
 
-Shadetree deploys as a Portainer stack from this repository. A deployment
-serves its token-protected API publicly through Traefik; the pages, which have
-no sign-in until the web UI arrives in the [roadmap](../README.md#roadmap),
-never leave the container. This page records the deployment as it is and as
-it will grow.
+Shadetree deploys as a Portainer stack, from this repository or from your own
+copy of its example stack. A deployment serves its token-protected API
+publicly through Traefik and backs its database up each night; the pages,
+which have no sign-in until the web UI arrives in the
+[roadmap](../README.md#roadmap), never leave the container. This page records
+the deployment as it is and as it will grow.
 
 ## Target deployment
 
-[`deploy/compose.yaml`](../deploy/compose.yaml) is the production stack, and
-Portainer deploys it from this repository's `main` branch as a git stack:
+[`deploy/compose.yaml`](../deploy/compose.yaml) is an example production
+stack. Deploy it as a Portainer git stack from this repository's `main`
+branch, and each change to it here reaches your production at its next
+update. Or copy it into a repository of your own and deploy that, and a
+change here reaches your production only when you copy it. It runs:
 
 - Shadetree, from the `ghcr.io/nugget/shadetree:release` image, which the
   release workflow moves to each new release once it is published, and its
   own PostgreSQL 19, the version the tests run against. Shadetree applies its
   own migrations at startup.
-- Shadetree and PostgreSQL share an internal network, `<stack>_backend`.
+- A backup service, on PostgreSQL's image, that each night keeps a backup of
+  the database only after restoring it, in a host directory for another
+  machine to pull. [Backups](#backups) describes it.
+- Shadetree, PostgreSQL, and the backup service share an internal network,
+  `<stack>_backend`.
   Shadetree reaches PostgreSQL as `postgres.<stack>_backend`, a name only
   that network answers. Its DNS resolver never looks names up over the
   container's networks, so a container elsewhere that answers to `postgres`
@@ -31,7 +39,8 @@ Portainer deploys it from this repository's `main` branch as a git stack:
   own, prevents that.
 - Shadetree runs as a non-root user with a read-only root filesystem, no
   capabilities, and a tmpfs at `/tmp`, and publishes no ports. Its health
-  check, `shadetree health`, passes only while the database answers.
+  check, `shadetree health`, passes only while the database answers. The
+  backup service runs the same way, as `SHADETREE_BACKUP_USER`.
 - Each container keeps at most three 10 MB log files, so `docker logs` and
   Portainer show recent history only.
 - Traefik routes only the API to Shadetree: requests for `/api/` on
@@ -50,9 +59,9 @@ Portainer deploys it from this repository's `main` branch as a git stack:
 - The first admin account is created inside the container, as in
   [Accounts and tokens](#accounts-and-tokens).
 
-Every site-specific value is a stack environment variable set in Portainer,
-never a committed file, and missing required values stop the stack before it
-starts:
+In the example, every site-specific value is a stack environment variable set
+in Portainer, never a committed file, and missing required values stop the
+stack before it starts:
 
 - `SHADETREE_IMAGE` (required): `ghcr.io/nugget/shadetree:release` to run
   each new release as it is published, or one release's digest from its
@@ -77,10 +86,22 @@ starts:
   Traefik reaches the containers it routes to.
 - `TRAEFIK_ENTRYPOINT` (optional): the Traefik entrypoint, `websecure` when
   unset.
+- `SHADETREE_BACKUP_DIR` (required): the host directory, as an absolute path,
+  that receives the backups. It must exist before the stack deploys, as
+  [Backups](#preparing-the-backup-directory) shows. A stack set up before the
+  backup service arrived fails to update until this is set.
+- `SHADETREE_BACKUP_USER` (optional): the `UID:GID` that the backup service
+  runs as and writes its files as, `1000:1000` when unset. It must be able to
+  write `SHADETREE_BACKUP_DIR`.
+- `SHADETREE_BACKUP_HOUR` (optional): the hour of the nightly backup, from 0
+  to 23 in `SHADETREE_TIMEZONE`, `2` when unset.
+- `SHADETREE_BACKUP_KEEP` (optional): how many verified backups to keep, `14`
+  when unset.
 
-To set it up in Portainer, add a stack from a Git repository: this
-repository's URL, the reference `refs/heads/main`, and the compose path
-`deploy/compose.yaml`, with the variables above. Turn on automatic updates
+To set it up in Portainer, prepare the backup directory, then add a stack
+from a Git repository: this repository's URL, the reference `refs/heads/main`,
+and the compose path `deploy/compose.yaml`, or your own copy's, with the
+variables above. Turn on automatic updates
 by polling, with both force redeployment and image re-pull. Portainer
 otherwise redeploys only when `main` changes, so a new release would wait for
 the next commit. With force redeployment, every poll pulls the image and
@@ -88,7 +109,8 @@ redeploys, but Compose recreates Shadetree only when `:release` names a new
 image or the stack file changed, so a poll with nothing new restarts nothing.
 
 Each Shadetree stack on a host gets its own backend network, volume, and
-Traefik router, all named for the stack.
+Traefik router, all named for the stack, and needs a backup directory of its
+own.
 
 ## Configuration
 
@@ -162,24 +184,169 @@ outside DNS. Reach any other database by its IP address.
 
 ## Backups
 
-Once people log records in Shadetree, it holds the only copy of them, so backups
-come first. The stack has no backup job yet. M2 adds one as a service in
-`deploy/compose.yaml`, not the Shadetree binary, that writes a nightly `pg_dump
--Fc`, discards any dump that `pg_restore --list` cannot read, and copies the
-attachments directory, for pulling to separate storage. Until then, back up by
-hand, at least before each upgrade:
+Once people log records in Shadetree, it holds the only copy of them, so the
+stack backs itself up. Each night at `SHADETREE_BACKUP_HOUR`, and at start
+when no backup was kept since that hour last came around, the backup service
+keeps a backup only after proving that it restores:
+
+1. It dumps the database with `pg_dump -Fc` to a `.part` file in
+   `SHADETREE_BACKUP_DIR`, then counts each table's rows again. If a count
+   changed during the dump, it discards the dump and tries again.
+2. It restores the dump into a scratch database, `shadetree_verify`, on the
+   same server, and compares each table's row count there with the live
+   database's.
+3. If every count matches, it renames the file
+   `shadetree-YYYYMMDDTHHMMSSZ.dump`, in UTC, then deletes all but the newest
+   `SHADETREE_BACKUP_KEEP` backups. Otherwise it deletes the `.part` file.
+
+After a failure it tries again every 5 minutes and leaves the earlier backups
+as they are. `docker logs <stack>-backup-1` shows each attempt, and the
+container is unhealthy while its last attempt failed or its newest backup is
+more than 26 hours old. Docker does nothing about an unhealthy container, so
+watch for it, or have a stale backup fail the pull, as below.
+
+The service refuses a database that holds no rows at all, so a database that
+was lost and recreated empty never pushes out the good backups. A new
+deployment has none until its first account exists, so until then the service
+logs `FAILED` every 5 minutes and turns unhealthy after 15 minutes. Create the
+first admin, as in [Accounts and tokens](#accounts-and-tokens), and the next
+attempt keeps a backup. The guard ends with the first row, though: after a
+loss, restore before you add an account, or the backups of the near-empty
+database push out the good ones after `SHADETREE_BACKUP_KEEP` nights.
+
+The backups sit on the same host as the database, so pull them to other
+storage, and keep the pulled copies. Shadetree stores no attachments yet;
+once it does, its backups will cover them too.
+
+### Preparing the backup directory
+
+The service writes each file with mode 0640, readable by `SHADETREE_BACKUP_USER`
+and by the file's group. That group is the service's own unless the directory
+has the setgid bit. So to let another machine pull the backups, create a pull
+account, then the directory with that account's group and the setgid bit.
+Make the pull account a system account, so it cannot take UID 1000, the
+default `SHADETREE_BACKUP_USER`. For an account named `backup-pull`:
 
 ```sh
-docker exec <stack>-postgres-1 pg_dump -Fc -U shadetree shadetree > shadetree.dump
+sudo useradd --system --create-home --shell /bin/sh backup-pull
+sudo install -d -o 1000 -g backup-pull -m 2750 /srv/shadetree/backups
 ```
 
-Restore one backup into a scratch database by hand before retiring each older
-tool.
+Restrict the pull account's SSH key to reading that directory with `rrsync`,
+which ships with rsync. On Debian it is a Python script, and the rsync package
+does not install Python, so install both with `sudo apt install rsync
+python3`. Then, in the pull account's `authorized_keys`:
 
-A restored dump brings back any API tokens, sessions, and set-password links
-that were revoked or used after it was taken. Before anyone can reach a restored
-installation, run `shadetree user revoke-all` and repeat every account disable
-and reset made since the dump.
+```text
+command="/usr/bin/rrsync -ro /srv/shadetree/backups",restrict ssh-ed25519 AAAA...
+```
+
+Pull without `--delete`, so the pulled copies outlive the host's own
+retention. `--exclude` skips a dump still being verified, should a pull ever
+overlap a backup:
+
+```sh
+rsync -rt --exclude='*.part' backup-pull@HOST:/ shadetree-backups/
+```
+
+To have a stale backup fail the pull, so the pulling machine's own alerts
+report it, point the key's `command` at a script that checks first. Install
+it owned by root, mode 0755, where the pull account cannot write. Its `case`
+answers the remote-path check that some pulling machines run before they
+save a pull, such as TrueNAS 25.10's `test -d /`, which `rrsync` alone
+refuses:
+
+```sh
+#!/bin/sh
+case "${SSH_ORIGINAL_COMMAND:-}" in
+    'test -d /' | 'ls -d /') exit 0 ;;
+esac
+if [ -z "$(find /srv/shadetree/backups -maxdepth 1 -name 'shadetree-[0-9]*Z.dump' -mmin -1500)" ]; then
+    echo "no verified Shadetree backup in the last 25 hours" >&2
+    exit 1
+fi
+exec /usr/bin/rrsync -ro /srv/shadetree/backups
+```
+
+### Restoring a backup
+
+Restore beside the live database, then swap the two, so a failed restore
+leaves the live database as it was. A restored backup also brings back every
+API token that was revoked after it was taken, so revoke them all before
+Shadetree serves again. With `FILE` the backup to restore:
+
+1. In Portainer, turn off the stack's automatic updates, or its next poll
+   starts the stopped containers again. Note the accounts disabled and added
+   since the backup was taken, which the restored database lacks, from
+   `docker exec <stack>-shadetree-1 /shadetree user list`. If Shadetree does
+   not run, ask PostgreSQL instead:
+   `docker exec <stack>-postgres-1 psql -U shadetree -d shadetree -c 'SELECT username, disabled_at, created_at FROM users ORDER BY created_at'`.
+2. Stop Shadetree and the backup service:
+
+   ```sh
+   docker stop <stack>-shadetree-1 <stack>-backup-1
+   ```
+
+3. Restore the backup into a new database, then revoke every token in it,
+   writing a `token_revoked` event for each, as `user revoke-all` does. The
+   restore's own errors can quote rows, so its session keeps them out of
+   PostgreSQL's log:
+
+   ```sh
+   docker exec <stack>-postgres-1 psql -U shadetree -d postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS shadetree_restore' -c 'CREATE DATABASE shadetree_restore'
+   sudo cat FILE | docker exec -i -e PGOPTIONS='-c log_min_messages=panic -c log_min_error_statement=panic' <stack>-postgres-1 pg_restore -U shadetree -d shadetree_restore --exit-on-error --single-transaction
+   docker exec <stack>-postgres-1 psql -U shadetree -d shadetree_restore -v ON_ERROR_STOP=1 -c "WITH r AS (UPDATE auth_tokens SET revoked_at = now() WHERE revoked_at IS NULL RETURNING id, public_id) INSERT INTO events (entity_type, entity_id, action, note, data) SELECT 'auth_tokens', id, 'token_revoked', 'restore', jsonb_build_object('public_id', public_id, 'note', 'revoke-all') FROM r"
+   ```
+
+   If any of these fails, stop here: the live database is untouched. Start
+   the containers again and turn automatic updates back on.
+4. Swap the restored database in, and keep the one it replaces under a name
+   with the time in UTC. This first closes every other session on both
+   databases, such as a psql or pgAdmin one, then renames both in one
+   transaction:
+
+   ```sh
+   docker exec <stack>-postgres-1 psql -U shadetree -d postgres -v ON_ERROR_STOP=1 -c "SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity WHERE datname IN ('shadetree', 'shadetree_restore')" -c "ALTER DATABASE shadetree RENAME TO shadetree_replaced_$(date -u +%Y%m%d%H%M%S); ALTER DATABASE shadetree_restore RENAME TO shadetree"
+   ```
+
+   If it prints an `ERROR`, nothing was renamed: start the containers again
+   and turn automatic updates back on.
+5. Start the containers:
+
+   ```sh
+   docker start <stack>-shadetree-1 <stack>-backup-1
+   ```
+
+   If the restore undoes a release, such as one with a bad migration, instead
+   set `SHADETREE_IMAGE` to the digest of the release that was running when
+   the backup was taken, which redeploys and starts the stack. Keep it pinned
+   until a fixed release ships: the newer image would apply its migrations
+   again.
+6. Disable each account from step 1 again, with `docker exec
+   <stack>-shadetree-1 /shadetree user disable NAME`, and add again each one
+   created since the backup, with `user add`. Then issue new tokens with
+   `token create`, and turn automatic updates back on. The replaced database
+   stays until you drop it: list the databases with `docker exec
+   <stack>-postgres-1 psql -U shadetree -d postgres -l`, and once the
+   restored one has proved itself, drop the old one by its name:
+
+   ```sh
+   docker exec <stack>-postgres-1 psql -U shadetree -d postgres -c 'DROP DATABASE shadetree_replaced_YYYYMMDDHHMMSS'
+   ```
+
+### Checking a backup
+
+To check a backup without touching production, such as one pulled to other
+storage, run this from a checkout of this repository:
+
+```sh
+just backup-check FILE
+```
+
+It restores the file the way the restore above does, into a throwaway
+PostgreSQL 19 container with no network and its data in memory. Then it
+prints each table's row count and a last line, `FILE: N rows in T tables`,
+whose counts match the backup service's `verified` line for that file.
 
 ## Upgrades
 
@@ -197,8 +364,10 @@ its own checks: a tag that the owner pushed and that GitHub verifies as
 signed, on `main`, that passed CI, with an attested image. The workflow does
 not check whose key signed the tag; `just verify-release` checks that against
 the keys your git trusts. Anyone else who can push to the package could move
-`:release` too. The stack file comes from `main`, so a change to it reaches
-production at the next update, before any release.
+`:release` too. A stack deployed from this repository reads its stack file
+from `main`, so a change to it reaches production at the next update, before
+any release. A stack deployed from your own copy changes only when you change
+the copy.
 
 To pin one release instead, check it with `just verify-release vX.Y.Z` from a
 checkout of this repository, then set `SHADETREE_IMAGE` to the digest it
@@ -236,5 +405,8 @@ same identity as `shadetree version` along with when the server started:
 its version, commit, branch, build time and `user@host`, Go version, and
 platform.
 
-Pin the PostgreSQL major version, and back up before upgrading. Migrations
-only run forward: reverting the image does not undo them.
+Pin the PostgreSQL major version. Migrations only run forward: reverting the
+image does not undo them. The way back from a bad migration is the newest
+backup taken before it, restored as above with the release before it
+pinned. A stack that follows `:release` upgrades without waiting for a
+backup, so that one can be up to a day old.

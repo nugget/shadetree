@@ -211,11 +211,19 @@ backup-check file:
     fi
     docker version --format "{{{{.Server.Version}}" >/dev/null
     name="shadetree-backup-check-$$"
+    trap 'docker rm --force --volumes "$name" >/dev/null 2>&1 || true' EXIT
+    # A shell can skip the EXIT trap when a signal ends it, as dash does on
+    # HUP and TERM and macOS's bash does on QUIT (Ctrl-\). That would leave
+    # PostgreSQL running with the restored data in memory. Exiting from these
+    # traps runs it.
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 131' QUIT
+    trap 'exit 143' TERM
     docker run --quiet --detach --rm --name "$name" --network none \
         --mount type=tmpfs,destination=/var/lib/postgresql \
         --env POSTGRES_USER=shadetree --env POSTGRES_PASSWORD=backup-check --env POSTGRES_DB=shadetree \
         {{db_image}} >/dev/null
-    trap 'docker rm --force --volumes "$name" >/dev/null 2>&1 || true' EXIT
     tries=0
     until docker exec "$name" pg_isready --quiet --host 127.0.0.1 --username shadetree --dbname shadetree; do
         tries=$((tries + 1))

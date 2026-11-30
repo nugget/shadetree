@@ -88,6 +88,11 @@ jobs:
       artifact-metadata: write
     outputs:
       digest: ${{ steps.build.outputs.digest }}
+    env:
+      # The source's web address. The runner supplies only its parts, under
+      # the context names that every Actions-compatible forge uses, so they
+      # are joined here, once.
+      SOURCE_URL: ${{ github.server_url }}/${{ github.repository }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -127,16 +132,14 @@ jobs:
           provenance: false
           sbom: false
           # The tag job checked that the tagged commit is on main. The
-          # Dockerfile turns these into the same OCI values as labels. The
-          # source's address comes from the forge running this workflow, so
-          # no forge is written into the image.
+          # Dockerfile turns these into the same OCI values as labels.
           build-args: |
             VERSION=${{ needs.tag.outputs.version }}
             REVISION=${{ needs.tag.outputs.revision }}
             BRANCH=main
             BUILD_DATE=${{ steps.stamp.outputs.date }}
             BUILD_USER=${{ steps.stamp.outputs.user }}
-            SOURCE_URL=${{ github.server_url }}/${{ github.repository }}
+            SOURCE_URL=${{ env.SOURCE_URL }}
             BASE_NAME=${{ steps.stamp.outputs.base_name }}
             BASE_DIGEST=${{ steps.stamp.outputs.base_digest }}
           # The same OCI values on the image manifest, where registries and
@@ -145,8 +148,8 @@ jobs:
           annotations: |
             manifest:org.opencontainers.image.title=Shadetree
             manifest:org.opencontainers.image.description=A self-hosted vehicle and fleet manager for a home garage or small shop
-            manifest:org.opencontainers.image.url=${{ github.server_url }}/${{ github.repository }}
-            manifest:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            manifest:org.opencontainers.image.url=${{ env.SOURCE_URL }}
+            manifest:org.opencontainers.image.source=${{ env.SOURCE_URL }}
             manifest:org.opencontainers.image.licenses=Apache-2.0
             manifest:org.opencontainers.image.version=${{ needs.tag.outputs.version }}
             manifest:org.opencontainers.image.revision=${{ needs.tag.outputs.revision }}

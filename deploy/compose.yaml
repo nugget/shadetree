@@ -1,15 +1,15 @@
 # Shadetree's production stack: Shadetree and its own PostgreSQL 19, which
 # share an internal network. Shadetree also joins Traefik's network, so
-# Traefik can reach its API. Portainer deploys this file from the repository
-# as a git stack whose reference is a verified release's tag, refs/tags/vX.Y.Z,
-# so the owner's signature covers this file as well as the image. Every
-# site-specific value is a stack environment variable set in Portainer and
-# never committed here:
+# Traefik can reach its API. Portainer deploys this file from the
+# repository's main branch as a git stack. Every site-specific value is a
+# stack environment variable set in Portainer and never committed here:
 #
-#   SHADETREE_IMAGE        Required. The image named in the same release's
-#                          image.txt, ghcr.io/nugget/shadetree@sha256:...;
-#                          `just verify-release vX.Y.Z` checks the release and
-#                          prints it. Never a tag, which can move.
+#   SHADETREE_IMAGE        Required. The image to run. Production runs
+#                          ghcr.io/nugget/shadetree:release, which the release
+#                          workflow moves to each new release once it is
+#                          published. To pin one release instead, use the
+#                          digest in its image.txt, as `just verify-release
+#                          vX.Y.Z` prints it.
 #   POSTGRES_PASSWORD      Required. A long random secret that is URL-safe,
 #                          since it goes into a URL, such as the output of
 #                          `openssl rand -hex 32`. PostgreSQL reads it only
@@ -48,7 +48,7 @@ x-logging: &default-logging
 services:
   # docs/install.md's commands name its container, <stack>-shadetree-1.
   shadetree:
-    image: ${SHADETREE_IMAGE:?set SHADETREE_IMAGE to the image in a verified release's image.txt}
+    image: ${SHADETREE_IMAGE:?set SHADETREE_IMAGE to ghcr.io/nugget/shadetree:release or a release's digest}
     depends_on:
       postgres:
         condition: service_healthy

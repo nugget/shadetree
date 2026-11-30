@@ -215,3 +215,45 @@ jobs:
           # on the object the tag job checked.
           after=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha)
           [ "$after" = "$OBJECT" ] || fail "$TAG moved while it was being published; it now names $after, not $OBJECT"
+
+  promote:
+    name: Point :release at the newest release
+    needs: [tag, image, release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      # Production runs :release, so it moves only after the release is
+      # published and immutable, and only forward: a re-run of an older
+      # release leaves it where it is. --prefer-index=false makes imagetools
+      # copy the manifest as it is, so :release names exactly the attested
+      # digest; by default it would wrap the one manifest in a new index.
+      - name: Move :release to this release if it is the newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.tag.outputs.version }}
+          DIGEST: ${{ needs.image.outputs.digest }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          fail() { echo "::error::$*"; exit 1; }
+          newest=$(gh api "repos/$REPO/git/matching-refs/tags/v" --paginate --jq '.[].ref' |
+            sed 's|^refs/tags/||' | grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' | sort -V | tail -n 1)
+          if [ "$newest" != "$TAG" ]; then
+            echo "$newest is newer than $TAG, so :release stays where it is"
+            exit 0
+          fi
+          docker buildx imagetools create --prefer-index=false --tag "ghcr.io/$REPO:release" "ghcr.io/$REPO@$DIGEST"
+          moved=$(docker buildx imagetools inspect "ghcr.io/$REPO:release" --format '{{.Manifest.Digest}}')
+          [ "$moved" = "$DIGEST" ] || fail ":release names $moved, not this release's $DIGEST"
+          echo ":release now names $TAG, $DIGEST"

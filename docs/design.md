@@ -17,7 +17,7 @@ request.
 | Database | PostgreSQL through `pgx/v5` and `pgxpool`, with one application role. Integration tests run against PostgreSQL 19. |
 | Migrations | Numbered SQL files embedded in the binary and applied by a small in-house runner that holds an advisory lock, runs each file in a transaction, and refuses a database newer than the binary. |
 | Files | Attachments are stored on a data volume under SHA-256 names and accessed through `os.Root`. |
-| Deployment | `deploy/compose.yaml` is the production stack: the amd64 image, pinned by a release's digest, and its own PostgreSQL, which share an internal network. Portainer deploys it from this repository as a git stack whose reference is the same verified release's tag. Traefik routes only the token-protected API to it, over Traefik's own Docker network; the pages never leave the container. Every site-specific value, from the image digest to passwords and hostnames, is a Portainer stack environment variable and never committed. |
+| Deployment | `deploy/compose.yaml` is the production stack: the amd64 image, which tracks the `:release` tag that the release workflow moves to each new release, and its own PostgreSQL, which share an internal network. Portainer deploys it from this repository's `main` branch as a git stack. Traefik routes only the token-protected API to it, over Traefik's own Docker network; the pages never leave the container. Every site-specific value, from the image reference to passwords and hostnames, is a Portainer stack environment variable and never committed. |
 
 ## Data model
 
@@ -305,7 +305,11 @@ Browser sign-in arrives with the web UI in M3 and adds:
     by digest. It fails unless the tag still names the commit the run built,
     both before and after publishing, and unless the published release
     carries that asset and is immutable. A re-run after a successful publish
-    only repeats these checks. Deploys use that digest, never a mutable tag,
+    only repeats these checks.
+  - Last, it moves the `:release` image tag to that digest, as an exact copy
+    of the attested manifest, but only when the release is the newest `v*`
+    tag, so a re-run of an older release leaves `:release` alone.
+    Production runs `:release`; a stack can pin a release's digest instead,
     after the checks in [install.md](install.md#upgrades).
   - A tag push runs the release workflow as it is in the tagged commit, so
     the workflow's own checks bind only tags on reviewed code. The repository

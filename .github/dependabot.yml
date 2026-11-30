@@ -42,9 +42,11 @@ updates:
         update-types: [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
     commit-message:
       prefix: chore
-  # The production stack's PostgreSQL pin. The volume's name carries the major
-  # version, so a major upgrade is a deliberate change, never a routine one.
-  # Keep the justfile's db_image on the same image, since CI tests against it.
+  # The example stack's PostgreSQL pin, written out on its postgres and backup
+  # services because Dependabot updates an image only on an `image:` line; one
+  # update bumps both. The volume's name carries the major version, so a major
+  # upgrade is a deliberate change, never a routine one. Keep the justfile's
+  # db_image on the same image, since CI tests against it.
   - package-ecosystem: docker-compose
     directory: /deploy
     schedule:

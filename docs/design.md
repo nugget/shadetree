@@ -17,7 +17,8 @@ request.
 | Database | PostgreSQL through `pgx/v5` and `pgxpool`, with one application role. Integration tests run against PostgreSQL 19. |
 | Migrations | Numbered SQL files embedded in the binary and applied by a small in-house runner that holds an advisory lock, runs each file in a transaction, and refuses a database newer than the binary. |
 | Files | Attachments are stored on a data volume under SHA-256 names and accessed through `os.Root`. |
-| Deployment | `deploy/compose.yaml` is the production stack: the amd64 image, which tracks the `:release` tag that the release workflow moves to each new release, and its own PostgreSQL, which share an internal network. Portainer deploys it from this repository's `main` branch as a git stack. Traefik routes only the token-protected API to it, over Traefik's own Docker network; the pages never leave the container. Every site-specific value, from the image reference to passwords and hostnames, is a Portainer stack environment variable and never committed. |
+| Deployment | `deploy/compose.yaml` is an example production stack: the amd64 image, which tracks the `:release` tag that the release workflow moves to each new release, its own PostgreSQL, and a backup service, which share an internal network. It deploys as a Portainer git stack, from this repository's `main` branch or from an operator's own copy. Traefik routes only the token-protected API to it, over Traefik's own Docker network; the pages never leave the container. Every site-specific value, from the image reference to passwords, hostnames, and the backup directory, is a Portainer stack environment variable and never committed. |
+| Backups | The backup service runs PostgreSQL's own image, not the Shadetree binary. Each night it writes a `pg_dump -Fc` to a host directory for another machine to pull, and keeps it only after restoring it into a scratch database whose every table has the live row count. It refuses a database with no rows and prunes only after a verified backup. |
 
 ## Data model
 
@@ -260,9 +261,10 @@ Browser sign-in arrives with the web UI in M3 and adds:
 - `go.mod` pins the Go toolchain. golangci-lint and govulncheck live in their
   own modules under `tools/`, apart from the application.
 - The gate checks formatting, module tidiness and integrity, lint, race-enabled
-  tests with coverage, reachable vulnerabilities, and pure-Go Linux amd64 and
-  arm64 builds. The release image is amd64 only for now; the arm64 build keeps
-  the code portable.
+  tests with coverage, reachable vulnerabilities, pure-Go Linux amd64 and
+  arm64 builds, the release image build, and that the example stack is valid
+  Compose and runs the PostgreSQL the tests use. The release image is amd64
+  only for now; the arm64 build keeps the code portable.
 - Go linting requires package and exported-symbol documentation, checks GoDoc
   structure, and requires specific, explained lint suppressions. Error-handling
   checks also apply to tests. Review checks the accuracy of documented contracts;

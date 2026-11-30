@@ -63,6 +63,24 @@ scope and read existing code before making changes.
   the same PR as the behavior they describe. Linters check documentation's
   presence and structure; review must still check its accuracy and usefulness.
 
+## Writing style
+
+These rules apply to everything written for this repository: docs, GoDoc,
+commit messages, pull requests, issues, and release notes.
+
+- Write forthright, straightforward prose in the inverted-pyramid style. Lead
+  with what matters most to the reader: what changed, what they can now do, or
+  what they must do. The first sentence or two must stand on their own; the
+  rest follows in decreasing importance.
+- Say plainly what works, what does not yet, and what something costs or
+  risks. No hype or marketing words, no hedging, and no filler.
+- Prefer short sentences, plain words, the active voice, and concrete
+  specifics: commands, paths, routes, versions, and numbers.
+- Release notes are for the person deploying or upgrading, not a changelog.
+  Lead with what the release lets them do, then how to deploy it, then what
+  is in it, most important first, then what does not work yet. The generated
+  change list comes last and holds the rest.
+
 ## Data and security
 
 - PostgreSQL is the only database. Keep parameterized SQL in storage and

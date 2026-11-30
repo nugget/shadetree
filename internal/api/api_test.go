@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -40,27 +41,95 @@ func (s stubAuth) Authenticate(_ context.Context, token string) (account.Princip
 	if token != goodToken {
 		return account.Principal{}, fmt.Errorf("%w: wrong secret for token 0123456789abcdef", account.ErrInvalidToken)
 	}
-	return account.Principal{Username: "alice", DisplayName: "Alice", TokenPublicID: "0123456789abcdef", TokenName: "laptop",
+	return account.Principal{UserID: 7, Username: "alice", DisplayName: "Alice", TokenPublicID: "0123456789abcdef", TokenName: "laptop",
 		TokenCreatedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), TokenExpiresAt: time.Date(2026, 4, 2, 3, 4, 5, 0, time.UTC)}, nil
 }
 
+// stubStore answers with its vehicles and records, or fails every call with
+// err. A work record method that finds no record with the requested ID
+// returns store.ErrNotFound, and a write returns the first record.
 type stubStore struct {
 	vehicles []store.Vehicle
+	records  []store.WorkRecord
 	err      error
+	// calls, when not nil, collects the work record calls the handler made.
+	calls *[]workCall
+}
+
+// workCall is one work record method call that stubStore saw.
+type workCall struct {
+	Method string
+	Actor  int64
+	// ID is the record's ID, or the vehicle's for WorkRecords.
+	ID    int64
+	Input store.WorkRecordInput
 }
 
 func (s stubStore) Vehicles(context.Context) ([]store.Vehicle, error) { return s.vehicles, s.err }
 
-// call sends one request through a fresh handler and returns the response
-// and the log it wrote.
+func (s stubStore) WorkRecords(_ context.Context, vehicleID int64) ([]store.WorkRecord, error) {
+	s.note(workCall{Method: "WorkRecords", ID: vehicleID})
+	return s.records, s.err
+}
+
+func (s stubStore) WorkRecord(_ context.Context, id int64) (store.WorkRecord, error) {
+	s.note(workCall{Method: "WorkRecord", ID: id})
+	return s.find(id)
+}
+
+func (s stubStore) CreateWorkRecord(_ context.Context, actor int64, in store.WorkRecordInput) (store.WorkRecord, error) {
+	s.note(workCall{Method: "CreateWorkRecord", Actor: actor, Input: in})
+	if s.err != nil || len(s.records) == 0 {
+		return store.WorkRecord{}, cmp.Or(s.err, errors.New("stubStore has no record to return"))
+	}
+	return s.records[0], nil
+}
+
+func (s stubStore) ReplaceWorkRecord(_ context.Context, actor, id int64, in store.WorkRecordInput) (store.WorkRecord, error) {
+	s.note(workCall{Method: "ReplaceWorkRecord", Actor: actor, ID: id, Input: in})
+	return s.find(id)
+}
+
+func (s stubStore) DeleteWorkRecord(_ context.Context, actor, id int64) error {
+	s.note(workCall{Method: "DeleteWorkRecord", Actor: actor, ID: id})
+	_, err := s.find(id)
+	return err
+}
+
+func (s stubStore) find(id int64) (store.WorkRecord, error) {
+	if s.err != nil {
+		return store.WorkRecord{}, s.err
+	}
+	for _, r := range s.records {
+		if r.ID == id {
+			return r, nil
+		}
+	}
+	return store.WorkRecord{}, store.ErrNotFound
+}
+
+func (s stubStore) note(c workCall) {
+	if s.calls != nil {
+		*s.calls = append(*s.calls, c)
+	}
+}
+
+// call sends one request without a body through a fresh handler and
+// returns the response and the log it wrote.
 func call(t *testing.T, auth Authenticator, s Store, method, path string, headers ...string) (*httptest.ResponseRecorder, string) {
+	t.Helper()
+	return callWithBody(t, auth, s, method, path, "", headers...)
+}
+
+// callWithBody is call with a request body.
+func callWithBody(t *testing.T, auth Authenticator, s Store, method, path, body string, headers ...string) (*httptest.ResponseRecorder, string) {
 	t.Helper()
 	var log bytes.Buffer
 	h, err := New(auth, s, testOptions, slog.New(slog.NewJSONHandler(&log, nil)))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
-	r := httptest.NewRequestWithContext(t.Context(), method, path, nil)
+	r := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
 	for i := 0; i+1 < len(headers); i += 2 {
 		r.Header.Add(headers[i], headers[i+1])
 	}
@@ -157,9 +226,10 @@ func TestAuthentication(t *testing.T) {
 	}
 }
 
-// TestEveryRouteRequiresAToken sends each route that New registers, with GET
-// and HEAD and no token, and expects the uniform refusal, so a route that
-// skips authentication fails here.
+// TestEveryRouteRequiresAToken sends each route that New registers, without
+// a token, and expects the uniform refusal, so a route that skips
+// authentication fails here. GET routes are also sent as HEAD, and a {id}
+// wildcard is sent as 1.
 func TestEveryRouteRequiresAToken(t *testing.T) {
 	t.Parallel()
 	routes := (&handler{}).routes()
@@ -167,18 +237,26 @@ func TestEveryRouteRequiresAToken(t *testing.T) {
 		t.Fatal("routes() is empty")
 	}
 	for pattern := range routes {
-		method, path, ok := strings.Cut(pattern, " ")
-		if !ok || method != http.MethodGet {
-			t.Fatalf("route %q is not a GET pattern; teach this test its methods", pattern)
+		routeMethod, path, ok := strings.Cut(pattern, " ")
+		if !ok {
+			t.Fatalf("route %q has no method", pattern)
 		}
-		for _, method := range []string{http.MethodGet, http.MethodHead} {
+		path = strings.ReplaceAll(path, "{id}", "1")
+		if strings.ContainsAny(path, "{}") {
+			t.Fatalf("route %q has a wildcard this test cannot fill", pattern)
+		}
+		methods := []string{routeMethod}
+		if routeMethod == http.MethodGet {
+			methods = append(methods, http.MethodHead)
+		}
+		for _, method := range methods {
 			w, _ := call(t, stubAuth{}, stubStore{}, method, path)
 			if w.Code != http.StatusUnauthorized || w.Header().Get("WWW-Authenticate") != `Bearer realm="shadetree"` {
 				t.Errorf("%s %s without a token = %d with WWW-Authenticate %q, want 401 with the Bearer challenge",
 					method, path, w.Code, w.Header().Get("WWW-Authenticate"))
 			}
-			if body := strings.TrimSpace(w.Body.String()); method == http.MethodGet && body != `{"error":"unauthorized"}` {
-				t.Errorf("GET %s without a token body = %s, want the uniform refusal", path, body)
+			if body := strings.TrimSpace(w.Body.String()); method != http.MethodHead && body != `{"error":"unauthorized"}` {
+				t.Errorf("%s %s without a token body = %s, want the uniform refusal", method, path, body)
 			}
 		}
 	}

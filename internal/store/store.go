@@ -1,11 +1,20 @@
-// Package store reads Shadetree's vehicles and fuel logs from PostgreSQL for
-// the web pages, and reports whether the database answers for the health
-// check.
+// Package store reads and writes Shadetree's records in PostgreSQL for the
+// web pages and the API, and reports whether the database answers for the
+// health check.
 //
-// A [Store] wraps a connection pool and only reads: it skips rows that have
-// been soft-deleted, and returns values in each vehicle's own units without
+// A [Store] wraps a connection pool. Its reads skip rows that have been
+// soft-deleted, and return values in each vehicle's own units without
 // converting them. Economy is not stored; callers compute it from [Fill]
 // values with package fuel.
+//
+// # Writes
+//
+// Work records are the first records it writes. Each write checks its input
+// in Go and returns a *[ValidationError] for the first problem it finds. It
+// runs in one transaction, records the acting user and the time on the row,
+// and writes an event holding the record before and after the change, so
+// nothing is lost to an edit. A deletion only marks the row deleted. Rows an
+// importer wrote return [ErrReadOnly] instead of changing.
 package store
 
 import (
@@ -79,16 +88,16 @@ type Fill struct {
 	ImportSource string
 }
 
-// Store reads from a Shadetree database. It holds no state beyond its pool,
-// so it is safe for concurrent use. Its errors never carry the connection
-// string's user, database, or host; see [database.Redact].
+// Store reads from and writes to a Shadetree database. It holds no state
+// beyond its pool, so it is safe for concurrent use. Its errors never carry
+// the connection string's user, database, or host; see [database.Redact].
 type Store struct {
 	db *pgxpool.Pool
 }
 
-// New returns a Store that reads through db, which must be non-nil and
-// already migrated. The caller keeps ownership of db and closes it after the
-// Store is no longer used.
+// New returns a Store that reads and writes through db, which must be
+// non-nil and already migrated. The caller keeps ownership of db and closes
+// it after the Store is no longer used.
 func New(db *pgxpool.Pool) *Store { return &Store{db: db} }
 
 // Ping reports whether the database answers, by pinging it over a pooled

@@ -44,11 +44,17 @@ SQL comments describe each table and column.
   with a vehicle and holds its schedule, its own parts and tools, and notes.
   `worklists` group job types, such as a 30k service, for one vehicle or the
   whole garage.
-- **Work:** a `work_records` row is a visit to the shop or the driveway. It
-  starts as `planned` when someone is about to do a job, and becomes `done`.
-  Its `work_record_lines` are the parts, labor, and fees it used or charged,
-  and its `work_record_jobs` are the vehicle jobs it covers, each done or
-  skipped, with any measurements taken. Work known only secondhand, such as a
+- **Work:** a `work_records` row is a visit to the shop or the driveway, or
+  a purchase such as a parts order. It holds one invoice, so a visit billed
+  on two, such as a no-charge maintenance-plan invoice and a customer-pay one,
+  is two records. It starts as `planned` when someone is about to do a job,
+  and becomes `done`. It keeps the shop's invoice number, which finds a second
+  scan of the same invoice, and `details` holds what else the paperwork says,
+  such as the shop's jobs with their own totals. Its `work_record_lines` are
+  the parts, labor, fees, taxes, and discounts it used or charged, each
+  labeled with the shop's job where the invoice letters them, and its
+  `work_record_jobs` are the vehicle jobs it covers, each done or skipped,
+  with any measurements taken. Work known only secondhand, such as a
   previous owner's receipts, is a work record of kind `baseline`; imported
   history keeps its own kind.
 - **Files and history:** `attachments` belong to a row of any table, named by

@@ -193,9 +193,11 @@ redeploy.
 
 That trusts the release workflow and the registry. Production runs whatever
 `:release` names, and only the release workflow is meant to move it, after
-its own checks: a tag that the owner signed and pushed, on `main`, that passed
-CI, with an attested image. Anyone else who can push to the package could
-move it too. The stack file comes from `main`, so a change to it reaches
+its own checks: a tag that the owner pushed and that GitHub verifies as
+signed, on `main`, that passed CI, with an attested image. The workflow does
+not check whose key signed the tag; `just verify-release` checks that against
+the keys your git trusts. Anyone else who can push to the package could move
+`:release` too. The stack file comes from `main`, so a change to it reaches
 production at the next update, before any release.
 
 To pin one release instead, check it with `just verify-release vX.Y.Z` from a

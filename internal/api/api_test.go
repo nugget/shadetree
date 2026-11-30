@@ -14,11 +14,21 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/account"
+	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/store"
 )
 
 // goodToken is the one token stubAuth accepts. It is synthetic.
 const goodToken = "shadetree_0123456789abcdef_" + "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+
+// testOptions is the synthetic server that call gives every handler. Its
+// start time is outside UTC and has a fraction of a second, which the
+// version route must convert and drop.
+var testOptions = Options{
+	Build: buildinfo.Info{Version: "v1.2.3", Revision: "0123456789abcdef0123456789abcdef01234567", Branch: "main",
+		BuildDate: "2026-01-02T03:04:05Z", BuildUser: "builder@example", GoVersion: "go1.27.4", Platform: "linux/amd64"},
+	StartedAt: time.Date(2026, 1, 2, 3, 4, 5, 999, time.FixedZone("UTC-6", -6*60*60)),
+}
 
 // stubAuth accepts goodToken, refuses others, or fails with err.
 type stubAuth struct{ err error }
@@ -46,7 +56,7 @@ func (s stubStore) Vehicles(context.Context) ([]store.Vehicle, error) { return s
 func call(t *testing.T, auth Authenticator, s Store, method, path string, headers ...string) (*httptest.ResponseRecorder, string) {
 	t.Helper()
 	var log bytes.Buffer
-	h, err := New(auth, s, slog.New(slog.NewJSONHandler(&log, nil)))
+	h, err := New(auth, s, testOptions, slog.New(slog.NewJSONHandler(&log, nil)))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -102,6 +112,12 @@ func TestAuthentication(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantBody: `{"vehicles":[{"id":1,"name":"Example Roadster","model_year":1999,"make":"Example",` +
 				`"model":"Roadster","distance_unit":"mi","volume_unit":"us_gal"}]}`},
+		{name: "version", auth: stubAuth{}, store: ok, method: http.MethodGet, path: "/api/v1/version",
+			headers:    []string{"Authorization", "Bearer " + goodToken},
+			wantStatus: http.StatusOK,
+			wantBody: `{"version":"v1.2.3","revision":"0123456789abcdef0123456789abcdef01234567","branch":"main",` +
+				`"modified":false,"build_date":"2026-01-02T03:04:05Z","build_user":"builder@example",` +
+				`"go_version":"go1.27.4","platform":"linux/amd64","started_at":"2026-01-02T09:04:05Z"}`},
 		{name: "no vehicles", auth: stubAuth{}, store: stubStore{}, method: http.MethodGet, path: "/api/v1/vehicles",
 			headers: []string{"Authorization", "Bearer " + goodToken}, wantStatus: http.StatusOK, wantBody: `{"vehicles":[]}`},
 		{name: "store faults", auth: stubAuth{}, store: stubStore{err: errors.New("scan vehicle: unexpected type")},
@@ -204,7 +220,7 @@ func TestNewRejectsMissingInputs(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			if _, err := New(test.auth, test.store, test.logger); err == nil {
+			if _, err := New(test.auth, test.store, Options{}, test.logger); err == nil {
 				t.Fatalf("New() with a %s succeeded, want an error", test.name)
 			}
 		})

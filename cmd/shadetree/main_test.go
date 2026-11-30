@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"testing"
 
+	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/config"
 )
 
@@ -51,15 +52,15 @@ func TestRunme(t *testing.T) {
 			if diagnostics.Len() != 0 {
 				t.Fatalf("successful command wrote diagnostics %q", diagnostics.String())
 			}
-			var got identity
+			var got buildinfo.Info
 			decoder := json.NewDecoder(&output)
 			if err := decoder.Decode(&got); err != nil {
 				t.Fatalf("decode version output: %v", err)
 			}
-			if got.Version == "" || got.GoVersion != runtime.Version() {
-				t.Fatalf("incomplete build identity: %+v", got)
+			if got != buildinfo.Read() || got.Version == "" || got.GoVersion != runtime.Version() {
+				t.Fatalf("version output = %+v, want the build identity %+v", got, buildinfo.Read())
 			}
-			if err := decoder.Decode(new(identity)); !errors.Is(err, io.EOF) {
+			if err := decoder.Decode(new(buildinfo.Info)); !errors.Is(err, io.EOF) {
 				t.Fatalf("expected one JSON value, got %v", err)
 			}
 		})
@@ -116,14 +117,3 @@ func noEnv(string) string { return "" }
 type failingWriter struct{ err error }
 
 func (writer failingWriter) Write([]byte) (int, error) { return 0, writer.err }
-
-// TestBuildIdentityLinkTimeValues checks the values an image build sets with
-// -ldflags. It changes package variables, so it does not run in parallel.
-func TestBuildIdentityLinkTimeValues(t *testing.T) {
-	saved := []string{version, revision}
-	t.Cleanup(func() { version, revision = saved[0], saved[1] })
-	version, revision = "v0.0.1", "abc123"
-	if got := buildIdentity(); got.Version != "v0.0.1" || got.Revision != "abc123" {
-		t.Fatalf("buildIdentity() = %+v, want version v0.0.1 and revision abc123", got)
-	}
-}

@@ -126,19 +126,44 @@ vuln: _vuln-tool
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 dist/tools/govulncheck ./...
     CGO_ENABLED=0 GOOS=linux GOARCH=arm64 dist/tools/govulncheck ./...
 
-# Build the local command; Go embeds the source revision in build metadata.
+# Build the local command, stamped with this checkout's identity: the version
+# from scripts/describe, the commit, the branch (none when HEAD is detached),
+# the time, and user@host. See internal/buildinfo. No stamped value holds
+# whitespace, so the -X fields go unquoted, where a quote in a value, such as
+# a branch name's apostrophe, cannot end them early.
 build:
+    #!/bin/sh
+    set -eu
     mkdir -p dist
-    CGO_ENABLED=0 go build -trimpath -buildvcs=true -o dist/shadetree ./cmd/shadetree
+    pkg=github.com/nugget/shadetree/internal/buildinfo
+    CGO_ENABLED=0 go build -trimpath -buildvcs=true -ldflags "\
+        -X $pkg.Version=$(scripts/describe) -X $pkg.Revision=$(git rev-parse HEAD) \
+        -X $pkg.Branch=$(git branch --show-current) \
+        -X $pkg.BuildDate=$(date -u +%Y-%m-%dT%H:%M:%SZ) -X $pkg.BuildUser=$(id -un)@$(hostname -s)" \
+        -o dist/shadetree ./cmd/shadetree
 
 version: build
     dist/shadetree version
 
-# The version defaults to "dev" and the revision to the working tree's HEAD.
-# Build the amd64 release image into the local Docker as shadetree:dev.
-image version="dev":
+# Build the amd64 release image into the local Docker as shadetree:dev,
+# stamped like `just build` and labeled with the base image that the
+# Dockerfile's final FROM line names. Its source address is origin's, on
+# whatever forge hosts it, as https://host/owner/repo, without the
+# credentials that an https remote can carry.
+image:
+    #!/bin/sh
+    set -eu
+    base=$(awk '$1 == "FROM" { for (i = 2; i <= NF; i++) if ($i !~ /^--/) { ref = $i; break } } END { print ref }' Dockerfile)
+    source=$(git remote get-url origin 2>/dev/null | sed \
+        -e 's|^[^@/]*@\([^:/]*\):|https://\1/|' \
+        -e 's|^ssh://\([^@/]*@\)\{0,1\}\([^/:]*\)\(:[0-9]*\)\{0,1\}/|https://\2/|' \
+        -e 's|^https://[^@/]*@|https://|' -e 's|\.git$||')
     docker buildx build --platform linux/amd64 --load \
-        --build-arg VERSION={{version}} --build-arg REVISION="$(git rev-parse HEAD)" \
+        --build-arg SOURCE_URL="$source" \
+        --build-arg VERSION="$(scripts/describe)" \
+        --build-arg REVISION="$(git rev-parse HEAD)" --build-arg BRANCH="$(git branch --show-current)" \
+        --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" --build-arg BUILD_USER="$(id -un)@$(hostname -s)" \
+        --build-arg BASE_NAME="${base%@*}" --build-arg BASE_DIGEST="${base#*@}" \
         --tag shadetree:dev .
 
 # A broken Dockerfile should fail the gate, not a release, and the Go image

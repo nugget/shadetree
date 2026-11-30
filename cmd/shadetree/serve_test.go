@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/api"
+	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/config"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/web"
@@ -28,6 +30,104 @@ func TestServeRefusesNonLoopbackAddress(t *testing.T) {
 	err := runme(t.Context(), &output, &diagnostics, []string{"serve"}, env)
 	if err == nil || !strings.Contains(err.Error(), "loopback") {
 		t.Fatalf("runme(serve) error = %v, want a loopback refusal", err)
+	}
+}
+
+// TestServeLogsBuildIdentity checks that serve's first event, once its
+// configuration loads, names the build, before serve touches the database.
+func TestServeLogsBuildIdentity(t *testing.T) {
+	t.Parallel()
+	env := mapEnv(map[string]string{
+		config.DatabaseURLEnv: "postgres://u@127.0.0.1:1/x?connect_timeout=2", config.TimezoneEnv: "UTC",
+	})
+	var output, diagnostics bytes.Buffer
+	if err := runme(t.Context(), &output, &diagnostics, []string{"serve"}, env); err == nil {
+		t.Fatal("runme(serve) succeeded against an unreachable database")
+	}
+	first, _, _ := strings.Cut(diagnostics.String(), "\n")
+	var event struct {
+		Msg   string         `json:"msg"`
+		Build buildinfo.Info `json:"build"`
+	}
+	if err := json.Unmarshal([]byte(first), &event); err != nil {
+		t.Fatalf("parse the first event %q: %v", first, err)
+	}
+	if event.Msg != "starting" || event.Build != buildinfo.Read() {
+		t.Fatalf("first event = %+v, want starting with the build %+v", event, buildinfo.Read())
+	}
+}
+
+// TestServeReportsItsBuild runs serve against a migrated database and checks
+// that GET /api/v1/version answers a valid token with this binary's build
+// identity and serve's start time, in UTC to the second.
+func TestServeReportsItsBuild(t *testing.T) {
+	t.Parallel()
+	url := migratedURL(t)
+	if _, log, err := run(t, url, "user", "add", "alice"); err != nil {
+		t.Fatalf("user add: %v\n%s", err, log)
+	}
+	out, log, err := run(t, url, "token", "create", "-name", "test", "alice")
+	if err != nil {
+		t.Fatalf("token create: %v\n%s", err, log)
+	}
+	// Each listener gets its own ephemeral loopback port. The first is the
+	// loopback listener, which answers the API under /api/ too.
+	addresses := make(chan string, 2)
+	open := func(ctx context.Context, _ string) (net.Listener, error) {
+		listener, err := listenTCP(ctx, "127.0.0.1:0")
+		if err == nil {
+			addresses <- listener.Addr().String()
+		}
+		return listener, err
+	}
+	env := mapEnv(map[string]string{config.DatabaseURLEnv: url, config.TimezoneEnv: "UTC"})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	began := time.Now().UTC().Truncate(time.Second)
+	done := make(chan error, 1)
+	go func() { done <- serveWith(ctx, slog.New(slog.DiscardHandler), env, open) }()
+	var address string
+	select {
+	case address = <-addresses:
+	case err := <-done:
+		t.Fatalf("serve stopped before listening: %v", err)
+	case <-time.After(30 * time.Second):
+		t.Fatal("serve did not start listening")
+	}
+
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+address+"/api/v1/version", nil)
+	if err != nil {
+		t.Fatalf("build request: %v", err)
+	}
+	request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(out))
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatalf("GET /api/v1/version: %v", err)
+	}
+	var body struct {
+		buildinfo.Info
+		StartedAt time.Time `json:"started_at"`
+	}
+	err = json.NewDecoder(response.Body).Decode(&body)
+	if closeErr := response.Body.Close(); err != nil || closeErr != nil {
+		t.Fatalf("read GET /api/v1/version: %v, %v", err, closeErr)
+	}
+	if response.StatusCode != http.StatusOK || body.Info != buildinfo.Read() {
+		t.Fatalf("GET /api/v1/version = %d %+v, want 200 with the build %+v", response.StatusCode, body.Info, buildinfo.Read())
+	}
+	if body.StartedAt.Before(began) || body.StartedAt.After(time.Now()) || body.StartedAt.Location() != time.UTC ||
+		body.StartedAt.Nanosecond() != 0 {
+		t.Errorf("started_at = %v, want serve's start in UTC to the second, at or after %v", body.StartedAt, began)
+	}
+
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("serve() error = %v, want nil after cancellation", err)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("serve did not return after cancellation")
 	}
 }
 
@@ -152,7 +252,7 @@ func TestListenKeepsPagesOnLoopback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("web.New() error = %v", err)
 	}
-	apiHandler, err := api.New(acceptGood{}, pageStore{}, logger)
+	apiHandler, err := api.New(acceptGood{}, pageStore{}, api.Options{}, logger)
 	if err != nil {
 		t.Fatalf("api.New() error = %v", err)
 	}

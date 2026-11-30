@@ -147,12 +147,19 @@ version: build
 
 # Build the amd64 release image into the local Docker as shadetree:dev,
 # stamped like `just build` and labeled with the base image that the
-# Dockerfile's final FROM line names.
+# Dockerfile's final FROM line names. Its source address is origin's, on
+# whatever forge hosts it, as https://host/owner/repo, without the
+# credentials that an https remote can carry.
 image:
     #!/bin/sh
     set -eu
     base=$(awk '$1 == "FROM" { for (i = 2; i <= NF; i++) if ($i !~ /^--/) { ref = $i; break } } END { print ref }' Dockerfile)
+    source=$(git remote get-url origin 2>/dev/null | sed \
+        -e 's|^[^@/]*@\([^:/]*\):|https://\1/|' \
+        -e 's|^ssh://\([^@/]*@\)\{0,1\}\([^/:]*\)\(:[0-9]*\)\{0,1\}/|https://\2/|' \
+        -e 's|^https://[^@/]*@|https://|' -e 's|\.git$||')
     docker buildx build --platform linux/amd64 --load \
+        --build-arg SOURCE_URL="$source" \
         --build-arg VERSION="$(scripts/describe)" \
         --build-arg REVISION="$(git rev-parse HEAD)" --build-arg BRANCH="$(git branch --show-current)" \
         --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" --build-arg BUILD_USER="$(id -un)@$(hostname -s)" \

@@ -5,9 +5,10 @@
 #
 # The build arguments stamp the build's identity into the binary (see
 # internal/buildinfo) and into the image's OCI labels. `just image` and the
-# release workflow set them all, BASE_NAME and BASE_DIGEST from the final
-# FROM line below. A plain docker build leaves them empty, and the binary
-# then reports the version "dev".
+# release workflow set them all: BASE_NAME and BASE_DIGEST from the final
+# FROM line below, and SOURCE_URL from wherever the source is hosted, so the
+# image names no forge of its own. A plain docker build leaves them empty,
+# and the binary then reports the version "dev".
 
 FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 ARG TARGETOS=linux
@@ -37,14 +38,16 @@ FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c86
 ARG VERSION=dev
 ARG REVISION=
 ARG BUILD_DATE=
+ARG SOURCE_URL=
 ARG BASE_NAME=
 ARG BASE_DIGEST=
-# The OCI image spec's predefined annotation keys, as labels.
+# The OCI image spec's predefined annotation keys, as labels. The source's
+# address serves as the project's URL too, since its front page is the
+# README.
 LABEL org.opencontainers.image.title="Shadetree" \
       org.opencontainers.image.description="A self-hosted vehicle and fleet manager for a home garage or small shop" \
-      org.opencontainers.image.url="https://github.com/nugget/shadetree" \
-      org.opencontainers.image.source="https://github.com/nugget/shadetree" \
-      org.opencontainers.image.documentation="https://github.com/nugget/shadetree/blob/main/docs/install.md" \
+      org.opencontainers.image.url="$SOURCE_URL" \
+      org.opencontainers.image.source="$SOURCE_URL" \
       org.opencontainers.image.licenses="Apache-2.0" \
       org.opencontainers.image.version="$VERSION" \
       org.opencontainers.image.revision="$REVISION" \

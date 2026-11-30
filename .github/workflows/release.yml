@@ -127,13 +127,16 @@ jobs:
           provenance: false
           sbom: false
           # The tag job checked that the tagged commit is on main. The
-          # Dockerfile turns these into the same OCI values as labels.
+          # Dockerfile turns these into the same OCI values as labels. The
+          # source's address comes from the forge running this workflow, so
+          # no forge is written into the image.
           build-args: |
             VERSION=${{ needs.tag.outputs.version }}
             REVISION=${{ needs.tag.outputs.revision }}
             BRANCH=main
             BUILD_DATE=${{ steps.stamp.outputs.date }}
             BUILD_USER=${{ steps.stamp.outputs.user }}
+            SOURCE_URL=${{ github.server_url }}/${{ github.repository }}
             BASE_NAME=${{ steps.stamp.outputs.base_name }}
             BASE_DIGEST=${{ steps.stamp.outputs.base_digest }}
           # The same OCI values on the image manifest, where registries and
@@ -142,9 +145,8 @@ jobs:
           annotations: |
             manifest:org.opencontainers.image.title=Shadetree
             manifest:org.opencontainers.image.description=A self-hosted vehicle and fleet manager for a home garage or small shop
-            manifest:org.opencontainers.image.url=https://github.com/${{ github.repository }}
-            manifest:org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            manifest:org.opencontainers.image.documentation=https://github.com/${{ github.repository }}/blob/main/docs/install.md
+            manifest:org.opencontainers.image.url=${{ github.server_url }}/${{ github.repository }}
+            manifest:org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             manifest:org.opencontainers.image.licenses=Apache-2.0
             manifest:org.opencontainers.image.version=${{ needs.tag.outputs.version }}
             manifest:org.opencontainers.image.revision=${{ needs.tag.outputs.revision }}

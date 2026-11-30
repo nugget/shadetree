@@ -200,10 +200,13 @@ keeps a backup only after proving that it restores:
    `SHADETREE_BACKUP_KEEP` backups. Otherwise it deletes the `.part` file.
 
 After a failure it tries again every 5 minutes and leaves the earlier backups
-as they are. `docker logs <stack>-backup-1` shows each attempt, and the
-container is unhealthy while its last attempt failed or its newest backup is
-more than 26 hours old. Docker does nothing about an unhealthy container, so
-watch for it, or have a stale backup fail the pull, as below.
+as they are. An attempt also fails, instead of waiting, if a table stays
+locked for more than a minute, such as by a schema change left uncommitted,
+or if its dump or its restore takes more than an hour.
+`docker logs <stack>-backup-1` shows each attempt, and the container is
+unhealthy while its last attempt failed or its newest backup is more than 26
+hours old. Docker does nothing about an unhealthy container, so watch for it,
+or have a stale backup fail the pull, as below.
 
 The service refuses a database that holds no rows at all, so a database that
 was lost and recreated empty never pushes out the good backups. A new

@@ -212,6 +212,13 @@ services:
         umask 027
         log() { echo "$$(date -Is) backup: $$*"; }
 
+        # A query fails rather than wait more than a minute for a lock or run
+        # for more than ten, so a lock held elsewhere, such as by a schema
+        # change left uncommitted, fails the attempt instead of stalling every
+        # one after it. pg_dump and pg_restore lift these limits for their own
+        # sessions, so each gets its own below.
+        PGOPTIONS="$$PGOPTIONS -c lock_timeout=1min -c statement_timeout=10min"
+
         # Each table's exact row count, as table|rows lines in name order, or
         # nothing when the database has no tables yet.
         counts() {
@@ -243,8 +250,10 @@ services:
 
           name=shadetree-$$(date -u +%Y%m%dT%H%M%SZ).dump
           part=/backups/$$name.part
-          if ! pg_dump --format=custom --file="$$part" shadetree; then
-            log "FAILED: pg_dump could not write $$name"
+          # pg_dump and pg_restore each get an hour, then a minute's grace
+          # before timeout kills them.
+          if ! timeout -k 60 3600 pg_dump --lock-wait-timeout=1min --format=custom --file="$$part" shadetree; then
+            log "FAILED: pg_dump could not write $$name, or took more than an hour"
             rm -f "$$part"
             return 1
           fi
@@ -268,11 +277,11 @@ services:
           if psql -qX -d postgres -c 'DROP DATABASE IF EXISTS shadetree_verify WITH (FORCE)' &&
             psql -qX -d postgres -c 'CREATE DATABASE shadetree_verify'; then
             if PGOPTIONS="$$PGOPTIONS -c log_min_messages=panic -c log_min_error_statement=panic" \
-              pg_restore --exit-on-error --single-transaction --dbname=shadetree_verify "$$part" 2>/tmp/restore.err; then
+              timeout -k 60 3600 pg_restore --exit-on-error --single-transaction --dbname=shadetree_verify "$$part" 2>/tmp/restore.err; then
               restored=$$(counts shadetree_verify) || restored=
               why="restored $$(printf '%s\n' "$$restored" | sum_rows) rows in $$(printf '%s\n' "$$restored" | count_tables) tables, not $$rows in $$tables"
             else
-              why="did not restore; pg_restore's messages are in /tmp/restore.err in this container"
+              why="did not restore, or took more than an hour; pg_restore's messages are in /tmp/restore.err in this container"
             fi
           else
             why="could not be checked, because shadetree_verify could not be created"

@@ -40,6 +40,12 @@ const (
 // migration, so the logged addresses are only reachable once the schema is
 // current.
 func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
+	return serveWith(ctx, logger, getenv, listenTCP)
+}
+
+// serveWith is serve with its listeners opened by open, so a test can serve
+// on ports it chooses rather than ones the configuration names.
+func serveWith(ctx context.Context, logger *slog.Logger, getenv func(string) string, open listenFunc) error {
 	started := time.Now()
 	cfg, err := config.Load(getenv)
 	if err != nil {
@@ -68,7 +74,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 	if err != nil {
 		return fmt.Errorf("build API: %w", err)
 	}
-	servers, err := listen(ctx, logger, listenTCP, serveCfg, pages, apiHandler)
+	servers, err := listen(ctx, logger, open, serveCfg, pages, apiHandler)
 	if err != nil {
 		return err
 	}

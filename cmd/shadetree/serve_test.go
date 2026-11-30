@@ -57,6 +57,80 @@ func TestServeLogsBuildIdentity(t *testing.T) {
 	}
 }
 
+// TestServeReportsItsBuild runs serve against a migrated database and checks
+// that GET /api/v1/version answers a valid token with this binary's build
+// identity and serve's start time, in UTC to the second.
+func TestServeReportsItsBuild(t *testing.T) {
+	t.Parallel()
+	url := migratedURL(t)
+	if _, log, err := run(t, url, "user", "add", "alice"); err != nil {
+		t.Fatalf("user add: %v\n%s", err, log)
+	}
+	out, log, err := run(t, url, "token", "create", "-name", "test", "alice")
+	if err != nil {
+		t.Fatalf("token create: %v\n%s", err, log)
+	}
+	// Each listener gets its own ephemeral loopback port. The first is the
+	// loopback listener, which answers the API under /api/ too.
+	addresses := make(chan string, 2)
+	open := func(ctx context.Context, _ string) (net.Listener, error) {
+		listener, err := listenTCP(ctx, "127.0.0.1:0")
+		if err == nil {
+			addresses <- listener.Addr().String()
+		}
+		return listener, err
+	}
+	env := mapEnv(map[string]string{config.DatabaseURLEnv: url, config.TimezoneEnv: "UTC"})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	began := time.Now().UTC().Truncate(time.Second)
+	done := make(chan error, 1)
+	go func() { done <- serveWith(ctx, slog.New(slog.DiscardHandler), env, open) }()
+	var address string
+	select {
+	case address = <-addresses:
+	case err := <-done:
+		t.Fatalf("serve stopped before listening: %v", err)
+	case <-time.After(30 * time.Second):
+		t.Fatal("serve did not start listening")
+	}
+
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+address+"/api/v1/version", nil)
+	if err != nil {
+		t.Fatalf("build request: %v", err)
+	}
+	request.Header.Set("Authorization", "Bearer "+strings.TrimSpace(out))
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatalf("GET /api/v1/version: %v", err)
+	}
+	var body struct {
+		buildinfo.Info
+		StartedAt time.Time `json:"started_at"`
+	}
+	err = json.NewDecoder(response.Body).Decode(&body)
+	if closeErr := response.Body.Close(); err != nil || closeErr != nil {
+		t.Fatalf("read GET /api/v1/version: %v, %v", err, closeErr)
+	}
+	if response.StatusCode != http.StatusOK || body.Info != buildinfo.Read() {
+		t.Fatalf("GET /api/v1/version = %d %+v, want 200 with the build %+v", response.StatusCode, body.Info, buildinfo.Read())
+	}
+	if body.StartedAt.Before(began) || body.StartedAt.After(time.Now()) || body.StartedAt.Location() != time.UTC ||
+		body.StartedAt.Nanosecond() != 0 {
+		t.Errorf("started_at = %v, want serve's start in UTC to the second, at or after %v", body.StartedAt, began)
+	}
+
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("serve() error = %v, want nil after cancellation", err)
+		}
+	case <-time.After(15 * time.Second):
+		t.Fatal("serve did not return after cancellation")
+	}
+}
+
 // TestRunServer serves a request, then checks that canceling the context
 // stops the server cleanly.
 func TestRunServer(t *testing.T) {

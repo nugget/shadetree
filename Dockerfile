@@ -12,21 +12,25 @@
 FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
-ARG VERSION=dev
-ARG REVISION=
-ARG BRANCH=
-ARG BUILD_DATE=
-ARG BUILD_USER=
 ENV CGO_ENABLED=0 GOFLAGS=-mod=readonly GOTOOLCHAIN=local
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd ./cmd
 COPY internal ./internal
+# Declared here, after the steps that do not use them, because a build
+# argument in scope reruns every later RUN when its value changes, and
+# BUILD_DATE changes every build. No stamped value holds whitespace, so the
+# -X fields go unquoted, where a quote in a value cannot end them early.
+ARG VERSION=dev
+ARG REVISION=
+ARG BRANCH=
+ARG BUILD_DATE=
+ARG BUILD_USER=
 RUN pkg=github.com/nugget/shadetree/internal/buildinfo && \
     GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false \
-    -ldflags "-s -w -X '$pkg.Version=$VERSION' -X '$pkg.Revision=$REVISION' -X '$pkg.Branch=$BRANCH' \
-        -X '$pkg.BuildDate=$BUILD_DATE' -X '$pkg.BuildUser=$BUILD_USER'" \
+    -ldflags "-s -w -X $pkg.Version=$VERSION -X $pkg.Revision=$REVISION -X $pkg.Branch=$BRANCH \
+        -X $pkg.BuildDate=$BUILD_DATE -X $pkg.BuildUser=$BUILD_USER" \
     -o /out/shadetree ./cmd/shadetree
 
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5

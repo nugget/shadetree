@@ -1,0 +1,13 @@
+#!/bin/sh
+# Prints this checkout's version for a build stamp: git describe's name for
+# HEAD from the newest v* tag, such as v0.0.1-3-gabc1234, or the abbreviated
+# commit before the first release, ending in -dirty when git status shows any
+# change. Untracked files count, as they do for the go command's own
+# vcs.modified stamp, because a build can compile them in.
+#
+#   scripts/describe
+set -eu
+
+version=$(git describe --always --match 'v[0-9]*')
+[ -z "$(git status --porcelain)" ] || version="$version-dirty"
+printf '%s\n' "$version"

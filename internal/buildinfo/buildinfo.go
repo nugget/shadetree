@@ -7,15 +7,16 @@
 // Builds set the link-time variables with -ldflags -X, as the justfile, the
 // Dockerfile, and the release workflow do:
 //
-//	go build -ldflags "-X 'github.com/nugget/shadetree/internal/buildinfo.Version=v0.0.1'" ./cmd/shadetree
+//	go build -ldflags "-X github.com/nugget/shadetree/internal/buildinfo.Version=v0.0.1" ./cmd/shadetree
 //
 // A release build sets Version to its tag, Revision to the tagged commit,
 // Branch to main, BuildDate to when it ran, and BuildUser to the build
-// runner's user@host. A local build from the justfile sets Version to git
-// describe's output, such as v0.0.1-3-gabc1234-dirty, and the rest from the
-// checkout and the machine. A plain go build sets none of them, so [Read]
-// falls back to what the go command stamped: the module version and the VCS
-// revision and modified flag.
+// runner's user@host. A local build from the justfile sets Version from
+// scripts/describe, such as v0.0.1-3-gabc1234-dirty, and the rest from the
+// checkout and the machine, leaving Branch empty when HEAD is detached. A
+// plain go build sets none of them, so [Read] falls back to what the go
+// command stamped: the module version and the VCS revision and modified
+// flag.
 package buildinfo
 
 import (
@@ -30,7 +31,8 @@ import (
 // build leaves.
 var (
 	// Version is the release tag, such as v0.0.1, or for another build the
-	// output of git describe, such as v0.0.1-3-gabc1234-dirty.
+	// version scripts/describe derives from git describe, such as
+	// v0.0.1-3-gabc1234-dirty.
 	Version string
 	// Revision is the full ID of the commit that was built.
 	Revision string
@@ -48,8 +50,10 @@ var (
 // strings mean unknown and are left out of the JSON, except Version, which
 // is never empty, and GoVersion and Platform, which are always known.
 type Info struct {
-	// Version is the release tag or git describe's output, or "dev" when
-	// the build recorded neither.
+	// Version is the release tag, the version scripts/describe derives from
+	// git describe, or the module version the go command stamped, such as
+	// v0.0.0-20261129234453-65e7547f7460. It is "dev" when the build
+	// recorded none of these.
 	Version string `json:"version"`
 	// Revision is the full commit ID.
 	Revision string `json:"revision,omitempty"`
@@ -73,7 +77,7 @@ type Info struct {
 // build set wins over what the go command stamped. Without either, Version
 // is "dev", and Revision, Branch, BuildDate, and BuildUser are empty.
 // Modified is true when the go command stamped uncommitted changes or the
-// version ends in -dirty, as git describe --dirty writes it.
+// version ends in -dirty, as scripts/describe writes it.
 func Read() Info {
 	stamped, _ := debug.ReadBuildInfo()
 	return read(stamped, Info{Version: Version, Revision: Revision, Branch: Branch, BuildDate: BuildDate, BuildUser: BuildUser})

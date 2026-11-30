@@ -28,6 +28,9 @@ func TestRead(t *testing.T) {
 			want: Info{Version: "dev"}},
 		{name: "a module version", stamped: &debug.BuildInfo{Main: debug.Module{Version: "v0.0.1"}},
 			want: Info{Version: "v0.0.1"}},
+		{name: "a link-time version over the module version",
+			stamped: &debug.BuildInfo{Main: debug.Module{Version: "v0.0.9"}}, linked: Info{Version: "v0.0.1"},
+			want: Info{Version: "v0.0.1"}},
 		{name: "VCS stamping", stamped: vcs,
 			want: Info{Version: "dev", Revision: "1111111111111111111111111111111111111111", Modified: true}},
 		{name: "a release build", linked: release, want: release},
@@ -73,5 +76,21 @@ func TestLogValueMatchesJSON(t *testing.T) {
 		if string(event.Build) != string(want) {
 			t.Errorf("logged build = %s\nwant %s", event.Build, want)
 		}
+	}
+}
+
+// TestReadLinkTimeVariables checks that Read reports the variables a build
+// sets with -ldflags -X. It changes them, so it does not run in parallel.
+func TestReadLinkTimeVariables(t *testing.T) {
+	saved := [...]string{Version, Revision, Branch, BuildDate, BuildUser}
+	t.Cleanup(func() {
+		Version, Revision, Branch, BuildDate, BuildUser = saved[0], saved[1], saved[2], saved[3], saved[4]
+	})
+	Version, Revision, Branch = "v0.0.1", "2222222222222222222222222222222222222222", "main"
+	BuildDate, BuildUser = "2026-11-29T23:10:00Z", "runner@build-host"
+	got := Read()
+	if got.Version != Version || got.Revision != Revision || got.Branch != Branch || got.BuildDate != BuildDate ||
+		got.BuildUser != BuildUser {
+		t.Fatalf("Read() = %+v, want the link-time variables", got)
 	}
 }

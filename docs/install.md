@@ -81,8 +81,11 @@ starts:
 To set it up in Portainer, add a stack from a Git repository: this
 repository's URL, the reference `refs/heads/main`, and the compose path
 `deploy/compose.yaml`, with the variables above. Turn on automatic updates
-with image re-pull, so the stack picks up a new release, and changes to the
-stack file, on its own.
+by polling, with both force redeployment and image re-pull. Portainer
+otherwise redeploys only when `main` changes, so a new release would wait for
+the next commit. With force redeployment, every poll pulls the image and
+redeploys, but Compose recreates Shadetree only when `:release` names a new
+image or the stack file changed, so a poll with nothing new restarts nothing.
 
 Each Shadetree stack on a host gets its own backend network, volume, and
 Traefik router, all named for the stack.
@@ -184,8 +187,9 @@ A release deploys itself. Each release is an immutable GitHub release whose
 `image.txt` names its image by digest. Once it is published, the release
 workflow moves the `ghcr.io/nugget/shadetree:release` tag to that digest, for
 the newest release only, so re-running an older release never rolls
-production back. A stack that runs `:release` picks it up at Portainer's next
-automatic update with image re-pull, or at once with Pull and redeploy.
+production back. A stack that runs `:release`, set up as above with force
+redeployment, picks it up at Portainer's next poll, or at once with Pull and
+redeploy.
 
 That trusts the release workflow and the registry. Production runs whatever
 `:release` names, and only the release workflow is meant to move it, after

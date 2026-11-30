@@ -221,6 +221,15 @@ jobs:
     needs: [tag, image, release]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    # Promotions take turns across every release tag, unlike the per-tag
+    # group above, and each checks which tag is newest only once it has its
+    # turn, so an older release cannot write :release after a newer one.
+    # GitHub cancels a promotion still waiting when another queues behind
+    # it; if that leaves :release behind the newest release, re-run the
+    # newest release's promote job.
+    concurrency:
+      group: release-promote
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write

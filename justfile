@@ -185,8 +185,8 @@ image-check:
 release *args:
     scripts/release {{args}}
 
-# Check a release as docs/install.md describes and print its verified image,
-# the value for the Portainer stack's SHADETREE_IMAGE.
+# Check a release as docs/install.md describes and print its verified image
+# digest, for a stack that pins that release in SHADETREE_IMAGE.
 verify-release version:
     scripts/verify-release {{version}}
 

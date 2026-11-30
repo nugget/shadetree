@@ -9,13 +9,12 @@ it will grow.
 ## Target deployment
 
 [`deploy/compose.yaml`](../deploy/compose.yaml) is the production stack, and
-Portainer deploys it from this repository as a git stack whose reference is a
-verified release's tag, so the owner's signed tag covers the stack file as
-well as the image:
+Portainer deploys it from this repository's `main` branch as a git stack:
 
-- Shadetree, from a release's image pinned by the digest in that release's
-  `image.txt`, and its own PostgreSQL 19, the version the tests run against.
-  Shadetree applies its own migrations at startup.
+- Shadetree, from the `ghcr.io/nugget/shadetree:release` image, which the
+  release workflow moves to each new release once it is published, and its
+  own PostgreSQL 19, the version the tests run against. Shadetree applies its
+  own migrations at startup.
 - Shadetree and PostgreSQL share an internal network, `<stack>_backend`.
   Shadetree reaches PostgreSQL as `postgres.<stack>_backend`, a name only
   that network answers. Its DNS resolver never looks names up over the
@@ -55,8 +54,9 @@ Every site-specific value is a stack environment variable set in Portainer,
 never a committed file, and missing required values stop the stack before it
 starts:
 
-- `SHADETREE_IMAGE` (required): the image from a verified release's
-  `image.txt`, as `just verify-release` prints it.
+- `SHADETREE_IMAGE` (required): `ghcr.io/nugget/shadetree:release` to run
+  each new release as it is published, or one release's digest from its
+  `image.txt`, as `just verify-release` prints it, to pin that release.
 - `POSTGRES_PASSWORD` (required): a long random secret that is URL-safe,
   because it is part of Shadetree's database URL, such as the output of
   `openssl rand -hex 32`. PostgreSQL reads it only when its volume is first
@@ -79,9 +79,13 @@ starts:
   unset.
 
 To set it up in Portainer, add a stack from a Git repository: this
-repository's URL, the reference `refs/tags/vX.Y.Z` of a release that
-`just verify-release` checked, and the compose path `deploy/compose.yaml`,
-with the variables above.
+repository's URL, the reference `refs/heads/main`, and the compose path
+`deploy/compose.yaml`, with the variables above. Turn on automatic updates
+by polling, with both force redeployment and image re-pull. Portainer
+otherwise redeploys only when `main` changes, so a new release would wait for
+the next commit. With force redeployment, every poll pulls the image and
+redeploys, but Compose recreates Shadetree only when `:release` names a new
+image or the stack file changed, so a poll with nothing new restarts nothing.
 
 Each Shadetree stack on a host gets its own backend network, volume, and
 Traefik router, all named for the stack.
@@ -179,13 +183,24 @@ and reset made since the dump.
 
 ## Upgrades
 
-Each release is an immutable GitHub release whose `image.txt` names its image
-by digest. To deploy one, check it from a checkout of this repository with
-`just verify-release vX.Y.Z`, which runs the commands below and prints the
-image. In the Portainer stack, set the reference to `refs/tags/vX.Y.Z` and
-`SHADETREE_IMAGE` to that image, together, so the stack file and the image
-always come from the same release, then pull and redeploy. Never deploy the
-stack from a branch, whose stack file no signature covers. The checks are:
+A release deploys itself. Each release is an immutable GitHub release whose
+`image.txt` names its image by digest. Once it is published, the release
+workflow moves the `ghcr.io/nugget/shadetree:release` tag to that digest, for
+the newest release only, so re-running an older release never rolls
+production back. A stack that runs `:release`, set up as above with force
+redeployment, picks it up at Portainer's next poll, or at once with Pull and
+redeploy.
+
+That trusts the release workflow and the registry. Production runs whatever
+`:release` names, and only the release workflow is meant to move it, after
+its own checks: a tag that the owner signed and pushed, on `main`, that passed
+CI, with an attested image. Anyone else who can push to the package could
+move it too. The stack file comes from `main`, so a change to it reaches
+production at the next update, before any release.
+
+To pin one release instead, check it with `just verify-release vX.Y.Z` from a
+checkout of this repository, then set `SHADETREE_IMAGE` to the digest it
+prints. The script runs these checks:
 
 ```sh
 v=v0.0.1
@@ -210,9 +225,8 @@ exactly the commit that tag names. The tag and `main` are fetched from the
 canonical repository rather than `origin`, which in a fork or mirror could
 serve a different tag of the same name. `git verify-tag` needs your git
 configured to trust the owner's key, for SSH signatures through
-`gpg.ssh.allowedSignersFile`. Then deploy the digest
-in `image.txt`. Never take a digest or a command from the release notes, which
-stay editable after publishing, and never deploy by tag, which can move.
+`gpg.ssh.allowedSignersFile`. Never take a digest or a command from the
+release notes, which stay editable after publishing.
 
 After the redeploy, check what is running. The container log's "starting"
 event names the build, and `GET /api/v1/version`, with a token, reports the

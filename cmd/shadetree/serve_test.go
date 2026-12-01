@@ -230,6 +230,23 @@ func (pageStore) Vehicle(_ context.Context, id int64) (store.Vehicle, error) {
 
 func (pageStore) Fills(context.Context, int64) ([]store.Fill, error) { return nil, nil }
 
+// pageStore holds no work records, and a write finds none to change.
+func (pageStore) WorkRecords(context.Context, int64) ([]store.WorkRecord, error) { return nil, nil }
+
+func (pageStore) WorkRecord(context.Context, int64) (store.WorkRecord, error) {
+	return store.WorkRecord{}, store.ErrNotFound
+}
+
+func (pageStore) CreateWorkRecord(context.Context, int64, store.WorkRecordInput) (store.WorkRecord, error) {
+	return store.WorkRecord{}, &store.ValidationError{Field: "vehicle_id", Problem: "no such vehicle"}
+}
+
+func (pageStore) ReplaceWorkRecord(context.Context, int64, int64, store.WorkRecordInput) (store.WorkRecord, error) {
+	return store.WorkRecord{}, store.ErrNotFound
+}
+
+func (pageStore) DeleteWorkRecord(context.Context, int64, int64) error { return store.ErrNotFound }
+
 // acceptGood accepts only the bearer token "good".
 type acceptGood struct{}
 

@@ -3,13 +3,49 @@
 //
 // # Routes
 //
-//	GET /api/v1/whoami    the authenticated user and token
-//	GET /api/v1/vehicles  every vehicle that has not been deleted
-//	GET /api/v1/version   the running build and when the server started
+//	GET    /api/v1/whoami             the authenticated user and token
+//	GET    /api/v1/vehicles           every vehicle that has not been deleted
+//	GET    /api/v1/version            the running build and when the server started
+//	GET    /api/v1/work-records       work records, optionally ?vehicle_id=N
+//	POST   /api/v1/work-records       create a work record
+//	GET    /api/v1/work-records/{id}  one work record
+//	PUT    /api/v1/work-records/{id}  replace a work record, lines included
+//	DELETE /api/v1/work-records/{id}  delete a work record
 //
 // GET routes also answer HEAD. An unknown path gets 404 and another method
 // on a known path gets 405, both as the plain text that [http.ServeMux]
 // writes, but only after authentication succeeds.
+//
+// # Work records
+//
+// A work record is an object with the keys id, vehicle_id, status, kind,
+// occurred_on, odometer, description, vendor, invoice_number, cost_cents,
+// notes, details, lines, import_source, created_at, and updated_at. Each
+// line has kind, description, part_number, quantity, unit, cost_cents, and
+// job. [store.WorkRecord] says what each holds. occurred_on is a date as
+// YYYY-MM-DD, quantity is a number, details is an object, and occurred_on,
+// odometer, cost_cents, quantity, and import_source are null when
+// unrecorded. GET /api/v1/work-records answers {"work_records": [...]},
+// ordered as [store.Store.WorkRecords] orders them, every vehicle's unless
+// vehicle_id names one; the other routes answer with the record itself.
+//
+// POST and PUT take a record without id, import_source, created_at, and
+// updated_at, as Content-Type application/json. A missing key means
+// unrecorded, or the default that [store.WorkRecordInput] gives, and a
+// quantity may also be a string. PUT replaces the whole record, lines
+// included, and may move it to another vehicle; the last write wins. POST
+// answers 201 with a Location header naming the new record, PUT 200, and
+// DELETE 204 with no body. Each write records the authenticated user and an
+// event holding the record before and after, as package store describes.
+//
+// A body that is not one JSON object of that shape, has an unknown key, or
+// breaks a rule gets 400 with {"error":"invalid_request","detail":"..."},
+// where detail names the field and the problem, such as "occurred_on: is
+// required when status is done", without repeating the value. A body of
+// another media type gets 415 with {"error":"unsupported_media_type"}, and
+// one over 1 MiB gets 413 with {"error":"too_large"}. An ID that names no
+// record, or a deleted one, gets 404 with {"error":"not_found"}, and a
+// change to an imported record gets 409 with {"error":"read_only"}.
 //
 // # Authentication
 //
@@ -30,11 +66,11 @@
 // never the cause. When a request's database work fails, in authentication
 // or in a route, the request gets 503 with {"error":"unavailable"} if
 // [database.Unavailable] reports an outage, such as a lost connection or a
-// passed deadline, and 500 with {"error":"internal_error"} otherwise. Every
-// response carries Cache-Control: no-store, X-Content-Type-Options: nosniff,
-// Referrer-Policy: no-referrer, and a Content-Security-Policy that allows
-// nothing. Request bodies are capped at 1 MiB, though no route accepts one
-// yet.
+// passed deadline, and 500 with {"error":"internal_error"} otherwise. A
+// refused request's object may add a "detail" key, as under Work records.
+// Every response carries Cache-Control: no-store, X-Content-Type-Options:
+// nosniff, Referrer-Policy: no-referrer, and a Content-Security-Policy that
+// allows nothing. Request bodies are capped at 1 MiB.
 //
 // # Logging
 //
@@ -79,10 +115,17 @@ type Authenticator interface {
 	Authenticate(ctx context.Context, token string) (account.Principal, error)
 }
 
-// Store is the read access the routes need; [store.Store] implements it.
-// Vehicles returns the vehicles that are not deleted, in display order.
+// Store is the record access the routes need; [store.Store] implements it,
+// and its methods document what each returns. The handler relies on the
+// work record methods returning [store.ErrNotFound], [store.ErrReadOnly],
+// and *[store.ValidationError] as [store.Store]'s do.
 type Store interface {
 	Vehicles(ctx context.Context) ([]store.Vehicle, error)
+	WorkRecords(ctx context.Context, vehicleID int64) ([]store.WorkRecord, error)
+	WorkRecord(ctx context.Context, id int64) (store.WorkRecord, error)
+	CreateWorkRecord(ctx context.Context, actor int64, in store.WorkRecordInput) (store.WorkRecord, error)
+	ReplaceWorkRecord(ctx context.Context, actor, id int64, in store.WorkRecordInput) (store.WorkRecord, error)
+	DeleteWorkRecord(ctx context.Context, actor, id int64) error
 }
 
 // Options describes the running server, which GET /api/v1/version reports
@@ -137,9 +180,14 @@ func New(auth Authenticator, s Store, opts Options, logger *slog.Logger) (http.H
 // each one without a token.
 func (h *handler) routes() map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
-		"GET /api/v1/whoami":   h.whoami,
-		"GET /api/v1/vehicles": h.vehicles,
-		"GET /api/v1/version":  h.version,
+		"GET /api/v1/whoami":               h.whoami,
+		"GET /api/v1/vehicles":             h.vehicles,
+		"GET /api/v1/version":              h.version,
+		"GET /api/v1/work-records":         h.listWorkRecords,
+		"POST /api/v1/work-records":        h.createWorkRecord,
+		"GET /api/v1/work-records/{id}":    h.getWorkRecord,
+		"PUT /api/v1/work-records/{id}":    h.replaceWorkRecord,
+		"DELETE /api/v1/work-records/{id}": h.deleteWorkRecord,
 	}
 }
 
@@ -213,9 +261,11 @@ func (h *handler) vehicles(w http.ResponseWriter, r *http.Request) {
 	h.writeJSON(w, r, http.StatusOK, body)
 }
 
-// errorResponse is the body of every failure this package writes.
+// errorResponse is the body of every failure this package writes. Detail
+// explains a refused request and never repeats the client's values.
 type errorResponse struct {
-	Error string `json:"error"`
+	Error  string `json:"error"`
+	Detail string `json:"detail,omitempty"`
 }
 
 // fail answers a request whose database work failed, in authentication or in

@@ -127,6 +127,9 @@ commit messages, pull requests, issues, and release notes.
   logging checks through the pinned golangci-lint configuration. Do not add
   blanket exclusions for tests or existing code. A necessary `nolint` must name
   the specific linter and explain why the finding is safe to suppress.
+- Keep every Go file, tests included, to 500 lines or fewer; `just lint`
+  enforces it with revive's `file-length-limit`. When a file nears the limit,
+  split it by concern instead of raising the limit.
 - Write meaningful, preferably table-driven tests for changed behavior. Run tests
   with the race detector through the recipes.
 - As layers arrive, cover real PostgreSQL migrations and constraints, importer

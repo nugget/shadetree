@@ -1,44 +1,18 @@
 package store
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
-	"slices"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/decimal"
 )
-
-// ErrReadOnly is returned, unwrapped, by the methods that replace or delete
-// vehicles and work records, for a row an importer wrote: such rows change
-// only through their importer until its cutover. Test for it with
-// [errors.Is].
-var ErrReadOnly = errors.New("imported record is read-only")
-
-// ValidationError reports input to a write method that breaks a rule. Write
-// methods return it as a *ValidationError, which [errors.As] finds.
-type ValidationError struct {
-	// Field names the input field in the API's JSON terms, such as
-	// "occurred_on" or "lines[2].kind".
-	Field string
-	// Problem says what is wrong without repeating the value, so the error
-	// is safe to return to a client and to log.
-	Problem string
-}
-
-// Error returns the field and the problem, as "odometer: must not be negative".
-func (e *ValidationError) Error() string { return e.Field + ": " + e.Problem }
 
 // Work record and line enumerations, which Go validates rather than the
 // database.
@@ -48,18 +22,13 @@ var (
 	lineKinds    = []string{"part", "labor", "fee", "tax", "discount", "other"}
 )
 
-// Input limits. Text limits count characters, not bytes.
+// Work record limits.
 const (
-	maxShortText = 500
-	maxNotes     = 20000
-	maxLines     = 1000
+	maxLines = 1000
 	// quantityScale is the decimal places of work_record_lines.quantity,
 	// numeric(10, 3), which holds values below 10^7.
 	quantityScale = 3
 	maxQuantity   = 10_000_000*1000 - 1
-	// earliestYear rejects dates such as 0204-03-01, a likely typo, while
-	// allowing paperwork for historic vehicles.
-	earliestYear = 1900
 )
 
 // WorkRecord is a visit to the shop or the driveway, or a purchase such as a
@@ -127,38 +96,6 @@ type WorkRecordLine struct {
 	// Job is the shop's label for the job the line belongs to, such as "B"
 	// on a repair order that letters its jobs, or empty.
 	Job string `json:"job"`
-}
-
-// WorkRecordInput is a work record as a client writes it. The zero value of
-// a field means unrecorded, except as noted.
-type WorkRecordInput struct {
-	// VehicleID must name a vehicle that has not been deleted.
-	VehicleID int64
-	// Status defaults to "done" and Kind to "service" when empty.
-	Status string
-	Kind   string
-	// OccurredOn is YYYY-MM-DD with a year from 1900 on, and is required
-	// when Status is "done".
-	OccurredOn string
-	// Odometer, when not nil, is from 0 to 2147483647.
-	Odometer *int64
-	// Description, Vendor, InvoiceNumber, and each line's text fields are
-	// trimmed of surrounding white space and hold at most 500 characters
-	// with no control characters. Notes hold at most 20000 characters and
-	// may contain line breaks and tabs.
-	Description   string
-	Vendor        string
-	InvoiceNumber string
-	// CostCents, when not nil, must not be negative.
-	CostCents *int64
-	Notes     string
-	// Details must be a JSON object, or empty for {}, that PostgreSQL can
-	// store as jsonb: its text holds no NUL characters (\u0000), unpaired
-	// surrogates, or invalid UTF-8, and its numbers are within the range of
-	// PostgreSQL's numeric type.
-	Details json.RawMessage
-	// Lines holds at most 1000 lines. A line's Kind defaults to "part".
-	Lines []WorkRecordLine
 }
 
 // WorkRecords returns the work records that have not been deleted, with
@@ -307,26 +244,6 @@ func (s *Store) DeleteWorkRecord(ctx context.Context, actor, id int64) error {
 	})
 }
 
-// snapshot is for reads that span statements, such as a record and then its
-// lines. At READ COMMITTED, PostgreSQL's default, each statement sees what
-// has committed when it starts, so a write committing between the two would
-// pair one version's fields with another's lines. At REPEATABLE READ every
-// statement sees the snapshot the first one took.
-var snapshot = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
-
-// inTx runs fn in a transaction with opts, as [pgx.BeginTxFunc] does. Only
-// beginning the transaction can open a connection, so redacting its error
-// here covers every connection failure the methods using it can see. fn's
-// own errors carry their context and pass through unchanged.
-func (s *Store) inTx(ctx context.Context, opts pgx.TxOptions, fn func(pgx.Tx) error) error {
-	return database.Redact(pgx.BeginTxFunc(ctx, s.db, opts, fn))
-}
-
-// querier runs a query; *pgxpool.Pool and pgx.Tx satisfy it.
-type querier interface {
-	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
-}
-
 // workRecordColumns are the columns scanWorkRecord reads, in its order.
 const workRecordColumns = `id, vehicle_id, status, kind, coalesce(to_char(occurred_on, 'YYYY-MM-DD'), ''), odometer,
 	description, vendor, invoice_number, cost_cents, notes, details, coalesce(import_source, ''), created_at, updated_at`
@@ -430,25 +347,6 @@ func lockWorkRecord(ctx context.Context, tx pgx.Tx, id int64) (WorkRecord, error
 	return record, nil
 }
 
-// checkDetails has PostgreSQL parse details as jsonb, which refuses some JSON
-// that Go accepts: a NUL character (\u0000), an unpaired surrogate, invalid
-// UTF-8, or a number beyond the range of PostgreSQL's numeric type. It returns
-// a *ValidationError for any such data exception, SQLSTATE class 22, so the
-// write never sees it. A refusal aborts tx, so return it without running
-// anything else there.
-func checkDetails(ctx context.Context, tx pgx.Tx, details json.RawMessage) error {
-	_, err := tx.Exec(ctx, `SELECT $1::jsonb`, string(details))
-	var pgErr *pgconn.PgError
-	if errors.As(err, &pgErr) && strings.HasPrefix(pgErr.Code, "22") {
-		return &ValidationError{Field: "details",
-			Problem: "must not contain NUL characters, unpaired surrogates, invalid UTF-8, or numbers beyond PostgreSQL's numeric range"}
-	}
-	if err != nil {
-		return fmt.Errorf("check details: %w", database.Redact(err))
-	}
-	return nil
-}
-
 // requireVehicle returns a *ValidationError unless vehicle id exists and has
 // not been deleted.
 func requireVehicle(ctx context.Context, tx pgx.Tx, id int64) error {
@@ -488,160 +386,6 @@ func saveLines(ctx context.Context, tx pgx.Tx, id int64, lines []WorkRecordLine)
 		return WorkRecord{}, fmt.Errorf("read work record %d: %w", id, err)
 	}
 	return record, nil
-}
-
-// writeEvent records action by actor on row id of table entity, with the row
-// before and after it. A nil side is left out, so pass nil itself, never a
-// typed nil pointer.
-func writeEvent(ctx context.Context, tx pgx.Tx, actor int64, entity string, id int64, action string, before, after any) error {
-	data := map[string]any{}
-	if before != nil {
-		data["before"] = before
-	}
-	if after != nil {
-		data["after"] = after
-	}
-	if _, err := tx.Exec(ctx, `INSERT INTO events (user_id, entity_type, entity_id, action, data)
-		VALUES (NULLIF($1::bigint, 0), $2, $3, $4, $5)`, actor, entity, id, action, data); err != nil {
-		return fmt.Errorf("record %s event: %w", action, database.Redact(err))
-	}
-	return nil
-}
-
-// normalize applies in's defaults, trims its text, and checks every rule in
-// [WorkRecordInput]'s documentation except that its vehicle exists. It
-// returns the first problem as a *ValidationError.
-func (in *WorkRecordInput) normalize() error {
-	if in.VehicleID <= 0 {
-		return &ValidationError{Field: "vehicle_id", Problem: "is required"}
-	}
-	in.Status = cmp.Or(in.Status, "done")
-	if !slices.Contains(workStatuses, in.Status) {
-		return &ValidationError{Field: "status", Problem: "must be one of " + strings.Join(workStatuses, ", ")}
-	}
-	in.Kind = cmp.Or(in.Kind, "service")
-	if !slices.Contains(workKinds, in.Kind) {
-		return &ValidationError{Field: "kind", Problem: "must be one of " + strings.Join(workKinds, ", ")}
-	}
-	if err := checkDate("occurred_on", in.OccurredOn); err != nil {
-		return err
-	}
-	if in.OccurredOn == "" && in.Status == "done" {
-		return &ValidationError{Field: "occurred_on", Problem: "is required when status is done"}
-	}
-	if in.Odometer != nil && (*in.Odometer < 0 || *in.Odometer > math.MaxInt32) {
-		return &ValidationError{Field: "odometer", Problem: fmt.Sprintf("must be from 0 to %d", math.MaxInt32)}
-	}
-	if in.CostCents != nil && *in.CostCents < 0 {
-		return &ValidationError{Field: "cost_cents", Problem: "must not be negative"}
-	}
-	for _, f := range []struct {
-		name string
-		text *string
-	}{{"description", &in.Description}, {"vendor", &in.Vendor}, {"invoice_number", &in.InvoiceNumber}} {
-		if err := checkShortText(f.name, f.text); err != nil {
-			return err
-		}
-	}
-	if err := checkNotes(in.Notes); err != nil {
-		return err
-	}
-	if err := normalizeDetails(&in.Details); err != nil {
-		return err
-	}
-	if len(in.Lines) > maxLines {
-		return &ValidationError{Field: "lines", Problem: fmt.Sprintf("must hold at most %d lines", maxLines)}
-	}
-	// The lines are normalized in a copy, so the caller's slice is left as
-	// it was.
-	in.Lines = append([]WorkRecordLine{}, in.Lines...)
-	for i := range in.Lines {
-		if err := in.Lines[i].normalize(fmt.Sprintf("lines[%d]", i)); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// normalize applies a line's defaults, trims its text, and checks it; field
-// prefixes the names in its errors.
-func (l *WorkRecordLine) normalize(field string) error {
-	l.Kind = cmp.Or(l.Kind, "part")
-	if !slices.Contains(lineKinds, l.Kind) {
-		return &ValidationError{Field: field + ".kind", Problem: "must be one of " + strings.Join(lineKinds, ", ")}
-	}
-	for _, f := range []struct {
-		name string
-		text *string
-	}{{"description", &l.Description}, {"part_number", &l.PartNumber}, {"unit", &l.Unit}, {"job", &l.Job}} {
-		if err := checkShortText(field+"."+f.name, f.text); err != nil {
-			return err
-		}
-	}
-	if l.Quantity == "" {
-		return nil
-	}
-	_, fraction, _ := strings.Cut(l.Quantity, ".")
-	scaled, err := decimal.ParseScaled(l.Quantity, quantityScale)
-	if err != nil || len(fraction) > quantityScale || scaled > maxQuantity {
-		return &ValidationError{Field: field + ".quantity",
-			Problem: "must be a non-negative decimal below 10000000 with at most 3 places"}
-	}
-	l.Quantity = formatQuantity(scaled)
-	return nil
-}
-
-// checkDate requires text to be empty or a YYYY-MM-DD date from earliestYear
-// on.
-func checkDate(field, text string) error {
-	if text == "" {
-		return nil
-	}
-	day, err := time.Parse(time.DateOnly, text)
-	if err != nil || day.Year() < earliestYear {
-		return &ValidationError{Field: field, Problem: fmt.Sprintf("must be a date as YYYY-MM-DD from %d on", earliestYear)}
-	}
-	return nil
-}
-
-// checkShortText trims *text and requires it to be at most maxShortText
-// characters of valid text without control characters.
-func checkShortText(field string, text *string) error {
-	*text = strings.TrimSpace(*text)
-	if !utf8.ValidString(*text) || utf8.RuneCountInString(*text) > maxShortText {
-		return &ValidationError{Field: field, Problem: fmt.Sprintf("must be at most %d characters of valid text", maxShortText)}
-	}
-	if strings.ContainsFunc(*text, unicode.IsControl) {
-		return &ValidationError{Field: field, Problem: "must not contain control characters"}
-	}
-	return nil
-}
-
-// checkNotes requires notes to be at most maxNotes characters of valid text
-// whose only control characters are line breaks and tabs.
-func checkNotes(notes string) error {
-	if !utf8.ValidString(notes) || utf8.RuneCountInString(notes) > maxNotes {
-		return &ValidationError{Field: "notes", Problem: fmt.Sprintf("must be at most %d characters of valid text", maxNotes)}
-	}
-	if strings.ContainsFunc(notes, func(r rune) bool { return unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t' }) {
-		return &ValidationError{Field: "notes", Problem: "must not contain control characters other than line breaks and tabs"}
-	}
-	return nil
-}
-
-// normalizeDetails sets empty details to {} and requires anything else to be
-// a JSON object.
-func normalizeDetails(details *json.RawMessage) error {
-	trimmed := strings.TrimSpace(string(*details))
-	if trimmed == "" {
-		*details = json.RawMessage("{}")
-		return nil
-	}
-	if !json.Valid([]byte(trimmed)) || trimmed[0] != '{' {
-		return &ValidationError{Field: "details", Problem: "must be a JSON object"}
-	}
-	*details = json.RawMessage(trimmed)
-	return nil
 }
 
 // formatQuantity writes a quantity scaled by 10^quantityScale as decimal text

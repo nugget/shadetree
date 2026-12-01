@@ -32,6 +32,11 @@ linters:
       rules:
         - name: exported
         - name: package-comments
+        # A file past 500 lines is doing too much; split it by concern
+        # rather than raising the limit.
+        - name: file-length-limit
+          arguments:
+            - max: 500
     sloglint:
       no-global: all
       key-naming-case: snake

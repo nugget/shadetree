@@ -21,6 +21,7 @@ import (
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/web"
+	"github.com/nugget/shadetree/internal/workrecord"
 )
 
 func TestServeRefusesNonLoopbackAddress(t *testing.T) {
@@ -244,18 +245,20 @@ func (pageStore) ReplaceVehicle(context.Context, int64, int64, vehicle.Fields) (
 func (pageStore) DeleteVehicle(context.Context, int64, int64) error { return store.ErrNotFound }
 
 // pageStore holds no work records, and a write finds none to change.
-func (pageStore) WorkRecords(context.Context, int64) ([]store.WorkRecord, error) { return nil, nil }
-
-func (pageStore) WorkRecord(context.Context, int64) (store.WorkRecord, error) {
-	return store.WorkRecord{}, store.ErrNotFound
+func (pageStore) WorkRecords(context.Context, int64) ([]workrecord.WorkRecord, error) {
+	return nil, nil
 }
 
-func (pageStore) CreateWorkRecord(context.Context, int64, store.WorkRecordInput) (store.WorkRecord, error) {
-	return store.WorkRecord{}, &check.Error{Field: "vehicle_id", Problem: "no such vehicle"}
+func (pageStore) WorkRecord(context.Context, int64) (workrecord.WorkRecord, error) {
+	return workrecord.WorkRecord{}, store.ErrNotFound
 }
 
-func (pageStore) ReplaceWorkRecord(context.Context, int64, int64, store.WorkRecordInput) (store.WorkRecord, error) {
-	return store.WorkRecord{}, store.ErrNotFound
+func (pageStore) CreateWorkRecord(context.Context, int64, workrecord.Fields) (workrecord.WorkRecord, error) {
+	return workrecord.WorkRecord{}, &check.Error{Field: "vehicle_id", Problem: "no such vehicle"}
+}
+
+func (pageStore) ReplaceWorkRecord(context.Context, int64, int64, workrecord.Fields) (workrecord.WorkRecord, error) {
+	return workrecord.WorkRecord{}, store.ErrNotFound
 }
 
 func (pageStore) DeleteWorkRecord(context.Context, int64, int64) error { return store.ErrNotFound }

@@ -110,3 +110,59 @@ func TestFormatScaledNegativeScale(t *testing.T) {
 		}()
 	}
 }
+
+func TestParseExact(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		text  string
+		scale int
+		want  int64
+		ok    bool
+	}{
+		{"1.5", 3, 1500, true}, {"1.500", 3, 1500, true}, {"1.5000", 3, 1500, true}, {"0.001", 3, 1, true},
+		{"9999999.999", 3, 9999999999, true}, {"-0.01", 3, -10, true}, {"2", 3, 2000, true}, {"0", 0, 0, true},
+		{"1.2345", 3, 0, false}, {"1e3", 3, 0, false}, {"+1", 3, 0, false}, {" 1", 3, 0, false}, {"1.", 3, 0, false},
+		{".5", 3, 0, false}, {"NaN", 3, 0, false}, {"Infinity", 3, 0, false}, {`"2"`, 3, 0, false},
+		{"99999999999999999999", 3, 0, false}, {"1", -1, 0, false},
+	}
+	for _, test := range tests {
+		got, err := decimal.ParseExact(test.text, test.scale)
+		if (err == nil) != test.ok || got != test.want {
+			t.Errorf("ParseExact(%q, %d) = %d, %v; want %d, ok %t", test.text, test.scale, got, err, test.want, test.ok)
+		}
+	}
+}
+
+func TestFormatShortest(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		value int64
+		scale int
+		want  string
+	}{
+		{1500, 3, "1.5"}, {2000, 3, "2"}, {-250, 3, "-0.25"}, {1, 3, "0.001"}, {0, 3, "0"}, {12, 0, "12"},
+		{9999999999, 3, "9999999.999"}, {math.MinInt64, 4, "-922337203685477.5808"},
+	}
+	for _, test := range tests {
+		if got := decimal.FormatShortest(test.value, test.scale); got != test.want {
+			t.Errorf("FormatShortest(%d, %d) = %q, want %q", test.value, test.scale, got, test.want)
+		}
+	}
+}
+
+// FuzzShortestRoundTrip checks that ParseExact reads back whatever
+// FormatShortest writes, for every int64 at every scale records use.
+func FuzzShortestRoundTrip(f *testing.F) {
+	for _, seed := range []int64{0, 1, -1, 1500, math.MaxInt64, math.MinInt64} {
+		f.Add(seed)
+	}
+	f.Fuzz(func(t *testing.T, value int64) {
+		for scale := range 5 {
+			text := decimal.FormatShortest(value, scale)
+			got, err := decimal.ParseExact(text, scale)
+			if err != nil || got != value {
+				t.Fatalf("ParseExact(FormatShortest(%d, %d) = %q) = %d, %v", value, scale, text, got, err)
+			}
+		}
+	})
+}

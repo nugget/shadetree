@@ -409,3 +409,35 @@ func assertInts(t *testing.T, pool *pgxpool.Pool, query string, want []int) {
 		t.Fatalf("%s = %v, want %v", query, got, want)
 	}
 }
+
+// TestMigration0003KeepsLinesWithoutAUnit applies 0003 to a database already
+// holding a line whose unit is NULL, as 0002 allowed, and checks that the
+// line survives with an empty unit.
+func TestMigration0003KeepsLinesWithoutAUnit(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.OpenPool(t, dbtest.NewDatabase(t))
+	migrations, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil || len(migrations) < 3 {
+		t.Fatalf("load embedded migrations: %d, %v", len(migrations), err)
+	}
+	if err := database.RunMigrations(t.Context(), pool, migrations[:2], discardLogger()); err != nil {
+		t.Fatalf("migrate to 2: %v", err)
+	}
+	if _, err := pool.Exec(t.Context(), `
+		INSERT INTO vehicles (id, name, distance_unit, volume_unit) OVERRIDING SYSTEM VALUE VALUES (1, 'Example', 'mi', 'us_gal');
+		INSERT INTO work_records (id, vehicle_id) OVERRIDING SYSTEM VALUE VALUES (1, 1);
+		INSERT INTO work_record_lines (work_record_id, unit) VALUES (1, NULL), (1, 'qt')`); err != nil {
+		t.Fatalf("seed lines: %v", err)
+	}
+	if err := database.RunMigrations(t.Context(), pool, migrations[:3], discardLogger()); err != nil {
+		t.Fatalf("migrate to 3: %v", err)
+	}
+	rows, err := pool.Query(t.Context(), `SELECT unit FROM work_record_lines ORDER BY id`)
+	if err != nil {
+		t.Fatalf("read lines: %v", err)
+	}
+	units, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(units) != 2 || units[0] != "" || units[1] != "qt" {
+		t.Fatalf("units after 0003 = %q, %v; want \"\" and qt", units, err)
+	}
+}

@@ -19,7 +19,9 @@ import (
 	"github.com/nugget/shadetree/internal/api/httpjson"
 	"github.com/nugget/shadetree/internal/api/workrecords"
 	"github.com/nugget/shadetree/internal/check"
+	"github.com/nugget/shadetree/internal/civil"
 	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/workrecord"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -28,7 +30,7 @@ func ptr[T any](v T) *T { return &v }
 // method that finds no record with the requested ID returns
 // store.ErrNotFound, and a create returns the first record.
 type stubStore struct {
-	records []store.WorkRecord
+	records []workrecord.WorkRecord
 	err     error
 	calls   *[]storeCall
 }
@@ -39,28 +41,28 @@ type storeCall struct {
 	Actor  int64
 	// ID is the record's ID, or the vehicle's for WorkRecords.
 	ID    int64
-	Input store.WorkRecordInput
+	Input workrecord.Fields
 }
 
-func (s stubStore) WorkRecords(_ context.Context, vehicleID int64) ([]store.WorkRecord, error) {
+func (s stubStore) WorkRecords(_ context.Context, vehicleID int64) ([]workrecord.WorkRecord, error) {
 	s.note(storeCall{Method: "WorkRecords", ID: vehicleID})
 	return s.records, s.err
 }
 
-func (s stubStore) WorkRecord(_ context.Context, id int64) (store.WorkRecord, error) {
+func (s stubStore) WorkRecord(_ context.Context, id int64) (workrecord.WorkRecord, error) {
 	s.note(storeCall{Method: "WorkRecord", ID: id})
 	return s.find(id)
 }
 
-func (s stubStore) CreateWorkRecord(_ context.Context, actor int64, in store.WorkRecordInput) (store.WorkRecord, error) {
+func (s stubStore) CreateWorkRecord(_ context.Context, actor int64, in workrecord.Fields) (workrecord.WorkRecord, error) {
 	s.note(storeCall{Method: "CreateWorkRecord", Actor: actor, Input: in})
 	if s.err != nil || len(s.records) == 0 {
-		return store.WorkRecord{}, cmp.Or(s.err, errors.New("stubStore has no record to return"))
+		return workrecord.WorkRecord{}, cmp.Or(s.err, errors.New("stubStore has no record to return"))
 	}
 	return s.records[0], nil
 }
 
-func (s stubStore) ReplaceWorkRecord(_ context.Context, actor, id int64, in store.WorkRecordInput) (store.WorkRecord, error) {
+func (s stubStore) ReplaceWorkRecord(_ context.Context, actor, id int64, in workrecord.Fields) (workrecord.WorkRecord, error) {
 	s.note(storeCall{Method: "ReplaceWorkRecord", Actor: actor, ID: id, Input: in})
 	return s.find(id)
 }
@@ -71,16 +73,16 @@ func (s stubStore) DeleteWorkRecord(_ context.Context, actor, id int64) error {
 	return err
 }
 
-func (s stubStore) find(id int64) (store.WorkRecord, error) {
+func (s stubStore) find(id int64) (workrecord.WorkRecord, error) {
 	if s.err != nil {
-		return store.WorkRecord{}, s.err
+		return workrecord.WorkRecord{}, s.err
 	}
 	for _, r := range s.records {
 		if r.ID == id {
 			return r, nil
 		}
 	}
-	return store.WorkRecord{}, store.ErrNotFound
+	return workrecord.WorkRecord{}, store.ErrNotFound
 }
 
 func (s stubStore) note(c storeCall) {
@@ -109,18 +111,23 @@ func serve(t *testing.T, s workrecords.Store, method, path, body string, headers
 	return w, log.String()
 }
 
-// exampleRecord is the synthetic record the stub store holds.
-var exampleRecord = store.WorkRecord{ID: 12, VehicleID: 1, Status: "done", Kind: "repair", OccurredOn: "2024-02-13",
-	Odometer: ptr(int64(22549)), Description: "Battery replacement", Vendor: "Example Motors", InvoiceNumber: "14527",
-	CostCents: ptr(int64(92325)), Details: json.RawMessage(`{"jobs": []}`),
-	Lines: []store.WorkRecordLine{
-		{Kind: "part", Description: "Battery", Quantity: "1.5", CostCents: ptr(int64(31500)), Job: "B"},
-		{Kind: "labor", Description: "Install"},
-	},
-	CreatedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.FixedZone("UTC-6", -6*60*60)),
-	UpdatedAt: time.Date(2026, 1, 3, 3, 4, 5, 0, time.UTC)}
+// quantity and day are values written into fixtures.
+func quantity(q workrecord.Quantity) *workrecord.Quantity { return &q }
+func day(text string) *civil.Date                         { return ptr(civil.MustParse(text)) }
 
-// exampleJSON is exampleRecord as the routes write it, with times in UTC.
+// exampleRecord is the synthetic record the stub store holds. The store
+// hands back times in UTC, so the fixture's are too.
+var exampleRecord = workrecord.WorkRecord{ID: 12, Fields: workrecord.Fields{VehicleID: 1, Status: "done",
+	Kind: "repair", OccurredOn: day("2024-02-13"), Odometer: ptr(int64(22549)), Description: "Battery replacement",
+	Vendor: "Example Motors", InvoiceNumber: "14527", CostCents: ptr(int64(92325)),
+	Details: json.RawMessage(`{"jobs": []}`),
+	Lines: []workrecord.Line{
+		{Kind: "part", Description: "Battery", Quantity: quantity(1500), CostCents: ptr(int64(31500)), Job: "B"},
+		{Kind: "labor", Description: "Install"},
+	}},
+	CreatedAt: time.Date(2026, 1, 2, 9, 4, 5, 0, time.UTC), UpdatedAt: time.Date(2026, 1, 3, 3, 4, 5, 0, time.UTC)}
+
+// exampleJSON is exampleRecord as the routes write it.
 const exampleJSON = `{"id":12,"vehicle_id":1,"status":"done","kind":"repair","occurred_on":"2024-02-13",` +
 	`"odometer":22549,"description":"Battery replacement","vendor":"Example Motors","invoice_number":"14527",` +
 	`"cost_cents":92325,"notes":"","details":{"jobs":[]},"lines":[` +
@@ -131,11 +138,11 @@ const exampleJSON = `{"id":12,"vehicle_id":1,"status":"done","kind":"repair","oc
 func TestWorkRecordRoutes(t *testing.T) {
 	t.Parallel()
 	withJSON := []string{"Content-Type", "application/json"}
-	records := []store.WorkRecord{exampleRecord}
+	records := []workrecord.WorkRecord{exampleRecord}
 	tests := []struct {
 		name       string
 		err        error
-		records    []store.WorkRecord
+		records    []workrecord.WorkRecord
 		method     string
 		path       string
 		body       string
@@ -167,20 +174,22 @@ func TestWorkRecordRoutes(t *testing.T) {
 				"description": "Battery replacement", "vendor": "Example Motors", "invoice_number": "14527",
 				"cost_cents": 92325, "notes": "n", "details": {"jobs": []},
 				"lines": [{"kind": "part", "quantity": 1.50, "cost_cents": 31500, "job": "B"},
-					{"kind": "labor", "quantity": "2"}, {"kind": "fee", "quantity": null}]}`,
+					{"kind": "labor", "quantity": 2}, {"kind": "fee", "quantity": null}]}`,
 			wantStatus: http.StatusCreated, wantBody: exampleJSON,
-			wantCalls: []storeCall{{Method: "CreateWorkRecord", Actor: 7, Input: store.WorkRecordInput{VehicleID: 1,
-				Status: "done", Kind: "repair", OccurredOn: "2024-02-13", Odometer: ptr(int64(22549)),
+			wantCalls: []storeCall{{Method: "CreateWorkRecord", Actor: 7, Input: workrecord.Fields{VehicleID: 1,
+				Status: "done", Kind: "repair", OccurredOn: day("2024-02-13"), Odometer: ptr(int64(22549)),
 				Description: "Battery replacement", Vendor: "Example Motors", InvoiceNumber: "14527",
 				CostCents: ptr(int64(92325)), Notes: "n", Details: json.RawMessage(`{"jobs": []}`),
-				Lines: []store.WorkRecordLine{{Kind: "part", Quantity: "1.50", CostCents: ptr(int64(31500)), Job: "B"},
-					{Kind: "labor", Quantity: "2"}, {Kind: "fee"}}}}}},
+				Lines: []workrecord.Line{{Kind: "part", Quantity: quantity(1500), CostCents: ptr(int64(31500)), Job: "B"},
+					{Kind: "labor", Quantity: quantity(2000)}, {Kind: "fee"}}}}}},
 		{name: "create with nulls", records: records, method: http.MethodPost, path: "/api/v1/work-records",
 			headers:    []string{"Content-Type", "application/json; charset=utf-8"},
 			body:       `{"vehicle_id": 1, "status": "planned", "occurred_on": null, "details": null}`,
 			wantStatus: http.StatusCreated,
-			wantCalls: []storeCall{{Method: "CreateWorkRecord", Actor: 7, Input: store.WorkRecordInput{VehicleID: 1,
-				Status: "planned", Lines: []store.WorkRecordLine{}}}}},
+			// The body's null details reach the store as they were sent;
+			// workrecord.Fields.Normalize makes them {}.
+			wantCalls: []storeCall{{Method: "CreateWorkRecord", Actor: 7, Input: workrecord.Fields{VehicleID: 1,
+				Status: "planned", Details: json.RawMessage("null")}}}},
 		{name: "create refused by the store", err: &check.Error{Field: "occurred_on", Problem: "is required when status is done"},
 			method: http.MethodPost, path: "/api/v1/work-records", headers: withJSON, body: `{"vehicle_id": 1}`,
 			wantStatus: http.StatusBadRequest,
@@ -193,11 +202,26 @@ func TestWorkRecordRoutes(t *testing.T) {
 			wantBody: `{"error":"invalid_request","detail":"lines[1].kind: must be a string"}`},
 		{name: "quantity of the wrong type", method: http.MethodPost, path: "/api/v1/work-records", headers: withJSON,
 			body: `{"lines": [{"quantity": true}]}`, wantStatus: http.StatusBadRequest,
-			wantBody: `{"error":"invalid_request","detail":"lines[0].quantity: must be a number or a string"}`},
+			wantBody: `{"error":"invalid_request","detail":"lines[0].quantity: must be a number with at most 3 decimal places"}`},
+		{name: "a quantity as a string", method: http.MethodPost, path: "/api/v1/work-records", headers: withJSON,
+			body: `{"lines": [{}, {"quantity": "2"}]}`, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":"invalid_request","detail":"lines[1].quantity: must be a number with at most 3 decimal places"}`},
+		{name: "a quantity with four places", method: http.MethodPost, path: "/api/v1/work-records", headers: withJSON,
+			body: `{"lines": [{"quantity": 1.2345}]}`, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":"invalid_request","detail":"lines[0].quantity: must be a number with at most 3 decimal places"}`},
+		{name: "an empty date", method: http.MethodPost, path: "/api/v1/work-records", headers: withJSON,
+			body: `{"vehicle_id": 1, "occurred_on": ""}`, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":"invalid_request","detail":"occurred_on: must be a date as YYYY-MM-DD"}`},
+		{name: "an id in the body", method: http.MethodPost, path: "/api/v1/work-records", headers: withJSON,
+			body: `{"id": 12, "vehicle_id": 1}`, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":"invalid_request","detail":"body: unknown field \"id\""}`},
+		{name: "a repeated key", method: http.MethodPost, path: "/api/v1/work-records", headers: withJSON,
+			body: `{"vehicle_id": 1, "vehicle_id": 2}`, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":"invalid_request","detail":"vehicle_id: is repeated"}`},
 		{name: "replace", records: records, method: http.MethodPut, path: "/api/v1/work-records/12", headers: withJSON,
 			body: `{"vehicle_id": 2, "occurred_on": "2024-02-12"}`, wantStatus: http.StatusOK, wantBody: exampleJSON,
-			wantCalls: []storeCall{{Method: "ReplaceWorkRecord", Actor: 7, ID: 12, Input: store.WorkRecordInput{VehicleID: 2,
-				OccurredOn: "2024-02-12", Lines: []store.WorkRecordLine{}}}}},
+			wantCalls: []storeCall{{Method: "ReplaceWorkRecord", Actor: 7, ID: 12, Input: workrecord.Fields{VehicleID: 2,
+				OccurredOn: day("2024-02-12")}}}},
 		{name: "replace unknown", records: records, method: http.MethodPut, path: "/api/v1/work-records/13",
 			headers: withJSON, body: `{"vehicle_id": 1}`, wantStatus: http.StatusNotFound, wantBody: `{"error":"not_found"}`},
 		{name: "replace imported", err: store.ErrReadOnly, method: http.MethodPut, path: "/api/v1/work-records/12",

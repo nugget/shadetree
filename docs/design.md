@@ -102,7 +102,8 @@ Conventions:
   writer that updates a row sets `updated_at`.
 - Money is integer cents in columns ending in `_cents`, never floating point.
   Fuel volume and unit price are `numeric(9,4)` and `numeric(7,4)`; Road Trip
-  records some fill volumes to four decimal places.
+  records some fill volumes to four decimal places. A work record line's
+  quantity is `numeric(10,3)`, for amounts such as 5.5 quarts.
 - Each vehicle records its distance and volume units. Odometer readings are
   integers. Importers round a fractional reading to the nearest whole unit, and
   money to the nearest cent, half up.
@@ -147,7 +148,9 @@ several places drifts:
 - Every value has its true type in Go and in the schema. A date is a
   `civil.Date` in a `date` column, never a string. An exact decimal is a
   scaled integer type that carries its scale through its own SQL and JSON
-  methods. Money is integer cents.
+  methods. In JSON it is a number, never a string, and a value with more
+  decimal places than its column keeps is refused rather than rounded.
+  Money is integer cents.
 - Nullability matches across layers: a column that allows NULL is a pointer
   in Go and `null` in JSON, and a NOT NULL column is a plain value. NOT NULL
   text uses `""` when unrecorded, and `details` uses `{}`.

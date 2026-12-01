@@ -19,6 +19,7 @@ import (
 	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/config"
 	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/web"
 )
 
@@ -221,23 +222,23 @@ type pageStore struct{}
 
 func (pageStore) Ping(context.Context) error { return nil }
 
-func (pageStore) Vehicles(context.Context) ([]store.Vehicle, error) {
-	return []store.Vehicle{{ID: 1, Name: "Example Roadster", DistanceUnit: "mi", VolumeUnit: "us_gal"}}, nil
+func (pageStore) Vehicles(context.Context) ([]vehicle.Vehicle, error) {
+	return []vehicle.Vehicle{{ID: 1, Fields: vehicle.Fields{Name: "Example Roadster", DistanceUnit: "mi", VolumeUnit: "us_gal"}}}, nil
 }
 
-func (pageStore) Vehicle(_ context.Context, id int64) (store.Vehicle, error) {
-	return store.Vehicle{ID: id, Name: "Example Roadster", DistanceUnit: "mi", VolumeUnit: "us_gal"}, nil
+func (pageStore) Vehicle(_ context.Context, id int64) (vehicle.Vehicle, error) {
+	return vehicle.Vehicle{ID: id, Fields: vehicle.Fields{Name: "Example Roadster", DistanceUnit: "mi", VolumeUnit: "us_gal"}}, nil
 }
 
 func (pageStore) Fills(context.Context, int64) ([]store.Fill, error) { return nil, nil }
 
 // pageStore refuses vehicle writes, which these tests don't make.
-func (pageStore) CreateVehicle(context.Context, int64, store.VehicleInput) (store.Vehicle, error) {
-	return store.Vehicle{}, &check.Error{Field: "name", Problem: "is required"}
+func (pageStore) CreateVehicle(context.Context, int64, vehicle.Fields) (vehicle.Vehicle, error) {
+	return vehicle.Vehicle{}, &check.Error{Field: "name", Problem: "is required"}
 }
 
-func (pageStore) ReplaceVehicle(context.Context, int64, int64, store.VehicleInput) (store.Vehicle, error) {
-	return store.Vehicle{}, store.ErrNotFound
+func (pageStore) ReplaceVehicle(context.Context, int64, int64, vehicle.Fields) (vehicle.Vehicle, error) {
+	return vehicle.Vehicle{}, store.ErrNotFound
 }
 
 func (pageStore) DeleteVehicle(context.Context, int64, int64) error { return store.ErrNotFound }

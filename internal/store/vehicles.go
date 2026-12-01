@@ -2,97 +2,45 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"slices"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
-// Vehicle enumerations and limits, which Go validates rather than the
-// database.
-var (
-	distanceUnits = []string{"mi", "km"}
-	volumeUnits   = []string{"us_gal", "l"}
-)
+// vinLockID is the transaction-level advisory lock key that makes VIN checks
+// take turns, so two writes can't both find a VIN free and then both save
+// it. Its bytes spell "vehicVIN".
+const vinLockID int64 = 0x766568696356494e
 
-const (
-	// latestModelYear catches a mistyped year, such as 20224, while leaving
-	// room for vehicles on order.
-	latestModelYear = 2100
-	// maxVIN is the length of a VIN since 1981; older ones are shorter.
-	maxVIN = 17
-	// vinLockID is the transaction-level advisory lock key that makes VIN
-	// checks take turns, so two writes can't both find a VIN free and then
-	// both save it. Its bytes spell "vehicVIN".
-	vinLockID int64 = 0x766568696356494e
-)
-
-// VehicleInput is a vehicle as a client writes it. The zero value of a field
-// means unrecorded, except as noted.
-type VehicleInput struct {
-	// Name is required. It, Make, Model, and Plate are trimmed of
-	// surrounding white space and hold at most 500 characters with no
-	// control characters. Plate is then upper-cased.
-	Name  string
-	Make  string
-	Model string
-	Plate string
-	// ModelYear, when not nil, is from 1900 to 2100.
-	ModelYear *int
-	// VIN is trimmed and upper-cased, and must then be at most 17 letters
-	// and digits. No other vehicle that has not been deleted may have it, in
-	// any case.
-	VIN string
-	// DistanceUnit, "mi" or "km", and VolumeUnit, "us_gal" or "l", are
-	// required. Changing one changes how the vehicle's existing readings and
-	// volumes read; nothing is converted.
-	DistanceUnit string
-	VolumeUnit   string
-	// InServiceOn, AcquiredOn, and RetiredOn are YYYY-MM-DD dates from 1900
-	// on, or empty. RetiredOn must not be before AcquiredOn.
-	InServiceOn string
-	AcquiredOn  string
-	RetiredOn   string
-	// AcquiredOdometer, when not nil, is from 0 to 2147483647.
-	AcquiredOdometer *int64
-	// Details must be a JSON object, or empty for {}, that PostgreSQL can
-	// store, as [WorkRecordInput.Details] must.
-	Details json.RawMessage
-	// Notes hold at most 20000 characters and may contain line breaks and
-	// tabs.
-	Notes string
-}
-
-// CreateVehicle validates in and saves it as a new vehicle, with actor as the
-// user who created it, and records a "vehicle_created" event. An actor of 0
-// records no user. It returns the vehicle as saved. Invalid input, including
-// a VIN that another vehicle has, returns a *[check.Error] and changes
-// nothing.
-func (s *Store) CreateVehicle(ctx context.Context, actor int64, in VehicleInput) (Vehicle, error) {
-	if err := in.normalize(); err != nil {
-		return Vehicle{}, err
+// CreateVehicle normalizes and checks f, as [vehicle.Fields.Normalize]
+// describes, and saves it as a new vehicle, with actor as the user who
+// created it, and records a "vehicle_created" event. An actor of 0 records
+// no user. It returns the vehicle as saved. Invalid input, including a VIN
+// that another vehicle has, returns a *[check.Error] and changes nothing.
+func (s *Store) CreateVehicle(ctx context.Context, actor int64, f vehicle.Fields) (vehicle.Vehicle, error) {
+	if err := f.Normalize(); err != nil {
+		return vehicle.Vehicle{}, err
 	}
-	var created Vehicle
+	var created vehicle.Vehicle
 	err := s.inTx(ctx, pgx.TxOptions{}, func(tx pgx.Tx) error {
-		if err := requireUniqueVIN(ctx, tx, in.VIN, 0); err != nil {
+		if err := requireUniqueVIN(ctx, tx, f.VIN, 0); err != nil {
 			return err
 		}
-		if err := checkDetails(ctx, tx, in.Details); err != nil {
+		if err := requireStorableJSON(ctx, tx, "details", f.Details); err != nil {
 			return err
 		}
 		var id int64
 		if err := tx.QueryRow(ctx, `INSERT INTO vehicles (name, model_year, make, model, vin, plate, distance_unit,
 				volume_unit, in_service_on, acquired_on, acquired_odometer, retired_on, details, notes, created_by, updated_by)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULLIF($9, '')::date, NULLIF($10, '')::date, $11,
-				NULLIF($12, '')::date, $13::jsonb, $14, NULLIF($15::bigint, 0), NULLIF($15::bigint, 0))
-			RETURNING id`, in.Name, in.ModelYear, in.Make, in.Model, in.VIN, in.Plate, in.DistanceUnit, in.VolumeUnit,
-			in.InServiceOn, in.AcquiredOn, in.AcquiredOdometer, in.RetiredOn, string(in.Details), in.Notes,
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13::jsonb, $14,
+				NULLIF($15::bigint, 0), NULLIF($15::bigint, 0))
+			RETURNING id`, f.Name, f.ModelYear, f.Make, f.Model, f.VIN, f.Plate, f.DistanceUnit, f.VolumeUnit,
+			f.InServiceOn, f.AcquiredOn, f.AcquiredOdometer, f.RetiredOn, string(f.Details), f.Notes,
 			actor).Scan(&id); err != nil {
 			return fmt.Errorf("create vehicle: %w", database.Redact(err))
 		}
@@ -101,43 +49,44 @@ func (s *Store) CreateVehicle(ctx context.Context, actor int64, in VehicleInput)
 			return fmt.Errorf("read vehicle %d: %w", id, err)
 		}
 		created = after
-		return writeEvent(ctx, tx, actor, "vehicles", id, "vehicle_created", nil, after)
+		return writeEvent(ctx, tx, actor, "vehicles", id, "vehicle_created", nil, &after)
 	})
 	if err != nil {
-		return Vehicle{}, err
+		return vehicle.Vehicle{}, err
 	}
 	return created, nil
 }
 
-// ReplaceVehicle validates in and makes it the whole of vehicle id, with
-// actor as the user who changed it, and records a "vehicle_updated" event
-// holding the vehicle before and after. An actor of 0 records no user. It
-// returns the vehicle as saved. It returns [ErrNotFound] for a vehicle that
-// does not exist or has been deleted, [ErrReadOnly] for an imported one, and
-// a *[check.Error] for invalid input; each changes nothing.
-func (s *Store) ReplaceVehicle(ctx context.Context, actor, id int64, in VehicleInput) (Vehicle, error) {
-	if err := in.normalize(); err != nil {
-		return Vehicle{}, err
+// ReplaceVehicle normalizes and checks f, as [vehicle.Fields.Normalize]
+// describes, and makes it the whole of vehicle id, with actor as the user who
+// changed it, and records a "vehicle_updated" event holding the vehicle
+// before and after. An actor of 0 records no user. It returns the vehicle as
+// saved. It returns [ErrNotFound] for a vehicle that does not exist or has
+// been deleted, [ErrReadOnly] for an imported one, and a *[check.Error] for
+// invalid input; each changes nothing.
+func (s *Store) ReplaceVehicle(ctx context.Context, actor, id int64, f vehicle.Fields) (vehicle.Vehicle, error) {
+	if err := f.Normalize(); err != nil {
+		return vehicle.Vehicle{}, err
 	}
-	var replaced Vehicle
+	var replaced vehicle.Vehicle
 	err := s.inTx(ctx, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		before, err := lockVehicle(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		if err := requireUniqueVIN(ctx, tx, in.VIN, id); err != nil {
+		if err := requireUniqueVIN(ctx, tx, f.VIN, id); err != nil {
 			return err
 		}
-		if err := checkDetails(ctx, tx, in.Details); err != nil {
+		if err := requireStorableJSON(ctx, tx, "details", f.Details); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE vehicles SET name = $2, model_year = $3, make = $4, model = $5, vin = $6,
-				plate = $7, distance_unit = $8, volume_unit = $9, in_service_on = NULLIF($10, '')::date,
-				acquired_on = NULLIF($11, '')::date, acquired_odometer = $12, retired_on = NULLIF($13, '')::date,
-				details = $14::jsonb, notes = $15, updated_by = NULLIF($16::bigint, 0), updated_at = now()
-			WHERE id = $1`, id, in.Name, in.ModelYear, in.Make, in.Model, in.VIN, in.Plate, in.DistanceUnit,
-			in.VolumeUnit, in.InServiceOn, in.AcquiredOn, in.AcquiredOdometer, in.RetiredOn, string(in.Details),
-			in.Notes, actor); err != nil {
+				plate = $7, distance_unit = $8, volume_unit = $9, in_service_on = $10, acquired_on = $11,
+				acquired_odometer = $12, retired_on = $13, details = $14::jsonb, notes = $15,
+				updated_by = NULLIF($16::bigint, 0), updated_at = now()
+			WHERE id = $1`, id, f.Name, f.ModelYear, f.Make, f.Model, f.VIN, f.Plate, f.DistanceUnit,
+			f.VolumeUnit, f.InServiceOn, f.AcquiredOn, f.AcquiredOdometer, f.RetiredOn, string(f.Details),
+			f.Notes, actor); err != nil {
 			return fmt.Errorf("update vehicle %d: %w", id, database.Redact(err))
 		}
 		after, err := readVehicle(ctx, tx, id)
@@ -145,10 +94,10 @@ func (s *Store) ReplaceVehicle(ctx context.Context, actor, id int64, in VehicleI
 			return fmt.Errorf("read vehicle %d: %w", id, err)
 		}
 		replaced = after
-		return writeEvent(ctx, tx, actor, "vehicles", id, "vehicle_updated", before, after)
+		return writeEvent(ctx, tx, actor, "vehicles", id, "vehicle_updated", &before, &after)
 	})
 	if err != nil {
-		return Vehicle{}, err
+		return vehicle.Vehicle{}, err
 	}
 	return replaced, nil
 }
@@ -169,35 +118,35 @@ func (s *Store) DeleteVehicle(ctx context.Context, actor, id int64) error {
 				updated_by = NULLIF($2::bigint, 0) WHERE id = $1`, id, actor); err != nil {
 			return fmt.Errorf("delete vehicle %d: %w", id, database.Redact(err))
 		}
-		return writeEvent(ctx, tx, actor, "vehicles", id, "vehicle_deleted", before, nil)
+		return writeEvent(ctx, tx, actor, "vehicles", id, "vehicle_deleted", &before, nil)
 	})
 }
 
 // lockVehicle locks vehicle id for the rest of tx and returns it as it is
 // now. It returns [ErrNotFound] for a vehicle that does not exist or has been
 // deleted, and [ErrReadOnly] for an imported one.
-func lockVehicle(ctx context.Context, tx pgx.Tx, id int64) (Vehicle, error) {
+func lockVehicle(ctx context.Context, tx pgx.Tx, id int64) (vehicle.Vehicle, error) {
 	var imported bool
 	err := tx.QueryRow(ctx, `SELECT import_source IS NOT NULL FROM vehicles
 		WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`, id).Scan(&imported)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Vehicle{}, ErrNotFound
+		return vehicle.Vehicle{}, ErrNotFound
 	}
 	if err != nil {
-		return Vehicle{}, fmt.Errorf("lock vehicle %d: %w", id, database.Redact(err))
+		return vehicle.Vehicle{}, fmt.Errorf("lock vehicle %d: %w", id, database.Redact(err))
 	}
 	if imported {
-		return Vehicle{}, ErrReadOnly
+		return vehicle.Vehicle{}, ErrReadOnly
 	}
-	vehicle, err := readVehicle(ctx, tx, id)
+	v, err := readVehicle(ctx, tx, id)
 	if err != nil {
-		return Vehicle{}, fmt.Errorf("read vehicle %d: %w", id, err)
+		return vehicle.Vehicle{}, fmt.Errorf("read vehicle %d: %w", id, err)
 	}
-	return vehicle, nil
+	return v, nil
 }
 
-// requireUniqueVIN returns a *check.Error when vin, which is upper case,
-// is not empty and a vehicle other than except that has not been deleted has
+// requireUniqueVIN returns a *check.Error when vin, which is upper case, is
+// not empty and a vehicle other than except that has not been deleted has
 // it in any case. Importers keep a VIN's case, so the stored one is
 // upper-cased to compare. It first takes the VIN lock until tx ends: a
 // concurrent write waits for this one to finish, and its own check then sees
@@ -218,55 +167,4 @@ func requireUniqueVIN(ctx context.Context, tx pgx.Tx, vin string, except int64) 
 		return &check.Error{Field: "vin", Problem: "another vehicle has it"}
 	}
 	return nil
-}
-
-// normalize trims and upper-cases in's text as [VehicleInput] describes, and
-// checks every rule there except that its VIN is unique. It returns the first
-// problem as a *check.Error.
-func (in *VehicleInput) normalize() error {
-	for _, f := range []struct {
-		name string
-		text *string
-	}{{"name", &in.Name}, {"make", &in.Make}, {"model", &in.Model}, {"plate", &in.Plate}} {
-		if err := check.ShortText(f.name, f.text); err != nil {
-			return err
-		}
-	}
-	if in.Name == "" {
-		return &check.Error{Field: "name", Problem: "is required"}
-	}
-	in.Plate = strings.ToUpper(in.Plate)
-	if in.ModelYear != nil && (*in.ModelYear < check.EarliestYear || *in.ModelYear > latestModelYear) {
-		return &check.Error{Field: "model_year", Problem: fmt.Sprintf("must be from %d to %d", check.EarliestYear, latestModelYear)}
-	}
-	in.VIN = strings.ToUpper(strings.TrimSpace(in.VIN))
-	if len(in.VIN) > maxVIN || strings.ContainsFunc(in.VIN, func(r rune) bool { return (r < 'A' || r > 'Z') && (r < '0' || r > '9') }) {
-		return &check.Error{Field: "vin", Problem: fmt.Sprintf("must be at most %d letters and digits", maxVIN)}
-	}
-	if !slices.Contains(distanceUnits, in.DistanceUnit) {
-		return &check.Error{Field: "distance_unit", Problem: "must be one of " + strings.Join(distanceUnits, ", ")}
-	}
-	if !slices.Contains(volumeUnits, in.VolumeUnit) {
-		return &check.Error{Field: "volume_unit", Problem: "must be one of " + strings.Join(volumeUnits, ", ")}
-	}
-	for _, f := range []struct{ name, text string }{
-		{"in_service_on", in.InServiceOn}, {"acquired_on", in.AcquiredOn}, {"retired_on", in.RetiredOn},
-	} {
-		if err := checkDate(f.name, f.text); err != nil {
-			return err
-		}
-	}
-	// Valid YYYY-MM-DD dates sort as text does.
-	if in.AcquiredOn != "" && in.RetiredOn != "" && in.RetiredOn < in.AcquiredOn {
-		return &check.Error{Field: "retired_on", Problem: "must not be before acquired_on"}
-	}
-	if in.AcquiredOdometer != nil {
-		if err := check.Odometer("acquired_odometer", *in.AcquiredOdometer); err != nil {
-			return err
-		}
-	}
-	if err := check.Notes("notes", in.Notes); err != nil {
-		return err
-	}
-	return check.Object("details", &in.Details)
 }

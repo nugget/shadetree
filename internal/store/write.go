@@ -41,38 +41,44 @@ type querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
-// checkDetails has PostgreSQL parse details as jsonb, which refuses some JSON
-// that Go accepts: a NUL character (\u0000), an unpaired surrogate, invalid
-// UTF-8, or a number beyond the range of PostgreSQL's numeric type. It returns
-// a *check.Error for any such data exception, SQLSTATE class 22, so the
-// write never sees it. A refusal aborts tx, so return it without running
-// anything else there.
-func checkDetails(ctx context.Context, tx pgx.Tx, details json.RawMessage) error {
-	_, err := tx.Exec(ctx, `SELECT $1::jsonb`, string(details))
+// requireStorableJSON has PostgreSQL parse raw as jsonb, which refuses some
+// JSON that Go accepts: a NUL character (\u0000), or a number beyond the
+// range of PostgreSQL's numeric type. It returns a *check.Error naming field
+// for any such data exception, SQLSTATE class 22, so the write never sees
+// it. A refusal aborts tx, so return it without running anything else there.
+func requireStorableJSON(ctx context.Context, tx pgx.Tx, field string, raw json.RawMessage) error {
+	_, err := tx.Exec(ctx, `SELECT $1::jsonb`, string(raw))
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && strings.HasPrefix(pgErr.Code, "22") {
-		return &check.Error{Field: "details",
+		return &check.Error{Field: field,
 			Problem: "must not contain NUL characters, unpaired surrogates, invalid UTF-8, or numbers beyond PostgreSQL's numeric range"}
 	}
 	if err != nil {
-		return fmt.Errorf("check details: %w", database.Redact(err))
+		return fmt.Errorf("check %s: %w", field, database.Redact(err))
 	}
 	return nil
 }
 
-// writeEvent records action by actor on row id of table entity, with the row
-// before and after it. A nil side is left out, so pass nil itself, never a
-// typed nil pointer.
-func writeEvent(ctx context.Context, tx pgx.Tx, actor int64, entity string, id int64, action string, before, after any) error {
-	data := map[string]any{}
-	if before != nil {
-		data["before"] = before
-	}
-	if after != nil {
-		data["after"] = after
+// change is an event's data: a record before and after a change, each as
+// the API sends it, and either one left out when the change created or
+// deleted the record.
+type change[T any] struct {
+	Before *T `json:"before,omitempty"`
+	After  *T `json:"after,omitempty"`
+}
+
+// writeEvent records action by actor on row id of table entity, with the
+// record before and after it; a nil side is left out. It marshals the
+// record itself and hands PostgreSQL text, because pgx describes an
+// argument it can't encode with %#v, which would put a VIN or a plate into
+// a logged error.
+func writeEvent[T any](ctx context.Context, tx pgx.Tx, actor int64, entity string, id int64, action string, before, after *T) error {
+	data, err := json.Marshal(change[T]{Before: before, After: after})
+	if err != nil {
+		return fmt.Errorf("record %s event: %w", action, err)
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO events (user_id, entity_type, entity_id, action, data)
-		VALUES (NULLIF($1::bigint, 0), $2, $3, $4, $5)`, actor, entity, id, action, data); err != nil {
+		VALUES (NULLIF($1::bigint, 0), $2, $3, $4, $5::jsonb)`, actor, entity, id, action, string(data)); err != nil {
 		return fmt.Errorf("record %s event: %w", action, database.Redact(err))
 	}
 	return nil

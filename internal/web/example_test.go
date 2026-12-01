@@ -10,25 +10,26 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/web"
 )
 
 // memoryStore is a synthetic, in-memory [web.Store] with one vehicle.
 type memoryStore struct {
-	vehicle store.Vehicle
+	vehicle vehicle.Vehicle
 	fills   []store.Fill // in odometer order
 }
 
 // Ping always succeeds, since memory needs no database.
 func (memoryStore) Ping(context.Context) error { return nil }
 
-func (m memoryStore) Vehicles(context.Context) ([]store.Vehicle, error) {
-	return []store.Vehicle{m.vehicle}, nil
+func (m memoryStore) Vehicles(context.Context) ([]vehicle.Vehicle, error) {
+	return []vehicle.Vehicle{m.vehicle}, nil
 }
 
-func (m memoryStore) Vehicle(_ context.Context, id int64) (store.Vehicle, error) {
+func (m memoryStore) Vehicle(_ context.Context, id int64) (vehicle.Vehicle, error) {
 	if id != m.vehicle.ID {
-		return store.Vehicle{}, store.ErrNotFound
+		return vehicle.Vehicle{}, store.ErrNotFound
 	}
 	return m.vehicle, nil
 }
@@ -45,7 +46,7 @@ func (m memoryStore) Fills(_ context.Context, vehicleID int64) ([]store.Fill, er
 // full fill gives 30 MPG. A request must name a loopback host.
 func ExampleNew() {
 	s := memoryStore{
-		vehicle: store.Vehicle{ID: 1, Name: "Example Coupe", DistanceUnit: "mi", VolumeUnit: "us_gal"},
+		vehicle: vehicle.Vehicle{ID: 1, Fields: vehicle.Fields{Name: "Example Coupe", DistanceUnit: "mi", VolumeUnit: "us_gal"}},
 		fills: []store.Fill{
 			{ID: 1, FilledAt: time.Date(2024, 3, 1, 18, 0, 0, 0, time.UTC), Odometer: 1000, Volume: 100000},
 			{ID: 2, FilledAt: time.Date(2024, 3, 8, 18, 0, 0, 0, time.UTC), Odometer: 1300, Volume: 100000},

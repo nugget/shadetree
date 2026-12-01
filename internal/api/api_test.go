@@ -18,6 +18,7 @@ import (
 	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 // goodToken is the one token stubAuth accepts. It is synthetic.
@@ -58,14 +59,14 @@ func (s stubAuth) Authenticate(ctx context.Context, token string) (account.Princ
 // store.ErrNotFound, or fails every call with err. The resource packages
 // test their own routes; these tests need only the server around them.
 type stubStore struct {
-	vehicles []store.Vehicle
+	vehicles []vehicle.Vehicle
 	err      error
 	// deadline, when not nil, receives the deadline Vehicles was called
 	// with, or the zero time if it had none.
 	deadline *time.Time
 }
 
-func (s stubStore) Vehicles(ctx context.Context) ([]store.Vehicle, error) {
+func (s stubStore) Vehicles(ctx context.Context) ([]vehicle.Vehicle, error) {
 	if s.deadline != nil {
 		*s.deadline, _ = ctx.Deadline()
 	}
@@ -74,16 +75,16 @@ func (s stubStore) Vehicles(ctx context.Context) ([]store.Vehicle, error) {
 
 func (s stubStore) fail() error { return cmp.Or(s.err, store.ErrNotFound) }
 
-func (s stubStore) Vehicle(context.Context, int64) (store.Vehicle, error) {
-	return store.Vehicle{}, s.fail()
+func (s stubStore) Vehicle(context.Context, int64) (vehicle.Vehicle, error) {
+	return vehicle.Vehicle{}, s.fail()
 }
 
-func (s stubStore) CreateVehicle(context.Context, int64, store.VehicleInput) (store.Vehicle, error) {
-	return store.Vehicle{}, s.fail()
+func (s stubStore) CreateVehicle(context.Context, int64, vehicle.Fields) (vehicle.Vehicle, error) {
+	return vehicle.Vehicle{}, s.fail()
 }
 
-func (s stubStore) ReplaceVehicle(context.Context, int64, int64, store.VehicleInput) (store.Vehicle, error) {
-	return store.Vehicle{}, s.fail()
+func (s stubStore) ReplaceVehicle(context.Context, int64, int64, vehicle.Fields) (vehicle.Vehicle, error) {
+	return vehicle.Vehicle{}, s.fail()
 }
 
 func (s stubStore) DeleteVehicle(context.Context, int64, int64) error { return s.fail() }
@@ -131,8 +132,8 @@ func callWithBody(t *testing.T, auth Authenticator, s Store, method, path, body 
 func TestAuthentication(t *testing.T) {
 	t.Parallel()
 	year := 1999
-	ok := stubStore{vehicles: []store.Vehicle{{ID: 1, Name: "Example Roadster", ModelYear: &year, Make: "Example",
-		Model: "Roadster", DistanceUnit: "mi", VolumeUnit: "us_gal"}}}
+	ok := stubStore{vehicles: []vehicle.Vehicle{{ID: 1, Fields: vehicle.Fields{Name: "Example Roadster", ModelYear: &year,
+		Make: "Example", Model: "Roadster", DistanceUnit: "mi", VolumeUnit: "us_gal", Details: json.RawMessage("{}")}}}}
 	tests := []struct {
 		name       string
 		auth       Authenticator

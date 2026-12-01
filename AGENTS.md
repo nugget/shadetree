@@ -55,7 +55,7 @@ scope and read existing code before making changes.
   matter. Distinguish implemented behavior from future requirements.
 - Comment why, not how. Say what a thing is for and why it works the way it
   does; don't list fields, JSON keys, or steps that the types and code already
-  show. Link the type that holds the details, such as `[store.Vehicle]`,
+  show. Link the type that holds the details, such as `[vehicle.Vehicle]`,
   instead of restating them.
 - Use `[Identifier]` links for related Go symbols and GoDoc headings for longer
   package documentation. Add runnable `Example*` tests for primary usage patterns
@@ -95,6 +95,19 @@ commit messages, pull requests, issues, and release notes.
   pairings need it, and JSONB for shapes still settling. Validate values in Go.
   Do not add `CHECK` constraints, triggers, or database-enforced business rules
   while the schema is a prototype.
+- Give every value its true type in Go and in the schema: dates as dates,
+  exact decimals as scaled integer types that implement their own SQL and
+  JSON methods, and money as integer cents. Never hold a date or a number in
+  a string.
+- Each kind of record has its own package, which the store imports and never
+  the reverse. API bodies are that package's types as JSON, with no
+  per-endpoint structs. A record's Fields and stored types get no encoding,
+  scanning, String, or LogValue methods: Fields is embedded, so its methods
+  would be promoted. `TestRecordTypes` checks this, and
+  `TestRecordsMatchSchema` checks each type against its table.
+- Never pass a record, or a map holding one, as a SQL argument. pgx describes
+  an argument it can't encode with `%#v`, which would put a VIN in a logged
+  error; marshal the record and pass the text.
 - Follow the data and import rules in docs/design.md: integer cents, explicit
   units, `import_source` on imported rows, soft deletes for user deletions,
   nullable `created_by`/`updated_by`, and writers that set `updated_at`.

@@ -11,6 +11,7 @@ import (
 	"github.com/nugget/shadetree/internal/decimal"
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 // noValue stands in for a value that is unknown or cannot be computed.
@@ -40,13 +41,13 @@ func (a *app) fleetPage(ctx context.Context) (fleetPage, error) {
 		return fleetPage{}, err
 	}
 	page := fleetPage{Garage: a.opts.Garage, Title: "Fleet", Count: vehicleCount(len(vehicles))}
-	for _, vehicle := range vehicles {
-		fills, err := a.store.Fills(ctx, vehicle.ID)
+	for _, v := range vehicles {
+		fills, err := a.store.Fills(ctx, v.ID)
 		if err != nil {
 			return fleetPage{}, err
 		}
-		row := fleetRow{ID: vehicle.ID, Name: vehicle.Name, Fills: len(fills), LastFill: noValue, Odometer: noValue,
-			Economy: overall(fills, unitsOf(vehicle))}
+		row := fleetRow{ID: v.ID, Name: v.Name, Fills: len(fills), LastFill: noValue, Odometer: noValue,
+			Economy: overall(fills, unitsOf(v))}
 		if len(fills) > 0 {
 			latest := slices.MaxFunc(fills, func(x, y store.Fill) int { return x.FilledAt.Compare(y.FilledAt) })
 			row.LastFill = a.date(latest.FilledAt)
@@ -85,15 +86,15 @@ type fillRow struct {
 
 // vehiclePage builds a found vehicle's page. The caller looks the vehicle up
 // itself, so that only that lookup's [store.ErrNotFound] means a 404.
-func (a *app) vehiclePage(ctx context.Context, vehicle store.Vehicle) (vehiclePage, error) {
-	fills, err := a.store.Fills(ctx, vehicle.ID)
+func (a *app) vehiclePage(ctx context.Context, v vehicle.Vehicle) (vehiclePage, error) {
+	fills, err := a.store.Fills(ctx, v.ID)
 	if err != nil {
 		return vehiclePage{}, err
 	}
-	u := unitsOf(vehicle)
+	u := unitsOf(v)
 	economies := fuel.Compute(fuelFills(fills))
 	page := vehiclePage{
-		Garage: a.opts.Garage, Title: vehicle.Name, Name: vehicle.Name, Description: describe(vehicle, u),
+		Garage: a.opts.Garage, Title: v.Name, Name: v.Name, Description: describe(v, u),
 		Units: u, Fills: len(fills), Overall: overall(fills, u),
 	}
 	var volume, cost int64
@@ -151,22 +152,23 @@ type units struct {
 }
 
 // unitsOf maps a vehicle's stored units to labels. Any value other than
-// "km" or "l" reads as miles or US gallons. Shadetree's writers store no
-// others; the schema does not check.
-func unitsOf(v store.Vehicle) units {
+// kilometers or liters reads as miles or US gallons. Shadetree's writers
+// store no others, but the schema does not check, and a page should still
+// render a row an importer or psql wrote.
+func unitsOf(v vehicle.Vehicle) units {
 	u := units{Distance: "mi", Volume: "US gallons", VolumeTitle: "Gallons", Economy: "MPG"}
-	if v.DistanceUnit == "km" {
+	if v.DistanceUnit == vehicle.Kilometers {
 		u.Distance = "km"
 	}
-	if v.VolumeUnit == "l" {
+	if v.VolumeUnit == vehicle.Liters {
 		u.Volume, u.VolumeTitle = "liters", "Liters"
 	}
 	switch {
-	case v.DistanceUnit == "km" && v.VolumeUnit == "l":
+	case v.DistanceUnit == vehicle.Kilometers && v.VolumeUnit == vehicle.Liters:
 		u.Economy = "km/L"
-	case v.DistanceUnit == "km":
+	case v.DistanceUnit == vehicle.Kilometers:
 		u.Economy = "km/gal"
-	case v.VolumeUnit == "l":
+	case v.VolumeUnit == vehicle.Liters:
 		u.Economy = "mi/L"
 	}
 	return u
@@ -174,7 +176,7 @@ func unitsOf(v store.Vehicle) units {
 
 // describe returns the vehicle page's lede: the model year, make, and model
 // that are known, then the units its fuel log is recorded in.
-func describe(v store.Vehicle, u units) string {
+func describe(v vehicle.Vehicle, u units) string {
 	var parts []string
 	if v.ModelYear != nil {
 		parts = append(parts, strconv.Itoa(*v.ModelYear))

@@ -4,22 +4,40 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/nugget/shadetree/internal/check"
+	"github.com/nugget/shadetree/internal/civil"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
+
+// day is a date written into a fixture.
+func day(text string) *civil.Date { return ptr(civil.MustParse(text)) }
 
 // exampleVehicle is a synthetic vehicle with every field set, written with
 // the surrounding space and lower case that a write normalizes.
-func exampleVehicle() store.VehicleInput {
-	return store.VehicleInput{Name: " Example Coupe ", ModelYear: ptr(2006), Make: "Example", Model: "Coupe",
-		VIN: " examplevin0000001 ", Plate: "exm 123", DistanceUnit: "mi", VolumeUnit: "us_gal", InServiceOn: "2005-09-01",
-		AcquiredOn: "2022-11-14", AcquiredOdometer: ptr(int64(61234)), Details: json.RawMessage(`{"paint": "red"}`),
-		Notes: "Bought from\nan example."}
+func exampleVehicle() vehicle.Fields {
+	return vehicle.Fields{Name: " Example Coupe ", ModelYear: ptr(2006), Make: "Example", Model: "Coupe",
+		VIN: " examplevin0000001 ", Plate: "exm 123", DistanceUnit: vehicle.Miles, VolumeUnit: vehicle.USGallons,
+		InServiceOn: day("2005-09-01"), AcquiredOn: day("2022-11-14"), AcquiredOdometer: ptr(int64(61234)),
+		Details: json.RawMessage(`{"paint": "red"}`), Notes: "Bought from\nan example."}
+}
+
+// recordJSON is v as the API sends it, which is also what its change events
+// must hold.
+func recordJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	out, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("marshal %T: %v", v, err)
+	}
+	return out
 }
 
 func TestVehicleLifecycle(t *testing.T) {
@@ -34,11 +52,10 @@ func TestVehicleLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateVehicle() error = %v", err)
 	}
-	if created.Name != "Example Coupe" || created.VIN != "EXAMPLEVIN0000001" || created.Plate != "EXM 123" ||
-		created.ModelYear == nil || *created.ModelYear != 2006 || created.InServiceOn != "2005-09-01" ||
-		created.AcquiredOn != "2022-11-14" || created.AcquiredOdometer == nil || *created.AcquiredOdometer != 61234 ||
-		created.RetiredOn != "" || created.Notes != in.Notes || created.ImportSource != "" ||
-		!sameJSON(t, created.Details, in.Details) || created.CreatedAt.IsZero() {
+	// The example sets every field, so a value bound to the wrong column
+	// shows.
+	if created.ID == 0 || !sameVehicleFields(t, created.Fields, in) || created.ImportSource != nil ||
+		created.CreatedAt.IsZero() {
 		t.Fatalf("CreateVehicle() = %+v", created)
 	}
 	if in.VIN != " examplevin0000001 " {
@@ -49,9 +66,10 @@ func TestVehicleLifecycle(t *testing.T) {
 		createdBy == nil || *createdBy != user {
 		t.Errorf("created_by = %v, %v; want %d", createdBy, err, user)
 	}
+	// The event holds the vehicle exactly as the API sends it.
 	if got := events(t, pool, "vehicles", created.ID); len(got) != 1 || got[0].Action != "vehicle_created" ||
 		got[0].UserID == nil || *got[0].UserID != user || got[0].Data["before"] != nil ||
-		!strings.Contains(string(got[0].Data["after"]), `"vin": "EXAMPLEVIN0000001"`) {
+		!sameJSON(t, got[0].Data["after"], recordJSON(t, created)) {
 		t.Errorf("events after create = %+v", got)
 	}
 
@@ -60,8 +78,8 @@ func TestVehicleLifecycle(t *testing.T) {
 	if err != nil || len(all) != 3 || all[0].ID != created.ID || all[0].VIN != created.VIN {
 		t.Fatalf("Vehicles() = %+v, %v; want the new vehicle first of 3", all, err)
 	}
-	if got, err := s.Vehicle(ctx, created.ID); err != nil || got.Plate != "EXM 123" || got.AcquiredOn != "2022-11-14" {
-		t.Fatalf("Vehicle() = %+v, %v", got, err)
+	if got, err := s.Vehicle(ctx, created.ID); err != nil || !sameJSON(t, recordJSON(t, got), recordJSON(t, created)) {
+		t.Fatalf("Vehicle() = %+v, %v; want what CreateVehicle returned", got, err)
 	}
 
 	// A second vehicle can't take the VIN.
@@ -72,23 +90,37 @@ func TestVehicleLifecycle(t *testing.T) {
 		t.Fatalf("CreateVehicle() with a VIN in use: error = %v, want a check.Error for vin", err)
 	}
 
-	// Replacing keeps the VIN, clears what is left out, and retires it.
-	replacement := store.VehicleInput{Name: "Example Coupe", VIN: "EXAMPLEVIN0000001", DistanceUnit: "km",
-		VolumeUnit: "l", AcquiredOn: "2022-11-14", RetiredOn: "2026-05-01"}
-	replaced, err := s.ReplaceVehicle(ctx, 0, created.ID, replacement)
+	// Replacing changes every field but the VIN, so a value bound to the
+	// wrong column shows, and it retires the vehicle.
+	changed := vehicle.Fields{Name: "Example Wagon", ModelYear: ptr(2008), Make: "Exemplar", Model: "Wagon",
+		VIN: "EXAMPLEVIN0000001", Plate: "EXM 456", DistanceUnit: vehicle.Kilometers, VolumeUnit: vehicle.Liters,
+		InServiceOn: day("2007-10-01"), AcquiredOn: day("2023-01-02"), AcquiredOdometer: ptr(int64(70000)),
+		RetiredOn: day("2026-05-01"), Details: json.RawMessage(`{"paint": "blue"}`), Notes: "Repainted."}
+	replaced, err := s.ReplaceVehicle(ctx, 0, created.ID, changed)
 	if err != nil {
 		t.Fatalf("ReplaceVehicle() error = %v", err)
 	}
-	if replaced.ModelYear != nil || replaced.Plate != "" || replaced.DistanceUnit != "km" || replaced.RetiredOn != "2026-05-01" ||
-		replaced.AcquiredOdometer != nil || string(replaced.Details) != "{}" || replaced.Notes != "" ||
-		!replaced.UpdatedAt.After(created.UpdatedAt) {
+	if replaced.ID != created.ID || !sameVehicleFields(t, replaced.Fields, changed) ||
+		!replaced.CreatedAt.Equal(created.CreatedAt) || !replaced.UpdatedAt.After(created.UpdatedAt) {
 		t.Fatalf("ReplaceVehicle() = %+v", replaced)
 	}
+	// Replacing it again with only what a vehicle needs clears the rest.
+	cleared := vehicle.Fields{Name: "Example Wagon", VIN: "EXAMPLEVIN0000001", DistanceUnit: vehicle.Miles,
+		VolumeUnit: vehicle.USGallons}
+	emptied, err := s.ReplaceVehicle(ctx, 0, created.ID, cleared)
+	if err != nil {
+		t.Fatalf("ReplaceVehicle(cleared) error = %v", err)
+	}
+	if !sameVehicleFields(t, emptied.Fields, cleared) {
+		t.Fatalf("ReplaceVehicle(cleared) = %+v", emptied)
+	}
 	got := events(t, pool, "vehicles", created.ID)
-	if len(got) != 2 || got[1].Action != "vehicle_updated" || got[1].UserID != nil ||
-		!strings.Contains(string(got[1].Data["before"]), `"plate": "EXM 123"`) ||
-		!strings.Contains(string(got[1].Data["after"]), `"retired_on": "2026-05-01"`) {
-		t.Errorf("events after replace = %+v", got)
+	if len(got) != 3 || got[1].Action != "vehicle_updated" || got[1].UserID != nil ||
+		!sameJSON(t, got[1].Data["before"], recordJSON(t, created)) ||
+		!sameJSON(t, got[1].Data["after"], recordJSON(t, replaced)) ||
+		!sameJSON(t, got[2].Data["before"], recordJSON(t, replaced)) ||
+		!sameJSON(t, got[2].Data["after"], recordJSON(t, emptied)) {
+		t.Errorf("events after the replaces = %+v", got)
 	}
 
 	// Deleting hides it and frees its VIN.
@@ -101,15 +133,61 @@ func TestVehicleLifecycle(t *testing.T) {
 	if err := s.DeleteVehicle(ctx, user, created.ID); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("DeleteVehicle() again: error = %v, want ErrNotFound", err)
 	}
-	if _, err := s.ReplaceVehicle(ctx, user, created.ID, replacement); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.ReplaceVehicle(ctx, user, created.ID, cleared); !errors.Is(err, store.ErrNotFound) {
 		t.Errorf("ReplaceVehicle() after delete: error = %v, want ErrNotFound", err)
 	}
-	if got := events(t, pool, "vehicles", created.ID); len(got) != 3 || got[2].Action != "vehicle_deleted" ||
-		got[2].Data["after"] != nil || got[2].Data["before"] == nil {
+	if got := events(t, pool, "vehicles", created.ID); len(got) != 4 || got[3].Action != "vehicle_deleted" ||
+		got[3].Data["after"] != nil || !sameJSON(t, got[3].Data["before"], recordJSON(t, emptied)) {
 		t.Errorf("events after delete = %+v", got)
 	}
 	if _, err := s.CreateVehicle(ctx, user, twin); err != nil {
 		t.Errorf("CreateVehicle() with a deleted vehicle's VIN: error = %v", err)
+	}
+}
+
+// sameVehicleFields reports whether got is want as the store saves it: want
+// normalized, with details compared as JSON values, since PostgreSQL
+// rewrites their spacing.
+func sameVehicleFields(t *testing.T, got, want vehicle.Fields) bool {
+	t.Helper()
+	if err := want.Normalize(); err != nil {
+		t.Fatalf("Normalize() error = %v", err)
+	}
+	if !sameJSON(t, got.Details, want.Details) {
+		return false
+	}
+	got.Details, want.Details = nil, nil
+	return reflect.DeepEqual(got, want)
+}
+
+// TestVehicleTypedRoundTrip writes the edges of each typed column and reads
+// them back unchanged: NULL and the extreme dates, an import source, and
+// timestamps in UTC.
+func TestVehicleTypedRoundTrip(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.NewPool(t)
+	s := store.New(pool)
+	ctx := t.Context()
+	f := vehicle.Fields{Name: "Edges", DistanceUnit: vehicle.Kilometers, VolumeUnit: vehicle.Liters,
+		InServiceOn: day("1900-01-01"), AcquiredOn: day("9999-12-31")}
+	created, err := s.CreateVehicle(ctx, 0, f)
+	if err != nil {
+		t.Fatalf("CreateVehicle() error = %v", err)
+	}
+	if *created.InServiceOn != civil.MustParse("1900-01-01") || *created.AcquiredOn != civil.MustParse("9999-12-31") ||
+		created.RetiredOn != nil || created.ModelYear != nil || created.AcquiredOdometer != nil {
+		t.Errorf("CreateVehicle() = %+v", created)
+	}
+	if created.CreatedAt.Location() != time.UTC || created.UpdatedAt.Location() != time.UTC {
+		t.Errorf("timestamps in %v and %v, want UTC", created.CreatedAt.Location(), created.UpdatedAt.Location())
+	}
+	var imported int64
+	if err := pool.QueryRow(ctx, `INSERT INTO vehicles (name, distance_unit, volume_unit, import_source)
+		VALUES ('Imported', 'mi', 'us_gal', 'lubelogger:vehicles:1') RETURNING id`).Scan(&imported); err != nil {
+		t.Fatalf("seed imported vehicle: %v", err)
+	}
+	if v, err := s.Vehicle(ctx, imported); err != nil || v.ImportSource == nil || *v.ImportSource != "lubelogger:vehicles:1" {
+		t.Errorf("Vehicle(imported) = %+v, %v; want its import source", v, err)
 	}
 }
 
@@ -125,7 +203,7 @@ func TestVehicleRefusals(t *testing.T) {
 		VALUES ('Imported Wagon', 'importedvin000001', 'mi', 'us_gal', 'lubelogger:vehicles:9') RETURNING id`).Scan(&imported); err != nil {
 		t.Fatalf("seed imported vehicle: %v", err)
 	}
-	valid := store.VehicleInput{Name: "Renamed", DistanceUnit: "mi", VolumeUnit: "us_gal"}
+	valid := vehicle.Fields{Name: "Renamed", DistanceUnit: vehicle.Miles, VolumeUnit: vehicle.USGallons}
 	// Its VIN is taken whatever the case, for a new vehicle and a replaced one.
 	takesVIN := valid
 	takesVIN.VIN = "IMPORTEDVIN000001"
@@ -142,7 +220,8 @@ func TestVehicleRefusals(t *testing.T) {
 	if err := s.DeleteVehicle(ctx, 0, imported); !errors.Is(err, store.ErrReadOnly) {
 		t.Errorf("DeleteVehicle(imported) error = %v, want ErrReadOnly", err)
 	}
-	if v, err := s.Vehicle(ctx, imported); err != nil || v.Name != "Imported Wagon" || v.ImportSource != "lubelogger:vehicles:9" {
+	if v, err := s.Vehicle(ctx, imported); err != nil || v.Name != "Imported Wagon" || v.ImportSource == nil ||
+		*v.ImportSource != "lubelogger:vehicles:9" {
 		t.Errorf("Vehicle(imported) = %+v, %v; want it unchanged", v, err)
 	}
 	// Vehicle 3 is deleted, and 99 doesn't exist.
@@ -203,87 +282,68 @@ func TestVehicleVINRace(t *testing.T) {
 			t.Fatalf("%d of %d concurrent writes kept the VIN, want 1", kept, writers)
 		}
 	}
-	vehicle := func(i int, vin string) store.VehicleInput {
-		return store.VehicleInput{Name: fmt.Sprintf("Racer %d", i), VIN: vin, DistanceUnit: "mi", VolumeUnit: "us_gal"}
+	racer := func(i int, vin string) vehicle.Fields {
+		return vehicle.Fields{Name: fmt.Sprintf("Racer %d", i), VIN: vin, DistanceUnit: vehicle.Miles,
+			VolumeUnit: vehicle.USGallons}
 	}
 	race(func(i int) error {
-		_, err := s.CreateVehicle(t.Context(), 0, vehicle(i, "RACEVIN0000000001"))
+		_, err := s.CreateVehicle(t.Context(), 0, racer(i, "RACEVIN0000000001"))
 		return err
 	})
 	ids := make([]int64, writers)
 	for i := range writers {
-		v, err := s.CreateVehicle(t.Context(), 0, vehicle(i+writers, ""))
+		v, err := s.CreateVehicle(t.Context(), 0, racer(i+writers, ""))
 		if err != nil {
 			t.Fatalf("CreateVehicle() error = %v", err)
 		}
 		ids[i] = v.ID
 	}
 	race(func(i int) error {
-		_, err := s.ReplaceVehicle(t.Context(), 0, ids[i], vehicle(i+writers, "RACEVIN0000000002"))
+		_, err := s.ReplaceVehicle(t.Context(), 0, ids[i], racer(i+writers, "RACEVIN0000000002"))
 		return err
 	})
 }
 
+// TestVehicleValidation checks that a write runs vehicle.Fields.Normalize and
+// the rules only the database can check, and that a refusal writes nothing.
+// The package vehicle tests the rules themselves.
 func TestVehicleValidation(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.NewPool(t)
-	seedWorkRecordFixtures(t, pool)
 	s := store.New(pool)
-	base := func() store.VehicleInput {
-		return store.VehicleInput{Name: "Example", DistanceUnit: "mi", VolumeUnit: "us_gal"}
-	}
 	tests := []struct {
-		name  string
-		edit  func(*store.VehicleInput)
-		field string // empty when the input is valid
+		name    string
+		details string
+		field   string // empty when the input is valid
 	}{
-		{name: "valid with only what is required", edit: func(*store.VehicleInput) {}},
-		{name: "metric units", edit: func(in *store.VehicleInput) { in.DistanceUnit, in.VolumeUnit = "km", "l" }},
-		{name: "a short VIN from before 1981", edit: func(in *store.VehicleInput) { in.VIN = "HAN5L12345" }},
-		{name: "model years at the limits", edit: func(in *store.VehicleInput) { in.ModelYear = ptr(1900) }},
-		{name: "a vehicle on order", edit: func(in *store.VehicleInput) { in.ModelYear = ptr(2100) }},
-		{name: "retired the day it arrived", edit: func(in *store.VehicleInput) {
-			in.AcquiredOn, in.RetiredOn = "2024-01-01", "2024-01-01"
-		}},
-		{name: "no name", edit: func(in *store.VehicleInput) { in.Name = "" }, field: "name"},
-		{name: "a blank name", edit: func(in *store.VehicleInput) { in.Name = " \t " }, field: "name"},
-		{name: "a control character", edit: func(in *store.VehicleInput) { in.Model = "bell\a" }, field: "model"},
-		{name: "a long plate", edit: func(in *store.VehicleInput) { in.Plate = strings.Repeat("X", 501) }, field: "plate"},
-		{name: "model year 1899", edit: func(in *store.VehicleInput) { in.ModelYear = ptr(1899) }, field: "model_year"},
-		{name: "a mistyped model year", edit: func(in *store.VehicleInput) { in.ModelYear = ptr(20224) }, field: "model_year"},
-		{name: "a VIN too long", edit: func(in *store.VehicleInput) { in.VIN = strings.Repeat("A", 18) }, field: "vin"},
-		{name: "a VIN with a space", edit: func(in *store.VehicleInput) { in.VIN = "ABC 123" }, field: "vin"},
-		{name: "a VIN with a dash", edit: func(in *store.VehicleInput) { in.VIN = "ABC-123" }, field: "vin"},
-		{name: "no distance unit", edit: func(in *store.VehicleInput) { in.DistanceUnit = "" }, field: "distance_unit"},
-		{name: "an unknown distance unit", edit: func(in *store.VehicleInput) { in.DistanceUnit = "miles" }, field: "distance_unit"},
-		{name: "an unknown volume unit", edit: func(in *store.VehicleInput) { in.VolumeUnit = "gal" }, field: "volume_unit"},
-		{name: "an impossible date", edit: func(in *store.VehicleInput) { in.InServiceOn = "2024-02-30" }, field: "in_service_on"},
-		{name: "a date before 1900", edit: func(in *store.VehicleInput) { in.AcquiredOn = "1899-12-31" }, field: "acquired_on"},
-		{name: "retired before it arrived", edit: func(in *store.VehicleInput) {
-			in.AcquiredOn, in.RetiredOn = "2024-01-02", "2024-01-01"
-		}, field: "retired_on"},
-		{name: "a negative odometer", edit: func(in *store.VehicleInput) { in.AcquiredOdometer = ptr(int64(-1)) }, field: "acquired_odometer"},
-		{name: "an odometer too large", edit: func(in *store.VehicleInput) { in.AcquiredOdometer = ptr(int64(1) << 31) }, field: "acquired_odometer"},
-		{name: "NUL in notes", edit: func(in *store.VehicleInput) { in.Notes = "a\x00b" }, field: "notes"},
-		{name: "details not an object", edit: func(in *store.VehicleInput) { in.Details = json.RawMessage(`[]`) }, field: "details"},
-		{name: "details jsonb refuses", edit: func(in *store.VehicleInput) {
-			in.Details = json.RawMessage(`{"paint": "a\u0000b"}`)
-		}, field: "details"},
+		{name: "valid", details: `{}`},
+		{name: "a rule Normalize checks", details: `[]`, field: "details"},
+		{name: "details PostgreSQL refuses", details: `{"paint": "a\u0000b"}`, field: "details"},
+		// Go allows any digits without an exponent; numeric keeps at most
+		// 16383 after the point.
+		{name: "a number beyond numeric", details: `{"total": 0.` + strings.Repeat("0", 16383) + `1}`, field: "details"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			in := base()
-			tt.edit(&in)
-			_, err := s.CreateVehicle(t.Context(), 0, in)
+			f := vehicle.Fields{Name: tt.name, DistanceUnit: vehicle.Miles, VolumeUnit: vehicle.USGallons,
+				Details: json.RawMessage(tt.details)}
+			_, err := s.CreateVehicle(t.Context(), 0, f)
 			var invalid *check.Error
 			switch {
 			case tt.field == "" && err != nil:
 				t.Fatalf("CreateVehicle() error = %v, want none", err)
 			case tt.field != "" && (!errors.As(err, &invalid) || invalid.Field != tt.field):
 				t.Fatalf("CreateVehicle() error = %v, want a check.Error for %s", err, tt.field)
-			case tt.field != "" && strings.Contains(invalid.Error(), "\a"):
+			case tt.field != "" && strings.Contains(invalid.Error(), "paint"):
 				t.Fatalf("check.Error %q repeats the input", invalid.Error())
+			}
+			var count int
+			if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM vehicles WHERE name = $1`, tt.name).Scan(&count); err != nil {
+				t.Fatalf("count vehicles: %v", err)
+			}
+			if want := map[bool]int{true: 1, false: 0}[tt.field == ""]; count != want {
+				t.Fatalf("%d vehicles named %q, want %d", count, tt.name, want)
 			}
 		})
 	}

@@ -35,6 +35,21 @@ func TestOpenReadOnlyRejectsWrites(t *testing.T) {
 	}
 }
 
+// TestOpenScansTimestampsInUTC checks that an instant comes back in UTC
+// whatever the server's or the host's zone, so API bodies and change events
+// don't vary with where Shadetree runs.
+func TestOpenScansTimestampsInUTC(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.NewPool(t)
+	var at time.Time
+	if err := pool.QueryRow(t.Context(), `SELECT '2024-02-13 10:00:00-06'::timestamptz`).Scan(&at); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if want := time.Date(2024, 2, 13, 16, 0, 0, 0, time.UTC); at.Location() != time.UTC || !at.Equal(want) {
+		t.Fatalf("scanned %v in %v, want %v in UTC", at, at.Location(), want)
+	}
+}
+
 func TestIdentity(t *testing.T) {
 	t.Parallel()
 	url := dbtest.NewDatabase(t)

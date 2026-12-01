@@ -13,12 +13,13 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 // stubStore is a synthetic [Store]. With block set, every call waits until
 // its context is done and returns the context's error.
 type stubStore struct {
-	vehicles   []store.Vehicle
+	vehicles   []vehicle.Vehicle
 	vehicleErr error
 	fillsErr   error
 	pingErr    error
@@ -40,21 +41,21 @@ func (s stubStore) wait(ctx context.Context) error {
 	return ctx.Err()
 }
 
-func (s stubStore) Vehicles(ctx context.Context) ([]store.Vehicle, error) {
+func (s stubStore) Vehicles(ctx context.Context) ([]vehicle.Vehicle, error) {
 	if err := s.wait(ctx); err != nil {
 		return nil, err
 	}
 	return s.vehicles, nil
 }
 
-func (s stubStore) Vehicle(ctx context.Context, id int64) (store.Vehicle, error) {
+func (s stubStore) Vehicle(ctx context.Context, id int64) (vehicle.Vehicle, error) {
 	if err := s.wait(ctx); err != nil {
-		return store.Vehicle{}, err
+		return vehicle.Vehicle{}, err
 	}
 	if s.vehicleErr != nil {
-		return store.Vehicle{}, s.vehicleErr
+		return vehicle.Vehicle{}, s.vehicleErr
 	}
-	return store.Vehicle{ID: id, Name: "Example Coupe", DistanceUnit: "mi", VolumeUnit: "us_gal"}, nil
+	return vehicle.Vehicle{ID: id, Fields: vehicle.Fields{Name: "Example Coupe", DistanceUnit: "mi", VolumeUnit: "us_gal"}}, nil
 }
 
 func (s stubStore) Fills(ctx context.Context, _ int64) ([]store.Fill, error) {
@@ -156,7 +157,7 @@ func TestPageStoreFailures(t *testing.T) {
 
 func TestFleetCount(t *testing.T) {
 	t.Parallel()
-	vehicle := store.Vehicle{ID: 1, Name: "Example Coupe", DistanceUnit: "mi", VolumeUnit: "us_gal"}
+	example := vehicle.Vehicle{ID: 1, Fields: vehicle.Fields{Name: "Example Coupe", DistanceUnit: "mi", VolumeUnit: "us_gal"}}
 	tests := []struct {
 		vehicles int
 		want     string
@@ -166,9 +167,9 @@ func TestFleetCount(t *testing.T) {
 		{2, `<p class="lede">2 vehicles</p>`},
 	}
 	for _, test := range tests {
-		vehicles := make([]store.Vehicle, test.vehicles)
+		vehicles := make([]vehicle.Vehicle, test.vehicles)
 		for i := range vehicles {
-			vehicles[i] = vehicle
+			vehicles[i] = example
 		}
 		code, body := serve(t, stubStore{vehicles: vehicles}, pageTimeout, "/")
 		if code != http.StatusOK || !strings.Contains(body, test.want) {

@@ -113,7 +113,8 @@ Conventions:
   shifts.
 - VIN, plate, and model year are optional, since historic vehicles may lack a
   modern VIN. A registration is not a vehicle identity.
-- Enumerations are `text`, validated in Go. Records carry `created_at` and
+- Enumerations are `text`, held in Go as named string types and validated
+  there. Records carry `created_at` and
   `updated_at`, and a user's delete sets `deleted_at`. Records also carry
   nullable `created_by` and `updated_by`: `created_by` stays null on imported
   rows, and `updated_by` records whoever edits a row, including an imported
@@ -131,6 +132,26 @@ Conventions:
   for metric ones. Values are never converted between unit systems.
 - Notes are plain text, rendered escaped with line breaks preserved. There is no
   Markdown renderer.
+
+### Records in Go
+
+Each kind of record has its own package, such as `internal/vehicle`, holding
+its type, the fields a person writes, and the rules that need no database.
+That package is the record's one definition, because a field described in
+several places drifts:
+
+- The store imports it to read and write the record, and it never imports
+  the store.
+- The API sends and receives it as it is, so its JSON tags are the wire
+  format, and a change event holds the same JSON as the API.
+- Every value has its true type in Go and in the schema. A date is a
+  `civil.Date` in a `date` column, never a string. An exact decimal is a
+  scaled integer type that carries its scale through its own SQL and JSON
+  methods. Money is integer cents.
+- Nullability matches across layers: a column that allows NULL is a pointer
+  in Go and `null` in JSON, and a NOT NULL column is a plain value. NOT NULL
+  text uses `""` when unrecorded, and `details` uses `{}`.
+- Instants are UTC, and dates are `YYYY-MM-DD`.
 
 ## Imports
 

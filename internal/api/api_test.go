@@ -19,6 +19,7 @@ import (
 	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/workrecord"
 )
 
 // goodToken is the one token stubAuth accepts. It is synthetic.
@@ -89,18 +90,20 @@ func (s stubStore) ReplaceVehicle(context.Context, int64, int64, vehicle.Fields)
 
 func (s stubStore) DeleteVehicle(context.Context, int64, int64) error { return s.fail() }
 
-func (s stubStore) WorkRecords(context.Context, int64) ([]store.WorkRecord, error) { return nil, s.err }
-
-func (s stubStore) WorkRecord(context.Context, int64) (store.WorkRecord, error) {
-	return store.WorkRecord{}, s.fail()
+func (s stubStore) WorkRecords(context.Context, int64) ([]workrecord.WorkRecord, error) {
+	return nil, s.err
 }
 
-func (s stubStore) CreateWorkRecord(context.Context, int64, store.WorkRecordInput) (store.WorkRecord, error) {
-	return store.WorkRecord{}, s.fail()
+func (s stubStore) WorkRecord(context.Context, int64) (workrecord.WorkRecord, error) {
+	return workrecord.WorkRecord{}, s.fail()
 }
 
-func (s stubStore) ReplaceWorkRecord(context.Context, int64, int64, store.WorkRecordInput) (store.WorkRecord, error) {
-	return store.WorkRecord{}, s.fail()
+func (s stubStore) CreateWorkRecord(context.Context, int64, workrecord.Fields) (workrecord.WorkRecord, error) {
+	return workrecord.WorkRecord{}, s.fail()
+}
+
+func (s stubStore) ReplaceWorkRecord(context.Context, int64, int64, workrecord.Fields) (workrecord.WorkRecord, error) {
+	return workrecord.WorkRecord{}, s.fail()
 }
 
 func (s stubStore) DeleteWorkRecord(context.Context, int64, int64) error { return s.fail() }

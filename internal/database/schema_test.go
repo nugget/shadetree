@@ -163,6 +163,12 @@ func TestSchemaRejects(t *testing.T) {
 			code: foreignKeyViolation, want: "work_record_jobs_vehicle_job_id_fkey",
 		},
 		{
+			name: "work record line without a unit",
+			sql:  `INSERT INTO work_record_lines (work_record_id, unit) VALUES ($1, NULL)`,
+			args: []any{p.workRecord},
+			code: notNullViolation, want: "unit",
+		},
+		{
 			name: "attachment without an owner",
 			sql:  `INSERT INTO attachments (owner_id, url) VALUES (1, 'https://example.com/manual.pdf')`,
 			code: notNullViolation, want: "owner_type",

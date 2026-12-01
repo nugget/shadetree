@@ -8,8 +8,10 @@ import (
 	jsonv2 "encoding/json/v2"
 	"fmt"
 	"log/slog"
+	"maps"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -19,17 +21,31 @@ import (
 	"github.com/nugget/shadetree/internal/civil"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/workrecord"
 )
 
-// record names a stored type, the Fields type it embeds, and its table.
+// record names a stored type, the Fields type it embeds, its table, and the
+// rows it keeps in tables of their own.
 type record struct {
 	stored, fields reflect.Type
 	table          string
+	children       []child
+}
+
+// child is a record's slice of rows that live in a table of their own, such
+// as a work record's lines. The table adds an identity and the parent's ID,
+// which the row type leaves out because the record holds its rows in order.
+type child struct {
+	key, table, parent string
+	row                reflect.Type
 }
 
 // records are every garage record the store reads and writes.
 var records = []record{
-	{reflect.TypeFor[vehicle.Vehicle](), reflect.TypeFor[vehicle.Fields](), "vehicles"},
+	{stored: reflect.TypeFor[vehicle.Vehicle](), fields: reflect.TypeFor[vehicle.Fields](), table: "vehicles"},
+	{stored: reflect.TypeFor[workrecord.WorkRecord](), fields: reflect.TypeFor[workrecord.Fields](), table: "work_records",
+		children: []child{{key: "lines", table: "work_record_lines", parent: "work_record_id",
+			row: reflect.TypeFor[workrecord.Line]()}}},
 }
 
 // serverKeys are the keys a stored record adds to its Fields.
@@ -103,8 +119,24 @@ func TestRecordTypes(t *testing.T) {
 	}
 }
 
+// decimals maps each scaled decimal type to the numeric column that holds
+// it, with the precision and scale its package declares, so the Go limits
+// and the column can't drift apart.
+var decimals = map[reflect.Type]string{
+	reflect.TypeFor[workrecord.Quantity](): numeric(int64(workrecord.MaxQuantity), workrecord.QuantityScale),
+}
+
+// numeric is the column type whose precision is the digits in largest, a
+// scaled value, and whose scale is scale.
+func numeric(largest int64, scale int) string {
+	return fmt.Sprintf("numeric(%d,%d)", len(strconv.FormatInt(largest, 10)), scale)
+}
+
 // columnType says which PostgreSQL type holds a Go field's type.
 func columnType(t reflect.Type) string {
+	if column, ok := decimals[t]; ok {
+		return column
+	}
 	switch t {
 	case reflect.TypeFor[civil.Date]():
 		return "date"
@@ -124,16 +156,36 @@ func columnType(t reflect.Type) string {
 	return "unknown Go type " + t.String()
 }
 
-// schemaProblems lists every way r's types disagree with its table: a key
-// with no column, a column of the wrong type, a pointer whose column is NOT
-// NULL or a value whose column allows NULL, and a column no field holds
-// other than the audit columns.
+// schemaProblems lists every way r's types disagree with its tables, as
+// tableProblems describes; the audit columns need no field, and a child
+// table's identity and parent ID need none either.
 func schemaProblems(t *testing.T, pool *pgxpool.Pool, r record) []string {
 	t.Helper()
-	rows, err := pool.Query(t.Context(), `SELECT column_name, data_type, is_nullable = 'YES'
-		FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1`, r.table)
+	problems := tableProblems(t, pool, r.table, r.stored, r.children, auditColumns)
+	for _, c := range r.children {
+		problems = append(problems, tableProblems(t, pool, c.table, c.row, nil, []string{"id", c.parent})...)
+	}
+	slices.Sort(problems)
+	return problems
+}
+
+// tableProblems lists every way typ disagrees with table: a key with no
+// column, a column of the wrong type, a pointer whose column is NOT NULL or
+// a value whose column allows NULL, and a column that no field holds and
+// spare does not name. A child's key names its rows rather than a column,
+// and its field must be a slice of the child's row type.
+func tableProblems(t *testing.T, pool *pgxpool.Pool, table string, typ reflect.Type, children []child,
+	spare []string) []string {
+	t.Helper()
+	// A numeric column's type includes its precision and scale, which a
+	// scaled decimal type depends on.
+	rows, err := pool.Query(t.Context(), `SELECT column_name,
+			CASE WHEN data_type = 'numeric' THEN format('numeric(%s,%s)', numeric_precision, numeric_scale)
+				ELSE data_type END,
+			is_nullable = 'YES'
+		FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = $1`, table)
 	if err != nil {
-		t.Fatalf("read %s columns: %v", r.table, err)
+		t.Fatalf("read %s columns: %v", table, err)
 	}
 	type column struct {
 		kind     string
@@ -144,14 +196,22 @@ func schemaProblems(t *testing.T, pool *pgxpool.Pool, r record) []string {
 		var name string
 		var c column
 		if err := rows.Scan(&name, &c.kind, &c.nullable); err != nil {
-			t.Fatalf("scan %s columns: %v", r.table, err)
+			t.Fatalf("scan %s columns: %v", table, err)
 		}
 		columns[name] = c
 	}
 	if err := rows.Err(); err != nil {
-		t.Fatalf("read %s columns: %v", r.table, err)
+		t.Fatalf("read %s columns: %v", table, err)
+	}
+	if len(columns) == 0 {
+		return []string{"no table " + table}
 	}
 	var problems []string
+	held := map[string]child{}
+	for _, c := range children {
+		held[c.key] = c
+	}
+	unseen := maps.Clone(held)
 	var walk func(reflect.Type)
 	walk = func(typ reflect.Type) {
 		for f := range typ.Fields() {
@@ -160,9 +220,16 @@ func schemaProblems(t *testing.T, pool *pgxpool.Pool, r record) []string {
 				continue
 			}
 			key, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+			if c, ok := held[key]; ok {
+				delete(unseen, key)
+				if want := reflect.SliceOf(c.row); f.Type != want {
+					problems = append(problems, fmt.Sprintf("%s.%s: Go %v, want %v", table, key, f.Type, want))
+				}
+				continue
+			}
 			c, ok := columns[key]
 			if !ok {
-				problems = append(problems, fmt.Sprintf("%s has no column %s", r.table, key))
+				problems = append(problems, fmt.Sprintf("%s has no column %s", table, key))
 				continue
 			}
 			delete(columns, key)
@@ -171,22 +238,24 @@ func schemaProblems(t *testing.T, pool *pgxpool.Pool, r record) []string {
 				goType = goType.Elem()
 			}
 			if pointer != c.nullable {
-				problems = append(problems, fmt.Sprintf("%s.%s: Go pointer %t, but the column allows NULL %t", r.table, key, pointer, c.nullable))
+				problems = append(problems, fmt.Sprintf("%s.%s: Go pointer %t, but the column allows NULL %t", table, key, pointer, c.nullable))
 			}
 			want := columnType(goType)
 			integer := want == "integer type" && (c.kind == "smallint" || c.kind == "integer" || c.kind == "bigint")
 			if c.kind != want && !integer {
-				problems = append(problems, fmt.Sprintf("%s.%s: Go %v belongs in %s, but the column is %s", r.table, key, f.Type, want, c.kind))
+				problems = append(problems, fmt.Sprintf("%s.%s: Go %v belongs in %s, but the column is %s", table, key, f.Type, want, c.kind))
 			}
 		}
 	}
-	walk(r.stored)
+	walk(typ)
+	for key, c := range unseen {
+		problems = append(problems, fmt.Sprintf("%v has no field %s for its %s rows", typ, key, c.table))
+	}
 	for name := range columns {
-		if !slices.Contains(auditColumns, name) {
-			problems = append(problems, fmt.Sprintf("%s.%s is a column no Go field holds", r.table, name))
+		if !slices.Contains(spare, name) {
+			problems = append(problems, fmt.Sprintf("%s.%s is a column no Go field holds", table, name))
 		}
 	}
-	slices.Sort(problems)
 	return problems
 }
 
@@ -211,6 +280,15 @@ type (
 		Make int `json:"make"`
 		// Notes is not a vehicles column at all.
 		Notes string `json:"nothing"`
+		// Lines are rows of work_record_lines, checked as driftLine.
+		Lines []driftLine `json:"lines"`
+	}
+	driftLine struct {
+		// Quantity is a plain integer, which loses its scale, and a value,
+		// but its column is a nullable numeric.
+		Quantity int64 `json:"quantity"`
+		// CostCents is a quantity, but its column holds cents.
+		CostCents *workrecord.Quantity `json:"cost_cents"`
 	}
 	drift struct {
 		ID int64 `json:"id"`
@@ -233,7 +311,11 @@ func (driftFields) String() string { return "" }
 // TestGuardsCatchDrift proves each guard fails on the mistake it names.
 func TestGuardsCatchDrift(t *testing.T) {
 	t.Parallel()
-	r := record{reflect.TypeFor[drift](), reflect.TypeFor[driftFields](), "vehicles"}
+	r := record{stored: reflect.TypeFor[drift](), fields: reflect.TypeFor[driftFields](), table: "vehicles",
+		children: []child{
+			{key: "lines", table: "work_record_lines", parent: "work_record_id", row: reflect.TypeFor[workrecord.Line]()},
+			{key: "jobs", table: "nowhere", parent: "drift_id", row: reflect.TypeFor[driftLine]()},
+		}}
 	types := strings.Join(typeProblems(r), "\n")
 	for _, want := range []string{
 		"repeats a JSON key", "implements fmt.Stringer",
@@ -249,9 +331,27 @@ func TestGuardsCatchDrift(t *testing.T) {
 		"vehicles.make: Go int belongs in integer type, but the column is text",
 		"vehicles has no column nothing",
 		"vehicles.vin is a column no Go field holds",
+		"vehicles.lines: Go []store_test.driftLine, want []workrecord.Line",
+		"store_test.drift has no field jobs for its nowhere rows",
+		"no table nowhere",
 	} {
 		if !strings.Contains(schema, want) {
 			t.Errorf("schemaProblems() =\n%s\nwant %q", schema, want)
 		}
+	}
+	lines := strings.Join(tableProblems(t, dbtest.NewPool(t), "work_record_lines", reflect.TypeFor[driftLine](), nil,
+		[]string{"id", "work_record_id"}), "\n")
+	for _, want := range []string{
+		"work_record_lines.quantity: Go pointer false, but the column allows NULL true",
+		"work_record_lines.quantity: Go int64 belongs in integer type, but the column is numeric(10,3)",
+		"work_record_lines.cost_cents: Go *workrecord.Quantity belongs in numeric(10,3), but the column is bigint",
+		"work_record_lines.unit is a column no Go field holds",
+	} {
+		if !strings.Contains(lines, want) {
+			t.Errorf("tableProblems() =\n%s\nwant %q", lines, want)
+		}
+	}
+	if strings.Contains(lines, "work_record_lines.id ") || strings.Contains(lines, "work_record_id is a column") {
+		t.Errorf("tableProblems() =\n%s\nwant no problem with the spare columns", lines)
 	}
 }

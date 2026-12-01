@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -80,19 +79,6 @@ func writeEvent[T any](ctx context.Context, tx pgx.Tx, actor int64, entity strin
 	if _, err := tx.Exec(ctx, `INSERT INTO events (user_id, entity_type, entity_id, action, data)
 		VALUES (NULLIF($1::bigint, 0), $2, $3, $4, $5::jsonb)`, actor, entity, id, action, string(data)); err != nil {
 		return fmt.Errorf("record %s event: %w", action, database.Redact(err))
-	}
-	return nil
-}
-
-// checkDate requires text to be empty or a YYYY-MM-DD date from
-// [check.EarliestYear] on.
-func checkDate(field, text string) error {
-	if text == "" {
-		return nil
-	}
-	day, err := time.Parse(time.DateOnly, text)
-	if err != nil || day.Year() < check.EarliestYear {
-		return &check.Error{Field: field, Problem: fmt.Sprintf("must be a date as YYYY-MM-DD from %d on", check.EarliestYear)}
 	}
 	return nil
 }

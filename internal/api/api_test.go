@@ -30,7 +30,8 @@ const goodToken = "shadetree_0123456789abcdef_" + "00112233445566778899aabbccdde
 // version route must convert and drop.
 var testOptions = Options{
 	Build: buildinfo.Info{Version: "v1.2.3", Revision: "0123456789abcdef0123456789abcdef01234567", Branch: "main",
-		BuildDate: "2026-01-02T03:04:05Z", BuildUser: "builder@example", GoVersion: "go1.27.4", Platform: "linux/amd64"},
+		BuildDate: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), BuildUser: "builder@example", GoVersion: "go1.27.4",
+		Platform: "linux/amd64"},
 	StartedAt: time.Date(2026, 1, 2, 3, 4, 5, 999, time.FixedZone("UTC-6", -6*60*60)),
 }
 

@@ -13,8 +13,9 @@ vehicles and fuel history into PostgreSQL, and `shadetree serve` shows the
 fleet and each vehicle's fuel log with MPG on a loopback address, without
 sign-in. A JSON API, under `/api/v1/`, answers clients that present an API
 token, which `shadetree token create` issues. It reads, writes, and deletes
-vehicles and work records, recording who changed what; the
-[api package](internal/api/api.go) documents its routes. The database holds a
+vehicles and work records, recording who changed what. The
+[api package](internal/api/api.go) describes the server, and each resource
+has a package beside it. The database holds a
 prototype schema for the whole MVP object model, including maintenance
 schedules that nothing reads or writes yet. The current milestone is **M2 API in production** in the
 [roadmap](#roadmap).

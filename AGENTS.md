@@ -53,6 +53,10 @@ scope and read existing code before making changes.
 - Describe contracts, not signatures: units, ordering, valid inputs, zero and nil
   behavior, ownership and cleanup, errors, and concurrency guarantees where they
   matter. Distinguish implemented behavior from future requirements.
+- Comment why, not how. Say what a thing is for and why it works the way it
+  does; don't list fields, JSON keys, or steps that the types and code already
+  show. Link the type that holds the details, such as `[store.Vehicle]`,
+  instead of restating them.
 - Use `[Identifier]` links for related Go symbols and GoDoc headings for longer
   package documentation. Add runnable `Example*` tests for primary usage patterns
   where they help explain the contract; keep data synthetic and output stable.

@@ -1,17 +1,111 @@
-package api
+package vehicles_test
 
 import (
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/nugget/shadetree/internal/account"
+	"github.com/nugget/shadetree/internal/api/httpjson"
+	"github.com/nugget/shadetree/internal/api/vehicles"
 	"github.com/nugget/shadetree/internal/store"
 )
+
+func ptr[T any](v T) *T { return &v }
+
+// errAny is a store failure that is not an outage.
+var errAny = errors.New("unexpected failure")
+
+// stubStore answers with its vehicles, or fails every call with err. A
+// method that finds no vehicle with the requested ID returns
+// store.ErrNotFound, and a create returns the first vehicle.
+type stubStore struct {
+	vehicles []store.Vehicle
+	err      error
+	calls    *[]storeCall
+}
+
+// storeCall is one method call that stubStore saw, other than Vehicles.
+type storeCall struct {
+	Method  string
+	Actor   int64
+	ID      int64
+	Vehicle store.VehicleInput
+}
+
+func (s stubStore) Vehicles(context.Context) ([]store.Vehicle, error) { return s.vehicles, s.err }
+
+func (s stubStore) Vehicle(_ context.Context, id int64) (store.Vehicle, error) {
+	s.note(storeCall{Method: "Vehicle", ID: id})
+	return s.find(id)
+}
+
+func (s stubStore) CreateVehicle(_ context.Context, actor int64, in store.VehicleInput) (store.Vehicle, error) {
+	s.note(storeCall{Method: "CreateVehicle", Actor: actor, Vehicle: in})
+	if s.err != nil || len(s.vehicles) == 0 {
+		return store.Vehicle{}, cmp.Or(s.err, errors.New("stubStore has no vehicle to return"))
+	}
+	return s.vehicles[0], nil
+}
+
+func (s stubStore) ReplaceVehicle(_ context.Context, actor, id int64, in store.VehicleInput) (store.Vehicle, error) {
+	s.note(storeCall{Method: "ReplaceVehicle", Actor: actor, ID: id, Vehicle: in})
+	return s.find(id)
+}
+
+func (s stubStore) DeleteVehicle(_ context.Context, actor, id int64) error {
+	s.note(storeCall{Method: "DeleteVehicle", Actor: actor, ID: id})
+	_, err := s.find(id)
+	return err
+}
+
+func (s stubStore) find(id int64) (store.Vehicle, error) {
+	if s.err != nil {
+		return store.Vehicle{}, s.err
+	}
+	for _, v := range s.vehicles {
+		if v.ID == id {
+			return v, nil
+		}
+	}
+	return store.Vehicle{}, store.ErrNotFound
+}
+
+func (s stubStore) note(c storeCall) {
+	if s.calls != nil {
+		*s.calls = append(*s.calls, c)
+	}
+}
+
+// serve sends one request to the vehicle routes as user 7, as the server
+// would after authenticating it, and returns the response and the routes'
+// log.
+func serve(t *testing.T, s vehicles.Store, method, path, body string, headers ...string) (*httptest.ResponseRecorder, string) {
+	t.Helper()
+	var log bytes.Buffer
+	mux := http.NewServeMux()
+	for pattern, route := range vehicles.Routes(s, httpjson.NewResponder(slog.New(slog.NewJSONHandler(&log, nil)))) {
+		mux.HandleFunc(pattern, route)
+	}
+	ctx := account.NewContext(t.Context(), account.Principal{UserID: 7})
+	r := httptest.NewRequestWithContext(ctx, method, path, strings.NewReader(body))
+	for i := 0; i+1 < len(headers); i += 2 {
+		r.Header.Add(headers[i], headers[i+1])
+	}
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, r)
+	return w, log.String()
+}
 
 // exampleVehicle is the synthetic vehicle the stub store holds.
 var exampleVehicle = store.Vehicle{ID: 3, Name: "Example Coupe", ModelYear: ptr(2006), Make: "Example", Model: "Coupe",
@@ -30,8 +124,7 @@ const exampleVehicleJSON = `{"id":3,"name":"Example Coupe","model_year":2006,"ma
 
 func TestVehicleRoutes(t *testing.T) {
 	t.Parallel()
-	auth := []string{"Authorization", "Bearer " + goodToken}
-	withJSON := append(append([]string{}, auth...), "Content-Type", "application/json")
+	withJSON := []string{"Content-Type", "application/json"}
 	vehicles := []store.Vehicle{exampleVehicle}
 	tests := []struct {
 		name       string
@@ -45,16 +138,16 @@ func TestVehicleRoutes(t *testing.T) {
 		wantBody   string
 		wantCalls  []storeCall
 	}{
-		{name: "list", vehicles: vehicles, method: http.MethodGet, path: "/api/v1/vehicles", headers: auth,
+		{name: "list", vehicles: vehicles, method: http.MethodGet, path: "/api/v1/vehicles",
 			wantStatus: http.StatusOK, wantBody: `{"vehicles":[` + exampleVehicleJSON + `]}`},
 		{name: "list unavailable", err: fmt.Errorf("list vehicles: %w", context.DeadlineExceeded), method: http.MethodGet,
-			path: "/api/v1/vehicles", headers: auth, wantStatus: http.StatusServiceUnavailable, wantBody: `{"error":"unavailable"}`},
-		{name: "get", vehicles: vehicles, method: http.MethodGet, path: "/api/v1/vehicles/3", headers: auth,
+			path: "/api/v1/vehicles", wantStatus: http.StatusServiceUnavailable, wantBody: `{"error":"unavailable"}`},
+		{name: "get", vehicles: vehicles, method: http.MethodGet, path: "/api/v1/vehicles/3",
 			wantStatus: http.StatusOK, wantBody: exampleVehicleJSON, wantCalls: []storeCall{{Method: "Vehicle", ID: 3}}},
-		{name: "get unknown", vehicles: vehicles, method: http.MethodGet, path: "/api/v1/vehicles/4", headers: auth,
+		{name: "get unknown", vehicles: vehicles, method: http.MethodGet, path: "/api/v1/vehicles/4",
 			wantStatus: http.StatusNotFound, wantBody: `{"error":"not_found"}`},
 		{name: "get a malformed ID", vehicles: vehicles, method: http.MethodGet, path: "/api/v1/vehicles/three",
-			headers: auth, wantStatus: http.StatusNotFound, wantBody: `{"error":"not_found"}`},
+			wantStatus: http.StatusNotFound, wantBody: `{"error":"not_found"}`},
 		{name: "create", vehicles: vehicles, method: http.MethodPost, path: "/api/v1/vehicles", headers: withJSON,
 			body: `{"name": "Example Coupe", "model_year": 2006, "make": "Example", "model": "Coupe",
 				"vin": "EXAMPLEVIN0000001", "plate": "EXM123", "distance_unit": "mi", "volume_unit": "us_gal",
@@ -81,7 +174,7 @@ func TestVehicleRoutes(t *testing.T) {
 		{name: "unknown key", method: http.MethodPost, path: "/api/v1/vehicles", headers: withJSON,
 			body: `{"name": "Example Coupe", "colour": "red"}`, wantStatus: http.StatusBadRequest,
 			wantBody: `{"error":"invalid_request","detail":"body: unknown field \"colour\""}`},
-		{name: "no content type", method: http.MethodPost, path: "/api/v1/vehicles", headers: auth, body: `{}`,
+		{name: "no content type", method: http.MethodPost, path: "/api/v1/vehicles", body: `{}`,
 			wantStatus: http.StatusUnsupportedMediaType, wantBody: `{"error":"unsupported_media_type"}`},
 		{name: "replace", vehicles: vehicles, method: http.MethodPut, path: "/api/v1/vehicles/3", headers: withJSON,
 			body: `{"name": "Example Coupe", "distance_unit": "km", "volume_unit": "l"}`, wantStatus: http.StatusOK,
@@ -92,14 +185,14 @@ func TestVehicleRoutes(t *testing.T) {
 		{name: "replace imported", err: store.ErrReadOnly, method: http.MethodPut, path: "/api/v1/vehicles/3",
 			headers: withJSON, body: `{"name": "Example Coupe"}`, wantStatus: http.StatusConflict,
 			wantBody: `{"error":"read_only","detail":"imported records change only through their importer"}`},
-		{name: "delete", vehicles: vehicles, method: http.MethodDelete, path: "/api/v1/vehicles/3", headers: auth,
+		{name: "delete", vehicles: vehicles, method: http.MethodDelete, path: "/api/v1/vehicles/3",
 			wantStatus: http.StatusNoContent, wantCalls: []storeCall{{Method: "DeleteVehicle", Actor: 7, ID: 3}}},
-		{name: "delete unknown", vehicles: vehicles, method: http.MethodDelete, path: "/api/v1/vehicles/4", headers: auth,
+		{name: "delete unknown", vehicles: vehicles, method: http.MethodDelete, path: "/api/v1/vehicles/4",
 			wantStatus: http.StatusNotFound, wantBody: `{"error":"not_found"}`},
 		{name: "delete imported", err: store.ErrReadOnly, method: http.MethodDelete, path: "/api/v1/vehicles/3",
-			headers: auth, wantStatus: http.StatusConflict},
+			wantStatus: http.StatusConflict},
 		{name: "delete faults", err: fmt.Errorf("delete vehicle 3: %w", errAny), method: http.MethodDelete,
-			path: "/api/v1/vehicles/3", headers: auth, wantStatus: http.StatusInternalServerError,
+			path: "/api/v1/vehicles/3", wantStatus: http.StatusInternalServerError,
 			wantBody: `{"error":"internal_error"}`},
 	}
 	for _, test := range tests {
@@ -107,7 +200,7 @@ func TestVehicleRoutes(t *testing.T) {
 			t.Parallel()
 			var calls []storeCall
 			s := stubStore{vehicles: test.vehicles, err: test.err, calls: &calls}
-			w, log := callWithBody(t, stubAuth{}, s, test.method, test.path, test.body, test.headers...)
+			w, log := serve(t, s, test.method, test.path, test.body, test.headers...)
 			if w.Code != test.wantStatus {
 				t.Fatalf("%s %s = %d, want %d; body %s", test.method, test.path, w.Code, test.wantStatus, w.Body.String())
 			}

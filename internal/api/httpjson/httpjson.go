@@ -1,0 +1,109 @@
+// Package httpjson holds the conventions every API route shares, so a client
+// meets the same rules everywhere and a new resource can't drift from them.
+//
+// Requests and responses are JSON. A request body must be exactly what its
+// route expects, because a misspelled or unexpected key would otherwise be
+// dropped without a word and the client would believe it had been saved.
+//
+// A failure is an [ErrorBody]: a short code a client can act on, and for a
+// refused request a detail that names the field and the problem. Neither
+// ever repeats what the client sent, so both are safe to log and to show,
+// even when a body carries a VIN or a plate. The codes are:
+//
+//   - invalid_request (400): the body or a value breaks a rule; detail says which.
+//   - not_found (404): no such record, or it was deleted.
+//   - read_only (409): an importer owns the record until its source cuts over.
+//   - too_large (413) and unsupported_media_type (415): the body itself.
+//   - unauthorized (401): set by the server; it never says why.
+//   - unavailable (503): the database can't be reached now; try again later.
+//   - internal_error (500): anything else, which the server logs.
+package httpjson
+
+import (
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+
+	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/store"
+)
+
+// ErrorBody is the body of every failure. Error is the code a client acts
+// on, and Detail says what to fix without repeating the client's values.
+type ErrorBody struct {
+	Error  string `json:"error"`
+	Detail string `json:"detail,omitempty"`
+}
+
+// Responder answers requests the same way for every route, and logs what a
+// failure's code doesn't tell the client. Make one with [NewResponder]; it
+// holds no state beyond its logger, so it is safe for concurrent use.
+type Responder struct {
+	logger *slog.Logger
+}
+
+// NewResponder returns a Responder that logs to logger, which must not be
+// nil.
+func NewResponder(logger *slog.Logger) Responder { return Responder{logger: logger} }
+
+// JSON writes body as the response with status. A body that can't be
+// encoded is a programming error and gets a plain 500. A failed write
+// usually means the client went away, so it is logged only at Debug level.
+func (o Responder) JSON(w http.ResponseWriter, r *http.Request, status int, body any) {
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		o.logger.ErrorContext(r.Context(), "api request failed", "path", r.URL.Path, "error", err)
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	if _, err := w.Write(append(encoded, '\n')); err != nil {
+		o.logger.DebugContext(r.Context(), "write response failed", "path", r.URL.Path, "error", err)
+	}
+}
+
+// Error answers a store method's error: [store.ErrNotFound] as not_found,
+// [store.ErrReadOnly] as read_only, a *[store.ValidationError] as
+// invalid_request with its field and problem, and anything else as
+// [Responder.Fail] does.
+func (o Responder) Error(w http.ResponseWriter, r *http.Request, err error) {
+	var invalid *store.ValidationError
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		o.NotFound(w, r)
+	case errors.Is(err, store.ErrReadOnly):
+		o.JSON(w, r, http.StatusConflict, ErrorBody{Error: "read_only",
+			Detail: "imported records change only through their importer"})
+	case errors.As(err, &invalid):
+		o.Invalid(w, r, invalid.Error())
+	default:
+		o.Fail(w, r, err)
+	}
+}
+
+// Fail answers a request whose database work failed, after logging err as
+// "api request failed". The client hears only whether retrying could help:
+// unavailable when [database.Unavailable] judges it an outage, and
+// internal_error otherwise. The cause stays in the log, since it can name
+// the database.
+func (o Responder) Fail(w http.ResponseWriter, r *http.Request, err error) {
+	o.logger.ErrorContext(r.Context(), "api request failed", "path", r.URL.Path, "error", err)
+	if database.Unavailable(err) {
+		o.JSON(w, r, http.StatusServiceUnavailable, ErrorBody{Error: "unavailable"})
+		return
+	}
+	o.JSON(w, r, http.StatusInternalServerError, ErrorBody{Error: "internal_error"})
+}
+
+// Invalid answers invalid_request with detail, which must not repeat the
+// client's values.
+func (o Responder) Invalid(w http.ResponseWriter, r *http.Request, detail string) {
+	o.JSON(w, r, http.StatusBadRequest, ErrorBody{Error: "invalid_request", Detail: detail})
+}
+
+// NotFound answers not_found.
+func (o Responder) NotFound(w http.ResponseWriter, r *http.Request) {
+	o.JSON(w, r, http.StatusNotFound, ErrorBody{Error: "not_found"})
+}

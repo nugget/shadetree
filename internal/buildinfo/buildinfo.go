@@ -24,6 +24,7 @@ import (
 	"runtime"
 	"runtime/debug"
 	"strings"
+	"time"
 )
 
 // The link-time variables. Builds set them with -ldflags -X, and nothing
@@ -39,7 +40,8 @@ var (
 	// Branch is the branch that was built, such as main.
 	Branch string
 	// BuildDate is when the binary was built, in RFC 3339 UTC, such as
-	// 2026-11-29T23:10:00Z.
+	// 2026-11-29T23:10:00Z. It is text because -X sets only strings; [Read]
+	// parses it.
 	BuildDate string
 	// BuildUser is who built the binary, as user@host.
 	BuildUser string
@@ -47,8 +49,9 @@ var (
 
 // Info is a build identity, as `shadetree version` prints it and GET
 // /api/v1/version reports it. Its JSON keys are part of both formats. Empty
-// strings mean unknown and are left out of the JSON, except Version, which
-// is never empty, and GoVersion and Platform, which are always known.
+// strings and a zero BuildDate mean unknown and are left out of the JSON,
+// except Version, which is never empty, and GoVersion and Platform, which
+// are always known.
 type Info struct {
 	// Version is the release tag, the version scripts/describe derives from
 	// git describe, or the module version the go command stamped, such as
@@ -62,8 +65,8 @@ type Info struct {
 	// Modified reports whether the build's working tree had uncommitted
 	// changes.
 	Modified bool `json:"modified"`
-	// BuildDate is when the binary was built, in RFC 3339 UTC.
-	BuildDate string `json:"build_date,omitempty"`
+	// BuildDate is when the binary was built, in UTC.
+	BuildDate time.Time `json:"build_date,omitzero"`
 	// BuildUser is who built the binary, as user@host.
 	BuildUser string `json:"build_user,omitempty"`
 	// GoVersion is the Go toolchain that built the binary, such as go1.27.4.
@@ -75,12 +78,24 @@ type Info struct {
 
 // Read returns the running binary's identity. A link-time variable that a
 // build set wins over what the go command stamped. Without either, Version
-// is "dev", and Revision, Branch, BuildDate, and BuildUser are empty.
-// Modified is true when the go command stamped uncommitted changes or the
-// version ends in -dirty, as scripts/describe writes it.
+// is "dev", Revision, Branch, and BuildUser are empty, and BuildDate is
+// zero. A BuildDate stamp that isn't RFC 3339 is unknown too, rather than
+// a guess. Modified is true when the go command stamped uncommitted changes
+// or the version ends in -dirty, as scripts/describe writes it.
 func Read() Info {
 	stamped, _ := debug.ReadBuildInfo()
-	return read(stamped, Info{Version: Version, Revision: Revision, Branch: Branch, BuildDate: BuildDate, BuildUser: BuildUser})
+	return read(stamped, Info{Version: Version, Revision: Revision, Branch: Branch, BuildDate: parseDate(BuildDate),
+		BuildUser: BuildUser})
+}
+
+// parseDate reads a BuildDate stamp as an instant in UTC, or the zero time
+// for an empty or malformed one.
+func parseDate(stamp string) time.Time {
+	built, err := time.Parse(time.RFC3339, stamp)
+	if err != nil {
+		return time.Time{}
+	}
+	return built.UTC()
 }
 
 // read combines the link-time values in linked with stamped, the go
@@ -119,7 +134,11 @@ func (i Info) LogValue() slog.Value {
 	attrs = appendKnown(attrs, "revision", i.Revision)
 	attrs = appendKnown(attrs, "branch", i.Branch)
 	attrs = append(attrs, slog.Bool("modified", i.Modified))
-	attrs = appendKnown(attrs, "build_date", i.BuildDate)
+	if !i.BuildDate.IsZero() {
+		// slog writes a time as time.Time.MarshalJSON does, so the event
+		// still matches the JSON.
+		attrs = append(attrs, slog.Time("build_date", i.BuildDate))
+	}
 	attrs = appendKnown(attrs, "build_user", i.BuildUser)
 	attrs = append(attrs, slog.String("go_version", i.GoVersion), slog.String("platform", i.Platform))
 	return slog.GroupValue(attrs...)

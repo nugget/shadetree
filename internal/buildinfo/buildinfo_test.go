@@ -7,7 +7,11 @@ import (
 	"runtime"
 	"runtime/debug"
 	"testing"
+	"time"
 )
+
+// built is the synthetic build time the tests stamp, 2026-11-29T23:10:00Z.
+var built = time.Date(2026, 11, 29, 23, 10, 0, 0, time.UTC)
 
 func TestRead(t *testing.T) {
 	t.Parallel()
@@ -16,7 +20,7 @@ func TestRead(t *testing.T) {
 		{Key: "vcs.modified", Value: "true"},
 	}}
 	release := Info{Version: "v0.0.1", Revision: "2222222222222222222222222222222222222222", Branch: "main",
-		BuildDate: "2026-11-29T23:10:00Z", BuildUser: "runner@build-host"}
+		BuildDate: built, BuildUser: "runner@build-host"}
 	tests := []struct {
 		name    string
 		stamped *debug.BuildInfo
@@ -44,7 +48,12 @@ func TestRead(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			test.want.GoVersion, test.want.Platform = runtime.Version(), runtime.GOOS+"/"+runtime.GOARCH
-			if got := read(test.stamped, test.linked); got != test.want {
+			got := read(test.stamped, test.linked)
+			if !got.BuildDate.Equal(test.want.BuildDate) {
+				t.Errorf("read() BuildDate = %v, want %v", got.BuildDate, test.want.BuildDate)
+			}
+			got.BuildDate, test.want.BuildDate = time.Time{}, time.Time{}
+			if got != test.want {
 				t.Errorf("read() = %+v\nwant %+v", got, test.want)
 			}
 		})
@@ -58,7 +67,7 @@ func TestLogValueMatchesJSON(t *testing.T) {
 	t.Parallel()
 	for _, info := range []Info{
 		{Version: "dev", GoVersion: "go1.27.4", Platform: "linux/amd64"},
-		{Version: "v0.0.1", Revision: "abc", Branch: "main", Modified: true, BuildDate: "2026-11-29T23:10:00Z",
+		{Version: "v0.0.1", Revision: "abc", Branch: "main", Modified: true, BuildDate: built,
 			BuildUser: "user@host", GoVersion: "go1.27.4", Platform: "linux/amd64"},
 	} {
 		var log bytes.Buffer
@@ -89,8 +98,31 @@ func TestReadLinkTimeVariables(t *testing.T) {
 	Version, Revision, Branch = "v0.0.1", "2222222222222222222222222222222222222222", "main"
 	BuildDate, BuildUser = "2026-11-29T23:10:00Z", "runner@build-host"
 	got := Read()
-	if got.Version != Version || got.Revision != Revision || got.Branch != Branch || got.BuildDate != BuildDate ||
-		got.BuildUser != BuildUser {
+	if got.Version != Version || got.Revision != Revision || got.Branch != Branch || !got.BuildDate.Equal(built) ||
+		got.BuildDate.Location() != time.UTC || got.BuildUser != BuildUser {
 		t.Fatalf("Read() = %+v, want the link-time variables", got)
+	}
+}
+
+// TestParseDate checks how Read reads a BuildDate stamp: as an instant in
+// UTC, or as unknown when the build stamped none or a malformed one.
+func TestParseDate(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		stamp string
+		want  time.Time
+	}{
+		{stamp: "2026-11-29T23:10:00Z", want: built},
+		{stamp: "2026-11-29T17:10:00-06:00", want: built},
+		{stamp: ""},
+		{stamp: "2026-11-29"},
+		{stamp: "yesterday"},
+		{stamp: "2026-11-29 23:10:00"},
+	}
+	for _, test := range tests {
+		got := parseDate(test.stamp)
+		if !got.Equal(test.want) || (!got.IsZero() && got.Location() != time.UTC) {
+			t.Errorf("parseDate(%q) = %v, want %v in UTC", test.stamp, got, test.want)
+		}
 	}
 }

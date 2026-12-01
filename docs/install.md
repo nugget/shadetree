@@ -468,10 +468,12 @@ copy pulled back from other storage:
    container created as root, too.
 3. Check that the store holds every file the database names. This lists
    the names into `named.txt` in the current directory, then hashes each
-   file, read-only:
+   file, read-only. The list ends with a line `end` only when every query
+   behind it succeeded, and the check refuses a list without it, so a
+   listing that failed, such as with PostgreSQL down, can't pass as empty:
 
    ```sh
-   docker exec -i <stack>-postgres-1 psql -AtqX -U shadetree -d shadetree > named.txt <<'SQL'
+   docker exec -i <stack>-postgres-1 psql -AtqX -v ON_ERROR_STOP=1 -U shadetree -d shadetree > named.txt <<'SQL'
    SELECT format('SELECT encode(%I, ''hex'') FROM %I.%I WHERE %I IS NOT NULL',
                  a.attname, n.nspname, c.relname, a.attname)
    FROM pg_attribute a
@@ -480,13 +482,19 @@ copy pulled back from other storage:
    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND a.attnum > 0
      AND NOT a.attisdropped AND a.atttypid = 'bytea'::regtype
      AND a.attname LIKE '%\_sha256' \gexec
+   SELECT 'end';
    SQL
    docker run --rm --network none --entrypoint /bin/sh \
      --mount type=volume,source=<stack>_data,target=/data,readonly,volume-nocopy \
      --mount type=bind,source="$PWD/named.txt",target=/named.txt,readonly \
      "$image" -euc '
+       if [ "$(tail -n 1 /named.txt)" != end ]; then
+         echo "named.txt is incomplete: list the files again" >&2
+         exit 1
+       fi
        n=0 gap=0
        while read -r d; do
+         [ "$d" = end ] && break
          n=$((n + 1))
          f=/data/sha256/$d
          if [ ! -f "$f" ] || [ "$(sha256sum < "$f" | cut -d" " -f1)" != "$d" ]; then

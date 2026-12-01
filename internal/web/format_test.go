@@ -3,6 +3,7 @@ package web
 import (
 	"testing"
 
+	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
@@ -18,7 +19,7 @@ func TestFormatting(t *testing.T) {
 		{threePlaces(101245, 4), "10.125"},
 		{threePlaces(45617285, 4), "4,561.729"},
 		{threePlaces(4, 4), "0.000"},
-		{threePlaces(34595, unitPriceScale), "3.460"},
+		{threePlaces(34595, fuel.UnitPriceScale), "3.460"},
 		{threePlaces(12345, shownPlaces), "12.345"},
 		{threePlaces(123456, shownPlaces+2), "1.235"},
 		{money(1617474), "16,174.74"},

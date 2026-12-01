@@ -13,8 +13,8 @@ import (
 // copies, which Import reports with no fills and "0.0000" gallons.
 func ExampleReport_Write() {
 	report := lubelogger.Report{Vehicles: []lubelogger.VehicleReport{
-		{Name: "1999 Example Roadster", Fills: 2, Volume: "15.6250", CostCents: 3543, SyncedCopies: 2},
-		{Name: "LubeLogger vehicle 2", Fills: 0, Volume: "0.0000", CostCents: 0, SyncedCopies: 1},
+		{Name: "1999 Example Roadster", Fills: 2, Volume: 156250, CostCents: 3543, SyncedCopies: 2},
+		{Name: "LubeLogger vehicle 2", Fills: 0, Volume: 0, CostCents: 0, SyncedCopies: 1},
 	}}
 	if err := report.Write(os.Stdout); err != nil {
 		fmt.Println(err)

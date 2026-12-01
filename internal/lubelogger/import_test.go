@@ -71,9 +71,9 @@ func TestImport(t *testing.T) {
 		"lubelogger:gasrecords:14|lubelogger:vehicles:2|2024-11-03T05:00:00Z|52|1.0001|401|f|f||",
 	}
 	wantReport := lubelogger.Report{Vehicles: []lubelogger.VehicleReport{
-		{Name: "1999 Example Roadster", Fills: 2, Volume: "15.6250", CostCents: 3543, SyncedCopies: 2},
-		{Name: "LubeLogger vehicle 2", Fills: 1, Volume: "1.0001", CostCents: 401, SyncedCopies: 1},
-		{Name: "2020 Sample Hauler", Fills: 0, Volume: "0.0000", CostCents: 0, SyncedCopies: 0},
+		{Name: "1999 Example Roadster", Fills: 2, Volume: 156250, CostCents: 3543, SyncedCopies: 2},
+		{Name: "LubeLogger vehicle 2", Fills: 1, Volume: 10001, CostCents: 401, SyncedCopies: 1},
+		{Name: "2020 Sample Hauler", Fills: 0, Volume: 0, CostCents: 0, SyncedCopies: 0},
 	}}
 
 	first, err := run(t)
@@ -123,7 +123,7 @@ func TestImport(t *testing.T) {
 			WHERE import_source = 'lubelogger:vehicles:1'`), []string{"true"})
 		// A vehicle removed from LubeLogger stays, keeping its ID.
 		assertReport(t, changed, lubelogger.Report{Vehicles: []lubelogger.VehicleReport{
-			{Name: "2000 Exemplar Roadster S", Fills: 1, Volume: "10.1250", CostCents: 3543, SyncedCopies: 2},
+			{Name: "2000 Exemplar Roadster S", Fills: 1, Volume: 101250, CostCents: 3543, SyncedCopies: 2},
 			wantReport.Vehicles[1],
 			wantReport.Vehicles[2],
 		}})
@@ -240,7 +240,7 @@ func TestImportRefusesInconsistentSnapshot(t *testing.T) {
 	t.Parallel()
 	fill := func(sourceID, vehicleSourceID int64) lubelogger.Fill {
 		return lubelogger.Fill{SourceID: sourceID, VehicleSourceID: vehicleSourceID,
-			FilledAt: time.Date(2024, 3, 5, 6, 0, 0, 0, time.UTC), Odometer: 1000, Volume: "10.1250", CostCents: 3543}
+			FilledAt: time.Date(2024, 3, 5, 6, 0, 0, 0, time.UTC), Odometer: 1000, Volume: 101250, CostCents: 3543}
 	}
 	// Both bad snapshots rename vehicle 1 and add vehicle 2 before failing.
 	vehicles := []lubelogger.Vehicle{{SourceID: 1, Name: "Renamed"}, {SourceID: 2, Name: "Added"}}
@@ -286,10 +286,10 @@ func TestImportRefusesInconsistentSnapshot(t *testing.T) {
 func TestReportWrite(t *testing.T) {
 	t.Parallel()
 	report := lubelogger.Report{Vehicles: []lubelogger.VehicleReport{
-		{Name: "1999 Example Roadster", Fills: 2, Volume: "15.6250", CostCents: 3543, SyncedCopies: 2},
-		{Name: "Hauler", Fills: 0, Volume: "0.0000", CostCents: 5, SyncedCopies: 10},
+		{Name: "1999 Example Roadster", Fills: 2, Volume: 156250, CostCents: 3543, SyncedCopies: 2},
+		{Name: "Hauler", Fills: 0, Volume: 0, CostCents: 5, SyncedCopies: 10},
 		// Import never reports a negative cost; Write still signs one.
-		{Name: "Refund", Fills: 1, Volume: "1.0000", CostCents: -5, SyncedCopies: 0},
+		{Name: "Refund", Fills: 1, Volume: 10000, CostCents: -5, SyncedCopies: 0},
 	}}
 	var out bytes.Buffer
 	if err := report.Write(&out); err != nil {

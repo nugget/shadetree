@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/database/dbtest"
-	"github.com/nugget/shadetree/internal/decimal"
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
@@ -71,32 +70,35 @@ func TestStore(t *testing.T) {
 	}
 
 	at := func(day, hour int) time.Time { return time.Date(2024, 3, day, hour, 0, 0, 0, time.UTC) }
-	price, cost := int64(34590), int64(3502)
+	fill := func(id int64, f fuel.Fields) fuel.Fill { return fuel.Fill{ID: id, Fields: f} }
 	tests := []struct {
 		name      string
 		vehicleID int64
-		want      []store.Fill
+		want      []fuel.Fill
 	}{
 		{
 			name:      "ordered by odometer, then time, then ID",
 			vehicleID: 1,
-			want: []store.Fill{
-				{ID: 11, Odometer: 1000, FilledAt: at(1, 14), Volume: 50000, Partial: true, FollowsMissedFill: true},
-				{ID: 10, Odometer: 1300, FilledAt: at(8, 14), Volume: 101255, UnitPrice: &price,
-					CostCents: &cost, FuelGrade: "91", Station: "Example Station", Notes: "Note", ImportSource: "roadtrip:fuel:x:2"},
-				{ID: 14, Odometer: 1500, FilledAt: at(10, 14), Volume: 20000, Partial: true},
-				{ID: 13, Odometer: 1500, FilledAt: at(10, 15), Volume: 10000, Partial: true},
-				{ID: 15, Odometer: 1600, FilledAt: at(11, 14), Volume: 30000, Partial: true},
-				{ID: 16, Odometer: 1600, FilledAt: at(11, 14), Volume: 40000},
+			want: []fuel.Fill{
+				fill(11, fuel.Fields{VehicleID: 1, Odometer: 1000, FilledAt: at(1, 14), Volume: 50000, Partial: true,
+					FollowsMissedFill: true}),
+				{ID: 10, Fields: fuel.Fields{VehicleID: 1, Odometer: 1300, FilledAt: at(8, 14), Volume: 101255,
+					UnitPrice: ptr(fuel.UnitPrice(34590)), CostCents: ptr(int64(3502)), FuelGrade: "91",
+					Station: "Example Station", Notes: "Note"}, ImportSource: ptr("roadtrip:fuel:x:2")},
+				fill(14, fuel.Fields{VehicleID: 1, Odometer: 1500, FilledAt: at(10, 14), Volume: 20000, Partial: true}),
+				fill(13, fuel.Fields{VehicleID: 1, Odometer: 1500, FilledAt: at(10, 15), Volume: 10000, Partial: true}),
+				fill(15, fuel.Fields{VehicleID: 1, Odometer: 1600, FilledAt: at(11, 14), Volume: 30000, Partial: true}),
+				fill(16, fuel.Fields{VehicleID: 1, Odometer: 1600, FilledAt: at(11, 14), Volume: 40000}),
 			},
 		},
-		{name: "vehicle with no fills", vehicleID: 2, want: []store.Fill{}},
+		{name: "vehicle with no fills", vehicleID: 2, want: []fuel.Fill{}},
 		{
 			name:      "deleted vehicle keeps its surviving fills",
 			vehicleID: 3,
-			want:      []store.Fill{{ID: 20, Odometer: 500, FilledAt: time.Date(2024, 2, 1, 14, 0, 0, 0, time.UTC), Volume: 70000}},
+			want: []fuel.Fill{fill(20, fuel.Fields{VehicleID: 3, Odometer: 500,
+				FilledAt: time.Date(2024, 2, 1, 14, 0, 0, 0, time.UTC), Volume: 70000})},
 		},
-		{name: "unknown vehicle", vehicleID: 99, want: []store.Fill{}},
+		{name: "unknown vehicle", vehicleID: 99, want: []fuel.Fill{}},
 	}
 	for _, test := range tests {
 		fills, err := s.Fills(ctx, test.vehicleID)
@@ -106,48 +108,43 @@ func TestStore(t *testing.T) {
 		if fills == nil || len(fills) != len(test.want) {
 			t.Fatalf("%s: Fills(%d) = %+v, want %d fills", test.name, test.vehicleID, fills, len(test.want))
 		}
-		for i := range fills {
-			// FilledAt's location carries no meaning, so compare instants.
-			if !fills[i].FilledAt.Equal(test.want[i].FilledAt) {
-				t.Fatalf("%s: fill %d FilledAt = %v, want %v", test.name, i, fills[i].FilledAt, test.want[i].FilledAt)
+		for i, got := range fills {
+			if got.CreatedAt.IsZero() || got.UpdatedAt.IsZero() || got.FilledAt.Location() != time.UTC {
+				t.Fatalf("%s: fill %d has times %v, %v, %v; want them set, in UTC", test.name, i, got.FilledAt,
+					got.CreatedAt, got.UpdatedAt)
 			}
-			got, want := fills[i], test.want[i]
-			got.FilledAt, want.FilledAt = time.Time{}, time.Time{}
-			if !reflect.DeepEqual(got, want) {
-				t.Fatalf("%s: fill %d = %+v, want %+v", test.name, i, got, want)
+			got.CreatedAt, got.UpdatedAt = time.Time{}, time.Time{}
+			if !reflect.DeepEqual(got, test.want[i]) {
+				t.Fatalf("%s: fill %d = %+v, want %+v", test.name, i, got, test.want[i])
 			}
 		}
 	}
 }
 
-// TestFillScales checks that Fills scales volumes by fuel.VolumeScale and that
-// the column keeps the same number of decimal places, so that the two cannot
-// diverge without a failure.
-func TestFillScales(t *testing.T) {
+// TestFillDecimals checks that Fills reads the largest volume and unit price
+// their columns hold exactly, so neither is rounded on its way out.
+// TestRecordsMatchSchema checks the columns' scales against the Go types.
+func TestFillDecimals(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	pool := dbtest.NewPool(t)
 	var vehicleID int64
-	var volumeText, priceText string
 	if err := pool.QueryRow(ctx, `
 		WITH vehicle AS (
 			INSERT INTO vehicles (name, distance_unit, volume_unit) VALUES ('Example', 'mi', 'us_gal') RETURNING id
 		)
 		INSERT INTO fuel_logs (vehicle_id, filled_at, odometer, volume, unit_price)
-		SELECT id, now(), 1, 12345.6789, 123.4567 FROM vehicle
-		RETURNING vehicle_id, volume::text, unit_price::text`).Scan(&vehicleID, &volumeText, &priceText); err != nil {
+		SELECT id, now(), 1, 99999.9999, 999.9999 FROM vehicle
+		RETURNING vehicle_id`).Scan(&vehicleID); err != nil {
 		t.Fatalf("seed: %v", err)
 	}
 	fills, err := store.New(pool).Fills(ctx, vehicleID)
 	if err != nil || len(fills) != 1 || fills[0].UnitPrice == nil {
 		t.Fatalf("Fills() = %+v, %v", fills, err)
 	}
-	if got := decimal.FormatScaled(fills[0].Volume, fuel.VolumeScale); got != volumeText {
-		t.Errorf("Volume %d at fuel.VolumeScale is %s, want the column's %s", fills[0].Volume, got, volumeText)
-	}
-	// Fill.UnitPrice documents four decimal places.
-	if got := decimal.FormatScaled(*fills[0].UnitPrice, 4); got != priceText {
-		t.Errorf("UnitPrice %d at scale 4 is %s, want the column's %s", *fills[0].UnitPrice, got, priceText)
+	if fills[0].Volume != fuel.MaxVolume || *fills[0].UnitPrice != fuel.MaxUnitPrice {
+		t.Errorf("Fills() read volume %v and unit price %v, want %v and %v", fills[0].Volume, *fills[0].UnitPrice,
+			fuel.MaxVolume, fuel.MaxUnitPrice)
 	}
 }
 

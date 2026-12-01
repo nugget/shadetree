@@ -68,8 +68,8 @@ func ExampleReadMapping() {
 func ExampleReport_Write() {
 	roadTrip := 31.0
 	report := roadtrip.Report{Vehicles: []roadtrip.VehicleReport{
-		{RoadTrip: "Old Hatch", Vehicle: "Old Hatch", Fills: 2, Volume: "18.0000", MPGChecked: 1},
-		{RoadTrip: "Test Roadster", Vehicle: "1999 Example Roadster", Fills: 8, Volume: "59.0000",
+		{RoadTrip: "Old Hatch", Vehicle: "Old Hatch", Fills: 2, Volume: 180000, MPGChecked: 1},
+		{RoadTrip: "Test Roadster", Vehicle: "1999 Example Roadster", Fills: 8, Volume: 590000,
 			CostCents: 6510, MPGChecked: 3, MPGDifferent: []roadtrip.Difference{
 				{Fill: 7, Odometer: 2500, RoadTrip: &roadTrip, Shadetree: 29.9},
 			}},

@@ -74,8 +74,8 @@ func TestImport(t *testing.T) {
 
 	thirtyOne := 31.0
 	wantReport := roadtrip.Report{Vehicles: []roadtrip.VehicleReport{
-		{RoadTrip: "Old Hatch", Vehicle: "Old Hatch", Fills: 2, Volume: "18.0000", MPGChecked: 1},
-		{RoadTrip: "Test Roadster", Vehicle: "1999 Example Roadster", Fills: 8, Volume: "59.0000", CostCents: 6510,
+		{RoadTrip: "Old Hatch", Vehicle: "Old Hatch", Fills: 2, Volume: 180000, MPGChecked: 1},
+		{RoadTrip: "Test Roadster", Vehicle: "1999 Example Roadster", Fills: 8, Volume: 590000, CostCents: 6510,
 			MPGChecked: 3, MPGDifferent: []roadtrip.Difference{{Fill: 7, Odometer: 2500, RoadTrip: &thirtyOne, Shadetree: 29.9}}},
 	}}
 	wantFirst := "roadtrip:fuel:Test Roadster:1|lubelogger:vehicles:1|2024-03-01T14:00:00Z|1000|10.0000|3.5000|3500|f|t|91 Octane|Example Station|First"
@@ -110,7 +110,7 @@ func TestImport(t *testing.T) {
 		if err != nil {
 			t.Fatalf("import of a shorter export: %v", err)
 		}
-		if got := changed.Vehicles[1]; got.Fills != 7 || got.Volume != "54.0000" {
+		if got := changed.Vehicles[1]; got.Fills != 7 || got.Volume != 540000 {
 			t.Fatalf("report after removing a fill = %+v, want 7 fills and 54 gallons", got)
 		}
 		assertRows(t, fillRows(t, pool), slices.Delete(slices.Clone(stored), 9, 10))
@@ -245,8 +245,8 @@ func TestReportWrite(t *testing.T) {
 	t.Parallel()
 	roadTrip := 31.0
 	report := roadtrip.Report{Vehicles: []roadtrip.VehicleReport{
-		{RoadTrip: "Old Hatch", Vehicle: "Old Hatch", Fills: 2, Volume: "18.0000", MPGChecked: 1},
-		{RoadTrip: "Test Roadster", Vehicle: "1999 Example Roadster", Fills: 8, Volume: "59.0000", CostCents: 6510,
+		{RoadTrip: "Old Hatch", Vehicle: "Old Hatch", Fills: 2, Volume: 180000, MPGChecked: 1},
+		{RoadTrip: "Test Roadster", Vehicle: "1999 Example Roadster", Fills: 8, Volume: 590000, CostCents: 6510,
 			MPGChecked: 3, MPGDifferent: []roadtrip.Difference{
 				{Fill: 7, Odometer: 2500, RoadTrip: &roadTrip, Shadetree: 29.9},
 				{Fill: 8, Odometer: 2800, Shadetree: 30},

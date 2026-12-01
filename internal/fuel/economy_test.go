@@ -10,9 +10,9 @@ import (
 
 func ExampleCompute() {
 	fills := []fuel.Fill{
-		{Odometer: 1000, Volume: 100000},
-		{Odometer: 1120, Volume: 40000, Partial: true},
-		{Odometer: 1300, Volume: 60000},
+		{Fields: fuel.Fields{Odometer: 1000, Volume: 100000}},
+		{Fields: fuel.Fields{Odometer: 1120, Volume: 40000, Partial: true}},
+		{Fields: fuel.Fields{Odometer: 1300, Volume: 60000}},
 	}
 	results := fuel.Compute(fills)
 	for i, result := range results {
@@ -25,9 +25,9 @@ func ExampleCompute() {
 
 func ExampleOverall() {
 	fills := []fuel.Fill{
-		{Odometer: 1000, Volume: 100000},
-		{Odometer: 1300, Volume: 100000},
-		{Odometer: 1500, Volume: 50000},
+		{Fields: fuel.Fields{Odometer: 1000, Volume: 100000}},
+		{Fields: fuel.Fields{Odometer: 1300, Volume: 100000}},
+		{Fields: fuel.Fields{Odometer: 1500, Volume: 50000}},
 	}
 	value, valid := fuel.Overall(fills, fuel.Compute(fills))
 	fmt.Printf("%.2f MPG (valid: %t)\n", value, valid)
@@ -36,9 +36,11 @@ func ExampleOverall() {
 
 func TestCompute(t *testing.T) {
 	t.Parallel()
-	full := func(odometer, volume int64) fuel.Fill { return fuel.Fill{Odometer: odometer, Volume: volume * 10_000} }
+	full := func(odometer, volume int64) fuel.Fill {
+		return fuel.Fill{Fields: fuel.Fields{Odometer: odometer, Volume: fuel.Volume(volume * 10_000)}}
+	}
 	partial := func(odometer, volume int64) fuel.Fill {
-		return fuel.Fill{Odometer: odometer, Volume: volume * 10_000, Partial: true}
+		return fuel.Fill{Fields: fuel.Fields{Odometer: odometer, Volume: fuel.Volume(volume * 10_000), Partial: true}}
 	}
 	afterMissed := func(f fuel.Fill) fuel.Fill { f.FollowsMissedFill = true; return f }
 	none := fuel.Economy{}
@@ -79,7 +81,7 @@ func TestCompute(t *testing.T) {
 		},
 		{
 			name:  "fractional volumes",
-			fills: []fuel.Fill{full(1000, 10), {Odometer: 1303, Volume: 101250}},
+			fills: []fuel.Fill{full(1000, 10), {Fields: fuel.Fields{Odometer: 1303, Volume: 101250}}},
 			want:  []fuel.Economy{none, mpg(303/10.125, 0)},
 		},
 	}
@@ -102,7 +104,7 @@ func TestCompute(t *testing.T) {
 
 func TestOverall(t *testing.T) {
 	t.Parallel()
-	gallons := func(v int64) int64 { return v * 10_000 }
+	gallons := func(v int64) fuel.Volume { return fuel.Volume(v * 10_000) }
 	tests := []struct {
 		name   string
 		fills  []fuel.Fill
@@ -110,16 +112,16 @@ func TestOverall(t *testing.T) {
 		wantOK bool
 	}{
 		{name: "no fills"},
-		{name: "one fill", fills: []fuel.Fill{{Odometer: 100, Volume: gallons(10)}}},
+		{name: "one fill", fills: []fuel.Fill{{Fields: fuel.Fields{Odometer: 100, Volume: gallons(10)}}}},
 		{
 			name: "stretches weighted by volume, with a missed fill between them",
 			fills: []fuel.Fill{
-				{Odometer: 100, Volume: gallons(10)},
-				{Odometer: 400, Volume: gallons(10)},
-				{Odometer: 500, Volume: gallons(4), Partial: true},
-				{Odometer: 700, Volume: gallons(6)},
-				{Odometer: 5000, Volume: gallons(9), FollowsMissedFill: true},
-				{Odometer: 5100, Volume: gallons(5)},
+				{Fields: fuel.Fields{Odometer: 100, Volume: gallons(10)}},
+				{Fields: fuel.Fields{Odometer: 400, Volume: gallons(10)}},
+				{Fields: fuel.Fields{Odometer: 500, Volume: gallons(4), Partial: true}},
+				{Fields: fuel.Fields{Odometer: 700, Volume: gallons(6)}},
+				{Fields: fuel.Fields{Odometer: 5000, Volume: gallons(9), FollowsMissedFill: true}},
+				{Fields: fuel.Fields{Odometer: 5100, Volume: gallons(5)}},
 			},
 			// (300 + 300 + 100) miles over (10 + 10 + 5) gallons.
 			want: 28, wantOK: true,

@@ -10,7 +10,6 @@ import (
 
 	"github.com/nugget/shadetree/internal/decimal"
 	"github.com/nugget/shadetree/internal/fuel"
-	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
@@ -49,7 +48,7 @@ func (a *app) fleetPage(ctx context.Context) (fleetPage, error) {
 		row := fleetRow{ID: v.ID, Name: v.Name, Fills: len(fills), LastFill: noValue, Odometer: noValue,
 			Economy: overall(fills, unitsOf(v))}
 		if len(fills) > 0 {
-			latest := slices.MaxFunc(fills, func(x, y store.Fill) int { return x.FilledAt.Compare(y.FilledAt) })
+			latest := slices.MaxFunc(fills, func(x, y fuel.Fill) int { return x.FilledAt.Compare(y.FilledAt) })
 			row.LastFill = a.date(latest.FilledAt)
 			// Fills come in odometer order, so the last is the highest
 			// reading even when it is not the latest by time.
@@ -92,12 +91,13 @@ func (a *app) vehiclePage(ctx context.Context, v vehicle.Vehicle) (vehiclePage, 
 		return vehiclePage{}, err
 	}
 	u := unitsOf(v)
-	economies := fuel.Compute(fuelFills(fills))
+	economies := fuel.Compute(fills)
 	page := vehiclePage{
 		Garage: a.opts.Garage, Title: v.Name, Name: v.Name, Description: describe(v, u),
 		Units: u, Fills: len(fills), Overall: overall(fills, u),
 	}
-	var volume, cost int64
+	var volume fuel.Volume
+	var cost int64
 	// Walk backward to list the highest odometer reading first; economies
 	// shares the fills' odometer-order index.
 	for i := len(fills) - 1; i >= 0; i-- {
@@ -106,7 +106,7 @@ func (a *app) vehiclePage(ctx context.Context, v vehicle.Vehicle) (vehiclePage, 
 		row := fillRow{
 			Date:      a.date(fill.FilledAt),
 			Odometer:  groupDigits(strconv.FormatInt(fill.Odometer, 10)),
-			Volume:    threePlaces(fill.Volume, fuel.VolumeScale),
+			Volume:    threePlaces(int64(fill.Volume), fuel.VolumeScale),
 			UnitPrice: noValue,
 			Cost:      noValue,
 			Economy:   "",
@@ -114,7 +114,7 @@ func (a *app) vehiclePage(ctx context.Context, v vehicle.Vehicle) (vehiclePage, 
 			Notes:     strings.TrimSpace(fill.Notes),
 		}
 		if fill.UnitPrice != nil {
-			row.UnitPrice = threePlaces(*fill.UnitPrice, unitPriceScale)
+			row.UnitPrice = threePlaces(int64(*fill.UnitPrice), fuel.UnitPriceScale)
 		}
 		if fill.CostCents != nil {
 			cost += *fill.CostCents
@@ -131,7 +131,7 @@ func (a *app) vehiclePage(ctx context.Context, v vehicle.Vehicle) (vehiclePage, 
 		}
 		page.Rows = append(page.Rows, row)
 	}
-	page.TotalVolume = threePlaces(volume, fuel.VolumeScale)
+	page.TotalVolume = threePlaces(int64(volume), fuel.VolumeScale)
 	page.TotalCost = money(cost)
 	return page, nil
 }
@@ -195,37 +195,32 @@ func describe(v vehicle.Vehicle, u units) string {
 
 // overall formats a vehicle's economy across all its fills, or noValue when
 // no full fill has a baseline. fills must be in odometer order.
-func overall(fills []store.Fill, u units) string {
-	converted := fuelFills(fills)
-	value, ok := fuel.Overall(converted, fuel.Compute(converted))
+func overall(fills []fuel.Fill, u units) string {
+	value, ok := fuel.Overall(fills, fuel.Compute(fills))
 	if !ok {
 		return noValue
 	}
 	return fmt.Sprintf("%.2f %s", value, u.Economy)
 }
 
-func fuelFills(fills []store.Fill) []fuel.Fill {
-	converted := make([]fuel.Fill, len(fills))
-	for i, f := range fills {
-		converted[i] = fuel.Fill{Odometer: f.Odometer, Volume: f.Volume, Partial: f.Partial, FollowsMissedFill: f.FollowsMissedFill}
-	}
-	return converted
-}
-
 // detail summarizes a fill's grade, station, and source. It names only the
 // importer from import_source, not the source's record key, and names no
-// source when import_source is empty or has an unrecognized prefix.
-func detail(f store.Fill) string {
+// source when import_source is null or has an unrecognized prefix.
+func detail(f fuel.Fill) string {
 	var parts []string
 	for _, part := range []string{strings.TrimSpace(f.FuelGrade), strings.TrimSpace(f.Station)} {
 		if part != "" {
 			parts = append(parts, part)
 		}
 	}
+	var source string
+	if f.ImportSource != nil {
+		source = *f.ImportSource
+	}
 	switch {
-	case strings.HasPrefix(f.ImportSource, "roadtrip:"):
+	case strings.HasPrefix(source, "roadtrip:"):
 		parts = append(parts, "from Road Trip")
-	case strings.HasPrefix(f.ImportSource, "lubelogger:"):
+	case strings.HasPrefix(source, "lubelogger:"):
 		parts = append(parts, "from LubeLogger")
 	}
 	return strings.Join(parts, " · ")
@@ -245,21 +240,16 @@ func (a *app) date(t time.Time) string {
 // prices.
 const shownPlaces = 3
 
-// unitPriceScale is the number of decimal places [store.Fill.UnitPrice]
-// keeps, as its documentation states; the store does not export its own
-// constant for it.
-const unitPriceScale = 4
-
 // These fail to compile if a scale falls below shownPlaces, since
 // threePlaces would have digits to add rather than drop.
 const (
 	_ = uint(fuel.VolumeScale - shownPlaces)
-	_ = uint(unitPriceScale - shownPlaces)
+	_ = uint(fuel.UnitPriceScale - shownPlaces)
 )
 
 // threePlaces shows v, an integer in units of 10^-scale, to three places,
 // rounded half up, with thousands separated. Volumes pass
-// [fuel.VolumeScale] and unit prices [unitPriceScale]; scale must be at least
+// [fuel.VolumeScale] and unit prices [fuel.UnitPriceScale]; scale must be at least
 // shownPlaces. v must be non-negative, as Shadetree's writers ensure for
 // volumes and unit prices (the schema does not check); the integer rounding is
 // wrong for negatives.

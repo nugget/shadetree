@@ -93,6 +93,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
@@ -138,7 +139,7 @@ type Store interface {
 	Ping(ctx context.Context) error
 	Vehicles(ctx context.Context) ([]vehicle.Vehicle, error)
 	Vehicle(ctx context.Context, id int64) (vehicle.Vehicle, error)
-	Fills(ctx context.Context, vehicleID int64) ([]store.Fill, error)
+	Fills(ctx context.Context, vehicleID int64) ([]fuel.Fill, error)
 }
 
 // Options configures the pages.

@@ -4,8 +4,8 @@
 //
 // A [Store] wraps a connection pool. Its reads skip rows that have been
 // soft-deleted, and return values in each vehicle's own units without
-// converting them. Economy is not stored; callers compute it from [Fill]
-// values with package fuel.
+// converting them. Economy is not stored; callers compute it from the fills
+// that [Store.Fills] returns, with [fuel.Compute].
 //
 // # Writes
 //
@@ -22,55 +22,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database"
-	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 // ErrNotFound is returned, unwrapped, by [Store.Vehicle] for a vehicle that
 // does not exist or has been deleted. Test for it with [errors.Is].
 var ErrNotFound = errors.New("not found")
-
-// Fill is one fuel log in its vehicle's units.
-type Fill struct {
-	// ID is the fuel log's database identity.
-	ID int64
-	// FilledAt is the instant of the fill. Its location carries no meaning;
-	// convert it to the garage timezone with [time.Time.In] before showing it.
-	FilledAt time.Time
-	// Odometer is a non-negative reading in whole units of the vehicle's
-	// DistanceUnit.
-	Odometer int64
-	// Volume is in units of 10^-[fuel.VolumeScale] of the vehicle's
-	// VolumeUnit, the scale fuel.Compute expects, and is positive. The
-	// fuel_logs.volume column keeps the same four decimal places.
-	Volume int64
-	// UnitPrice is the non-negative price per VolumeUnit in units of 10^-4 of
-	// the currency, the four decimal places of fuel_logs.unit_price, so
-	// $3.4590 is 34590, or nil when unknown.
-	UnitPrice *int64
-	// CostCents is the fill's non-negative total cost in cents, or nil when
-	// unknown.
-	CostCents *int64
-	// Partial is true when the tank was not filled to full.
-	Partial bool
-	// FollowsMissedFill is true when at least one fill between the previous
-	// recorded fill and this one went unrecorded.
-	FollowsMissedFill bool
-	// FuelGrade, Station, and Notes are free text, empty when unrecorded.
-	FuelGrade string
-	Station   string
-	Notes     string
-	// ImportSource is the fill's import_source, which names the source tool
-	// and record, as in "roadtrip:fuel:..." or "lubelogger:gasrecords:...".
-	// It is empty for a fill that was not imported.
-	ImportSource string
-}
 
 // Store reads from and writes to a Shadetree database. It holds no state
 // beyond its pool, so it is safe for concurrent use. Its errors never carry
@@ -137,50 +99,6 @@ func readVehicle(ctx context.Context, q querier, id int64) (vehicle.Vehicle, err
 		return vehicle.Vehicle{}, database.Redact(err)
 	}
 	return v, nil
-}
-
-// Fills returns a vehicle's fuel logs that have not been deleted, in the
-// order that fuel.Compute needs: by odometer, then by time, then by ID. It
-// returns an empty slice, not nil, when there are none. It does not check the
-// vehicle itself, so an unknown or deleted vehicle's ID is not an error;
-// callers that need that check call [Store.Vehicle] first.
-func (s *Store) Fills(ctx context.Context, vehicleID int64) ([]Fill, error) {
-	// Scaling volume and unit_price in SQL gives exact integers, so Go never
-	// handles a numeric. The multipliers come from the Go scales rather than
-	// literals so that the query cannot drift from fuel.VolumeScale; the
-	// store tests check both against the columns' four decimal places.
-	rows, err := s.db.Query(ctx, `SELECT id, filled_at, odometer, (volume * $2::bigint)::bigint,
-			(unit_price * $3::bigint)::bigint, cost_cents, partial, follows_missed_fill,
-			fuel_grade, station, notes, coalesce(import_source, '')
-		FROM fuel_logs WHERE vehicle_id = $1 AND deleted_at IS NULL
-		ORDER BY odometer, filled_at, id`, vehicleID, pow10(fuel.VolumeScale), pow10(unitPriceScale))
-	if err != nil {
-		return nil, fmt.Errorf("list vehicle %d fuel: %w", vehicleID, database.Redact(err))
-	}
-	fills, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Fill, error) {
-		var f Fill
-		err := row.Scan(&f.ID, &f.FilledAt, &f.Odometer, &f.Volume, &f.UnitPrice, &f.CostCents, &f.Partial,
-			&f.FollowsMissedFill, &f.FuelGrade, &f.Station, &f.Notes, &f.ImportSource)
-		return f, err
-	})
-	if err != nil {
-		return nil, fmt.Errorf("list vehicle %d fuel: %w", vehicleID, database.Redact(err))
-	}
-	return fills, nil
-}
-
-// unitPriceScale is the number of decimal places that [Fill.UnitPrice]
-// keeps, as in the fuel_logs.unit_price column.
-const unitPriceScale = 4
-
-// pow10 returns 10^n for a small non-negative n; the scales it converts are
-// constants, so overflow cannot occur.
-func pow10(n int) int64 {
-	p := int64(1)
-	for range n {
-		p *= 10
-	}
-	return p
 }
 
 // vehicleColumns are the columns scanVehicle reads, in its order.

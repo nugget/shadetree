@@ -11,6 +11,7 @@ import (
 	"testing/iotest"
 	"time"
 
+	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/roadtrip"
 )
 
@@ -74,7 +75,8 @@ func TestParse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("load timezone: %v", err)
 	}
-	ptr := func(v int64) *int64 { return &v }
+	ptr := func(v fuel.UnitPrice) *fuel.UnitPrice { return &v }
+	cost := int64(3502)
 	mpg := func(v float64) *float64 { return &v }
 	text := export(t, " Test Roadster ", "MPG",
 		fill{odometer: "1000", date: "2024-3-5 9:07", amount: "10.1255", price: "3.459", total: "35.02",
@@ -87,7 +89,7 @@ func TestParse(t *testing.T) {
 	}
 	want := roadtrip.Export{Vehicle: "Test Roadster", Fills: []roadtrip.Fill{
 		{Number: 1, FilledAt: time.Date(2024, 3, 5, 9, 7, 0, 0, chicago), Odometer: 1000, Volume: 101255,
-			UnitPrice: ptr(34590), CostCents: ptr(3502), FollowsMissedFill: true, FuelGrade: "91 Octane",
+			UnitPrice: ptr(fuel.UnitPrice(34590)), CostCents: &cost, FollowsMissedFill: true, FuelGrade: "91 Octane",
 			Station: "Example Station", Notes: "First\nfill"},
 		{Number: 2, FilledAt: time.Date(2024, 3, 20, 0, 0, 0, 0, chicago), Odometer: 1211, Rounded: true,
 			Volume: 50000, Partial: true, MPG: mpg(30.1)},

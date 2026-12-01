@@ -16,6 +16,7 @@ import (
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/decimal"
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 // Import sources, as prefixes of the import_source values this package
@@ -52,9 +53,8 @@ type VehicleReport struct {
 	Vehicle string
 	// Fills counts the vehicle's imported Road Trip fills.
 	Fills int
-	// Volume is the total imported fuel in US gallons, formatted by
-	// PostgreSQL with exactly four decimal places, such as "59.0000".
-	Volume string
+	// Volume is the total imported fuel in US gallons.
+	Volume fuel.Volume
 	// CostCents is the total of the imported fills' costs in cents; a fill
 	// without a total price adds nothing.
 	CostCents int64
@@ -198,12 +198,15 @@ func checkCoverage(mapping Mapping, exports []Export) error {
 // also resets a Road Trip-only vehicle to its Road Trip name.
 func resolveVehicle(ctx context.Context, tx pgx.Tx, roadTripName string, lubeLoggerID int64) (int64, string, error) {
 	var id int64
-	var name, distanceUnit, volumeUnit string
+	var name string
+	var distanceUnit vehicle.DistanceUnit
+	var volumeUnit vehicle.VolumeUnit
 	if lubeLoggerID == 0 {
 		err := tx.QueryRow(ctx, `INSERT INTO vehicles (name, distance_unit, volume_unit, import_source)
-			VALUES ($1, 'mi', 'us_gal', $2)
+			VALUES ($1, $2, $3, $4)
 			ON CONFLICT (import_source) DO UPDATE SET name = EXCLUDED.name, updated_at = now()
-			RETURNING id, name, distance_unit, volume_unit`, roadTripName, vehicleSource+roadTripName).Scan(
+			RETURNING id, name, distance_unit, volume_unit`, roadTripName, vehicle.Miles, vehicle.USGallons,
+			vehicleSource+roadTripName).Scan(
 			&id, &name, &distanceUnit, &volumeUnit)
 		if err != nil {
 			return 0, "", fmt.Errorf("write Road Trip vehicle %q: %w", roadTripName, err)
@@ -219,7 +222,7 @@ func resolveVehicle(ctx context.Context, tx pgx.Tx, roadTripName string, lubeLog
 			return 0, "", fmt.Errorf("find LubeLogger vehicle %d: %w", lubeLoggerID, err)
 		}
 	}
-	if distanceUnit != "mi" || volumeUnit != "us_gal" {
+	if distanceUnit != vehicle.Miles || volumeUnit != vehicle.USGallons {
 		return 0, "", fmt.Errorf("the vehicle mapping maps %q to %q, which records %s and %s, not miles and US gallons",
 			roadTripName, name, distanceUnit, volumeUnit)
 	}
@@ -228,16 +231,11 @@ func resolveVehicle(ctx context.Context, tx pgx.Tx, roadTripName string, lubeLog
 
 func insertFills(ctx context.Context, tx pgx.Tx, vehicleID int64, export Export) error {
 	for _, fill := range export.Fills {
-		var unitPrice *string
-		if fill.UnitPrice != nil {
-			price := decimal.FormatScaled(*fill.UnitPrice, 4)
-			unitPrice = &price
-		}
 		_, err := tx.Exec(ctx, `INSERT INTO fuel_logs
 			(vehicle_id, filled_at, odometer, volume, unit_price, cost_cents, partial, follows_missed_fill,
 			 fuel_grade, station, notes, import_source)
 			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-			vehicleID, fill.FilledAt, fill.Odometer, decimal.FormatScaled(fill.Volume, fuel.VolumeScale), unitPrice,
+			vehicleID, fill.FilledAt, fill.Odometer, fill.Volume, fill.UnitPrice,
 			fill.CostCents, fill.Partial, fill.FollowsMissedFill, fill.FuelGrade, fill.Station, fill.Notes,
 			fillKey(export.Vehicle, fill.Number))
 		if err != nil {
@@ -256,19 +254,17 @@ func fillKey(vehicle string, number int) string {
 
 // summarize totals the export's imported fuel and checks Shadetree's MPG,
 // computed from all of the vehicle's fuel logs that are not soft-deleted,
-// against Road Trip's. It reads volume back as text and scales it by
-// 10^fuel.VolumeScale, as fuel.Compute expects, so the scale has one
-// definition; it uses the same filter and order as store.Fills, so the check
-// sees the MPG that Shadetree shows.
+// against Road Trip's. It uses the same filter and order as store.Fills, so
+// the check sees the MPG that Shadetree shows.
 func summarize(ctx context.Context, tx pgx.Tx, vehicleID int64, export Export) (VehicleReport, error) {
 	report := VehicleReport{RoadTrip: export.Vehicle}
-	err := tx.QueryRow(ctx, `SELECT count(*), coalesce(sum(volume), 0)::numeric(14, 4)::text, coalesce(sum(cost_cents), 0)
+	err := tx.QueryRow(ctx, `SELECT count(*), coalesce(sum(volume), 0), coalesce(sum(cost_cents), 0)
 		FROM fuel_logs WHERE vehicle_id = $1 AND starts_with(import_source, $2)`,
 		vehicleID, fillSource).Scan(&report.Fills, &report.Volume, &report.CostCents)
 	if err != nil {
 		return VehicleReport{}, fmt.Errorf("total Road Trip vehicle %q fuel: %w", export.Vehicle, err)
 	}
-	rows, err := tx.Query(ctx, `SELECT coalesce(import_source, ''), odometer, volume::text, partial, follows_missed_fill
+	rows, err := tx.Query(ctx, `SELECT coalesce(import_source, ''), odometer, volume, partial, follows_missed_fill
 		FROM fuel_logs WHERE vehicle_id = $1 AND deleted_at IS NULL
 		ORDER BY odometer, filled_at, id`, vehicleID)
 	if err != nil {
@@ -276,14 +272,9 @@ func summarize(ctx context.Context, tx pgx.Tx, vehicleID int64, export Export) (
 	}
 	var sources []string
 	var fills []fuel.Fill
-	var source, volume string
+	var source string
 	var fill fuel.Fill
-	_, err = pgx.ForEachRow(rows, []any{&source, &fill.Odometer, &volume, &fill.Partial, &fill.FollowsMissedFill}, func() error {
-		scaled, parseErr := decimal.ParseScaled(volume, fuel.VolumeScale)
-		if parseErr != nil {
-			return fmt.Errorf("volume: %w", parseErr)
-		}
-		fill.Volume = scaled
+	_, err = pgx.ForEachRow(rows, []any{&source, &fill.Odometer, &fill.Volume, &fill.Partial, &fill.FollowsMissedFill}, func() error {
 		sources = append(sources, source)
 		fills = append(fills, fill)
 		return nil
@@ -338,8 +329,9 @@ func (r Report) Write(w io.Writer) error {
 		fills += v.Fills
 		checked += v.MPGChecked
 		different += len(v.MPGDifferent)
-		if _, err := fmt.Fprintf(table, "%s\t%s\t%d\t%s\t%s\t%d\t%d\n", v.RoadTrip, v.Vehicle, v.Fills, v.Volume,
-			decimal.FormatScaled(v.CostCents, 2), v.MPGChecked, len(v.MPGDifferent)); err != nil {
+		if _, err := fmt.Fprintf(table, "%s\t%s\t%d\t%s\t%s\t%d\t%d\n", v.RoadTrip, v.Vehicle, v.Fills,
+			decimal.FormatScaled(int64(v.Volume), fuel.VolumeScale), decimal.FormatScaled(v.CostCents, 2), v.MPGChecked,
+			len(v.MPGDifferent)); err != nil {
 			return fmt.Errorf("write report: %w", err)
 		}
 	}

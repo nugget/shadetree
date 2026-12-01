@@ -18,6 +18,7 @@ import (
 	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/config"
+	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/web"
@@ -231,7 +232,7 @@ func (pageStore) Vehicle(_ context.Context, id int64) (vehicle.Vehicle, error) {
 	return vehicle.Vehicle{ID: id, Fields: vehicle.Fields{Name: "Example Roadster", DistanceUnit: "mi", VolumeUnit: "us_gal"}}, nil
 }
 
-func (pageStore) Fills(context.Context, int64) ([]store.Fill, error) { return nil, nil }
+func (pageStore) Fills(context.Context, int64) ([]fuel.Fill, error) { return nil, nil }
 
 // pageStore refuses vehicle writes, which these tests don't make.
 func (pageStore) CreateVehicle(context.Context, int64, vehicle.Fields) (vehicle.Vehicle, error) {

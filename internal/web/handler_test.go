@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
@@ -58,7 +59,7 @@ func (s stubStore) Vehicle(ctx context.Context, id int64) (vehicle.Vehicle, erro
 	return vehicle.Vehicle{ID: id, Fields: vehicle.Fields{Name: "Example Coupe", DistanceUnit: "mi", VolumeUnit: "us_gal"}}, nil
 }
 
-func (s stubStore) Fills(ctx context.Context, _ int64) ([]store.Fill, error) {
+func (s stubStore) Fills(ctx context.Context, _ int64) ([]fuel.Fill, error) {
 	if err := s.wait(ctx); err != nil {
 		return nil, err
 	}

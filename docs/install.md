@@ -145,7 +145,8 @@ Environment variables:
   defaults to `Shadetree`.
 
 Later milestones add their settings here, such as trusted proxy networks in
-M2, and the public URL, logo, and data directory in M3.
+M2; the public URL, the data directory, and intake's model server and
+paperless-ngx connection in M3; and the logo in M4.
 
 ## Accounts and tokens
 

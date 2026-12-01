@@ -28,8 +28,11 @@ yet. The current milestone is **M2 API in production** in the
   work with parts and attachments, and costs.
 - **Phone first.** Fuel is logged at the pump and work in the shop, so every
   entry form has to work well on a phone.
-- **Bring your history.** Import from [LubeLogger](https://github.com/hargata/lubelog)
-  and [Road Trip MPG](https://darrensoft.ca/roadtrip/), then retire them.
+- **Bring your history.** Import vehicles and fuel from
+  [LubeLogger](https://github.com/hargata/lubelog) and
+  [Road Trip MPG](https://darrensoft.ca/roadtrip/), then retire them. Work
+  history comes from the paper trail: Shadetree reads scanned invoices and
+  receipts, and a person checks every record it drafts.
 
 ## Roadmap
 
@@ -57,12 +60,25 @@ milestone.
   curl, scripts, and other HTTP clients.
   *Done when* a deploy is one command, a client with a token reads and writes
   records through the production API, and one backup has been restored.
-- **M3 Web UI, v0.1.** Browser sign-in and pages built on the API: phone fuel
-  and work entry, a vehicle timeline, schedules and pick lists, registration
-  renewals, and cost totals. The LubeLogger work and attachment import and the
-  Road Trip maintenance import arrive too. Fuel, then vehicles and work, cut
-  over from Road Trip and LubeLogger after a final import, and both are
-  retired.
+- **M3 Document intake.** Work history comes from the paper trail: shop
+  invoices, receipts, and registration papers, most already scanned into
+  [paperless-ngx](https://docs.paperless-ngx.com/). A scanner copies the
+  relevant documents into Shadetree's own file store, which is backed up with
+  the database. A vision model drafts each document's records, and Shadetree
+  checks the draft's arithmetic and matches its vehicle by VIN. The model is
+  reached through an OpenAI-compatible API, such as a local vLLM server's, or
+  through Anthropic's. Browser sign-in arrives with plain pages for review and
+  audit: each draft shows beside its scan, and a person accepts, edits, or
+  dismisses it. LubeLogger's and Road Trip's maintenance
+  entries become a checklist of visits to find paper for, not an import.
+  *Done when* one vehicle's documents in paperless-ngx are all reviewed in
+  production, and its work records account for every LubeLogger and Road Trip
+  maintenance entry it has.
+- **M4 Web UI, v0.1.** Pages built on the API: phone fuel and work entry with
+  photos, a vehicle timeline, schedules and pick lists, registration renewals,
+  and cost totals. Road Trip fuel keeps arriving through its importer until
+  phone entry can replace it. Then fuel, and later vehicles, cut over from
+  Road Trip and LubeLogger after a final import, and both are retired.
   *Done when* two weeks of fills and a week of real shop jobs exist only in
   Shadetree, and LubeLogger's address serves Shadetree.
 
@@ -73,14 +89,14 @@ reminders, and Home Assistant MQTT discovery.
 
 Not planned until explicitly requested: multiple garages per installation, OIDC
 or other single sign-on, TOTP and other second factors, inventory beyond what
-M3 needs, track events, receipt import by email, AI extraction, native clients,
-offline sync, a branding editor, federation between installations, and
-multi-architecture release images.
+M4 needs, track events, receipt import by email, native clients, offline sync,
+a branding editor, federation between installations, and multi-architecture
+release images.
 
 ## Documentation
 
-- [Design](docs/design.md): fixed decisions, data model, imports, security, and
-  development practices.
+- [Design](docs/design.md): fixed decisions, data model, imports, document
+  intake, security, and development practices.
 - [Install](docs/install.md): the target deployment and what an operator needs.
 
 ## Development

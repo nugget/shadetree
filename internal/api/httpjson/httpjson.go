@@ -2,13 +2,17 @@
 // meets the same rules everywhere and a new resource can't drift from them.
 //
 // Requests and responses are JSON. A request body must be exactly what its
-// route expects, because a misspelled or unexpected key would otherwise be
-// dropped without a word and the client would believe it had been saved.
+// route expects: one object, keys in their exact case, each key once, valid
+// UTF-8. A misspelled or miscased key would otherwise be dropped without a
+// word, and a repeated one would keep whichever value came last, and either
+// way the client would believe it had saved something it hadn't.
 //
 // A failure is an [ErrorBody]: a short code a client can act on, and for a
 // refused request a detail that names the field and the problem. Neither
-// ever repeats what the client sent, so both are safe to log and to show,
-// even when a body carries a VIN or a plate. The codes are:
+// ever repeats a value the client sent, so both are safe to log and to show,
+// even when a body carries a VIN or a plate. A detail does name keys: a
+// field by its key, and an unknown key as the client wrote it. It names no
+// key inside details, whose keys are the client's data. The codes are:
 //
 //   - invalid_request (400): the body or a value breaks a rule; detail says which.
 //   - not_found (404): no such record, or it was deleted.

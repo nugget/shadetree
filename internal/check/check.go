@@ -10,8 +10,12 @@ package check
 
 import (
 	"encoding/json"
+	"encoding/json/jsontext"
+	"errors"
 	"fmt"
+	"io"
 	"math"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -49,6 +53,16 @@ const (
 	// MaxReading is the largest odometer reading, the limit of the
 	// PostgreSQL integer columns that hold them.
 	MaxReading = math.MaxInt32
+	// MaxDepth is how many levels an [Object] may nest, itself the first.
+	// Responses and change events wrap an object a few levels deeper, and
+	// the JSON encoder refuses 10,000 levels, so a deeper object could be
+	// stored and then break every list that holds it.
+	MaxDepth = 64
+	// MaxExponent bounds a number's exponent, of either sign, in an
+	// [Object]. PostgreSQL keeps 1e100000 compactly but writes it out digit
+	// by digit, so a larger exponent would let a small request become an
+	// enormous response.
+	MaxExponent = 30
 )
 
 // ShortText trims *text and requires what is left to be at most
@@ -78,19 +92,59 @@ func Notes(field, text string) error {
 }
 
 // Object trims *raw and requires a JSON object, setting empty input to {} so
-// a record without details still holds an object. PostgreSQL may still
-// refuse an object Go accepts; the store checks that.
+// a record without details still holds an object. The object must also be
+// valid by RFC 7493: valid UTF-8 and no repeated keys, since a repeated key
+// is ambiguous and PostgreSQL would silently keep only one value. It may
+// nest at most [MaxDepth] levels, and its numbers' exponents must be within
+// [MaxExponent]. PostgreSQL may still refuse an object Go accepts; the store
+// checks that.
 func Object(field string, raw *json.RawMessage) error {
-	trimmed := strings.TrimSpace(string(*raw))
-	if trimmed == "" {
+	trimmed := jsontext.Value(strings.TrimSpace(string(*raw)))
+	if len(trimmed) == 0 {
 		*raw = json.RawMessage("{}")
 		return nil
 	}
-	if !json.Valid([]byte(trimmed)) || trimmed[0] != '{' {
+	if !trimmed.IsValid() || trimmed.Kind() != '{' {
 		return &Error{Field: field, Problem: "must be a JSON object"}
+	}
+	if err := bounded(field, trimmed); err != nil {
+		return err
 	}
 	*raw = json.RawMessage(trimmed)
 	return nil
+}
+
+// bounded walks value, which must be valid JSON, and requires the nesting
+// and exponents that [Object] documents.
+func bounded(field string, value jsontext.Value) error {
+	dec := jsontext.NewDecoder(strings.NewReader(string(value)))
+	for {
+		token, err := dec.ReadToken()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return &Error{Field: field, Problem: "must be a JSON object"}
+		}
+		if dec.StackDepth() > MaxDepth {
+			return &Error{Field: field, Problem: fmt.Sprintf("must not nest deeper than %d levels", MaxDepth)}
+		}
+		if token.Kind() == '0' && !exponentWithin(token.String()) {
+			return &Error{Field: field,
+				Problem: fmt.Sprintf("must not hold a number with an exponent beyond %d either way", MaxExponent)}
+		}
+	}
+}
+
+// exponentWithin reports whether a JSON number's exponent, if it has one, is
+// within MaxExponent of zero. An exponent too long for an int is not.
+func exponentWithin(number string) bool {
+	i := strings.IndexAny(number, "eE")
+	if i < 0 {
+		return true
+	}
+	exponent, err := strconv.Atoi(number[i+1:])
+	return err == nil && exponent >= -MaxExponent && exponent <= MaxExponent
 }
 
 // Odometer requires a reading from 0 to [MaxReading].

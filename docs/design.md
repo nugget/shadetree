@@ -265,6 +265,14 @@ the developer uses it:
   validation, and security headers (CSP, `frame-ancestors 'none'`, `nosniff`,
   `Referrer-Policy`, and HSTS). Forwarded client addresses are trusted only
   from configured proxy networks.
+- **Request bodies are read strictly.** A body is one JSON object whose keys
+  match the record's exactly, case included, each at most once, in valid
+  UTF-8. Anything else is refused with a 400 that names the field, rather
+  than guessed at, because a guess can save a value other than the one the
+  client meant. The 400 never repeats a value, and names no key inside
+  `details`, whose keys are data. `details` may nest 64 levels, and its
+  numbers' exponents stay within 30 either way: PostgreSQL writes 1e100000
+  out digit by digit, and responses wrap `details` deeper still.
 - **Uploads:** PDF, JPEG, and PNG only, identified with `http.DetectContentType`,
   with a size cap. File inputs accept only those types, so iOS uploads HEIC
   photos as JPEG. Files are served with their recorded type and `nosniff`;

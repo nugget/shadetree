@@ -18,8 +18,8 @@ request.
 | Migrations | Numbered SQL files embedded in the binary and applied by a small in-house runner that holds an advisory lock, runs each file in a transaction, and refuses a database newer than the binary. |
 | Files | Attachments and intake's documents are stored on a data volume under SHA-256 names and accessed through `os.Root`. A file is synced and renamed into place before any row names it, and never changes. Backups cover them as well as the database. |
 | Intake | A vision model drafts records from scanned paperwork, and a person accepts, edits, or dismisses every draft. Shadetree keeps its own copy of each document: paperless-ngx is a source, never a runtime dependency. Models are reached through an OpenAI-compatible chat completions API or Anthropic's Messages API. |
-| Deployment | `deploy/compose.yaml` is an example production stack: the amd64 image, which tracks the `:release` tag that the release workflow moves to each new release, its own PostgreSQL, and a backup service, which share an internal network. It deploys as a Portainer git stack, from this repository's `main` branch or from an operator's own copy. Traefik routes only the token-protected API to it, over Traefik's own Docker network; the pages never leave the container. Every site-specific value, from the image reference to passwords, hostnames, and the backup directory, is a Portainer stack environment variable and never committed. |
-| Backups | The backup service runs PostgreSQL's own image, not the Shadetree binary. Each night it writes a `pg_dump -Fc` to a host directory for another machine to pull, and keeps it only after restoring it into a scratch database whose every table has the live row count. It refuses a database with no rows and prunes only after a verified backup. |
+| Deployment | `deploy/compose.yaml` is an example production stack: the amd64 image, which tracks the `:release` tag that the release workflow moves to each new release, its own PostgreSQL, and a backup service, which share an internal network. Shadetree keeps its file store on a data volume of its own, which the backup service mounts read-only. It deploys as a Portainer git stack, from this repository's `main` branch or from an operator's own copy. Traefik routes only the token-protected API to it, over Traefik's own Docker network; the pages never leave the container. Every site-specific value, from the image reference to passwords, hostnames, and the backup directory, is a Portainer stack environment variable and never committed. |
+| Backups | The backup service runs PostgreSQL's own image, not the Shadetree binary. Each night it writes a `pg_dump -Fc` to a host directory for another machine to pull, and keeps it only after restoring it into a scratch database whose every table has the live row count. It refuses a database with no rows and prunes only after a verified backup. Then it copies each stored file that the directory lacks, keeping a copy only once it hashes to its name, and checks that every file the kept dump names is there and whole. A missing or damaged file turns the service unhealthy but never costs the dump. File copies are never pruned. |
 
 ## Data model
 
@@ -72,8 +72,8 @@ for intake's documents. The SQL comments describe each table and column.
   and after; nothing updates or deletes them.
 - **Stored files:** a `bytea` column whose name ends in `_sha256` names a
   file in the file store by its SHA-256, so the files a database names can
-  be listed from its schema alone, as the file store's backup will list
-  them. A column holding any other kind of hash takes another name, such as
+  be listed from its schema alone, as the nightly backup lists them. A
+  column holding any other kind of hash takes another name, such as
   `auth_tokens.secret_hash`. `attachments.file_sha256` is the one exception,
   still `text` because nothing writes it yet; the migration that adds its
   writer will make it `bytea`.

@@ -1,7 +1,8 @@
-# An example production stack for Shadetree: Shadetree, its own PostgreSQL 19
-# on an internal network, and a service that writes a verified backup each
-# night for another machine to pull. Shadetree also joins Traefik's network,
-# so Traefik can reach its API.
+# An example production stack for Shadetree: Shadetree, with its file store on
+# a volume, its own PostgreSQL 19 on an internal network, and a service that
+# each night writes a verified backup of the database, with copies of the
+# stored files, for another machine to pull. Shadetree also joins Traefik's
+# network, so Traefik can reach its API.
 #
 # Deploy it as a Portainer git stack from this repository's main branch, and
 # each change here reaches your production at its next update. Or copy it
@@ -37,7 +38,8 @@
 #                          HTTP, token included; docs/install.md describes
 #                          what that exposes.
 #   SHADETREE_BACKUP_DIR   Required. The host directory, as an absolute path,
-#                          that receives each verified backup. It must exist
+#                          that receives each verified backup, and the stored
+#                          files' copies in its files/sha256/. It must exist
 #                          and be writable by SHADETREE_BACKUP_USER;
 #                          docs/install.md shows how to prepare it for a pull.
 #   SHADETREE_BACKUP_USER  Optional. The UID:GID the backup service runs as
@@ -78,6 +80,14 @@ services:
       # Answers the API alone, on every interface, for Traefik. The pages stay
       # on SHADETREE_LISTEN, which defaults to loopback.
       SHADETREE_API_LISTEN: ":8081"
+      # The file store, on the data volume below. serve stops before it
+      # migrates if it can't store a file there.
+      SHADETREE_DATA_DIR: /data
+    volumes:
+      # The image's /data is owned by its non-root user, and Docker gives an
+      # empty volume that owner and mode when it first creates this
+      # container with it.
+      - data:/data
     # Shadetree looks up no names outside the stack. Pointing Docker's
     # resolver at loopback means a name it cannot answer, such as the
     # database's while PostgreSQL restarts, is never looked up over the
@@ -149,9 +159,11 @@ services:
   # restores the dump into a scratch database, and keeps it only if every
   # table there has as many rows as the live one. It refuses a database with
   # no rows at all and deletes the oldest backups only after a new one is
-  # verified. It is unhealthy while its last attempt failed or its newest
-  # backup is more than 26 hours old, which only helps if something watches;
-  # docs/install.md describes the backups and how to restore one.
+  # verified. Then it copies each stored file that the backups lack, and
+  # checks every file that the kept dump names. It is unhealthy while its
+  # last attempt failed, that check found a file missing or damaged, or its
+  # newest backup is more than 26 hours old, which only helps if something
+  # watches; docs/install.md describes the backups and how to restore one.
   backup:
     # The server's own image, so its pg_dump and pg_restore always match the
     # server's major version. Dependabot bumps both image lines together.
@@ -160,6 +172,10 @@ services:
       postgres:
         condition: service_healthy
     user: "${SHADETREE_BACKUP_USER:-1000:1000}"
+    # The file store's group, the Shadetree image's non-root group, whose
+    # members may read every stored file and change none.
+    group_add:
+      - "65532"
     environment:
       PGHOST: postgres.${COMPOSE_PROJECT_NAME}_backend
       PGUSER: shadetree
@@ -183,6 +199,15 @@ services:
         target: /backups
         bind:
           create_host_path: false
+      # The file store, read-only. nocopy keeps Docker from ever copying this
+      # image's files into the volume, so the volume takes its owner and mode
+      # from the Shadetree image alone, even if this service mounts it first.
+      - type: volume
+        source: data
+        target: /data
+        read_only: true
+        volume:
+          nocopy: true
     dns:
       - 127.0.0.1
     networks:
@@ -199,7 +224,7 @@ services:
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD-SHELL", "test ! -e /tmp/backup.failed && test -n \"$$(find /backups -maxdepth 1 -name 'shadetree-[0-9]*Z.dump' -mmin -1560)\""]
+      test: ["CMD-SHELL", "test ! -e /tmp/backup.failed && test ! -e /tmp/files.failed && test -n \"$$(find /backups -maxdepth 1 -name 'shadetree-[0-9]*Z.dump' -mmin -1560)\""]
       interval: 5m
       timeout: 10s
       retries: 1
@@ -207,8 +232,8 @@ services:
     entrypoint: ["/bin/sh", "-eu", "-c"]
     command:
       - |
-        # Backups hold the whole database: readable by their group, which a
-        # pull account can share, and by no one else.
+        # Backups hold the whole database and every stored file: readable by
+        # their group, which a pull account can share, and by no one else.
         umask 027
         log() { echo "$$(date -Is) backup: $$*"; }
 
@@ -231,6 +256,88 @@ services:
         # The rows in counts' output, apart from the migration history.
         sum_rows() { awk -F'|' '$$1 != "schema_migrations" { n += $$2 } END { print n + 0 }'; }
         count_tables() { awk 'NF { n++ } END { print n + 0 }'; }
+
+        # Every file that database $$1 names, as one SHA-256 in hex a line:
+        # the values of each bytea column whose name ends in _sha256, the
+        # convention that migration 0004 sets out. Before 0004, none.
+        named_files() {
+          sql=$$(psql -AtqX -d "$$1" -c "SELECT string_agg(format('SELECT encode(%I, ''hex'') FROM %I.%I WHERE %I IS NOT NULL', a.attname, n.nspname, c.relname, a.attname), ' UNION ') FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped AND a.atttypid = 'bytea'::regtype AND a.attname LIKE '%\_sha256'") || return 1
+          if [ -n "$$sql" ]; then
+            psql -AtqX -d "$$1" -c "$$sql"
+          fi
+        }
+
+        # Copies each stored file that the backups lack, orphans included,
+        # and keeps a copy only once it hashes to its name, so a file damaged
+        # in the store never reaches the backups or the machine that pulls
+        # them. Sets copied, and bad for the files that would not copy.
+        # There is nothing to copy until serve first opens the store.
+        copy_files() {
+          copied=0 bad=0
+          [ -d /data/sha256 ] || return 0
+          mkdir -p /backups/files/sha256 || return 1
+          for f in /data/sha256/*; do
+            d=$${f##*/}
+            case "$$d" in *[!0-9a-f]*) continue ;; esac
+            [ "$${#d}" -eq 64 ] && [ ! -e "/backups/files/sha256/$$d" ] || continue
+            t=/backups/files/sha256/$$d.part
+            if cp "$$f" "$$t" && [ "$$(sha256sum < "$$t" | cut -d' ' -f1)" = "$$d" ] && mv "$$t" "/backups/files/sha256/$$d"; then
+              copied=$$((copied + 1))
+            else
+              rm -f "$$t"
+              bad=$$((bad + 1))
+            fi
+          done
+        }
+
+        # Checks that each file in /tmp/files.list is in the backups and
+        # still hashes to its name, so a named copy that decays shows up
+        # before a restore needs it. Sets named, and missing for those
+        # absent or damaged, counting a name that isn't 64 hex digits as
+        # damaged.
+        check_files() {
+          named=0 missing=0
+          while read -r d; do
+            named=$$((named + 1))
+            case "$$d" in ''|*[!0-9a-f]*) missing=$$((missing + 1)); continue ;; esac
+            if [ "$${#d}" -ne 64 ]; then
+              missing=$$((missing + 1))
+              continue
+            fi
+            f=/backups/files/sha256/$$d
+            if [ ! -f "$$f" ] || [ "$$(sha256sum < "$$f" | cut -d' ' -f1)" != "$$d" ]; then
+              missing=$$((missing + 1))
+            fi
+          done < /tmp/files.list
+        }
+
+        # The file store's part of backup $$1, once its dump is kept: copies
+        # the new files, then checks every file that the dump names, as
+        # /tmp/files.list holds them unless $$2 is empty because they could
+        # not be listed. A gap fails the files alone. The dump stays, since
+        # the database is worth keeping whatever became of a file, and
+        # /tmp/files.failed keeps the service unhealthy until a later check
+        # finds no gap.
+        backup_files() {
+          gap=
+          if ! copy_files; then
+            gap="could not create /backups/files/sha256"
+          elif [ -z "$$2" ]; then
+            gap="could not list the files it names; $$copied copied, $$bad would not copy"
+          else
+            check_files
+            if [ "$$missing" -ne 0 ] || [ "$$bad" -ne 0 ]; then
+              gap="$$missing of $$named named files missing or damaged, $$bad would not copy"
+            fi
+          fi
+          if [ -n "$$gap" ]; then
+            log "FAILED: files for $$1: $$gap"
+            touch /tmp/files.failed
+          else
+            log "files for $$1: $$named named, all present and whole; $$copied copied"
+            rm -f /tmp/files.failed
+          fi
+        }
 
         backup_once() {
           live=$$(counts shadetree) || {
@@ -274,11 +381,16 @@ services:
           # pg_restore's messages can quote rows, so they go to a file in this
           # container and, for its session, nowhere in the server's log.
           restored=
+          listed=
           if psql -qX -d postgres -c 'DROP DATABASE IF EXISTS shadetree_verify WITH (FORCE)' &&
             psql -qX -d postgres -c 'CREATE DATABASE shadetree_verify'; then
             if PGOPTIONS="$$PGOPTIONS -c log_min_messages=panic -c log_min_error_statement=panic" \
               timeout -k 60 3600 pg_restore --exit-on-error --single-transaction --dbname=shadetree_verify "$$part" 2>/tmp/restore.err; then
               restored=$$(counts shadetree_verify) || restored=
+              # The stored files that a restore of this dump would need.
+              if named_files shadetree_verify >/tmp/files.list; then
+                listed=yes
+              fi
               why="restored $$(printf '%s\n' "$$restored" | sum_rows) rows in $$(printf '%s\n' "$$restored" | count_tables) tables, not $$rows in $$tables"
             else
               why="did not restore, or took more than an hour; pg_restore's messages are in /tmp/restore.err in this container"
@@ -314,6 +426,7 @@ services:
               log "warning: could not prune $${old#/backups/}"
             fi
           done
+          backup_files "$$name" "$$listed"
           return 0
         }
 
@@ -347,8 +460,8 @@ services:
         done
 
         trap 'log "stopping"; exit 0' TERM INT
-        # A cycle cut short leaves its partial file behind.
-        rm -f /backups/*.part || log "warning: could not remove a partial backup"
+        # A cycle cut short leaves its partial files behind.
+        rm -f /backups/*.part /backups/files/sha256/*.part || log "warning: could not remove a partial backup"
         log "starting: nightly at $$HOUR:00 $$TZ, keeping $$KEEP, retrying every $${RETRY}s"
 
         # Back up at once unless a backup was kept since HOUR:00 last came
@@ -397,3 +510,5 @@ networks:
 
 volumes:
   postgres19:
+  # Shadetree's file store. Compose names it <stack>_data.
+  data:

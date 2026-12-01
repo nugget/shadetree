@@ -141,10 +141,11 @@ publishes an immutable release, and moves the `:release` image tag to it.
 [design.md](docs/design.md#development-and-ci) describes the release path and
 the repository settings it relies on. The example production stack in
 [`deploy/compose.yaml`](deploy/compose.yaml) runs `:release`, so a release
-deploys itself, and it backs the database up each night. `just verify-release
-vX.Y.Z` checks one release by hand and prints its digest, for a stack that
-pins it. `just backup-check FILE` restores one backup into a throwaway
-database. See [install.md](docs/install.md).
+deploys itself, and it backs up the database and the stored files each
+night. `just verify-release vX.Y.Z` checks one release by hand and prints its
+digest, for a stack that pins it. `just backup-check FILE` restores one
+backup into a throwaway database and checks the stored files it names. See
+[install.md](docs/install.md).
 
 ## License
 

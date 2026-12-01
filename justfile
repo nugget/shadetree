@@ -200,6 +200,9 @@ compose-check:
 # Restore a backup that the example stack wrote into a throwaway PostgreSQL
 # container, as docs/install.md's restore does, then print each table's row
 # count and the row and table totals that the backup service logged for it.
+# Last, check each stored file that the backup names in the files/sha256/
+# beside it, where the backup service and the pull leave the copies: each
+# must be there and hash to its name. The copies are mounted read-only.
 # The restored data lives in memory only, and the container has no network.
 backup-check file:
     #!/bin/sh
@@ -208,6 +211,13 @@ backup-check file:
     if [ ! -f "$file" ]; then
         echo "backup-check: no such file: $file" >&2
         exit 1
+    fi
+    base=$(basename "$file")
+    # Docker mounts a directory only by its absolute path.
+    files=$(cd "$(dirname "$file")" && pwd -P)/files/sha256
+    set --
+    if [ -d "$files" ]; then
+        set -- --mount "type=bind,source=$files,destination=/files/sha256,readonly"
     fi
     docker version --format "{{{{.Server.Version}}" >/dev/null
     name="shadetree-backup-check-$$"
@@ -221,7 +231,7 @@ backup-check file:
     trap 'exit 131' QUIT
     trap 'exit 143' TERM
     docker run --quiet --detach --rm --name "$name" --network none \
-        --mount type=tmpfs,destination=/var/lib/postgresql \
+        --mount type=tmpfs,destination=/var/lib/postgresql "$@" \
         --env POSTGRES_USER=shadetree --env POSTGRES_PASSWORD=backup-check --env POSTGRES_DB=shadetree \
         {{db_image}} >/dev/null
     tries=0
@@ -241,8 +251,41 @@ backup-check file:
     fi
     counts=$(docker exec "$name" psql -AtqX --username shadetree --dbname shadetree -c "$sql ORDER BY 1")
     printf '%s\n' "$counts"
-    printf '%s\n' "$counts" | awk -F'|' -v file="$(basename "$file")" \
+    printf '%s\n' "$counts" | awk -F'|' -v file="$base" \
         '$1 != "schema_migrations" { rows += $2 } NF { tables++ } END { printf "%s: %d rows in %d tables\n", file, rows, tables }'
+    # The stored files that the backup names, listed as the backup service
+    # lists them: the values of each bytea column whose name ends in _sha256.
+    sql=$(docker exec "$name" psql -AtqX --username shadetree --dbname shadetree -c "SELECT string_agg(format('SELECT encode(%I, ''hex'') FROM %I.%I WHERE %I IS NOT NULL', a.attname, n.nspname, c.relname, a.attname), ' UNION ') FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND a.attnum > 0 AND NOT a.attisdropped AND a.atttypid = 'bytea'::regtype AND a.attname LIKE '%\_sha256'")
+    # The names stay in a file inside the container, so an empty one, which
+    # command substitution would drop, is still counted and checked.
+    count=0
+    if [ -n "$sql" ]; then
+        docker exec "$name" sh -c 'psql -AtqX --username shadetree --dbname shadetree -c "$1" > /tmp/named' sh "$sql"
+        count=$(docker exec "$name" sh -c 'wc -l < /tmp/named' | tr -d ' ')
+    fi
+    if [ "$count" -gt 0 ]; then
+        if [ ! -d "$files" ]; then
+            echo "backup-check: $base names $count stored files, but there is no files/sha256/ beside it" >&2
+            exit 1
+        fi
+        # Each named file that is missing or doesn't hash to its name,
+        # hashed with the container's own sha256sum, and each name that
+        # isn't 64 hex digits.
+        gaps=$(docker exec "$name" sh -c 'while read -r d; do
+            case "$d" in ""|*[!0-9a-f]*) echo "not a SHA-256: \"$d\""; continue ;; esac
+            if [ "${#d}" -ne 64 ]; then echo "not a SHA-256: \"$d\""; continue; fi
+            f=/files/sha256/$d
+            if [ ! -f "$f" ]; then echo "missing: $d"
+            elif [ "$(sha256sum < "$f" | cut -d" " -f1)" != "$d" ]; then echo "damaged: $d"
+            fi
+        done < /tmp/named')
+        if [ -n "$gaps" ]; then
+            printf '%s\n' "$gaps" >&2
+            echo "backup-check: $base: $(printf '%s\n' "$gaps" | awk 'END { print NR }') of $count named files missing or damaged" >&2
+            exit 1
+        fi
+    fi
+    echo "$base: $count files named, all present and whole"
 
 # Releases are the maintainer's, from their own checkout; agents never run
 # this. `just release --dry-run` only checks. See docs/design.md.

@@ -26,8 +26,10 @@ request.
 A prototype schema,
 [`0001_initial.sql`](../internal/database/migrations/0001_initial.sql), maps
 the whole MVP object model ahead of the code that uses it, so the API and the
-web UI have a shape to grow into. It is meant to change as they arrive; the
-SQL comments describe each table and column.
+web UI have a shape to grow into. It is meant to change as they arrive,
+through the numbered migrations beside it, such as
+[`0004_documents.sql`](../internal/database/migrations/0004_documents.sql)
+for intake's documents. The SQL comments describe each table and column.
 
 - **People:** `users` and their `auth_tokens`.
 - **Vehicles and fuel:** `vehicles` and `fuel_logs`. A vehicle also records
@@ -58,10 +60,23 @@ SQL comments describe each table and column.
   with any measurements taken. Work known only secondhand, such as a
   previous owner's receipts, is a work record of kind `baseline`; imported
   history keeps its own kind.
-- **Files and history:** `attachments` belong to a row of any table, named by
-  table and ID, and are either a stored file or a link. `events` record who
-  changed what, when, and why, with the values before and after; nothing
-  updates or deletes them.
+- **Files and history:** a `documents` row is a file taken in for review,
+  such as a scan copied from paperless-ngx, with the paperless-ngx document
+  it came from. It belongs to no record yet, so it is not an attachment; when
+  review accepts its records, their attachments will name the same stored
+  file. Intake adds one document for each file and never changes or deletes
+  one. The source's text for a file, such as its OCR, is a stored file of its
+  own, so change events never copy it. `attachments` belong to a row of any
+  table, named by table and ID, and are either a stored file or a link.
+  `events` record who changed what, when, and why, with the values before
+  and after; nothing updates or deletes them.
+- **Stored files:** a `bytea` column whose name ends in `_sha256` names a
+  file in the file store by its SHA-256, so the files a database names can
+  be listed from its schema alone, as the file store's backup will list
+  them. A column holding any other kind of hash takes another name, such as
+  `auth_tokens.secret_hash`. `attachments.file_sha256` is the one exception,
+  still `text` because nothing writes it yet; the migration that adds its
+  writer will make it `bytea`.
 
 Schedules, odometer readings, and due jobs:
 
@@ -95,11 +110,11 @@ Conventions:
 
 - The schema stays simple while it settles: foreign keys to parent rows,
   `NOT NULL` on the columns every row needs, and `UNIQUE` where imports,
-  tokens, and pairings need it. Shapes still in flux, such as schedule rules,
-  parts and tools lists, measurements, and vehicle details, are JSONB; a field
-  moves into its own column once its shape settles or a query needs it. There
-  are no `CHECK` constraints or triggers: Go validates values, and every
-  writer that updates a row sets `updated_at`.
+  tokens, pairings, and documents need it. Shapes still in flux, such as
+  schedule rules, parts and tools lists, measurements, and vehicle details,
+  are JSONB; a field moves into its own column once its shape settles or a
+  query needs it. There are no `CHECK` constraints or triggers: Go validates
+  values, and every writer that updates a row sets `updated_at`.
 - Money is integer cents in columns ending in `_cents`, never floating point.
   Fuel volume and unit price are `numeric(9,4)` and `numeric(7,4)`; Road Trip
   records some fill volumes to four decimal places. A work record line's
@@ -150,7 +165,8 @@ several places drifts:
   scaled integer type that carries its scale through its own SQL and JSON
   methods. In JSON it is a number, never a string, and a value with more
   decimal places than its column keeps is refused rather than rounded.
-  Money is integer cents.
+  Money is integer cents. A file's SHA-256 is a `files.Digest`: 32 bytes in
+  a `bytea` column, and 64 lowercase hex digits in JSON.
 - Nullability matches across layers: a column that allows NULL is a pointer
   in Go and `null` in JSON, and a NOT NULL column is a plain value. NOT NULL
   text uses `""` when unrecorded, and `details` uses `{}`.
@@ -164,6 +180,8 @@ arrive. Their maintenance entries are not imported: work history comes from
 paperwork instead, through [document intake](#document-intake), and the entries
 become its checklist. An import source is one tool's records of one type: Road
 Trip fuel, Road Trip-only vehicles, LubeLogger vehicles, or LubeLogger fuel.
+Document intake is not an import: its rows are added, never replaced or
+deleted, and carry `paperless_id`, not `import_source`.
 
 - **Fuel comes from Road Trip CSV exports**, which keep time of day, fuel grade,
   unit price, and partial fills. LubeLogger fuel rows whose notes end with the Road

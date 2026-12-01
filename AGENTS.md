@@ -91,10 +91,10 @@ commit messages, pull requests, issues, and release notes.
   migration code, and use transactions for changes that span rows. Do not add
   an ORM or SQLite compatibility.
 - Keep the prototype schema simple and easy to change: foreign keys to parent
-  rows, `NOT NULL` on what every row needs, `UNIQUE` where imports, tokens, and
-  pairings need it, and JSONB for shapes still settling. Validate values in Go.
-  Do not add `CHECK` constraints, triggers, or database-enforced business rules
-  while the schema is a prototype.
+  rows, `NOT NULL` on what every row needs, `UNIQUE` where imports, tokens,
+  pairings, and documents need it, and JSONB for shapes still settling.
+  Validate values in Go. Do not add `CHECK` constraints, triggers, or
+  database-enforced business rules while the schema is a prototype.
 - Give every value its true type in Go and in the schema: dates as dates,
   exact decimals as scaled integer types that implement their own SQL and
   JSON methods, and money as integer cents. Never hold a date or a number in
@@ -109,8 +109,10 @@ commit messages, pull requests, issues, and release notes.
   an argument it can't encode with `%#v`, which would put a VIN in a logged
   error; marshal the record and pass the text.
 - Follow the data and import rules in docs/design.md: integer cents, explicit
-  units, `import_source` on imported rows, soft deletes for user deletions,
-  nullable `created_by`/`updated_by`, and writers that set `updated_at`.
+  units, `import_source` on rows an importer replaces, soft deletes for user
+  deletions, nullable `created_by`/`updated_by`, and writers that set
+  `updated_at`. Intake records where a document came from in its own
+  columns, such as `paperless_id`, never in `import_source`.
 - Migrations are forward-only and preserve existing data; reverting a container
   image does not undo one. Until the first deployment, `0001` may be edited in
   place.

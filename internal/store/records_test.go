@@ -20,6 +20,8 @@ import (
 
 	"github.com/nugget/shadetree/internal/civil"
 	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/document"
+	"github.com/nugget/shadetree/internal/files"
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/workrecord"
@@ -30,7 +32,10 @@ import (
 type record struct {
 	stored, fields reflect.Type
 	table          string
-	children       []child
+	// server is the keys the stored type adds to its Fields, when they are
+	// not serverKeys.
+	server   []string
+	children []child
 }
 
 // child is a record's slice of rows that live in a table of their own, such
@@ -48,9 +53,15 @@ var records = []record{
 		children: []child{{key: "lines", table: "work_record_lines", parent: "work_record_id",
 			row: reflect.TypeFor[workrecord.Line]()}}},
 	{stored: reflect.TypeFor[fuel.Fill](), fields: reflect.TypeFor[fuel.Fields](), table: "fuel_logs"},
+	// A document adds what was measured from its file, and has no import
+	// source.
+	{stored: reflect.TypeFor[document.Document](), fields: reflect.TypeFor[document.Fields](), table: "documents",
+		server: []string{"id", "file_sha256", "content_type", "byte_size", "text_sha256",
+			"created_at", "updated_at"}},
 }
 
-// serverKeys are the keys a stored record adds to its Fields.
+// serverKeys are the keys a stored record adds to its Fields, unless the
+// record names its own.
 var serverKeys = []string{"id", "import_source", "created_at", "updated_at"}
 
 // auditColumns are the columns a table may have that no record field holds.
@@ -97,18 +108,22 @@ var scaledMethods = []struct {
 // typeProblems lists what is wrong with r's types that the compiler can't
 // see: keys other than its Fields' plus the server's, a repeated key, a
 // method that would quietly change how the record encodes or scans, or a
-// named integer that isn't a complete scaled decimal. A named integer
-// without its own methods binds as its raw scaled value, so 0.0015 would
-// be stored as 15.
+// named integer anywhere in the record that isn't a complete scaled
+// decimal. A named integer without its own methods binds as its raw scaled
+// value, so 0.0015 would be stored as 15.
 func typeProblems(r record) []string {
 	var problems []string
+	server := r.server
+	if server == nil {
+		server = serverKeys
+	}
 	keys := jsonKeys(r.stored)
-	want := append(jsonKeys(r.fields), serverKeys...)
+	want := append(jsonKeys(r.fields), server...)
 	slices.Sort(want)
 	got := slices.Clone(keys)
 	slices.Sort(got)
 	if !slices.Equal(got, want) {
-		problems = append(problems, fmt.Sprintf("%v keys = %v, want its Fields' keys and %v", r.stored, keys, serverKeys))
+		problems = append(problems, fmt.Sprintf("%v keys = %v, want its Fields' keys and %v", r.stored, keys, server))
 	}
 	if len(slices.Compact(got)) != len(keys) {
 		problems = append(problems, fmt.Sprintf("%v repeats a JSON key: %v", r.stored, keys))
@@ -120,12 +135,15 @@ func typeProblems(r record) []string {
 			}
 		}
 	}
-	rows := []reflect.Type{r.fields}
-	for _, c := range r.children {
-		rows = append(rows, c.row)
-	}
-	for _, row := range rows {
+	// The stored type embeds its Fields and may embed more, such as a
+	// document's File, so the walk descends into whatever it embeds.
+	var walk func(row reflect.Type)
+	walk = func(row reflect.Type) {
 		for f := range row.Fields() {
+			if f.Anonymous {
+				walk(f.Type)
+				continue
+			}
 			typ := f.Type
 			for typ.Kind() == reflect.Pointer || typ.Kind() == reflect.Slice {
 				typ = typ.Elem()
@@ -146,6 +164,10 @@ func typeProblems(r record) []string {
 				}
 			}
 		}
+	}
+	walk(r.stored)
+	for _, c := range r.children {
+		walk(c.row)
 	}
 	return problems
 }
@@ -188,6 +210,8 @@ func columnType(t reflect.Type) string {
 		return "timestamp with time zone"
 	case reflect.TypeFor[json.RawMessage]():
 		return "jsonb"
+	case reflect.TypeFor[files.Digest]():
+		return "bytea"
 	}
 	switch t.Kind() {
 	case reflect.Int, reflect.Int64:
@@ -326,6 +350,13 @@ type (
 		Notes string `json:"nothing"`
 		// Lines holds a row type other than its child table's.
 		Lines []driftLine `json:"lines"`
+		// Plate is a file's digest, but its column is text.
+		Plate files.Digest `json:"plate"`
+	}
+	// driftFile is embedded beside the Fields, as a document's File is.
+	driftFile struct {
+		// Size lacks a scaled decimal's methods.
+		Size driftCount `json:"size"`
 	}
 	driftLine struct {
 		// Quantity is a plain integer, which loses its scale, and a value,
@@ -343,6 +374,7 @@ type (
 	drift struct {
 		ID int64 `json:"id"`
 		driftFields
+		driftFile
 		// Name repeats a key of the embedded Fields.
 		Name string `json:"name"`
 		// UpdatedBy is neither its Fields' key nor the server's, though a
@@ -371,6 +403,7 @@ func TestGuardsCatchDrift(t *testing.T) {
 		"repeats a JSON key", "implements fmt.Stringer",
 		"want its Fields' keys and [id import_source created_at updated_at]",
 		"store_test.driftLine.Unit is a store_test.driftCount, which decimals doesn't list",
+		"store_test.driftFile.Size is a store_test.driftCount, which decimals doesn't list",
 		"store_test.driftCount doesn't implement driver.Valuer", "*store_test.driftCount doesn't implement sql.Scanner",
 	} {
 		if !strings.Contains(types, want) {
@@ -381,6 +414,7 @@ func TestGuardsCatchDrift(t *testing.T) {
 	for _, want := range []string{
 		"vehicles.name: Go pointer true, but the column allows NULL false",
 		"vehicles.make: Go int belongs in integer type, but the column is text",
+		"vehicles.plate: Go files.Digest belongs in bytea, but the column is text",
 		"vehicles has no column nothing",
 		"vehicles.vin is a column no Go field holds",
 		"vehicles.lines: Go []store_test.driftLine, want []workrecord.Line",

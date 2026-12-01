@@ -32,9 +32,17 @@ var testOptions = Options{
 }
 
 // stubAuth accepts goodToken, refuses others, or fails with err.
-type stubAuth struct{ err error }
+type stubAuth struct {
+	err error
+	// deadline, when not nil, receives the deadline Authenticate was called
+	// with, or the zero time if it had none.
+	deadline *time.Time
+}
 
-func (s stubAuth) Authenticate(_ context.Context, token string) (account.Principal, error) {
+func (s stubAuth) Authenticate(ctx context.Context, token string) (account.Principal, error) {
+	if s.deadline != nil {
+		*s.deadline, _ = ctx.Deadline()
+	}
 	if s.err != nil {
 		return account.Principal{}, s.err
 	}
@@ -45,112 +53,55 @@ func (s stubAuth) Authenticate(_ context.Context, token string) (account.Princip
 		TokenCreatedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC), TokenExpiresAt: time.Date(2026, 4, 2, 3, 4, 5, 0, time.UTC)}, nil
 }
 
-// stubStore answers with its vehicles and records, or fails every call with
-// err. A method that finds no vehicle or record with the requested ID
-// returns store.ErrNotFound, and a create returns the first one.
+// stubStore answers Vehicles with its vehicles, and the other methods with
+// store.ErrNotFound, or fails every call with err. The resource packages
+// test their own routes; these tests need only the server around them.
 type stubStore struct {
 	vehicles []store.Vehicle
-	records  []store.WorkRecord
 	err      error
-	// calls, when not nil, collects the calls the handler made, except to
-	// Vehicles.
-	calls *[]storeCall
+	// deadline, when not nil, receives the deadline Vehicles was called
+	// with, or the zero time if it had none.
+	deadline *time.Time
 }
 
-// storeCall is one method call that stubStore saw.
-type storeCall struct {
-	Method string
-	Actor  int64
-	// ID is the vehicle's or record's ID, and the vehicle's for WorkRecords.
-	ID      int64
-	Input   store.WorkRecordInput
-	Vehicle store.VehicleInput
-}
-
-func (s stubStore) Vehicles(context.Context) ([]store.Vehicle, error) { return s.vehicles, s.err }
-
-func (s stubStore) Vehicle(_ context.Context, id int64) (store.Vehicle, error) {
-	s.note(storeCall{Method: "Vehicle", ID: id})
-	return s.findVehicle(id)
-}
-
-func (s stubStore) CreateVehicle(_ context.Context, actor int64, in store.VehicleInput) (store.Vehicle, error) {
-	s.note(storeCall{Method: "CreateVehicle", Actor: actor, Vehicle: in})
-	if s.err != nil || len(s.vehicles) == 0 {
-		return store.Vehicle{}, cmp.Or(s.err, errors.New("stubStore has no vehicle to return"))
+func (s stubStore) Vehicles(ctx context.Context) ([]store.Vehicle, error) {
+	if s.deadline != nil {
+		*s.deadline, _ = ctx.Deadline()
 	}
-	return s.vehicles[0], nil
+	return s.vehicles, s.err
 }
 
-func (s stubStore) ReplaceVehicle(_ context.Context, actor, id int64, in store.VehicleInput) (store.Vehicle, error) {
-	s.note(storeCall{Method: "ReplaceVehicle", Actor: actor, ID: id, Vehicle: in})
-	return s.findVehicle(id)
+func (s stubStore) fail() error { return cmp.Or(s.err, store.ErrNotFound) }
+
+func (s stubStore) Vehicle(context.Context, int64) (store.Vehicle, error) {
+	return store.Vehicle{}, s.fail()
 }
 
-func (s stubStore) DeleteVehicle(_ context.Context, actor, id int64) error {
-	s.note(storeCall{Method: "DeleteVehicle", Actor: actor, ID: id})
-	_, err := s.findVehicle(id)
-	return err
+func (s stubStore) CreateVehicle(context.Context, int64, store.VehicleInput) (store.Vehicle, error) {
+	return store.Vehicle{}, s.fail()
 }
 
-func (s stubStore) findVehicle(id int64) (store.Vehicle, error) {
-	if s.err != nil {
-		return store.Vehicle{}, s.err
-	}
-	for _, v := range s.vehicles {
-		if v.ID == id {
-			return v, nil
-		}
-	}
-	return store.Vehicle{}, store.ErrNotFound
+func (s stubStore) ReplaceVehicle(context.Context, int64, int64, store.VehicleInput) (store.Vehicle, error) {
+	return store.Vehicle{}, s.fail()
 }
 
-func (s stubStore) WorkRecords(_ context.Context, vehicleID int64) ([]store.WorkRecord, error) {
-	s.note(storeCall{Method: "WorkRecords", ID: vehicleID})
-	return s.records, s.err
+func (s stubStore) DeleteVehicle(context.Context, int64, int64) error { return s.fail() }
+
+func (s stubStore) WorkRecords(context.Context, int64) ([]store.WorkRecord, error) { return nil, s.err }
+
+func (s stubStore) WorkRecord(context.Context, int64) (store.WorkRecord, error) {
+	return store.WorkRecord{}, s.fail()
 }
 
-func (s stubStore) WorkRecord(_ context.Context, id int64) (store.WorkRecord, error) {
-	s.note(storeCall{Method: "WorkRecord", ID: id})
-	return s.find(id)
+func (s stubStore) CreateWorkRecord(context.Context, int64, store.WorkRecordInput) (store.WorkRecord, error) {
+	return store.WorkRecord{}, s.fail()
 }
 
-func (s stubStore) CreateWorkRecord(_ context.Context, actor int64, in store.WorkRecordInput) (store.WorkRecord, error) {
-	s.note(storeCall{Method: "CreateWorkRecord", Actor: actor, Input: in})
-	if s.err != nil || len(s.records) == 0 {
-		return store.WorkRecord{}, cmp.Or(s.err, errors.New("stubStore has no record to return"))
-	}
-	return s.records[0], nil
+func (s stubStore) ReplaceWorkRecord(context.Context, int64, int64, store.WorkRecordInput) (store.WorkRecord, error) {
+	return store.WorkRecord{}, s.fail()
 }
 
-func (s stubStore) ReplaceWorkRecord(_ context.Context, actor, id int64, in store.WorkRecordInput) (store.WorkRecord, error) {
-	s.note(storeCall{Method: "ReplaceWorkRecord", Actor: actor, ID: id, Input: in})
-	return s.find(id)
-}
-
-func (s stubStore) DeleteWorkRecord(_ context.Context, actor, id int64) error {
-	s.note(storeCall{Method: "DeleteWorkRecord", Actor: actor, ID: id})
-	_, err := s.find(id)
-	return err
-}
-
-func (s stubStore) find(id int64) (store.WorkRecord, error) {
-	if s.err != nil {
-		return store.WorkRecord{}, s.err
-	}
-	for _, r := range s.records {
-		if r.ID == id {
-			return r, nil
-		}
-	}
-	return store.WorkRecord{}, store.ErrNotFound
-}
-
-func (s stubStore) note(c storeCall) {
-	if s.calls != nil {
-		*s.calls = append(*s.calls, c)
-	}
-}
+func (s stubStore) DeleteWorkRecord(context.Context, int64, int64) error { return s.fail() }
 
 // call sends one request without a body through a fresh handler and
 // returns the response and the log it wrote.
@@ -342,5 +293,54 @@ func TestNewRejectsMissingInputs(t *testing.T) {
 				t.Fatalf("New() with a %s succeeded, want an error", test.name)
 			}
 		})
+	}
+}
+
+// TestBodyLimit checks that the server caps a body before any route reads
+// it, and that the route then answers too_large.
+func TestBodyLimit(t *testing.T) {
+	t.Parallel()
+	body := `{"notes": "` + strings.Repeat("x", maxRequestBody) + `"}`
+	w, _ := callWithBody(t, stubAuth{}, stubStore{}, http.MethodPost, "/api/v1/work-records", body,
+		"Authorization", "Bearer "+goodToken, "Content-Type", "application/json")
+	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusRequestEntityTooLarge || got != `{"error":"too_large"}` {
+		t.Fatalf("POST of %d bytes = %d %s, want 413 too_large", len(body), w.Code, got)
+	}
+}
+
+// TestRequestDeadline checks that authentication and the route share one
+// deadline, so a request's database work has one budget, which nothing
+// resets between the two.
+func TestRequestDeadline(t *testing.T) {
+	t.Parallel()
+	var authDeadline, storeDeadline time.Time
+	w, _ := call(t, stubAuth{deadline: &authDeadline}, stubStore{deadline: &storeDeadline}, http.MethodGet,
+		"/api/v1/vehicles", "Authorization", "Bearer "+goodToken)
+	if w.Code != http.StatusOK {
+		t.Fatalf("GET /api/v1/vehicles = %d, want 200", w.Code)
+	}
+	if left := time.Until(authDeadline); authDeadline.IsZero() || left <= 0 || left > requestTimeout {
+		t.Fatalf("Authenticate ran with deadline %v, %v from now; want one within %v", authDeadline, left, requestTimeout)
+	}
+	if !storeDeadline.Equal(authDeadline) {
+		t.Fatalf("Vehicles ran with deadline %v, want Authenticate's %v", storeDeadline, authDeadline)
+	}
+}
+
+// TestBodiesStayOutOfTheLog sends a body the store refuses, and checks that
+// none of it reaches the log.
+func TestBodiesStayOutOfTheLog(t *testing.T) {
+	t.Parallel()
+	refused := &store.ValidationError{Field: "vin", Problem: "another vehicle has it"}
+	w, log := callWithBody(t, stubAuth{}, stubStore{err: refused}, http.MethodPost, "/api/v1/vehicles",
+		`{"name": "Example Coupe", "vin": "EXAMPLEVIN0000001", "plate": "EXM123"}`,
+		"Authorization", "Bearer "+goodToken, "Content-Type", "application/json")
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("POST /api/v1/vehicles = %d, want 400", w.Code)
+	}
+	for _, secret := range []string{"Example Coupe", "EXAMPLEVIN0000001", "EXM123", goodToken} {
+		if strings.Contains(log, secret) {
+			t.Errorf("log holds %q:\n%s", secret, log)
+		}
 	}
 }

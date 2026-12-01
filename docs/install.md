@@ -149,8 +149,8 @@ Environment variables:
   it must be an absolute path, such as `/data`, with no trailing slash,
   repeated slash, or `.` or `..` element, and not `/`. At start, before it
   touches the database, `serve` creates `sha256/` and `tmp/` there, with
-  mode 0750, if they are missing, proves it can store a file by creating one
-  in `tmp/`, moving it into `sha256/`, and removing it, removes temporary
+  mode 0750, if they are missing, proves it can store a file by storing a
+  probe file the way it stores every file and removing it, removes temporary
   files that interrupted writes left more than a day before, and logs
   `file store checked`. If any of that
   fails, it stops before it migrates, with an error that names the variable,

@@ -46,12 +46,12 @@ type Store struct {
 
 // Open opens the store in dir, an existing directory that the store has to
 // itself. It creates sha256/ and tmp/ in dir when they are missing, and
-// proves that it can commit a file by creating a probe in tmp/, renaming it
-// into sha256/ as [Writer.Commit] does, and removing it. So a store that
-// can't commit fails here, at start, and not at its first file: a directory
-// the process can't write, or a tmp/ on another filesystem from sha256/. A
-// sha256/ or tmp/ that is anything but a directory is an error, a link to
-// one included.
+// proves that it can commit a file by storing a probe file the way
+// [Writer.Commit] stores every file, then removing it. So a store that can't
+// commit fails here, at start, and not at its first file: a directory the
+// process can't write or read, a tmp/ on another filesystem from sha256/, or
+// a volume that refuses to sync. A sha256/ or tmp/ that is anything but a
+// directory is an error, a link to one included.
 func Open(dir string) (*Store, error) {
 	root, err := os.OpenRoot(dir)
 	if err != nil {
@@ -84,18 +84,37 @@ func (s *Store) prepare() error {
 			return err
 		}
 	}
-	probe, name, err := s.createTemp()
+	return s.probe()
+}
+
+// probePayload is what the startup probe writes, so that writing and
+// syncing a file's bytes are tested along with the directories.
+var probePayload = []byte("shadetree file store probe\n")
+
+// probe stores a probe file the way [Writer.Commit] stores every file: it
+// writes and syncs the file in tmp/, renames it into sha256/, and syncs
+// sha256/. Then it removes the probe. The probe keeps its base32 name in
+// sha256/, which no digest can have, so one that a crash leaves there is
+// never read as a stored file. Whatever step fails, the probe is removed
+// from wherever it is.
+func (s *Store) probe() error {
+	file, name, err := s.createTemp()
 	if err != nil {
 		return fmt.Errorf("write a probe file: %w", err)
 	}
-	if err := inStore(probe.Close(), name); err != nil {
+	_, err = file.Write(probePayload)
+	if err == nil {
+		err = file.Sync()
+	}
+	if err := errors.Join(inStore(err, name), inStore(file.Close(), name)); err != nil {
 		return errors.Join(fmt.Errorf("write a probe file: %w", err), s.root.Remove(name))
 	}
-	// A probe left in sha256/ by a crash keeps its base32 name, which no
-	// digest can have, so nothing ever reads it as a stored file.
 	stored := filepath.Join(storedDir, filepath.Base(name))
 	if err := s.root.Rename(name, stored); err != nil {
 		return errors.Join(fmt.Errorf("move a probe file into %s/: %w", storedDir, err), s.root.Remove(name))
+	}
+	if err := s.syncDir(storedDir); err != nil {
+		return errors.Join(fmt.Errorf("sync %s/ after moving a probe file into it: %w", storedDir, err), s.root.Remove(stored))
 	}
 	if err := s.root.Remove(stored); err != nil {
 		return fmt.Errorf("remove a probe file: %w", err)

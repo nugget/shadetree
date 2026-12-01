@@ -14,6 +14,7 @@ import (
 	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/config"
 	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/files"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/web"
 )
@@ -31,8 +32,15 @@ const (
 	shutdownTimeout   = 10 * time.Second
 )
 
+// staleAfter is how old a temporary file in the file store must be before
+// serve removes it at start. A write that a crash or a kill interrupted
+// leaves one behind, and no write takes anywhere near this long, so a file
+// that another process may still be writing is spared.
+const staleAfter = 24 * time.Hour
+
 // serve runs `serve`: once its configuration loads, it logs a "starting"
-// event carrying the build identity, migrates the Shadetree database, then
+// event carrying the build identity, checks the file store when
+// SHADETREE_DATA_DIR names one, migrates the Shadetree database, then
 // serves until ctx is canceled. The loopback address from
 // [config.LoadServe] answers the pages, the health check, and the API under
 // /api/. The API listen address, when set, answers only the API, so the
@@ -57,6 +65,11 @@ func serveWith(ctx context.Context, logger *slog.Logger, getenv func(string) str
 	}
 	build := buildinfo.Read()
 	logger.InfoContext(ctx, "starting", "build", build)
+	if serveCfg.DataDir != "" {
+		if err := checkFileStore(ctx, logger, serveCfg.DataDir, started); err != nil {
+			return err
+		}
+	}
 	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		return fmt.Errorf("open Shadetree database: %w", err)
@@ -79,6 +92,28 @@ func serveWith(ctx context.Context, logger *slog.Logger, getenv func(string) str
 		return err
 	}
 	return runServers(ctx, logger, shutdownTimeout, servers...)
+}
+
+// checkFileStore opens the file store in dir, which proves that serve can
+// write there, removes the temporary files that interrupted writes left
+// more than [staleAfter] before now, and closes the store, since nothing
+// writes files yet. serve runs it before it touches the database, so a
+// volume it can't write stops it before it migrates. Its errors name
+// [config.DataDirEnv], and never the directory.
+func checkFileStore(ctx context.Context, logger *slog.Logger, dir string, now time.Time) error {
+	fileStore, err := files.Open(dir)
+	if err != nil {
+		return fmt.Errorf("%s: %w", config.DataDirEnv, err)
+	}
+	removed, err := fileStore.RemoveStale(now.Add(-staleAfter))
+	if err != nil {
+		err = fmt.Errorf("remove stale temporary files: %w", err)
+	}
+	if err := errors.Join(err, fileStore.Close()); err != nil {
+		return fmt.Errorf("%s: %w", config.DataDirEnv, err)
+	}
+	logger.InfoContext(ctx, "file store checked", "stale_files_removed", removed)
+	return nil
 }
 
 // listenFunc opens a TCP listener on address. serve uses [listenTCP]; tests

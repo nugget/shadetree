@@ -123,6 +123,16 @@
 //     address or empty, and its port must differ from SHADETREE_LISTEN's.
 //   - SHADETREE_GARAGE_NAME: the pages' title, "Shadetree" when unset or
 //     blank.
+//   - SHADETREE_DATA_DIR: optional, the directory of the file store; see
+//     package [github.com/nugget/shadetree/internal/files]. Nothing writes
+//     files yet, and while it is unset serve opens no store. It must be an
+//     absolute path with no trailing slash, repeated slash, or . or ..
+//     element, and not /. When it is set, serve opens the store before it
+//     touches the database, creating sha256/ and tmp/ there, removes
+//     temporary files that interrupted writes left more than a day before,
+//     and logs "file store checked". If any of that fails, serve stops
+//     before it migrates, with an error that names the variable and never
+//     the directory.
 //
 // # Diagnostics
 //

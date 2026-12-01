@@ -143,10 +143,26 @@ Environment variables:
   invalid values, though it does not use the address.
 - `serve` only: `SHADETREE_GARAGE_NAME` is optional, titles the pages, and
   defaults to `Shadetree`.
+- `serve`: `SHADETREE_DATA_DIR` is optional and names the directory of
+  Shadetree's file store, where each file is named by its SHA-256. Nothing
+  writes files yet, and while it is unset `serve` opens no store. When set,
+  it must be an absolute path, such as `/data`, with no trailing slash,
+  repeated slash, or `.` or `..` element, and not `/`. At start, before it
+  touches the database, `serve` creates `sha256/` and `tmp/` there, with
+  mode 0750, if they are missing, proves it can store a file by creating one
+  in `tmp/`, moving it into `sha256/`, and removing it, removes temporary
+  files that interrupted writes left more than a day before, and logs
+  `file store checked`. If any of that
+  fails, it stops before it migrates, with an error that names the variable,
+  such as `SHADETREE_DATA_DIR: mkdirat sha256: permission denied` for a
+  directory owned by root. `health` refuses the same invalid values, though
+  it does not use the directory. The image's `/data` is an empty directory
+  owned by its non-root user, `65532:65532`, with mode 0750, so an empty
+  named volume mounted there takes that owner and mode.
 
 Later milestones add their settings here, such as trusted proxy networks in
-M2; the public URL, the data directory, and intake's model server and
-paperless-ngx connection in M3; and the logo in M4.
+M2; the public URL, and intake's model server and paperless-ngx connection in
+M3; and the logo in M4.
 
 ## Accounts and tokens
 

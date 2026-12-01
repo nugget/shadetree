@@ -6,7 +6,8 @@
 // and garage timezone, and [LoadDatabaseURL] reads the database URL alone for
 // the administrative commands. [LoadServe] reads the optional settings that
 // only `serve` uses: it refuses any pages listen address that is not loopback,
-// and allows the API its own listen address. All take a getenv function,
+// allows the API its own listen address, and names the file store's
+// directory, without which `serve` keeps no files. All take a getenv function,
 // normally [os.Getenv], so callers and tests supply the environment
 // explicitly. An import source's database URL is read by the import command
 // that uses it, not here.
@@ -16,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -99,6 +101,9 @@ const (
 	APIListenEnv = "SHADETREE_API_LISTEN"
 	// GarageNameEnv names the garage name that titles the pages.
 	GarageNameEnv = "SHADETREE_GARAGE_NAME"
+	// DataDirEnv names the directory that holds the file store; see
+	// [Serve.DataDir].
+	DataDirEnv = "SHADETREE_DATA_DIR"
 )
 
 // DefaultListen is the address `serve` listens on when [ListenEnv] is unset or
@@ -125,15 +130,24 @@ type Serve struct {
 	// GarageName titles the pages. LoadServe trims surrounding white space
 	// and uses "Shadetree" when nothing remains.
 	GarageName string
+	// DataDir is empty, when serve keeps no files, or the directory that
+	// holds the file store; see package
+	// [github.com/nugget/shadetree/internal/files]. It is an absolute path
+	// with no trailing slash, repeated slash, or . or .. element, so it
+	// names one directory, whatever the working directory, in one spelling.
+	// It is never /, where the store's tmp/ would be the system's /tmp.
+	DataDir string
 }
 
-// LoadServe reads [ListenEnv], [APIListenEnv], and [GarageNameEnv] through
-// getenv, normally [os.Getenv]. It uses [DefaultListen] when ListenEnv is
-// unset or empty, and sets GarageName as described on [Serve]. It returns an
-// error naming ListenEnv when that address is not host:port, its host is not
-// a loopback IP address, or its port is not a number from 1 to 65535, and an
-// error naming APIListenEnv when that address breaks the rules on
-// [Serve.APIListen].
+// LoadServe reads [ListenEnv], [APIListenEnv], [GarageNameEnv], and
+// [DataDirEnv] through getenv, normally [os.Getenv]. It uses [DefaultListen]
+// when ListenEnv is unset or empty, and sets GarageName as described on
+// [Serve]. It returns an error naming ListenEnv when that address is not
+// host:port, its host is not a loopback IP address, or its port is not a
+// number from 1 to 65535, an error naming APIListenEnv when that address
+// breaks the rules on [Serve.APIListen], and an error naming DataDirEnv,
+// which never repeats its value, when that directory breaks the rules on
+// [Serve.DataDir]. It checks only the directory's name; serve opens it.
 func LoadServe(getenv func(string) string) (Serve, error) {
 	listen := getenv(ListenEnv)
 	if listen == "" {
@@ -172,7 +186,27 @@ func LoadServe(getenv func(string) string) (Serve, error) {
 	if name == "" {
 		name = "Shadetree"
 	}
-	return Serve{Listen: listen, APIListen: apiListen, GarageName: name}, nil
+	dataDir := getenv(DataDirEnv)
+	if err := checkDataDir(dataDir); err != nil {
+		return Serve{}, err
+	}
+	return Serve{Listen: listen, APIListen: apiListen, GarageName: name, DataDir: dataDir}, nil
+}
+
+// checkDataDir applies the rules on [Serve.DataDir] to dir. Its errors never
+// repeat dir, which may be anything pasted into the wrong variable.
+func checkDataDir(dir string) error {
+	switch {
+	case dir == "":
+		return nil
+	case !filepath.IsAbs(dir):
+		return errors.New(DataDirEnv + " must be an absolute path, such as /data")
+	case filepath.Clean(dir) != dir:
+		return errors.New(DataDirEnv + " must have no trailing slash, repeated slash, or . or .. element")
+	case dir == string(filepath.Separator):
+		return errors.New(DataDirEnv + " must not be the root directory; give the file store a directory of its own")
+	}
+	return nil
 }
 
 // checkPort requires a port number from 1 to 65535 in decimal digits, and

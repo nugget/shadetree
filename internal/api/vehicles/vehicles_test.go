@@ -18,6 +18,7 @@ import (
 	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/api/httpjson"
 	"github.com/nugget/shadetree/internal/api/vehicles"
+	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -165,7 +166,7 @@ func TestVehicleRoutes(t *testing.T) {
 			wantStatus: http.StatusCreated,
 			wantCalls: []storeCall{{Method: "CreateVehicle", Actor: 7, Vehicle: store.VehicleInput{Name: "Example Coupe",
 				DistanceUnit: "mi", VolumeUnit: "us_gal"}}}},
-		{name: "create refused by the store", err: &store.ValidationError{Field: "vin", Problem: "another vehicle has it"},
+		{name: "create refused by the store", err: &check.Error{Field: "vin", Problem: "another vehicle has it"},
 			method: http.MethodPost, path: "/api/v1/vehicles", headers: withJSON, body: `{"vin": "EXAMPLEVIN0000001"}`,
 			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"vin: another vehicle has it"}`},
 		{name: "fractional model year", method: http.MethodPost, path: "/api/v1/vehicles", headers: withJSON,

@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/decimal"
 )
@@ -143,7 +144,7 @@ func (s *Store) WorkRecord(ctx context.Context, id int64) (WorkRecord, error) {
 // CreateWorkRecord validates in and saves it as a new record, with actor as
 // the user who created it, and records a "work_record_created" event. An
 // actor of 0 records no user. It returns the record as saved. Invalid input,
-// including a vehicle that does not exist, returns a *[ValidationError] and
+// including a vehicle that does not exist, returns a *[check.Error] and
 // changes nothing.
 func (s *Store) CreateWorkRecord(ctx context.Context, actor int64, in WorkRecordInput) (WorkRecord, error) {
 	if err := in.normalize(); err != nil {
@@ -183,7 +184,7 @@ func (s *Store) CreateWorkRecord(ctx context.Context, actor int64, in WorkRecord
 // "work_record_updated" event holding the record before and after. An actor
 // of 0 records no user. It returns the record as saved. It returns
 // [ErrNotFound] for a record that does not exist or has been deleted,
-// [ErrReadOnly] for an imported one, and a *[ValidationError] for invalid
+// [ErrReadOnly] for an imported one, and a *[check.Error] for invalid
 // input; each changes nothing.
 func (s *Store) ReplaceWorkRecord(ctx context.Context, actor, id int64, in WorkRecordInput) (WorkRecord, error) {
 	if err := in.normalize(); err != nil {
@@ -347,7 +348,7 @@ func lockWorkRecord(ctx context.Context, tx pgx.Tx, id int64) (WorkRecord, error
 	return record, nil
 }
 
-// requireVehicle returns a *ValidationError unless vehicle id exists and has
+// requireVehicle returns a *check.Error unless vehicle id exists and has
 // not been deleted.
 func requireVehicle(ctx context.Context, tx pgx.Tx, id int64) error {
 	var exists bool
@@ -356,7 +357,7 @@ func requireVehicle(ctx context.Context, tx pgx.Tx, id int64) error {
 		return fmt.Errorf("check vehicle %d: %w", id, database.Redact(err))
 	}
 	if !exists {
-		return &ValidationError{Field: "vehicle_id", Problem: "no such vehicle"}
+		return &check.Error{Field: "vehicle_id", Problem: "no such vehicle"}
 	}
 	return nil
 }

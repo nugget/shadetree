@@ -11,12 +11,13 @@ request.
 | --- | --- |
 | Tenancy | One garage per installation. The garage name, IANA timezone, and optional logo are configuration; there is no settings table. |
 | People | Local accounts created by an admin from the command line. An admin flag gates administrative actions; any signed-in user or valid API token can enter and edit records. Accounts are disabled, never deleted. |
-| Sign-in | API clients send a bearer token minted from the command line. Browser sign-in, with Argon2id password hashes and server-side sessions, arrives with the web UI. No OIDC or single sign-on. Second factors are parked. |
+| Sign-in | API clients send a bearer token minted from the command line. Browser sign-in, with Argon2id password hashes and server-side sessions, arrives in M3 with the first pages. No OIDC or single sign-on. Second factors are parked. |
 | Service | One Go binary. Subcommands under `runme`: `serve`, `health`, `import`, `user`, `token`, and `version`. `serve` and `import` share configuration and apply pending migrations before writing to Shadetree's database. |
 | Web | Standard-library `net/http`. The schema drives a JSON API, and the API drives the web UI, which is built after it. Pages are server-rendered `html/template` using plain forms and POST-redirect-GET. A vendored HTMX file is added only when an interaction needs it. |
 | Database | PostgreSQL through `pgx/v5` and `pgxpool`, with one application role. Integration tests run against PostgreSQL 19. |
 | Migrations | Numbered SQL files embedded in the binary and applied by a small in-house runner that holds an advisory lock, runs each file in a transaction, and refuses a database newer than the binary. |
-| Files | Attachments are stored on a data volume under SHA-256 names and accessed through `os.Root`. |
+| Files | Attachments and intake's documents are stored on a data volume under SHA-256 names and accessed through `os.Root`. Backups cover them as well as the database. |
+| Intake | A vision model drafts records from scanned paperwork, and a person accepts, edits, or dismisses every draft. Shadetree keeps its own copy of each document: paperless-ngx is a source, never a runtime dependency. Models are reached through an OpenAI-compatible chat completions API or Anthropic's Messages API. |
 | Deployment | `deploy/compose.yaml` is an example production stack: the amd64 image, which tracks the `:release` tag that the release workflow moves to each new release, its own PostgreSQL, and a backup service, which share an internal network. It deploys as a Portainer git stack, from this repository's `main` branch or from an operator's own copy. Traefik routes only the token-protected API to it, over Traefik's own Docker network; the pages never leave the container. Every site-specific value, from the image reference to passwords, hostnames, and the backup directory, is a Portainer stack environment variable and never committed. |
 | Backups | The backup service runs PostgreSQL's own image, not the Shadetree binary. Each night it writes a `pg_dump -Fc` to a host directory for another machine to pull, and keeps it only after restoring it into a scratch database whose every table has the live row count. It refuses a database with no rows and prunes only after a verified backup. |
 
@@ -133,10 +134,11 @@ Conventions:
 
 ## Imports
 
-Shadetree replaces LubeLogger and Road Trip MPG, so it imports their history. An
-import source is one tool's records of one type: Road Trip fuel, Road Trip
-maintenance, Road Trip-only vehicles, LubeLogger vehicles, LubeLogger fuel, or
-LubeLogger work.
+Shadetree replaces LubeLogger and Road Trip MPG, so it imports their vehicles
+and fuel. Their maintenance entries are not imported: work history comes from
+paperwork instead, through [document intake](#document-intake), and the entries
+become its checklist. An import source is one tool's records of one type: Road
+Trip fuel, Road Trip-only vehicles, LubeLogger vehicles, or LubeLogger fuel.
 
 - **Fuel comes from Road Trip CSV exports**, which keep time of day, fuel grade,
   unit price, and partial fills. LubeLogger fuel rows whose notes end with the Road
@@ -148,12 +150,10 @@ LubeLogger work.
   with. The importer refuses electric and hour-metered vehicles. A vehicle's
   name is its year, make, and model, and its VIN comes from a `VIN` extra
   field.
-- **Vehicles, work records, costs, and attachments come from LubeLogger.** The
+- **Vehicles come from LubeLogger**, with its directly entered fuel. The
   importer reads them over SQL from a database restored from a fresh `pg_dump`,
   never from production. It opens the source read-only and refuses to run if the
-  source and target are the same database. Attachment files come from a
-  read-only copy of LubeLogger's data directory taken together with the dump,
-  and the import fails if any referenced file is missing.
+  source and target are the same database.
 - **Each run replaces its source.** It hard-deletes the rows it imported before
   and reloads them in one transaction, so a re-run is safe. Rows without an
   `import_source` are never touched. Each imported row records its origin, for
@@ -164,12 +164,13 @@ LubeLogger work.
   imported rows are read-only in Shadetree and new entries go into the old tool.
   A cutover follows the source's final import, is recorded in Shadetree, and is
   permanent: the rows become editable and that importer refuses to run again.
-  The table that records cutovers arrives with the first one. Fuel cuts over
-  first, for both Road Trip and LubeLogger; vehicles and work follow.
-- **Importers never merge rows.** Rows that look alike within a source, and Road
-  Trip maintenance that resembles LubeLogger work, are imported as they are and
-  listed per vehicle as likely duplicates. The operator fixes them in the source
-  tool before its final import.
+  The table that records cutovers arrives with the first one. Road Trip fuel
+  keeps arriving through its importer until phone entry in Shadetree can
+  replace it. Fuel then cuts over first, for both Road Trip and LubeLogger, and
+  vehicles follow.
+- **Importers never merge rows.** Rows that look alike within a source are
+  imported as they are and listed per vehicle as likely duplicates. The
+  operator fixes them in the source tool before its final import.
 - A vehicle mapping file, kept outside the repository and reviewed by the
   operator, maps each Road Trip vehicle to a LubeLogger vehicle or marks it as
   Road Trip only. It is a JSON object keyed by Road Trip vehicle name, matched
@@ -185,6 +186,46 @@ LubeLogger work.
   MPG with Road Trip's on each full fill whose calculation uses only that
   export's fills with whole-mile readings, and lists any that differ. Real
   exports stay outside the repository.
+
+## Document intake
+
+From M3, work history comes from paperwork: shop invoices, parts receipts, and
+registration papers, most of them already scanned into paperless-ngx. A vision
+model drafts records from each document, and a person checks every draft
+before it becomes a record.
+
+- **Shadetree keeps its own copy.** Each document is stored in the file store
+  under its SHA-256, with where it came from, such as a paperless-ngx document
+  ID. No record depends on the source still holding the document, and the
+  same file is never taken in twice.
+- **paperless-ngx is a source, not a dependency.** A scanner asks it, with a
+  read-only API token, for relevant documents added or changed since its last
+  run, and copies each original and its OCR text. Which documents count as
+  relevant, such as those with a given tag, is still open. Shadetree reads
+  each document itself, because the tags, correspondent, and date that
+  paperless-ngx holds for it can be missing or wrong.
+- **The model drafts; a person decides.** A draft holds the document's kind,
+  such as a repair order, parts order, registration, or title; its vendor,
+  date, odometer reading, vehicle, and invoice number; and its jobs, lines,
+  and totals. A person accepts the draft, edits it first, or dismisses the
+  document. Text in a document is data: the prompts tell the model to ignore
+  instructions in it, and review is the backstop.
+- **Two readings, checked in Go.** The model reads each document twice: once
+  for everything, and once for the money alone. Shadetree checks that each
+  job's parts, labor, and other charges add up to its total, that the totals
+  add up to the amount due, that the two readings agree, and that the VIN, or
+  its last eight characters, matches a vehicle. Drafts that share a vendor and
+  an invoice number are flagged as duplicates, since two scans of one invoice
+  have different hashes. A draft shows every check that failed.
+- **Models are configurable.** One client speaks the OpenAI-compatible chat
+  completions API that vLLM, LM Studio, and OpenAI serve, and another speaks
+  Anthropic's Messages API. The model gets page images, plus the source's OCR
+  text when there is one, and must answer in a JSON schema. With no model
+  configured, intake is off. While the model server is down, documents wait
+  and intake retries.
+- **LubeLogger and Road Trip become a checklist.** Their maintenance entries
+  are not imported. Shadetree lists each one with the work record that covers
+  it, so the paperwork misses no visit.
 
 ## Accounts and security
 
@@ -226,7 +267,7 @@ the developer uses it:
 - **Container:** runs as non-root with a read-only root filesystem, a tmpfs at
   `/tmp`, and no published ports. Only the data volume and `/tmp` are writable.
 
-Browser sign-in arrives with the web UI in M3 and adds:
+Browser sign-in arrives in M3, with the first pages, and adds:
 
 - **Passwords:** Argon2id from `golang.org/x/crypto` with fixed, versioned
   parameters and bounded concurrent hashing. Unknown usernames cost the same
@@ -247,6 +288,9 @@ Browser sign-in arrives with the web UI in M3 and adds:
 
 ## Web UI
 
+M3's pages, for reviewing drafts and auditing records, are plain and unstyled.
+The web UI proper arrives in M4:
+
 - Phone first: entry forms work one-handed at a fuel pump or in the shop. Inputs
   use at least a 16px font, and tap targets are at least 44px.
 - Pages are server-rendered with plain forms. JavaScript is limited to small
@@ -255,8 +299,8 @@ Browser sign-in arrives with the web UI in M3 and adds:
 - Per-vehicle entry URLs work as bookmarks and as iOS Shortcuts.
 - The theme starts from the FleetAware
   [`tokens.css`](https://github.com/wheelsdown/wdw-fleet/blob/main/docs/design/tokens.css)
-  of the earlier wdw-fleet prototype, copied in with the first page and keeping
-  its MIT notice. Light and dark palettes follow `prefers-color-scheme`, fonts
+  of the earlier wdw-fleet prototype, copied in with M4's first page and
+  keeping its MIT notice. Light and dark palettes follow `prefers-color-scheme`, fonts
   use the system stack, text meets 4.5:1 contrast, and status never relies on
   color alone.
 

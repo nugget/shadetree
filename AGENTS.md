@@ -102,8 +102,8 @@ commit messages, pull requests, issues, and release notes.
 - Accounts and API tokens are local only, as described in docs/design.md.
   Every API route requires a valid token, and admin actions check the admin
   flag. Any valid token has full access for now. An opaque ID is not an
-  authorization check. The pages have no sign-in until the web UI adds browser
-  sign-in in M3, so `serve` serves them only on loopback, and the API's own
+  authorization check. The pages have no sign-in until browser sign-in
+  arrives in M3, so `serve` serves them only on loopback, and the API's own
   listener never serves them.
 - Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
   headers only from configured proxies.

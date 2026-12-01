@@ -5,6 +5,10 @@
 //
 //	GET    /api/v1/whoami             the authenticated user and token
 //	GET    /api/v1/vehicles           every vehicle that has not been deleted
+//	POST   /api/v1/vehicles           create a vehicle
+//	GET    /api/v1/vehicles/{id}      one vehicle
+//	PUT    /api/v1/vehicles/{id}      replace a vehicle
+//	DELETE /api/v1/vehicles/{id}      delete a vehicle
 //	GET    /api/v1/version            the running build and when the server started
 //	GET    /api/v1/work-records       work records, optionally ?vehicle_id=N
 //	POST   /api/v1/work-records       create a work record
@@ -46,6 +50,25 @@
 // one over 1 MiB gets 413 with {"error":"too_large"}. An ID that names no
 // record, or a deleted one, gets 404 with {"error":"not_found"}, and a
 // change to an imported record gets 409 with {"error":"read_only"}.
+//
+// # Vehicles
+//
+// A vehicle is an object with the keys id, name, model_year, make, model,
+// vin, plate, distance_unit, volume_unit, in_service_on, acquired_on,
+// acquired_odometer, retired_on, details, notes, import_source, created_at,
+// and updated_at. [store.Vehicle] says what each holds. The dates are
+// YYYY-MM-DD, details is an object, and model_year, the dates,
+// acquired_odometer, and import_source are null when unrecorded. GET
+// /api/v1/vehicles answers {"vehicles": [...]}, ordered as
+// [store.Store.Vehicles] orders them; the other routes answer with the
+// vehicle itself.
+//
+// POST and PUT take a vehicle without id, import_source, created_at, and
+// updated_at. [store.VehicleInput] gives the rules: name, distance_unit, and
+// volume_unit are required, and a VIN that another vehicle has gets 400.
+// Otherwise vehicles are written as work records are, with the same status
+// codes and errors. Deleting a vehicle leaves its fuel logs and work records
+// in place.
 //
 // # Authentication
 //
@@ -117,10 +140,14 @@ type Authenticator interface {
 
 // Store is the record access the routes need; [store.Store] implements it,
 // and its methods document what each returns. The handler relies on the
-// work record methods returning [store.ErrNotFound], [store.ErrReadOnly],
-// and *[store.ValidationError] as [store.Store]'s do.
+// vehicle and work record methods returning [store.ErrNotFound],
+// [store.ErrReadOnly], and *[store.ValidationError] as [store.Store]'s do.
 type Store interface {
 	Vehicles(ctx context.Context) ([]store.Vehicle, error)
+	Vehicle(ctx context.Context, id int64) (store.Vehicle, error)
+	CreateVehicle(ctx context.Context, actor int64, in store.VehicleInput) (store.Vehicle, error)
+	ReplaceVehicle(ctx context.Context, actor, id int64, in store.VehicleInput) (store.Vehicle, error)
+	DeleteVehicle(ctx context.Context, actor, id int64) error
 	WorkRecords(ctx context.Context, vehicleID int64) ([]store.WorkRecord, error)
 	WorkRecord(ctx context.Context, id int64) (store.WorkRecord, error)
 	CreateWorkRecord(ctx context.Context, actor int64, in store.WorkRecordInput) (store.WorkRecord, error)
@@ -181,7 +208,11 @@ func New(auth Authenticator, s Store, opts Options, logger *slog.Logger) (http.H
 func (h *handler) routes() map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
 		"GET /api/v1/whoami":               h.whoami,
-		"GET /api/v1/vehicles":             h.vehicles,
+		"GET /api/v1/vehicles":             h.listVehicles,
+		"POST /api/v1/vehicles":            h.createVehicle,
+		"GET /api/v1/vehicles/{id}":        h.getVehicle,
+		"PUT /api/v1/vehicles/{id}":        h.replaceVehicle,
+		"DELETE /api/v1/vehicles/{id}":     h.deleteVehicle,
 		"GET /api/v1/version":              h.version,
 		"GET /api/v1/work-records":         h.listWorkRecords,
 		"POST /api/v1/work-records":        h.createWorkRecord,
@@ -228,37 +259,6 @@ func (h *handler) whoami(w http.ResponseWriter, r *http.Request) {
 		User:  userJSON{Username: p.Username, DisplayName: p.DisplayName, Admin: p.Admin},
 		Token: tokenJSON{ID: p.TokenPublicID, Name: p.TokenName, CreatedAt: p.TokenCreatedAt.UTC(), ExpiresAt: p.TokenExpiresAt.UTC()},
 	})
-}
-
-// vehiclesResponse is the body of GET /api/v1/vehicles.
-type vehiclesResponse struct {
-	Vehicles []vehicleJSON `json:"vehicles"`
-}
-
-type vehicleJSON struct {
-	ID           int64  `json:"id"`
-	Name         string `json:"name"`
-	ModelYear    *int   `json:"model_year"`
-	Make         string `json:"make"`
-	Model        string `json:"model"`
-	DistanceUnit string `json:"distance_unit"`
-	VolumeUnit   string `json:"volume_unit"`
-}
-
-func (h *handler) vehicles(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), requestTimeout)
-	defer cancel()
-	vehicles, err := h.store.Vehicles(ctx)
-	if err != nil {
-		h.fail(w, r, err)
-		return
-	}
-	body := vehiclesResponse{Vehicles: make([]vehicleJSON, 0, len(vehicles))}
-	for _, v := range vehicles {
-		body.Vehicles = append(body.Vehicles, vehicleJSON{ID: v.ID, Name: v.Name, ModelYear: v.ModelYear, Make: v.Make,
-			Model: v.Model, DistanceUnit: v.DistanceUnit, VolumeUnit: v.VolumeUnit})
-	}
-	h.writeJSON(w, r, http.StatusOK, body)
 }
 
 // errorResponse is the body of every failure this package writes. Detail

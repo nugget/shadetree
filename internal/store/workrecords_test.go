@@ -24,7 +24,9 @@ func seedWorkRecordFixtures(t *testing.T, pool *pgxpool.Pool) int64 {
 		INSERT INTO vehicles (id, name, distance_unit, volume_unit, deleted_at) OVERRIDING SYSTEM VALUE VALUES
 			(1, 'Example Roadster', 'mi', 'us_gal', NULL),
 			(2, 'Example Hauler', 'km', 'l', NULL),
-			(3, 'Sold car', 'mi', 'us_gal', now())`); err != nil {
+			(3, 'Sold car', 'mi', 'us_gal', now());
+		-- The explicit IDs leave the identity behind them; new vehicles follow.
+		SELECT setval(pg_get_serial_sequence('vehicles', 'id'), 3)`); err != nil {
 		t.Fatalf("seed vehicles: %v", err)
 	}
 	var user int64
@@ -43,10 +45,11 @@ type event struct {
 	Data   map[string]json.RawMessage
 }
 
-func events(t *testing.T, pool *pgxpool.Pool, recordID int64) []event {
+// events returns the events about row id of table entity, oldest first.
+func events(t *testing.T, pool *pgxpool.Pool, entity string, id int64) []event {
 	t.Helper()
 	rows, err := pool.Query(t.Context(), `SELECT user_id, action, data FROM events
-		WHERE entity_type = 'work_records' AND entity_id = $1 ORDER BY id`, recordID)
+		WHERE entity_type = $1 AND entity_id = $2 ORDER BY id`, entity, id)
 	if err != nil {
 		t.Fatalf("read events: %v", err)
 	}
@@ -125,7 +128,7 @@ func TestWorkRecordLifecycle(t *testing.T) {
 		&createdBy, &updatedBy); err != nil || createdBy == nil || *createdBy != alice || updatedBy == nil || *updatedBy != alice {
 		t.Fatalf("created_by, updated_by = %v, %v (%v), want %d for both", createdBy, updatedBy, err, alice)
 	}
-	if got := events(t, pool, created.ID); len(got) != 1 || got[0].Action != "work_record_created" ||
+	if got := events(t, pool, "work_records", created.ID); len(got) != 1 || got[0].Action != "work_record_created" ||
 		got[0].UserID == nil || *got[0].UserID != alice || got[0].Data["before"] != nil {
 		t.Fatalf("events after create = %+v", got)
 	}
@@ -139,7 +142,7 @@ func TestWorkRecordLifecycle(t *testing.T) {
 		planned.Lines == nil {
 		t.Fatalf("CreateWorkRecord(planned) = %+v", planned)
 	}
-	if got := events(t, pool, planned.ID); len(got) != 1 || got[0].UserID != nil {
+	if got := events(t, pool, "work_records", planned.ID); len(got) != 1 || got[0].UserID != nil {
 		t.Fatalf("events for an actor of 0 = %+v, want one without a user", got)
 	}
 	older, err := s.CreateWorkRecord(ctx, alice, store.WorkRecordInput{VehicleID: 2, OccurredOn: "2023-07-06"})
@@ -182,7 +185,7 @@ func TestWorkRecordLifecycle(t *testing.T) {
 		!reflect.DeepEqual(replaced.Lines, []store.WorkRecordLine{{Kind: "fee", Description: "Shop supplies", CostCents: ptr(int64(1155))}}) {
 		t.Fatalf("ReplaceWorkRecord() = %+v", replaced)
 	}
-	got := events(t, pool, created.ID)
+	got := events(t, pool, "work_records", created.ID)
 	if len(got) != 2 || got[1].Action != "work_record_updated" || got[1].Data["before"] == nil || got[1].Data["after"] == nil {
 		t.Fatalf("events after replace = %+v", got)
 	}
@@ -207,7 +210,7 @@ func TestWorkRecordLifecycle(t *testing.T) {
 	if got, want := listIDs(0), []int64{planned.ID, older.ID}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("WorkRecords(0) after delete = %v, want %v", got, want)
 	}
-	if got := events(t, pool, created.ID); len(got) != 3 || got[2].Action != "work_record_deleted" ||
+	if got := events(t, pool, "work_records", created.ID); len(got) != 3 || got[2].Action != "work_record_deleted" ||
 		got[2].Data["before"] == nil || got[2].Data["after"] != nil {
 		t.Fatalf("events after delete = %+v", got)
 	}
@@ -217,7 +220,7 @@ func TestWorkRecordLifecycle(t *testing.T) {
 	if _, err := s.ReplaceWorkRecord(ctx, alice, created.ID, store.WorkRecordInput{VehicleID: 1, OccurredOn: "2024-01-01"}); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("ReplaceWorkRecord(deleted) error = %v, want ErrNotFound", err)
 	}
-	if got := events(t, pool, created.ID); len(got) != 3 {
+	if got := events(t, pool, "work_records", created.ID); len(got) != 3 {
 		t.Fatalf("a refused change wrote events: %+v", got)
 	}
 }

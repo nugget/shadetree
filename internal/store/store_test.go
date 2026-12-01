@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"reflect"
 	"testing"
@@ -46,16 +47,20 @@ func TestStore(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Vehicles() error = %v", err)
 	}
+	for i := range vehicles {
+		vehicles[i] = withoutTimes(t, vehicles[i])
+	}
 	year := 1999
 	wantVehicles := []store.Vehicle{
-		{ID: 2, Name: "A Hauler", DistanceUnit: "km", VolumeUnit: "l"},
-		{ID: 1, Name: "b roadster", ModelYear: &year, Make: "Example", Model: "Roadster", DistanceUnit: "mi", VolumeUnit: "us_gal"},
+		{ID: 2, Name: "A Hauler", DistanceUnit: "km", VolumeUnit: "l", Details: json.RawMessage("{}")},
+		{ID: 1, Name: "b roadster", ModelYear: &year, Make: "Example", Model: "Roadster", DistanceUnit: "mi",
+			VolumeUnit: "us_gal", Details: json.RawMessage("{}")},
 	}
 	if !reflect.DeepEqual(vehicles, wantVehicles) {
 		t.Fatalf("Vehicles() = %+v, want %+v", vehicles, wantVehicles)
 	}
 
-	if got, err := s.Vehicle(ctx, 1); err != nil || !reflect.DeepEqual(got, wantVehicles[1]) {
+	if got, err := s.Vehicle(ctx, 1); err != nil || !reflect.DeepEqual(withoutTimes(t, got), wantVehicles[1]) {
 		t.Fatalf("Vehicle(1) = %+v, %v", got, err)
 	}
 	for _, id := range []int64{3, 99} {
@@ -158,4 +163,15 @@ func TestPing(t *testing.T) {
 	if err := s.Ping(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Ping() with a canceled context = %v, want an error matching context.Canceled", err)
 	}
+}
+
+// withoutTimes checks that v has the timestamps the database set, then clears
+// them so that the rest of v compares with a literal.
+func withoutTimes(t *testing.T, v store.Vehicle) store.Vehicle {
+	t.Helper()
+	if v.CreatedAt.IsZero() || v.UpdatedAt.IsZero() {
+		t.Fatalf("vehicle %d has no timestamps: %+v", v.ID, v)
+	}
+	v.CreatedAt, v.UpdatedAt = time.Time{}, time.Time{}
+	return v
 }

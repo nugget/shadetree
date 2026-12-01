@@ -46,39 +46,77 @@ func (s stubAuth) Authenticate(_ context.Context, token string) (account.Princip
 }
 
 // stubStore answers with its vehicles and records, or fails every call with
-// err. A work record method that finds no record with the requested ID
-// returns store.ErrNotFound, and a write returns the first record.
+// err. A method that finds no vehicle or record with the requested ID
+// returns store.ErrNotFound, and a create returns the first one.
 type stubStore struct {
 	vehicles []store.Vehicle
 	records  []store.WorkRecord
 	err      error
-	// calls, when not nil, collects the work record calls the handler made.
-	calls *[]workCall
+	// calls, when not nil, collects the calls the handler made, except to
+	// Vehicles.
+	calls *[]storeCall
 }
 
-// workCall is one work record method call that stubStore saw.
-type workCall struct {
+// storeCall is one method call that stubStore saw.
+type storeCall struct {
 	Method string
 	Actor  int64
-	// ID is the record's ID, or the vehicle's for WorkRecords.
-	ID    int64
-	Input store.WorkRecordInput
+	// ID is the vehicle's or record's ID, and the vehicle's for WorkRecords.
+	ID      int64
+	Input   store.WorkRecordInput
+	Vehicle store.VehicleInput
 }
 
 func (s stubStore) Vehicles(context.Context) ([]store.Vehicle, error) { return s.vehicles, s.err }
 
+func (s stubStore) Vehicle(_ context.Context, id int64) (store.Vehicle, error) {
+	s.note(storeCall{Method: "Vehicle", ID: id})
+	return s.findVehicle(id)
+}
+
+func (s stubStore) CreateVehicle(_ context.Context, actor int64, in store.VehicleInput) (store.Vehicle, error) {
+	s.note(storeCall{Method: "CreateVehicle", Actor: actor, Vehicle: in})
+	if s.err != nil || len(s.vehicles) == 0 {
+		return store.Vehicle{}, cmp.Or(s.err, errors.New("stubStore has no vehicle to return"))
+	}
+	return s.vehicles[0], nil
+}
+
+func (s stubStore) ReplaceVehicle(_ context.Context, actor, id int64, in store.VehicleInput) (store.Vehicle, error) {
+	s.note(storeCall{Method: "ReplaceVehicle", Actor: actor, ID: id, Vehicle: in})
+	return s.findVehicle(id)
+}
+
+func (s stubStore) DeleteVehicle(_ context.Context, actor, id int64) error {
+	s.note(storeCall{Method: "DeleteVehicle", Actor: actor, ID: id})
+	_, err := s.findVehicle(id)
+	return err
+}
+
+func (s stubStore) findVehicle(id int64) (store.Vehicle, error) {
+	if s.err != nil {
+		return store.Vehicle{}, s.err
+	}
+	for _, v := range s.vehicles {
+		if v.ID == id {
+			return v, nil
+		}
+	}
+	return store.Vehicle{}, store.ErrNotFound
+}
+
 func (s stubStore) WorkRecords(_ context.Context, vehicleID int64) ([]store.WorkRecord, error) {
-	s.note(workCall{Method: "WorkRecords", ID: vehicleID})
+	s.note(storeCall{Method: "WorkRecords", ID: vehicleID})
 	return s.records, s.err
 }
 
 func (s stubStore) WorkRecord(_ context.Context, id int64) (store.WorkRecord, error) {
-	s.note(workCall{Method: "WorkRecord", ID: id})
+	s.note(storeCall{Method: "WorkRecord", ID: id})
 	return s.find(id)
 }
 
 func (s stubStore) CreateWorkRecord(_ context.Context, actor int64, in store.WorkRecordInput) (store.WorkRecord, error) {
-	s.note(workCall{Method: "CreateWorkRecord", Actor: actor, Input: in})
+	s.note(storeCall{Method: "CreateWorkRecord", Actor: actor, Input: in})
 	if s.err != nil || len(s.records) == 0 {
 		return store.WorkRecord{}, cmp.Or(s.err, errors.New("stubStore has no record to return"))
 	}
@@ -86,12 +124,12 @@ func (s stubStore) CreateWorkRecord(_ context.Context, actor int64, in store.Wor
 }
 
 func (s stubStore) ReplaceWorkRecord(_ context.Context, actor, id int64, in store.WorkRecordInput) (store.WorkRecord, error) {
-	s.note(workCall{Method: "ReplaceWorkRecord", Actor: actor, ID: id, Input: in})
+	s.note(storeCall{Method: "ReplaceWorkRecord", Actor: actor, ID: id, Input: in})
 	return s.find(id)
 }
 
 func (s stubStore) DeleteWorkRecord(_ context.Context, actor, id int64) error {
-	s.note(workCall{Method: "DeleteWorkRecord", Actor: actor, ID: id})
+	s.note(storeCall{Method: "DeleteWorkRecord", Actor: actor, ID: id})
 	_, err := s.find(id)
 	return err
 }
@@ -108,7 +146,7 @@ func (s stubStore) find(id int64) (store.WorkRecord, error) {
 	return store.WorkRecord{}, store.ErrNotFound
 }
 
-func (s stubStore) note(c workCall) {
+func (s stubStore) note(c storeCall) {
 	if s.calls != nil {
 		*s.calls = append(*s.calls, c)
 	}
@@ -180,7 +218,9 @@ func TestAuthentication(t *testing.T) {
 			headers:    []string{"Authorization", "Bearer " + goodToken},
 			wantStatus: http.StatusOK,
 			wantBody: `{"vehicles":[{"id":1,"name":"Example Roadster","model_year":1999,"make":"Example",` +
-				`"model":"Roadster","distance_unit":"mi","volume_unit":"us_gal"}]}`},
+				`"model":"Roadster","vin":"","plate":"","distance_unit":"mi","volume_unit":"us_gal",` +
+				`"in_service_on":null,"acquired_on":null,"acquired_odometer":null,"retired_on":null,"details":{},` +
+				`"notes":"","import_source":null,"created_at":"0001-01-01T00:00:00Z","updated_at":"0001-01-01T00:00:00Z"}]}`},
 		{name: "version", auth: stubAuth{}, store: ok, method: http.MethodGet, path: "/api/v1/version",
 			headers:    []string{"Authorization", "Bearer " + goodToken},
 			wantStatus: http.StatusOK,

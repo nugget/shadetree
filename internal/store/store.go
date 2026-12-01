@@ -9,16 +9,17 @@
 //
 // # Writes
 //
-// Work records are the first records it writes. Each write checks its input
-// in Go and returns a *[ValidationError] for the first problem it finds. It
-// runs in one transaction, records the acting user and the time on the row,
-// and writes an event holding the record before and after the change, so
-// nothing is lost to an edit. A deletion only marks the row deleted. Rows an
-// importer wrote return [ErrReadOnly] instead of changing.
+// A Store writes vehicles and work records. Each write checks its input in
+// Go and returns a *[ValidationError] for the first problem it finds. It runs
+// in one transaction, records the acting user and the time on the row, and
+// writes an event holding the record before and after the change, so nothing
+// is lost to an edit. A deletion only marks the row deleted. Rows an importer
+// wrote return [ErrReadOnly] instead of changing.
 package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -34,22 +35,46 @@ import (
 // does not exist or has been deleted. Test for it with [errors.Is].
 var ErrNotFound = errors.New("not found")
 
-// Vehicle is a vehicle and the units its fuel is recorded in.
+// Vehicle is a vehicle, the units its readings are recorded in, and what is
+// known of its identity and history. Its JSON form, with snake_case keys, is
+// what change events record.
 type Vehicle struct {
 	// ID is the vehicle's database identity. Imports upsert vehicles, so it
 	// survives re-runs.
-	ID int64
+	ID int64 `json:"id"`
 	// Name is non-empty and not only white space.
-	Name string
+	Name string `json:"name"`
 	// ModelYear is nil when unknown.
-	ModelYear *int
-	// Make and Model are empty when unknown.
-	Make  string
-	Model string
+	ModelYear *int `json:"model_year"`
+	// Make, Model, VIN, and Plate are empty when unknown.
+	Make  string `json:"make"`
+	Model string `json:"model"`
+	VIN   string `json:"vin"`
+	Plate string `json:"plate"`
 	// DistanceUnit is "mi" or "km": the unit of its odometer readings.
-	DistanceUnit string
+	DistanceUnit string `json:"distance_unit"`
 	// VolumeUnit is "us_gal" or "l": the unit of its fuel volumes.
-	VolumeUnit string
+	VolumeUnit string `json:"volume_unit"`
+	// InServiceOn is when it first went into service, where time-based
+	// schedules start. AcquiredOn and AcquiredOdometer are when, and at what
+	// reading in DistanceUnit, the garage got it, and RetiredOn is when it
+	// left. Each date is YYYY-MM-DD, or empty when unknown, and
+	// AcquiredOdometer is nil when unknown.
+	InServiceOn      string `json:"in_service_on"`
+	AcquiredOn       string `json:"acquired_on"`
+	AcquiredOdometer *int64 `json:"acquired_odometer"`
+	RetiredOn        string `json:"retired_on"`
+	// Details is a JSON object holding anything else worth keeping, such as
+	// oil capacity or a paint code. A vehicle without details has {}.
+	Details json.RawMessage `json:"details"`
+	Notes   string          `json:"notes"`
+	// ImportSource names the importer and source row of an imported vehicle,
+	// and is empty for one entered in Shadetree.
+	ImportSource string `json:"import_source,omitempty"`
+	// CreatedAt and UpdatedAt are when the vehicle was created and last
+	// changed.
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // Fill is one fuel log in its vehicle's units.
@@ -114,7 +139,7 @@ func (s *Store) Ping(ctx context.Context) error {
 // ignoring case, then by ID. It returns an empty slice, not nil, when there
 // are none.
 func (s *Store) Vehicles(ctx context.Context) ([]Vehicle, error) {
-	rows, err := s.db.Query(ctx, `SELECT id, name, model_year, make, model, distance_unit, volume_unit
+	rows, err := s.db.Query(ctx, `SELECT `+vehicleColumns+`
 		FROM vehicles WHERE deleted_at IS NULL ORDER BY lower(name), id`)
 	if err != nil {
 		return nil, fmt.Errorf("list vehicles: %w", database.Redact(err))
@@ -130,17 +155,27 @@ func (s *Store) Vehicles(ctx context.Context) ([]Vehicle, error) {
 // no such vehicle exists or it has been deleted, and a wrapped error if the
 // query fails.
 func (s *Store) Vehicle(ctx context.Context, id int64) (Vehicle, error) {
-	rows, err := s.db.Query(ctx, `SELECT id, name, model_year, make, model, distance_unit, volume_unit
-		FROM vehicles WHERE id = $1 AND deleted_at IS NULL`, id)
+	vehicle, err := readVehicle(ctx, s.db, id)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return Vehicle{}, fmt.Errorf("read vehicle %d: %w", id, err)
+	}
+	return vehicle, err
+}
+
+// readVehicle returns vehicle id, or [ErrNotFound] when it does not exist or
+// has been deleted. Its other errors are redacted and carry no context of
+// their own.
+func readVehicle(ctx context.Context, q querier, id int64) (Vehicle, error) {
+	rows, err := q.Query(ctx, `SELECT `+vehicleColumns+` FROM vehicles WHERE id = $1 AND deleted_at IS NULL`, id)
 	if err != nil {
-		return Vehicle{}, fmt.Errorf("read vehicle %d: %w", id, database.Redact(err))
+		return Vehicle{}, database.Redact(err)
 	}
 	vehicle, err := pgx.CollectExactlyOneRow(rows, scanVehicle)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Vehicle{}, ErrNotFound
 	}
 	if err != nil {
-		return Vehicle{}, fmt.Errorf("read vehicle %d: %w", id, database.Redact(err))
+		return Vehicle{}, database.Redact(err)
 	}
 	return vehicle, nil
 }
@@ -189,8 +224,16 @@ func pow10(n int) int64 {
 	return p
 }
 
+// vehicleColumns are the columns scanVehicle reads, in its order.
+const vehicleColumns = `id, name, model_year, make, model, vin, plate, distance_unit, volume_unit,
+	coalesce(to_char(in_service_on, 'YYYY-MM-DD'), ''), coalesce(to_char(acquired_on, 'YYYY-MM-DD'), ''),
+	acquired_odometer, coalesce(to_char(retired_on, 'YYYY-MM-DD'), ''), details, notes, coalesce(import_source, ''),
+	created_at, updated_at`
+
 func scanVehicle(row pgx.CollectableRow) (Vehicle, error) {
 	var v Vehicle
-	err := row.Scan(&v.ID, &v.Name, &v.ModelYear, &v.Make, &v.Model, &v.DistanceUnit, &v.VolumeUnit)
+	err := row.Scan(&v.ID, &v.Name, &v.ModelYear, &v.Make, &v.Model, &v.VIN, &v.Plate, &v.DistanceUnit, &v.VolumeUnit,
+		&v.InServiceOn, &v.AcquiredOn, &v.AcquiredOdometer, &v.RetiredOn, &v.Details, &v.Notes, &v.ImportSource,
+		&v.CreatedAt, &v.UpdatedAt)
 	return v, err
 }

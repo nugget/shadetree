@@ -12,8 +12,8 @@ Pre-alpha. `shadetree import lubelogger` and `shadetree import roadtrip` load
 vehicles and fuel history into PostgreSQL, and `shadetree serve` shows the
 fleet and each vehicle's fuel log with MPG on a loopback address, without
 sign-in. A JSON API, under `/api/v1/`, answers clients that present an API
-token, which `shadetree token create` issues. It lists vehicles, and reads,
-writes, and deletes work records, recording who changed what; the
+token, which `shadetree token create` issues. It reads, writes, and deletes
+vehicles and work records, recording who changed what; the
 [api package](internal/api/api.go) documents its routes. The database holds a
 prototype schema for the whole MVP object model, including maintenance
 schedules that nothing reads or writes yet. The current milestone is **M2 API in production** in the
@@ -30,9 +30,9 @@ schedules that nothing reads or writes yet. The current milestone is **M2 API in
   work with parts and attachments, and costs.
 - **Phone first.** Fuel is logged at the pump and work in the shop, so every
   entry form has to work well on a phone.
-- **Bring your history.** Import vehicles and fuel from
+- **Bring your history.** Enter each vehicle once, then import fuel from
   [LubeLogger](https://github.com/hargata/lubelog) and
-  [Road Trip MPG](https://darrensoft.ca/roadtrip/), then retire them. Work
+  [Road Trip MPG](https://darrensoft.ca/roadtrip/) and retire them. Work
   history comes from the paper trail: Shadetree reads scanned invoices and
   receipts, and a person checks every record it drafts.
 
@@ -79,8 +79,8 @@ milestone.
 - **M4 Web UI, v0.1.** Pages built on the API: phone fuel and work entry with
   photos, a vehicle timeline, schedules and pick lists, registration renewals,
   and cost totals. Road Trip fuel keeps arriving through its importer until
-  phone entry can replace it. Then fuel, and later vehicles, cut over from
-  Road Trip and LubeLogger after a final import, and both are retired.
+  phone entry can replace it. Then fuel cuts over from Road Trip and
+  LubeLogger after a final import, and both are retired.
   *Done when* two weeks of fills and a week of real shop jobs exist only in
   Shadetree, and LubeLogger's address serves Shadetree.
 

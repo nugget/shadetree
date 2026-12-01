@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/decimal"
@@ -151,7 +152,10 @@ type WorkRecordInput struct {
 	// CostCents, when not nil, must not be negative.
 	CostCents *int64
 	Notes     string
-	// Details must be a JSON object, or empty for {}.
+	// Details must be a JSON object, or empty for {}, that PostgreSQL can
+	// store as jsonb: its text holds no NUL characters (\u0000), unpaired
+	// surrogates, or invalid UTF-8, and its numbers are within the range of
+	// PostgreSQL's numeric type.
 	Details json.RawMessage
 	// Lines holds at most 1000 lines. A line's Kind defaults to "part".
 	Lines []WorkRecordLine
@@ -161,6 +165,8 @@ type WorkRecordInput struct {
 // their lines: every vehicle's when vehicleID is 0, and otherwise that
 // vehicle's alone, which is empty for an unknown vehicle. Records without a
 // date come first, then the most recent; a tie goes to the newer record.
+// Records and lines come from one snapshot, so a change that commits during
+// the read is either wholly in the result or wholly absent.
 func (s *Store) WorkRecords(ctx context.Context, vehicleID int64) ([]WorkRecord, error) {
 	query := `SELECT ` + workRecordColumns + ` FROM work_records WHERE deleted_at IS NULL`
 	var args []any
@@ -168,18 +174,29 @@ func (s *Store) WorkRecords(ctx context.Context, vehicleID int64) ([]WorkRecord,
 		query += ` AND vehicle_id = $1`
 		args = append(args, vehicleID)
 	}
-	records, err := readWorkRecords(ctx, s.db, query+` ORDER BY occurred_on DESC NULLS FIRST, id DESC`, args...)
+	var records []WorkRecord
+	err := s.inTx(ctx, snapshot, func(tx pgx.Tx) error {
+		var err error
+		records, err = readWorkRecords(ctx, tx, query+` ORDER BY occurred_on DESC NULLS FIRST, id DESC`, args...)
+		return err
+	})
 	if err != nil {
 		return nil, fmt.Errorf("list work records: %w", err)
 	}
 	return records, nil
 }
 
-// WorkRecord returns the work record with the given ID and its lines. It
-// returns [ErrNotFound] if no such record exists or it has been deleted, and
-// a wrapped error if the query fails.
+// WorkRecord returns the work record with the given ID and its lines, read
+// from one snapshot as [Store.WorkRecords] reads them. It returns
+// [ErrNotFound] if no such record exists or it has been deleted, and a
+// wrapped error if the query fails.
 func (s *Store) WorkRecord(ctx context.Context, id int64) (WorkRecord, error) {
-	record, err := readWorkRecord(ctx, s.db, id)
+	var record WorkRecord
+	err := s.inTx(ctx, snapshot, func(tx pgx.Tx) error {
+		var err error
+		record, err = readWorkRecord(ctx, tx, id)
+		return err
+	})
 	if err != nil && !errors.Is(err, ErrNotFound) {
 		return WorkRecord{}, fmt.Errorf("read work record %d: %w", id, err)
 	}
@@ -196,8 +213,11 @@ func (s *Store) CreateWorkRecord(ctx context.Context, actor int64, in WorkRecord
 		return WorkRecord{}, err
 	}
 	var created WorkRecord
-	err := s.inTx(ctx, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		if err := requireVehicle(ctx, tx, in.VehicleID); err != nil {
+			return err
+		}
+		if err := checkDetails(ctx, tx, in.Details); err != nil {
 			return err
 		}
 		var id int64
@@ -233,12 +253,15 @@ func (s *Store) ReplaceWorkRecord(ctx context.Context, actor, id int64, in WorkR
 		return WorkRecord{}, err
 	}
 	var replaced WorkRecord
-	err := s.inTx(ctx, func(tx pgx.Tx) error {
+	err := s.inTx(ctx, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		before, err := lockWorkRecord(ctx, tx, id)
 		if err != nil {
 			return err
 		}
 		if err := requireVehicle(ctx, tx, in.VehicleID); err != nil {
+			return err
+		}
+		if err := checkDetails(ctx, tx, in.Details); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE work_records SET vehicle_id = $2, status = $3, kind = $4,
@@ -271,7 +294,7 @@ func (s *Store) ReplaceWorkRecord(ctx context.Context, actor, id int64, in WorkR
 // for a record that does not exist or is already deleted, and [ErrReadOnly]
 // for an imported one; each changes nothing.
 func (s *Store) DeleteWorkRecord(ctx context.Context, actor, id int64) error {
-	return s.inTx(ctx, func(tx pgx.Tx) error {
+	return s.inTx(ctx, pgx.TxOptions{}, func(tx pgx.Tx) error {
 		before, err := lockWorkRecord(ctx, tx, id)
 		if err != nil {
 			return err
@@ -284,12 +307,19 @@ func (s *Store) DeleteWorkRecord(ctx context.Context, actor, id int64) error {
 	})
 }
 
-// inTx runs fn in a transaction, as [pgx.BeginTxFunc] does. Only beginning
-// the transaction can open a connection, so redacting its error here covers
-// every connection failure the write methods can see. fn's own errors carry
-// their context and pass through unchanged.
-func (s *Store) inTx(ctx context.Context, fn func(pgx.Tx) error) error {
-	return database.Redact(pgx.BeginTxFunc(ctx, s.db, pgx.TxOptions{}, fn))
+// snapshot is for reads that span statements, such as a record and then its
+// lines. At READ COMMITTED, PostgreSQL's default, each statement sees what
+// has committed when it starts, so a write committing between the two would
+// pair one version's fields with another's lines. At REPEATABLE READ every
+// statement sees the snapshot the first one took.
+var snapshot = pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
+
+// inTx runs fn in a transaction with opts, as [pgx.BeginTxFunc] does. Only
+// beginning the transaction can open a connection, so redacting its error
+// here covers every connection failure the methods using it can see. fn's
+// own errors carry their context and pass through unchanged.
+func (s *Store) inTx(ctx context.Context, opts pgx.TxOptions, fn func(pgx.Tx) error) error {
+	return database.Redact(pgx.BeginTxFunc(ctx, s.db, opts, fn))
 }
 
 // querier runs a query; *pgxpool.Pool and pgx.Tx satisfy it.
@@ -398,6 +428,25 @@ func lockWorkRecord(ctx context.Context, tx pgx.Tx, id int64) (WorkRecord, error
 		return WorkRecord{}, fmt.Errorf("read work record %d: %w", id, err)
 	}
 	return record, nil
+}
+
+// checkDetails has PostgreSQL parse details as jsonb, which refuses some JSON
+// that Go accepts: a NUL character (\u0000), an unpaired surrogate, invalid
+// UTF-8, or a number beyond the range of PostgreSQL's numeric type. It returns
+// a *ValidationError for any such data exception, SQLSTATE class 22, so the
+// write never sees it. A refusal aborts tx, so return it without running
+// anything else there.
+func checkDetails(ctx context.Context, tx pgx.Tx, details json.RawMessage) error {
+	_, err := tx.Exec(ctx, `SELECT $1::jsonb`, string(details))
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && strings.HasPrefix(pgErr.Code, "22") {
+		return &ValidationError{Field: "details",
+			Problem: "must not contain NUL characters, unpaired surrogates, invalid UTF-8, or numbers beyond PostgreSQL's numeric range"}
+	}
+	if err != nil {
+		return fmt.Errorf("check details: %w", database.Redact(err))
+	}
+	return nil
 }
 
 // requireVehicle returns a *ValidationError unless vehicle id exists and has

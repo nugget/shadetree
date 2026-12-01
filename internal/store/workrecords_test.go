@@ -1,10 +1,13 @@
 package store_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"reflect"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -268,6 +271,61 @@ func TestWorkRecordRefusals(t *testing.T) {
 	}
 }
 
+// TestWorkRecordReadsAreConsistent reads a record while another goroutine
+// keeps replacing it, and checks that every read returns a version that was
+// written, with its fields and its lines from the same moment.
+func TestWorkRecordReadsAreConsistent(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.NewPool(t)
+	seedWorkRecordFixtures(t, pool)
+	s := store.New(pool)
+	// Each version's description is its number of lines.
+	versions := []store.WorkRecordInput{
+		{VehicleID: 1, OccurredOn: "2024-01-01", Description: "1", Lines: make([]store.WorkRecordLine, 1)},
+		{VehicleID: 1, OccurredOn: "2024-01-01", Description: "2", Lines: make([]store.WorkRecordLine, 2)},
+	}
+	created, err := s.CreateWorkRecord(t.Context(), 0, versions[0])
+	if err != nil {
+		t.Fatalf("CreateWorkRecord() error = %v", err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	var writer sync.WaitGroup
+	var writeErr error
+	writer.Go(func() {
+		for i := 1; ctx.Err() == nil; i++ {
+			if _, err := s.ReplaceWorkRecord(ctx, 0, created.ID, versions[i%2]); err != nil && ctx.Err() == nil {
+				writeErr = err
+				return
+			}
+		}
+	})
+	defer func() {
+		cancel()
+		writer.Wait()
+		if writeErr != nil {
+			t.Errorf("ReplaceWorkRecord() error = %v", writeErr)
+		}
+	}()
+	check := func(read string, r store.WorkRecord) {
+		t.Helper()
+		if r.Description != strconv.Itoa(len(r.Lines)) {
+			t.Fatalf("%s() = description %q with %d lines, a version never written", read, r.Description, len(r.Lines))
+		}
+	}
+	for range 200 {
+		record, err := s.WorkRecord(t.Context(), created.ID)
+		if err != nil {
+			t.Fatalf("WorkRecord() error = %v", err)
+		}
+		check("WorkRecord", record)
+		records, err := s.WorkRecords(t.Context(), 1)
+		if err != nil || len(records) != 1 {
+			t.Fatalf("WorkRecords() = %d records, error %v; want 1 record", len(records), err)
+		}
+		check("WorkRecords", records[0])
+	}
+}
+
 func TestWorkRecordValidation(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.NewPool(t)
@@ -304,6 +362,24 @@ func TestWorkRecordValidation(t *testing.T) {
 		{name: "details array", edit: func(in *store.WorkRecordInput) { in.Details = json.RawMessage(`[]`) }, field: "details"},
 		{name: "details null", edit: func(in *store.WorkRecordInput) { in.Details = json.RawMessage(`null`) }, field: "details"},
 		{name: "details not JSON", edit: func(in *store.WorkRecordInput) { in.Details = json.RawMessage(`{`) }, field: "details"},
+		{name: "details with a surrogate pair and a large number", edit: func(in *store.WorkRecordInput) {
+			in.Details = json.RawMessage(`{"note": "🚗", "total": 1e300}`)
+		}},
+		{name: "NUL in details", edit: func(in *store.WorkRecordInput) {
+			in.Details = json.RawMessage(`{"note": "a\u0000b"}`)
+		}, field: "details"},
+		{name: "NUL in a details key", edit: func(in *store.WorkRecordInput) {
+			in.Details = json.RawMessage(`{"a\u0000": 1}`)
+		}, field: "details"},
+		{name: "unpaired surrogate in details", edit: func(in *store.WorkRecordInput) {
+			in.Details = json.RawMessage(`{"note": "\ud800"}`)
+		}, field: "details"},
+		{name: "invalid UTF-8 in details", edit: func(in *store.WorkRecordInput) {
+			in.Details = json.RawMessage("{\"note\": \"\xff\"}")
+		}, field: "details"},
+		{name: "details number beyond numeric", edit: func(in *store.WorkRecordInput) {
+			in.Details = json.RawMessage(`{"total": 1e131072}`)
+		}, field: "details"},
 		{name: "unknown line kind", edit: func(in *store.WorkRecordInput) {
 			in.Lines = []store.WorkRecordLine{{Kind: "labour"}}
 		}, field: "lines[0].kind"},

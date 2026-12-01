@@ -3,7 +3,7 @@ package web
 import (
 	"testing"
 
-	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 func TestFormatting(t *testing.T) {
@@ -23,9 +23,9 @@ func TestFormatting(t *testing.T) {
 		{threePlaces(123456, shownPlaces+2), "1.235"},
 		{money(1617474), "16,174.74"},
 		{money(5), "0.05"},
-		{unitsOf(store.Vehicle{DistanceUnit: "mi", VolumeUnit: "us_gal"}).Economy, "MPG"},
-		{unitsOf(store.Vehicle{DistanceUnit: "km", VolumeUnit: "l"}).Economy, "km/L"},
-		{unitsOf(store.Vehicle{DistanceUnit: "km", VolumeUnit: "l"}).VolumeTitle, "Liters"},
+		{unitsOf(vehicle.Vehicle{Fields: vehicle.Fields{DistanceUnit: "mi", VolumeUnit: "us_gal"}}).Economy, "MPG"},
+		{unitsOf(vehicle.Vehicle{Fields: vehicle.Fields{DistanceUnit: "km", VolumeUnit: "l"}}).Economy, "km/L"},
+		{unitsOf(vehicle.Vehicle{Fields: vehicle.Fields{DistanceUnit: "km", VolumeUnit: "l"}}).VolumeTitle, "Liters"},
 	}
 	for i, test := range tests {
 		if test.got != test.want {

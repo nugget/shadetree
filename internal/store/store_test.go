@@ -12,6 +12,7 @@ import (
 	"github.com/nugget/shadetree/internal/decimal"
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 func TestStore(t *testing.T) {
@@ -51,10 +52,10 @@ func TestStore(t *testing.T) {
 		vehicles[i] = withoutTimes(t, vehicles[i])
 	}
 	year := 1999
-	wantVehicles := []store.Vehicle{
-		{ID: 2, Name: "A Hauler", DistanceUnit: "km", VolumeUnit: "l", Details: json.RawMessage("{}")},
-		{ID: 1, Name: "b roadster", ModelYear: &year, Make: "Example", Model: "Roadster", DistanceUnit: "mi",
-			VolumeUnit: "us_gal", Details: json.RawMessage("{}")},
+	wantVehicles := []vehicle.Vehicle{
+		{ID: 2, Fields: vehicle.Fields{Name: "A Hauler", DistanceUnit: "km", VolumeUnit: "l", Details: json.RawMessage("{}")}},
+		{ID: 1, Fields: vehicle.Fields{Name: "b roadster", ModelYear: &year, Make: "Example", Model: "Roadster",
+			DistanceUnit: "mi", VolumeUnit: "us_gal", Details: json.RawMessage("{}")}},
 	}
 	if !reflect.DeepEqual(vehicles, wantVehicles) {
 		t.Fatalf("Vehicles() = %+v, want %+v", vehicles, wantVehicles)
@@ -167,7 +168,7 @@ func TestPing(t *testing.T) {
 
 // withoutTimes checks that v has the timestamps the database set, then clears
 // them so that the rest of v compares with a literal.
-func withoutTimes(t *testing.T, v store.Vehicle) store.Vehicle {
+func withoutTimes(t *testing.T, v vehicle.Vehicle) vehicle.Vehicle {
 	t.Helper()
 	if v.CreatedAt.IsZero() || v.UpdatedAt.IsZero() {
 		t.Fatalf("vehicle %d has no timestamps: %+v", v.ID, v)

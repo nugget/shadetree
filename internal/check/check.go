@@ -91,16 +91,16 @@ func Notes(field, text string) error {
 	return nil
 }
 
-// Object trims *raw and requires a JSON object, setting empty input to {} so
-// a record without details still holds an object. The object must also be
-// valid by RFC 7493: valid UTF-8 and no repeated keys, since a repeated key
-// is ambiguous and PostgreSQL would silently keep only one value. It may
-// nest at most [MaxDepth] levels, and its numbers' exponents must be within
-// [MaxExponent]. PostgreSQL may still refuse an object Go accepts; the store
-// checks that.
+// Object trims *raw and requires a JSON object, setting empty input or JSON
+// null to {} so a record without details still holds an object. The object
+// must also be valid by RFC 7493: valid UTF-8 and no repeated keys, since a
+// repeated key is ambiguous and PostgreSQL would silently keep only one
+// value. It may nest at most [MaxDepth] levels, and its numbers' exponents
+// must be within [MaxExponent]. PostgreSQL may still refuse an object Go
+// accepts; the store checks that.
 func Object(field string, raw *json.RawMessage) error {
 	trimmed := jsontext.Value(strings.TrimSpace(string(*raw)))
-	if len(trimmed) == 0 {
+	if len(trimmed) == 0 || string(trimmed) == "null" {
 		*raw = json.RawMessage("{}")
 		return nil
 	}
@@ -151,6 +151,16 @@ func exponentWithin(number string) bool {
 func Odometer(field string, reading int64) error {
 	if reading < 0 || reading > MaxReading {
 		return &Error{Field: field, Problem: fmt.Sprintf("must be from 0 to %d", MaxReading)}
+	}
+	return nil
+}
+
+// DateYear requires a date's year to be [EarliestYear] or later, since an
+// earlier one is almost always a typo, such as 0204 for 2024. The type
+// itself accepts any year from 1, so an older stored date still reads.
+func DateYear(field string, year int) error {
+	if year < EarliestYear {
+		return &Error{Field: field, Problem: fmt.Sprintf("must be a date as YYYY-MM-DD from %d on", EarliestYear)}
 	}
 	return nil
 }

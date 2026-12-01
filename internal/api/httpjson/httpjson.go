@@ -112,3 +112,12 @@ func (o Responder) Invalid(w http.ResponseWriter, r *http.Request, detail string
 func (o Responder) NotFound(w http.ResponseWriter, r *http.Request) {
 	o.JSON(w, r, http.StatusNotFound, ErrorBody{Error: "not_found"})
 }
+
+// List is a collection's body: items under key, and an empty array rather
+// than null when there are none, so a client can always range over it.
+func List[T any](key string, items []T) map[string][]T {
+	if items == nil {
+		items = []T{}
+	}
+	return map[string][]T{key: items}
+}

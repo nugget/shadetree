@@ -364,7 +364,8 @@ func TestWorkRecordValidation(t *testing.T) {
 		{name: "NUL in notes", edit: func(in *store.WorkRecordInput) { in.Notes = "a\x00b" }, field: "notes"},
 		{name: "long notes", edit: func(in *store.WorkRecordInput) { in.Notes = strings.Repeat("x", 20001) }, field: "notes"},
 		{name: "details array", edit: func(in *store.WorkRecordInput) { in.Details = json.RawMessage(`[]`) }, field: "details"},
-		{name: "details null", edit: func(in *store.WorkRecordInput) { in.Details = json.RawMessage(`null`) }, field: "details"},
+		// The API has always read null details as {}; now every caller does.
+		{name: "details null", edit: func(in *store.WorkRecordInput) { in.Details = json.RawMessage(`null`) }},
 		{name: "details not JSON", edit: func(in *store.WorkRecordInput) { in.Details = json.RawMessage(`{`) }, field: "details"},
 		{name: "details with a surrogate pair and a large number", edit: func(in *store.WorkRecordInput) {
 			in.Details = json.RawMessage(`{"note": "🚗", "total": 1e30}`)

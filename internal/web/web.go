@@ -94,6 +94,7 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 //go:embed templates/*.html
@@ -135,8 +136,8 @@ const contentSecurityPolicy = "default-src 'none'; style-src 'self'; img-src 'se
 // database answers; GET /healthz calls it with a 2-second deadline.
 type Store interface {
 	Ping(ctx context.Context) error
-	Vehicles(ctx context.Context) ([]store.Vehicle, error)
-	Vehicle(ctx context.Context, id int64) (store.Vehicle, error)
+	Vehicles(ctx context.Context) ([]vehicle.Vehicle, error)
+	Vehicle(ctx context.Context, id int64) (vehicle.Vehicle, error)
 	Fills(ctx context.Context, vehicleID int64) ([]store.Fill, error)
 }
 
@@ -257,7 +258,7 @@ func (a *app) vehicle(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), a.pageTimeout)
 	defer cancel()
-	vehicle, err := a.store.Vehicle(ctx, id)
+	v, err := a.store.Vehicle(ctx, id)
 	if errors.Is(err, store.ErrNotFound) {
 		a.notFound(w, r)
 		return
@@ -267,7 +268,7 @@ func (a *app) vehicle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// ErrNotFound from Fills is not a missing vehicle, so it is a 500.
-	page, err := a.vehiclePage(ctx, vehicle)
+	page, err := a.vehiclePage(ctx, v)
 	if err != nil {
 		a.serverError(w, r, err)
 		return

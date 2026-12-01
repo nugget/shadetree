@@ -39,6 +39,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -85,7 +86,8 @@ const defaultConnectTimeout = 10 * time.Second
 //
 // Unless url or PGCONNECT_TIMEOUT sets a nonzero connect_timeout, connecting
 // to each host times out after 10 seconds; libpq's 0 would wait forever.
-// Unless url or PGAPPNAME sets application_name, it is "shadetree".
+// Unless url or PGAPPNAME sets application_name, it is "shadetree". Every
+// timestamptz scans as a time.Time in UTC.
 //
 // An invalid url fails with an error that does not repeat it. A failed ping
 // closes the pool and returns an error that states only the cause, such as a
@@ -124,6 +126,14 @@ func open(ctx context.Context, url string, settings map[string]string) (*pgxpool
 	}
 	if _, ok := config.ConnConfig.RuntimeParams["application_name"]; !ok {
 		config.ConnConfig.RuntimeParams["application_name"] = "shadetree"
+	}
+	// Instants scan in UTC on every host, so API bodies and change events
+	// read the same wherever Shadetree runs. Pages convert to the garage's
+	// timezone when they show a time.
+	config.AfterConnect = func(_ context.Context, conn *pgx.Conn) error {
+		conn.TypeMap().RegisterType(&pgtype.Type{Name: "timestamptz", OID: pgtype.TimestamptzOID,
+			Codec: &pgtype.TimestamptzCodec{ScanLocation: time.UTC}})
+		return nil
 	}
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {

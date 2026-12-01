@@ -89,7 +89,7 @@ func TestObject(t *testing.T) {
 		{name: "white space becomes {}", raw: " \n", want: "{}", ok: true},
 		{name: "an object, trimmed", raw: ` {"jobs": []} `, want: `{"jobs": []}`, ok: true},
 		{name: "an array", raw: `[]`},
-		{name: "null", raw: `null`},
+		{name: "null becomes {}", raw: ` null `, want: "{}", ok: true},
 		{name: "not JSON", raw: `{`},
 		{name: "a repeated key", raw: `{"a": 1, "a": 2}`},
 		{name: "a repeated key inside", raw: `{"a": {"b": 1, "b": 2}}`},
@@ -136,5 +136,15 @@ func TestErrorText(t *testing.T) {
 	}
 	if got := (&check.Error{Problem: "must be a date as YYYY-MM-DD"}).Error(); got != "must be a date as YYYY-MM-DD" {
 		t.Errorf("Error() without a field = %q", got)
+	}
+}
+
+func TestDateYear(t *testing.T) {
+	t.Parallel()
+	for year, ok := range map[int]bool{1900: true, 2024: true, 1899: false, 204: false} {
+		err := check.DateYear("occurred_on", year)
+		if (err == nil) != ok || (!ok && field(t, err) != "occurred_on") {
+			t.Errorf("DateYear(%d) error = %v, want ok %t", year, err, ok)
+		}
 	}
 }

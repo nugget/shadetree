@@ -20,7 +20,6 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -30,53 +29,12 @@ import (
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 // ErrNotFound is returned, unwrapped, by [Store.Vehicle] for a vehicle that
 // does not exist or has been deleted. Test for it with [errors.Is].
 var ErrNotFound = errors.New("not found")
-
-// Vehicle is a vehicle, the units its readings are recorded in, and what is
-// known of its identity and history. Its JSON form, with snake_case keys, is
-// what change events record.
-type Vehicle struct {
-	// ID is the vehicle's database identity. Imports upsert vehicles, so it
-	// survives re-runs.
-	ID int64 `json:"id"`
-	// Name is non-empty and not only white space.
-	Name string `json:"name"`
-	// ModelYear is nil when unknown.
-	ModelYear *int `json:"model_year"`
-	// Make, Model, VIN, and Plate are empty when unknown.
-	Make  string `json:"make"`
-	Model string `json:"model"`
-	VIN   string `json:"vin"`
-	Plate string `json:"plate"`
-	// DistanceUnit is "mi" or "km": the unit of its odometer readings.
-	DistanceUnit string `json:"distance_unit"`
-	// VolumeUnit is "us_gal" or "l": the unit of its fuel volumes.
-	VolumeUnit string `json:"volume_unit"`
-	// InServiceOn is when it first went into service, where time-based
-	// schedules start. AcquiredOn and AcquiredOdometer are when, and at what
-	// reading in DistanceUnit, the garage got it, and RetiredOn is when it
-	// left. Each date is YYYY-MM-DD, or empty when unknown, and
-	// AcquiredOdometer is nil when unknown.
-	InServiceOn      string `json:"in_service_on"`
-	AcquiredOn       string `json:"acquired_on"`
-	AcquiredOdometer *int64 `json:"acquired_odometer"`
-	RetiredOn        string `json:"retired_on"`
-	// Details is a JSON object holding anything else worth keeping, such as
-	// oil capacity or a paint code. A vehicle without details has {}.
-	Details json.RawMessage `json:"details"`
-	Notes   string          `json:"notes"`
-	// ImportSource names the importer and source row of an imported vehicle,
-	// and is empty for one entered in Shadetree.
-	ImportSource string `json:"import_source,omitempty"`
-	// CreatedAt and UpdatedAt are when the vehicle was created and last
-	// changed.
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
-}
 
 // Fill is one fuel log in its vehicle's units.
 type Fill struct {
@@ -139,7 +97,7 @@ func (s *Store) Ping(ctx context.Context) error {
 // Vehicles returns every vehicle that has not been deleted, ordered by name
 // ignoring case, then by ID. It returns an empty slice, not nil, when there
 // are none.
-func (s *Store) Vehicles(ctx context.Context) ([]Vehicle, error) {
+func (s *Store) Vehicles(ctx context.Context) ([]vehicle.Vehicle, error) {
 	rows, err := s.db.Query(ctx, `SELECT `+vehicleColumns+`
 		FROM vehicles WHERE deleted_at IS NULL ORDER BY lower(name), id`)
 	if err != nil {
@@ -155,30 +113,30 @@ func (s *Store) Vehicles(ctx context.Context) ([]Vehicle, error) {
 // Vehicle returns the vehicle with the given ID. It returns [ErrNotFound] if
 // no such vehicle exists or it has been deleted, and a wrapped error if the
 // query fails.
-func (s *Store) Vehicle(ctx context.Context, id int64) (Vehicle, error) {
-	vehicle, err := readVehicle(ctx, s.db, id)
+func (s *Store) Vehicle(ctx context.Context, id int64) (vehicle.Vehicle, error) {
+	v, err := readVehicle(ctx, s.db, id)
 	if err != nil && !errors.Is(err, ErrNotFound) {
-		return Vehicle{}, fmt.Errorf("read vehicle %d: %w", id, err)
+		return vehicle.Vehicle{}, fmt.Errorf("read vehicle %d: %w", id, err)
 	}
-	return vehicle, err
+	return v, err
 }
 
 // readVehicle returns vehicle id, or [ErrNotFound] when it does not exist or
 // has been deleted. Its other errors are redacted and carry no context of
 // their own.
-func readVehicle(ctx context.Context, q querier, id int64) (Vehicle, error) {
+func readVehicle(ctx context.Context, q querier, id int64) (vehicle.Vehicle, error) {
 	rows, err := q.Query(ctx, `SELECT `+vehicleColumns+` FROM vehicles WHERE id = $1 AND deleted_at IS NULL`, id)
 	if err != nil {
-		return Vehicle{}, database.Redact(err)
+		return vehicle.Vehicle{}, database.Redact(err)
 	}
-	vehicle, err := pgx.CollectExactlyOneRow(rows, scanVehicle)
+	v, err := pgx.CollectExactlyOneRow(rows, scanVehicle)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Vehicle{}, ErrNotFound
+		return vehicle.Vehicle{}, ErrNotFound
 	}
 	if err != nil {
-		return Vehicle{}, database.Redact(err)
+		return vehicle.Vehicle{}, database.Redact(err)
 	}
-	return vehicle, nil
+	return v, nil
 }
 
 // Fills returns a vehicle's fuel logs that have not been deleted, in the
@@ -227,12 +185,10 @@ func pow10(n int) int64 {
 
 // vehicleColumns are the columns scanVehicle reads, in its order.
 const vehicleColumns = `id, name, model_year, make, model, vin, plate, distance_unit, volume_unit,
-	coalesce(to_char(in_service_on, 'YYYY-MM-DD'), ''), coalesce(to_char(acquired_on, 'YYYY-MM-DD'), ''),
-	acquired_odometer, coalesce(to_char(retired_on, 'YYYY-MM-DD'), ''), details, notes, coalesce(import_source, ''),
-	created_at, updated_at`
+	in_service_on, acquired_on, acquired_odometer, retired_on, details, notes, import_source, created_at, updated_at`
 
-func scanVehicle(row pgx.CollectableRow) (Vehicle, error) {
-	var v Vehicle
+func scanVehicle(row pgx.CollectableRow) (vehicle.Vehicle, error) {
+	var v vehicle.Vehicle
 	err := row.Scan(&v.ID, &v.Name, &v.ModelYear, &v.Make, &v.Model, &v.VIN, &v.Plate, &v.DistanceUnit, &v.VolumeUnit,
 		&v.InServiceOn, &v.AcquiredOn, &v.AcquiredOdometer, &v.RetiredOn, &v.Details, &v.Notes, &v.ImportSource,
 		&v.CreatedAt, &v.UpdatedAt)

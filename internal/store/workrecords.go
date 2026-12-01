@@ -155,7 +155,7 @@ func (s *Store) CreateWorkRecord(ctx context.Context, actor int64, in WorkRecord
 		if err := requireVehicle(ctx, tx, in.VehicleID); err != nil {
 			return err
 		}
-		if err := checkDetails(ctx, tx, in.Details); err != nil {
+		if err := requireStorableJSON(ctx, tx, "details", in.Details); err != nil {
 			return err
 		}
 		var id int64
@@ -171,7 +171,7 @@ func (s *Store) CreateWorkRecord(ctx context.Context, actor int64, in WorkRecord
 			return err
 		}
 		created = after
-		return writeEvent(ctx, tx, actor, "work_records", id, "work_record_created", nil, after)
+		return writeEvent(ctx, tx, actor, "work_records", id, "work_record_created", nil, &after)
 	})
 	if err != nil {
 		return WorkRecord{}, err
@@ -199,7 +199,7 @@ func (s *Store) ReplaceWorkRecord(ctx context.Context, actor, id int64, in WorkR
 		if err := requireVehicle(ctx, tx, in.VehicleID); err != nil {
 			return err
 		}
-		if err := checkDetails(ctx, tx, in.Details); err != nil {
+		if err := requireStorableJSON(ctx, tx, "details", in.Details); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE work_records SET vehicle_id = $2, status = $3, kind = $4,
@@ -217,7 +217,7 @@ func (s *Store) ReplaceWorkRecord(ctx context.Context, actor, id int64, in WorkR
 			return err
 		}
 		replaced = after
-		return writeEvent(ctx, tx, actor, "work_records", id, "work_record_updated", before, after)
+		return writeEvent(ctx, tx, actor, "work_records", id, "work_record_updated", &before, &after)
 	})
 	if err != nil {
 		return WorkRecord{}, err
@@ -241,7 +241,7 @@ func (s *Store) DeleteWorkRecord(ctx context.Context, actor, id int64) error {
 				updated_by = NULLIF($2::bigint, 0) WHERE id = $1`, id, actor); err != nil {
 			return fmt.Errorf("delete work record %d: %w", id, database.Redact(err))
 		}
-		return writeEvent(ctx, tx, actor, "work_records", id, "work_record_deleted", before, nil)
+		return writeEvent(ctx, tx, actor, "work_records", id, "work_record_deleted", &before, nil)
 	})
 }
 

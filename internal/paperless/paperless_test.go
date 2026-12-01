@@ -64,6 +64,7 @@ func TestNewRefusesBadSettings(t *testing.T) {
 		{name: "no address", change: withAddress(netip.AddrPort{}), want: "IP address and port"},
 		{name: "unspecified IPv4", change: withAddress(netip.MustParseAddrPort("0.0.0.0:443")), want: "unspecified"},
 		{name: "unspecified IPv6", change: withAddress(netip.MustParseAddrPort("[::]:443")), want: "unspecified"},
+		{name: "unspecified IPv4 mapped into IPv6", change: withAddress(netip.MustParseAddrPort("[::ffff:0.0.0.0]:443")), want: "unspecified"},
 		{name: "port 0", change: withAddress(netip.MustParseAddrPort("192.0.2.10:0")), want: "port"},
 		{name: "no token", change: withToken(""), want: "40 lowercase hex digits"},
 		{name: "placeholder", change: withToken("change-me-to-the-paperless-token-0000000"), want: "40 lowercase hex digits", secret: "change-me"},

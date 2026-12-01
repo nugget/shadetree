@@ -65,7 +65,7 @@ type Config struct {
 	URL *url.URL
 	// Address is the IP address and port that every connection dials
 	// instead of resolving URL's host. It may not be unspecified, as
-	// 0.0.0.0 is, and its port may not be 0.
+	// 0.0.0.0, :: and ::ffff:0.0.0.0 are, and its port may not be 0.
 	Address netip.AddrPort
 	// Token is the API token of the paperless-ngx user that Shadetree reads
 	// as: 40 lowercase hex digits. It never appears in errors or logs.
@@ -222,7 +222,9 @@ func checkAddress(address netip.AddrPort) error {
 	switch {
 	case !address.IsValid():
 		return errors.New("the paperless-ngx address must be an IP address and port")
-	case address.Addr().IsUnspecified():
+	// An IPv4 address mapped into IPv6 counts as the IPv4 address, so
+	// ::ffff:0.0.0.0 is as unspecified as 0.0.0.0, which dials this host.
+	case address.Addr().Unmap().IsUnspecified():
 		return errors.New("the paperless-ngx address must not be unspecified, as 0.0.0.0 is")
 	case address.Port() == 0:
 		return errors.New("the paperless-ngx address's port must be from 1 to 65535")

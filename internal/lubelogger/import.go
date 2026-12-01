@@ -11,6 +11,8 @@ import (
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/decimal"
+	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 // Import sources, as prefixes of the import_source values this package writes;
@@ -38,9 +40,9 @@ type VehicleReport struct {
 	Name string
 	// Fills is the number of imported fills.
 	Fills int
-	// Volume is the total imported fuel in US gallons with exactly four
-	// places, "0.0000" when there are no fills.
-	Volume string
+	// Volume is the total imported fuel in US gallons, 0 when there are no
+	// fills.
+	Volume fuel.Volume
 	// CostCents is the total imported cost in cents. Import never reports a
 	// negative total; [Report.Write] would print one with a leading "-".
 	CostCents int64
@@ -108,11 +110,11 @@ func Import(ctx context.Context, db beginner, snap Snapshot) (Report, error) {
 // ID.
 func upsertVehicles(ctx context.Context, tx pgx.Tx, vehicles []Vehicle) (map[int64]int64, error) {
 	ids := make(map[int64]int64, len(vehicles))
-	for _, vehicle := range vehicles {
+	for _, v := range vehicles {
 		var id int64
 		err := tx.QueryRow(ctx, `INSERT INTO vehicles
 			(name, model_year, make, model, vin, plate, distance_unit, volume_unit, import_source)
-			VALUES ($1, $2, $3, $4, $5, $6, 'mi', 'us_gal', $7)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 			ON CONFLICT (import_source) DO UPDATE SET
 				name = EXCLUDED.name,
 				model_year = EXCLUDED.model_year,
@@ -124,13 +126,13 @@ func upsertVehicles(ctx context.Context, tx pgx.Tx, vehicles []Vehicle) (map[int
 				volume_unit = EXCLUDED.volume_unit,
 				updated_at = now()
 			RETURNING id`,
-			vehicle.Name, vehicle.ModelYear, vehicle.Make, vehicle.Model, vehicle.VIN, vehicle.Plate,
-			vehicleSource+strconv.FormatInt(vehicle.SourceID, 10),
+			v.Name, v.ModelYear, v.Make, v.Model, v.VIN, v.Plate, vehicle.Miles, vehicle.USGallons,
+			vehicleSource+strconv.FormatInt(v.SourceID, 10),
 		).Scan(&id)
 		if err != nil {
-			return nil, fmt.Errorf("write LubeLogger vehicle %d: %w", vehicle.SourceID, err)
+			return nil, fmt.Errorf("write LubeLogger vehicle %d: %w", v.SourceID, err)
 		}
-		ids[vehicle.SourceID] = id
+		ids[v.SourceID] = id
 	}
 	return ids, nil
 }
@@ -161,7 +163,7 @@ func replaceFills(ctx context.Context, tx pgx.Tx, vehicleIDs map[int64]int64, fi
 // copies gives the synced copies skipped, by Shadetree vehicle ID.
 func summarize(ctx context.Context, tx pgx.Tx, copies map[int64]int) (Report, error) {
 	rows, err := tx.Query(ctx, `SELECT v.id, v.name, count(f.id),
-			coalesce(sum(f.volume), 0)::numeric(14, 4)::text, coalesce(sum(f.cost_cents), 0)
+			coalesce(sum(f.volume), 0), coalesce(sum(f.cost_cents), 0)
 		FROM vehicles v
 		LEFT JOIN fuel_logs f ON f.vehicle_id = v.id AND starts_with(f.import_source, $2)
 		WHERE starts_with(v.import_source, $1)
@@ -172,10 +174,10 @@ func summarize(ctx context.Context, tx pgx.Tx, copies map[int64]int) (Report, er
 	}
 	var report Report
 	var id int64
-	var vehicle VehicleReport
-	_, err = pgx.ForEachRow(rows, []any{&id, &vehicle.Name, &vehicle.Fills, &vehicle.Volume, &vehicle.CostCents}, func() error {
-		vehicle.SyncedCopies = copies[id]
-		report.Vehicles = append(report.Vehicles, vehicle)
+	var v VehicleReport
+	_, err = pgx.ForEachRow(rows, []any{&id, &v.Name, &v.Fills, &v.Volume, &v.CostCents}, func() error {
+		v.SyncedCopies = copies[id]
+		report.Vehicles = append(report.Vehicles, v)
 		return nil
 	})
 	if err != nil {
@@ -185,8 +187,8 @@ func summarize(ctx context.Context, tx pgx.Tx, copies map[int64]int) (Report, er
 }
 
 // Write prints the report to w as a space-aligned table with a header row and
-// one row per vehicle, in report order, showing volume in gallons and cost in
-// dollars with two places, such as "35.43" or "-0.05", as
+// one row per vehicle, in report order, showing volume in gallons with four
+// places and cost in dollars with two, such as "35.43" or "-0.05", as
 // [decimal.FormatScaled] writes them. A totals line follows the table. Errors
 // from w are returned wrapped.
 func (r Report) Write(w io.Writer) error {
@@ -195,11 +197,12 @@ func (r Report) Write(w io.Writer) error {
 	if _, err := fmt.Fprintln(table, "VEHICLE\tFILLS\tGALLONS\tCOST\tSYNCED COPIES SKIPPED"); err != nil {
 		return fmt.Errorf("write report: %w", err)
 	}
-	for _, vehicle := range r.Vehicles {
-		fills += vehicle.Fills
-		copies += vehicle.SyncedCopies
-		if _, err := fmt.Fprintf(table, "%s\t%d\t%s\t%s\t%d\n", vehicle.Name, vehicle.Fills, vehicle.Volume,
-			decimal.FormatScaled(vehicle.CostCents, 2), vehicle.SyncedCopies); err != nil {
+	for _, v := range r.Vehicles {
+		fills += v.Fills
+		copies += v.SyncedCopies
+		if _, err := fmt.Fprintf(table, "%s\t%d\t%s\t%s\t%d\n", v.Name, v.Fills,
+			decimal.FormatScaled(int64(v.Volume), fuel.VolumeScale), decimal.FormatScaled(v.CostCents, 2),
+			v.SyncedCopies); err != nil {
 			return fmt.Errorf("write report: %w", err)
 		}
 	}

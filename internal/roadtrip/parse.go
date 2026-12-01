@@ -75,12 +75,12 @@ type Fill struct {
 	// fraction at four decimal places. [Import] does not check MPG on any
 	// calculation that uses such a fill.
 	Rounded bool
-	// Volume is in units of 10^-[fuel.VolumeScale] US gallons, rounded half
-	// up, and always positive.
-	Volume int64
-	// UnitPrice is the price per US gallon in units of 10^-4 of the
-	// currency, rounded half up, or nil when Road Trip has none.
-	UnitPrice *int64
+	// Volume is in US gallons, rounded half up to its four places, and
+	// always positive.
+	Volume fuel.Volume
+	// UnitPrice is the price per US gallon, rounded half up to its four
+	// places, or nil when Road Trip has none.
+	UnitPrice *fuel.UnitPrice
 	// CostCents is the total price in cents, rounded half up, or nil when
 	// Road Trip has none.
 	CostCents *int64
@@ -310,16 +310,17 @@ func parseFill(number int, field func(string) string, loc *time.Location) (Fill,
 	if units := field(colUnits); units != "Gal" {
 		return Fill{}, fmt.Errorf("%s is %q; Shadetree imports only US gallons (Gal)", colUnits, units)
 	}
-	if fill.Volume, err = decimal.ParseScaled(field(colAmount), fuel.VolumeScale); err != nil {
+	volume, err := decimal.ParseScaled(field(colAmount), fuel.VolumeScale)
+	if err != nil {
 		return Fill{}, fmt.Errorf("%s: %w", colAmount, err)
 	}
-	if fill.Volume == 0 {
+	if fill.Volume = fuel.Volume(volume); fill.Volume == 0 {
 		return Fill{}, fmt.Errorf("%s is not positive", colAmount)
 	}
-	if fill.UnitPrice, err = optionalScaled(field(colUnitPrice), 4); err != nil {
+	if fill.UnitPrice, err = optionalScaled[fuel.UnitPrice](field(colUnitPrice), fuel.UnitPriceScale); err != nil {
 		return Fill{}, fmt.Errorf("%s: %w", colUnitPrice, err)
 	}
-	if fill.CostCents, err = optionalScaled(field(colTotal), 2); err != nil {
+	if fill.CostCents, err = optionalScaled[int64](field(colTotal), 2); err != nil {
 		return Fill{}, fmt.Errorf("%s: %w", colTotal, err)
 	}
 	if fill.Partial, err = flag(field(colPartial), "Partial"); err != nil {
@@ -373,8 +374,8 @@ func parseOdometer(text string) (miles int64, rounded bool, err error) {
 }
 
 // optionalScaled is decimal.ParseScaled for a value Road Trip may leave
-// blank.
-func optionalScaled(text string, scale int) (*int64, error) {
+// blank, returned as T.
+func optionalScaled[T ~int64](text string, scale int) (*T, error) {
 	if text == "" {
 		return nil, nil
 	}
@@ -382,7 +383,8 @@ func optionalScaled(text string, scale int) (*int64, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &value, nil
+	scaled := T(value)
+	return &scaled, nil
 }
 
 // flag reads one of Road Trip's marker columns, which hold either nothing

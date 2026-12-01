@@ -1,5 +1,9 @@
-// Package fuel computes fuel economy from a vehicle's fills, following the
-// rule in docs/design.md that matches Road Trip MPG's own column.
+// Package fuel defines a fuel fill as Shadetree records it, [Fill], and
+// computes fuel economy from a vehicle's fills, following the rule in
+// docs/design.md that matches Road Trip MPG's own column. A fill's volume and
+// unit price are exact decimals, [Volume] and [UnitPrice], never floats.
+//
+// # Economy
 //
 // Economy is measured only at full fills. Each one is measured from the most
 // recent earlier full fill, its baseline: the distance between their odometer
@@ -17,27 +21,6 @@
 // systems.
 package fuel
 
-// VolumeScale is the number of decimal places that a [Fill]'s Volume keeps,
-// as in the fuel_logs.volume column: a Volume of 101250 is 10.125 units.
-const VolumeScale = 4
-
-// Fill is what an economy calculation needs from one fuel log.
-type Fill struct {
-	// Odometer is the reading at the fill, in whole units of the vehicle's
-	// distance unit.
-	Odometer int64
-	// Volume is the fuel added, in units of 10^-VolumeScale of the vehicle's
-	// volume unit.
-	Volume int64
-	// Partial is true when the tank was not filled to full, so the fill's
-	// volume carries forward to the next full fill.
-	Partial bool
-	// FollowsMissedFill is true when at least one fill between the previous
-	// recorded fill and this one went unrecorded, so the fuel burned since the
-	// previous recorded fill is unknown.
-	FollowsMissedFill bool
-}
-
 // Economy is the result of [Compute] at one fill.
 type Economy struct {
 	// Valid is false where there is no economy: at a partial fill, at a
@@ -53,8 +36,9 @@ type Economy struct {
 }
 
 // Compute returns one [Economy] per fill, at the same index, by the rule in
-// the package documentation. It does not modify fills, and nil or empty input
-// returns an empty result.
+// the package documentation. It reads only each fill's odometer, volume, and
+// flags. It does not modify fills, and nil or empty input returns an empty
+// result.
 //
 // Fills must be one vehicle's, in its units, in nondecreasing odometer order,
 // with positive volumes. Compute does not check these preconditions;
@@ -62,7 +46,7 @@ type Economy struct {
 func Compute(fills []Fill) []Economy {
 	results := make([]Economy, len(fills))
 	baseline := -1
-	var volume int64
+	var volume Volume
 	for i, fill := range fills {
 		if i == 0 || fill.FollowsMissedFill {
 			volume = 0
@@ -104,7 +88,8 @@ const scale = 10_000
 // Pass fills unchanged together with Compute's result for them. Overall may
 // panic if economies came from different fills.
 func Overall(fills []Fill, economies []Economy) (float64, bool) {
-	var distance, volume int64
+	var distance int64
+	var volume Volume
 	for i, economy := range economies {
 		if !economy.Valid {
 			continue

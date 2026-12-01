@@ -20,6 +20,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/civil"
 	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/workrecord"
 )
@@ -46,6 +47,7 @@ var records = []record{
 	{stored: reflect.TypeFor[workrecord.WorkRecord](), fields: reflect.TypeFor[workrecord.Fields](), table: "work_records",
 		children: []child{{key: "lines", table: "work_record_lines", parent: "work_record_id",
 			row: reflect.TypeFor[workrecord.Line]()}}},
+	{stored: reflect.TypeFor[fuel.Fill](), fields: reflect.TypeFor[fuel.Fields](), table: "fuel_logs"},
 }
 
 // serverKeys are the keys a stored record adds to its Fields.
@@ -82,9 +84,22 @@ var methodInterfaces = []reflect.Type{
 	reflect.TypeFor[fmt.Stringer](), reflect.TypeFor[slog.LogValuer](),
 }
 
+// scaledMethods are the methods a scaled decimal needs to carry its scale
+// to PostgreSQL and JSON and back, and whether each belongs on the pointer.
+var scaledMethods = []struct {
+	iface   reflect.Type
+	pointer bool
+}{
+	{reflect.TypeFor[driver.Valuer](), false}, {reflect.TypeFor[sql.Scanner](), true},
+	{reflect.TypeFor[json.Marshaler](), false}, {reflect.TypeFor[json.Unmarshaler](), true},
+}
+
 // typeProblems lists what is wrong with r's types that the compiler can't
-// see: keys other than its Fields' plus the server's, a repeated key, or a
-// method that would quietly change how the record encodes or scans.
+// see: keys other than its Fields' plus the server's, a repeated key, a
+// method that would quietly change how the record encodes or scans, or a
+// named integer that isn't a complete scaled decimal. A named integer
+// without its own methods binds as its raw scaled value, so 0.0015 would
+// be stored as 15.
 func typeProblems(r record) []string {
 	var problems []string
 	keys := jsonKeys(r.stored)
@@ -102,6 +117,33 @@ func typeProblems(r record) []string {
 		for _, iface := range methodInterfaces {
 			if typ.Implements(iface) || reflect.PointerTo(typ).Implements(iface) {
 				problems = append(problems, fmt.Sprintf("%v implements %v", typ, iface))
+			}
+		}
+	}
+	rows := []reflect.Type{r.fields}
+	for _, c := range r.children {
+		rows = append(rows, c.row)
+	}
+	for _, row := range rows {
+		for f := range row.Fields() {
+			typ := f.Type
+			for typ.Kind() == reflect.Pointer || typ.Kind() == reflect.Slice {
+				typ = typ.Elem()
+			}
+			if typ.PkgPath() == "" || !typ.ConvertibleTo(reflect.TypeFor[int64]()) || typ.Kind() == reflect.Struct {
+				continue
+			}
+			if _, ok := decimals[typ]; !ok {
+				problems = append(problems, fmt.Sprintf("%v.%s is a %v, which decimals doesn't list", row, f.Name, typ))
+			}
+			for _, m := range scaledMethods {
+				holder := typ
+				if m.pointer {
+					holder = reflect.PointerTo(typ)
+				}
+				if !holder.Implements(m.iface) {
+					problems = append(problems, fmt.Sprintf("%v doesn't implement %v", holder, m.iface))
+				}
 			}
 		}
 	}
@@ -124,6 +166,8 @@ func TestRecordTypes(t *testing.T) {
 // and the column can't drift apart.
 var decimals = map[reflect.Type]string{
 	reflect.TypeFor[workrecord.Quantity](): numeric(int64(workrecord.MaxQuantity), workrecord.QuantityScale),
+	reflect.TypeFor[fuel.Volume]():         numeric(int64(fuel.MaxVolume), fuel.VolumeScale),
+	reflect.TypeFor[fuel.UnitPrice]():      numeric(int64(fuel.MaxUnitPrice), fuel.UnitPriceScale),
 }
 
 // numeric is the column type whose precision is the digits in largest, a
@@ -280,7 +324,7 @@ type (
 		Make int `json:"make"`
 		// Notes is not a vehicles column at all.
 		Notes string `json:"nothing"`
-		// Lines are rows of work_record_lines, checked as driftLine.
+		// Lines holds a row type other than its child table's.
 		Lines []driftLine `json:"lines"`
 	}
 	driftLine struct {
@@ -289,7 +333,13 @@ type (
 		Quantity int64 `json:"quantity"`
 		// CostCents is a quantity, but its column holds cents.
 		CostCents *workrecord.Quantity `json:"cost_cents"`
+		// Unit lacks a scaled decimal's methods, and its column is text.
+		Unit driftCount `json:"unit"`
 	}
+	// driftCount is a named integer, as a scaled decimal is, without its
+	// methods.
+	driftCount int64
+
 	drift struct {
 		ID int64 `json:"id"`
 		driftFields
@@ -320,6 +370,8 @@ func TestGuardsCatchDrift(t *testing.T) {
 	for _, want := range []string{
 		"repeats a JSON key", "implements fmt.Stringer",
 		"want its Fields' keys and [id import_source created_at updated_at]",
+		"store_test.driftLine.Unit is a store_test.driftCount, which decimals doesn't list",
+		"store_test.driftCount doesn't implement driver.Valuer", "*store_test.driftCount doesn't implement sql.Scanner",
 	} {
 		if !strings.Contains(types, want) {
 			t.Errorf("typeProblems() = %q, want one about %q", types, want)
@@ -345,7 +397,8 @@ func TestGuardsCatchDrift(t *testing.T) {
 		"work_record_lines.quantity: Go pointer false, but the column allows NULL true",
 		"work_record_lines.quantity: Go int64 belongs in integer type, but the column is numeric(10,3)",
 		"work_record_lines.cost_cents: Go *workrecord.Quantity belongs in numeric(10,3), but the column is bigint",
-		"work_record_lines.unit is a column no Go field holds",
+		"work_record_lines.unit: Go store_test.driftCount belongs in integer type, but the column is text",
+		"work_record_lines.job is a column no Go field holds",
 	} {
 		if !strings.Contains(lines, want) {
 			t.Errorf("tableProblems() =\n%s\nwant %q", lines, want)

@@ -10,10 +10,10 @@ import (
 // the next full fill; the fuel before it is never counted.
 func ExampleCompute_missedFill() {
 	fills := []fuel.Fill{
-		{Odometer: 1000, Volume: 100000},
-		{Odometer: 1300, Volume: 100000},
-		{Odometer: 5000, Volume: 90000, FollowsMissedFill: true},
-		{Odometer: 5250, Volume: 100000},
+		{Fields: fuel.Fields{Odometer: 1000, Volume: 100000}},
+		{Fields: fuel.Fields{Odometer: 1300, Volume: 100000}},
+		{Fields: fuel.Fields{Odometer: 5000, Volume: 90000, FollowsMissedFill: true}},
+		{Fields: fuel.Fields{Odometer: 5250, Volume: 100000}},
 	}
 	for i, result := range fuel.Compute(fills) {
 		if result.Valid {

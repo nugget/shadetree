@@ -51,9 +51,9 @@ type Fill struct {
 	FilledAt time.Time
 	// Odometer is the mileage in whole miles, rounded half up.
 	Odometer int64
-	// Volume is a positive exact decimal in US gallons with exactly four
-	// places, such as "10.1250", rounded half up.
-	Volume string
+	// Volume is in US gallons, rounded half up to its four places, and
+	// positive.
+	Volume fuel.Volume
 	// CostCents is the fill's total cost in cents, rounded half up and never
 	// negative. A cost of 0 is imported as 0, not as an unknown cost.
 	CostCents int64
@@ -198,7 +198,7 @@ func parseFill(id, vehicleID int64, data []byte, loc *time.Location) (fill Fill,
 		VehicleSourceID:   vehicleID,
 		FilledAt:          filledAt,
 		Odometer:          odometer,
-		Volume:            decimal.FormatScaled(volume, fuel.VolumeScale),
+		Volume:            fuel.Volume(volume),
 		CostCents:         cost,
 		Partial:           !src.IsFillToFull,
 		FollowsMissedFill: src.MissedFuelUp,

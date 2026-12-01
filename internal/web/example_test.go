@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/web"
@@ -17,7 +18,7 @@ import (
 // memoryStore is a synthetic, in-memory [web.Store] with one vehicle.
 type memoryStore struct {
 	vehicle vehicle.Vehicle
-	fills   []store.Fill // in odometer order
+	fills   []fuel.Fill // in odometer order
 }
 
 // Ping always succeeds, since memory needs no database.
@@ -34,7 +35,7 @@ func (m memoryStore) Vehicle(_ context.Context, id int64) (vehicle.Vehicle, erro
 	return m.vehicle, nil
 }
 
-func (m memoryStore) Fills(_ context.Context, vehicleID int64) ([]store.Fill, error) {
+func (m memoryStore) Fills(_ context.Context, vehicleID int64) ([]fuel.Fill, error) {
 	if vehicleID != m.vehicle.ID {
 		return nil, nil
 	}
@@ -47,9 +48,9 @@ func (m memoryStore) Fills(_ context.Context, vehicleID int64) ([]store.Fill, er
 func ExampleNew() {
 	s := memoryStore{
 		vehicle: vehicle.Vehicle{ID: 1, Fields: vehicle.Fields{Name: "Example Coupe", DistanceUnit: "mi", VolumeUnit: "us_gal"}},
-		fills: []store.Fill{
-			{ID: 1, FilledAt: time.Date(2024, 3, 1, 18, 0, 0, 0, time.UTC), Odometer: 1000, Volume: 100000},
-			{ID: 2, FilledAt: time.Date(2024, 3, 8, 18, 0, 0, 0, time.UTC), Odometer: 1300, Volume: 100000},
+		fills: []fuel.Fill{
+			{ID: 1, Fields: fuel.Fields{FilledAt: time.Date(2024, 3, 1, 18, 0, 0, 0, time.UTC), Odometer: 1000, Volume: 100000}},
+			{ID: 2, Fields: fuel.Fields{FilledAt: time.Date(2024, 3, 8, 18, 0, 0, 0, time.UTC), Odometer: 1300, Volume: 100000}},
 		},
 	}
 	handler, err := web.New(s, web.Options{Garage: "Example Garage", Location: time.UTC},

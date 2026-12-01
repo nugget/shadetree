@@ -8,7 +8,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database/dbtest"
-	"github.com/nugget/shadetree/internal/fuel"
 )
 
 // SQLSTATE codes for the violations the schema itself raises.
@@ -223,32 +222,5 @@ func TestWorkRecordDeleteCascades(t *testing.T) {
 	}
 	if lines != 0 || jobs != 0 || vehicleJobs != 1 {
 		t.Fatalf("after delete: %d lines, %d job links, %d vehicle jobs; want 0, 0, 1", lines, jobs, vehicleJobs)
-	}
-}
-
-// TestFuelLogScales pins the decimal places of fuel_logs' numeric columns.
-// Readers scale them to integers by a power of ten fixed in Go and a ::bigint
-// cast, which would round away any extra places without an error.
-func TestFuelLogScales(t *testing.T) {
-	t.Parallel()
-	pool := dbtest.NewPool(t)
-	tests := []struct {
-		column string
-		want   int
-	}{
-		{column: "volume", want: fuel.VolumeScale},
-		// store reads unit prices with its own scale of 4.
-		{column: "unit_price", want: 4},
-	}
-	for _, test := range tests {
-		var scale int
-		if err := pool.QueryRow(t.Context(), `SELECT numeric_scale FROM information_schema.columns
-			WHERE table_schema = current_schema() AND table_name = 'fuel_logs' AND column_name = $1`,
-			test.column).Scan(&scale); err != nil {
-			t.Fatalf("read fuel_logs.%s scale: %v", test.column, err)
-		}
-		if scale != test.want {
-			t.Errorf("fuel_logs.%s numeric_scale = %d, want %d", test.column, scale, test.want)
-		}
 	}
 }

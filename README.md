@@ -17,7 +17,7 @@ vehicles and work records, recording who changed what. The
 [api package](internal/api/api.go) describes the server, and each resource
 has a package beside it. The database holds a
 prototype schema for the whole MVP object model, including maintenance
-schedules that nothing reads or writes yet. The current milestone is **M2 API in production** in the
+schedules that nothing reads or writes yet. The current milestone is **M3 Document intake** in the
 [roadmap](#roadmap).
 
 ## Scope

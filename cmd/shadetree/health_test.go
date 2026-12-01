@@ -23,20 +23,24 @@ func TestHealth(t *testing.T) {
 	tests := []struct {
 		name    string
 		listen  string
+		dataDir string
 		wantOut string
 		wantErr string
 	}{
 		{name: "healthy", listen: server.Listener.Addr().String(), wantOut: "ok\n"},
+		{name: "healthy with a data directory", listen: server.Listener.Addr().String(), dataDir: "/data", wantOut: "ok\n"},
 		// Port 1 is outside every ephemeral range, so nothing answers there.
 		{name: "nothing listening", listen: "127.0.0.1:1", wantErr: "health check"},
 		{name: "not loopback", listen: "192.0.2.1:8080", wantErr: config.ListenEnv},
+		// serve would refuse it, so health does too, though the server answers.
+		{name: "a relative data directory", listen: server.Listener.Addr().String(), dataDir: "data", wantErr: config.DataDirEnv},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			var stdout, stderr bytes.Buffer
 			err := runme(t.Context(), &stdout, &stderr, []string{"health"},
-				mapEnv(map[string]string{config.ListenEnv: test.listen}))
+				mapEnv(map[string]string{config.ListenEnv: test.listen, config.DataDirEnv: test.dataDir}))
 			if test.wantErr == "" {
 				if err != nil || stdout.String() != test.wantOut {
 					t.Fatalf("runme(health) = %v with output %q, want nil and %q", err, stdout.String(), test.wantOut)

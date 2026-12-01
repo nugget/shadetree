@@ -120,3 +120,50 @@ func TestLoadServe(t *testing.T) {
 		})
 	}
 }
+
+// TestLoadServeDataDir checks the rules on the file store's directory, and
+// that no refusal repeats the value, which may be something pasted into the
+// wrong variable. Each refused value but / and // holds "sentinel" to make
+// that check meaningful; those two have nothing in them to hide.
+func TestLoadServeDataDir(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, dir, wantErr string
+	}{
+		{name: "unset"},
+		{name: "a volume's mount point", dir: "/data"},
+		{name: "a nested directory", dir: "/srv/shadetree/data"},
+		{name: "a relative path", dir: "sentinel/data", wantErr: "absolute"},
+		{name: "a path from the working directory", dir: "./sentinel", wantErr: "absolute"},
+		{name: "a trailing slash", dir: "/sentinel/", wantErr: "trailing slash"},
+		{name: "a repeated slash", dir: "/srv//sentinel", wantErr: "repeated slash"},
+		{name: "a . element", dir: "/srv/./sentinel", wantErr: ". or .. element"},
+		{name: "a .. element", dir: "/srv/../sentinel", wantErr: ". or .. element"},
+		{name: "the root directory", dir: "/", wantErr: "root directory"},
+		{name: "the root directory twice", dir: "//", wantErr: "repeated slash"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := config.LoadServe(func(key string) string {
+				if key == config.DataDirEnv {
+					return test.dir
+				}
+				return ""
+			})
+			if test.wantErr != "" {
+				if err == nil || !strings.HasPrefix(err.Error(), config.DataDirEnv+" ") || !strings.Contains(err.Error(), test.wantErr) {
+					t.Fatalf("LoadServe() error = %v, want one naming %s and mentioning %q", err, config.DataDirEnv, test.wantErr)
+				}
+				if strings.Contains(err.Error(), "sentinel") {
+					t.Fatalf("LoadServe() error %q repeats the value", err)
+				}
+				return
+			}
+			want := config.Serve{Listen: config.DefaultListen, GarageName: "Shadetree", DataDir: test.dir}
+			if err != nil || got != want {
+				t.Fatalf("LoadServe() = %+v, %v; want %+v", got, err, want)
+			}
+		})
+	}
+}

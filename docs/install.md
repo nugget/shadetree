@@ -177,7 +177,10 @@ to check one, and `GET /api/v1/version` with the running build.
 Run `shadetree import lubelogger` first, then `shadetree import roadtrip
 -vehicles MAPPING.json EXPORT.csv...` with one Road Trip CSV export per vehicle.
 The mapping file is described in [design.md](design.md#imports). Each command
-prints per-vehicle totals to compare with its source, and can be re-run.
+prints per-vehicle totals to compare with its source, and can be re-run. The
+importers create the vehicles they name and can't yet attach fuel to a vehicle
+entered through the API, so don't run them against a database whose vehicles
+were entered that way: each vehicle would appear twice.
 Inside the deployed container, they can name only a database whose
 container shares one of Shadetree's networks, including Traefik's, because
 Docker answers those names itself and the container sends no lookups to

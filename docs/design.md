@@ -134,8 +134,9 @@ Conventions:
 
 ## Imports
 
-Shadetree replaces LubeLogger and Road Trip MPG, so it imports their vehicles
-and fuel. Their maintenance entries are not imported: work history comes from
+Shadetree replaces LubeLogger and Road Trip MPG, so it imports their fuel.
+Vehicles are entered in Shadetree, through the API, before their records
+arrive. Their maintenance entries are not imported: work history comes from
 paperwork instead, through [document intake](#document-intake), and the entries
 become its checklist. An import source is one tool's records of one type: Road
 Trip fuel, Road Trip-only vehicles, LubeLogger vehicles, or LubeLogger fuel.
@@ -150,10 +151,16 @@ Trip fuel, Road Trip-only vehicles, LubeLogger vehicles, or LubeLogger fuel.
   with. The importer refuses electric and hour-metered vehicles. A vehicle's
   name is its year, make, and model, and its VIN comes from a `VIN` extra
   field.
-- **Vehicles come from LubeLogger**, with its directly entered fuel. The
-  importer reads them over SQL from a database restored from a fresh `pg_dump`,
-  never from production. It opens the source read-only and refuses to run if the
-  source and target are the same database.
+- **The importers still create their own vehicles**, from before vehicles
+  could be entered: LubeLogger's, and Road Trip-only ones. They can't yet
+  attach fuel to a vehicle entered in Shadetree, so running one against a
+  database whose vehicles were entered there adds a second copy of each
+  vehicle. Road Trip fuel needs its vehicle mapping to name Shadetree vehicles
+  before it can be imported into such a database.
+- **LubeLogger is read over SQL**, with its vehicles and directly entered fuel,
+  from a database restored from a fresh `pg_dump`, never from production. The
+  importer opens the source read-only and refuses to run if the source and
+  target are the same database.
 - **Each run replaces its source.** It hard-deletes the rows it imported before
   and reloads them in one transaction, so a re-run is safe. Rows without an
   `import_source` are never touched. Each imported row records its origin, for
@@ -166,8 +173,8 @@ Trip fuel, Road Trip-only vehicles, LubeLogger vehicles, or LubeLogger fuel.
   permanent: the rows become editable and that importer refuses to run again.
   The table that records cutovers arrives with the first one. Road Trip fuel
   keeps arriving through its importer until phone entry in Shadetree can
-  replace it. Fuel then cuts over first, for both Road Trip and LubeLogger, and
-  vehicles follow.
+  replace it. Fuel then cuts over, for both Road Trip and LubeLogger, and so do
+  any vehicles they created.
 - **Importers never merge rows.** Rows that look alike within a source are
   imported as they are and listed per vehicle as likely duplicates. The
   operator fixes them in the source tool before its final import.

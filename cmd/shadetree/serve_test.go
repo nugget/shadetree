@@ -230,6 +230,17 @@ func (pageStore) Vehicle(_ context.Context, id int64) (store.Vehicle, error) {
 
 func (pageStore) Fills(context.Context, int64) ([]store.Fill, error) { return nil, nil }
 
+// pageStore refuses vehicle writes, which these tests don't make.
+func (pageStore) CreateVehicle(context.Context, int64, store.VehicleInput) (store.Vehicle, error) {
+	return store.Vehicle{}, &store.ValidationError{Field: "name", Problem: "is required"}
+}
+
+func (pageStore) ReplaceVehicle(context.Context, int64, int64, store.VehicleInput) (store.Vehicle, error) {
+	return store.Vehicle{}, store.ErrNotFound
+}
+
+func (pageStore) DeleteVehicle(context.Context, int64, int64) error { return store.ErrNotFound }
+
 // pageStore holds no work records, and a write finds none to change.
 func (pageStore) WorkRecords(context.Context, int64) ([]store.WorkRecord, error) { return nil, nil }
 

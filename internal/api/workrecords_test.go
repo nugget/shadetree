@@ -51,20 +51,20 @@ func TestWorkRecordRoutes(t *testing.T) {
 		headers    []string
 		wantStatus int
 		wantBody   string
-		wantCalls  []workCall
+		wantCalls  []storeCall
 	}{
 		{name: "list", records: records, method: http.MethodGet, path: "/api/v1/work-records", headers: auth,
 			wantStatus: http.StatusOK, wantBody: `{"work_records":[` + exampleJSON + `]}`,
-			wantCalls: []workCall{{Method: "WorkRecords"}}},
+			wantCalls: []storeCall{{Method: "WorkRecords"}}},
 		{name: "list one vehicle", method: http.MethodGet, path: "/api/v1/work-records?vehicle_id=3", headers: auth,
-			wantStatus: http.StatusOK, wantBody: `{"work_records":[]}`, wantCalls: []workCall{{Method: "WorkRecords", ID: 3}}},
+			wantStatus: http.StatusOK, wantBody: `{"work_records":[]}`, wantCalls: []storeCall{{Method: "WorkRecords", ID: 3}}},
 		{name: "list with a bad vehicle", method: http.MethodGet, path: "/api/v1/work-records?vehicle_id=03", headers: auth,
 			wantStatus: http.StatusBadRequest,
 			wantBody:   `{"error":"invalid_request","detail":"vehicle_id: must be a positive integer"}`},
 		{name: "list unavailable", err: fmt.Errorf("list work records: %w", context.DeadlineExceeded), method: http.MethodGet,
 			path: "/api/v1/work-records", headers: auth, wantStatus: http.StatusServiceUnavailable, wantBody: `{"error":"unavailable"}`},
 		{name: "get", records: records, method: http.MethodGet, path: "/api/v1/work-records/12", headers: auth,
-			wantStatus: http.StatusOK, wantBody: exampleJSON, wantCalls: []workCall{{Method: "WorkRecord", ID: 12}}},
+			wantStatus: http.StatusOK, wantBody: exampleJSON, wantCalls: []storeCall{{Method: "WorkRecord", ID: 12}}},
 		{name: "get unknown", records: records, method: http.MethodGet, path: "/api/v1/work-records/13", headers: auth,
 			wantStatus: http.StatusNotFound, wantBody: `{"error":"not_found"}`},
 		{name: "get a malformed ID", records: records, method: http.MethodGet, path: "/api/v1/work-records/twelve",
@@ -78,7 +78,7 @@ func TestWorkRecordRoutes(t *testing.T) {
 				"lines": [{"kind": "part", "quantity": 1.50, "cost_cents": 31500, "job": "B"},
 					{"kind": "labor", "quantity": "2"}, {"kind": "fee", "quantity": null}]}`,
 			wantStatus: http.StatusCreated, wantBody: exampleJSON,
-			wantCalls: []workCall{{Method: "CreateWorkRecord", Actor: 7, Input: store.WorkRecordInput{VehicleID: 1,
+			wantCalls: []storeCall{{Method: "CreateWorkRecord", Actor: 7, Input: store.WorkRecordInput{VehicleID: 1,
 				Status: "done", Kind: "repair", OccurredOn: "2024-02-13", Odometer: ptr(int64(22549)),
 				Description: "Battery replacement", Vendor: "Example Motors", InvoiceNumber: "14527",
 				CostCents: ptr(int64(92325)), Notes: "n", Details: json.RawMessage(`{"jobs": []}`),
@@ -88,7 +88,7 @@ func TestWorkRecordRoutes(t *testing.T) {
 			headers:    append(append([]string{}, auth...), "Content-Type", "application/json; charset=utf-8"),
 			body:       `{"vehicle_id": 1, "status": "planned", "occurred_on": null, "details": null}`,
 			wantStatus: http.StatusCreated,
-			wantCalls: []workCall{{Method: "CreateWorkRecord", Actor: 7, Input: store.WorkRecordInput{VehicleID: 1,
+			wantCalls: []storeCall{{Method: "CreateWorkRecord", Actor: 7, Input: store.WorkRecordInput{VehicleID: 1,
 				Status: "planned", Lines: []store.WorkRecordLine{}}}}},
 		{name: "create refused by the store", err: &store.ValidationError{Field: "occurred_on", Problem: "is required when status is done"},
 			method: http.MethodPost, path: "/api/v1/work-records", headers: withJSON, body: `{"vehicle_id": 1}`,
@@ -125,7 +125,7 @@ func TestWorkRecordRoutes(t *testing.T) {
 			wantStatus: http.StatusRequestEntityTooLarge, wantBody: `{"error":"too_large"}`},
 		{name: "replace", records: records, method: http.MethodPut, path: "/api/v1/work-records/12", headers: withJSON,
 			body: `{"vehicle_id": 2, "occurred_on": "2024-02-12"}`, wantStatus: http.StatusOK, wantBody: exampleJSON,
-			wantCalls: []workCall{{Method: "ReplaceWorkRecord", Actor: 7, ID: 12, Input: store.WorkRecordInput{VehicleID: 2,
+			wantCalls: []storeCall{{Method: "ReplaceWorkRecord", Actor: 7, ID: 12, Input: store.WorkRecordInput{VehicleID: 2,
 				OccurredOn: "2024-02-12", Lines: []store.WorkRecordLine{}}}}},
 		{name: "replace unknown", records: records, method: http.MethodPut, path: "/api/v1/work-records/13",
 			headers: withJSON, body: `{"vehicle_id": 1}`, wantStatus: http.StatusNotFound, wantBody: `{"error":"not_found"}`},
@@ -136,7 +136,7 @@ func TestWorkRecordRoutes(t *testing.T) {
 			headers: withJSON, body: `{"vehicle_id": "one"}`, wantStatus: http.StatusBadRequest,
 			wantBody: `{"error":"invalid_request","detail":"vehicle_id: must be an integer"}`},
 		{name: "delete", records: records, method: http.MethodDelete, path: "/api/v1/work-records/12", headers: auth,
-			wantStatus: http.StatusNoContent, wantCalls: []workCall{{Method: "DeleteWorkRecord", Actor: 7, ID: 12}}},
+			wantStatus: http.StatusNoContent, wantCalls: []storeCall{{Method: "DeleteWorkRecord", Actor: 7, ID: 12}}},
 		{name: "delete unknown", records: records, method: http.MethodDelete, path: "/api/v1/work-records/13",
 			headers: auth, wantStatus: http.StatusNotFound, wantBody: `{"error":"not_found"}`},
 		{name: "delete imported", err: store.ErrReadOnly, method: http.MethodDelete, path: "/api/v1/work-records/12",
@@ -148,7 +148,7 @@ func TestWorkRecordRoutes(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			var calls []workCall
+			var calls []storeCall
 			s := stubStore{records: test.records, err: test.err, calls: &calls}
 			w, log := callWithBody(t, stubAuth{}, s, test.method, test.path, test.body, test.headers...)
 			if w.Code != test.wantStatus {

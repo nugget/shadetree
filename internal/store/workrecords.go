@@ -20,13 +20,13 @@ import (
 	"github.com/nugget/shadetree/internal/decimal"
 )
 
-// ErrReadOnly is returned, unwrapped, by [Store.ReplaceWorkRecord] and
-// [Store.DeleteWorkRecord] for a record an importer wrote: such rows change
+// ErrReadOnly is returned, unwrapped, by the methods that replace or delete
+// vehicles and work records, for a row an importer wrote: such rows change
 // only through their importer until its cutover. Test for it with
 // [errors.Is].
 var ErrReadOnly = errors.New("imported record is read-only")
 
-// ValidationError reports work record input that breaks a rule. Write
+// ValidationError reports input to a write method that breaks a rule. Write
 // methods return it as a *ValidationError, which [errors.As] finds.
 type ValidationError struct {
 	// Field names the input field in the API's JSON terms, such as
@@ -233,7 +233,7 @@ func (s *Store) CreateWorkRecord(ctx context.Context, actor int64, in WorkRecord
 			return err
 		}
 		created = after
-		return writeWorkRecordEvent(ctx, tx, actor, id, "work_record_created", nil, &after)
+		return writeEvent(ctx, tx, actor, "work_records", id, "work_record_created", nil, after)
 	})
 	if err != nil {
 		return WorkRecord{}, err
@@ -279,7 +279,7 @@ func (s *Store) ReplaceWorkRecord(ctx context.Context, actor, id int64, in WorkR
 			return err
 		}
 		replaced = after
-		return writeWorkRecordEvent(ctx, tx, actor, id, "work_record_updated", &before, &after)
+		return writeEvent(ctx, tx, actor, "work_records", id, "work_record_updated", before, after)
 	})
 	if err != nil {
 		return WorkRecord{}, err
@@ -303,7 +303,7 @@ func (s *Store) DeleteWorkRecord(ctx context.Context, actor, id int64) error {
 				updated_by = NULLIF($2::bigint, 0) WHERE id = $1`, id, actor); err != nil {
 			return fmt.Errorf("delete work record %d: %w", id, database.Redact(err))
 		}
-		return writeWorkRecordEvent(ctx, tx, actor, id, "work_record_deleted", &before, nil)
+		return writeEvent(ctx, tx, actor, "work_records", id, "work_record_deleted", before, nil)
 	})
 }
 
@@ -490,9 +490,10 @@ func saveLines(ctx context.Context, tx pgx.Tx, id int64, lines []WorkRecordLine)
 	return record, nil
 }
 
-// writeWorkRecordEvent records a change to record id by actor, with the
-// record before and after it; a nil side is left out.
-func writeWorkRecordEvent(ctx context.Context, tx pgx.Tx, actor, id int64, action string, before, after *WorkRecord) error {
+// writeEvent records action by actor on row id of table entity, with the row
+// before and after it. A nil side is left out, so pass nil itself, never a
+// typed nil pointer.
+func writeEvent(ctx context.Context, tx pgx.Tx, actor int64, entity string, id int64, action string, before, after any) error {
 	data := map[string]any{}
 	if before != nil {
 		data["before"] = before
@@ -501,7 +502,7 @@ func writeWorkRecordEvent(ctx context.Context, tx pgx.Tx, actor, id int64, actio
 		data["after"] = after
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO events (user_id, entity_type, entity_id, action, data)
-		VALUES (NULLIF($1::bigint, 0), 'work_records', $2, $3, $4)`, actor, id, action, data); err != nil {
+		VALUES (NULLIF($1::bigint, 0), $2, $3, $4, $5)`, actor, entity, id, action, data); err != nil {
 		return fmt.Errorf("record %s event: %w", action, database.Redact(err))
 	}
 	return nil

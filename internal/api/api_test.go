@@ -32,9 +32,17 @@ var testOptions = Options{
 }
 
 // stubAuth accepts goodToken, refuses others, or fails with err.
-type stubAuth struct{ err error }
+type stubAuth struct {
+	err error
+	// deadline, when not nil, receives the deadline Authenticate was called
+	// with, or the zero time if it had none.
+	deadline *time.Time
+}
 
-func (s stubAuth) Authenticate(_ context.Context, token string) (account.Principal, error) {
+func (s stubAuth) Authenticate(ctx context.Context, token string) (account.Principal, error) {
+	if s.deadline != nil {
+		*s.deadline, _ = ctx.Deadline()
+	}
 	if s.err != nil {
 		return account.Principal{}, s.err
 	}
@@ -300,18 +308,22 @@ func TestBodyLimit(t *testing.T) {
 	}
 }
 
-// TestRequestDeadline checks that a route's database work runs under the
-// request's deadline.
+// TestRequestDeadline checks that authentication and the route share one
+// deadline, so a request's database work has one budget, which nothing
+// resets between the two.
 func TestRequestDeadline(t *testing.T) {
 	t.Parallel()
-	var deadline time.Time
-	w, _ := call(t, stubAuth{}, stubStore{deadline: &deadline}, http.MethodGet, "/api/v1/vehicles",
-		"Authorization", "Bearer "+goodToken)
+	var authDeadline, storeDeadline time.Time
+	w, _ := call(t, stubAuth{deadline: &authDeadline}, stubStore{deadline: &storeDeadline}, http.MethodGet,
+		"/api/v1/vehicles", "Authorization", "Bearer "+goodToken)
 	if w.Code != http.StatusOK {
 		t.Fatalf("GET /api/v1/vehicles = %d, want 200", w.Code)
 	}
-	if left := time.Until(deadline); deadline.IsZero() || left <= 0 || left > requestTimeout {
-		t.Fatalf("Vehicles ran with deadline %v, %v from now; want one within %v", deadline, left, requestTimeout)
+	if left := time.Until(authDeadline); authDeadline.IsZero() || left <= 0 || left > requestTimeout {
+		t.Fatalf("Authenticate ran with deadline %v, %v from now; want one within %v", authDeadline, left, requestTimeout)
+	}
+	if !storeDeadline.Equal(authDeadline) {
+		t.Fatalf("Vehicles ran with deadline %v, want Authenticate's %v", storeDeadline, authDeadline)
 	}
 }
 

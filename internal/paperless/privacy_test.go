@@ -51,7 +51,7 @@ func TestNoErrorOrLogHoldsSecretsOrDocuments(t *testing.T) {
 	}
 
 	untagged := pdfDoc(8)
-	untagged.tags = []int64{5}
+	untagged.tags = []int64{unconfiguredTag}
 	_, err := startServer(t, newFake(pdfDoc(7), untagged)).client(t).List(ctx)
 	collect("List() of an untagged document", err)
 	_, err = startServer(t, &fake{visible: 3, docs: []doc{pdfDoc(7)}}).client(t).List(ctx)
@@ -78,7 +78,7 @@ func TestNoErrorOrLogHoldsSecretsOrDocuments(t *testing.T) {
 	}
 
 	var log bytes.Buffer
-	logger := slog.New(slog.NewJSONHandler(&log, nil))
+	logger := slog.New(slog.NewJSONHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug - 4}))
 	for _, err := range errs {
 		logger.ErrorContext(ctx, "paperless scan failed", "error", err)
 		for _, text := range []string{err.Error(), fmt.Sprintf("%+v", err)} {

@@ -1,7 +1,9 @@
-// Package paperless reads documents from paperless-ngx, the archive that
-// document intake copies paperwork from. A [Client] only reads: it sends
-// nothing but GET requests, follows no redirect, and caps every answer it
-// reads.
+// Package paperless copies documents from paperless-ngx, the archive that
+// document intake takes paperwork from, into Shadetree. A [Client] reads
+// paperless-ngx: it sends nothing but GET requests, follows no redirect,
+// and caps every answer it reads. A [Scanner] uses one to copy the tagged
+// documents' originals and text into Shadetree's file store, and records
+// each document it takes in.
 //
 // # Choosing documents
 //
@@ -13,6 +15,19 @@
 // that could read more than Shadetree copies is refused wherever it runs.
 // [Client.Detail] then reads one document's checksum and text, and
 // [Client.Download] streams its original.
+//
+// # Copying them
+//
+// A [Scanner] lists the tagged documents every [Interval] and takes in each
+// one whose original Shadetree doesn't hold yet, by its SHA-256: it checks
+// the downloaded bytes against paperless-ngx's checksum, commits the text
+// and then the original to the file store, and only then records the
+// document. It keeps no cursor, since the checksums say what Shadetree
+// holds, so a full listing each pass finds new documents, newly tagged
+// ones, and new versions alike, and a file that Shadetree lost is copied
+// again from the source. A pass that finds nothing new sends the two
+// listing requests alone. Documents that paperless-ngx later trashes or
+// untags stay in Shadetree.
 //
 // # The network path
 //
@@ -37,7 +52,10 @@
 // without quoting the answer, such as a time limit or a dropped
 // connection. Any other, such as a header line that net/http can't parse
 // and would quote, is an [ErrBadResponse] alone. The client logs nothing
-// itself.
+// itself. The scanner logs IDs, counts, sizes, digests, statuses, and the
+// client's errors, and writes the text straight to the file store, so no
+// log holds what a document says either. Files are named by their digests
+// alone, never by anything paperless-ngx calls them.
 package paperless
 
 import (
@@ -65,7 +83,8 @@ type Config struct {
 	URL *url.URL
 	// Address is the IP address and port that every connection dials
 	// instead of resolving URL's host. It may not be unspecified, as
-	// 0.0.0.0, :: and ::ffff:0.0.0.0 are, and its port may not be 0.
+	// 0.0.0.0, ::, :: with a zone, and ::ffff:0.0.0.0 are, and its port may
+	// not be 0.
 	Address netip.AddrPort
 	// Token is the API token of the paperless-ngx user that Shadetree reads
 	// as: 40 lowercase hex digits. It never appears in errors or logs.
@@ -222,9 +241,10 @@ func checkAddress(address netip.AddrPort) error {
 	switch {
 	case !address.IsValid():
 		return errors.New("the paperless-ngx address must be an IP address and port")
-	// An IPv4 address mapped into IPv6 counts as the IPv4 address, so
-	// ::ffff:0.0.0.0 is as unspecified as 0.0.0.0, which dials this host.
-	case address.Addr().Unmap().IsUnspecified():
+	// A zone doesn't change the address, and an IPv4 address mapped into
+	// IPv6 counts as the IPv4 address, so ::%eth0 and ::ffff:0.0.0.0 are as
+	// unspecified as :: and 0.0.0.0, which dial this host.
+	case address.Addr().WithZone("").Unmap().IsUnspecified():
 		return errors.New("the paperless-ngx address must not be unspecified, as 0.0.0.0 is")
 	case address.Port() == 0:
 		return errors.New("the paperless-ngx address's port must be from 1 to 65535")

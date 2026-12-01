@@ -21,7 +21,7 @@ func TestClientSettings(t *testing.T) {
 		URL:     &url.URL{Scheme: "https", Host: "paperless.example.net:8443", Path: "/paperless"},
 		Address: netip.MustParseAddrPort("192.0.2.10:443"),
 		Token:   "0123456789abcdef0123456789abcdef01234567",
-		Tags:    []int64{71, 2},
+		Tags:    []int64{40, 12},
 	}, nil)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
@@ -47,7 +47,7 @@ func TestClientSettings(t *testing.T) {
 		{"redirects refused", c.http.CheckRedirect != nil && errors.Is(c.http.CheckRedirect(nil, nil), http.ErrUseLastResponse)},
 		{"no overall timeout, which would cut a download's stream", c.http.Timeout == 0},
 		{"the base URL ends in a slash", c.base.String() == "https://paperless.example.net:8443/paperless/"},
-		{"the tag filter", c.tagFilter == "71,2"},
+		{"the tag filter", c.tagFilter == "40,12"},
 		{"the token in its header", c.authorization == "Token 0123456789abcdef0123456789abcdef01234567"},
 		{"8 MiB listings", c.limits.list == 8<<20},
 		{"32 MiB details", c.limits.detail == 32<<20},

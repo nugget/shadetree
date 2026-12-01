@@ -38,6 +38,15 @@ change here reaches your production only when you copy it. It runs:
   compromised could intercept tokens. Dropping the `NET_RAW` capability from
   every container on it, or giving Traefik and Shadetree a network of their
   own, prevents that.
+- With the paperless-ngx scanner on, Shadetree also connects out over
+  HTTPS to paperless-ngx, at the literal IP address and port in
+  `SHADETREE_PAPERLESS_ADDRESS`, and checks its certificate against the host
+  name in `SHADETREE_PAPERLESS_URL`. The connection leaves through the edge
+  network, since the backend network has no way out, and the host routes it
+  on, such as over its tailnet. It needs no name lookup, which the
+  container's resolver never makes.
+  [Copying documents from paperless-ngx](#copying-documents-from-paperless-ngx)
+  describes it.
 - Shadetree runs as a non-root user with a read-only root filesystem, no
   capabilities, and a tmpfs at `/tmp`, and publishes no ports. Its health
   check, `shadetree health`, passes only while the database answers. The
@@ -105,6 +114,11 @@ stack before it starts:
   to 23 in `SHADETREE_TIMEZONE`, `2` when unset.
 - `SHADETREE_BACKUP_KEEP` (optional): how many verified backups to keep, `14`
   when unset.
+- `SHADETREE_PAPERLESS_URL`, `SHADETREE_PAPERLESS_ADDRESS`,
+  `SHADETREE_PAPERLESS_TOKEN`, and `SHADETREE_PAPERLESS_TAGS` (optional): the
+  paperless-ngx scanner's settings, which
+  [Copying documents from paperless-ngx](#copying-documents-from-paperless-ngx)
+  describes. While they are unset, the scanner is off.
 
 To set it up in Portainer, prepare the backup directory, then add a stack
 from a Git repository: this repository's URL, the reference `refs/heads/main`,
@@ -152,8 +166,9 @@ Environment variables:
 - `serve` only: `SHADETREE_GARAGE_NAME` is optional, titles the pages, and
   defaults to `Shadetree`.
 - `serve`: `SHADETREE_DATA_DIR` is optional and names the directory of
-  Shadetree's file store, where each file is named by its SHA-256. Nothing
-  writes files yet, and while it is unset `serve` opens no store. When set,
+  Shadetree's file store, where each file is named by its SHA-256. The
+  paperless-ngx scanner copies files into it; while it is unset, `serve`
+  opens no store, and the scanner can't be turned on. When set,
   it must be an absolute path, such as `/data`, with no trailing slash,
   repeated slash, or `.` or `..` element, and not `/`. At start, before it
   touches the database, `serve` creates `sha256/` and `tmp/` there, with
@@ -167,10 +182,17 @@ Environment variables:
   it does not use the directory. The image's `/data` is an empty directory
   owned by its non-root user, `65532:65532`, with mode 0750, so an empty
   named volume mounted there takes that owner and mode.
+- `serve`: `SHADETREE_PAPERLESS_URL` is optional and turns on the scanner
+  that copies documents from paperless-ngx. It then needs
+  `SHADETREE_DATA_DIR` and the other three `SHADETREE_PAPERLESS_` variables,
+  which are refused without it. [Copying documents from
+  paperless-ngx](#copying-documents-from-paperless-ngx) gives their rules.
+  `health` refuses the same invalid values, naming the variable and never
+  its value, though it does not use them.
 
-Later milestones add their settings here, such as trusted proxy networks in
-M2; the public URL, and intake's model server and paperless-ngx connection in
-M3; and the logo in M4.
+Later milestones add their settings here, such as the public URL and
+intake's model server in M3, and the logo in M4. Nothing reads a forwarded
+client address yet, so there is no setting for trusted proxy networks.
 
 ## Accounts and tokens
 
@@ -209,6 +231,221 @@ Inside the deployed container, they can name only a database whose
 container shares one of Shadetree's networks, including Traefik's, because
 Docker answers those names itself and the container sends no lookups to
 outside DNS. Reach any other database by its IP address.
+
+## Copying documents from paperless-ngx
+
+`serve` can keep its own copy of the paperwork that paperless-ngx holds.
+Every 15 minutes it lists the paperless-ngx documents that carry any of the
+tags you choose, and copies the original and the OCR text of each one it
+doesn't hold yet into its file store. It checks each original against
+paperless-ngx's own SHA-256 before it records the document, and names
+each file by its SHA-256, never by anything paperless-ngx calls it. The
+nightly backup copies the files beside the database. The scanner only
+reads: it sends nothing but GET requests. Nothing in Shadetree reads the
+documents yet; that comes later in M3.
+
+The token lives in Shadetree's container, on a host that serves the
+internet, so the paperless-ngx user it belongs to must see the tagged
+documents and nothing else. The scanner checks that on every pass: it
+counts the documents the token can see, and while that is more than the
+tagged documents, it logs `paperless scan refused` and downloads nothing.
+So it refuses a token that can see any document outside the tags, a
+superuser's token included while paperless-ngx holds such a document. The
+check counts documents, not permissions, so give Shadetree a paperless-ngx
+user of its own with Document: View alone, as below.
+
+Turning the scanner on takes four steps: narrow a paperless-ngx user's
+view, prove the network path, set four variables, and read the first
+pass's log. It needs `SHADETREE_DATA_DIR`, which the example stack sets. A
+stack deployed from your own copy of `deploy/compose.yaml` needs three
+things from this repository's copy first: the data volume, the backup
+service's file copies, and these four entries in Shadetree's
+`environment`, which pass the variables into the container:
+
+```yaml
+      SHADETREE_PAPERLESS_URL: ${SHADETREE_PAPERLESS_URL:-}
+      SHADETREE_PAPERLESS_ADDRESS: ${SHADETREE_PAPERLESS_ADDRESS:-}
+      SHADETREE_PAPERLESS_TOKEN: ${SHADETREE_PAPERLESS_TOKEN:-}
+      SHADETREE_PAPERLESS_TAGS: ${SHADETREE_PAPERLESS_TAGS:-}
+```
+
+### Narrowing the token
+
+paperless-ngx 3.5.1 has every piece of this. With `TAGS` the tags whose
+documents Shadetree copies:
+
+1. Create a paperless-ngx user for Shadetree with one global permission,
+   Document: View. A document's tag IDs show whatever the user's tag
+   permissions, so it needs nothing else. Create its API token in the
+   Django admin at `/admin/`, or by posting its user name and password to
+   `/api/token/`, as paperless-ngx's API documentation describes.
+2. Make yourself the owner of every document: select them all in the
+   document list, then set the owner under Permissions. A document without
+   an owner is visible to every user with Document: View.
+3. Add a workflow triggered by Document Added that assigns you as the
+   owner. Documents from the consume folder otherwise arrive without one.
+4. Add a workflow triggered by Document Added, Document Updated, and
+   Manual, filtered on Any Tags with `TAGS`, that grants view to the
+   Shadetree user.
+5. Add a workflow triggered by Document Updated, filtered on No Tags with
+   `TAGS`, that removes view from the Shadetree user.
+6. Run workflow 4 on the documents that already carry `TAGS`: select them
+   in the document list, then choose Run workflow from the Actions menu.
+7. Check: with the new token, `GET /api/documents/?page_size=1&fields=id`
+   reports as many documents as paperless-ngx shows with `TAGS`. The scanner
+   makes the same check on every pass.
+
+Owning every document narrows every other user that isn't a superuser too.
+Add another user or its group to workflow 4 if it should keep reading the
+tagged documents. Superusers still see everything.
+
+To find a tag's ID, open `https://paperless.example.net/api/tags/?name__iexact=Receipts`,
+with your paperless-ngx address and the tag's name, in a browser that is
+signed in to paperless-ngx. The `id` in the answer is the tag's.
+
+### Proving the network path
+
+Before you set anything, check that a container on the stack's edge
+network, on the production host, reaches paperless-ngx's HTTPS port with a
+certificate it trusts, the way Shadetree will. Run a throwaway curl
+container there, pinned by a digest you trust, with its resolver pointed at
+loopback as Shadetree's is: from Portainer, as a container with these
+settings, or with `docker run` where the host gives you a shell:
+
+```sh
+docker run --rm --network EDGE_NETWORK --dns 127.0.0.1 curlimages/curl@sha256:DIGEST \
+  --silent --show-error --output /dev/null --write-out '%{http_code}\n' --connect-timeout 10 \
+  --connect-to paperless.example.net:443:192.0.2.10:443 https://paperless.example.net/api/documents/
+```
+
+Both the address and the URL come from the two variables you will set.
+`--connect-to` names the URL's host name and port, 443 unless
+`SHADETREE_PAPERLESS_URL` gives another, then `SHADETREE_PAPERLESS_ADDRESS`
+as you will set it, port included, so curl dials what Shadetree will dial
+while TLS checks the URL's host name. Request `SHADETREE_PAPERLESS_URL`,
+ending in a slash, followed by `api/documents/`: for
+`https://paperless.example.net/paperless`, that is
+`https://paperless.example.net/paperless/api/documents/`.
+
+It must print `401`: the route, the firewall or tailnet policy, and the
+certificate all work, and no token was sent. A timeout points to the route
+or the policy, which should let the production host reach paperless-ngx's
+HTTPS port and nothing else in the house. A certificate error points to the
+host name, or to a certificate authority that the image doesn't trust:
+Shadetree trusts the system's authorities alone.
+
+### Turning it on
+
+Set the four variables in Portainer, as stack environment variables, and
+redeploy. Never write them into a stack file you commit, which would
+commit the token:
+
+- `SHADETREE_PAPERLESS_URL`: paperless-ngx's address, such as
+  `https://paperless.example.net/`. It must use `https` and name a host, a
+  name on paperless-ngx's certificate or an IP address, and have no user
+  info, query, or fragment. A path is the prefix that paperless-ngx is
+  served under.
+- `SHADETREE_PAPERLESS_ADDRESS`: the IP address and port that Shadetree
+  dials, such as `192.0.2.10:443`, whatever the URL's host name resolves to
+  elsewhere. Every connection goes there, and TLS still checks the
+  certificate against the URL's host name.
+- `SHADETREE_PAPERLESS_TOKEN`: the narrowed user's token, as 40 lowercase
+  hex digits, without a `Token ` prefix.
+- `SHADETREE_PAPERLESS_TAGS`: the tag IDs, from 1 to 20 of them, separated
+  by commas without spaces, such as `4,17`.
+
+`serve` and `health` refuse a value that breaks these rules, and any of the
+last three set without the URL, with an error that names the variable and
+never its value, and Shadetree doesn't start.
+
+### Reading the log
+
+Shadetree logs `paperless scanner on` with the tags and the interval, then
+one `paperless scan` event for each pass, whose counts tell how it went:
+
+- `in_scope` counts the tagged documents, and `visible` the documents the
+  token sees. They are equal once the token is narrowed, and `in_scope`
+  should equal paperless-ngx's own count for the tags.
+- The first pass should show `taken` plus `skipped` equal to `in_scope`,
+  with `failed` at 0, and the next, `held` in place of `taken`. From then
+  on, a healthy pass reads `held` plus `skipped` equal to `in_scope`, with
+  `failed` and `missing_files` at 0. A pass that finds nothing new sends
+  two small requests.
+- The event is at WARN when nothing is in scope or anything failed or is
+  missing, and `stopped` is true when the pass ended before it reached
+  every document: after an hour, at shutdown, or after three failures in a
+  row. A document that paperless-ngx answered without failing ends that
+  run, and one that cost no request, such as a document already held,
+  leaves it as it is.
+- The next pass carries on. It tries the documents whose last attempt
+  failed after all the others, the longest untried first, so a document
+  that fails on every pass can't hold back a newer one, or another that
+  failed. Shadetree forgets those failures when it restarts.
+
+Each document has an event of its own:
+
+- `document taken in`, with its `document_id`, `paperless_id`,
+  `content_type`, `byte_size`, and what became of its `text`: `stored`,
+  `none`, or `too_large` for text over 16 MiB, which is left out.
+- `paperless document skipped`, with a `reason`: `gone` for a document that
+  went to the trash after it was listed, `left_scope` for one that lost its
+  tags, `changed` for one that changed after it was listed, which the next
+  pass takes in, `too_large` for an original over 64 MiB, and
+  `unsupported_type` for one that isn't a PDF, JPEG, or PNG by its first
+  bytes. A document skipped for its size or type is logged once each time
+  Shadetree starts, and counted as skipped on every pass.
+- `paperless document failed`, with a `reason`, the HTTP `status` or 0,
+  and the `error`. The next pass tries it again, after the documents that
+  didn't fail. A document whose original doesn't match its checksum is
+  downloaded again each pass until paperless-ngx serves the right bytes.
+- `document file restored`, for a file that the file store lost and the
+  scanner copied again from paperless-ngx. Its record and history stay as
+  they were.
+- `stored file missing`, at ERROR, with a `document_id` and the
+  `file_sha256`, for each file that a document names and the file store
+  still lacks when the pass ends: one that paperless-ngx no longer serves,
+  text that paperless-ngx has read differently since, or a file whose copy
+  failed in this pass. Copy the first two back from the backups, as
+  [Restoring stored files](#restoring-stored-files) shows; the next pass
+  tries the last again.
+
+The events carry IDs, counts, sizes, digests, and statuses: never the
+token, nor a document's title, text, correspondent, notes, or file name.
+
+### When it doesn't work
+
+`paperless scanner off` after you set the variables and redeployed means
+they never reached Shadetree: its stack file lacks the four
+`SHADETREE_PAPERLESS_*` entries in Shadetree's `environment`, as a stack
+deployed from your own copy of `deploy/compose.yaml` can. Copy them in, as
+[Copying documents from paperless-ngx](#copying-documents-from-paperless-ngx)
+shows, and redeploy.
+
+`paperless scan failed` says why a pass couldn't run. Check, in order:
+
+1. A dial timeout means the route or the tailnet policy; run the probe
+   above again.
+2. A TLS error means the URL's host name, which the certificate must name,
+   or a private certificate authority.
+3. A `401` means the token; a `403`, what its user may view.
+4. `paperless scan refused` names a `reason`. `outside_scope` means the
+   token sees more than the tags hold: check the narrowing, step 7 above.
+   Any other reason means paperless-ngx answered a listing that doesn't add
+   up, such as one that ignored the tag filter.
+5. Large downloads that stall or fail while small ones work point to the
+   MTU on the tailnet path.
+
+A document that the scanner doesn't copy most likely lacks the tags: tag it
+in paperless-ngx, and the next pass copies it, ahead of any document whose
+last attempt failed. There is no other way in.
+
+### What the scanner leaves alone
+
+Shadetree keeps every file it took in. A document trashed or untagged in
+paperless-ngx keeps its copy in Shadetree, and a new version becomes a
+document of its own beside the first. OCR text is copied once, with its
+file, and not refreshed when paperless-ngx reads a document again. To stop
+the scanner, unset all four variables and redeploy; the copies stay.
 
 ## Backups
 
@@ -400,11 +637,15 @@ Shadetree serves again. With `FILE` the backup to restore:
 
 Restoring the database leaves the file store as it is. A file stored after
 the backup was taken stays in the store, named by no row, which does no
-harm.
+harm. With the paperless-ngx scanner on, its next pass takes such a file in
+again: it downloads it once more and records it.
 
 If the data volume is lost or damaged, copy the files back from the
-backups. With `BACKUP_DIR` the backup directory, `SHADETREE_BACKUP_DIR` or a
-copy pulled back from other storage:
+backups. With the scanner on, each pass also copies back every lost file
+that paperless-ngx still serves, and logs `stored file missing` for each
+one it can't, but only the backups hold the rest. With `BACKUP_DIR` the
+backup directory, `SHADETREE_BACKUP_DIR` or a copy pulled back from other
+storage:
 
 1. In Portainer, turn off the stack's automatic updates, or its next poll
    starts Shadetree again. If the volume itself is gone, redeploy the stack
@@ -514,7 +755,8 @@ copy pulled back from other storage:
    docker start <stack>-shadetree-1
    ```
 
-   It logs `file store checked`.
+   It logs `file store checked`, and with the scanner on, its first pass
+   reports `missing_files=0`.
 
 A volume owned by root stops `serve` at start with an error that names the
 variable, such as

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -15,6 +16,7 @@ import (
 	"github.com/nugget/shadetree/internal/config"
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/files"
+	"github.com/nugget/shadetree/internal/paperless"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/web"
 )
@@ -35,26 +37,50 @@ const (
 // staleAfter is how old a temporary file in the file store must be before
 // serve removes it at start. A write that a crash or a kill interrupted
 // leaves one behind, and no write takes anywhere near this long, so a file
-// that another process may still be writing is spared.
+// that another process may still be writing is spared. The scanner removes
+// them by the same age at each pass.
 const staleAfter = 24 * time.Hour
 
 // serve runs `serve`: once its configuration loads, it logs a "starting"
-// event carrying the build identity, checks the file store when
+// event carrying the build identity, opens the file store when
 // SHADETREE_DATA_DIR names one, migrates the Shadetree database, then
 // serves until ctx is canceled. The loopback address from
 // [config.LoadServe] answers the pages, the health check, and the API under
 // /api/. The API listen address, when set, answers only the API, so the
 // pages, which have no sign-in, never leave loopback. Listening happens after
 // migration, so the logged addresses are only reachable once the schema is
-// current.
+// current. Once serve listens, the paperless-ngx scanner starts, when its
+// settings are set; it stops with serve, and serve waits for it before it
+// closes the database.
 func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
-	return serveWith(ctx, logger, getenv, listenTCP)
+	return serveWith(ctx, logger, getenv, serveDeps{listen: listenTCP, clock: systemClock{}})
 }
 
-// serveWith is serve with its listeners opened by open, so a test can serve
-// on ports it chooses rather than ones the configuration names.
-func serveWith(ctx context.Context, logger *slog.Logger, getenv func(string) string, open listenFunc) error {
-	started := time.Now()
+// serveDeps are what serve takes from the world besides its settings, so
+// a test can replace them.
+type serveDeps struct {
+	// listen opens each listener, so a test can serve on ports it chooses
+	// rather than ones the configuration names.
+	listen listenFunc
+	// clock tells serve's start time, and the scanner's time.
+	clock paperless.Clock
+	// paperlessRoots are the certificate authorities that the paperless-ngx
+	// client trusts, or nil for the system's.
+	paperlessRoots *x509.CertPool
+}
+
+// systemClock is the real time.
+type systemClock struct{}
+
+// Now returns the current time.
+func (systemClock) Now() time.Time { return time.Now() }
+
+// After returns a channel that receives once d has passed.
+func (systemClock) After(d time.Duration) <-chan time.Time { return time.After(d) }
+
+// serveWith is serve with its dependencies given by deps.
+func serveWith(ctx context.Context, logger *slog.Logger, getenv func(string) string, deps serveDeps) (err error) {
+	started := deps.clock.Now()
 	cfg, err := config.Load(getenv)
 	if err != nil {
 		return err
@@ -63,12 +89,23 @@ func serveWith(ctx context.Context, logger *slog.Logger, getenv func(string) str
 	if err != nil {
 		return err
 	}
+	client, err := paperlessClient(serveCfg.Paperless, deps.paperlessRoots)
+	if err != nil {
+		return err
+	}
 	build := buildinfo.Read()
 	logger.InfoContext(ctx, "starting", "build", build)
+	var fileStore *files.Store
 	if serveCfg.DataDir != "" {
-		if err := checkFileStore(ctx, logger, serveCfg.DataDir, started); err != nil {
+		if fileStore, err = openFileStore(ctx, logger, serveCfg.DataDir, started); err != nil {
 			return err
 		}
+		// Deferred first, so it closes last, once nothing uses the store.
+		defer func() {
+			if closeErr := fileStore.Close(); closeErr != nil {
+				err = errors.Join(err, fmt.Errorf("%s: close the file store: %w", config.DataDirEnv, closeErr))
+			}
+		}()
 	}
 	pool, err := database.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
@@ -87,33 +124,77 @@ func serveWith(ctx context.Context, logger *slog.Logger, getenv func(string) str
 	if err != nil {
 		return fmt.Errorf("build API: %w", err)
 	}
-	servers, err := listen(ctx, logger, open, serveCfg, pages, apiHandler)
+	servers, err := listen(ctx, logger, deps.listen, serveCfg, pages, apiHandler)
 	if err != nil {
 		return err
 	}
-	return runServers(ctx, logger, shutdownTimeout, servers...)
+	stopScanner := startScanner(ctx, logger, client, records, fileStore, deps.clock)
+	err = runServers(ctx, logger, shutdownTimeout, servers...)
+	// The scanner writes through the pool and the file store, which the
+	// deferred calls close only once it has stopped.
+	stopScanner()
+	return err
 }
 
-// checkFileStore opens the file store in dir, which proves that serve can
-// write there, removes the temporary files that interrupted writes left
-// more than [staleAfter] before now, and closes the store, since nothing
-// writes files yet. serve runs it before it touches the database, so a
-// volume it can't write stops it before it migrates. Its errors name
-// [config.DataDirEnv], and never the directory.
-func checkFileStore(ctx context.Context, logger *slog.Logger, dir string, now time.Time) error {
+// paperlessClient returns the paperless-ngx client for settings, trusting
+// roots, or nil when settings is nil and the scanner is off. Its errors
+// never repeat a setting.
+func paperlessClient(settings *config.Paperless, roots *x509.CertPool) (*paperless.Client, error) {
+	if settings == nil {
+		return nil, nil
+	}
+	client, err := paperless.New(paperless.Config{
+		URL: settings.URL, Address: settings.Address, Token: settings.Token, Tags: settings.Tags,
+	}, roots)
+	if err != nil {
+		return nil, fmt.Errorf("paperless-ngx scanner: %w", err)
+	}
+	return client, nil
+}
+
+// startScanner starts the paperless-ngx scanner, when client is set, in a
+// goroutine of its own, copying into fileStore and records. It returns a
+// function that stops the scanner, canceling the request in flight, and
+// waits for its pass to end. When client is nil, the scanner is off: it
+// logs "paperless scanner off" once and returns a function that does
+// nothing.
+func startScanner(ctx context.Context, logger *slog.Logger, client *paperless.Client, records *store.Store,
+	fileStore *files.Store, clock paperless.Clock) (stop func()) {
+	if client == nil {
+		logger.InfoContext(ctx, "paperless scanner off")
+		return func() {}
+	}
+	scanner := paperless.NewScanner(client, records, fileStore, clock, logger)
+	ctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		scanner.Run(ctx)
+	}()
+	return func() {
+		cancel()
+		<-done
+	}
+}
+
+// openFileStore opens the file store in dir, which proves that serve can
+// write there, and removes the temporary files that interrupted writes left
+// more than [staleAfter] before now. serve runs it before it touches the
+// database, so a volume it can't write stops it before it migrates. Its
+// errors name [config.DataDirEnv], and never the directory. The caller
+// closes the store.
+func openFileStore(ctx context.Context, logger *slog.Logger, dir string, now time.Time) (*files.Store, error) {
 	fileStore, err := files.Open(dir)
 	if err != nil {
-		return fmt.Errorf("%s: %w", config.DataDirEnv, err)
+		return nil, fmt.Errorf("%s: %w", config.DataDirEnv, err)
 	}
 	removed, err := fileStore.RemoveStale(now.Add(-staleAfter))
 	if err != nil {
 		err = fmt.Errorf("remove stale temporary files: %w", err)
-	}
-	if err := errors.Join(err, fileStore.Close()); err != nil {
-		return fmt.Errorf("%s: %w", config.DataDirEnv, err)
+		return nil, fmt.Errorf("%s: %w", config.DataDirEnv, errors.Join(err, fileStore.Close()))
 	}
 	logger.InfoContext(ctx, "file store checked", "stale_files_removed", removed)
-	return nil
+	return fileStore, nil
 }
 
 // listenFunc opens a TCP listener on address. serve uses [listenTCP]; tests

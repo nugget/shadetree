@@ -59,7 +59,9 @@ func TestServeChecksTheFileStore(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- serveWith(ctx, slog.New(slog.NewJSONHandler(&diagnostics, nil)), env, open) }()
+	go func() {
+		done <- serveWith(ctx, slog.New(slog.NewJSONHandler(&diagnostics, nil)), env, serveDeps{listen: open, clock: systemClock{}})
+	}()
 	select {
 	case <-addresses:
 	case err := <-done:

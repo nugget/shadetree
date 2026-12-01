@@ -20,11 +20,11 @@ import (
 func TestList(t *testing.T) {
 	t.Parallel()
 	seven, nine, both := pdfDoc(7), pdfDoc(9), pdfDoc(12)
-	nine.tags = []int64{71, 5}
+	nine.tags = []int64{40, unconfiguredTag}
 	nine.mimeType = ""
-	both.tags = []int64{2, 71}
+	both.tags = []int64{12, 40}
 	untagged := pdfDoc(15)
-	untagged.tags = []int64{5}
+	untagged.tags = []int64{unconfiguredTag}
 	bare := pdfDoc(16)
 	bare.tags = nil
 	tests := []struct {
@@ -114,10 +114,10 @@ func listing(visible int, body string) http.Handler {
 func TestListRefusesListingsThatDontAddUp(t *testing.T) {
 	t.Parallel()
 	const sum = `"43d226fc8105f9b62e6fb8a4eb17a15c57ca63c3c25acf36fca3041c19a15635"`
-	one, two := listed(1, "[2]", sum), listed(2, "[71]", sum)
+	one, two := listed(1, "[12]", sum), listed(2, "[40]", sum)
 	page := make([]string, 10001)
 	for i := range page {
-		page[i] = listed(int64(i+1), "[2]", sum)
+		page[i] = listed(int64(i+1), "[12]", sum)
 	}
 	tests := []struct {
 		name, body string
@@ -131,15 +131,15 @@ func TestListRefusesListingsThatDontAddUp(t *testing.T) {
 			want: paperless.ScopeError{Reason: paperless.ReasonCountMismatch, Visible: 2, InScope: 3}},
 		{name: "a count below the results", body: `{"count":1,"next":null,"results":[` + one + `,` + two + `]}`,
 			want: paperless.ScopeError{Reason: paperless.ReasonCountMismatch, Visible: 2, InScope: 1}},
-		{name: "ID 0", body: `{"count":2,"next":null,"results":[` + one + `,` + listed(0, "[2]", sum) + `]}`,
+		{name: "ID 0", body: `{"count":2,"next":null,"results":[` + one + `,` + listed(0, "[12]", sum) + `]}`,
 			want: paperless.ScopeError{Reason: paperless.ReasonBadID, Visible: 2, InScope: 2}},
-		{name: "a negative ID", body: `{"count":1,"next":null,"results":[` + listed(-4, "[2]", sum) + `]}`,
+		{name: "a negative ID", body: `{"count":1,"next":null,"results":[` + listed(-4, "[12]", sum) + `]}`,
 			want: paperless.ScopeError{Reason: paperless.ReasonBadID, Visible: 2, InScope: 1}},
-		{name: "no ID", body: `{"count":1,"next":null,"results":[{"tags":[2],"versions":[]}]}`,
+		{name: "no ID", body: `{"count":1,"next":null,"results":[{"tags":[12],"versions":[]}]}`,
 			want: paperless.ScopeError{Reason: paperless.ReasonBadID, Visible: 2, InScope: 1}},
-		{name: "a repeated ID", body: `{"count":2,"next":null,"results":[` + two + `,` + listed(2, "[2]", sum) + `]}`,
+		{name: "a repeated ID", body: `{"count":2,"next":null,"results":[` + two + `,` + listed(2, "[12]", sum) + `]}`,
 			want: paperless.ScopeError{Reason: paperless.ReasonRepeatedID, Visible: 2, InScope: 2, ID: 2}},
-		{name: "a whole archive for a filter it ignored", body: `{"count":2,"next":null,"results":[` + one + `,` + listed(3, "[4,5]", sum) + `]}`,
+		{name: "a whole archive for a filter it ignored", body: `{"count":2,"next":null,"results":[` + one + `,` + listed(3, "[9001,9002]", sum) + `]}`,
 			want: paperless.ScopeError{Reason: paperless.ReasonUntagged, Visible: 2, InScope: 2, ID: 3}},
 	}
 	for _, test := range tests {
@@ -168,16 +168,16 @@ func TestListLeavesBadChecksumsZero(t *testing.T) {
 		strconv.Quote(strings.ToUpper(good)), strconv.Quote(good[:63]), strconv.Quote(good + "0"),
 		strconv.Quote(good[:62] + "zz"), strconv.Quote(strings.Repeat("0", 64)), `""`, `null`,
 	}
-	results := []string{listed(1, "[2]", strconv.Quote(good))}
+	results := []string{listed(1, "[12]", strconv.Quote(good))}
 	for i, checksum := range checksums {
-		results = append(results, listed(int64(i+2), "[2]", checksum))
+		results = append(results, listed(int64(i+2), "[12]", checksum))
 	}
 	results = append(results,
-		`{"id":20,"tags":[2],"versions":[]}`,
-		`{"id":21,"tags":[2]}`,
+		`{"id":20,"tags":[12],"versions":[]}`,
+		`{"id":21,"tags":[12]}`,
 		// The newest version comes first, and it alone counts.
-		`{"id":22,"tags":[2],"versions":[{"checksum":"`+strings.ToUpper(good)+`"},{"checksum":"`+good+`"}]}`,
-		`{"id":23,"tags":[2],"versions":[{"checksum":"`+good+`"},{"checksum":"`+strings.ToUpper(good)+`"}]}`,
+		`{"id":22,"tags":[12],"versions":[{"checksum":"`+strings.ToUpper(good)+`"},{"checksum":"`+good+`"}]}`,
+		`{"id":23,"tags":[12],"versions":[{"checksum":"`+good+`"},{"checksum":"`+strings.ToUpper(good)+`"}]}`,
 	)
 	body := fmt.Sprintf(`{"count":%d,"next":null,"results":[%s]}`, len(results), strings.Join(results, ","))
 	s := startServer(t, listing(len(results), body))

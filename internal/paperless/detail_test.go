@@ -17,8 +17,8 @@ func TestDetail(t *testing.T) {
 	t.Parallel()
 	const textCap, detailCap = 1000, 2000
 	tagged, untagged, other := pdfDoc(7), pdfDoc(7), pdfDoc(7)
-	untagged.tags = []int64{5}
-	other.tags = []int64{5, 71}
+	untagged.tags = []int64{unconfiguredTag}
+	other.tags = []int64{unconfiguredTag, 40}
 	empty, atCap, overCap, huge := pdfDoc(7), pdfDoc(7), pdfDoc(7), pdfDoc(7)
 	empty.text = ""
 	atCap.text = strings.Repeat("é", textCap/2)
@@ -35,7 +35,7 @@ func TestDetail(t *testing.T) {
 		requests int
 	}{
 		{name: "a tagged document", doc: tagged, tagged: true, text: tagged.text, requests: 1},
-		{name: "a document tagged 71 and another tag", doc: other, tagged: true, text: other.text, requests: 1},
+		{name: "a document tagged 40 and another tag", doc: other, tagged: true, text: other.text, requests: 1},
 		{name: "a document no longer tagged", doc: untagged, text: untagged.text, requests: 1},
 		{name: "a document without text", doc: empty, tagged: true, requests: 1},
 		{name: "text at its cap", doc: atCap, tagged: true, text: atCap.text, requests: 1},
@@ -80,7 +80,7 @@ func detailAnswer(body string) http.Handler {
 func TestDetailMakesTextValidUTF8(t *testing.T) {
 	t.Parallel()
 	const sum = "43d226fc8105f9b62e6fb8a4eb17a15c57ca63c3c25acf36fca3041c19a15635"
-	s := startServer(t, detailAnswer("{\"id\":7,\"tags\":[2],\"versions\":[{\"checksum\":\""+sum+"\"}],\"content\":\"a\xffb\\ud800c\"}"))
+	s := startServer(t, detailAnswer("{\"id\":7,\"tags\":[12],\"versions\":[{\"checksum\":\""+sum+"\"}],\"content\":\"a\xffb\\ud800c\"}"))
 	got, err := s.client(t).Detail(t.Context(), 7)
 	if err != nil {
 		t.Fatalf("Detail() error = %v", err)
@@ -93,7 +93,7 @@ func TestDetailMakesTextValidUTF8(t *testing.T) {
 func TestDetailTakesTheNewestVersion(t *testing.T) {
 	t.Parallel()
 	const newest, older = "43d226fc8105f9b62e6fb8a4eb17a15c57ca63c3c25acf36fca3041c19a15635", "00000000000000000000000000000000000000000000000000000000000000ff"
-	s := startServer(t, detailAnswer(`{"id":7,"tags":[2],"versions":[{"checksum":"`+newest+`"},{"checksum":"`+older+`"}],"content":""}`))
+	s := startServer(t, detailAnswer(`{"id":7,"tags":[12],"versions":[{"checksum":"`+newest+`"},{"checksum":"`+older+`"}],"content":""}`))
 	got, err := s.client(t).Detail(t.Context(), 7)
 	if err != nil || got.Checksum.String() != newest {
 		t.Errorf("Detail() = %+v, %v; want the newest version's checksum", got, err)
@@ -124,16 +124,16 @@ func TestDetailRefusesAnswersThatBreakTheAPIsRules(t *testing.T) {
 	tests := []struct {
 		name, body string
 	}{
-		{name: "another document", body: `{"id":8,"tags":[2],"versions":[{"checksum":` + sum + `}],"content":""}`},
-		{name: "no ID", body: `{"tags":[2],"versions":[{"checksum":` + sum + `}],"content":""}`},
-		{name: "no versions", body: `{"id":7,"tags":[2],"content":""}`},
-		{name: "an empty list of versions", body: `{"id":7,"tags":[2],"versions":[],"content":""}`},
-		{name: "a null checksum", body: `{"id":7,"tags":[2],"versions":[{"checksum":null}],"content":""}`},
-		{name: "an upper-case checksum", body: `{"id":7,"tags":[2],"versions":[{"checksum":` + strings.ToUpper(sum) + `}],"content":""}`},
-		{name: "a checksum that isn't a SHA-256", body: `{"id":7,"tags":[2],"versions":[{"checksum":"d41d8cd98f00b204e9800998ecf8427e"}],"content":""}`},
-		{name: "no text field", body: `{"id":7,"tags":[2],"versions":[{"checksum":` + sum + `}]}`},
-		{name: "a null text field", body: `{"id":7,"tags":[2],"versions":[{"checksum":` + sum + `}],"content":null}`},
-		{name: "text that isn't a string", body: `{"id":7,"tags":[2],"versions":[{"checksum":` + sum + `}],"content":["` + sentinelText + `"]}`},
+		{name: "another document", body: `{"id":8,"tags":[12],"versions":[{"checksum":` + sum + `}],"content":""}`},
+		{name: "no ID", body: `{"tags":[12],"versions":[{"checksum":` + sum + `}],"content":""}`},
+		{name: "no versions", body: `{"id":7,"tags":[12],"content":""}`},
+		{name: "an empty list of versions", body: `{"id":7,"tags":[12],"versions":[],"content":""}`},
+		{name: "a null checksum", body: `{"id":7,"tags":[12],"versions":[{"checksum":null}],"content":""}`},
+		{name: "an upper-case checksum", body: `{"id":7,"tags":[12],"versions":[{"checksum":` + strings.ToUpper(sum) + `}],"content":""}`},
+		{name: "a checksum that isn't a SHA-256", body: `{"id":7,"tags":[12],"versions":[{"checksum":"d41d8cd98f00b204e9800998ecf8427e"}],"content":""}`},
+		{name: "no text field", body: `{"id":7,"tags":[12],"versions":[{"checksum":` + sum + `}]}`},
+		{name: "a null text field", body: `{"id":7,"tags":[12],"versions":[{"checksum":` + sum + `}],"content":null}`},
+		{name: "text that isn't a string", body: `{"id":7,"tags":[12],"versions":[{"checksum":` + sum + `}],"content":["` + sentinelText + `"]}`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

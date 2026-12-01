@@ -46,7 +46,7 @@ var sentinels = []string{
 }
 
 // configTags are the tags that every test's Client is configured with.
-var configTags = []int64{2, 71}
+var configTags = []int64{12, 40}
 
 // pdf is a synthetic PDF.
 var pdf = []byte("%PDF-1.4\n%synthetic\n%%EOF\n")
@@ -63,11 +63,11 @@ type doc struct {
 	original []byte
 }
 
-// pdfDoc returns a document tagged 2 whose original is a synthetic PDF
+// pdfDoc returns a document tagged 12 whose original is a synthetic PDF
 // that names id, so that every document's checksum differs.
 func pdfDoc(id int64) doc {
 	original := append(slices.Clip(pdf), strconv.FormatInt(id, 10)...)
-	return doc{id: id, tags: []int64{2}, mimeType: "application/pdf", text: sentinelText + " for " + strconv.FormatInt(id, 10), original: original}
+	return doc{id: id, tags: []int64{12}, mimeType: "application/pdf", text: sentinelText + " for " + strconv.FormatInt(id, 10), original: original}
 }
 
 // digest returns the SHA-256 of d's original.

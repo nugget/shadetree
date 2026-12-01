@@ -89,7 +89,9 @@ func TestServeReportsItsBuild(t *testing.T) {
 	defer cancel()
 	began := time.Now().UTC().Truncate(time.Second)
 	done := make(chan error, 1)
-	go func() { done <- serveWith(ctx, slog.New(slog.DiscardHandler), env, open) }()
+	go func() {
+		done <- serveWith(ctx, slog.New(slog.DiscardHandler), env, serveDeps{listen: open, clock: systemClock{}})
+	}()
 	var address string
 	select {
 	case address = <-addresses:

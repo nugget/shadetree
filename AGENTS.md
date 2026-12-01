@@ -126,10 +126,11 @@ commit messages, pull requests, issues, and release notes.
   listener never serves them.
 - Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
   headers only from configured proxies.
-- Keep secrets, session tokens, connection strings, VINs, plates, locations, and
-  request bodies out of logs.
+- Keep secrets, session tokens, connection strings, VINs, plates, locations,
+  request bodies, and documents' text, titles, and file names out of logs.
 - Never commit real LubeLogger or Road Trip exports, receipts, photos, VINs,
-  plates, or location data. Test fixtures are synthetic.
+  plates, location data, or documents' text, titles, or file names. Test
+  fixtures are synthetic.
 - `deploy/compose.yaml` is the example production stack. Operators deploy it
   from this repository or from a copy in their own, which changes only when
   they copy a change into it. It holds no site-specific values: image
@@ -152,8 +153,9 @@ commit messages, pull requests, issues, and release notes.
 - Write meaningful, preferably table-driven tests for changed behavior. Run tests
   with the race detector through the recipes.
 - As layers arrive, cover real PostgreSQL migrations and constraints, importer
-  results on synthetic fixtures (a second run gives the same result), anonymous
-  and non-admin denial, expired or revoked tokens and sessions, and CSRF.
+  and scanner results on synthetic fixtures (a second run or pass gives the
+  same result), anonymous and non-admin denial, expired or revoked tokens and
+  sessions, and CSRF.
 - Keep action references pinned to commit SHAs, workflow permissions minimal, and
   secrets out of untrusted pull request runs.
 

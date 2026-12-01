@@ -6,11 +6,16 @@
 // and garage timezone, and [LoadDatabaseURL] reads the database URL alone for
 // the administrative commands. [LoadServe] reads the optional settings that
 // only `serve` uses: it refuses any pages listen address that is not loopback,
-// allows the API its own listen address, and names the file store's
-// directory, without which `serve` keeps no files. All take a getenv function,
+// allows the API its own listen address, names the file store's directory,
+// without which `serve` keeps no files, and turns on the scanner that copies
+// documents from paperless-ngx into that store. All take a getenv function,
 // normally [os.Getenv], so callers and tests supply the environment
 // explicitly. An import source's database URL is read by the import command
 // that uses it, not here.
+//
+// No error about the database URL, the data directory, or a paperless-ngx
+// setting repeats its value, which may be a secret or anything pasted into
+// the wrong variable; each names the variable instead.
 package config
 
 import (
@@ -91,8 +96,8 @@ func loadLocation(name string) (*time.Location, error) {
 	return location, nil
 }
 
-// Names of the environment variables that [LoadServe] reads. All are
-// optional.
+// Names of the environment variables that [LoadServe] reads besides the
+// paperless-ngx scanner's. All are optional.
 const (
 	// ListenEnv names the address `serve` listens on; see [Serve.Listen].
 	ListenEnv = "SHADETREE_LISTEN"
@@ -137,17 +142,26 @@ type Serve struct {
 	// names one directory, whatever the working directory, in one spelling.
 	// It is never /, where the store's tmp/ would be the system's /tmp.
 	DataDir string
+	// Paperless is nil when the paperless-ngx scanner is off, and otherwise
+	// its settings. It is set only when DataDir is, since the scanner
+	// copies into the file store.
+	Paperless *Paperless
 }
 
-// LoadServe reads [ListenEnv], [APIListenEnv], [GarageNameEnv], and
-// [DataDirEnv] through getenv, normally [os.Getenv]. It uses [DefaultListen]
-// when ListenEnv is unset or empty, and sets GarageName as described on
-// [Serve]. It returns an error naming ListenEnv when that address is not
-// host:port, its host is not a loopback IP address, or its port is not a
-// number from 1 to 65535, an error naming APIListenEnv when that address
-// breaks the rules on [Serve.APIListen], and an error naming DataDirEnv,
-// which never repeats its value, when that directory breaks the rules on
-// [Serve.DataDir]. It checks only the directory's name; serve opens it.
+// LoadServe reads [ListenEnv], [APIListenEnv], [GarageNameEnv],
+// [DataDirEnv], and the paperless-ngx scanner's variables, such as
+// [PaperlessURLEnv], through getenv, normally [os.Getenv]. It uses
+// [DefaultListen] when ListenEnv is unset or empty, and sets GarageName as
+// described on [Serve]. It returns an error naming ListenEnv when that
+// address is not host:port, its host is not a loopback IP address, or its
+// port is not a number from 1 to 65535, an error naming APIListenEnv when
+// that address breaks the rules on [Serve.APIListen], an error naming
+// DataDirEnv when that directory breaks the rules on [Serve.DataDir], and
+// an error naming the variable when a scanner setting breaks the rules on
+// [Paperless], is missing while PaperlessURLEnv is set, or is set without
+// it. PaperlessURLEnv without DataDirEnv is an error too. It checks only
+// what the values say; serve opens the directory, and the scanner's first
+// pass is the first to reach paperless-ngx.
 func LoadServe(getenv func(string) string) (Serve, error) {
 	listen := getenv(ListenEnv)
 	if listen == "" {
@@ -190,7 +204,11 @@ func LoadServe(getenv func(string) string) (Serve, error) {
 	if err := checkDataDir(dataDir); err != nil {
 		return Serve{}, err
 	}
-	return Serve{Listen: listen, APIListen: apiListen, GarageName: name, DataDir: dataDir}, nil
+	scanner, err := loadPaperless(getenv, dataDir)
+	if err != nil {
+		return Serve{}, err
+	}
+	return Serve{Listen: listen, APIListen: apiListen, GarageName: name, DataDir: dataDir, Paperless: scanner}, nil
 }
 
 // checkDataDir applies the rules on [Serve.DataDir] to dir. Its errors never

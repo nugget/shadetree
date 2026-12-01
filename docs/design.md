@@ -18,7 +18,7 @@ request.
 | Migrations | Numbered SQL files embedded in the binary and applied by a small in-house runner that holds an advisory lock, runs each file in a transaction, and refuses a database newer than the binary. |
 | Files | Attachments and intake's documents are stored on a data volume under SHA-256 names and accessed through `os.Root`. A file is synced and renamed into place before any row names it, and never changes. Backups cover them as well as the database. |
 | Intake | A vision model drafts records from scanned paperwork, and a person accepts, edits, or dismisses every draft. Shadetree keeps its own copy of each document: paperless-ngx is a source, never a runtime dependency. Models are reached through an OpenAI-compatible chat completions API or Anthropic's Messages API. |
-| Deployment | `deploy/compose.yaml` is an example production stack: the amd64 image, which tracks the `:release` tag that the release workflow moves to each new release, its own PostgreSQL, and a backup service, which share an internal network. Shadetree keeps its file store on a data volume of its own, which the backup service mounts read-only. It deploys as a Portainer git stack, from this repository's `main` branch or from an operator's own copy. Traefik routes only the token-protected API to it, over Traefik's own Docker network; the pages never leave the container. Every site-specific value, from the image reference to passwords, hostnames, and the backup directory, is a Portainer stack environment variable and never committed. |
+| Deployment | `deploy/compose.yaml` is an example production stack: the amd64 image, which tracks the `:release` tag that the release workflow moves to each new release, its own PostgreSQL, and a backup service, which share an internal network. Shadetree keeps its file store on a data volume of its own, which the backup service mounts read-only. With the paperless-ngx scanner on, Shadetree also connects out to paperless-ngx over HTTPS, dialing a literal IP address and port so that it depends on no name lookup, and checking the certificate against the configured host name. It deploys as a Portainer git stack, from this repository's `main` branch or from an operator's own copy. Traefik routes only the token-protected API to it, over Traefik's own Docker network; the pages never leave the container. Every site-specific value, from the image reference to passwords, hostnames, and the backup directory, is a Portainer stack environment variable and never committed. |
 | Backups | The backup service runs PostgreSQL's own image, not the Shadetree binary. Each night it writes a `pg_dump -Fc` to a host directory for another machine to pull, and keeps it only after restoring it into a scratch database whose every table has the live row count. It refuses a database with no rows and prunes only after a verified backup. Then it copies each stored file that the directory lacks, keeping a copy only once it hashes to its name, and checks that every file the kept dump names is there and whole. A missing or damaged file turns the service unhealthy but never costs the dump. File copies are never pruned. |
 
 ## Data model
@@ -247,12 +247,35 @@ before it becomes a record.
   under its SHA-256, with where it came from, such as a paperless-ngx document
   ID. No record depends on the source still holding the document, and the
   same file is never taken in twice.
-- **paperless-ngx is a source, not a dependency.** A scanner asks it, with a
-  read-only API token, for relevant documents added or changed since its last
-  run, and copies each original and its OCR text. Which documents count as
-  relevant, such as those with a given tag, is still open. Shadetree reads
-  each document itself, because the tags, correspondent, and date that
-  paperless-ngx holds for it can be missing or wrong.
+- **paperless-ngx is a source, not a dependency.** A scanner inside `serve`
+  lists every relevant document each pass, every 15 minutes, and copies the
+  original and the OCR text of each file it doesn't hold. A pass that fails
+  is logged and the next one tries again, and the API never waits on
+  paperless-ngx. Shadetree reads each document itself, because the tags,
+  correspondent, and date that paperless-ngx holds for it can be missing or
+  wrong.
+- **Relevance is a few tags.** Which tags is a site setting. A document the
+  tags miss gets in when someone tags it in paperless-ngx, which fixes
+  paperless-ngx too; there is no other way in, so the tags stay the only
+  boundary.
+- **The token sees what Shadetree copies, and no more.** It lives on the
+  public-facing host, so its paperless-ngx user may view the tagged
+  documents alone. The scanner checks that on every pass, by counting what
+  the token sees, and refuses to download anything while that is more than
+  the tagged documents.
+- **A full listing each pass, and no cursor.** The scanner compares each
+  listed document's SHA-256 with the files Shadetree holds, so it finds new
+  documents, newly tagged ones, and new versions alike, and also catches
+  what a modified-since cursor misses: documents restored from the trash or
+  reprocessed, and changes whose timestamps land out of order. A file that
+  Shadetree lost is copied again from the source. A pass with nothing new
+  sends two small requests.
+- **One file, one document.** A new version of a document is a new
+  document, and the first stays; identical bytes under two paperless-ngx IDs
+  are one document, under the first ID. The OCR text is a stored file of its
+  own, as paperless-ngx had it when the file was taken in, and is never
+  refreshed. Documents that paperless-ngx later trashes or untags stay in
+  Shadetree.
 - **The model drafts; a person decides.** A draft holds the document's kind,
   such as a repair order, parts order, registration, or title; its vendor,
   date, odometer reading, vehicle, and invoice number; and its jobs, lines,
@@ -316,11 +339,13 @@ the developer uses it:
   numbers' exponents stay within 30 either way: PostgreSQL writes 1e100000
   out digit by digit, and responses wrap `details` deeper still.
 - **Uploads:** PDF, JPEG, and PNG only, identified with `http.DetectContentType`,
-  with a size cap. File inputs accept only those types, so iOS uploads HEIC
+  with a size cap: intake takes files of up to 64 MiB, and source text of up
+  to 16 MiB. File inputs accept only those types, so iOS uploads HEIC
   photos as JPEG. Files are served with their recorded type and `nosniff`;
   imported files of any other type are served only as downloads.
 - **Logging:** structured `slog` events that never include passwords, tokens,
-  connection strings, VINs, plates, locations, or request bodies.
+  connection strings, VINs, plates, locations, request bodies, or a
+  document's text, title, or file name.
 - **Container:** runs as non-root with a read-only root filesystem, a tmpfs at
   `/tmp`, and no published ports. Only the data volume and `/tmp` are writable.
 

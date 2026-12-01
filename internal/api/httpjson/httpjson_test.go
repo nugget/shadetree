@@ -3,6 +3,7 @@ package httpjson_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -10,6 +11,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nugget/shadetree/internal/api/httpjson"
 	"github.com/nugget/shadetree/internal/check"
@@ -17,13 +19,30 @@ import (
 )
 
 // input is a synthetic route input with the shapes that decoding errors
-// name: a string, an integer, and a list of objects.
+// name: a string, an integer, a time, a list of objects holding a value
+// type with its own rules, and free-form details.
 type input struct {
-	Name  string `json:"name"`
-	Count int    `json:"count"`
+	Name  string    `json:"name"`
+	Count int       `json:"count"`
+	At    time.Time `json:"at"`
 	Items []struct {
 		Kind string `json:"kind"`
+		When when   `json:"when"`
 	} `json:"items"`
+	Details json.RawMessage `json:"details"`
+}
+
+// when stands in for a value type such as a date: it accepts only "ok", and
+// refuses anything else the way such a type does, with a *check.Error that
+// names no field and doesn't repeat the value.
+type when string
+
+func (v *when) UnmarshalJSON(b []byte) error {
+	if string(b) != `"ok"` {
+		return &check.Error{Problem: "must be a date as YYYY-MM-DD"}
+	}
+	*v = "ok"
+	return nil
 }
 
 // respond runs fn with a Responder that logs to the returned buffer.
@@ -70,6 +89,40 @@ func TestDecode(t *testing.T) {
 			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"items[1].kind: must be a string"}`},
 		{name: "over the server's cap", contentType: jsonType, body: `{"name": "` + strings.Repeat("x", 64) + `"}`, limit: 32,
 			wantStatus: http.StatusRequestEntityTooLarge, wantBody: `{"error":"too_large"}`},
+		{name: "a value type of its own", contentType: jsonType, body: `{"items": [{"when": "ok"}]}`},
+		{name: "a key in another case", contentType: jsonType, body: `{"NAME": "s3cr3t"}`, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":"invalid_request","detail":"body: unknown field \"NAME\""}`},
+		{name: "a repeated key", contentType: jsonType, body: `{"name": "s3cr3t", "name": "s3cr3t"}`,
+			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"name: is repeated"}`},
+		{name: "a repeated key inside", contentType: jsonType, body: `{"items": [{"kind": "s3cr3t", "kind": "s3cr3t"}]}`,
+			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"items[0].kind: is repeated"}`},
+		{name: "invalid UTF-8", contentType: jsonType, body: "{\"name\": \"s3cr3t\xff\"}", wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":"invalid_request","detail":"body: malformed JSON"}`},
+		{name: "an unpaired surrogate", contentType: jsonType, body: `{"name": "s3cr3t\ud800"}`, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":"invalid_request","detail":"body: malformed JSON"}`},
+		{name: "null", contentType: jsonType, body: `null`, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":"invalid_request","detail":"body: must be a JSON object"}`},
+		{name: "an unknown key inside", contentType: jsonType, body: `{"items": [{"bogus": "s3cr3t"}]}`,
+			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"items[0]: unknown field \"bogus\""}`},
+		{name: "junk after the object", contentType: jsonType, body: `{} s3cr3t`, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":"invalid_request","detail":"body: malformed JSON"}`},
+		{name: "a value its type refuses", contentType: jsonType, body: `{"items": [{}, {"when": "s3cr3t"}]}`,
+			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"items[1].when: must be a date as YYYY-MM-DD"}`},
+		{name: "a time it can't read", contentType: jsonType, body: `{"at": "s3cr3t"}`, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":"invalid_request","detail":"at: is not valid"}`},
+		{name: "cut off inside a value", contentType: jsonType, body: `{"items": [{"kind": "` + strings.Repeat("x", 64) + `"}]}`,
+			limit: 24, wantStatus: http.StatusRequestEntityTooLarge, wantBody: `{"error":"too_large"}`},
+		// Keys inside details are the client's data, so a refusal never names
+		// them, and a key that looks like an index never reads as one.
+		{name: "a repeated key in details", contentType: jsonType, body: `{"details": {"s3cr3t": 1, "s3cr3t": 2}}`,
+			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"details: holds a repeated key"}`},
+		{name: "a repeated key deep in details", contentType: jsonType,
+			body: `{"details": {"jobs": [{"s3cr3t": 1}, {"s3cr3t": 1, "s3cr3t": 2}]}}`, wantStatus: http.StatusBadRequest,
+			wantBody: `{"error":"invalid_request","detail":"details: holds a repeated key"}`},
+		{name: "a repeated key in details like an index", contentType: jsonType, body: `{"details": {"0": 1, "0": 2}}`,
+			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"details: holds a repeated key"}`},
+		{name: "details repeated", contentType: jsonType, body: `{"details": {}, "details": {}}`,
+			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"details: is repeated"}`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -96,8 +149,13 @@ func TestDecode(t *testing.T) {
 				(test.wantBody != "" && got != test.wantBody) {
 				t.Fatalf("Decode() = %t, answered %d %s; want false, %d %s", decoded, w.Code, got, test.wantStatus, test.wantBody)
 			}
-			if strings.Contains(log, "xxxx") {
-				t.Errorf("log holds the body:\n%s", log)
+			// A refusal never repeats a value the client sent, or a key inside
+			// details, in the response or the log. It may name other keys, such
+			// as an unknown one.
+			for _, out := range []string{w.Body.String(), log} {
+				if strings.Contains(out, "xxxx") || strings.Contains(out, "s3cr3t") {
+					t.Errorf("a refusal repeats the body:\n%s", out)
+				}
 			}
 		})
 	}

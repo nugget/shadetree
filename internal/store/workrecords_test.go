@@ -367,7 +367,7 @@ func TestWorkRecordValidation(t *testing.T) {
 		{name: "details null", edit: func(in *store.WorkRecordInput) { in.Details = json.RawMessage(`null`) }, field: "details"},
 		{name: "details not JSON", edit: func(in *store.WorkRecordInput) { in.Details = json.RawMessage(`{`) }, field: "details"},
 		{name: "details with a surrogate pair and a large number", edit: func(in *store.WorkRecordInput) {
-			in.Details = json.RawMessage(`{"note": "🚗", "total": 1e300}`)
+			in.Details = json.RawMessage(`{"note": "🚗", "total": 1e30}`)
 		}},
 		{name: "NUL in details", edit: func(in *store.WorkRecordInput) {
 			in.Details = json.RawMessage(`{"note": "a\u0000b"}`)
@@ -381,8 +381,10 @@ func TestWorkRecordValidation(t *testing.T) {
 		{name: "invalid UTF-8 in details", edit: func(in *store.WorkRecordInput) {
 			in.Details = json.RawMessage("{\"note\": \"\xff\"}")
 		}, field: "details"},
+		// Go allows any digits without an exponent; PostgreSQL's numeric keeps
+		// at most 16383 after the point.
 		{name: "details number beyond numeric", edit: func(in *store.WorkRecordInput) {
-			in.Details = json.RawMessage(`{"total": 1e131072}`)
+			in.Details = json.RawMessage(`{"total": 0.` + strings.Repeat("0", 16383) + `1}`)
 		}, field: "details"},
 		{name: "unknown line kind", edit: func(in *store.WorkRecordInput) {
 			in.Lines = []store.WorkRecordLine{{Kind: "labour"}}

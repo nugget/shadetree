@@ -91,6 +91,16 @@ func TestObject(t *testing.T) {
 		{name: "an array", raw: `[]`},
 		{name: "null", raw: `null`},
 		{name: "not JSON", raw: `{`},
+		{name: "a repeated key", raw: `{"a": 1, "a": 2}`},
+		{name: "a repeated key inside", raw: `{"a": {"b": 1, "b": 2}}`},
+		{name: "invalid UTF-8", raw: "{\"a\": \"\xff\"}"},
+		{name: "an unpaired surrogate", raw: `{"a": "\ud800"}`},
+		{name: "nested to the limit", raw: nested(check.MaxDepth), want: nested(check.MaxDepth), ok: true},
+		{name: "nested past the limit", raw: nested(check.MaxDepth + 1)},
+		{name: "exponents at the limit", raw: `{"a": [1e30, 1E+30, 2.5e-30, 1e030]}`, want: `{"a": [1e30, 1E+30, 2.5e-30, 1e030]}`, ok: true},
+		{name: "an exponent past the limit", raw: `{"a": {"b": [0, 1e31]}}`},
+		{name: "a negative exponent past the limit", raw: `{"a": 1e-31}`},
+		{name: "an exponent too long for an int", raw: `{"a": 1e99999999999999999999}`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -102,6 +112,12 @@ func TestObject(t *testing.T) {
 			}
 		})
 	}
+}
+
+// nested is a JSON object nested depth levels, itself the first, as in
+// {"a":{"a":{}}} for 3.
+func nested(depth int) string {
+	return strings.Repeat(`{"a":`, depth-1) + "{}" + strings.Repeat("}", depth-1)
 }
 
 func TestOdometer(t *testing.T) {

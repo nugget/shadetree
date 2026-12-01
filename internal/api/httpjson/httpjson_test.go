@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/nugget/shadetree/internal/api/httpjson"
+	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -115,7 +116,7 @@ func TestError(t *testing.T) {
 			wantBody: `{"error":"not_found"}`},
 		{name: "read-only", err: store.ErrReadOnly, wantStatus: http.StatusConflict,
 			wantBody: `{"error":"read_only","detail":"imported records change only through their importer"}`},
-		{name: "a refused value", err: &store.ValidationError{Field: "vin", Problem: "another vehicle has it"},
+		{name: "a refused value", err: &check.Error{Field: "vin", Problem: "another vehicle has it"},
 			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"vin: another vehicle has it"}`},
 		{name: "an outage", err: fmt.Errorf("list vehicles: %w", context.DeadlineExceeded),
 			wantStatus: http.StatusServiceUnavailable, wantBody: `{"error":"unavailable"}`, wantLogged: true},

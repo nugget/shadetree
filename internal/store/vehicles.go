@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/database"
 )
 
@@ -72,7 +72,7 @@ type VehicleInput struct {
 // CreateVehicle validates in and saves it as a new vehicle, with actor as the
 // user who created it, and records a "vehicle_created" event. An actor of 0
 // records no user. It returns the vehicle as saved. Invalid input, including
-// a VIN that another vehicle has, returns a *[ValidationError] and changes
+// a VIN that another vehicle has, returns a *[check.Error] and changes
 // nothing.
 func (s *Store) CreateVehicle(ctx context.Context, actor int64, in VehicleInput) (Vehicle, error) {
 	if err := in.normalize(); err != nil {
@@ -114,7 +114,7 @@ func (s *Store) CreateVehicle(ctx context.Context, actor int64, in VehicleInput)
 // holding the vehicle before and after. An actor of 0 records no user. It
 // returns the vehicle as saved. It returns [ErrNotFound] for a vehicle that
 // does not exist or has been deleted, [ErrReadOnly] for an imported one, and
-// a *[ValidationError] for invalid input; each changes nothing.
+// a *[check.Error] for invalid input; each changes nothing.
 func (s *Store) ReplaceVehicle(ctx context.Context, actor, id int64, in VehicleInput) (Vehicle, error) {
 	if err := in.normalize(); err != nil {
 		return Vehicle{}, err
@@ -196,7 +196,7 @@ func lockVehicle(ctx context.Context, tx pgx.Tx, id int64) (Vehicle, error) {
 	return vehicle, nil
 }
 
-// requireUniqueVIN returns a *ValidationError when vin, which is upper case,
+// requireUniqueVIN returns a *check.Error when vin, which is upper case,
 // is not empty and a vehicle other than except that has not been deleted has
 // it in any case. Importers keep a VIN's case, so the stored one is
 // upper-cased to compare. It first takes the VIN lock until tx ends: a
@@ -215,39 +215,39 @@ func requireUniqueVIN(ctx context.Context, tx pgx.Tx, vin string, except int64) 
 		return fmt.Errorf("check VIN: %w", database.Redact(err))
 	}
 	if taken {
-		return &ValidationError{Field: "vin", Problem: "another vehicle has it"}
+		return &check.Error{Field: "vin", Problem: "another vehicle has it"}
 	}
 	return nil
 }
 
 // normalize trims and upper-cases in's text as [VehicleInput] describes, and
 // checks every rule there except that its VIN is unique. It returns the first
-// problem as a *ValidationError.
+// problem as a *check.Error.
 func (in *VehicleInput) normalize() error {
 	for _, f := range []struct {
 		name string
 		text *string
 	}{{"name", &in.Name}, {"make", &in.Make}, {"model", &in.Model}, {"plate", &in.Plate}} {
-		if err := checkShortText(f.name, f.text); err != nil {
+		if err := check.ShortText(f.name, f.text); err != nil {
 			return err
 		}
 	}
 	if in.Name == "" {
-		return &ValidationError{Field: "name", Problem: "is required"}
+		return &check.Error{Field: "name", Problem: "is required"}
 	}
 	in.Plate = strings.ToUpper(in.Plate)
-	if in.ModelYear != nil && (*in.ModelYear < earliestYear || *in.ModelYear > latestModelYear) {
-		return &ValidationError{Field: "model_year", Problem: fmt.Sprintf("must be from %d to %d", earliestYear, latestModelYear)}
+	if in.ModelYear != nil && (*in.ModelYear < check.EarliestYear || *in.ModelYear > latestModelYear) {
+		return &check.Error{Field: "model_year", Problem: fmt.Sprintf("must be from %d to %d", check.EarliestYear, latestModelYear)}
 	}
 	in.VIN = strings.ToUpper(strings.TrimSpace(in.VIN))
 	if len(in.VIN) > maxVIN || strings.ContainsFunc(in.VIN, func(r rune) bool { return (r < 'A' || r > 'Z') && (r < '0' || r > '9') }) {
-		return &ValidationError{Field: "vin", Problem: fmt.Sprintf("must be at most %d letters and digits", maxVIN)}
+		return &check.Error{Field: "vin", Problem: fmt.Sprintf("must be at most %d letters and digits", maxVIN)}
 	}
 	if !slices.Contains(distanceUnits, in.DistanceUnit) {
-		return &ValidationError{Field: "distance_unit", Problem: "must be one of " + strings.Join(distanceUnits, ", ")}
+		return &check.Error{Field: "distance_unit", Problem: "must be one of " + strings.Join(distanceUnits, ", ")}
 	}
 	if !slices.Contains(volumeUnits, in.VolumeUnit) {
-		return &ValidationError{Field: "volume_unit", Problem: "must be one of " + strings.Join(volumeUnits, ", ")}
+		return &check.Error{Field: "volume_unit", Problem: "must be one of " + strings.Join(volumeUnits, ", ")}
 	}
 	for _, f := range []struct{ name, text string }{
 		{"in_service_on", in.InServiceOn}, {"acquired_on", in.AcquiredOn}, {"retired_on", in.RetiredOn},
@@ -258,13 +258,15 @@ func (in *VehicleInput) normalize() error {
 	}
 	// Valid YYYY-MM-DD dates sort as text does.
 	if in.AcquiredOn != "" && in.RetiredOn != "" && in.RetiredOn < in.AcquiredOn {
-		return &ValidationError{Field: "retired_on", Problem: "must not be before acquired_on"}
+		return &check.Error{Field: "retired_on", Problem: "must not be before acquired_on"}
 	}
-	if in.AcquiredOdometer != nil && (*in.AcquiredOdometer < 0 || *in.AcquiredOdometer > math.MaxInt32) {
-		return &ValidationError{Field: "acquired_odometer", Problem: fmt.Sprintf("must be from 0 to %d", math.MaxInt32)}
+	if in.AcquiredOdometer != nil {
+		if err := check.Odometer("acquired_odometer", *in.AcquiredOdometer); err != nil {
+			return err
+		}
 	}
-	if err := checkNotes(in.Notes); err != nil {
+	if err := check.Notes("notes", in.Notes); err != nil {
 		return err
 	}
-	return normalizeDetails(&in.Details)
+	return check.Object("details", &in.Details)
 }

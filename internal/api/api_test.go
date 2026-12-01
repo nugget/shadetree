@@ -16,6 +16,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/buildinfo"
+	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -331,7 +332,7 @@ func TestRequestDeadline(t *testing.T) {
 // none of it reaches the log.
 func TestBodiesStayOutOfTheLog(t *testing.T) {
 	t.Parallel()
-	refused := &store.ValidationError{Field: "vin", Problem: "another vehicle has it"}
+	refused := &check.Error{Field: "vin", Problem: "another vehicle has it"}
 	w, log := callWithBody(t, stubAuth{}, stubStore{err: refused}, http.MethodPost, "/api/v1/vehicles",
 		`{"name": "Example Coupe", "vin": "EXAMPLEVIN0000001", "plate": "EXM123"}`,
 		"Authorization", "Bearer "+goodToken, "Content-Type", "application/json")

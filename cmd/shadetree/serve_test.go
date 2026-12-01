@@ -16,6 +16,7 @@ import (
 	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/api"
 	"github.com/nugget/shadetree/internal/buildinfo"
+	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/config"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/web"
@@ -232,7 +233,7 @@ func (pageStore) Fills(context.Context, int64) ([]store.Fill, error) { return ni
 
 // pageStore refuses vehicle writes, which these tests don't make.
 func (pageStore) CreateVehicle(context.Context, int64, store.VehicleInput) (store.Vehicle, error) {
-	return store.Vehicle{}, &store.ValidationError{Field: "name", Problem: "is required"}
+	return store.Vehicle{}, &check.Error{Field: "name", Problem: "is required"}
 }
 
 func (pageStore) ReplaceVehicle(context.Context, int64, int64, store.VehicleInput) (store.Vehicle, error) {
@@ -249,7 +250,7 @@ func (pageStore) WorkRecord(context.Context, int64) (store.WorkRecord, error) {
 }
 
 func (pageStore) CreateWorkRecord(context.Context, int64, store.WorkRecordInput) (store.WorkRecord, error) {
-	return store.WorkRecord{}, &store.ValidationError{Field: "vehicle_id", Problem: "no such vehicle"}
+	return store.WorkRecord{}, &check.Error{Field: "vehicle_id", Problem: "no such vehicle"}
 }
 
 func (pageStore) ReplaceWorkRecord(context.Context, int64, int64, store.WorkRecordInput) (store.WorkRecord, error) {

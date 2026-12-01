@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/store"
 )
@@ -250,9 +251,9 @@ func TestWorkRecordRefusals(t *testing.T) {
 
 	for _, vehicle := range []int64{3, 99} {
 		_, err := s.CreateWorkRecord(ctx, alice, store.WorkRecordInput{VehicleID: vehicle, OccurredOn: "2024-01-01"})
-		var invalid *store.ValidationError
+		var invalid *check.Error
 		if !errors.As(err, &invalid) || invalid.Field != "vehicle_id" {
-			t.Fatalf("CreateWorkRecord(vehicle %d) error = %v, want a vehicle_id ValidationError", vehicle, err)
+			t.Fatalf("CreateWorkRecord(vehicle %d) error = %v, want a vehicle_id check.Error", vehicle, err)
 		}
 	}
 	record, err := s.CreateWorkRecord(ctx, alice, valid)
@@ -261,9 +262,9 @@ func TestWorkRecordRefusals(t *testing.T) {
 	}
 	moved := valid
 	moved.VehicleID = 3
-	var invalid *store.ValidationError
+	var invalid *check.Error
 	if _, err := s.ReplaceWorkRecord(ctx, alice, record.ID, moved); !errors.As(err, &invalid) || invalid.Field != "vehicle_id" {
-		t.Fatalf("ReplaceWorkRecord(to a deleted vehicle) error = %v, want a vehicle_id ValidationError", err)
+		t.Fatalf("ReplaceWorkRecord(to a deleted vehicle) error = %v, want a vehicle_id check.Error", err)
 	}
 	if got, err := s.WorkRecord(ctx, record.ID); err != nil || got.VehicleID != 1 {
 		t.Fatalf("a refused replace changed the record: %+v, %v", got, err)
@@ -409,14 +410,14 @@ func TestWorkRecordValidation(t *testing.T) {
 			in := base()
 			tt.edit(&in)
 			_, err := s.CreateWorkRecord(t.Context(), 0, in)
-			var invalid *store.ValidationError
+			var invalid *check.Error
 			switch {
 			case tt.field == "" && err != nil:
 				t.Fatalf("CreateWorkRecord() error = %v, want none", err)
 			case tt.field != "" && (!errors.As(err, &invalid) || invalid.Field != tt.field):
-				t.Fatalf("CreateWorkRecord() error = %v, want a ValidationError for %s", err, tt.field)
+				t.Fatalf("CreateWorkRecord() error = %v, want a check.Error for %s", err, tt.field)
 			case tt.field != "" && strings.Contains(invalid.Error(), "\a"):
-				t.Fatalf("ValidationError %q repeats the input", invalid.Error())
+				t.Fatalf("check.Error %q repeats the input", invalid.Error())
 			}
 		})
 	}

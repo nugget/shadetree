@@ -10,11 +10,12 @@
 // # Writes
 //
 // A Store writes vehicles and work records. Each write checks its input in
-// Go and returns a *[ValidationError] for the first problem it finds. It runs
-// in one transaction, records the acting user and the time on the row, and
-// writes an event holding the record before and after the change, so nothing
-// is lost to an edit. A deletion only marks the row deleted. Rows an importer
-// wrote return [ErrReadOnly] instead of changing.
+// Go and returns a *[github.com/nugget/shadetree/internal/check.Error] for
+// the first problem it finds. It runs in one transaction, records the acting
+// user and the time on the row, and writes an event holding the record before
+// and after the change, so nothing is lost to an edit. A deletion only marks
+// the row deleted. Rows an importer wrote return [ErrReadOnly] instead of
+// changing.
 package store
 
 import (

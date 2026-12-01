@@ -25,6 +25,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/store"
 )
@@ -65,11 +66,11 @@ func (o Responder) JSON(w http.ResponseWriter, r *http.Request, status int, body
 }
 
 // Error answers a store method's error: [store.ErrNotFound] as not_found,
-// [store.ErrReadOnly] as read_only, a *[store.ValidationError] as
+// [store.ErrReadOnly] as read_only, a *[check.Error] as
 // invalid_request with its field and problem, and anything else as
 // [Responder.Fail] does.
 func (o Responder) Error(w http.ResponseWriter, r *http.Request, err error) {
-	var invalid *store.ValidationError
+	var invalid *check.Error
 	switch {
 	case errors.Is(err, store.ErrNotFound):
 		o.NotFound(w, r)

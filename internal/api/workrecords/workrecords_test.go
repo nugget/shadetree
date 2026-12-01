@@ -18,6 +18,7 @@ import (
 	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/api/httpjson"
 	"github.com/nugget/shadetree/internal/api/workrecords"
+	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -180,7 +181,7 @@ func TestWorkRecordRoutes(t *testing.T) {
 			wantStatus: http.StatusCreated,
 			wantCalls: []storeCall{{Method: "CreateWorkRecord", Actor: 7, Input: store.WorkRecordInput{VehicleID: 1,
 				Status: "planned", Lines: []store.WorkRecordLine{}}}}},
-		{name: "create refused by the store", err: &store.ValidationError{Field: "occurred_on", Problem: "is required when status is done"},
+		{name: "create refused by the store", err: &check.Error{Field: "occurred_on", Problem: "is required when status is done"},
 			method: http.MethodPost, path: "/api/v1/work-records", headers: withJSON, body: `{"vehicle_id": 1}`,
 			wantStatus: http.StatusBadRequest,
 			wantBody:   `{"error":"invalid_request","detail":"occurred_on: is required when status is done"}`},

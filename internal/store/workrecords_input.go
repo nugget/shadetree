@@ -4,10 +4,10 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 
+	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/decimal"
 )
 
@@ -45,47 +45,49 @@ type WorkRecordInput struct {
 
 // normalize applies in's defaults, trims its text, and checks every rule in
 // [WorkRecordInput]'s documentation except that its vehicle exists. It
-// returns the first problem as a *ValidationError.
+// returns the first problem as a *check.Error.
 func (in *WorkRecordInput) normalize() error {
 	if in.VehicleID <= 0 {
-		return &ValidationError{Field: "vehicle_id", Problem: "is required"}
+		return &check.Error{Field: "vehicle_id", Problem: "is required"}
 	}
 	in.Status = cmp.Or(in.Status, "done")
 	if !slices.Contains(workStatuses, in.Status) {
-		return &ValidationError{Field: "status", Problem: "must be one of " + strings.Join(workStatuses, ", ")}
+		return &check.Error{Field: "status", Problem: "must be one of " + strings.Join(workStatuses, ", ")}
 	}
 	in.Kind = cmp.Or(in.Kind, "service")
 	if !slices.Contains(workKinds, in.Kind) {
-		return &ValidationError{Field: "kind", Problem: "must be one of " + strings.Join(workKinds, ", ")}
+		return &check.Error{Field: "kind", Problem: "must be one of " + strings.Join(workKinds, ", ")}
 	}
 	if err := checkDate("occurred_on", in.OccurredOn); err != nil {
 		return err
 	}
 	if in.OccurredOn == "" && in.Status == "done" {
-		return &ValidationError{Field: "occurred_on", Problem: "is required when status is done"}
+		return &check.Error{Field: "occurred_on", Problem: "is required when status is done"}
 	}
-	if in.Odometer != nil && (*in.Odometer < 0 || *in.Odometer > math.MaxInt32) {
-		return &ValidationError{Field: "odometer", Problem: fmt.Sprintf("must be from 0 to %d", math.MaxInt32)}
+	if in.Odometer != nil {
+		if err := check.Odometer("odometer", *in.Odometer); err != nil {
+			return err
+		}
 	}
 	if in.CostCents != nil && *in.CostCents < 0 {
-		return &ValidationError{Field: "cost_cents", Problem: "must not be negative"}
+		return &check.Error{Field: "cost_cents", Problem: "must not be negative"}
 	}
 	for _, f := range []struct {
 		name string
 		text *string
 	}{{"description", &in.Description}, {"vendor", &in.Vendor}, {"invoice_number", &in.InvoiceNumber}} {
-		if err := checkShortText(f.name, f.text); err != nil {
+		if err := check.ShortText(f.name, f.text); err != nil {
 			return err
 		}
 	}
-	if err := checkNotes(in.Notes); err != nil {
+	if err := check.Notes("notes", in.Notes); err != nil {
 		return err
 	}
-	if err := normalizeDetails(&in.Details); err != nil {
+	if err := check.Object("details", &in.Details); err != nil {
 		return err
 	}
 	if len(in.Lines) > maxLines {
-		return &ValidationError{Field: "lines", Problem: fmt.Sprintf("must hold at most %d lines", maxLines)}
+		return &check.Error{Field: "lines", Problem: fmt.Sprintf("must hold at most %d lines", maxLines)}
 	}
 	// The lines are normalized in a copy, so the caller's slice is left as
 	// it was.
@@ -103,13 +105,13 @@ func (in *WorkRecordInput) normalize() error {
 func (l *WorkRecordLine) normalize(field string) error {
 	l.Kind = cmp.Or(l.Kind, "part")
 	if !slices.Contains(lineKinds, l.Kind) {
-		return &ValidationError{Field: field + ".kind", Problem: "must be one of " + strings.Join(lineKinds, ", ")}
+		return &check.Error{Field: field + ".kind", Problem: "must be one of " + strings.Join(lineKinds, ", ")}
 	}
 	for _, f := range []struct {
 		name string
 		text *string
 	}{{"description", &l.Description}, {"part_number", &l.PartNumber}, {"unit", &l.Unit}, {"job", &l.Job}} {
-		if err := checkShortText(field+"."+f.name, f.text); err != nil {
+		if err := check.ShortText(field+"."+f.name, f.text); err != nil {
 			return err
 		}
 	}
@@ -119,7 +121,7 @@ func (l *WorkRecordLine) normalize(field string) error {
 	_, fraction, _ := strings.Cut(l.Quantity, ".")
 	scaled, err := decimal.ParseScaled(l.Quantity, quantityScale)
 	if err != nil || len(fraction) > quantityScale || scaled > maxQuantity {
-		return &ValidationError{Field: field + ".quantity",
+		return &check.Error{Field: field + ".quantity",
 			Problem: "must be a non-negative decimal below 10000000 with at most 3 places"}
 	}
 	l.Quantity = formatQuantity(scaled)

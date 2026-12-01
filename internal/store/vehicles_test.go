@@ -8,6 +8,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/store"
 )
@@ -66,9 +67,9 @@ func TestVehicleLifecycle(t *testing.T) {
 	// A second vehicle can't take the VIN.
 	twin := exampleVehicle()
 	twin.Name = "Twin"
-	var invalid *store.ValidationError
+	var invalid *check.Error
 	if _, err := s.CreateVehicle(ctx, user, twin); !errors.As(err, &invalid) || invalid.Field != "vin" {
-		t.Fatalf("CreateVehicle() with a VIN in use: error = %v, want a ValidationError for vin", err)
+		t.Fatalf("CreateVehicle() with a VIN in use: error = %v, want a check.Error for vin", err)
 	}
 
 	// Replacing keeps the VIN, clears what is left out, and retires it.
@@ -128,12 +129,12 @@ func TestVehicleRefusals(t *testing.T) {
 	// Its VIN is taken whatever the case, for a new vehicle and a replaced one.
 	takesVIN := valid
 	takesVIN.VIN = "IMPORTEDVIN000001"
-	var invalid *store.ValidationError
+	var invalid *check.Error
 	if _, err := s.CreateVehicle(ctx, 0, takesVIN); !errors.As(err, &invalid) || invalid.Field != "vin" {
-		t.Errorf("CreateVehicle() with an imported VIN: error = %v, want a ValidationError for vin", err)
+		t.Errorf("CreateVehicle() with an imported VIN: error = %v, want a check.Error for vin", err)
 	}
 	if _, err := s.ReplaceVehicle(ctx, 0, 1, takesVIN); !errors.As(err, &invalid) || invalid.Field != "vin" {
-		t.Errorf("ReplaceVehicle() with an imported VIN: error = %v, want a ValidationError for vin", err)
+		t.Errorf("ReplaceVehicle() with an imported VIN: error = %v, want a check.Error for vin", err)
 	}
 	if _, err := s.ReplaceVehicle(ctx, 0, imported, valid); !errors.Is(err, store.ErrReadOnly) {
 		t.Errorf("ReplaceVehicle(imported) error = %v, want ErrReadOnly", err)
@@ -190,12 +191,12 @@ func TestVehicleVINRace(t *testing.T) {
 		wg.Wait()
 		kept := 0
 		for i, err := range errs {
-			var invalid *store.ValidationError
+			var invalid *check.Error
 			switch {
 			case err == nil:
 				kept++
 			case !errors.As(err, &invalid) || invalid.Field != "vin":
-				t.Errorf("write %d: error = %v, want none or a ValidationError for vin", i, err)
+				t.Errorf("write %d: error = %v, want none or a check.Error for vin", i, err)
 			}
 		}
 		if kept != 1 {
@@ -275,14 +276,14 @@ func TestVehicleValidation(t *testing.T) {
 			in := base()
 			tt.edit(&in)
 			_, err := s.CreateVehicle(t.Context(), 0, in)
-			var invalid *store.ValidationError
+			var invalid *check.Error
 			switch {
 			case tt.field == "" && err != nil:
 				t.Fatalf("CreateVehicle() error = %v, want none", err)
 			case tt.field != "" && (!errors.As(err, &invalid) || invalid.Field != tt.field):
-				t.Fatalf("CreateVehicle() error = %v, want a ValidationError for %s", err, tt.field)
+				t.Fatalf("CreateVehicle() error = %v, want a check.Error for %s", err, tt.field)
 			case tt.field != "" && strings.Contains(invalid.Error(), "\a"):
-				t.Fatalf("ValidationError %q repeats the input", invalid.Error())
+				t.Fatalf("check.Error %q repeats the input", invalid.Error())
 			}
 		})
 	}

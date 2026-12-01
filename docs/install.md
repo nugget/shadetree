@@ -2,8 +2,8 @@
 
 Shadetree deploys as a Portainer stack, from this repository or from your own
 copy of its example stack. A deployment serves its token-protected API
-publicly through Traefik and backs its database up each night; the pages,
-which have no sign-in until the web UI arrives in the
+publicly through Traefik and backs up its database and stored files each
+night; the pages, which have no sign-in until the web UI arrives in the
 [roadmap](../README.md#roadmap), never leave the container. This page records
 the deployment as it is and as it will grow.
 
@@ -20,8 +20,9 @@ change here reaches your production only when you copy it. It runs:
   own PostgreSQL 19, the version the tests run against. Shadetree applies its
   own migrations at startup.
 - A backup service, on PostgreSQL's image, that each night keeps a backup of
-  the database only after restoring it, in a host directory for another
-  machine to pull. [Backups](#backups) describes it.
+  the database only after restoring it, and copies the stored files beside
+  it, in a host directory for another machine to pull.
+  [Backups](#backups) describes it.
 - Shadetree, PostgreSQL, and the backup service share an internal network,
   `<stack>_backend`.
   Shadetree reaches PostgreSQL as `postgres.<stack>_backend`, a name only
@@ -55,7 +56,13 @@ change here reaches your production only when you copy it. It runs:
   Shadetree uses the same role, so treat the password as full control of the
   database.
 - PostgreSQL keeps its data in a named volume whose name carries the major
-  version. Attachments get a data volume when they arrive.
+  version. Shadetree keeps its file store in another, `<stack>_data`,
+  mounted at `/data`, which `SHADETREE_DATA_DIR` names. When Docker first
+  creates Shadetree's container with the empty volume, it gives the volume
+  the owner and mode of the image's `/data`: `65532:65532`, the image's
+  non-root user, and 0750. The backup service mounts the volume read-only
+  and joins its group, `65532`, which can read every stored file and change
+  none.
 - The first admin account is created inside the container, as in
   [Accounts and tokens](#accounts-and-tokens).
 
@@ -87,7 +94,8 @@ stack before it starts:
 - `TRAEFIK_ENTRYPOINT` (optional): the Traefik entrypoint, `websecure` when
   unset.
 - `SHADETREE_BACKUP_DIR` (required): the host directory, as an absolute path,
-  that receives the backups. It must exist before the stack deploys, as
+  that receives the backups, with the stored files' copies in its
+  `files/sha256/`. It must exist before the stack deploys, as
   [Backups](#preparing-the-backup-directory) shows. A stack set up before the
   backup service arrived fails to update until this is set.
 - `SHADETREE_BACKUP_USER` (optional): the `UID:GID` that the backup service
@@ -207,26 +215,53 @@ outside DNS. Reach any other database by its IP address.
 Once people log records in Shadetree, it holds the only copy of them, so the
 stack backs itself up. Each night at `SHADETREE_BACKUP_HOUR`, and at start
 when no backup was kept since that hour last came around, the backup service
-keeps a backup only after proving that it restores:
+keeps a backup of the database only after proving that it restores, then
+backs up the file store beside it:
 
 1. It dumps the database with `pg_dump -Fc` to a `.part` file in
    `SHADETREE_BACKUP_DIR`, then counts each table's rows again. If a count
    changed during the dump, it discards the dump and tries again.
 2. It restores the dump into a scratch database, `shadetree_verify`, on the
-   same server, and compares each table's row count there with the live
-   database's.
+   same server, compares each table's row count there with the live
+   database's, and lists the stored files that the dump names.
 3. If every count matches, it renames the file
    `shadetree-YYYYMMDDTHHMMSSZ.dump`, in UTC, then deletes all but the newest
    `SHADETREE_BACKUP_KEEP` backups. Otherwise it deletes the `.part` file.
+4. It copies each stored file that `files/sha256/` in
+   `SHADETREE_BACKUP_DIR` lacks, under the file's own name, and keeps a copy
+   only once it hashes to that name, so a file damaged in the store never
+   reaches the backups. Copies are never deleted, so they outlive the dumps
+   that name them, as the stored files do.
+5. It checks that every file the new dump names is in `files/sha256/` and
+   still hashes to its name. That rereads every copy the dump names each
+   night, so one that decays shows up before a restore needs it. Copies that
+   no row names are kept but not reread.
 
-After a failure it tries again every 5 minutes and leaves the earlier backups
-as they are. An attempt also fails, instead of waiting, if a table stays
-locked for more than a minute, such as by a schema change left uncommitted,
-or if its dump or its restore takes more than an hour.
-`docker logs <stack>-backup-1` shows each attempt, and the container is
-unhealthy while its last attempt failed or its newest backup is more than 26
-hours old. Docker does nothing about an unhealthy container, so watch for it,
-or have a stale backup fail the pull, as below.
+When a dump fails, the service tries again every 5 minutes and leaves the
+earlier backups as they are. An attempt also fails, instead of waiting, if a
+table stays locked for more than a minute, such as by a schema change left
+uncommitted, or if its dump or its restore takes more than an hour. A file
+missing or damaged fails only the files' part: the service keeps the dump,
+since the database is worth keeping whatever became of a file, and checks
+the files again the next night.
+
+`docker logs <stack>-backup-1` shows each attempt. A good night logs
+`verified NAME: N rows in T tables, SIZE`, then
+`files for NAME: F named, all present and whole; C copied`. A gap logs
+`FAILED: files for NAME: M of F named files missing or damaged, B would not copy`
+instead. M counts named files that are missing from `files/sha256/` or don't
+hash to their names there. B counts files that failed to copy, such as one
+that doesn't hash to its name in the store itself, which then has no good
+copy in the backups. The container is unhealthy while its last attempt
+failed, its last check of the files found a gap, or its newest backup is
+more than 26 hours old. The files check's result lives in the container's
+memory, so a restart forgets a gap until the next night's check finds it
+again. Docker does nothing about an unhealthy container, so watch for it, or
+have a stale backup fail the pull, as below.
+
+[`just backup-check`](#checking-a-backup) names each file missing or damaged
+in the copies beside a dump. Delete a damaged copy, and the next backup
+copies it again from the store, if the store's own copy is whole.
 
 The service refuses a database that holds no rows at all, so a database that
 was lost and recreated empty never pushes out the good backups. A new
@@ -238,8 +273,8 @@ loss, restore before you add an account, or the backups of the near-empty
 database push out the good ones after `SHADETREE_BACKUP_KEEP` nights.
 
 The backups sit on the same host as the database, so pull them to other
-storage, and keep the pulled copies. Shadetree stores no attachments yet;
-once it does, its backups will cover them too.
+storage, and keep the pulled copies. The file copies take as much space as
+the file store, on the host and wherever they are pulled.
 
 ### Preparing the backup directory
 
@@ -247,6 +282,8 @@ The service writes each file with mode 0640, readable by `SHADETREE_BACKUP_USER`
 and by the file's group. That group is the service's own unless the directory
 has the setgid bit. So to let another machine pull the backups, create a pull
 account, then the directory with that account's group and the setgid bit.
+The service creates `files/sha256/` inside it with mode 0750, and new
+directories inherit the setgid bit, so the file copies get that group too.
 Make the pull account a system account, so it cannot take UID 1000, the
 default `SHADETREE_BACKUP_USER`. For an account named `backup-pull`:
 
@@ -265,8 +302,10 @@ command="/usr/bin/rrsync -ro /srv/shadetree/backups",restrict ssh-ed25519 AAAA..
 ```
 
 Pull without `--delete`, so the pulled copies outlive the host's own
-retention. `--exclude` skips a dump still being verified, should a pull ever
-overlap a backup:
+retention. The pull is recursive, so it brings `files/` along. `--exclude`
+skips a dump or a file copy still being checked, should a pull ever overlap
+a backup; a pull without it may bring a `.part` file along, which nothing
+names and `just backup-check` ignores:
 
 ```sh
 rsync -rt --exclude='*.part' backup-pull@HOST:/ shadetree-backups/
@@ -357,6 +396,142 @@ Shadetree serves again. With `FILE` the backup to restore:
    docker exec <stack>-postgres-1 psql -U shadetree -d postgres -c 'DROP DATABASE shadetree_replaced_YYYYMMDDHHMMSS'
    ```
 
+### Restoring stored files
+
+Restoring the database leaves the file store as it is. A file stored after
+the backup was taken stays in the store, named by no row, which does no
+harm.
+
+If the data volume is lost or damaged, copy the files back from the
+backups. With `BACKUP_DIR` the backup directory, `SHADETREE_BACKUP_DIR` or a
+copy pulled back from other storage:
+
+1. In Portainer, turn off the stack's automatic updates, or its next poll
+   starts Shadetree again. If the volume itself is gone, redeploy the stack
+   first, so Compose creates it again. Then stop Shadetree:
+
+   ```sh
+   docker stop <stack>-shadetree-1
+   ```
+
+2. Copy back each file that the volume lacks, or holds damaged, from a root
+   container on the stack's own PostgreSQL image, with no network:
+
+   ```sh
+   image=$(docker inspect --format '{{.Config.Image}}' <stack>-postgres-1)
+   docker run --rm --network none --entrypoint /bin/sh \
+     --mount type=volume,source=<stack>_data,target=/data,volume-nocopy \
+     --mount type=bind,source=BACKUP_DIR/files,target=/restore,readonly \
+     "$image" -euc '
+       t=/data/tmp/restore.part
+       trap "rm -f $t" EXIT
+       trap "exit 130" INT
+       trap "exit 143" TERM
+       mkdir -p /data/sha256 /data/tmp
+       chown 65532:65532 /data /data/sha256 /data/tmp
+       chmod 0750 /data /data/sha256 /data/tmp
+       n=0 bad=0
+       for f in /restore/sha256/*; do
+         d=${f##*/}
+         case "$d" in *[!0-9a-f]*) continue ;; esac
+         [ "${#d}" -eq 64 ] || continue
+         s=/data/sha256/$d
+         if [ -f "$s" ] && [ "$(sha256sum < "$s" | cut -d" " -f1)" = "$d" ]; then
+           continue
+         fi
+         cp "$f" "$t"
+         if [ "$(sha256sum < "$t" | cut -d" " -f1)" != "$d" ]; then
+           rm -f "$t"
+           echo "$d: the backup copy does not match its name" >&2
+           bad=$((bad + 1))
+           continue
+         fi
+         chown 65532:65532 "$t"
+         chmod 0640 "$t"
+         mv "$t" "$s"
+         n=$((n + 1))
+       done
+       sync
+       echo "restored $n files; $bad backup copies damaged"
+       [ "$bad" -eq 0 ]'
+   ```
+
+   It moves a copy into place only once the copy hashes to its name. It
+   names a copy that doesn't, leaves it out, restores the rest, then ends
+   with an error. Take each file it names from another copy of the backups,
+   such as the pulled one, into `BACKUP_DIR/files/sha256/` and run it again,
+   or accept that the file is lost. It syncs what it restored before it
+   ends, and removes its temporary file even on an error or Ctrl-C; a later
+   run removes one that `docker kill` left, which `serve` never would, since
+   the name isn't one the store makes. It also gives the volume, `sha256/`,
+   and `tmp/` the store's owner and mode, so it repairs a volume that a
+   container created as root, too.
+3. Check that the store holds every file the database names. This lists
+   the names into `named.txt` in the current directory, then hashes each
+   file, read-only. The list ends with a line `end` only when every query
+   behind it succeeded, and the check refuses a list without it, so a
+   listing that failed, such as with PostgreSQL down, can't pass as empty:
+
+   ```sh
+   docker exec -i <stack>-postgres-1 psql -AtqX -v ON_ERROR_STOP=1 -U shadetree -d shadetree > named.txt <<'SQL'
+   SELECT format('SELECT encode(%I, ''hex'') FROM %I.%I WHERE %I IS NOT NULL',
+                 a.attname, n.nspname, c.relname, a.attname)
+   FROM pg_attribute a
+   JOIN pg_class c ON c.oid = a.attrelid
+   JOIN pg_namespace n ON n.oid = c.relnamespace
+   WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND a.attnum > 0
+     AND NOT a.attisdropped AND a.atttypid = 'bytea'::regtype
+     AND a.attname LIKE '%\_sha256' \gexec
+   SELECT 'end';
+   SQL
+   docker run --rm --network none --entrypoint /bin/sh \
+     --mount type=volume,source=<stack>_data,target=/data,readonly,volume-nocopy \
+     --mount type=bind,source="$PWD/named.txt",target=/named.txt,readonly \
+     "$image" -euc '
+       if [ "$(tail -n 1 /named.txt)" != end ]; then
+         echo "named.txt is incomplete: list the files again" >&2
+         exit 1
+       fi
+       n=0 gap=0
+       while read -r d; do
+         [ "$d" = end ] && break
+         n=$((n + 1))
+         f=/data/sha256/$d
+         if [ ! -f "$f" ] || [ "$(sha256sum < "$f" | cut -d" " -f1)" != "$d" ]; then
+           echo "missing or damaged: $d" >&2
+           gap=$((gap + 1))
+         fi
+       done < /named.txt
+       echo "$n files named, $gap missing or damaged"
+       [ "$gap" -eq 0 ]'
+   ```
+
+   It lists the same files that the nightly check does, so a file it
+   reports is one the database still names. Delete `named.txt` afterwards.
+4. Start Shadetree, and turn automatic updates back on:
+
+   ```sh
+   docker start <stack>-shadetree-1
+   ```
+
+   It logs `file store checked`.
+
+A volume owned by root stops `serve` at start with an error that names the
+variable, such as
+`SHADETREE_DATA_DIR: mkdirat sha256: permission denied`. To fix one without
+a restore, run the same container with only the three lines that set up the
+store's directories:
+
+```sh
+image=$(docker inspect --format '{{.Config.Image}}' <stack>-postgres-1)
+docker run --rm --network none --entrypoint /bin/sh \
+  --mount type=volume,source=<stack>_data,target=/data,volume-nocopy \
+  "$image" -euc '
+    mkdir -p /data/sha256 /data/tmp
+    chown 65532:65532 /data /data/sha256 /data/tmp
+    chmod 0750 /data /data/sha256 /data/tmp'
+```
+
 ### Checking a backup
 
 To check a backup without touching production, such as one pulled to other
@@ -368,8 +543,16 @@ just backup-check FILE
 
 It restores the file the way the restore above does, into a throwaway
 PostgreSQL 19 container with no network and its data in memory. Then it
-prints each table's row count and a last line, `FILE: N rows in T tables`,
+prints each table's row count and a line, `FILE: N rows in T tables`,
 whose counts match the backup service's `verified` line for that file.
+
+Last, it checks each stored file that the backup names against the copies
+in the `files/sha256/` beside FILE, where the backup service and the pull
+leave them, mounted read-only into the container. Each must be there and
+hash to its name. It prints `FILE: F files named, all present and whole`,
+or lists each file missing or damaged, and each name that isn't a SHA-256,
+and fails. It also fails when the
+backup names files and no `files/sha256/` sits beside FILE.
 
 ## Upgrades
 

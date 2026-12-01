@@ -1,0 +1,81 @@
+package database_test
+
+import (
+	"maps"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/database/dbtest"
+)
+
+// TestMigration0004KeepsData applies 0004 to a database at 0003 that already
+// holds records, a token, an attachment, and an event, and checks that every
+// table keeps its rows unchanged beside the new documents table, which
+// starts empty.
+func TestMigration0004KeepsData(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	pool := dbtest.OpenPool(t, dbtest.NewDatabase(t))
+	migrations, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil || len(migrations) < 4 {
+		t.Fatalf("load embedded migrations: %d, %v", len(migrations), err)
+	}
+	if err := database.RunMigrations(ctx, pool, migrations[:3], discardLogger()); err != nil {
+		t.Fatalf("migrate to 3: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO users (id, username) OVERRIDING SYSTEM VALUE VALUES (1, 'tester');
+		INSERT INTO auth_tokens (user_id, public_id, secret_hash, name, expires_at)
+			VALUES (1, 'tok1', sha256('secret'), 'laptop', '2027-01-01T00:00:00Z');
+		INSERT INTO vehicles (id, name, distance_unit, volume_unit, created_by) OVERRIDING SYSTEM VALUE
+			VALUES (1, 'Example', 'mi', 'us_gal', 1);
+		INSERT INTO work_records (id, vehicle_id, invoice_number) OVERRIDING SYSTEM VALUE VALUES (1, 1, 'EX-1');
+		INSERT INTO work_record_lines (work_record_id, description, unit) VALUES (1, 'Oil filter', 'each');
+		INSERT INTO attachments (owner_type, owner_id, file_sha256, content_type, byte_size)
+			VALUES ('work_records', 1, encode(sha256('scan'), 'hex'), 'application/pdf', 4);
+		INSERT INTO events (user_id, entity_type, entity_id, action, data)
+			VALUES (1, 'vehicles', 1, 'vehicle_created', '{"after": {"id": 1}}')`); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	before := tableContents(t, pool)
+	if err := database.RunMigrations(ctx, pool, migrations[:4], discardLogger()); err != nil {
+		t.Fatalf("migrate to 4: %v", err)
+	}
+	after := tableContents(t, pool)
+	if after["documents"] != "[]" {
+		t.Errorf("documents after 0004 = %q, want an empty table", after["documents"])
+	}
+	delete(after, "documents")
+	if !maps.Equal(after, before) {
+		t.Errorf("rows changed across 0004:\nbefore %v\nafter  %v", before, after)
+	}
+}
+
+// tableContents returns each table's rows as JSON text, in an order that
+// depends only on the rows, keyed by table. It leaves out the history that
+// every migration adds to.
+func tableContents(t *testing.T, pool *pgxpool.Pool) map[string]string {
+	t.Helper()
+	rows, err := pool.Query(t.Context(), `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+		WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND c.relname <> 'schema_migrations'`)
+	if err != nil {
+		t.Fatalf("list tables: %v", err)
+	}
+	tables, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatalf("list tables: %v", err)
+	}
+	contents := make(map[string]string, len(tables))
+	for _, table := range tables {
+		var text string
+		if err := pool.QueryRow(t.Context(), `SELECT coalesce(jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text), '[]')::text
+			FROM `+pgx.Identifier{table}.Sanitize()+` t`).Scan(&text); err != nil {
+			t.Fatalf("read %s: %v", table, err)
+		}
+		contents[table] = text
+	}
+	return contents
+}

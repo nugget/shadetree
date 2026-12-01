@@ -2,8 +2,10 @@ package database_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -44,7 +46,8 @@ func seedParents(t *testing.T, pool *pgxpool.Pool) parents {
 
 // TestSchemaRejects checks the rules the schema enforces itself: the columns
 // every row needs, references to parent rows, and the unique keys that
-// imports, tokens, and job pairings rely on. Go validates everything else.
+// imports, tokens, job pairings, and documents rely on. Go validates
+// everything else.
 func TestSchemaRejects(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.NewPool(t)
@@ -172,6 +175,35 @@ func TestSchemaRejects(t *testing.T) {
 			sql:  `INSERT INTO attachments (owner_id, url) VALUES (1, 'https://example.com/manual.pdf')`,
 			code: notNullViolation, want: "owner_type",
 		},
+		// Each document case has a digest of its own, so no case waits on
+		// another's row.
+		{
+			name: "document without a file",
+			sql:  `INSERT INTO documents (content_type, byte_size) VALUES ('application/pdf', 1)`,
+			code: notNullViolation, want: "file_sha256",
+		},
+		{
+			name: "document without a content type",
+			sql:  `INSERT INTO documents (file_sha256, byte_size) VALUES (sha256('type'), 1)`,
+			code: notNullViolation, want: "content_type",
+		},
+		{
+			name: "document without a size",
+			sql:  `INSERT INTO documents (file_sha256, content_type) VALUES (sha256('size'), 'application/pdf')`,
+			code: notNullViolation, want: "byte_size",
+		},
+		{
+			name: "documents sharing a file",
+			sql: `INSERT INTO documents (file_sha256, content_type, byte_size)
+				VALUES (sha256('twice'), 'application/pdf', 1), (sha256('twice'), 'image/png', 2)`,
+			code: uniqueViolation, want: "documents_file_sha256_key",
+		},
+		{
+			name: "document author who is not a user",
+			sql: `INSERT INTO documents (file_sha256, content_type, byte_size, created_by)
+				VALUES (sha256('author'), 'application/pdf', 1, -1)`,
+			code: foreignKeyViolation, want: "documents_created_by_fkey",
+		},
 		{
 			name: "event without an action",
 			sql:  `INSERT INTO events (entity_type, entity_id) VALUES ('vehicle_jobs', 1)`,
@@ -222,5 +254,42 @@ func TestWorkRecordDeleteCascades(t *testing.T) {
 	}
 	if lines != 0 || jobs != 0 || vehicleJobs != 1 {
 		t.Fatalf("after delete: %d lines, %d job links, %d vehicle jobs; want 0, 0, 1", lines, jobs, vehicleJobs)
+	}
+}
+
+// TestStoredFileColumns pins every bytea column and every column whose name
+// ends in _sha256. By the convention that migration 0004 states, a bytea
+// column with such a name names a file in the file store for the backup to
+// copy, so a new column of either kind fails here until someone decides
+// whether the backup must copy what it holds, and lists it below.
+func TestStoredFileColumns(t *testing.T) {
+	t.Parallel()
+	rows, err := dbtest.NewPool(t).Query(t.Context(), `SELECT table_name || '.' || column_name, data_type
+		FROM information_schema.columns
+		WHERE table_schema = current_schema() AND (data_type = 'bytea' OR column_name LIKE '%\_sha256')`)
+	if err != nil {
+		t.Fatalf("read columns: %v", err)
+	}
+	got, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (string, error) {
+		var column, kind string
+		err := row.Scan(&column, &kind)
+		return column + " " + kind, err
+	})
+	if err != nil {
+		t.Fatalf("read columns: %v", err)
+	}
+	slices.Sort(got)
+	want := []string{
+		// Nothing writes it yet. The migration that adds its writer makes it
+		// bytea while the table is still empty.
+		"attachments.file_sha256 text",
+		// A token's hash, which names no file.
+		"auth_tokens.secret_hash bytea",
+		// A document's file, and its source's text for it.
+		"documents.file_sha256 bytea",
+		"documents.text_sha256 bytea",
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("bytea and _sha256 columns = %q, want %q", got, want)
 	}
 }

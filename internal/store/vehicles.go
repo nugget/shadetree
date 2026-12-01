@@ -27,6 +27,10 @@ const (
 	latestModelYear = 2100
 	// maxVIN is the length of a VIN since 1981; older ones are shorter.
 	maxVIN = 17
+	// vinLockID is the transaction-level advisory lock key that makes VIN
+	// checks take turns, so two writes can't both find a VIN free and then
+	// both save it. Its bytes spell "vehicVIN".
+	vinLockID int64 = 0x766568696356494e
 )
 
 // VehicleInput is a vehicle as a client writes it. The zero value of a field
@@ -42,7 +46,8 @@ type VehicleInput struct {
 	// ModelYear, when not nil, is from 1900 to 2100.
 	ModelYear *int
 	// VIN is trimmed and upper-cased, and must then be at most 17 letters
-	// and digits. No other vehicle that has not been deleted may have it.
+	// and digits. No other vehicle that has not been deleted may have it, in
+	// any case.
 	VIN string
 	// DistanceUnit, "mi" or "km", and VolumeUnit, "us_gal" or "l", are
 	// required. Changing one changes how the vehicle's existing readings and
@@ -191,15 +196,22 @@ func lockVehicle(ctx context.Context, tx pgx.Tx, id int64) (Vehicle, error) {
 	return vehicle, nil
 }
 
-// requireUniqueVIN returns a *ValidationError when vin is not empty and a
-// vehicle other than except that has not been deleted has it.
+// requireUniqueVIN returns a *ValidationError when vin, which is upper case,
+// is not empty and a vehicle other than except that has not been deleted has
+// it in any case. Importers keep a VIN's case, so the stored one is
+// upper-cased to compare. It first takes the VIN lock until tx ends: a
+// concurrent write waits for this one to finish, and its own check then sees
+// what this one saved.
 func requireUniqueVIN(ctx context.Context, tx pgx.Tx, vin string, except int64) error {
 	if vin == "" {
 		return nil
 	}
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, vinLockID); err != nil {
+		return fmt.Errorf("lock VINs: %w", database.Redact(err))
+	}
 	var taken bool
 	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM vehicles
-			WHERE vin = $1 AND id <> $2 AND deleted_at IS NULL)`, vin, except).Scan(&taken); err != nil {
+			WHERE upper(vin) = $1 AND id <> $2 AND deleted_at IS NULL)`, vin, except).Scan(&taken); err != nil {
 		return fmt.Errorf("check VIN: %w", database.Redact(err))
 	}
 	if taken {

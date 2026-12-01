@@ -3,7 +3,9 @@ package store_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/nugget/shadetree/internal/database/dbtest"
@@ -117,11 +119,22 @@ func TestVehicleRefusals(t *testing.T) {
 	s := store.New(pool)
 	ctx := t.Context()
 	var imported int64
-	if err := pool.QueryRow(ctx, `INSERT INTO vehicles (name, distance_unit, volume_unit, import_source)
-		VALUES ('Imported Wagon', 'mi', 'us_gal', 'lubelogger:vehicles:9') RETURNING id`).Scan(&imported); err != nil {
+	// The LubeLogger importer keeps a VIN's case, so this one is lower case.
+	if err := pool.QueryRow(ctx, `INSERT INTO vehicles (name, vin, distance_unit, volume_unit, import_source)
+		VALUES ('Imported Wagon', 'importedvin000001', 'mi', 'us_gal', 'lubelogger:vehicles:9') RETURNING id`).Scan(&imported); err != nil {
 		t.Fatalf("seed imported vehicle: %v", err)
 	}
 	valid := store.VehicleInput{Name: "Renamed", DistanceUnit: "mi", VolumeUnit: "us_gal"}
+	// Its VIN is taken whatever the case, for a new vehicle and a replaced one.
+	takesVIN := valid
+	takesVIN.VIN = "IMPORTEDVIN000001"
+	var invalid *store.ValidationError
+	if _, err := s.CreateVehicle(ctx, 0, takesVIN); !errors.As(err, &invalid) || invalid.Field != "vin" {
+		t.Errorf("CreateVehicle() with an imported VIN: error = %v, want a ValidationError for vin", err)
+	}
+	if _, err := s.ReplaceVehicle(ctx, 0, 1, takesVIN); !errors.As(err, &invalid) || invalid.Field != "vin" {
+		t.Errorf("ReplaceVehicle() with an imported VIN: error = %v, want a ValidationError for vin", err)
+	}
 	if _, err := s.ReplaceVehicle(ctx, 0, imported, valid); !errors.Is(err, store.ErrReadOnly) {
 		t.Errorf("ReplaceVehicle(imported) error = %v, want ErrReadOnly", err)
 	}
@@ -152,6 +165,62 @@ func TestVehicleRefusals(t *testing.T) {
 	if got := events(t, pool, "vehicles", 1); len(got) != 0 {
 		t.Errorf("events after refusals = %+v, want none", got)
 	}
+}
+
+// TestVehicleVINRace writes one VIN from several goroutines at once, first by
+// creating vehicles and then by replacing them, and checks that each time
+// exactly one write keeps it.
+func TestVehicleVINRace(t *testing.T) {
+	t.Parallel()
+	pool := dbtest.NewPool(t)
+	s := store.New(pool)
+	const writers = 8
+	race := func(write func(i int) error) {
+		t.Helper()
+		errs := make([]error, writers)
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for i := range writers {
+			wg.Go(func() {
+				<-start
+				errs[i] = write(i)
+			})
+		}
+		close(start)
+		wg.Wait()
+		kept := 0
+		for i, err := range errs {
+			var invalid *store.ValidationError
+			switch {
+			case err == nil:
+				kept++
+			case !errors.As(err, &invalid) || invalid.Field != "vin":
+				t.Errorf("write %d: error = %v, want none or a ValidationError for vin", i, err)
+			}
+		}
+		if kept != 1 {
+			t.Fatalf("%d of %d concurrent writes kept the VIN, want 1", kept, writers)
+		}
+	}
+	vehicle := func(i int, vin string) store.VehicleInput {
+		return store.VehicleInput{Name: fmt.Sprintf("Racer %d", i), VIN: vin, DistanceUnit: "mi", VolumeUnit: "us_gal"}
+	}
+	race(func(i int) error {
+		_, err := s.CreateVehicle(t.Context(), 0, vehicle(i, "RACEVIN0000000001"))
+		return err
+	})
+	ids := make([]int64, writers)
+	for i := range writers {
+		v, err := s.CreateVehicle(t.Context(), 0, vehicle(i+writers, ""))
+		if err != nil {
+			t.Fatalf("CreateVehicle() error = %v", err)
+		}
+		ids[i] = v.ID
+	}
+	race(func(i int) error {
+		_, err := s.ReplaceVehicle(t.Context(), 0, ids[i], vehicle(i+writers, "RACEVIN0000000002"))
+		return err
+	})
 }
 
 func TestVehicleValidation(t *testing.T) {

@@ -24,6 +24,7 @@ import (
 	"github.com/nugget/shadetree/internal/document"
 	"github.com/nugget/shadetree/internal/files"
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/registration"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/workrecord"
 )
@@ -54,6 +55,8 @@ var records = []record{
 		children: []child{{key: "lines", table: "work_record_lines", parent: "work_record_id",
 			row: reflect.TypeFor[workrecord.Line]()}}},
 	{stored: reflect.TypeFor[fuel.Fill](), fields: reflect.TypeFor[fuel.Fields](), table: "fuel_logs"},
+	{stored: reflect.TypeFor[registration.Registration](), fields: reflect.TypeFor[registration.Fields](),
+		table: "registrations"},
 	// A document adds what was measured from its file, and has no import
 	// source.
 	{stored: reflect.TypeFor[document.Document](), fields: reflect.TypeFor[document.Fields](), table: "documents",

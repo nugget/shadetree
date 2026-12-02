@@ -96,6 +96,49 @@ func TestMigration0005KeepsAttachments(t *testing.T) {
 	}
 }
 
+// TestMigration0006StartsPeriods applies 0006 to a database at 0005 that
+// holds a registration, and checks that its period starts on its issue
+// date, that a registration can now leave the issue date out, and that
+// every other table keeps its rows.
+func TestMigration0006StartsPeriods(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	pool := dbtest.OpenPool(t, dbtest.NewDatabase(t))
+	migrations, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil || len(migrations) < 6 {
+		t.Fatalf("load embedded migrations: %d, %v", len(migrations), err)
+	}
+	if err := database.RunMigrations(ctx, pool, migrations[:5], discardLogger()); err != nil {
+		t.Fatalf("migrate to 5: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO vehicles (id, name, distance_unit, volume_unit) OVERRIDING SYSTEM VALUE
+			VALUES (1, 'Example', 'mi', 'us_gal');
+		INSERT INTO registrations (vehicle_id, jurisdiction, issued_on, expires_on)
+			VALUES (1, 'US-TX', '2024-01-30', '2025-01-31')`); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	before := tableContents(t, pool)
+	if err := database.RunMigrations(ctx, pool, migrations[:6], discardLogger()); err != nil {
+		t.Fatalf("migrate to 6: %v", err)
+	}
+	after := tableContents(t, pool)
+	var started bool
+	if err := pool.QueryRow(ctx, `SELECT starts_on = '2024-01-30' AND issued_on = '2024-01-30'
+		AND expires_on = '2025-01-31' FROM registrations`).Scan(&started); err != nil || !started {
+		t.Errorf("registration after 0006 starts on its issue date: %t, %v; want true", started, err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO registrations (vehicle_id, jurisdiction, starts_on)
+		VALUES (1, 'US-TX', '2025-02-01')`); err != nil {
+		t.Errorf("insert a registration without an issue date: %v", err)
+	}
+	delete(before, "registrations")
+	delete(after, "registrations")
+	if !maps.Equal(after, before) {
+		t.Errorf("rows changed across 0006:\nbefore %v\nafter  %v", before, after)
+	}
+}
+
 // tableContents returns each table's rows as JSON text, in an order that
 // depends only on the rows, keyed by table. It leaves out the history that
 // every migration adds to.

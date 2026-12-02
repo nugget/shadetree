@@ -19,6 +19,7 @@ import (
 	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/files"
+	"github.com/nugget/shadetree/internal/registration"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/workrecord"
@@ -110,6 +111,24 @@ func (s stubStore) ReplaceWorkRecord(context.Context, int64, int64, workrecord.F
 }
 
 func (s stubStore) DeleteWorkRecord(context.Context, int64, int64) error { return s.fail() }
+
+func (s stubStore) Registrations(context.Context, int64) ([]registration.Registration, error) {
+	return nil, s.err
+}
+
+func (s stubStore) Registration(context.Context, int64) (registration.Registration, error) {
+	return registration.Registration{}, s.fail()
+}
+
+func (s stubStore) CreateRegistration(context.Context, int64, registration.Fields) (registration.Registration, error) {
+	return registration.Registration{}, s.fail()
+}
+
+func (s stubStore) ReplaceRegistration(context.Context, int64, int64, registration.Fields) (registration.Registration, error) {
+	return registration.Registration{}, s.fail()
+}
+
+func (s stubStore) DeleteRegistration(context.Context, int64, int64) error { return s.fail() }
 
 func (s stubStore) Attachments(context.Context, attachment.OwnerType, int64) ([]attachment.Attachment, error) {
 	return nil, s.err

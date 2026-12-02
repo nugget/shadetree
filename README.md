@@ -13,16 +13,18 @@ vehicles and fuel history into PostgreSQL, and `shadetree serve` shows the
 fleet and each vehicle's fuel log with MPG on a loopback address, without
 sign-in. A JSON API, under `/api/v1/`, answers clients that present an API
 token, which `shadetree token create` issues. It reads, writes, and deletes
-vehicles and work records, recording who changed what. The
+vehicles and work records, recording who changed what. It also stores
+files, such as scanned invoices and photos, and attaches each one to the
+vehicles, work records, and registrations it belongs to; the example stack
+backs the files up each night with the database. The
 [api package](internal/api/api.go) describes the server, and each resource
 has a package beside it. Pointed at paperless-ngx, `shadetree serve` also
 keeps its own copy of your paperwork: every 15 minutes it copies the
 original and OCR text of each document that carries a tag you choose into
-its file store, which the example stack backs up each night. Nothing reads
-those documents yet. The database holds a
+its file store. Nothing reads those documents yet. The database holds a
 prototype schema for the whole MVP object model, including maintenance
-schedules that nothing reads or writes yet. The current milestone is **M3 Document intake** in the
-[roadmap](#roadmap).
+schedules that nothing reads or writes yet. The current milestone is **M3
+Records by hand** in the [roadmap](#roadmap).
 
 ## Scope
 
@@ -67,7 +69,17 @@ milestone.
   curl, scripts, and other HTTP clients.
   *Done when* a deploy is one command, a client with a token reads and writes
   records through the production API, and one backup has been restored.
-- **M3 Document intake.** Work history comes from the paper trail: shop
+- **M3 Records by hand.** One vehicle's history is built by hand through the
+  API, from its paperwork, to learn what its records need before a model
+  drafts them. Scanned invoices, registration papers, and photos attach to
+  the vehicles, work records, and registrations they belong to, each file
+  stored once under its SHA-256 and backed up with the database.
+  Registrations get API routes. Each file keeps its readings, from
+  paperless-ngx's OCR text to a model's draft, with what produced them, so a
+  better model can read it again and the two can be compared.
+  *Done when* one vehicle's work records and registrations are in
+  production, each with the paperwork it came from attached.
+- **M4 Document intake.** Work history comes from the paper trail: shop
   invoices, receipts, and registration papers, most already scanned into
   [paperless-ngx](https://docs.paperless-ngx.com/). A scanner copies the
   relevant documents into Shadetree's own file store, which is backed up with
@@ -81,7 +93,7 @@ milestone.
   *Done when* one vehicle's documents in paperless-ngx are all reviewed in
   production, and its work records account for every LubeLogger and Road Trip
   maintenance entry it has.
-- **M4 Web UI, v0.1.** Pages built on the API: phone fuel and work entry with
+- **M5 Web UI, v0.1.** Pages built on the API: phone fuel and work entry with
   photos, a vehicle timeline, schedules and pick lists, registration renewals,
   and cost totals. Road Trip fuel keeps arriving through its importer until
   phone entry can replace it. Then fuel cuts over from Road Trip and
@@ -96,7 +108,7 @@ reminders, and Home Assistant MQTT discovery.
 
 Not planned until explicitly requested: multiple garages per installation, OIDC
 or other single sign-on, TOTP and other second factors, inventory beyond what
-M4 needs, track events, receipt import by email, native clients, offline sync,
+M5 needs, track events, receipt import by email, native clients, offline sync,
 a branding editor, federation between installations, and multi-architecture
 release images.
 

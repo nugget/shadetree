@@ -11,7 +11,7 @@ request.
 | --- | --- |
 | Tenancy | One garage per installation. The garage name, IANA timezone, and optional logo are configuration; there is no settings table. |
 | People | Local accounts created by an admin from the command line. An admin flag gates administrative actions; any signed-in user or valid API token can enter and edit records. Accounts are disabled, never deleted. |
-| Sign-in | API clients send a bearer token minted from the command line. Browser sign-in, with Argon2id password hashes and server-side sessions, arrives in M3 with the first pages. No OIDC or single sign-on. Second factors are parked. |
+| Sign-in | API clients send a bearer token minted from the command line. Browser sign-in, with Argon2id password hashes and server-side sessions, arrives in M4 with the first pages. No OIDC or single sign-on. Second factors are parked. |
 | Service | One Go binary. Subcommands under `runme`: `serve`, `health`, `import`, `user`, `token`, and `version`. `serve` and `import` share configuration and apply pending migrations before writing to Shadetree's database. |
 | Web | Standard-library `net/http`. The schema drives a JSON API, and the API drives the web UI, which is built after it. Pages are server-rendered `html/template` using plain forms and POST-redirect-GET. A vendored HTMX file is added only when an interaction needs it. |
 | Database | PostgreSQL through `pgx/v5` and `pgxpool`, with one application role. Integration tests run against PostgreSQL 19. |
@@ -66,17 +66,18 @@ for intake's documents. The SQL comments describe each table and column.
   review accepts its records, their attachments will name the same stored
   file. Intake adds one document for each file and never changes or deletes
   one. The source's text for a file, such as its OCR, is a stored file of its
-  own, so change events never copy it. `attachments` belong to a row of any
-  table, named by table and ID, and are either a stored file or a link.
-  `events` record who changed what, when, and why, with the values before
-  and after; nothing updates or deletes them.
+  own, so change events never copy it. An `attachments` row puts a stored
+  file on a vehicle, work record, or registration, which it names by table
+  and ID, with a title, notes, and, for a file copied from paperless-ngx,
+  that document's ID. A file is uploaded once and can be attached to several records, as
+  a scan that holds two invoices is to both work records. `events` record
+  who changed what, when, and why, with the values before and after;
+  nothing updates or deletes them.
 - **Stored files:** a `bytea` column whose name ends in `_sha256` names a
   file in the file store by its SHA-256, so the files a database names can
   be listed from its schema alone, as the nightly backup lists them. A
   column holding any other kind of hash takes another name, such as
-  `auth_tokens.secret_hash`. `attachments.file_sha256` is the one exception,
-  still `text` because nothing writes it yet; the migration that adds its
-  writer will make it `bytea`.
+  `auth_tokens.secret_hash`.
 
 Schedules, odometer readings, and due jobs:
 
@@ -238,7 +239,7 @@ deleted, and carry `paperless_id`, not `import_source`.
 
 ## Document intake
 
-From M3, work history comes from paperwork: shop invoices, parts receipts, and
+From M4, work history comes from paperwork: shop invoices, parts receipts, and
 registration papers, most of them already scanned into paperless-ngx. A vision
 model drafts records from each document, and a person checks every draft
 before it becomes a record.
@@ -339,17 +340,20 @@ the developer uses it:
   numbers' exponents stay within 30 either way: PostgreSQL writes 1e100000
   out digit by digit, and responses wrap `details` deeper still.
 - **Uploads:** PDF, JPEG, and PNG only, identified with `http.DetectContentType`,
-  with a size cap: intake takes files of up to 64 MiB, and source text of up
-  to 16 MiB. File inputs accept only those types, so iOS uploads HEIC
-  photos as JPEG. Files are served with their recorded type and `nosniff`;
-  imported files of any other type are served only as downloads.
+  with a size cap: the API and intake take files of up to 64 MiB, and intake
+  takes source text of up to 16 MiB. An upload's body is the file itself, the
+  one body allowed past 1 MiB, and an upload or a download gets five minutes
+  to move its bytes. File inputs accept only those types, so iOS uploads
+  HEIC photos as JPEG. Files are served with the type their bytes show and
+  `nosniff`; a stored file of any other type, such as OCR text, is served
+  as `application/octet-stream`.
 - **Logging:** structured `slog` events that never include passwords, tokens,
   connection strings, VINs, plates, locations, request bodies, or a
   document's text, title, or file name.
 - **Container:** runs as non-root with a read-only root filesystem, a tmpfs at
   `/tmp`, and no published ports. Only the data volume and `/tmp` are writable.
 
-Browser sign-in arrives in M3, with the first pages, and adds:
+Browser sign-in arrives in M4, with the first pages, and adds:
 
 - **Passwords:** Argon2id from `golang.org/x/crypto` with fixed, versioned
   parameters and bounded concurrent hashing. Unknown usernames cost the same
@@ -370,8 +374,8 @@ Browser sign-in arrives in M3, with the first pages, and adds:
 
 ## Web UI
 
-M3's pages, for reviewing drafts and auditing records, are plain and unstyled.
-The web UI proper arrives in M4:
+M4's pages, for reviewing drafts and auditing records, are plain and unstyled.
+The web UI proper arrives in M5:
 
 - Phone first: entry forms work one-handed at a fuel pump or in the shop. Inputs
   use at least a 16px font, and tap targets are at least 44px.
@@ -381,7 +385,7 @@ The web UI proper arrives in M4:
 - Per-vehicle entry URLs work as bookmarks and as iOS Shortcuts.
 - The theme starts from the FleetAware
   [`tokens.css`](https://github.com/wheelsdown/wdw-fleet/blob/main/docs/design/tokens.css)
-  of the earlier wdw-fleet prototype, copied in with M4's first page and
+  of the earlier wdw-fleet prototype, copied in with M5's first page and
   keeping its MIT notice. Light and dark palettes follow `prefers-color-scheme`, fonts
   use the system stack, text meets 4.5:1 contrast, and status never relies on
   color alone.

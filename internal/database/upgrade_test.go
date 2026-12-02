@@ -54,6 +54,48 @@ func TestMigration0004KeepsData(t *testing.T) {
 	}
 }
 
+// TestMigration0005KeepsAttachments applies 0005 to a database at 0004 that
+// holds an attachment as 0001 shaped it, its digest in hex text, and checks
+// that the row keeps its file, now as bytes, and every other table its
+// rows.
+func TestMigration0005KeepsAttachments(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	pool := dbtest.OpenPool(t, dbtest.NewDatabase(t))
+	migrations, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil || len(migrations) < 5 {
+		t.Fatalf("load embedded migrations: %d, %v", len(migrations), err)
+	}
+	if err := database.RunMigrations(ctx, pool, migrations[:4], discardLogger()); err != nil {
+		t.Fatalf("migrate to 4: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO users (id, username) OVERRIDING SYSTEM VALUE VALUES (1, 'tester');
+		INSERT INTO vehicles (id, name, distance_unit, volume_unit) OVERRIDING SYSTEM VALUE
+			VALUES (1, 'Example', 'mi', 'us_gal');
+		INSERT INTO attachments (owner_type, owner_id, file_sha256, content_type, byte_size, title, created_by)
+			VALUES ('vehicles', 1, encode(sha256('scan'), 'hex'), 'application/pdf', 4, 'Title', 1)`); err != nil {
+		t.Fatalf("seed: %v", err)
+	}
+	before := tableContents(t, pool)
+	if err := database.RunMigrations(ctx, pool, migrations[:5], discardLogger()); err != nil {
+		t.Fatalf("migrate to 5: %v", err)
+	}
+	after := tableContents(t, pool)
+	var kept bool
+	if err := pool.QueryRow(ctx, `SELECT file_sha256 = sha256('scan') AND owner_type = 'vehicles' AND owner_id = 1
+			AND content_type = 'application/pdf' AND byte_size = 4 AND title = 'Title' AND notes = ''
+			AND paperless_id IS NULL AND created_by = 1 AND updated_by IS NULL
+		FROM attachments`).Scan(&kept); err != nil || !kept {
+		t.Errorf("attachment after 0005 kept its values: %t, %v; want true", kept, err)
+	}
+	delete(before, "attachments")
+	delete(after, "attachments")
+	if !maps.Equal(after, before) {
+		t.Errorf("rows changed across 0005:\nbefore %v\nafter  %v", before, after)
+	}
+}
+
 // tableContents returns each table's rows as JSON text, in an order that
 // depends only on the rows, keyed by table. It leaves out the history that
 // every migration adds to.

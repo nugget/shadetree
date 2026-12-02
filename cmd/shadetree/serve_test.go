@@ -15,6 +15,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/api"
+	"github.com/nugget/shadetree/internal/attachment"
 	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/config"
@@ -265,6 +266,26 @@ func (pageStore) ReplaceWorkRecord(context.Context, int64, int64, workrecord.Fie
 }
 
 func (pageStore) DeleteWorkRecord(context.Context, int64, int64) error { return store.ErrNotFound }
+
+// pageStore holds no attachments, and a write finds nothing to attach to.
+func (pageStore) Attachments(context.Context, attachment.OwnerType, int64) ([]attachment.Attachment, error) {
+	return nil, nil
+}
+
+func (pageStore) Attachment(context.Context, int64) (attachment.Attachment, error) {
+	return attachment.Attachment{}, store.ErrNotFound
+}
+
+func (pageStore) CreateAttachment(context.Context, int64, attachment.Fields, attachment.File) (attachment.Attachment, error) {
+	return attachment.Attachment{}, &check.Error{Field: "owner_id", Problem: "no such vehicle"}
+}
+
+func (pageStore) ReplaceAttachment(context.Context, int64, int64, attachment.Fields, attachment.File) (
+	attachment.Attachment, error) {
+	return attachment.Attachment{}, store.ErrNotFound
+}
+
+func (pageStore) DeleteAttachment(context.Context, int64, int64) error { return store.ErrNotFound }
 
 // acceptGood accepts only the bearer token "good".
 type acceptGood struct{}

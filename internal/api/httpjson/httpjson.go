@@ -19,6 +19,8 @@
 //   - read_only (409): an importer owns the record until its source cuts over.
 //   - too_large (413) and unsupported_media_type (415): the body itself.
 //   - unauthorized (401): set by the server; it never says why.
+//   - no_file_store (501): the server keeps no files, so it can't store,
+//     send, or attach one.
 //   - unavailable (503): the database can't be reached now; try again later.
 //   - internal_error (500): anything else, which the server logs.
 package httpjson
@@ -100,6 +102,15 @@ func (o Responder) Fail(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	o.JSON(w, r, http.StatusInternalServerError, ErrorBody{Error: "internal_error"})
+}
+
+// Cleanup logs err, when it is not nil, as "api cleanup failed": a failure
+// to release something, such as a file, once the request needed it no
+// more. The client's answer doesn't depend on it, so the client isn't told.
+func (o Responder) Cleanup(r *http.Request, err error) {
+	if err != nil {
+		o.logger.WarnContext(r.Context(), "api cleanup failed", "path", r.URL.Path, "error", err)
+	}
 }
 
 // Invalid answers invalid_request with detail, which must not repeat the

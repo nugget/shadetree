@@ -141,7 +141,9 @@
 //     blank.
 //   - SHADETREE_DATA_DIR: optional, the directory of the file store; see
 //     package [github.com/nugget/shadetree/internal/files]. While it is
-//     unset serve opens no store, and the scanner can't be turned on. It
+//     unset serve opens no store, the API's routes that store, send, or
+//     attach a file answer no_file_store, and the scanner can't be turned
+//     on. It
 //     must be an absolute path with no trailing slash, repeated slash, or .
 //     or .. element, and not /. When it is set, serve opens the store before
 //     it touches the database, creating sha256/ and tmp/ there, removes

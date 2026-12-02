@@ -26,13 +26,13 @@ import (
 func Example() {
 	original := []byte("%PDF-1.4\n%synthetic\n%%EOF\n")
 	sum := sha256.Sum256(original)
-	// One document, 7, tagged 2, and the token sees nothing else.
+	// One document, 7, tagged 12, and the token sees nothing else.
 	versions := `"versions":[{"id":7,"checksum":"` + hex.EncodeToString(sum[:]) + `","is_root":true}]`
 	answers := map[string]string{
 		"/api/documents/?page_size=1&fields=id": `{"count":1,"next":null,"previous":null,"results":[{"id":7}]}`,
-		"/api/documents/?tags__id__in=2&ordering=id&page_size=10000&fields=id,tags,mime_type,versions": `{"count":1,"next":null,"previous":null,` +
-			`"results":[{"id":7,"tags":[2],"mime_type":"application/pdf",` + versions + `}]}`,
-		"/api/documents/7/?fields=id,tags,versions,content": `{"id":7,"tags":[2],` + versions + `,"content":"synthetic OCR text"}`,
+		"/api/documents/?tags__id__in=12&ordering=id&page_size=10000&fields=id,tags,mime_type,versions": `{"count":1,"next":null,"previous":null,` +
+			`"results":[{"id":7,"tags":[12],"mime_type":"application/pdf",` + versions + `}]}`,
+		"/api/documents/7/?fields=id,tags,versions,content": `{"id":7,"tags":[12],` + versions + `,"content":"synthetic OCR text"}`,
 	}
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Version", "3.5.1")
@@ -53,7 +53,7 @@ func Example() {
 		URL:     &url.URL{Scheme: "https", Host: "example.com"},
 		Address: netip.MustParseAddrPort(server.Listener.Addr().String()),
 		Token:   "0123456789abcdef0123456789abcdef01234567",
-		Tags:    []int64{2},
+		Tags:    []int64{12},
 	}, roots)
 	if err != nil {
 		fmt.Println(err)

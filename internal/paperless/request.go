@@ -116,6 +116,9 @@ func readCapped(response *http.Response, limit int64) ([]byte, error) {
 		return nil, fmt.Errorf("%w: the answer is %w of %d bytes", ErrBadResponse, errOverCap, limit)
 	}
 	body, err := io.ReadAll(io.LimitReader(response.Body, limit+1))
+	if err == nil {
+		err = cutShort(response.Request.Context())
+	}
 	if err != nil {
 		return nil, fmt.Errorf("read the answer: %w", withoutAnswer(err))
 	}
@@ -123,6 +126,19 @@ func readCapped(response *http.Response, limit int64) ([]byte, error) {
 		return nil, fmt.Errorf("%w: the answer is %w of %d bytes", ErrBadResponse, errOverCap, limit)
 	}
 	return body, nil
+}
+
+// cutShort returns why ctx, a request's context, ended, or nil while it is
+// live. When a request's own deadline or cancellation cuts its answer short,
+// net/http can end the body as though it were whole: the server sees the
+// request go, ends its answer, and the client reads that end before it
+// stops reading. So a body that ends once its request's context is done is
+// never taken as whole.
+func cutShort(ctx context.Context) error {
+	if ctx.Err() == nil {
+		return nil
+	}
+	return context.Cause(ctx)
 }
 
 // describeJSONError says what was wrong with JSON that didn't decode: at

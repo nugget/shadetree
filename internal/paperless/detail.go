@@ -7,6 +7,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"strconv"
 
@@ -131,6 +132,9 @@ type Original struct {
 	id     int64
 	body   io.ReadCloser
 	cancel context.CancelFunc
+	// request is the download's request, whose context tells a body that
+	// ended from one that its time limit or cancellation cut short.
+	request *http.Request
 	// left is how many more bytes may be read before the limit.
 	left int64
 	// err is what every later Read returns: io.EOF at the end, or the
@@ -180,15 +184,20 @@ func (c *Client) Download(ctx context.Context, id, limit int64) (*Original, erro
 		cancel()
 		return nil, err
 	}
-	return &Original{Size: response.ContentLength, id: id, body: response.Body, cancel: cancel, left: limit}, nil
+	return &Original{
+		Size: response.ContentLength, id: id, body: response.Body, cancel: cancel, request: response.Request, left: limit,
+	}, nil
 }
 
 // Read reads the original's next bytes. It returns io.EOF itself at the
-// end. Past the limit that Download was given, it returns the bytes up to
-// the limit and an error wrapping [files.ErrTooLarge]. Any other failure,
-// such as the download's time running out, or an [ErrBadResponse] for a
-// body that net/http can't parse, says which download failed. After an
-// error or Close, every Read returns an error.
+// end, unless the download's time ran out or its context was canceled
+// first: net/http can end a body cut short as though it were whole, so the
+// end then fails with the context's error. Past the limit that Download
+// was given, it returns the bytes up to the limit and an error wrapping
+// [files.ErrTooLarge]. Any other failure, such as the download's time
+// running out, or an [ErrBadResponse] for a body that net/http can't
+// parse, says which download failed. After an error or Close, every Read
+// returns an error.
 func (o *Original) Read(p []byte) (int, error) {
 	if o.err != nil {
 		return 0, o.err
@@ -213,6 +222,9 @@ func (o *Original) Read(p []byte) (int, error) {
 		return n, nil
 	case errors.Is(err, io.EOF):
 		o.err = io.EOF
+		if cut := cutShort(o.request.Context()); cut != nil {
+			o.err = fmt.Errorf("download document %d's original: %w", o.id, withoutAnswer(cut))
+		}
 	default:
 		o.err = fmt.Errorf("download document %d's original: %w", o.id, withoutAnswer(err))
 	}

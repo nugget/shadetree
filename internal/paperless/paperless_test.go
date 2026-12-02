@@ -24,7 +24,7 @@ func TestNewRefusesBadSettings(t *testing.T) {
 			URL:     &url.URL{Scheme: "https", Host: "paperless.example.net", Path: "/"},
 			Address: netip.MustParseAddrPort("192.0.2.10:443"),
 			Token:   token,
-			Tags:    []int64{2, 71},
+			Tags:    []int64{12, 40},
 		}
 	}
 	withURL := func(raw string) func(*paperless.Config) {
@@ -65,6 +65,7 @@ func TestNewRefusesBadSettings(t *testing.T) {
 		{name: "unspecified IPv4", change: withAddress(netip.MustParseAddrPort("0.0.0.0:443")), want: "unspecified"},
 		{name: "unspecified IPv6", change: withAddress(netip.MustParseAddrPort("[::]:443")), want: "unspecified"},
 		{name: "unspecified IPv4 mapped into IPv6", change: withAddress(netip.MustParseAddrPort("[::ffff:0.0.0.0]:443")), want: "unspecified"},
+		{name: "unspecified IPv6 with a zone", change: withAddress(netip.MustParseAddrPort("[::%eth0]:443")), want: "unspecified"},
 		{name: "port 0", change: withAddress(netip.MustParseAddrPort("192.0.2.10:0")), want: "port"},
 		{name: "no token", change: withToken(""), want: "40 lowercase hex digits"},
 		{name: "placeholder", change: withToken("change-me-to-the-paperless-token-0000000"), want: "40 lowercase hex digits", secret: "change-me"},
@@ -74,9 +75,9 @@ func TestNewRefusesBadSettings(t *testing.T) {
 		{name: "Token prefix", change: withToken("Token " + token), want: "40 lowercase hex digits", secret: token},
 		{name: "no tags", change: withTags(), want: "1 to 20 tag IDs"},
 		{name: "21 tags", change: withTags(tooMany...), want: "1 to 20 tag IDs"},
-		{name: "tag 0", change: withTags(2, 0), want: "positive"},
+		{name: "tag 0", change: withTags(12, 0), want: "positive"},
 		{name: "negative tag", change: withTags(-1), want: "positive"},
-		{name: "repeated tag", change: withTags(2, 71, 2), want: "must not repeat"},
+		{name: "repeated tag", change: withTags(12, 40, 12), want: "must not repeat"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -166,7 +167,7 @@ func TestRequests(t *testing.T) {
 
 			want := []seen{
 				{path: "api/documents/", query: "page_size=1&fields=id"},
-				{path: "api/documents/", query: "tags__id__in=2,71&ordering=id&page_size=10000&fields=id,tags,mime_type,versions"},
+				{path: "api/documents/", query: "tags__id__in=12,40&ordering=id&page_size=10000&fields=id,tags,mime_type,versions"},
 				{path: "api/documents/7/", query: "fields=id,tags,versions,content"},
 				{path: "api/documents/9/", query: "fields=id,tags,versions,content"},
 				{path: "api/documents/9/", query: "fields=id,tags,versions"},

@@ -15,7 +15,11 @@ sign-in. A JSON API, under `/api/v1/`, answers clients that present an API
 token, which `shadetree token create` issues. It reads, writes, and deletes
 vehicles and work records, recording who changed what. The
 [api package](internal/api/api.go) describes the server, and each resource
-has a package beside it. The database holds a
+has a package beside it. Pointed at paperless-ngx, `shadetree serve` also
+keeps its own copy of your paperwork: every 15 minutes it copies the
+original and OCR text of each document that carries a tag you choose into
+its file store, which the example stack backs up each night. Nothing reads
+those documents yet. The database holds a
 prototype schema for the whole MVP object model, including maintenance
 schedules that nothing reads or writes yet. The current milestone is **M3 Document intake** in the
 [roadmap](#roadmap).

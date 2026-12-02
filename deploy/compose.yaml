@@ -2,7 +2,8 @@
 # a volume, its own PostgreSQL 19 on an internal network, and a service that
 # each night writes a verified backup of the database, with copies of the
 # stored files, for another machine to pull. Shadetree also joins Traefik's
-# network, so Traefik can reach its API.
+# network, so Traefik can reach its API, and so that, once configured, it can
+# copy documents from paperless-ngx.
 #
 # Deploy it as a Portainer git stack from this repository's main branch, and
 # each change here reaches your production at its next update. Or copy it
@@ -48,6 +49,28 @@
 #                          of the nightly backup; 2 when unset.
 #   SHADETREE_BACKUP_KEEP  Optional. How many verified backups to keep; 14
 #                          when unset.
+#   SHADETREE_PAPERLESS_URL
+#                          Optional. paperless-ngx's https address, such as
+#                          https://paperless.example.net/. Setting it turns on
+#                          the scanner that copies the tagged documents into
+#                          the file store, and requires the next three. The
+#                          scanner is off only while all four are unset or
+#                          empty; setting any of the other three without the
+#                          URL stops Shadetree from starting. docs/install.md's
+#                          "Copying documents from paperless-ngx" describes
+#                          them, and how to narrow the token first.
+#   SHADETREE_PAPERLESS_ADDRESS
+#                          With the URL. The IP address and port that
+#                          Shadetree dials for paperless-ngx, such as
+#                          192.0.2.10:443, since it looks no names up.
+#   SHADETREE_PAPERLESS_TOKEN
+#                          With the URL. The API token of a paperless-ngx
+#                          user that sees the tagged documents alone: 40
+#                          lowercase hex digits.
+#   SHADETREE_PAPERLESS_TAGS
+#                          With the URL. The IDs of the tags whose documents
+#                          Shadetree copies, separated by commas, such as
+#                          4,17.
 #
 # Traefik routes only the API to Shadetree: requests for /api/ on
 # TRAEFIK_HOSTNAME reach a listener that answers the API alone, and every API
@@ -83,6 +106,14 @@ services:
       # The file store, on the data volume below. serve stops before it
       # migrates if it can't store a file there.
       SHADETREE_DATA_DIR: /data
+      # The paperless-ngx scanner, off only while all four are empty; any of
+      # the last three set without the URL stops Shadetree from starting.
+      # Its requests leave through the edge network, since backend has no
+      # way out.
+      SHADETREE_PAPERLESS_URL: ${SHADETREE_PAPERLESS_URL:-}
+      SHADETREE_PAPERLESS_ADDRESS: ${SHADETREE_PAPERLESS_ADDRESS:-}
+      SHADETREE_PAPERLESS_TOKEN: ${SHADETREE_PAPERLESS_TOKEN:-}
+      SHADETREE_PAPERLESS_TAGS: ${SHADETREE_PAPERLESS_TAGS:-}
     volumes:
       # The image's /data is owned by its non-root user, and Docker gives an
       # empty volume that owner and mode when it first creates this

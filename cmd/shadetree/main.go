@@ -1,6 +1,7 @@
 // Command shadetree imports a garage's fuel history into PostgreSQL, serves
 // the fleet list, each vehicle's fuel log, and a token-protected JSON API,
-// manages the users and API tokens, and reports its build identity.
+// copies paperwork from paperless-ngx into its own file store, manages the
+// users and API tokens, and reports its build identity.
 //
 // Usage:
 //
@@ -37,6 +38,21 @@
 // It serves until interrupted, then gives requests in progress up to 10
 // seconds to finish. It exits with status 0 when they all finish in time;
 // otherwise it closes their connections and fails with a "shut down" error.
+//
+// When SHADETREE_PAPERLESS_URL is set, serve also runs the paperless-ngx
+// scanner once it listens: a pass at once, then another 15 minutes after
+// each one ends. Each pass lists the paperless-ngx documents that carry any
+// of the configured tags, and copies the original and the OCR text of each
+// one whose file Shadetree doesn't hold yet into the file store, after
+// checking the bytes against paperless-ngx's SHA-256, then records the
+// document; see package
+// [github.com/nugget/shadetree/internal/paperless]. A pass is refused,
+// before anything is downloaded, while the token can see any document
+// outside those tags. paperless-ngx is a source, not a dependency: a pass
+// that fails is logged and tried again at the next one, and the API and the
+// health check never wait on it. An interrupt cancels the scanner's request
+// in flight, and serve waits for the scanner before it closes the
+// database.
 //
 // health asks the server that serve runs on SHADETREE_LISTEN for GET
 // /healthz, waits at most 4 seconds, and succeeds, writing "ok" to standard
@@ -124,15 +140,30 @@
 //   - SHADETREE_GARAGE_NAME: the pages' title, "Shadetree" when unset or
 //     blank.
 //   - SHADETREE_DATA_DIR: optional, the directory of the file store; see
-//     package [github.com/nugget/shadetree/internal/files]. Nothing writes
-//     files yet, and while it is unset serve opens no store. It must be an
-//     absolute path with no trailing slash, repeated slash, or . or ..
-//     element, and not /. When it is set, serve opens the store before it
-//     touches the database, creating sha256/ and tmp/ there, removes
+//     package [github.com/nugget/shadetree/internal/files]. While it is
+//     unset serve opens no store, and the scanner can't be turned on. It
+//     must be an absolute path with no trailing slash, repeated slash, or .
+//     or .. element, and not /. When it is set, serve opens the store before
+//     it touches the database, creating sha256/ and tmp/ there, removes
 //     temporary files that interrupted writes left more than a day before,
 //     and logs "file store checked". If any of that fails, serve stops
 //     before it migrates, with an error that names the variable and never
 //     the directory.
+//   - SHADETREE_PAPERLESS_URL: optional, paperless-ngx's address, which
+//     turns the scanner on. It must use https, name a host, and have no
+//     user info, query, or fragment; a path is the prefix paperless-ngx is
+//     served under. TLS verifies the certificate against its host name.
+//     It needs SHADETREE_DATA_DIR and the three variables below, which
+//     must not be set without it.
+//   - SHADETREE_PAPERLESS_ADDRESS: the IP address and port that every
+//     connection to paperless-ngx dials, such as 192.0.2.10:443, so nothing
+//     depends on looking the URL's host up. It must not be unspecified.
+//   - SHADETREE_PAPERLESS_TOKEN: the API token of a paperless-ngx user that
+//     can see the tagged documents alone, 40 lowercase hex digits. Errors
+//     and logs never include it.
+//   - SHADETREE_PAPERLESS_TAGS: the IDs of the tags whose documents the
+//     scanner copies: 1 to 20 distinct positive IDs separated by commas,
+//     without spaces, such as 4,17.
 //
 // # Diagnostics
 //
@@ -146,6 +177,15 @@
 // SIGTERM cancels work in progress: serve shuts down as described above, and
 // an import that has not yet committed fails without changing the imported
 // rows.
+//
+// serve logs "paperless scanner off" once when the scanner has no URL, and
+// otherwise "paperless scanner on", then a "paperless scan" event for each
+// pass, with its counts. A pass that can't run logs "paperless scan
+// refused", when the listing fails its checks, or "paperless scan failed".
+// Each document taken in, restored, skipped, or failed, and each stored
+// file missing, has an event of its own. They carry IDs, counts, sizes,
+// digests, and statuses: never the token, nor a document's title, text,
+// correspondent, notes, or file name.
 package main
 
 import (

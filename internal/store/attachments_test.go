@@ -28,7 +28,7 @@ func seedOwners(t *testing.T, pool *pgxpool.Pool) (user, record, registration in
 	if err != nil {
 		t.Fatalf("CreateWorkRecord() error = %v", err)
 	}
-	if err := pool.QueryRow(t.Context(), `INSERT INTO registrations (vehicle_id, jurisdiction, issued_on)
+	if err := pool.QueryRow(t.Context(), `INSERT INTO registrations (vehicle_id, jurisdiction, starts_on)
 		VALUES (1, 'US-TX', '2024-01-30') RETURNING id`).Scan(&registration); err != nil {
 		t.Fatalf("seed registration: %v", err)
 	}

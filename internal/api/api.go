@@ -44,6 +44,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/api/attachments"
 	"github.com/nugget/shadetree/internal/api/httpjson"
+	"github.com/nugget/shadetree/internal/api/registrations"
 	"github.com/nugget/shadetree/internal/api/vehicles"
 	"github.com/nugget/shadetree/internal/api/workrecords"
 	"github.com/nugget/shadetree/internal/attachment"
@@ -57,6 +58,7 @@ import (
 type Store interface {
 	vehicles.Store
 	workrecords.Store
+	registrations.Store
 	attachments.Store
 }
 
@@ -131,6 +133,7 @@ func (h *handler) routes() map[string]http.HandlerFunc {
 	}
 	maps.Copy(routes, vehicles.Routes(h.store, h.out))
 	maps.Copy(routes, workrecords.Routes(h.store, h.out))
+	maps.Copy(routes, registrations.Routes(h.store, h.out))
 	maps.Copy(routes, attachments.Routes(h.store, h.files, h.out))
 	return routes
 }

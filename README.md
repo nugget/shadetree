@@ -13,7 +13,7 @@ vehicles and fuel history into PostgreSQL, and `shadetree serve` shows the
 fleet and each vehicle's fuel log with MPG on a loopback address, without
 sign-in. A JSON API, under `/api/v1/`, answers clients that present an API
 token, which `shadetree token create` issues. It reads, writes, and deletes
-vehicles and work records, recording who changed what. It also stores
+vehicles, work records, and registrations, recording who changed what. It also stores
 files, such as scanned invoices and photos, and attaches each one to the
 vehicles, work records, and registrations it belongs to; the example stack
 backs the files up each night with the database. The

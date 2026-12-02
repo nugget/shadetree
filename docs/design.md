@@ -37,11 +37,13 @@ for intake's documents. The SQL comments describe each table and column.
   acquired; `details` holds facts such as oil capacity or tire sizes.
 - **Registrations:** a `registrations` row is one registration period: the
   jurisdiction as an ISO 3166-2 code such as `US-TX`, or an ISO 3166-1 alpha-2
-  code such as `DE` where registration is national, the plate and class, when
-  it was issued, when it expires, and what it cost. Renewing adds a row, so
-  earlier rows are the history. Anything jurisdiction-specific, such as the
-  county or a sticker number, goes in `details`. A vehicle that is never
-  registered, such as a mower, has none.
+  code such as `DE` where registration is national, the plate and class, the
+  days the period starts and expires, when it was issued, if anything records
+  that, and what it cost. A renewal paid ahead is issued months before its
+  period starts. Renewing adds a row, so earlier rows are the history.
+  Anything jurisdiction-specific, such as the county or a sticker number, goes
+  in `details`. A vehicle that is never registered, such as a mower, has
+  none.
 - **Maintenance plans:** a `job_types` row is a kind of job, such as an oil
   change, with default parts and tools. A `vehicle_jobs` row pairs a job type
   with a vehicle and holds its schedule, its own parts and tools, and notes.
@@ -95,11 +97,13 @@ Schedules, odometer readings, and due jobs:
   is `done` and not deleted. A skipped job stays due, and jobs on planned or
   in-progress records don't count. Due points are never stored, so completing
   a planned work record is what resets a schedule.
-- A vehicle's current registration is its most recently issued one that is
-  not deleted; the later row breaks a tie. Its renewal is due at `expires_on`,
-  which the jurisdiction sets, so the date is stored rather than computed, and
-  reminders count back from it. A current registration with no expiry, such
-  as a vehicle filed as kept off the road, has nothing to renew.
+- A vehicle's current registration is the one whose period starts last,
+  among those not deleted; the later row breaks a tie. A renewal paid ahead
+  is current from the day it is recorded, so its reminder stops then. Its
+  renewal is due at `expires_on`, which the jurisdiction sets, so the date is
+  stored rather than computed, and reminders count back from it. A current
+  registration with no expiry, such as a vehicle filed as kept off the road,
+  has nothing to renew.
 - An inspection that must pass before renewal, such as an emissions test in a
   Texas emissions county, is a vehicle job with a rule such as
   `{"before_registration_days": 90}`. It comes due that many days before the

@@ -102,20 +102,20 @@ func TestSchemaRejects(t *testing.T) {
 		},
 		{
 			name: "registration for an unknown vehicle",
-			sql:  `INSERT INTO registrations (vehicle_id, jurisdiction, issued_on) VALUES (-1, 'US-TX', '2026-01-01')`,
+			sql:  `INSERT INTO registrations (vehicle_id, jurisdiction, starts_on) VALUES (-1, 'US-TX', '2026-01-01')`,
 			code: foreignKeyViolation, want: "registrations_vehicle_id_fkey",
 		},
 		{
 			name: "registration without a jurisdiction",
-			sql:  `INSERT INTO registrations (vehicle_id, issued_on) VALUES ($1, '2026-01-01')`,
+			sql:  `INSERT INTO registrations (vehicle_id, starts_on) VALUES ($1, '2026-01-01')`,
 			args: []any{p.vehicle},
 			code: notNullViolation, want: "jurisdiction",
 		},
 		{
-			name: "registration without an issue date",
-			sql:  `INSERT INTO registrations (vehicle_id, jurisdiction) VALUES ($1, 'US-TX')`,
+			name: "registration without a start",
+			sql:  `INSERT INTO registrations (vehicle_id, jurisdiction, issued_on) VALUES ($1, 'US-TX', '2026-01-01')`,
 			args: []any{p.vehicle},
-			code: notNullViolation, want: "issued_on",
+			code: notNullViolation, want: "starts_on",
 		},
 		{
 			name: "users sharing a username",

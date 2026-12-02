@@ -20,6 +20,7 @@ import (
 	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/config"
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/registration"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/web"
@@ -266,6 +267,26 @@ func (pageStore) ReplaceWorkRecord(context.Context, int64, int64, workrecord.Fie
 }
 
 func (pageStore) DeleteWorkRecord(context.Context, int64, int64) error { return store.ErrNotFound }
+
+// pageStore holds no registrations, and a write finds none to change.
+func (pageStore) Registrations(context.Context, int64) ([]registration.Registration, error) {
+	return nil, nil
+}
+
+func (pageStore) Registration(context.Context, int64) (registration.Registration, error) {
+	return registration.Registration{}, store.ErrNotFound
+}
+
+func (pageStore) CreateRegistration(context.Context, int64, registration.Fields) (registration.Registration, error) {
+	return registration.Registration{}, &check.Error{Field: "vehicle_id", Problem: "no such vehicle"}
+}
+
+func (pageStore) ReplaceRegistration(context.Context, int64, int64, registration.Fields) (
+	registration.Registration, error) {
+	return registration.Registration{}, store.ErrNotFound
+}
+
+func (pageStore) DeleteRegistration(context.Context, int64, int64) error { return store.ErrNotFound }
 
 // pageStore holds no attachments, and a write finds nothing to attach to.
 func (pageStore) Attachments(context.Context, attachment.OwnerType, int64) ([]attachment.Attachment, error) {

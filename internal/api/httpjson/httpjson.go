@@ -119,6 +119,12 @@ func (o Responder) Invalid(w http.ResponseWriter, r *http.Request, detail string
 	o.JSON(w, r, http.StatusBadRequest, ErrorBody{Error: "invalid_request", Detail: detail})
 }
 
+// NoFileStore answers no_file_store, for a route that needs the file store
+// on a server that keeps no files.
+func (o Responder) NoFileStore(w http.ResponseWriter, r *http.Request) {
+	o.JSON(w, r, http.StatusNotImplemented, ErrorBody{Error: "no_file_store", Detail: "this server keeps no files"})
+}
+
 // NotFound answers not_found.
 func (o Responder) NotFound(w http.ResponseWriter, r *http.Request) {
 	o.JSON(w, r, http.StatusNotFound, ErrorBody{Error: "not_found"})

@@ -334,8 +334,7 @@ func (h handler) keepsFiles(w http.ResponseWriter, r *http.Request) bool {
 	if h.files != nil {
 		return true
 	}
-	h.out.JSON(w, r, http.StatusNotImplemented, httpjson.ErrorBody{Error: "no_file_store",
-		Detail: "this server keeps no files"})
+	h.out.NoFileStore(w, r)
 	return false
 }
 

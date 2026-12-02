@@ -15,8 +15,9 @@ sign-in. A JSON API, under `/api/v1/`, answers clients that present an API
 token, which `shadetree token create` issues. It reads, writes, and deletes
 vehicles, work records, and registrations, recording who changed what. It also stores
 files, such as scanned invoices and photos, and attaches each one to the
-vehicles, work records, and registrations it belongs to; the example stack
-backs the files up each night with the database. The
+vehicles, work records, and registrations it belongs to, and keeps what
+readers made of each file, such as its OCR text or a model's draft, beside
+it. The example stack backs the files up each night with the database. The
 [api package](internal/api/api.go) describes the server, and each resource
 has a package beside it. Pointed at paperless-ngx, `shadetree serve` also
 keeps its own copy of your paperwork: every 15 minutes it copies the

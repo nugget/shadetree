@@ -19,6 +19,7 @@ import (
 	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/check"
 	"github.com/nugget/shadetree/internal/files"
+	"github.com/nugget/shadetree/internal/reading"
 	"github.com/nugget/shadetree/internal/registration"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
@@ -129,6 +130,14 @@ func (s stubStore) ReplaceRegistration(context.Context, int64, int64, registrati
 }
 
 func (s stubStore) DeleteRegistration(context.Context, int64, int64) error { return s.fail() }
+
+func (s stubStore) Readings(context.Context, files.Digest) ([]reading.Reading, error) {
+	return nil, s.err
+}
+
+func (s stubStore) CreateReading(context.Context, int64, files.Digest, reading.Fields) (reading.Reading, error) {
+	return reading.Reading{}, s.fail()
+}
 
 func (s stubStore) Attachments(context.Context, attachment.OwnerType, int64) ([]attachment.Attachment, error) {
 	return nil, s.err

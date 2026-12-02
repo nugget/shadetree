@@ -44,6 +44,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/api/attachments"
 	"github.com/nugget/shadetree/internal/api/httpjson"
+	"github.com/nugget/shadetree/internal/api/readings"
 	"github.com/nugget/shadetree/internal/api/registrations"
 	"github.com/nugget/shadetree/internal/api/vehicles"
 	"github.com/nugget/shadetree/internal/api/workrecords"
@@ -60,6 +61,7 @@ type Store interface {
 	workrecords.Store
 	registrations.Store
 	attachments.Store
+	readings.Store
 }
 
 // Options describes the running server: what GET /api/v1/version reports,
@@ -135,5 +137,6 @@ func (h *handler) routes() map[string]http.HandlerFunc {
 	maps.Copy(routes, workrecords.Routes(h.store, h.out))
 	maps.Copy(routes, registrations.Routes(h.store, h.out))
 	maps.Copy(routes, attachments.Routes(h.store, h.files, h.out))
+	maps.Copy(routes, readings.Routes(h.store, h.files, h.out))
 	return routes
 }

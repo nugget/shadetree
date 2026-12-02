@@ -72,8 +72,13 @@ for intake's documents. The SQL comments describe each table and column.
   file on a vehicle, work record, or registration, which it names by table
   and ID, with a title, notes, and, for a file copied from paperless-ngx,
   that document's ID. A file is uploaded once and can be attached to several records, as
-  a scan that holds two invoices is to both work records. `events` record
-  who changed what, when, and why, with the values before and after;
+  a scan that holds two invoices is to both work records. A `readings` row
+  is what a reader made of a stored file: its text, such as paperless-ngx's
+  OCR, or a model's draft of the records a scan holds, with the reader's
+  name and its prompt. It belongs to the file, since it depends only on the
+  file's bytes and on what read them, and readings are only added, so a
+  better model's reading sits beside the old ones to be compared. `events`
+  record who changed what, when, and why, with the values before and after;
   nothing updates or deletes them.
 - **Stored files:** a `bytea` column whose name ends in `_sha256` names a
   file in the file store by its SHA-256, so the files a database names can

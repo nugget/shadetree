@@ -24,6 +24,7 @@ import (
 	"github.com/nugget/shadetree/internal/document"
 	"github.com/nugget/shadetree/internal/files"
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/reading"
 	"github.com/nugget/shadetree/internal/registration"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/workrecord"
@@ -65,6 +66,10 @@ var records = []record{
 	// So does an attachment, whose Fields name the file.
 	{stored: reflect.TypeFor[attachment.Attachment](), fields: reflect.TypeFor[attachment.Fields](), table: "attachments",
 		server: []string{"id", "content_type", "byte_size", "created_at", "updated_at"}},
+	// A reading names the file it reads from the request's path, and never
+	// changes.
+	{stored: reflect.TypeFor[reading.Reading](), fields: reflect.TypeFor[reading.Fields](), table: "readings",
+		server: []string{"id", "file_sha256", "created_at"}},
 }
 
 // serverKeys are the keys a stored record adds to its Fields, unless the

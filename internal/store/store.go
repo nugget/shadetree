@@ -9,18 +9,19 @@
 //
 // # Writes
 //
-// A Store writes vehicles, work records, attachments, and documents. Each
-// write checks its input in Go and returns a
+// A Store writes vehicles, work records, registrations, attachments,
+// readings, and documents. Each write checks its input in Go and returns a
 // *[github.com/nugget/shadetree/internal/check.Error] for the first problem
 // it finds. It runs in one transaction, records the acting user and the time
 // on the row, and writes an event holding the record before and after the
 // change, so nothing is lost to an edit. A deletion only marks the row
 // deleted. Rows an importer wrote return [ErrReadOnly] instead of changing.
 //
-// Documents are only added, one for each file. Nothing changes or deletes
-// one, and no importer writes them. The store records each file's digest
-// and never reads the file store: a caller commits a file there before it
-// creates the document or attachment that names it.
+// Documents are only added, one for each file, and so are readings of a
+// file. Nothing changes or deletes either, and no importer writes them. The
+// store records each file's digest and never reads the file store: a caller
+// commits a file there before it creates the document, attachment, or
+// reading that names it.
 package store
 
 import (

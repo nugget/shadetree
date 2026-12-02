@@ -12,7 +12,8 @@
 // ever repeats a value the client sent, so both are safe to log and to show,
 // even when a body carries a VIN or a plate. A detail does name keys: a
 // field by its key, and an unknown key as the client wrote it. It names no
-// key inside details, whose keys are the client's data. The codes are:
+// key inside a record's details or a reading's result, whose keys are the
+// client's data. The codes are:
 //
 //   - invalid_request (400): the body or a value breaks a rule; detail says which.
 //   - not_found (404): no such record, or it was deleted.
@@ -117,6 +118,12 @@ func (o Responder) Cleanup(r *http.Request, err error) {
 // client's values.
 func (o Responder) Invalid(w http.ResponseWriter, r *http.Request, detail string) {
 	o.JSON(w, r, http.StatusBadRequest, ErrorBody{Error: "invalid_request", Detail: detail})
+}
+
+// NoFileStore answers no_file_store, for a route that needs the file store
+// on a server that keeps no files.
+func (o Responder) NoFileStore(w http.ResponseWriter, r *http.Request) {
+	o.JSON(w, r, http.StatusNotImplemented, ErrorBody{Error: "no_file_store", Detail: "this server keeps no files"})
 }
 
 // NotFound answers not_found.

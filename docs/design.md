@@ -72,8 +72,13 @@ for intake's documents. The SQL comments describe each table and column.
   file on a vehicle, work record, or registration, which it names by table
   and ID, with a title, notes, and, for a file copied from paperless-ngx,
   that document's ID. A file is uploaded once and can be attached to several records, as
-  a scan that holds two invoices is to both work records. `events` record
-  who changed what, when, and why, with the values before and after;
+  a scan that holds two invoices is to both work records. A `readings` row
+  is what a reader made of a stored file: its text, such as paperless-ngx's
+  OCR, or a model's draft of the records a scan holds, with the reader's
+  name and its prompt. It belongs to the file, since it depends only on the
+  file's bytes and on what read them, and readings are only added, so a
+  better model's reading sits beside the old ones to be compared. `events`
+  record who changed what, when, and why, with the values before and after;
   nothing updates or deletes them.
 - **Stored files:** a `bytea` column whose name ends in `_sha256` names a
   file in the file store by its SHA-256, so the files a database names can
@@ -340,9 +345,9 @@ the developer uses it:
   UTF-8. Anything else is refused with a 400 that names the field, rather
   than guessed at, because a guess can save a value other than the one the
   client meant. The 400 never repeats a value, and names no key inside
-  `details`, whose keys are data. `details` may nest 64 levels, and its
-  numbers' exponents stay within 30 either way: PostgreSQL writes 1e100000
-  out digit by digit, and responses wrap `details` deeper still.
+  `details` or a reading's `result`, whose keys are data. Each may nest 64
+  levels, and its numbers' exponents stay within 30 either way: PostgreSQL
+  writes 1e100000 out digit by digit, and responses wrap them deeper still.
 - **Uploads:** PDF, JPEG, and PNG only, identified with `http.DetectContentType`,
   with a size cap: the API and intake take files of up to 64 MiB, and intake
   takes source text of up to 16 MiB. An upload's body is the file itself, the

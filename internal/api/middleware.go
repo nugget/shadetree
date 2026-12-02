@@ -11,7 +11,8 @@ import (
 // stalled on the database still gets an answer.
 const requestTimeout = 10 * time.Second
 
-// maxRequestBody caps request bodies in bytes.
+// maxRequestBody caps every request body but an upload's, in bytes: far
+// beyond any JSON record a person enters.
 const maxRequestBody = 1 << 20
 
 // withDeadline gives each request timeout to finish its database work.

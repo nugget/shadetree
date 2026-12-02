@@ -15,8 +15,10 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/account"
+	"github.com/nugget/shadetree/internal/attachment"
 	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/check"
+	"github.com/nugget/shadetree/internal/files"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/workrecord"
@@ -108,6 +110,25 @@ func (s stubStore) ReplaceWorkRecord(context.Context, int64, int64, workrecord.F
 }
 
 func (s stubStore) DeleteWorkRecord(context.Context, int64, int64) error { return s.fail() }
+
+func (s stubStore) Attachments(context.Context, attachment.OwnerType, int64) ([]attachment.Attachment, error) {
+	return nil, s.err
+}
+
+func (s stubStore) Attachment(context.Context, int64) (attachment.Attachment, error) {
+	return attachment.Attachment{}, s.fail()
+}
+
+func (s stubStore) CreateAttachment(context.Context, int64, attachment.Fields, attachment.File) (attachment.Attachment, error) {
+	return attachment.Attachment{}, s.fail()
+}
+
+func (s stubStore) ReplaceAttachment(context.Context, int64, int64, attachment.Fields, attachment.File) (
+	attachment.Attachment, error) {
+	return attachment.Attachment{}, s.fail()
+}
+
+func (s stubStore) DeleteAttachment(context.Context, int64, int64) error { return s.fail() }
 
 // call sends one request without a body through a fresh handler and
 // returns the response and the log it wrote.
@@ -225,8 +246,8 @@ func TestAuthentication(t *testing.T) {
 
 // TestEveryRouteRequiresAToken sends each route that New registers, without
 // a token, and expects the uniform refusal, so a route that skips
-// authentication fails here. GET routes are also sent as HEAD, and a {id}
-// wildcard is sent as 1.
+// authentication fails here. GET routes are also sent as HEAD, a {id}
+// wildcard is sent as 1, and a {sha256} wildcard as a synthetic digest.
 func TestEveryRouteRequiresAToken(t *testing.T) {
 	t.Parallel()
 	routes := (&handler{}).routes()
@@ -239,6 +260,7 @@ func TestEveryRouteRequiresAToken(t *testing.T) {
 			t.Fatalf("route %q has no method", pattern)
 		}
 		path = strings.ReplaceAll(path, "{id}", "1")
+		path = strings.ReplaceAll(path, "{sha256}", strings.Repeat("ab", 32))
 		if strings.ContainsAny(path, "{}") {
 			t.Fatalf("route %q has a wildcard this test cannot fill", pattern)
 		}
@@ -311,6 +333,34 @@ func TestBodyLimit(t *testing.T) {
 		"Authorization", "Bearer "+goodToken, "Content-Type", "application/json")
 	if got := strings.TrimSpace(w.Body.String()); w.Code != http.StatusRequestEntityTooLarge || got != `{"error":"too_large"}` {
 		t.Fatalf("POST of %d bytes = %d %s, want 413 too_large", len(body), w.Code, got)
+	}
+}
+
+// TestUploadBodyLimit checks that the upload route, alone, takes a body
+// past maxRequestBody, since its body is a whole file.
+func TestUploadBodyLimit(t *testing.T) {
+	t.Parallel()
+	fileStore, err := files.Open(t.TempDir())
+	if err != nil {
+		t.Fatalf("files.Open() error = %v", err)
+	}
+	t.Cleanup(func() {
+		if err := fileStore.Close(); err != nil {
+			t.Errorf("Close() error = %v", err)
+		}
+	})
+	h, err := New(stubAuth{}, stubStore{}, Options{Files: fileStore}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	// A PNG's signature is all it takes to sniff as one.
+	body := "\x89PNG\r\n\x1a\n" + strings.Repeat("x", maxRequestBody)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/v1/files", strings.NewReader(body))
+	r.Header.Set("Authorization", "Bearer "+goodToken)
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusCreated {
+		t.Fatalf("POST /api/v1/files of %d bytes = %d %s, want 201", len(body), w.Code, w.Body.String())
 	}
 }
 

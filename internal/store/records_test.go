@@ -18,6 +18,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/nugget/shadetree/internal/attachment"
 	"github.com/nugget/shadetree/internal/civil"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/document"
@@ -58,6 +59,9 @@ var records = []record{
 	{stored: reflect.TypeFor[document.Document](), fields: reflect.TypeFor[document.Fields](), table: "documents",
 		server: []string{"id", "file_sha256", "content_type", "byte_size", "text_sha256",
 			"created_at", "updated_at"}},
+	// So does an attachment, whose Fields name the file.
+	{stored: reflect.TypeFor[attachment.Attachment](), fields: reflect.TypeFor[attachment.Fields](), table: "attachments",
+		server: []string{"id", "content_type", "byte_size", "created_at", "updated_at"}},
 }
 
 // serverKeys are the keys a stored record adds to its Fields, unless the

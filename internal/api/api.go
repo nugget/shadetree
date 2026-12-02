@@ -23,7 +23,9 @@
 // A request's database work, authentication included, gets 10 seconds, so
 // it ends well inside the server's write timeout and a stalled database
 // still gets the client an answer. Bodies are capped at 1 MiB, far beyond
-// any record a person enters.
+// any record a person enters, except an upload's, which is a whole file of
+// up to [attachment.MaxBytes]. An upload or a download gets minutes to move
+// its bytes, which the server's own timeouts would cut off.
 //
 // # Responses and logs
 //
@@ -40,10 +42,13 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/nugget/shadetree/internal/api/attachments"
 	"github.com/nugget/shadetree/internal/api/httpjson"
 	"github.com/nugget/shadetree/internal/api/vehicles"
 	"github.com/nugget/shadetree/internal/api/workrecords"
+	"github.com/nugget/shadetree/internal/attachment"
 	"github.com/nugget/shadetree/internal/buildinfo"
+	"github.com/nugget/shadetree/internal/files"
 )
 
 // Store is the record access the routes need, which
@@ -52,15 +57,21 @@ import (
 type Store interface {
 	vehicles.Store
 	workrecords.Store
+	attachments.Store
 }
 
-// Options describes the running server, which GET /api/v1/version reports.
+// Options describes the running server: what GET /api/v1/version reports,
+// and where it keeps files.
 type Options struct {
 	// Build is the running binary's identity, usually [buildinfo.Read].
 	Build buildinfo.Info
 	// StartedAt is when the server started. It is reported in UTC to the
 	// second, and left out when zero.
 	StartedAt time.Time
+	// Files is the file store that uploads go into and downloads come
+	// from, or nil when the server keeps no files, as when serve runs
+	// without SHADETREE_DATA_DIR.
+	Files *files.Store
 }
 
 // handler holds what the routes share. It is not modified after New
@@ -68,6 +79,7 @@ type Options struct {
 type handler struct {
 	auth    Authenticator
 	store   Store
+	files   *files.Store
 	out     httpjson.Responder
 	logger  *slog.Logger
 	release versionResponse
@@ -86,19 +98,27 @@ func New(auth Authenticator, s Store, opts Options, logger *slog.Logger) (http.H
 	case logger == nil:
 		return nil, errors.New("nil logger")
 	}
-	h := &handler{auth: auth, store: s, out: httpjson.NewResponder(logger), logger: logger,
+	h := &handler{auth: auth, store: s, files: opts.Files, out: httpjson.NewResponder(logger), logger: logger,
 		release: versionResponse{Info: opts.Build, StartedAt: opts.StartedAt.UTC().Truncate(time.Second)}}
 	mux := http.NewServeMux()
 	for pattern, route := range h.routes() {
-		mux.HandleFunc(pattern, route)
+		mux.Handle(pattern, http.MaxBytesHandler(route, bodyLimit(pattern)))
 	}
 
 	var next http.Handler = mux
 	next = h.authenticate(next)
 	next = withDeadline(next, requestTimeout)
-	next = http.MaxBytesHandler(next, maxRequestBody)
 	next = securityHeaders(next)
 	return h.logRequests(next), nil
+}
+
+// bodyLimit is the most bytes a request to the route at pattern may send:
+// a whole file to the upload route, and maxRequestBody to every other.
+func bodyLimit(pattern string) int64 {
+	if pattern == attachments.UploadRoute {
+		return attachment.MaxBytes
+	}
+	return maxRequestBody
 }
 
 // routes returns every route by its [http.ServeMux] pattern: this package's
@@ -111,5 +131,6 @@ func (h *handler) routes() map[string]http.HandlerFunc {
 	}
 	maps.Copy(routes, vehicles.Routes(h.store, h.out))
 	maps.Copy(routes, workrecords.Routes(h.store, h.out))
+	maps.Copy(routes, attachments.Routes(h.store, h.files, h.out))
 	return routes
 }

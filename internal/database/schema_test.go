@@ -172,8 +172,14 @@ func TestSchemaRejects(t *testing.T) {
 		},
 		{
 			name: "attachment without an owner",
-			sql:  `INSERT INTO attachments (owner_id, url) VALUES (1, 'https://example.com/manual.pdf')`,
+			sql: `INSERT INTO attachments (owner_id, file_sha256, content_type, byte_size)
+				VALUES (1, sha256('attachment without an owner'), 'application/pdf', 1)`,
 			code: notNullViolation, want: "owner_type",
+		},
+		{
+			name: "attachment without a file",
+			sql:  `INSERT INTO attachments (owner_type, owner_id, content_type, byte_size) VALUES ('vehicles', 1, 'application/pdf', 1)`,
+			code: notNullViolation, want: "file_sha256",
 		},
 		// Each document case has a digest of its own, so no case waits on
 		// another's row.
@@ -280,9 +286,8 @@ func TestStoredFileColumns(t *testing.T) {
 	}
 	slices.Sort(got)
 	want := []string{
-		// Nothing writes it yet. The migration that adds its writer makes it
-		// bytea while the table is still empty.
-		"attachments.file_sha256 text",
+		// An attachment's file.
+		"attachments.file_sha256 bytea",
 		// A token's hash, which names no file.
 		"auth_tokens.secret_hash bytea",
 		// A document's file, and its source's text for it.

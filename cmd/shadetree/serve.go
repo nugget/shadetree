@@ -120,7 +120,8 @@ func serveWith(ctx context.Context, logger *slog.Logger, getenv func(string) str
 	if err != nil {
 		return fmt.Errorf("build pages: %w", err)
 	}
-	apiHandler, err := api.New(account.New(pool, account.Options{}), records, api.Options{Build: build, StartedAt: started}, logger)
+	apiHandler, err := api.New(account.New(pool, account.Options{}), records,
+		api.Options{Build: build, StartedAt: started, Files: fileStore}, logger)
 	if err != nil {
 		return fmt.Errorf("build API: %w", err)
 	}

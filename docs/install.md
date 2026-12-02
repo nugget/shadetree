@@ -166,9 +166,11 @@ Environment variables:
 - `serve` only: `SHADETREE_GARAGE_NAME` is optional, titles the pages, and
   defaults to `Shadetree`.
 - `serve`: `SHADETREE_DATA_DIR` is optional and names the directory of
-  Shadetree's file store, where each file is named by its SHA-256. The
-  paperless-ngx scanner copies files into it; while it is unset, `serve`
-  opens no store, and the scanner can't be turned on. When set,
+  Shadetree's file store, where each file is named by its SHA-256. Files
+  uploaded through the API, and the documents that the paperless-ngx
+  scanner copies, are kept there. While it is unset, `serve` opens no store:
+  the API's routes that store, send, or attach a file answer
+  `no_file_store`, and the scanner can't be turned on. When set,
   it must be an absolute path, such as `/data`, with no trailing slash,
   repeated slash, or `.` or `..` element, and not `/`. At start, before it
   touches the database, `serve` creates `sha256/` and `tmp/` there, with
@@ -191,7 +193,7 @@ Environment variables:
   its value, though it does not use them.
 
 Later milestones add their settings here, such as the public URL and
-intake's model server in M3, and the logo in M4. Nothing reads a forwarded
+intake's model server in M4, and the logo in M5. Nothing reads a forwarded
 client address yet, so there is no setting for trusted proxy networks.
 
 ## Accounts and tokens
@@ -242,7 +244,7 @@ paperless-ngx's own SHA-256 before it records the document, and names
 each file by its SHA-256, never by anything paperless-ngx calls it. The
 nightly backup copies the files beside the database. The scanner only
 reads: it sends nothing but GET requests. Nothing in Shadetree reads the
-documents yet; that comes later in M3.
+documents yet; that comes in M4.
 
 The token lives in Shadetree's container, on a host that serves the
 internet, so the paperless-ngx user it belongs to must see the tagged

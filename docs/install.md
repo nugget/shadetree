@@ -366,11 +366,13 @@ one `paperless scan` event for each pass, whose counts tell how it went:
 - `in_scope` counts the tagged documents, and `visible` the documents the
   token sees. They are equal once the token is narrowed, and `in_scope`
   should equal paperless-ngx's own count for the tags.
-- The first pass should show `taken` plus `skipped` equal to `in_scope`,
-  with `failed` at 0, and the next, `held` in place of `taken`. From then
-  on, a healthy pass reads `held` plus `skipped` equal to `in_scope`, with
-  `failed` and `missing_files` at 0. A pass that finds nothing new sends
-  two small requests.
+- The first pass should show `taken`, `held`, and `skipped` adding up to
+  `in_scope`, with `failed` at 0. `held` counts any document whose
+  original is the same bytes as one taken in earlier in the pass, since
+  Shadetree keeps those bytes once. The next pass shows `held` in place of
+  `taken`, and from then on a healthy pass reads `held` plus `skipped`
+  equal to `in_scope`, with `failed` and `missing_files` at 0. A pass that
+  finds nothing new sends two small requests.
 - The event is at WARN when nothing is in scope or anything failed or is
   missing, and `stopped` is true when the pass ended before it reached
   every document: after an hour, at shutdown, or after three failures in a

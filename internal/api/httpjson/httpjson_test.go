@@ -20,7 +20,7 @@ import (
 
 // input is a synthetic route input with the shapes that decoding errors
 // name: a string, an integer, a time, a list of objects holding a value
-// type with its own rules, and free-form details.
+// type with its own rules, and free-form details and result.
 type input struct {
 	Name  string    `json:"name"`
 	Count int       `json:"count"`
@@ -30,6 +30,7 @@ type input struct {
 		When when   `json:"when"`
 	} `json:"items"`
 	Details json.RawMessage `json:"details"`
+	Result  json.RawMessage `json:"result"`
 }
 
 // when stands in for a value type such as a date: it accepts only "ok", and
@@ -123,6 +124,12 @@ func TestDecode(t *testing.T) {
 			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"details: holds a repeated key"}`},
 		{name: "details repeated", contentType: jsonType, body: `{"details": {}, "details": {}}`,
 			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"details: is repeated"}`},
+		// A reading's result is free-form too.
+		{name: "a repeated key in a result", contentType: jsonType,
+			body:       `{"result": {"pages": [{"s3cr3t": 1, "s3cr3t": 2}]}}`,
+			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"result: holds a repeated key"}`},
+		{name: "result repeated", contentType: jsonType, body: `{"result": {}, "result": {}}`,
+			wantStatus: http.StatusBadRequest, wantBody: `{"error":"invalid_request","detail":"result: is repeated"}`},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -150,8 +157,8 @@ func TestDecode(t *testing.T) {
 				t.Fatalf("Decode() = %t, answered %d %s; want false, %d %s", decoded, w.Code, got, test.wantStatus, test.wantBody)
 			}
 			// A refusal never repeats a value the client sent, or a key inside
-			// details, in the response or the log. It may name other keys, such
-			// as an unknown one.
+			// details or result, in the response or the log. It may name other
+			// keys, such as an unknown one.
 			for _, out := range []string{w.Body.String(), log} {
 				if strings.Contains(out, "xxxx") || strings.Contains(out, "s3cr3t") {
 					t.Errorf("a refusal repeats the body:\n%s", out)

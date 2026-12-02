@@ -83,8 +83,8 @@ func ParseID(text string) (int64, bool) {
 // naming the field when it can. It builds the text only from JSON pointers,
 // Go types, and check.Error problems, never from err.Error(), because the
 // decoder's own messages quote the client's values. A key repeated inside
-// details is reported as details alone: details is the one free-form object
-// a body holds, so its keys are the client's data, not field names.
+// a free-form object, such as details, is reported as that object alone,
+// since its keys are the client's data, not field names.
 func describeJSONError(err error) string {
 	var semantic *jsonv2.SemanticError
 	var syntactic *jsontext.SyntacticError
@@ -93,8 +93,8 @@ func describeJSONError(err error) string {
 	case errors.Is(err, io.EOF):
 		return "body: must be a JSON object"
 	case errors.As(err, &syntactic) && errors.Is(err, jsontext.ErrDuplicateName):
-		if strings.HasPrefix(string(syntactic.JSONPointer), "/details/") {
-			return "details: holds a repeated key"
+		if name, ok := freeFormObject(syntactic.JSONPointer); ok {
+			return name + ": holds a repeated key"
 		}
 		return fieldPath(syntactic.JSONPointer) + ": is repeated"
 	case !errors.As(err, &semantic):
@@ -129,11 +129,28 @@ func kindMismatch(e *jsonv2.SemanticError) bool {
 	return e.Err == nil || errors.Is(e.Err, strconv.ErrSyntax) || errors.Is(e.Err, strconv.ErrRange)
 }
 
+// freeForm names the objects whose keys are the client's data rather than
+// field names: a record's details, and a reading's result. Every body that
+// holds one holds it at the top level.
+var freeForm = []string{"details", "result"}
+
+// freeFormObject returns the free-form object that p points inside, if any.
+// A pointer to the object itself is not inside it: the object's own key is
+// a field name.
+func freeFormObject(p jsontext.Pointer) (string, bool) {
+	for _, name := range freeForm {
+		if strings.HasPrefix(string(p), "/"+name+"/") {
+			return name, true
+		}
+	}
+	return "", false
+}
+
 // fieldPath writes a JSON pointer, such as /lines/0/kind, the way validation
 // errors name fields: "lines[0].kind". The root is "body". It takes any
-// integer token for an array index, which holds because only details has
-// keys of the client's choosing, and describeJSONError never passes it a
-// pointer into details.
+// integer token for an array index, which holds because only the free-form
+// objects have keys of the client's choosing, and describeJSONError never
+// passes it a pointer into one.
 func fieldPath(p jsontext.Pointer) string {
 	var b strings.Builder
 	i := 0

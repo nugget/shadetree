@@ -12,7 +12,8 @@
 // ever repeats a value the client sent, so both are safe to log and to show,
 // even when a body carries a VIN or a plate. A detail does name keys: a
 // field by its key, and an unknown key as the client wrote it. It names no
-// key inside details, whose keys are the client's data. The codes are:
+// key inside a record's details or a reading's result, whose keys are the
+// client's data. The codes are:
 //
 //   - invalid_request (400): the body or a value breaks a rule; detail says which.
 //   - not_found (404): no such record, or it was deleted.

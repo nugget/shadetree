@@ -115,6 +115,11 @@ func TestReadingRoutes(t *testing.T) {
 		{name: "create with a server-owned key", method: http.MethodPost, path: path, files: fileStore,
 			body: `{"reader": "m", "result": {}, "id": 9}`, status: http.StatusBadRequest,
 			want: `{"error":"invalid_request","detail":"body: unknown field \"id\""}`, calls: []storeCall{}},
+		// A result's keys are the document's data, so a refusal never names
+		// one.
+		{name: "create with a repeated key in the result", method: http.MethodPost, path: path, files: fileStore,
+			body: `{"reader": "m", "result": {"s3cr3t": 1, "s3cr3t": 2}}`, status: http.StatusBadRequest,
+			want: `{"error":"invalid_request","detail":"result: holds a repeated key"}`, calls: []storeCall{}},
 		{name: "create without a file store", method: http.MethodPost, path: path, body: `{"reader": "m", "result": {}}`,
 			status: http.StatusNotImplemented, want: `{"error":"no_file_store","detail":"this server keeps no files"}`,
 			calls: []storeCall{}},

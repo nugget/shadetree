@@ -37,11 +37,13 @@ func (c *clock) Advance(d time.Duration) {
 }
 
 // newService returns a Service on a fresh, migrated database, with a clock
-// that starts at the database's current time.
+// that starts at the database's current time. The clock starts on a whole
+// microsecond, as PostgreSQL stores times, so a time read back from the
+// database equals the one written, even where clocks tell nanoseconds.
 func newService(t *testing.T) (*account.Service, *clock, *pgxpool.Pool) {
 	t.Helper()
 	pool := dbtest.NewPool(t)
-	c := &clock{now: time.Now()}
+	c := &clock{now: time.Now().Truncate(time.Microsecond)}
 	return account.New(pool, account.Options{Now: c.Now, CheapHashes: true}), c, pool
 }
 

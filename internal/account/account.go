@@ -153,6 +153,11 @@ type Principal struct {
 type Options struct {
 	Now    func() time.Time
 	Random io.Reader
+	// CheapHashes, for tests alone, hashes new passwords at Argon2id's
+	// least cost, which is easy to crack, so that tests that set passwords
+	// don't each spend 64 MiB and most of a second. Every hash records its
+	// own cost, so either kind verifies.
+	CheapHashes bool
 }
 
 // Service reads and changes users and tokens in a Shadetree database. It
@@ -166,12 +171,18 @@ type Service struct {
 	// hashing holds a token for each password hash in progress; see
 	// [maxConcurrentHashes].
 	hashing chan struct{}
+	// hashParams is the cost of new password hashes.
+	hashParams argonParams
 }
 
 // New returns a Service for db, which must be non-nil and migrated. The
 // caller keeps ownership of db.
 func New(db *pgxpool.Pool, opts Options) *Service {
-	s := &Service{db: db, now: opts.Now, random: opts.Random, hashing: make(chan struct{}, maxConcurrentHashes)}
+	s := &Service{db: db, now: opts.Now, random: opts.Random, hashing: make(chan struct{}, maxConcurrentHashes),
+		hashParams: newHashParams}
+	if opts.CheapHashes {
+		s.hashParams = cheapHashParams
+	}
 	if s.now == nil {
 		s.now = time.Now
 	}

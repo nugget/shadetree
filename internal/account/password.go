@@ -48,6 +48,9 @@ type argonParams struct {
 // so these can change without locking anyone out.
 var newHashParams = argonParams{memory: 64 * 1024, time: 3, threads: 4}
 
+// cheapHashParams are Argon2id's least cost, for [Options.CheapHashes].
+var cheapHashParams = argonParams{memory: 8, time: 1, threads: 1}
+
 // Salt and key lengths, in bytes, of a new hash.
 const (
 	saltBytes = 16
@@ -66,14 +69,14 @@ const maxConcurrentHashes = 2
 const dummyHash = "$argon2id$v=19$m=65536,t=3,p=4$ZWKIbMZtmFw5y7qO98/J7Q$" +
 	"dOv+lgMe2N9F/IIW3vdWoiddovCXRlXkMGnApoHq6DM"
 
-// hashPassword returns the encoded Argon2id hash of password with a salt
-// read from random, in the PHC string format that names its parameters.
-func hashPassword(random io.Reader, password string) (string, error) {
+// hashPassword returns the encoded Argon2id hash of password at cost p,
+// with a salt read from random, in the PHC string format that names its
+// parameters.
+func hashPassword(random io.Reader, p argonParams, password string) (string, error) {
 	salt := make([]byte, saltBytes)
 	if _, err := io.ReadFull(random, salt); err != nil {
 		return "", fmt.Errorf("read random bytes: %w", err)
 	}
-	p := newHashParams
 	key := argon2.IDKey([]byte(password), salt, p.time, p.memory, p.threads, keyBytes)
 	return encodeHash(p, salt, key), nil
 }

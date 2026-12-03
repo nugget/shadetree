@@ -113,8 +113,11 @@ db-destroy: db-down
     if docker volume inspect {{db_volume}} >/dev/null 2>&1; then docker volume rm {{db_volume}} >/dev/null; fi
 
 # Race detection and coverage in one run; tests are never served from cache.
+# At most four packages, each running four tests at once, as on a four-core
+# CI runner: each test holds up to five connections, and the test server
+# allows 100, which a many-core machine's default parallelism exhausts.
 test: db-up
-    go test -race -count=1 -timeout=5m -coverprofile=coverage.out ./...
+    go test -race -count=1 -p 4 -parallel 4 -timeout=5m -coverprofile=coverage.out ./...
 
 # Build the scanner for the host before selecting source-analysis targets.
 _vuln-tool:

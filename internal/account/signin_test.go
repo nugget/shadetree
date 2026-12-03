@@ -107,7 +107,7 @@ func TestPasswordLinks(t *testing.T) {
 		AND data->>'username' = 'alice' AND NOT data::text LIKE '%argon2id%'`); n != 2 {
 		t.Errorf("password_set events = %d, want 2 holding no hash", n)
 	}
-	if n := count(t, pool, `SELECT count(*) FROM users WHERE password_hash LIKE '$argon2id$v=19$m=65536,t=3,p=4$%'`); n != 1 {
+	if n := count(t, pool, `SELECT count(*) FROM users WHERE password_hash LIKE '$argon2id$v=19$%'`); n != 1 {
 		t.Errorf("users with an Argon2id hash = %d, want 1", n)
 	}
 }

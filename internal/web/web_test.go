@@ -42,7 +42,7 @@ func newHandler(t *testing.T) (http.Handler, *bytes.Buffer, *account.Service) {
 	if err != nil {
 		t.Fatalf("load timezone: %v", err)
 	}
-	accounts := account.New(pool, account.Options{})
+	accounts := account.New(pool, account.Options{CheapHashes: true})
 	if _, err := accounts.AddUser(t.Context(), "alice", "Alice Example", false); err != nil {
 		t.Fatalf("AddUser() error = %v", err)
 	}

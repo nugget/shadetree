@@ -42,7 +42,7 @@ func newService(t *testing.T) (*account.Service, *clock, *pgxpool.Pool) {
 	t.Helper()
 	pool := dbtest.NewPool(t)
 	c := &clock{now: time.Now()}
-	return account.New(pool, account.Options{Now: c.Now}), c, pool
+	return account.New(pool, account.Options{Now: c.Now, CheapHashes: true}), c, pool
 }
 
 func count(t *testing.T, pool *pgxpool.Pool, query string, args ...any) int {

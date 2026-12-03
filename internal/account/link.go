@@ -93,23 +93,28 @@ func (s *Service) SetPassword(ctx context.Context, secret, password string) (str
 	if err := CheckPassword(password); err != nil {
 		return "", err
 	}
+	// A bad link costs no hashing. The hash is made outside the
+	// transaction, so no connection waits on it, and the link is checked
+	// again, locked, since it may have been used or ended meanwhile.
+	if _, err := s.PasswordLink(ctx, secret); err != nil {
+		return "", err
+	}
+	done, err := s.hashSlot(ctx)
+	if err != nil {
+		return "", err
+	}
+	hash, err := hashPassword(s.random, s.hashParams, password)
+	done()
+	if err != nil {
+		return "", err
+	}
 	var username string
-	err := s.inTx(ctx, func(tx pgx.Tx) error {
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
 		linkID, name, err := s.lockLink(ctx, tx, secret)
 		if err != nil {
 			return err
 		}
 		username = name
-		// The link is checked before hashing, so a bad one costs nothing.
-		done, err := s.hashSlot(ctx)
-		if err != nil {
-			return err
-		}
-		hash, err := hashPassword(s.random, password)
-		done()
-		if err != nil {
-			return err
-		}
 		var userID int64
 		if err := tx.QueryRow(ctx, `UPDATE users SET password_hash = $2
 			WHERE id = (SELECT user_id FROM password_links WHERE id = $1) RETURNING id`, linkID, hash).

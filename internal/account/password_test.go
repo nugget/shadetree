@@ -16,16 +16,31 @@ func TestDummyHash(t *testing.T) {
 	}
 }
 
+// TestCheapHashes checks that cheap hashes are what tests ask for, and
+// verify like any other.
+func TestCheapHashes(t *testing.T) {
+	t.Parallel()
+	if s := New(nil, Options{}); s.hashParams != newHashParams {
+		t.Fatalf("New() hashes at %v, want %v", s.hashParams, newHashParams)
+	}
+	s := New(nil, Options{CheapHashes: true})
+	hash, err := hashPassword(rand.Reader, s.hashParams, "correct horse battery staple")
+	if err != nil || !strings.HasPrefix(hash, "$argon2id$v=19$m=8,t=1,p=1$") ||
+		!passwordMatches("correct horse battery staple", hash) {
+		t.Fatalf("a cheap hash = %q, %v; want one that verifies", hash, err)
+	}
+}
+
 func TestPasswordHashes(t *testing.T) {
 	t.Parallel()
-	hash, err := hashPassword(rand.Reader, "correct horse battery staple")
+	hash, err := hashPassword(rand.Reader, newHashParams, "correct horse battery staple")
 	if err != nil {
 		t.Fatalf("hashPassword() error = %v", err)
 	}
 	if !passwordMatches("correct horse battery staple", hash) || passwordMatches("correct horse battery stapler", hash) {
 		t.Fatalf("passwordMatches() disagrees with the hash %q", hash)
 	}
-	again, err := hashPassword(rand.Reader, "correct horse battery staple")
+	again, err := hashPassword(rand.Reader, newHashParams, "correct horse battery staple")
 	if err != nil || again == hash {
 		t.Fatalf("hashPassword() twice = %q, %v; want a fresh salt each time", again, err)
 	}

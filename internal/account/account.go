@@ -92,8 +92,12 @@ var (
 	ErrUserDisabled = errors.New("user is disabled")
 )
 
+// MaxUsernameLength is the longest username, in bytes, that
+// [Service.AddUser] accepts.
+const MaxUsernameLength = 32
+
 // usernamePattern is the form [Service.AddUser] accepts.
-var usernamePattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+var usernamePattern = regexp.MustCompile(fmt.Sprintf(`^[a-z][a-z0-9_-]{0,%d}$`, MaxUsernameLength-1))
 
 // maxNameRunes bounds display names and token names.
 const maxNameRunes = 100

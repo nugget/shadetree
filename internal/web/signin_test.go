@@ -10,9 +10,11 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/nugget/shadetree/internal/account"
 )
@@ -93,6 +95,7 @@ type signInRequest struct {
 	// "cleared" for one that deletes it, and "" for none.
 	wantCookie string
 	want       []string
+	wantNot    []string
 }
 
 // answer is what a handler answered.
@@ -195,7 +198,10 @@ func TestSignInRoutes(t *testing.T) {
 			header: map[string]string{"Sec-Fetch-Site": "cross-site"}, wantStatus: http.StatusForbidden},
 
 		{name: "password form", path: PasswordLinkPath(goodLink), wantStatus: http.StatusOK,
-			want: []string{`name="token" value="` + goodLink + `"`, `name="username" value="alice"`}},
+			want: []string{`name="token" value="` + goodLink + `"`, `name="username" value="alice"`},
+			// Browsers count UTF-16 units, so a length limit would refuse
+			// passwords the server takes.
+			wantNot: []string{"minlength", "maxlength"}},
 		{name: "password form for a dead link", path: PasswordLinkPath(strings.Repeat("4", 64)),
 			wantStatus: http.StatusNotFound, want: []string{"This link doesn't work"}},
 		{name: "password form during an outage", path: PasswordLinkPath(goodLink), accounts: outage,
@@ -224,6 +230,11 @@ func TestSignInRoutes(t *testing.T) {
 			for _, want := range test.want {
 				if !strings.Contains(got.body, want) {
 					t.Errorf("body lacks %q; body:\n%s", want, got.body)
+				}
+			}
+			for _, unwanted := range test.wantNot {
+				if strings.Contains(got.body, unwanted) {
+					t.Errorf("body holds %q", unwanted)
 				}
 			}
 			if !strings.HasPrefix(test.path, "/static/") && got.header.Get("Cache-Control") != "no-store" {
@@ -303,6 +314,35 @@ func TestSignInThrottle(t *testing.T) {
 	}
 	if code := attempt("198.51.100.1:1234", "bob", "wrong"); code != http.StatusTooManyRequests {
 		t.Fatalf("31st attempt from one address = %d, want 429", code)
+	}
+	// Names too long to be usernames share one account key, so each new
+	// one counts against the others rather than adding a key of its own.
+	for i := range 10 {
+		name := strings.Repeat("x", 40) + strconv.Itoa(i)
+		if code := attempt(fmt.Sprintf("203.0.113.%d:1234", i), name, "wrong"); code != http.StatusUnauthorized {
+			t.Fatalf("attempt %d with a long name = %d, want 401", i+1, code)
+		}
+	}
+	if code := attempt("203.0.113.99:1234", strings.Repeat("y", 1000), "wrong"); code != http.StatusTooManyRequests {
+		t.Fatalf("11th attempt with a long name = %d, want 429", code)
+	}
+}
+
+func TestAccountKey(t *testing.T) {
+	t.Parallel()
+	body := "username=alice&password=" + strings.Repeat("p", 1<<20)
+	name := body[len("username="):len("username=alice")]
+	got := accountKey(name)
+	// A key that pointed into the body would keep all of it alive.
+	shared := unsafe.StringData(got) == unsafe.StringData(name) //nolint:gosec // G103: compares two data pointers and reads nothing through them.
+	if got != "alice" || shared {
+		t.Errorf("accountKey(alice) = %q sharing the body's memory %v, want a copy", got, shared)
+	}
+	if got := accountKey(strings.Repeat("a", 33)); got != tooLong {
+		t.Errorf("accountKey(33 bytes) = %q, want the shared key", got)
+	}
+	if got := accountKey(strings.Repeat("a", 32)); got != strings.Repeat("a", 32) {
+		t.Errorf("accountKey(32 bytes) = %q, want the name", got)
 	}
 }
 

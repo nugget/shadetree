@@ -1,14 +1,17 @@
 package account_test
 
 import (
+	"crypto/rand"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/account"
+	"github.com/nugget/shadetree/internal/database/dbtest"
 )
 
 const (
@@ -226,6 +229,65 @@ func checkNoSecrets(t *testing.T, pool *pgxpool.Pool) {
 		count(t, pool, `SELECT count(*) FROM password_links WHERE length(secret_hash) <> 32`); n != 0 {
 		t.Errorf("%d stored secret hashes are not SHA-256 hashes", n)
 	}
+}
+
+// armedReader reads from crypto/rand, but first runs the function it was
+// armed with, once, so a test can change the database at the moment a
+// Service draws a secret.
+type armedReader struct {
+	mu   sync.Mutex
+	then func()
+}
+
+func (r *armedReader) arm(then func()) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.then = then
+}
+
+func (r *armedReader) Read(p []byte) (int, error) {
+	r.mu.Lock()
+	then := r.then
+	r.then = nil
+	r.mu.Unlock()
+	if then != nil {
+		then()
+	}
+	return rand.Read(p)
+}
+
+// TestSignInLosesToAPasswordChange sets a new password while a sign-in
+// with the old one is between checking it and starting its session, and
+// requires the sign-in to fail rather than leave a session the reset
+// should have ended.
+func TestSignInLosesToAPasswordChange(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	pool := dbtest.NewPool(t)
+	random := &armedReader{}
+	s := account.New(pool, account.Options{Random: random, CheapHashes: true})
+	if _, err := s.AddUser(ctx, "alice", "", false); err != nil {
+		t.Fatalf("AddUser() error = %v", err)
+	}
+	setPassword(t, s, "alice", password)
+	link, err := s.CreatePasswordLink(ctx, "alice")
+	if err != nil {
+		t.Fatalf("CreatePasswordLink() error = %v", err)
+	}
+	// SignIn draws its session's secret once the password checks out.
+	random.arm(func() {
+		if _, err := s.SetPassword(ctx, link.Secret, otherPassword); err != nil {
+			t.Errorf("SetPassword() during sign-in error = %v", err)
+		}
+	})
+	if _, err := s.SignIn(ctx, "alice", password); !errors.Is(err, account.ErrSignInFailed) ||
+		!strings.Contains(err.Error(), "changed during sign-in") {
+		t.Fatalf("SignIn() across a password change error = %v, want it refused", err)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM sessions`); n != 0 {
+		t.Fatalf("%d sessions after the refused sign-in, want none", n)
+	}
+	signIn(t, s, "alice", otherPassword, true)
 }
 
 func TestCheckPassword(t *testing.T) {

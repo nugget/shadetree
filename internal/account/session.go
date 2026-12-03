@@ -110,9 +110,28 @@ func (s *Service) SignIn(ctx context.Context, username, password string) (Starte
 	}
 	now := s.now()
 	started := Started{Secret: secret, ExpiresAt: now.Add(SessionLifetime), Principal: p}
-	if _, err := s.db.Exec(ctx, `INSERT INTO sessions (user_id, secret_hash, expires_at, last_seen_at, created_at)
-		VALUES ($1, $2, $3, $4, $4)`, p.UserID, hashSecret(secret), started.ExpiresAt, now); err != nil {
-		return Started{}, fmt.Errorf("start session for user %s: %w", quoteUsername(p.Username), database.Redact(err))
+	err = s.inTx(ctx, func(tx pgx.Tx) error {
+		// A password change or a disable that committed while the password
+		// was checked would leave this session open, since it ended only
+		// the sessions that existed then. So the user is checked again
+		// under a lock that both must wait for.
+		var current *string
+		var disabled *time.Time
+		if err := tx.QueryRow(ctx, `SELECT password_hash, disabled_at FROM users WHERE id = $1 FOR SHARE`,
+			p.UserID).Scan(&current, &disabled); err != nil {
+			return fmt.Errorf("lock user %s for sign-in: %w", quoteUsername(p.Username), database.Redact(err))
+		}
+		if current == nil || *current != *hash || disabled != nil {
+			return fmt.Errorf("%w: user %s changed during sign-in", ErrSignInFailed, quoteUsername(p.Username))
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO sessions (user_id, secret_hash, expires_at, last_seen_at, created_at)
+			VALUES ($1, $2, $3, $4, $4)`, p.UserID, hashSecret(secret), started.ExpiresAt, now); err != nil {
+			return fmt.Errorf("start session for user %s: %w", quoteUsername(p.Username), database.Redact(err))
+		}
+		return nil
+	})
+	if err != nil {
+		return Started{}, err
 	}
 	return started, nil
 }

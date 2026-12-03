@@ -74,13 +74,8 @@ func (s *Service) CreatePasswordLink(ctx context.Context, username string) (Link
 // for a link that works. A link that can't be used is an error wrapping
 // [ErrInvalidLink]; a failed query is a different error.
 func (s *Service) PasswordLink(ctx context.Context, secret string) (string, error) {
-	var username string
-	err := s.inTx(ctx, func(tx pgx.Tx) error {
-		_, name, err := s.lockLink(ctx, tx, secret)
-		username = name
-		return err
-	})
-	return username, err
+	link, err := s.checkLink(ctx, s.db, secret, "")
+	return link.username, err
 }
 
 // SetPassword uses the link with this secret: it sets the user's password,
@@ -96,7 +91,8 @@ func (s *Service) SetPassword(ctx context.Context, secret, password string) (str
 	// A bad link costs no hashing. The hash is made outside the
 	// transaction, so no connection waits on it, and the link is checked
 	// again, locked, since it may have been used or ended meanwhile.
-	if _, err := s.PasswordLink(ctx, secret); err != nil {
+	link, err := s.checkLink(ctx, s.db, secret, "")
+	if err != nil {
 		return "", err
 	}
 	done, err := s.hashSlot(ctx)
@@ -108,61 +104,72 @@ func (s *Service) SetPassword(ctx context.Context, secret, password string) (str
 	if err != nil {
 		return "", err
 	}
-	var username string
 	err = s.inTx(ctx, func(tx pgx.Tx) error {
-		linkID, name, err := s.lockLink(ctx, tx, secret)
+		// The user is locked before the link, as CreatePasswordLink and
+		// DisableUser lock them, so none of the three can deadlock another.
+		if _, err := tx.Exec(ctx, `SELECT FROM users WHERE id = $1 FOR UPDATE`, link.userID); err != nil {
+			return fmt.Errorf("lock user %s: %w", quoteUsername(link.username), database.Redact(err))
+		}
+		locked, err := s.checkLink(ctx, tx, secret, " FOR UPDATE OF l")
 		if err != nil {
 			return err
 		}
-		username = name
-		var userID int64
-		if err := tx.QueryRow(ctx, `UPDATE users SET password_hash = $2
-			WHERE id = (SELECT user_id FROM password_links WHERE id = $1) RETURNING id`, linkID, hash).
-			Scan(&userID); err != nil {
-			return fmt.Errorf("set password of user %s: %w", quoteUsername(name), database.Redact(err))
+		if _, err := tx.Exec(ctx, `UPDATE users SET password_hash = $2 WHERE id = $1`, locked.userID, hash); err != nil {
+			return fmt.Errorf("set password of user %s: %w", quoteUsername(locked.username), database.Redact(err))
 		}
-		ended, err := endUserAccess(ctx, tx, userID, s.now())
+		ended, err := endUserAccess(ctx, tx, locked.userID, s.now())
 		if err != nil {
 			return err
 		}
-		return writeEvent(ctx, tx, "users", userID, "password_set", map[string]any{
-			"username": name, "sessions_ended": ended})
+		return writeEvent(ctx, tx, "users", locked.userID, "password_set", map[string]any{
+			"username": locked.username, "sessions_ended": ended})
 	})
 	if err != nil {
 		return "", err
 	}
-	return username, nil
+	return link.username, nil
 }
 
-// lockLink finds the usable link with secret, locking it until tx ends, and
-// returns its ID and its user's username.
-func (s *Service) lockLink(ctx context.Context, tx pgx.Tx, secret string) (int64, string, error) {
+// rowQuerier is what reads one row: a pool or a transaction.
+type rowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// usableLink is a password link that can still set its user's password.
+type usableLink struct {
+	userID   int64
+	username string
+}
+
+// checkLink reads the link with secret through q, with suffix added to the
+// query, such as a lock, and returns it if it can still set a password.
+func (s *Service) checkLink(ctx context.Context, q rowQuerier, secret, suffix string) (usableLink, error) {
 	if !isSecret(secret) {
-		return 0, "", fmt.Errorf("%w: malformed", ErrInvalidLink)
+		return usableLink{}, fmt.Errorf("%w: malformed", ErrInvalidLink)
 	}
 	var (
 		id                  int64
-		username            string
+		link                usableLink
 		expiresAt           time.Time
 		endedAt, disabledAt *time.Time
 	)
-	err := tx.QueryRow(ctx, `SELECT l.id, l.expires_at, l.ended_at, u.username, u.disabled_at
+	err := q.QueryRow(ctx, `SELECT l.id, l.expires_at, l.ended_at, u.id, u.username, u.disabled_at
 		FROM password_links l JOIN users u ON u.id = l.user_id
-		WHERE l.secret_hash = $1 FOR UPDATE OF l`, hashSecret(secret)).Scan(&id, &expiresAt, &endedAt, &username,
-		&disabledAt)
+		WHERE l.secret_hash = $1`+suffix, hashSecret(secret)).Scan(&id, &expiresAt, &endedAt, &link.userID,
+		&link.username, &disabledAt)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return 0, "", fmt.Errorf("%w: unknown link", ErrInvalidLink)
+		return usableLink{}, fmt.Errorf("%w: unknown link", ErrInvalidLink)
 	}
 	if err != nil {
-		return 0, "", fmt.Errorf("look up password link: %w", database.Redact(err))
+		return usableLink{}, fmt.Errorf("look up password link: %w", database.Redact(err))
 	}
 	switch {
 	case endedAt != nil:
-		return 0, "", fmt.Errorf("%w: link %d was used or replaced", ErrInvalidLink, id)
+		return usableLink{}, fmt.Errorf("%w: link %d was used or replaced", ErrInvalidLink, id)
 	case !s.now().Before(expiresAt):
-		return 0, "", fmt.Errorf("%w: link %d expired", ErrInvalidLink, id)
+		return usableLink{}, fmt.Errorf("%w: link %d expired", ErrInvalidLink, id)
 	case disabledAt != nil:
-		return 0, "", fmt.Errorf("%w: user %s is disabled", ErrInvalidLink, quoteUsername(username))
+		return usableLink{}, fmt.Errorf("%w: user %s is disabled", ErrInvalidLink, quoteUsername(link.username))
 	}
-	return id, username, nil
+	return link, nil
 }

@@ -135,6 +135,7 @@ func TestLoadPublicURL(t *testing.T) {
 		{name: "a query", value: "https://example.com/?sentinel=1", wantErr: true},
 		{name: "an empty query", value: "https://example.com/?", wantErr: true},
 		{name: "a fragment", value: "https://example.com/#sentinel", wantErr: true},
+		{name: "an empty fragment", value: "https://example.com/#", wantErr: true},
 		{name: "user info", value: "https://sentinel@example.com", wantErr: true},
 		{name: "another scheme", value: "ftp://example.com", wantErr: true},
 		{name: "no scheme", value: "example.com", wantErr: true},

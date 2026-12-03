@@ -44,9 +44,11 @@ func LoadPublicURL(getenv func(string) string) (string, error) {
 	if raw == "" {
 		return "", nil
 	}
+	// url.Parse drops an empty fragment, so a bare # is looked for in the
+	// text: a link printed after it would never reach the server.
 	u, err := url.Parse(raw)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil ||
-		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || strings.Contains(raw, "#") {
 		return "", fmt.Errorf("%s must be an http or https URL with a host and no path, such as https://shadetree.example.com",
 			PublicURLEnv)
 	}

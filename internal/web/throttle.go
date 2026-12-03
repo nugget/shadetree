@@ -1,8 +1,11 @@
 package web
 
 import (
+	"strings"
 	"sync"
 	"time"
+
+	"github.com/nugget/shadetree/internal/account"
 )
 
 // limiter allows each key a burst of attempts, then one more per interval,
@@ -70,8 +73,23 @@ func (s signInLimits) allow(address, username string) string {
 	if !s.address.allow(address) {
 		return "address"
 	}
-	if !s.account.allow(username) {
+	if !s.account.allow(accountKey(username)) {
 		return "account"
 	}
 	return ""
+}
+
+// tooLong is the account key that every name too long to be a username
+// shares. A NUL can't start a username, so no account's key is this one.
+const tooLong = "\x00too long"
+
+// accountKey is the account limiter's key for username. It is a copy, since
+// a form value can be a slice of the whole request body, which the limiter
+// would otherwise keep alive; and a name too long to be a username shares
+// one key, so a stream of long made-up names holds little memory.
+func accountKey(username string) string {
+	if len(username) > account.MaxUsernameLength {
+		return tooLong
+	}
+	return strings.Clone(username)
 }

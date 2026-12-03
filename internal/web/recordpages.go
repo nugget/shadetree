@@ -40,7 +40,7 @@ func (a *app) workRecord(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	v, err := a.store.Vehicle(ctx, rec.VehicleID)
+	v, parent, err := a.parentVehicle(ctx, rec.VehicleID)
 	if err != nil {
 		a.serverError(w, r, err)
 		return
@@ -50,30 +50,54 @@ func (a *app) workRecord(w http.ResponseWriter, r *http.Request) {
 		a.serverError(w, r, err)
 		return
 	}
-	page := workRecordPage{frame: a.frame(r, workRecordName(rec)), Vehicle: vehicleLink(v),
+	page := workRecordPage{frame: a.frame(r, workRecordName(rec)), Vehicle: parent,
 		Facts: facts("Date", optionalDate(rec.OccurredOn), "Odometer", distance(rec.Odometer, v),
 			"Shop", rec.Vendor, "Invoice", rec.InvoiceNumber, "Total", optionalAmount(rec.CostCents),
 			"Kind", string(rec.Kind), "Status", strings.ReplaceAll(string(rec.Status), "_", " "),
 			"Imported from", importedFrom(rec.ImportSource)),
 		Notes: strings.TrimSpace(rec.Notes), Details: indented(rec.Details), Files: fileRows(files)}
 	var sum int64
-	var costed bool
+	var unpriced int
 	for _, line := range rec.Lines {
 		row := lineRow{Job: line.Job, Kind: string(line.Kind), Description: line.Description,
 			PartNumber: line.PartNumber, Cost: optionalAmount(line.CostCents)}
 		if line.Quantity != nil {
 			row.Quantity = strings.TrimSpace(line.Quantity.String() + " " + line.Unit)
 		}
-		if line.CostCents != nil {
-			sum, costed = sum+*line.CostCents, true
+		if line.CostCents == nil {
+			unpriced++
+		} else {
+			sum += *line.CostCents
 		}
 		page.Lines = append(page.Lines, row)
 	}
-	if costed {
+	// An unpriced line's cost is unknown, not zero, so lines add up only
+	// when every one has a cost.
+	switch {
+	case unpriced == 1:
+		page.TotalCheck = "One line has no cost, so the lines can't be checked against the total."
+	case unpriced > 1:
+		page.TotalCheck = strconv.Itoa(unpriced) + " lines have no cost, so the lines can't be checked against the total."
+	case len(rec.Lines) > 0:
 		page.LinesTotal = amount(sum)
 		page.TotalCheck = totalCheck(sum, rec.CostCents)
 	}
 	a.render(w, r, http.StatusOK, "workrecord", page)
+}
+
+// parentVehicle returns the vehicle a record belongs to and a link to it.
+// Deleting a vehicle leaves its records, which still get their pages, so a
+// deleted vehicle is a zero Vehicle, whose units are unknown, named without
+// a link.
+func (a *app) parentVehicle(ctx context.Context, id int64) (vehicle.Vehicle, link, error) {
+	v, err := a.store.Vehicle(ctx, id)
+	if errors.Is(err, store.ErrNotFound) {
+		return vehicle.Vehicle{}, link{Text: "a deleted vehicle"}, nil
+	}
+	if err != nil {
+		return vehicle.Vehicle{}, link{}, err
+	}
+	return v, vehicleLink(v), nil
 }
 
 // totalCheck says whether lines adding up to sum match a record's total.
@@ -120,7 +144,7 @@ func (a *app) registration(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	v, err := a.store.Vehicle(ctx, reg.VehicleID)
+	_, parent, err := a.parentVehicle(ctx, reg.VehicleID)
 	if err != nil {
 		a.serverError(w, r, err)
 		return
@@ -131,7 +155,7 @@ func (a *app) registration(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.render(w, r, http.StatusOK, "registration", registrationPage{
-		frame: a.frame(r, registrationName(reg)), Vehicle: vehicleLink(v),
+		frame: a.frame(r, registrationName(reg)), Vehicle: parent,
 		Facts: facts("Jurisdiction", reg.Jurisdiction, "Plate", reg.Plate, "Class", reg.Class,
 			"Starts", reg.StartsOn.String(), "Expires", optionalDate(reg.ExpiresOn), "Issued", optionalDate(reg.IssuedOn),
 			"Cost", optionalAmount(reg.CostCents), "Imported from", importedFrom(reg.ImportSource)),

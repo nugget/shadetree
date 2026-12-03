@@ -115,12 +115,17 @@ func indented(raw json.RawMessage) string {
 	return buf.String()
 }
 
-// distance shows an odometer reading with its unit.
+// distance shows an odometer reading with its vehicle's unit, or without
+// one when the vehicle, having been deleted, is a zero Vehicle.
 func distance(reading *int64, v vehicle.Vehicle) string {
 	if reading == nil {
 		return ""
 	}
-	return groupDigits(strconv.FormatInt(*reading, 10)) + " " + unitsOf(v).Distance
+	text := groupDigits(strconv.FormatInt(*reading, 10))
+	if v.DistanceUnit == "" {
+		return text
+	}
+	return text + " " + unitsOf(v).Distance
 }
 
 // importedFrom names an importer from a record's import_source, as the

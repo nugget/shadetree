@@ -24,7 +24,7 @@
 </tbody>
 </table>
 </div>
-{{with .LinesTotal}}<p class="check">The lines add up to {{.}}. {{$.TotalCheck}}</p>{{end}}
+{{if .LinesTotal}}<p class="check">The lines add up to {{.LinesTotal}}. {{.TotalCheck}}</p>{{else if .TotalCheck}}<p class="check">{{.TotalCheck}}</p>{{end}}
 {{else}}
 <p class="empty">No lines recorded.</p>
 {{end}}

@@ -63,6 +63,8 @@ type recordFixture struct {
 	scanFile, photoFile       int64
 	orphanFile                int64
 	scan, photo, ocr          files.Digest
+	// goneRecord and goneRegistration belong to a vehicle since deleted.
+	goneRecord, goneRegistration int64
 }
 
 func newRecordFixture(t *testing.T) recordFixture {
@@ -125,6 +127,26 @@ func newRecordFixture(t *testing.T) recordFixture {
 	if err := s.DeleteWorkRecord(ctx, 0, gone.ID); err != nil {
 		t.Fatalf("DeleteWorkRecord() error = %v", err)
 	}
+	sold, err := s.CreateVehicle(ctx, 0, vehicle.Fields{Name: "Sold Wagon", DistanceUnit: vehicle.Kilometers,
+		VolumeUnit: vehicle.Liters})
+	if err != nil {
+		t.Fatalf("CreateVehicle(sold) error = %v", err)
+	}
+	soldRecord, err := s.CreateWorkRecord(ctx, 0, workrecord.Fields{VehicleID: sold.ID, OccurredOn: &day,
+		Odometer: ptr(int64(81000)), Description: "Tires", CostCents: ptr(int64(10000)), Lines: []workrecord.Line{
+			{Description: "Tire", CostCents: ptr(int64(10000))}, {Description: "Valve stem"}}})
+	if err != nil {
+		t.Fatalf("CreateWorkRecord(sold) error = %v", err)
+	}
+	soldRegistration, err := s.CreateRegistration(ctx, 0, registration.Fields{VehicleID: sold.ID,
+		Jurisdiction: "US-TX", StartsOn: starts})
+	if err != nil {
+		t.Fatalf("CreateRegistration(sold) error = %v", err)
+	}
+	if err := s.DeleteVehicle(ctx, 0, sold.ID); err != nil {
+		t.Fatalf("DeleteVehicle() error = %v", err)
+	}
+	f.goneRecord, f.goneRegistration = soldRecord.ID, soldRegistration.ID
 	for _, fields := range []reading.Fields{
 		{Reader: "paperless-ngx", Result: json.RawMessage(`{"text": "INVOICE 1001\n<b>bold</b>"}`)},
 		{Reader: "example-model", Prompt: "Read every page.", Result: json.RawMessage(`{"invoice_number": "1001"}`)},
@@ -224,6 +246,13 @@ func TestRecordPages(t *testing.T) {
 		}},
 		{name: "a deleted record's file", path: "/attachments/" + id(f.orphanFile), status: http.StatusOK,
 			want: []string{`<p class="crumb">a deleted work record</p>`}},
+		// Deleting a vehicle leaves its records, whose units are then unknown.
+		{name: "a deleted vehicle's work record", path: "/work-records/" + id(f.goneRecord), status: http.StatusOK,
+			want: []string{`<p class="crumb">a deleted vehicle</p>`, "<dt>Odometer</dt><dd>81,000</dd>",
+				"One line has no cost, so the lines can&#39;t be checked against the total."},
+			wantNot: []string{"They match the total", "81,000 mi", "81,000 km"}},
+		{name: "a deleted vehicle's registration", path: "/registrations/" + id(f.goneRegistration),
+			status: http.StatusOK, want: []string{`<p class="crumb">a deleted vehicle</p>`}},
 		{name: "deleted work record", path: "/work-records/" + id(f.orphaned), status: http.StatusNotFound,
 			want: []string{"There is no such work record."}},
 		{name: "unknown registration", path: "/registrations/999", status: http.StatusNotFound,

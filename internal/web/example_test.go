@@ -10,10 +10,15 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/account"
+	"github.com/nugget/shadetree/internal/attachment"
+	"github.com/nugget/shadetree/internal/files"
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/reading"
+	"github.com/nugget/shadetree/internal/registration"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/web"
+	"github.com/nugget/shadetree/internal/workrecord"
 )
 
 // memoryStore is a synthetic, in-memory [web.Store] with one vehicle.
@@ -41,6 +46,35 @@ func (m memoryStore) Fills(_ context.Context, vehicleID int64) ([]fuel.Fill, err
 		return nil, nil
 	}
 	return m.fills, nil
+}
+
+// The example's vehicle has no records or paperwork.
+func (memoryStore) WorkRecords(context.Context, int64) ([]workrecord.WorkRecord, error) {
+	return nil, nil
+}
+
+func (memoryStore) WorkRecord(context.Context, int64) (workrecord.WorkRecord, error) {
+	return workrecord.WorkRecord{}, store.ErrNotFound
+}
+
+func (memoryStore) Registrations(context.Context, int64) ([]registration.Registration, error) {
+	return nil, nil
+}
+
+func (memoryStore) Registration(context.Context, int64) (registration.Registration, error) {
+	return registration.Registration{}, store.ErrNotFound
+}
+
+func (memoryStore) Attachments(context.Context, attachment.OwnerType, int64) ([]attachment.Attachment, error) {
+	return nil, nil
+}
+
+func (memoryStore) Attachment(context.Context, int64) (attachment.Attachment, error) {
+	return attachment.Attachment{}, store.ErrNotFound
+}
+
+func (memoryStore) Readings(context.Context, files.Digest) ([]reading.Reading, error) {
+	return nil, nil
 }
 
 // memoryAccounts knows one session, whose secret is "example-session", and

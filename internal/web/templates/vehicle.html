@@ -1,6 +1,62 @@
 {{define "content"}}
 <h1>{{.Name}}</h1>
 <p class="lede">{{.Description}}</p>
+{{template "facts" .Facts}}
+{{template "notes" .}}
+
+<h2>Work records</h2>
+{{if .WorkRecords}}
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Date</th><th class="num">Odometer</th><th>Work</th><th>Shop</th><th>Invoice</th><th class="num">Total</th><th class="num">Files</th></tr>
+</thead>
+<tbody>
+{{range .WorkRecords}}
+<tr>
+<td class="date"><a href="/work-records/{{.ID}}">{{or .Date "Undated"}}</a></td>
+<td class="num">{{.Odometer}}</td>
+<td>{{range .Flags}}<span class="flag">{{.}}</span> {{end}}{{.Description}}</td>
+<td>{{.Vendor}}</td>
+<td>{{.Invoice}}</td>
+<td class="num">{{.Cost}}</td>
+<td class="num">{{.Files}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+</div>
+{{else}}
+<p class="empty">No work recorded.</p>
+{{end}}
+
+<h2>Registrations</h2>
+{{if .Registrations}}
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Period</th><th>Where</th><th>Plate</th><th class="num">Cost</th><th class="num">Files</th></tr>
+</thead>
+<tbody>
+{{range .Registrations}}
+<tr>
+<td class="date"><a href="/registrations/{{.ID}}">{{.Period}}</a></td>
+<td>{{.Jurisdiction}}</td>
+<td>{{.Plate}}</td>
+<td class="num">{{.Cost}}</td>
+<td class="num">{{.Files}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+</div>
+{{else}}
+<p class="empty">No registrations recorded.</p>
+{{end}}
+
+{{template "files" .Files}}
+
+<h2>Fuel</h2>
 <dl class="stats">
 <div><dt>Fills</dt><dd>{{.Fills}}</dd></div>
 <div><dt>{{.Units.VolumeTitle}}</dt><dd>{{.TotalVolume}}</dd></div>

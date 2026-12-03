@@ -2,6 +2,7 @@ package web
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,9 +13,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/nugget/shadetree/internal/attachment"
+	"github.com/nugget/shadetree/internal/files"
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/reading"
+	"github.com/nugget/shadetree/internal/registration"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/workrecord"
 )
 
 // stubStore is a synthetic [Store]. With block set, every call waits until
@@ -64,6 +70,34 @@ func (s stubStore) Fills(ctx context.Context, _ int64) ([]fuel.Fill, error) {
 		return nil, err
 	}
 	return nil, s.fillsErr
+}
+
+func (s stubStore) WorkRecords(ctx context.Context, _ int64) ([]workrecord.WorkRecord, error) {
+	return nil, s.wait(ctx)
+}
+
+func (s stubStore) WorkRecord(ctx context.Context, _ int64) (workrecord.WorkRecord, error) {
+	return workrecord.WorkRecord{}, cmp.Or(s.wait(ctx), store.ErrNotFound)
+}
+
+func (s stubStore) Registrations(ctx context.Context, _ int64) ([]registration.Registration, error) {
+	return nil, s.wait(ctx)
+}
+
+func (s stubStore) Registration(ctx context.Context, _ int64) (registration.Registration, error) {
+	return registration.Registration{}, cmp.Or(s.wait(ctx), store.ErrNotFound)
+}
+
+func (s stubStore) Attachments(ctx context.Context, _ attachment.OwnerType, _ int64) ([]attachment.Attachment, error) {
+	return nil, s.wait(ctx)
+}
+
+func (s stubStore) Attachment(ctx context.Context, _ int64) (attachment.Attachment, error) {
+	return attachment.Attachment{}, cmp.Or(s.wait(ctx), store.ErrNotFound)
+}
+
+func (s stubStore) Readings(ctx context.Context, _ files.Digest) ([]reading.Reading, error) {
+	return nil, s.wait(ctx)
 }
 
 func TestNewRejectsMissingInputs(t *testing.T) {

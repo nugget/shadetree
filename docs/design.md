@@ -357,7 +357,9 @@ developer uses it:
   to move its bytes. File inputs accept only those types, so iOS uploads
   HEIC photos as JPEG. Files are served with the type their bytes show and
   `nosniff`; a stored file of any other type, such as OCR text, is served
-  as `application/octet-stream`.
+  as `application/octet-stream`. The pages serve them to signed-in browsers
+  without the pages' Content-Security-Policy, which would stop a browser's
+  PDF viewer, and frame only Shadetree's own files.
 - **Logging:** structured `slog` events that never include passwords, tokens,
   connection strings, VINs, plates, locations, request bodies, or a
   document's text, title, or file name.
@@ -390,8 +392,12 @@ Browser sign-in adds:
 
 ## Web UI
 
-The first pages, for checking records against their paperwork and then for
-reviewing drafts, are plain. The web UI proper arrives in M5:
+The first pages are plain and read-only. Each vehicle lists its records and
+paperwork; a work record adds up its lines against its total; and each
+attached file shows beside every reading of it, with the prompt each reader
+was given, so a person can check a record against the paper it came from
+and compare one model's reading with another's. Review pages for intake's
+drafts come next. The web UI proper arrives in M5:
 
 - Phone first: entry forms work one-handed at a fuel pump or in the shop. Inputs
   use at least a 16px font, and tap targets are at least 44px.

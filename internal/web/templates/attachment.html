@@ -1,0 +1,26 @@
+{{define "content"}}
+<p class="crumb">{{template "link" .Owner}}</p>
+<h1>{{.Title}}</h1>
+{{template "facts" .Facts}}
+{{with .Notes}}<p class="notes">{{.}}</p>{{end}}
+<div class="beside">
+<section class="scan">
+<h2>File</h2>
+{{if .Image}}<img src="{{.FileURL}}" alt="{{.Title}}">{{else}}<iframe src="{{.FileURL}}" title="{{.Title}}"></iframe>{{end}}
+<p><a href="{{.FileURL}}">Open the file by itself</a></p>
+</section>
+<section class="readings">
+<h2>Readings</h2>
+{{range .Readings}}
+<article class="reading">
+<h3>{{.Reader}}</h3>
+<p class="detail">{{.Date}}{{if .OCR}} · OCR text{{end}}</p>
+{{with .Prompt}}<details><summary>Prompt</summary><pre>{{.}}</pre></details>{{end}}
+<pre{{if not .OCR}} class="json"{{end}}>{{.Text}}</pre>
+</article>
+{{else}}
+<p class="empty">Nothing has read this file yet.</p>
+{{end}}
+</section>
+</div>
+{{end}}

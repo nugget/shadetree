@@ -179,3 +179,68 @@ button {
 }
 
 .problem { border-left-color: var(--wdw-bad); }
+
+h2 {
+  font-size: 16px;
+  font-weight: 600;
+  margin: var(--wdw-space-6) 0 var(--wdw-space-2);
+}
+
+h3 { font-size: 15px; font-weight: 600; margin: 0; }
+
+.crumb { margin: var(--wdw-space-2) 0 0; }
+.crumb a { display: inline-block; min-height: 44px; line-height: 44px; }
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--wdw-space-2) var(--wdw-space-4);
+  margin: var(--wdw-space-3) 0;
+}
+
+.facts dt { font-size: 12px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--wdw-ink-3); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+
+.mono, pre { font-family: var(--wdw-font-mono); }
+
+pre {
+  margin: 0;
+  padding: var(--wdw-space-3);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  background: var(--wdw-card);
+  border: 1px solid var(--wdw-line);
+  border-radius: var(--wdw-radius-card);
+}
+
+.files { margin: 0; padding-left: var(--wdw-space-4); }
+.files li a { display: inline-block; min-height: 44px; line-height: 44px; }
+
+.check { color: var(--wdw-ink-3); }
+
+/* A file beside its readings when there is room, one above the other on
+ * a phone. */
+.beside { display: grid; gap: var(--wdw-space-4); }
+
+@media (min-width: 60rem) {
+  .beside { grid-template-columns: 1fr 1fr; align-items: start; }
+  .scan { position: sticky; top: var(--wdw-space-2); }
+}
+
+.scan img, .scan iframe {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--wdw-line);
+  border-radius: var(--wdw-radius-card);
+  background: var(--wdw-card);
+}
+
+.scan iframe { height: 80vh; }
+.scan p a { display: inline-block; min-height: 44px; line-height: 44px; }
+
+.reading { margin-bottom: var(--wdw-space-4); }
+.reading details { margin: var(--wdw-space-2) 0; }
+.reading summary { min-height: 44px; line-height: 44px; cursor: pointer; }
+.reading pre { max-height: 70vh; overflow-y: auto; }

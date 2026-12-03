@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"log/slog"
 	"regexp"
 	"strings"
@@ -34,6 +35,11 @@ func run(t *testing.T, url string, args ...string) (string, string, error) {
 
 var tokenPattern = regexp.MustCompile(`^shadetree_([0-9a-f]{16})_[0-9a-f]{64}\n$`)
 
+// linkPattern matches what user add and user reset print after any other
+// line: when to use the link, and the link, whose secret it captures.
+var linkPattern = regexp.MustCompile(`(?:^|\n)To set alice's password, open (?:this link|this path on Shadetree's address) ` +
+	`before \d{4}-\d\d-\d\d \d\d:\d\dZ\. It works once\.\n(?:https://shadetree\.example)?/password\?token=([0-9a-f]{64})\n$`)
+
 // TestAccountCommands walks a user and a token through their lifecycle.
 func TestAccountCommands(t *testing.T) {
 	t.Parallel()
@@ -54,12 +60,39 @@ func TestAccountCommands(t *testing.T) {
 	}
 
 	fails("not found", "token", "create", "-name", "laptop", "alice")
-	if out := must("user", "add", "-admin", "-name", "Alice Example", "alice"); out != "Added user alice.\n" {
-		t.Fatalf("user add output = %q", out)
+	out, log, err := run(t, url, "user", "add", "-admin", "-name", "Alice Example", "alice")
+	link := linkPattern.FindStringSubmatch(out)
+	if err != nil || !strings.HasPrefix(out, "Added user alice.\nTo set alice's password, open this path") || link == nil {
+		t.Fatalf("user add = %q, %v; want the user added and a password link's path", out, err)
 	}
+	accounts := account.New(dbtest.OpenPool(t, url), account.Options{})
+	if name, err := accounts.PasswordLink(t.Context(), link[1]); err != nil || name != "alice" {
+		t.Fatalf("PasswordLink(printed link) = %q, %v; want alice", name, err)
+	}
+	// With a public URL, user reset prints the whole link, and only the
+	// newest link works.
+	var stdout, stderr bytes.Buffer
+	if err := runme(t.Context(), &stdout, &stderr, []string{"user", "reset", "alice"}, mapEnv(map[string]string{
+		config.DatabaseURLEnv: url, config.PublicURLEnv: "https://shadetree.example/"})); err != nil {
+		t.Fatalf("user reset: %v\n%s", err, stderr.String())
+	}
+	reset := linkPattern.FindStringSubmatch(stdout.String())
+	if !strings.HasPrefix(stdout.String(), "To set alice's password, open this link") || reset == nil ||
+		!strings.Contains(stdout.String(), "\nhttps://shadetree.example/password?token=") {
+		t.Fatalf("user reset output = %q, want a whole link", stdout.String())
+	}
+	if _, err := accounts.PasswordLink(t.Context(), link[1]); !errors.Is(err, account.ErrInvalidLink) {
+		t.Fatalf("PasswordLink(replaced link) error = %v, want ErrInvalidLink", err)
+	}
+	for _, secret := range []string{link[1], reset[1]} {
+		if strings.Contains(log+stderr.String(), secret) {
+			t.Fatalf("the log holds a password link:\n%s%s", log, stderr.String())
+		}
+	}
+	fails("not found", "user", "reset", "nobody")
 	fails("already exists", "user", "add", "alice")
 
-	out, log, err := run(t, url, "token", "create", "-name", "laptop", "-expires", "30d", "alice")
+	out, log, err = run(t, url, "token", "create", "-name", "laptop", "-expires", "30d", "alice")
 	if err != nil {
 		t.Fatalf("token create: %v\n%s", err, log)
 	}
@@ -75,7 +108,7 @@ func TestAccountCommands(t *testing.T) {
 		t.Errorf("token create log does not name public ID %s:\n%s", publicID, log)
 	}
 	// The printed token must authenticate.
-	principal, err := account.New(dbtest.OpenPool(t, url), account.Options{}).Authenticate(t.Context(), token)
+	principal, err := accounts.Authenticate(t.Context(), token)
 	if err != nil || principal.Username != "alice" || !principal.Admin {
 		t.Fatalf("Authenticate(printed token) = %+v, %v; want admin alice", principal, err)
 	}
@@ -110,13 +143,13 @@ func TestAccountCommands(t *testing.T) {
 		t.Fatalf("token revoke repeated the secret:\n%s%s", out, log)
 	}
 	must("token", "create", "-name", "script", "alice")
-	if out := must("user", "disable", "alice"); out != "Disabled user alice and revoked 1 token.\n" {
+	if out := must("user", "disable", "alice"); out != "Disabled user alice, revoked 1 token, and ended 0 sessions.\n" {
 		t.Errorf("user disable output = %q", out)
 	}
 	if users := must("user", "list"); !strings.Contains(users, "disabled") {
 		t.Errorf("user list after disable = %q, want alice disabled", users)
 	}
-	if out := must("user", "revoke-all"); out != "Revoked 0 tokens.\n" {
+	if out := must("user", "revoke-all"); out != "Revoked 0 tokens and ended 0 sessions and every password link.\n" {
 		t.Errorf("user revoke-all output = %q", out)
 	}
 }
@@ -142,6 +175,7 @@ func TestAccountCommandsRefuse(t *testing.T) {
 		{name: "lifetime too long", url: url, args: []string{"token", "create", "-name", "x", "-expires", "400d", "alice"}, want: "outside"},
 		{name: "unmigrated database", url: unmigrated, args: []string{"user", "list"}, want: "no migrations"},
 		{name: "no database URL", url: "", args: []string{"user", "list"}, want: config.DatabaseURLEnv},
+		{name: "reset without a username", url: url, args: []string{"user", "reset"}, want: "usage"},
 	}
 	if _, _, err := run(t, url, "user", "add", "alice"); err != nil {
 		t.Fatalf("user add: %v", err)

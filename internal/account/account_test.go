@@ -235,12 +235,12 @@ func TestRevocation(t *testing.T) {
 		t.Fatalf("Tokens(a token) error = %v, want one that does not repeat it", err)
 	}
 
-	revoked, err := s.DisableUser(ctx, "alice")
-	if err != nil || revoked != 0 {
-		t.Fatalf("DisableUser(alice) = %d, %v; want 0, since both her tokens are revoked", revoked, err)
+	ended, err := s.DisableUser(ctx, "alice")
+	if err != nil || ended != (account.Ended{}) {
+		t.Fatalf("DisableUser(alice) = %+v, %v; want nothing ended, since both her tokens are revoked", ended, err)
 	}
-	if again, err := s.DisableUser(ctx, "alice"); err != nil || again != 0 {
-		t.Fatalf("DisableUser(alice) again = %d, %v; want 0, nil", again, err)
+	if again, err := s.DisableUser(ctx, "alice"); err != nil || again != (account.Ended{}) {
+		t.Fatalf("DisableUser(alice) again = %+v, %v; want nothing ended, nil", again, err)
 	}
 	if _, err := s.CreateToken(ctx, "alice", "new", account.DefaultTokenLifetime); !errors.Is(err, account.ErrUserDisabled) {
 		t.Fatalf("CreateToken(disabled user) error = %v, want ErrUserDisabled", err)
@@ -249,9 +249,9 @@ func TestRevocation(t *testing.T) {
 		t.Fatalf("DisableUser(nobody) error = %v, want ErrNotFound", err)
 	}
 
-	all, err := s.RevokeAllTokens(ctx)
-	if err != nil || all != 1 {
-		t.Fatalf("RevokeAllTokens() = %d, %v; want bob's one token", all, err)
+	all, err := s.RevokeAll(ctx)
+	if err != nil || all != (account.Ended{Tokens: 1}) {
+		t.Fatalf("RevokeAll() = %+v, %v; want bob's one token", all, err)
 	}
 	if _, err := s.Authenticate(ctx, bobLaptop.Token); !errors.Is(err, account.ErrInvalidToken) {
 		t.Fatalf("Authenticate after revoke-all error = %v, want ErrInvalidToken", err)
@@ -374,10 +374,19 @@ func TestRedactsConnectionFailures(t *testing.T) {
 			return err
 		}},
 		{name: "RevokeToken", call: func() error { _, err := s.RevokeToken(ctx, issued.PublicID); return err }},
-		{name: "RevokeAllTokens", call: func() error { _, err := s.RevokeAllTokens(ctx); return err }},
+		{name: "RevokeAll", call: func() error { _, err := s.RevokeAll(ctx); return err }},
 		{name: "Users", call: func() error { _, err := s.Users(ctx); return err }},
 		{name: "Tokens", call: func() error { _, err := s.Tokens(ctx, ""); return err }},
 		{name: "Authenticate", call: func() error { _, err := s.Authenticate(ctx, issued.Token); return err }},
+		{name: "SignIn", call: func() error { _, err := s.SignIn(ctx, "alice", "correct horse battery staple"); return err }},
+		{name: "Session", call: func() error { _, _, err := s.Session(ctx, strings.Repeat("a", 64)); return err }},
+		{name: "EndSession", call: func() error { return s.EndSession(ctx, strings.Repeat("a", 64)) }},
+		{name: "CreatePasswordLink", call: func() error { _, err := s.CreatePasswordLink(ctx, "alice"); return err }},
+		{name: "PasswordLink", call: func() error { _, err := s.PasswordLink(ctx, strings.Repeat("a", 64)); return err }},
+		{name: "SetPassword", call: func() error {
+			_, err := s.SetPassword(ctx, strings.Repeat("a", 64), "correct horse battery staple")
+			return err
+		}},
 	}
 	for _, test := range tests {
 		err := test.call()

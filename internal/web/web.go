@@ -1,17 +1,29 @@
-// Package web serves Shadetree's server-rendered, read-only pages, the fleet
-// and each vehicle's fuel log with its fuel economy, and a health check.
+// Package web serves Shadetree's server-rendered pages, the fleet and each
+// vehicle's fuel log with its fuel economy, to signed-in browsers, and the
+// pages that sign them in and out, and a health check.
 //
 // [New] builds a single [http.Handler] for every route. It reads vehicles and
-// fills through a [Store], which [store.Store] implements, and takes the garage
-// name and timezone from [Options]. Templates and stylesheets are embedded in
-// the binary, so the handler needs no files at run time.
+// fills through a [Store], which [store.Store] implements, signs people in
+// through [Accounts], which [account.Service] implements, and takes the
+// garage name and timezone from [Options]. Templates and stylesheets are
+// embedded in the binary, so the handler needs no files at run time.
 //
 // # Routes
 //
 //	GET /               the fleet
 //	GET /vehicles/{id}  one vehicle's fuel log
+//	GET /signin         the sign-in form, which POSTs to itself
+//	POST /signout       ends the browser's session
+//	GET /password       a password link's form, which POSTs to itself
 //	GET /static/{file}  the embedded stylesheets
 //	GET /healthz        "ok" when the database answers, else 503
+//
+// Only the sign-in, sign-out, and password routes, the stylesheets, and the
+// health check answer without a session. Every other request, including one
+// for a page that does not exist, is sent to sign in first, with a 303 to
+// GET /signin that carries the page asked for in its next parameter when the
+// request was a GET or HEAD. Signing in sends the browser on there, when it
+// is a path on this site, or to the fleet.
 //
 // GET /healthz answers 200 with the plain-text body "ok" when [Store.Ping]
 // succeeds within 2 seconds, and 503 with "unavailable" otherwise. It says
@@ -28,8 +40,9 @@
 // or that [Store.Vehicle] reports as [store.ErrNotFound], gets a 404 error
 // page, so each vehicle has exactly one URL. A static file name that does not
 // exist, and the bare /static/ directory, get the plain-text 404 of
-// [http.ServeMux]; there are no directory listings. Any other path gets that
-// plain-text 404 too, and another method on a known path gets 405.
+// [http.ServeMux]; there are no directory listings. Once signed in, any
+// other path gets that plain-text 404 too, and another method on a known
+// path gets 405.
 //
 // # Values
 //
@@ -47,17 +60,26 @@
 //
 // # Security
 //
-// The pages have no sign-in. The handler therefore answers only requests
-// whose Host is localhost or a loopback IP address and refuses others with 421
-// Misdirected Request, so a web site that rebinds its own host name to
-// 127.0.0.1 cannot read the fleet through a visitor's browser. This
-// complements, and does not replace, the loopback listen address that serve
-// requires. Every response, including refusals and errors, carries
-// X-Content-Type-Options: nosniff, Referrer-Policy: same-origin, and a
-// Content-Security-Policy that allows only Shadetree's own stylesheets and
-// images, submits forms only to Shadetree, and forbids framing. Cross-origin
-// unsafe requests are refused with 403 by [http.CrossOriginProtection], and
-// request bodies are capped at 1 MiB, though no route accepts one yet.
+// A session lives in a cookie named __Host-shadetree that is Secure,
+// HttpOnly, and SameSite=Lax. Browsers keep a Secure cookie only from an
+// HTTPS site, though most also take one from localhost or a loopback
+// address, so a deployment serves the pages through an HTTPS proxy. Each
+// page renews the cookie to the session's end, which [Accounts.Session]
+// moves as the session is used.
+// Sign-in attempts are throttled per client address and per username, and
+// the client address is the connection's, since no forwarded header is
+// trusted: behind a proxy, every attempt shares the proxy's. A password
+// link's secret travels in the query string, which the request log leaves
+// out, and in the form it posts.
+//
+// Every response, including refusals and errors, carries
+// X-Content-Type-Options: nosniff, Referrer-Policy: same-origin,
+// Strict-Transport-Security, and a Content-Security-Policy that allows only
+// Shadetree's own stylesheets and images, submits forms only to Shadetree,
+// and forbids framing. Nothing but the stylesheets may be cached. Cross-origin unsafe requests
+// are refused with 403 by [http.CrossOriginProtection], before any route,
+// so no other site can sign a browser in or out, and request bodies are
+// capped at 1 MiB.
 //
 // # Logging and errors
 //
@@ -79,6 +101,7 @@ package web
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"embed"
 	"errors"
@@ -87,12 +110,12 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
-	"net"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
@@ -111,12 +134,11 @@ var staticFiles embed.FS
 // 30-second WriteTimeout so the error page can still be written.
 const pageTimeout = 10 * time.Second
 
-// maxRequestBody bounds request bodies in bytes. No page accepts one yet;
-// the limit is in place before the first form arrives.
+// maxRequestBody bounds request bodies in bytes, far above any form's.
 const maxRequestBody = 1 << 20
 
-// contentSecurityPolicy allows only Shadetree's own stylesheets and images.
-// form-action is already restricted so the first form needs no policy change.
+// contentSecurityPolicy allows only Shadetree's own stylesheets and images,
+// and forms that submit to Shadetree.
 const contentSecurityPolicy = "default-src 'none'; style-src 'self'; img-src 'self'; " +
 	"form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
@@ -159,36 +181,41 @@ type Options struct {
 // field rather than the constant so tests can shorten it.
 type app struct {
 	store       Store
+	accounts    Accounts
 	opts        Options
 	pages       map[string]*template.Template
 	logger      *slog.Logger
 	pageTimeout time.Duration
+	signIns     signInLimits
 }
 
 // New returns the handler for every route described in the package
-// documentation. It returns an error, and no handler, when s or logger is nil
-// or opts.Location is nil; a non-nil interface holding a nil pointer is not
-// detected. It parses the embedded templates once; a parse error names the
+// documentation. It returns an error, and no handler, when s, accounts, or
+// logger is nil or opts.Location is nil; a non-nil interface holding a nil
+// pointer is not detected. It parses the embedded templates once; a parse error names the
 // page and means the templates are malformed, a defect in the build rather
 // than in configuration. No error is a sentinel. New does not call s; the
 // handler calls it on each page request.
-func New(s Store, opts Options, logger *slog.Logger) (http.Handler, error) {
-	return newHandler(s, opts, logger, pageTimeout)
+func New(s Store, accounts Accounts, opts Options, logger *slog.Logger) (http.Handler, error) {
+	return newHandler(s, accounts, opts, logger, pageTimeout)
 }
 
 // newHandler is [New] with the per-page Store deadline as a parameter, so
 // tests can exercise it without waiting for [pageTimeout].
-func newHandler(s Store, opts Options, logger *slog.Logger, timeout time.Duration) (http.Handler, error) {
+func newHandler(s Store, accounts Accounts, opts Options, logger *slog.Logger, timeout time.Duration) (http.Handler, error) {
 	switch {
 	case s == nil:
 		return nil, errors.New("nil Store")
+	case accounts == nil:
+		return nil, errors.New("nil Accounts")
 	case logger == nil:
 		return nil, errors.New("nil logger")
 	case opts.Location == nil:
 		return nil, errors.New("nil Options.Location")
 	}
-	a := &app{store: s, opts: opts, pages: map[string]*template.Template{}, logger: logger, pageTimeout: timeout}
-	for _, page := range []string{"fleet", "vehicle", "error"} {
+	a := &app{store: s, accounts: accounts, opts: opts, pages: map[string]*template.Template{}, logger: logger,
+		pageTimeout: timeout, signIns: newSignInLimits(time.Now)}
+	for _, page := range []string{"fleet", "vehicle", "error", "signin", "password"} {
 		parsed, err := template.ParseFS(templateFiles, "templates/layout.html", "templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("parse %s page templates: %w", page, err)
@@ -206,11 +233,15 @@ func newHandler(s Store, opts Options, logger *slog.Logger, timeout time.Duratio
 	// rather than the file server's directory listing.
 	mux.Handle("GET /static/{file}", http.StripPrefix("/static/", http.FileServerFS(static)))
 	mux.HandleFunc("GET /healthz", a.health)
+	mux.HandleFunc("GET /signin", a.signInForm)
+	mux.HandleFunc("POST /signin", a.signIn)
+	mux.HandleFunc("POST /signout", a.signOut)
+	mux.HandleFunc("GET /password", a.passwordForm)
+	mux.HandleFunc("POST /password", a.setPassword)
 
-	var handler http.Handler = mux
+	handler := a.requireSession(mux)
 	handler = http.NewCrossOriginProtection().Handler(handler)
 	handler = http.MaxBytesHandler(handler, maxRequestBody)
-	handler = loopbackHost(handler)
 	handler = securityHeaders(handler)
 	return logRequests(handler, logger), nil
 }
@@ -218,7 +249,7 @@ func newHandler(s Store, opts Options, logger *slog.Logger, timeout time.Duratio
 func (a *app) fleet(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), a.pageTimeout)
 	defer cancel()
-	page, err := a.fleetPage(ctx)
+	page, err := a.fleetPage(ctx, a.frame(r, "Fleet"))
 	if err != nil {
 		a.serverError(w, r, err)
 		return
@@ -269,7 +300,7 @@ func (a *app) vehicle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// ErrNotFound from Fills is not a missing vehicle, so it is a 500.
-	page, err := a.vehiclePage(ctx, v)
+	page, err := a.vehiclePage(ctx, a.frame(r, v.Name), v)
 	if err != nil {
 		a.serverError(w, r, err)
 		return
@@ -277,24 +308,42 @@ func (a *app) vehicle(w http.ResponseWriter, r *http.Request) {
 	a.render(w, r, http.StatusOK, "vehicle", page)
 }
 
+// frame is what the layout shows around every page: the garage, the page's
+// title, and who is signed in. Each page's data embeds it.
+type frame struct {
+	Garage, Title string
+	// User names the signed-in person, and is empty on the pages that need
+	// no session.
+	User string
+}
+
+// frame returns the frame for a page titled title, naming the person r's
+// session authenticates.
+func (a *app) frame(r *http.Request, title string) frame {
+	f := frame{Garage: a.opts.Garage, Title: title}
+	if p, ok := account.FromContext(r.Context()); ok {
+		f.User = cmp.Or(p.DisplayName, p.Username)
+	}
+	return f
+}
+
 // errorPage is the data for the error template. Its message is fixed text
 // chosen by the handler, never an error's text, which may describe the
 // database.
 type errorPage struct {
-	Garage, Title, Message string
+	frame
+	Message string
 }
 
 func (a *app) notFound(w http.ResponseWriter, r *http.Request) {
-	a.render(w, r, http.StatusNotFound, "error", errorPage{
-		Garage: a.opts.Garage, Title: "Not found", Message: "There is no such vehicle.",
-	})
+	a.render(w, r, http.StatusNotFound, "error", errorPage{frame: a.frame(r, "Not found"),
+		Message: "There is no such vehicle."})
 }
 
 func (a *app) serverError(w http.ResponseWriter, r *http.Request, err error) {
 	a.logger.ErrorContext(r.Context(), "page failed", "path", r.URL.Path, "error", err)
-	a.render(w, r, http.StatusInternalServerError, "error", errorPage{
-		Garage: a.opts.Garage, Title: "Something went wrong", Message: "The page could not be shown.",
-	})
+	a.render(w, r, http.StatusInternalServerError, "error", errorPage{frame: a.frame(r, "Something went wrong"),
+		Message: "The page could not be shown."})
 }
 
 // render executes a page into a buffer first, so a template error becomes
@@ -313,32 +362,20 @@ func (a *app) render(w http.ResponseWriter, r *http.Request, status int, page st
 	}
 }
 
-// loopbackHost refuses a request whose Host is not localhost or a loopback
-// address. The pages have no sign-in yet, so a site that rebinds its own
-// name to 127.0.0.1 must not be able to read them from a browser.
-func loopbackHost(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		host := r.Host
-		if name, _, err := net.SplitHostPort(host); err == nil {
-			host = name
-		}
-		host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
-		if ip := net.ParseIP(host); !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) {
-			http.Error(w, "This server answers only to localhost and loopback addresses.", http.StatusMisdirectedRequest)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
 // securityHeaders sets its headers before calling next, so they apply to
 // every response, including the refusals and errors of inner handlers.
+// Everything but the stylesheets is marked never to be cached, since pages
+// show a signed-in person's records.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		header := w.Header()
+		if !strings.HasPrefix(r.URL.Path, "/static/") {
+			header.Set("Cache-Control", "no-store")
+		}
 		header.Set("Content-Security-Policy", contentSecurityPolicy)
 		header.Set("X-Content-Type-Options", "nosniff")
 		header.Set("Referrer-Policy", "same-origin")
+		header.Set("Strict-Transport-Security", "max-age=31536000")
 		next.ServeHTTP(w, r)
 	})
 }

@@ -2,8 +2,8 @@
 # a volume, its own PostgreSQL 19 on an internal network, and a service that
 # each night writes a verified backup of the database, with copies of the
 # stored files, for another machine to pull. Shadetree also joins Traefik's
-# network, so Traefik can reach its API, and so that, once configured, it can
-# copy documents from paperless-ngx.
+# network, so Traefik can reach its pages and API, and so that, once
+# configured, it can copy documents from paperless-ngx.
 #
 # Deploy it as a Portainer git stack from this repository's main branch, and
 # each change here reaches your production at its next update. Or copy it
@@ -29,15 +29,18 @@
 #                          psql or pgAdmin, as ADDRESS:PORT, such as the host's
 #                          tailnet address and 5432. Unset, it is published
 #                          only on the host's loopback, on a random port.
-#   TRAEFIK_HOSTNAME       Required. The API's public host name.
+#   TRAEFIK_HOSTNAME       Required. Shadetree's public host name. Links that
+#                          `shadetree user add` and `user reset` print start
+#                          with https:// and it.
 #   TRAEFIK_CERTRESOLVER   Required. The Traefik certificate resolver for it.
 #   TRAEFIK_ENTRYPOINT     Optional. The Traefik entrypoint; websecure when
 #                          unset.
 #   SHADETREE_EDGE_NETWORK Required. The existing Docker network on which
 #                          Traefik reaches the containers it routes to.
-#                          Traefik forwards each API request there as plain
-#                          HTTP, token included; docs/install.md describes
-#                          what that exposes.
+#                          Traefik forwards each request there as plain
+#                          HTTP, token, password, and session cookie
+#                          included; docs/install.md describes what that
+#                          exposes.
 #   SHADETREE_BACKUP_DIR   Required. The host directory, as an absolute path,
 #                          that receives each verified backup, and the stored
 #                          files' copies in its files/sha256/. It must exist
@@ -72,10 +75,8 @@
 #                          Shadetree copies, separated by commas, such as
 #                          4,17.
 #
-# Traefik routes only the API to Shadetree: requests for /api/ on
-# TRAEFIK_HOSTNAME reach a listener that answers the API alone, and every API
-# request needs a token. The pages, which have no sign-in, and the health
-# check stay on loopback inside the container.
+# Traefik routes every request for TRAEFIK_HOSTNAME to Shadetree over HTTPS.
+# The pages need a signed-in browser, and every API request needs a token.
 
 # Docker's json-file driver otherwise keeps every log line for good, so each
 # container keeps at most three 10 MB files.
@@ -100,9 +101,11 @@ services:
       SHADETREE_DATABASE_URL: postgres://shadetree:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres.${COMPOSE_PROJECT_NAME:?deploy this file as a Compose project, such as a Portainer stack}_backend:5432/shadetree?sslmode=disable&require_auth=scram-sha-256
       SHADETREE_TIMEZONE: ${SHADETREE_TIMEZONE:?set SHADETREE_TIMEZONE to the garage's IANA timezone}
       SHADETREE_GARAGE_NAME: ${SHADETREE_GARAGE_NAME:-}
-      # Answers the API alone, on every interface, for Traefik. The pages stay
-      # on SHADETREE_LISTEN, which defaults to loopback.
-      SHADETREE_API_LISTEN: ":8081"
+      # The pages, the API, and the health check, on every interface, for
+      # Traefik; `shadetree health` checks it over loopback.
+      SHADETREE_LISTEN: ":8080"
+      # Where the links that the user commands print point.
+      SHADETREE_PUBLIC_URL: https://${TRAEFIK_HOSTNAME:?set TRAEFIK_HOSTNAME to Shadetree's host name}
       # The file store, on the data volume below. serve stops before it
       # migrates if it can't store a file there.
       SHADETREE_DATA_DIR: /data
@@ -130,11 +133,11 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=${SHADETREE_EDGE_NETWORK:?set SHADETREE_EDGE_NETWORK to Traefik's Docker network}"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api.rule=Host(`${TRAEFIK_HOSTNAME:?set TRAEFIK_HOSTNAME to the API's host name}`) && PathPrefix(`/api/`)"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api.tls.certresolver=${TRAEFIK_CERTRESOLVER:?set TRAEFIK_CERTRESOLVER to a Traefik certificate resolver}"
-      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}-api.service=${COMPOSE_PROJECT_NAME}-api"
-      - "traefik.http.services.${COMPOSE_PROJECT_NAME}-api.loadbalancer.server.port=8081"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}.rule=Host(`${TRAEFIK_HOSTNAME:?set TRAEFIK_HOSTNAME to Shadetree's host name}`)"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}.entrypoints=${TRAEFIK_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}.tls.certresolver=${TRAEFIK_CERTRESOLVER:?set TRAEFIK_CERTRESOLVER to a Traefik certificate resolver}"
+      - "traefik.http.routers.${COMPOSE_PROJECT_NAME}.service=${COMPOSE_PROJECT_NAME}"
+      - "traefik.http.services.${COMPOSE_PROJECT_NAME}.loadbalancer.server.port=8080"
     healthcheck:
       # The image has no shell or HTTP client; `shadetree health` asks the
       # server for GET /healthz, which checks the database.

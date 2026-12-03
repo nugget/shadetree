@@ -293,8 +293,12 @@ func TestStoredFileColumns(t *testing.T) {
 		// A document's file, and its source's text for it.
 		"documents.file_sha256 bytea",
 		"documents.text_sha256 bytea",
+		// A password link's hash, which names no file.
+		"password_links.secret_hash bytea",
 		// The file a reading reads.
 		"readings.file_sha256 bytea",
+		// A session's hash, which names no file.
+		"sessions.secret_hash bytea",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("bytea and _sha256 columns = %q, want %q", got, want)

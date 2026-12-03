@@ -11,14 +11,14 @@ request.
 | --- | --- |
 | Tenancy | One garage per installation. The garage name, IANA timezone, and optional logo are configuration; there is no settings table. |
 | People | Local accounts created by an admin from the command line. An admin flag gates administrative actions; any signed-in user or valid API token can enter and edit records. Accounts are disabled, never deleted. |
-| Sign-in | API clients send a bearer token minted from the command line. Browser sign-in, with Argon2id password hashes and server-side sessions, arrives in M4 with the first pages. No OIDC or single sign-on. Second factors are parked. |
+| Sign-in | API clients send a bearer token minted from the command line. Browsers sign in with a password, which only a single-use link from the command line can set, stored as an Argon2id hash, and hold a server-side session. No OIDC or single sign-on. Second factors are parked. |
 | Service | One Go binary. Subcommands under `runme`: `serve`, `health`, `import`, `user`, `token`, and `version`. `serve` and `import` share configuration and apply pending migrations before writing to Shadetree's database. |
 | Web | Standard-library `net/http`. The schema drives a JSON API, and the API drives the web UI, which is built after it. Pages are server-rendered `html/template` using plain forms and POST-redirect-GET. A vendored HTMX file is added only when an interaction needs it. |
 | Database | PostgreSQL through `pgx/v5` and `pgxpool`, with one application role. Integration tests run against PostgreSQL 19. |
 | Migrations | Numbered SQL files embedded in the binary and applied by a small in-house runner that holds an advisory lock, runs each file in a transaction, and refuses a database newer than the binary. |
 | Files | Attachments and intake's documents are stored on a data volume under SHA-256 names and accessed through `os.Root`. A file is synced and renamed into place before any row names it, and never changes. Backups cover them as well as the database. |
 | Intake | A vision model drafts records from scanned paperwork, and a person accepts, edits, or dismisses every draft. Shadetree keeps its own copy of each document: paperless-ngx is a source, never a runtime dependency. Models are reached through an OpenAI-compatible chat completions API or Anthropic's Messages API. |
-| Deployment | `deploy/compose.yaml` is an example production stack: the amd64 image, which tracks the `:release` tag that the release workflow moves to each new release, its own PostgreSQL, and a backup service, which share an internal network. Shadetree keeps its file store on a data volume of its own, which the backup service mounts read-only. With the paperless-ngx scanner on, Shadetree also connects out to paperless-ngx over HTTPS, dialing a literal IP address and port so that it depends on no name lookup, and checking the certificate against the configured host name. It deploys as a Portainer git stack, from this repository's `main` branch or from an operator's own copy. Traefik routes only the token-protected API to it, over Traefik's own Docker network; the pages never leave the container. Every site-specific value, from the image reference to passwords, hostnames, and the backup directory, is a Portainer stack environment variable and never committed. |
+| Deployment | `deploy/compose.yaml` is an example production stack: the amd64 image, which tracks the `:release` tag that the release workflow moves to each new release, its own PostgreSQL, and a backup service, which share an internal network. Shadetree keeps its file store on a data volume of its own, which the backup service mounts read-only. With the paperless-ngx scanner on, Shadetree also connects out to paperless-ngx over HTTPS, dialing a literal IP address and port so that it depends on no name lookup, and checking the certificate against the configured host name. It deploys as a Portainer git stack, from this repository's `main` branch or from an operator's own copy. Traefik routes its host name to it over Traefik's own Docker network: the pages, which need a signed-in browser, and the token-protected API. Every site-specific value, from the image reference to passwords, hostnames, and the backup directory, is a Portainer stack environment variable and never committed. |
 | Backups | The backup service runs PostgreSQL's own image, not the Shadetree binary. Each night it writes a `pg_dump -Fc` to a host directory for another machine to pull, and keeps it only after restoring it into a scratch database whose every table has the live row count. It refuses a database with no rows and prunes only after a verified backup. Then it copies each stored file that the directory lacks, keeping a copy only once it hashes to its name, and checks that every file the kept dump names is there and whole. A missing or damaged file turns the service unhealthy but never costs the dump. File copies are never pruned. |
 
 ## Data model
@@ -311,12 +311,11 @@ before it becomes a record.
 
 ## Accounts and security
 
-The pages have no sign-in, so they are served only on `serve`'s loopback
-address, which refuses any other. The API, under `/api/v1/`, needs a token on
-every request and may also have its own listen address, which answers the API
-alone, so a reverse proxy can expose it without the pages. A deployment may be
-reachable from the internet, so from M2 this minimum applies before anyone but
-the developer uses it:
+The pages need a signed-in browser, and the API, under `/api/v1/`, needs a
+token on every request; both share `serve`'s listen address, and the API may
+also have one of its own that answers it alone. A deployment may be
+reachable from the internet, so this minimum applies before anyone but the
+developer uses it:
 
 - **API tokens:** a token is minted from the command line for a named user,
   has an expiry, and is printed once. It pairs a public ID with a 256-bit
@@ -327,15 +326,18 @@ the developer uses it:
   scopes wait until a client needs less. Every refusal, whatever its reason,
   is the same 401, and a database outage is a 503, never a 401.
 - **Accounts:** `shadetree user add` (optionally as admin) creates an account,
-  and `shadetree user disable` disables one, which stops its tokens and
-  sessions working. `shadetree user revoke-all` ends every token, session, and
+  and `shadetree user disable` disables one, which ends its tokens, sessions,
+  and unused links. `shadetree user revoke-all` ends every token, session, and
   unused link, for use after a database restore. There are no default
   credentials and no signup. These commands, and `shadetree token create`,
   `list`, and `revoke`, write an audit event for each change and never
   migrate the database: they refuse a schema that does not match their
   build, so one run from a newer checkout cannot migrate a deployed database.
-- **Routes deny by default.** A test checks that every non-public route rejects
-  anonymous requests and that admin routes reject non-admins.
+- **Routes deny by default.** Every API route needs a token, and every page
+  but sign-in, sign-out, the password form, the stylesheets, and the health
+  check needs a session, including routes added later. Tests check that
+  non-public routes reject anonymous requests; admin routes, when they
+  arrive, must reject non-admins.
 - **HTTP:** server and handler timeouts, request body limits, strict input
   validation, and security headers (CSP, `frame-ancestors 'none'`, `nosniff`,
   `Referrer-Policy`, and HSTS). Forwarded client addresses are trusted only
@@ -362,29 +364,34 @@ the developer uses it:
 - **Container:** runs as non-root with a read-only root filesystem, a tmpfs at
   `/tmp`, and no published ports. Only the data volume and `/tmp` are writable.
 
-Browser sign-in arrives in M4, with the first pages, and adds:
+Browser sign-in adds:
 
-- **Passwords:** Argon2id from `golang.org/x/crypto` with fixed, versioned
-  parameters and bounded concurrent hashing. Unknown usernames cost the same
-  time as wrong passwords.
+- **Passwords:** 15 to 256 characters, hashed with Argon2id from
+  `golang.org/x/crypto` with RFC 9106's second recommended parameters, which
+  each hash records, so they can change later. At most two hashes run at once.
+  Unknown usernames cost the same time as wrong passwords.
 - **Set-password links:** `shadetree user add` and `shadetree user reset` print
-  a single-use set-password link, built from the configured public URL and
-  valid for 24 hours. Link tokens are stored only as hashes. Opening a link
-  only shows the form; submitting it consumes the token and ends the account's
-  other sessions. There is no self-service reset.
-- **Sessions:** 256-bit random tokens, stored only as hashes. Cookies are
-  `Secure`, `HttpOnly`, and `SameSite=Lax`, and a new token is issued at sign-in.
-  Expiry is long and sliding so phones stay signed in. Sign-out and per-session
-  revocation are supported, and disabling an account revokes all its sessions.
+  a single-use set-password link, built from `SHADETREE_PUBLIC_URL` and valid
+  for 24 hours; a newer link replaces an unused one. Link secrets are stored
+  only as hashes, and travel in the query string, which the request log
+  leaves out. Opening a link only shows the form; submitting it uses the
+  link and ends the account's sessions. There is no self-service reset.
+- **Sessions:** 256-bit random secrets, stored only as hashes, in a
+  `__Host-` cookie that is `Secure`, `HttpOnly`, and `SameSite=Lax`, and new
+  at each sign-in. A session ends 30 days after its last use, so phones stay
+  signed in. Signing out ends it; setting a password, disabling the account,
+  or `user revoke-all` ends them all. Ending one session from elsewhere waits
+  for a page that lists them.
 - **CSRF:** `net/http.CrossOriginProtection` wraps every route. GET and HEAD never
-  change state, and sign-out is a POST.
+  change state, and sign-in and sign-out are POSTs.
 - **Throttling:** sign-in attempts are limited per account and per client
-  address.
+  address. Forwarded headers are not trusted yet, so behind a proxy every
+  attempt shares the proxy's address.
 
 ## Web UI
 
-M4's pages, for reviewing drafts and auditing records, are plain and unstyled.
-The web UI proper arrives in M5:
+The first pages, for checking records against their paperwork and then for
+reviewing drafts, are plain. The web UI proper arrives in M5:
 
 - Phone first: entry forms work one-handed at a fuel pump or in the shop. Inputs
   use at least a 16px font, and tap targets are at least 44px.

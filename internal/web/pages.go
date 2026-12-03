@@ -20,9 +20,9 @@ const noValue = "—"
 // holds values already formatted for display, so the templates only place
 // them and never format numbers, dates, or units.
 type fleetPage struct {
-	Garage, Title string
-	Count         string
-	Vehicles      []fleetRow
+	frame
+	Count    string
+	Vehicles []fleetRow
 }
 
 type fleetRow struct {
@@ -34,12 +34,12 @@ type fleetRow struct {
 	Economy  string
 }
 
-func (a *app) fleetPage(ctx context.Context) (fleetPage, error) {
+func (a *app) fleetPage(ctx context.Context, f frame) (fleetPage, error) {
 	vehicles, err := a.store.Vehicles(ctx)
 	if err != nil {
 		return fleetPage{}, err
 	}
-	page := fleetPage{Garage: a.opts.Garage, Title: "Fleet", Count: vehicleCount(len(vehicles))}
+	page := fleetPage{frame: f, Count: vehicleCount(len(vehicles))}
 	for _, v := range vehicles {
 		fills, err := a.store.Fills(ctx, v.ID)
 		if err != nil {
@@ -60,15 +60,15 @@ func (a *app) fleetPage(ctx context.Context) (fleetPage, error) {
 }
 
 type vehiclePage struct {
-	Garage, Title string
-	Name          string
-	Description   string
-	Units         units
-	Fills         int
-	TotalVolume   string
-	TotalCost     string
-	Overall       string
-	Rows          []fillRow
+	frame
+	Name        string
+	Description string
+	Units       units
+	Fills       int
+	TotalVolume string
+	TotalCost   string
+	Overall     string
+	Rows        []fillRow
 }
 
 type fillRow struct {
@@ -85,7 +85,7 @@ type fillRow struct {
 
 // vehiclePage builds a found vehicle's page. The caller looks the vehicle up
 // itself, so that only that lookup's [store.ErrNotFound] means a 404.
-func (a *app) vehiclePage(ctx context.Context, v vehicle.Vehicle) (vehiclePage, error) {
+func (a *app) vehiclePage(ctx context.Context, f frame, v vehicle.Vehicle) (vehiclePage, error) {
 	fills, err := a.store.Fills(ctx, v.ID)
 	if err != nil {
 		return vehiclePage{}, err
@@ -93,7 +93,7 @@ func (a *app) vehiclePage(ctx context.Context, v vehicle.Vehicle) (vehiclePage, 
 	u := unitsOf(v)
 	economies := fuel.Compute(fills)
 	page := vehiclePage{
-		Garage: a.opts.Garage, Title: v.Name, Name: v.Name, Description: describe(v, u),
+		frame: f, Name: v.Name, Description: describe(v, u),
 		Units: u, Fills: len(fills), Overall: overall(fills, u),
 	}
 	var volume fuel.Volume

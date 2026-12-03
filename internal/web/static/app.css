@@ -116,3 +116,66 @@ td a {
 }
 
 .empty { padding: var(--wdw-space-4); color: var(--wdw-ink-3); }
+
+.site {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--wdw-space-3);
+}
+
+.signout { display: flex; align-items: center; gap: var(--wdw-space-2); color: var(--wdw-ink-3); }
+
+/* Entry forms: one column, inputs at 16px so phones don't zoom, and tap
+ * targets at least 44px tall. */
+.entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--wdw-space-2);
+  max-width: 24rem;
+}
+
+.entry label { font-weight: 600; margin-top: var(--wdw-space-2); }
+
+input, button {
+  font: inherit;
+  font-size: 16px;
+  min-height: 44px;
+}
+
+.entry input {
+  padding: 0 var(--wdw-space-3);
+  color: var(--wdw-ink);
+  background: var(--wdw-card);
+  border: 1px solid var(--wdw-line-strong);
+  border-radius: var(--wdw-radius-input);
+}
+
+.entry input[readonly] { background: var(--wdw-paper-alt); }
+
+button {
+  padding: 0 var(--wdw-space-4);
+  color: var(--wdw-ink);
+  background: var(--wdw-card);
+  border: 1px solid var(--wdw-line-strong);
+  border-radius: var(--wdw-radius-btn);
+  cursor: pointer;
+}
+
+.entry button {
+  margin-top: var(--wdw-space-3);
+  font-weight: 600;
+  color: var(--wdw-card);
+  background: var(--wdw-teal-deep);
+  border-color: var(--wdw-teal-deep);
+}
+
+.notice, .problem {
+  max-width: 24rem;
+  padding: var(--wdw-space-2) var(--wdw-space-3);
+  border-left: 4px solid var(--wdw-good);
+  background: var(--wdw-card);
+}
+
+.problem { border-left-color: var(--wdw-bad); }

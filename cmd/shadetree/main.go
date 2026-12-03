@@ -1,7 +1,8 @@
 // Command shadetree imports a garage's fuel history into PostgreSQL, serves
-// the fleet list, each vehicle's fuel log, and a token-protected JSON API,
-// copies paperwork from paperless-ngx into its own file store, manages the
-// users and API tokens, and reports its build identity.
+// the fleet list and each vehicle's fuel log to signed-in browsers, and a
+// token-protected JSON API, copies paperwork from paperless-ngx into its own
+// file store, manages the users, their passwords, and API tokens, and
+// reports its build identity.
 //
 // Usage:
 //
@@ -11,6 +12,7 @@
 //	shadetree import lubelogger
 //	shadetree import roadtrip -vehicles MAPPING.json EXPORT.csv [EXPORT.csv ...]
 //	shadetree user add [-admin] [-name NAME] USERNAME
+//	shadetree user reset USERNAME
 //	shadetree user list
 //	shadetree user disable USERNAME
 //	shadetree user revoke-all
@@ -29,12 +31,14 @@
 // fields the build did not record. It reads no configuration.
 //
 // serve applies pending migrations, then serves the fleet list and each
-// vehicle's fuel log, with MPG, and the JSON API under /api/, over HTTP on
-// SHADETREE_LISTEN. The pages have no sign-in, so that address must be a
-// loopback IP address and port, and the pages answer only requests whose Host
-// is localhost or a loopback IP address. When SHADETREE_API_LISTEN is set,
-// serve also listens there and answers only the API, whose every request must
-// carry a valid API token; see package [github.com/nugget/shadetree/internal/api].
+// vehicle's fuel log, with MPG, to signed-in browsers, and the JSON API
+// under /api/, over HTTP on SHADETREE_LISTEN; see packages
+// [github.com/nugget/shadetree/internal/web] and
+// [github.com/nugget/shadetree/internal/api]. Every API request must carry a
+// valid API token. Browsers keep the session cookie only from an HTTPS
+// site, though most also take it from localhost or a loopback address, so
+// anything else reaches the pages through an HTTPS proxy. When SHADETREE_API_LISTEN is set, serve also listens there and
+// answers only the API.
 // It serves until interrupted, then gives requests in progress up to 10
 // seconds to finish. It exits with status 0 when they all finish in time;
 // otherwise it closes their connections and fails with a "shut down" error.
@@ -99,10 +103,17 @@
 // migrate it ahead of its server. They can run inside the container or from
 // any machine that reaches the database.
 //
-//   - user add creates a user, an administrator with -admin, titled -name.
+//   - user add creates a user, an administrator with -admin, titled -name,
+//     and prints a link that sets the user's password, as user reset does.
+//   - user reset prints a link that sets a user's password once, within 24
+//     hours, and replaces any earlier link still unused. Using it ends the
+//     user's sessions. The link starts with SHADETREE_PUBLIC_URL, or is a
+//     path to put after Shadetree's address when that is unset.
 //   - user list prints every user.
-//   - user disable disables a user and revokes the user's tokens.
-//   - user revoke-all revokes every token, for use after restoring a backup.
+//   - user disable disables a user and ends the user's tokens, sessions,
+//     and password links.
+//   - user revoke-all ends every token, session, and password link, for use
+//     after restoring a backup.
 //   - token create issues a token for a user and prints only the token on
 //     standard output, its only copy; -name says what it is for and is
 //     required, and -expires sets its lifetime, 90 days unless given as whole
@@ -122,7 +133,12 @@
 //     America/Chicago, in which imports read naive dates and times and pages
 //     show them. "Local" is refused.
 //
-// user and token read only SHADETREE_DATABASE_URL.
+// user and token read only SHADETREE_DATABASE_URL, and user add and user
+// reset also read:
+//
+//   - SHADETREE_PUBLIC_URL: optional, the address at which people reach
+//     Shadetree, such as https://shadetree.example.com, an http or https URL
+//     with a host and no path, query, or fragment.
 //
 // Only import lubelogger reads:
 //
@@ -132,8 +148,10 @@
 // Only serve uses these, except that health uses SHADETREE_LISTEN to find the
 // server it checks. health refuses the same invalid values that serve does:
 //
-//   - SHADETREE_LISTEN: the listen address, a loopback IP address and a port
-//     from 1 to 65535; 127.0.0.1:8080 when unset or empty.
+//   - SHADETREE_LISTEN: the listen address, a literal IP address, or none
+//     for every interface, and a port from 1 to 65535; 127.0.0.1:8080 when
+//     unset or empty. health checks it over loopback when it names every
+//     interface.
 //   - SHADETREE_API_LISTEN: optional, an address that answers only the API,
 //     such as :8081 for every interface; its host must be a literal IP
 //     address or empty, and its port must differ from SHADETREE_LISTEN's.

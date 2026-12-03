@@ -1,0 +1,13 @@
+{{define "content"}}
+<h1>Sign in</h1>
+{{if .Notice}}<p class="notice">{{.Notice}}</p>{{end}}
+{{if .Problem}}<p class="problem" role="alert">{{.Problem}}</p>{{end}}
+<form class="entry" method="post" action="/signin">
+<input type="hidden" name="next" value="{{.Next}}">
+<label for="username">Username</label>
+<input id="username" name="username" value="{{.Username}}" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required>
+<button type="submit">Sign in</button>
+</form>
+{{end}}

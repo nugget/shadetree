@@ -15,6 +15,7 @@ import (
 	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/config"
 	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/web"
 )
 
 // openAccounts opens the database that SHADETREE_DATABASE_URL names and
@@ -69,7 +70,8 @@ func parseFlags(flags *flag.FlagSet, args []string) error {
 	return nil
 }
 
-// runUser runs `user add`, `user list`, `user disable`, and `user revoke-all`.
+// runUser runs `user add`, `user reset`, `user list`, `user disable`, and
+// `user revoke-all`.
 func runUser(ctx context.Context, args []string, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
 	if len(args) == 0 {
 		return errors.New(usage)
@@ -82,6 +84,11 @@ func runUser(ctx context.Context, args []string, output io.Writer, logger *slog.
 		if err := parseArgs(flags, args[1:], 1); err != nil {
 			return err
 		}
+		// Read first, so a bad setting can't leave a user without a link.
+		publicURL, err := config.LoadPublicURL(getenv)
+		if err != nil {
+			return err
+		}
 		accounts, done, err := openAccounts(ctx, getenv)
 		if err != nil {
 			return err
@@ -92,7 +99,24 @@ func runUser(ctx context.Context, args []string, output io.Writer, logger *slog.
 			return err
 		}
 		logger.InfoContext(ctx, "user added", "username", user.Username, "admin", user.Admin)
-		return writeLine(output, "Added user %s.", user.Username)
+		if err := writeLine(output, "Added user %s.", user.Username); err != nil {
+			return err
+		}
+		return writePasswordLink(ctx, output, logger, accounts, publicURL, user.Username)
+	case "reset":
+		if err := parseArgs(flags, args[1:], 1); err != nil {
+			return err
+		}
+		publicURL, err := config.LoadPublicURL(getenv)
+		if err != nil {
+			return err
+		}
+		accounts, done, err := openAccounts(ctx, getenv)
+		if err != nil {
+			return err
+		}
+		defer done()
+		return writePasswordLink(ctx, output, logger, accounts, publicURL, flags.Arg(0))
 	case "list":
 		if err := parseArgs(flags, args[1:], 0); err != nil {
 			return err
@@ -116,12 +140,14 @@ func runUser(ctx context.Context, args []string, output io.Writer, logger *slog.
 			return err
 		}
 		defer done()
-		revoked, err := accounts.DisableUser(ctx, flags.Arg(0))
+		ended, err := accounts.DisableUser(ctx, flags.Arg(0))
 		if err != nil {
 			return err
 		}
-		logger.InfoContext(ctx, "user disabled", "username", flags.Arg(0), "tokens_revoked", revoked)
-		return writeLine(output, "Disabled user %s and revoked %s.", flags.Arg(0), tokenCount(revoked))
+		logger.InfoContext(ctx, "user disabled", "username", flags.Arg(0), "tokens_revoked", ended.Tokens,
+			"sessions_ended", ended.Sessions)
+		return writeLine(output, "Disabled user %s, revoked %s, and ended %s.", flags.Arg(0),
+			count(ended.Tokens, "token"), count(ended.Sessions, "session"))
 	case "revoke-all":
 		if err := parseArgs(flags, args[1:], 0); err != nil {
 			return err
@@ -131,12 +157,13 @@ func runUser(ctx context.Context, args []string, output io.Writer, logger *slog.
 			return err
 		}
 		defer done()
-		revoked, err := accounts.RevokeAllTokens(ctx)
+		ended, err := accounts.RevokeAll(ctx)
 		if err != nil {
 			return err
 		}
-		logger.InfoContext(ctx, "all tokens revoked", "tokens_revoked", revoked)
-		return writeLine(output, "Revoked %s.", tokenCount(revoked))
+		logger.InfoContext(ctx, "all tokens revoked", "tokens_revoked", ended.Tokens, "sessions_ended", ended.Sessions)
+		return writeLine(output, "Revoked %s and ended %s and every password link.", count(ended.Tokens, "token"),
+			count(ended.Sessions, "session"))
 	default:
 		return errors.New(usage)
 	}
@@ -231,11 +258,31 @@ func parseLifetime(text string) (time.Duration, error) {
 	return lifetime, nil
 }
 
-func tokenCount(n int64) string {
+// count says how many of noun there are, such as "1 token" or "2 tokens".
+func count(n int64, noun string) string {
 	if n == 1 {
-		return "1 token"
+		return "1 " + noun
 	}
-	return strconv.FormatInt(n, 10) + " tokens"
+	return strconv.FormatInt(n, 10) + " " + noun + "s"
+}
+
+// writePasswordLink issues a link that sets username's password and prints
+// it, after publicURL, or as a path for the operator to put after
+// Shadetree's address when publicURL is empty. It logs the issue, never
+// the link.
+func writePasswordLink(ctx context.Context, output io.Writer, logger *slog.Logger, accounts *account.Service,
+	publicURL, username string) error {
+	link, err := accounts.CreatePasswordLink(ctx, username)
+	if err != nil {
+		return err
+	}
+	logger.InfoContext(ctx, "password link created", "username", link.Username, "expires_at", link.ExpiresAt)
+	where := "this link"
+	if publicURL == "" {
+		where = "this path on Shadetree's address"
+	}
+	return writeLine(output, "To set %s's password, open %s before %s. It works once.\n%s%s", link.Username, where,
+		formatTime(link.ExpiresAt), publicURL, web.PasswordLinkPath(link.Secret))
 }
 
 func writeLine(output io.Writer, format string, args ...any) error {

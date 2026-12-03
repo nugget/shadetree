@@ -44,12 +44,11 @@ const staleAfter = 24 * time.Hour
 // serve runs `serve`: once its configuration loads, it logs a "starting"
 // event carrying the build identity, opens the file store when
 // SHADETREE_DATA_DIR names one, migrates the Shadetree database, then
-// serves until ctx is canceled. The loopback address from
-// [config.LoadServe] answers the pages, the health check, and the API under
-// /api/. The API listen address, when set, answers only the API, so the
-// pages, which have no sign-in, never leave loopback. Listening happens after
-// migration, so the logged addresses are only reachable once the schema is
-// current. Once serve listens, the paperless-ngx scanner starts, when its
+// serves until ctx is canceled. The listen address from [config.LoadServe]
+// answers the pages, which need a signed-in browser, the health check, and
+// the API under /api/, which needs a token. The API listen address, when
+// set, answers only the API. Listening happens after migration, so the
+// logged addresses are only reachable once the schema is current. Once serve listens, the paperless-ngx scanner starts, when its
 // settings are set; it stops with serve, and serve waits for it before it
 // closes the database.
 func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
@@ -116,11 +115,13 @@ func serveWith(ctx context.Context, logger *slog.Logger, getenv func(string) str
 		return err
 	}
 	records := store.New(pool)
-	pages, err := web.New(records, web.Options{Garage: serveCfg.GarageName, Location: cfg.Location}, logger)
+	// One service for both, so they share its bound on password hashing.
+	accounts := account.New(pool, account.Options{})
+	pages, err := web.New(records, accounts, web.Options{Garage: serveCfg.GarageName, Location: cfg.Location}, logger)
 	if err != nil {
 		return fmt.Errorf("build pages: %w", err)
 	}
-	apiHandler, err := api.New(account.New(pool, account.Options{}), records,
+	apiHandler, err := api.New(accounts, records,
 		api.Options{Build: build, StartedAt: started, Files: fileStore}, logger)
 	if err != nil {
 		return fmt.Errorf("build API: %w", err)
@@ -211,10 +212,9 @@ func listenTCP(ctx context.Context, address string) (net.Listener, error) {
 // listen opens serve's listeners with open, gives each its handler, and logs
 // its address. The listener on cfg.Listen answers the pages, the health
 // check, and the API under /api/. The one on cfg.APIListen, when that is set,
-// answers the API alone, whatever the request's path or Host header, because
-// the pages have no sign-in and must never be served anywhere but loopback.
-// The loopback server comes first. On failure, listen closes any listener it
-// opened.
+// answers the API alone, whatever the request's path or Host header, for a
+// proxy that should expose nothing else. The cfg.Listen server comes first.
+// On failure, listen closes any listener it opened.
 func listen(ctx context.Context, logger *slog.Logger, open listenFunc, cfg config.Serve, pages, apiHandler http.Handler) ([]server, error) {
 	mux := http.NewServeMux()
 	mux.Handle("/api/", apiHandler)

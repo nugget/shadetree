@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,6 +21,10 @@ func TestHealth(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
+	_, port, err := net.SplitHostPort(server.Listener.Addr().String())
+	if err != nil {
+		t.Fatalf("test server address: %v", err)
+	}
 	tests := []struct {
 		name    string
 		listen  string
@@ -31,7 +36,10 @@ func TestHealth(t *testing.T) {
 		{name: "healthy with a data directory", listen: server.Listener.Addr().String(), dataDir: "/data", wantOut: "ok\n"},
 		// Port 1 is outside every ephemeral range, so nothing answers there.
 		{name: "nothing listening", listen: "127.0.0.1:1", wantErr: "health check"},
-		{name: "not loopback", listen: "192.0.2.1:8080", wantErr: config.ListenEnv},
+		// serve listening on every interface is checked over loopback.
+		{name: "every interface", listen: ":" + port, wantOut: "ok\n"},
+		{name: "unspecified IPv4 address", listen: "0.0.0.0:" + port, wantOut: "ok\n"},
+		{name: "a host name", listen: "localhost:8080", wantErr: config.ListenEnv},
 		// serve would refuse it, so health does too, though the server answers.
 		{name: "a relative data directory", listen: server.Listener.Addr().String(), dataDir: "data", wantErr: config.DataDirEnv},
 	}

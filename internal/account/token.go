@@ -200,19 +200,23 @@ func (s *Service) RevokeToken(ctx context.Context, token string) (string, error)
 	return publicID, nil
 }
 
-// RevokeAllTokens revokes every token that is not already revoked, for use
-// after restoring a backup, and returns how many it revoked.
-func (s *Service) RevokeAllTokens(ctx context.Context) (int64, error) {
-	var revoked int64
+// RevokeAll revokes every token that is not already revoked and ends every
+// session and unused password link, for use after restoring a backup, and
+// returns how many tokens and sessions it ended.
+func (s *Service) RevokeAll(ctx context.Context) (Ended, error) {
+	var ended Ended
 	err := s.inTx(ctx, func(tx pgx.Tx) error {
 		var err error
-		revoked, err = revokeTokens(ctx, tx, revokeEvery, "revoke-all")
+		if ended.Tokens, err = revokeTokens(ctx, tx, revokeEvery, "revoke-all"); err != nil {
+			return err
+		}
+		ended.Sessions, err = endUserAccess(ctx, tx, 0, s.now())
 		return err
 	})
 	if err != nil {
-		return 0, err
+		return Ended{}, err
 	}
-	return revoked, nil
+	return ended, nil
 }
 
 // Authenticate returns who token authenticates. Every refusal is an error

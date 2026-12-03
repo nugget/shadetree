@@ -4,9 +4,10 @@
 //
 // [Load] reads the settings that `serve` and `import` share, the database URL
 // and garage timezone, and [LoadDatabaseURL] reads the database URL alone for
-// the administrative commands. [LoadServe] reads the optional settings that
-// only `serve` uses: it refuses any pages listen address that is not loopback,
-// allows the API its own listen address, names the file store's directory,
+// the administrative commands, and [LoadPublicURL] the address at which
+// they say people reach Shadetree. [LoadServe] reads the optional settings
+// that only `serve` uses: its listen address, which defaults to loopback,
+// an optional one for the API alone, the file store's directory,
 // without which `serve` keeps no files, and turns on the scanner that copies
 // documents from paperless-ngx into that store. All take a getenv function,
 // normally [os.Getenv], so callers and tests supply the environment
@@ -22,11 +23,37 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/url"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 )
+
+// PublicURLEnv names the address at which people reach Shadetree, such as
+// https://shadetree.example.com; see [LoadPublicURL].
+const PublicURLEnv = "SHADETREE_PUBLIC_URL"
+
+// LoadPublicURL reads [PublicURLEnv] through getenv and returns it without
+// a trailing slash, or "" when it is unset or empty. Links that the
+// administrative commands print start with it. It must be an http or https
+// URL with a host and nothing after it but an optional slash, and an error
+// that names the variable, without its value, says so.
+func LoadPublicURL(getenv func(string) string) (string, error) {
+	raw := getenv(PublicURLEnv)
+	if raw == "" {
+		return "", nil
+	}
+	// url.Parse drops an empty fragment, so a bare # is looked for in the
+	// text: a link printed after it would never reach the server.
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.ForceQuery || strings.Contains(raw, "#") {
+		return "", fmt.Errorf("%s must be an http or https URL with a host and no path, such as https://shadetree.example.com",
+			PublicURLEnv)
+	}
+	return strings.TrimSuffix(raw, "/"), nil
+}
 
 // Names of the environment variables that [Load] reads. Both are required.
 const (
@@ -101,7 +128,7 @@ func loadLocation(name string) (*time.Location, error) {
 const (
 	// ListenEnv names the address `serve` listens on; see [Serve.Listen].
 	ListenEnv = "SHADETREE_LISTEN"
-	// APIListenEnv names the address where `serve` also answers the API
+	// APIListenEnv names an address where `serve` also answers the API
 	// alone; see [Serve.APIListen].
 	APIListenEnv = "SHADETREE_API_LISTEN"
 	// GarageNameEnv names the garage name that titles the pages.
@@ -117,20 +144,19 @@ const DefaultListen = "127.0.0.1:8080"
 
 // Serve holds the settings that only `serve` reads.
 type Serve struct {
-	// Listen is a host:port whose host is a literal loopback IP address, such
-	// as 127.0.0.1 or [::1]. It serves the pages, which have no sign-in,
-	// so LoadServe refuses any other host, including host names such as
-	// localhost and an empty host that would listen on every interface. The
-	// port must be decimal digits naming a port from 1 to 65535, so a missing
-	// or zero port, which would listen on an ephemeral port, and a service
-	// name such as http are refused.
+	// Listen is the host:port where serve answers the pages, which need a
+	// signed-in browser, the API, which needs a token, and the health check.
+	// Its host is a literal IP address, such as 127.0.0.1 or [::1], or
+	// empty to listen on every interface; a host name, even localhost, is
+	// refused, so the address never depends on name resolution. The port
+	// must be decimal digits naming a port from 1 to 65535, so a missing or
+	// zero port, which would listen on an ephemeral port, and a service name
+	// such as http are refused.
 	Listen string
 	// APIListen is empty, or a host:port where serve also listens and answers
-	// only the API, which every request must authenticate to, and never the
-	// pages. Its host is a literal IP address of any kind, or empty to listen
-	// on every interface; a host name is refused, so the address never
-	// depends on name resolution. Its port follows Listen's rules and must
-	// differ from Listen's port.
+	// only the API, never the pages, for a proxy that should expose the API
+	// alone. Its host and port follow Listen's rules, and its port must
+	// differ from Listen's.
 	APIListen string
 	// GarageName titles the pages. LoadServe trims surrounding white space
 	// and uses "Shadetree" when nothing remains.
@@ -152,10 +178,9 @@ type Serve struct {
 // [DataDirEnv], and the paperless-ngx scanner's variables, such as
 // [PaperlessURLEnv], through getenv, normally [os.Getenv]. It uses
 // [DefaultListen] when ListenEnv is unset or empty, and sets GarageName as
-// described on [Serve]. It returns an error naming ListenEnv when that
-// address is not host:port, its host is not a loopback IP address, or its
-// port is not a number from 1 to 65535, an error naming APIListenEnv when
-// that address breaks the rules on [Serve.APIListen], an error naming
+// described on [Serve]. It returns an error naming ListenEnv or APIListenEnv
+// when that address breaks the rules on [Serve.Listen] or
+// [Serve.APIListen], an error naming
 // DataDirEnv when that directory breaks the rules on [Serve.DataDir], and
 // an error naming the variable when a scanner setting breaks the rules on
 // [Paperless], is missing while PaperlessURLEnv is set, or is set without
@@ -167,29 +192,15 @@ func LoadServe(getenv func(string) string) (Serve, error) {
 	if listen == "" {
 		listen = DefaultListen
 	}
-	host, port, err := net.SplitHostPort(listen)
+	listenPort, err := checkListen(ListenEnv, listen)
 	if err != nil {
-		return Serve{}, fmt.Errorf("%s: %w", ListenEnv, err)
-	}
-	if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
-		return Serve{}, fmt.Errorf("%s must be a loopback IP address and port, such as %s; the pages it serves have no sign-in", ListenEnv, DefaultListen)
-	}
-	listenPort, err := checkPort(port)
-	if err != nil {
-		return Serve{}, fmt.Errorf("%s: %w", ListenEnv, err)
+		return Serve{}, err
 	}
 	apiListen := getenv(APIListenEnv)
 	if apiListen != "" {
-		apiHost, apiPortText, err := net.SplitHostPort(apiListen)
+		apiPort, err := checkListen(APIListenEnv, apiListen)
 		if err != nil {
-			return Serve{}, fmt.Errorf("%s: %w", APIListenEnv, err)
-		}
-		if apiHost != "" && net.ParseIP(apiHost) == nil {
-			return Serve{}, fmt.Errorf("%s must be a literal IP address and port, or a port alone such as :8081", APIListenEnv)
-		}
-		apiPort, err := checkPort(apiPortText)
-		if err != nil {
-			return Serve{}, fmt.Errorf("%s: %w", APIListenEnv, err)
+			return Serve{}, err
 		}
 		// Ports compare as numbers, since 08080 and 8080 are one port.
 		if apiPort == listenPort {
@@ -209,6 +220,24 @@ func LoadServe(getenv func(string) string) (Serve, error) {
 		return Serve{}, err
 	}
 	return Serve{Listen: listen, APIListen: apiListen, GarageName: name, DataDir: dataDir, Paperless: scanner}, nil
+}
+
+// checkListen applies the rules on [Serve.Listen] to address, which the
+// variable env holds, and returns its port.
+func checkListen(env, address string) (uint64, error) {
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", env, err)
+	}
+	if host != "" && net.ParseIP(host) == nil {
+		return 0, fmt.Errorf("%s must be a literal IP address and port, such as %s, or a port alone such as :8080",
+			env, DefaultListen)
+	}
+	n, err := checkPort(port)
+	if err != nil {
+		return 0, fmt.Errorf("%s: %w", env, err)
+	}
+	return n, nil
 }
 
 // checkDataDir applies the rules on [Serve.DataDir] to dir. Its errors never

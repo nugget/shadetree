@@ -6,18 +6,21 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/web"
 )
 
-// newHandler seeds a database with synthetic vehicles and fills and returns
-// the pages' handler and its request log.
-func newHandler(t *testing.T) (http.Handler, *bytes.Buffer) {
+// newHandler seeds a database with synthetic vehicles and fills and a user,
+// alice, whose password is password, and returns the pages' handler, its
+// request log, and the accounts.
+func newHandler(t *testing.T) (http.Handler, *bytes.Buffer, *account.Service) {
 	t.Helper()
 	pool := dbtest.NewPool(t)
 	if _, err := pool.Exec(t.Context(), `
@@ -39,21 +42,39 @@ func newHandler(t *testing.T) (http.Handler, *bytes.Buffer) {
 	if err != nil {
 		t.Fatalf("load timezone: %v", err)
 	}
+	accounts := account.New(pool, account.Options{CheapHashes: true})
+	if _, err := accounts.AddUser(t.Context(), "alice", "Alice Example", false); err != nil {
+		t.Fatalf("AddUser() error = %v", err)
+	}
+	link, err := accounts.CreatePasswordLink(t.Context(), "alice")
+	if err != nil {
+		t.Fatalf("CreatePasswordLink() error = %v", err)
+	}
+	if _, err := accounts.SetPassword(t.Context(), link.Secret, password); err != nil {
+		t.Fatalf("SetPassword() error = %v", err)
+	}
 	var log bytes.Buffer
-	handler, err := web.New(store.New(pool), web.Options{Garage: "Example Garage", Location: chicago},
+	handler, err := web.New(store.New(pool), accounts, web.Options{Garage: "Example Garage", Location: chicago},
 		slog.New(slog.NewJSONHandler(&log, nil)))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
-	return handler, &log
+	return handler, &log, accounts
 }
+
+// password is alice's.
+const password = "correct horse battery staple"
 
 func TestPages(t *testing.T) {
 	t.Parallel()
-	handler, log := newHandler(t)
+	handler, log, accounts := newHandler(t)
+	started, err := accounts.SignIn(t.Context(), "alice", password)
+	if err != nil {
+		t.Fatalf("SignIn() error = %v", err)
+	}
 	tests := []struct {
 		name, method, path string
-		host               string
+		anonymous          bool
 		header             map[string]string
 		wantStatus         int
 		wantHeader         map[string]string
@@ -63,7 +84,7 @@ func TestPages(t *testing.T) {
 		{
 			name: "fleet", path: "/", wantStatus: http.StatusOK,
 			want: []string{
-				"<title>Fleet · Example Garage</title>", "2 vehicles<",
+				"<title>Fleet · Example Garage</title>", "<span>Alice Example</span>", "2 vehicles<",
 				`<a href="/vehicles/1">1999 Example Roadster</a>`, ">4<", "2024-03-22", "1,700", "36.84 MPG",
 				`<a href="/vehicles/2">Old Hatch</a>`, ">0<", "—",
 			},
@@ -103,11 +124,10 @@ func TestPages(t *testing.T) {
 			header: map[string]string{"Sec-Fetch-Site": "cross-site"}, wantStatus: http.StatusForbidden,
 		},
 		{name: "same-origin POST", method: http.MethodPost, path: "/", wantStatus: http.StatusMethodNotAllowed},
-		{name: "localhost", path: "/vehicles/2", host: "localhost:8080", wantStatus: http.StatusOK},
-		{name: "IPv6 loopback", path: "/vehicles/2", host: "[::1]:8080", wantStatus: http.StatusOK},
-		{name: "rebound host name", path: "/vehicles/1", host: "attacker.example:8080", wantStatus: http.StatusMisdirectedRequest,
-			wantNot: []string{"Roadster"}},
-		{name: "LAN address", path: "/", host: "192.168.1.5:8080", wantStatus: http.StatusMisdirectedRequest},
+		{name: "fuel log without a session", path: "/vehicles/1", anonymous: true, wantStatus: http.StatusSeeOther,
+			wantHeader: map[string]string{"Location": "/signin?next=%2Fvehicles%2F1"}, wantNot: []string{"Roadster"}},
+		{name: "any host name", path: "/vehicles/2", header: map[string]string{"Host": "garage.example"},
+			wantStatus: http.StatusOK},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -116,12 +136,14 @@ func TestPages(t *testing.T) {
 				method = http.MethodGet
 			}
 			request := httptest.NewRequestWithContext(t.Context(), method, test.path, nil)
-			request.Host = "127.0.0.1:8080"
-			if test.host != "" {
-				request.Host = test.host
+			if !test.anonymous {
+				request.Header.Set("Cookie", "__Host-shadetree="+started.Secret)
 			}
 			for key, value := range test.header {
 				request.Header.Set(key, value)
+			}
+			if host := test.header["Host"]; host != "" {
+				request.Host = host
 			}
 			recorder := httptest.NewRecorder()
 			handler.ServeHTTP(recorder, request)
@@ -162,5 +184,88 @@ func TestPages(t *testing.T) {
 	}
 	if !strings.Contains(log.String(), `"msg":"http request","method":"GET","path":"/vehicles/1","status":200`) {
 		t.Fatalf("request log lacks the fuel log request:\n%s", log.String())
+	}
+}
+
+// TestSignInJourney follows a person from the link an operator gives them,
+// through setting a password and signing in, to signing out, against the
+// real accounts.
+func TestSignInJourney(t *testing.T) {
+	t.Parallel()
+	handler, log, accounts := newHandler(t)
+	link, err := accounts.CreatePasswordLink(t.Context(), "alice")
+	if err != nil {
+		t.Fatalf("CreatePasswordLink() error = %v", err)
+	}
+	// send returns the status, the Location, and the session cookie that
+	// set, if any.
+	send := func(method, path string, form url.Values, session string) (int, string, string) {
+		t.Helper()
+		var body io.Reader
+		if form != nil {
+			body = strings.NewReader(form.Encode())
+		}
+		request := httptest.NewRequestWithContext(t.Context(), method, path, body)
+		if form != nil {
+			request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		}
+		if session != "" {
+			request.Header.Set("Cookie", "__Host-shadetree="+session)
+		}
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		response := recorder.Result()
+		if err := response.Body.Close(); err != nil {
+			t.Fatalf("close body: %v", err)
+		}
+		set := ""
+		for _, cookie := range response.Cookies() {
+			if cookie.Name == "__Host-shadetree" {
+				set = cookie.Value
+			}
+		}
+		return recorder.Code, recorder.Header().Get("Location"), set
+	}
+	const newPassword = "a much longer passphrase than before"
+	if code, _, _ := send(http.MethodGet, web.PasswordLinkPath(link.Secret), nil, ""); code != http.StatusOK {
+		t.Fatalf("GET the password link = %d, want 200", code)
+	}
+	code, location, _ := send(http.MethodPost, "/password", url.Values{"token": {link.Secret},
+		"password": {newPassword}, "confirm": {newPassword}}, "")
+	if code != http.StatusSeeOther || location != "/signin?password=set" {
+		t.Fatalf("POST /password = %d to %q, want 303 to sign in", code, location)
+	}
+	if code, _, _ := send(http.MethodGet, web.PasswordLinkPath(link.Secret), nil, ""); code != http.StatusNotFound {
+		t.Fatalf("GET the used password link = %d, want 404", code)
+	}
+	if code, _, _ := send(http.MethodPost, "/signin", url.Values{"username": {"alice"}, "password": {password}},
+		""); code != http.StatusUnauthorized {
+		t.Fatalf("sign in with the old password = %d, want 401", code)
+	}
+	code, location, session := send(http.MethodPost, "/signin", url.Values{"username": {"alice"},
+		"password": {newPassword}, "next": {"/vehicles/1"}}, "")
+	if code != http.StatusSeeOther || location != "/vehicles/1" || session == "" {
+		t.Fatalf("sign in = %d to %q with a session %v, want 303 to the fuel log", code, location, session != "")
+	}
+	if code, _, _ := send(http.MethodGet, "/vehicles/1", nil, session); code != http.StatusOK {
+		t.Fatalf("GET the fuel log signed in = %d, want 200", code)
+	}
+	if code, _, _ := send(http.MethodPost, "/signout", url.Values{}, session); code != http.StatusSeeOther {
+		t.Fatalf("sign out = %d, want 303", code)
+	}
+	if code, _, _ := send(http.MethodGet, "/vehicles/1", nil, session); code != http.StatusSeeOther {
+		t.Fatalf("GET the fuel log after signing out = %d, want 303 to sign in", code)
+	}
+	for _, secret := range []string{link.Secret, session, newPassword, password} {
+		if strings.Contains(log.String(), secret) {
+			t.Fatalf("the request log holds a secret:\n%s", log.String())
+		}
+	}
+	for _, want := range []string{`"msg":"password set","username":"alice"`, `"msg":"signed in","username":"alice"`,
+		`"msg":"sign-in refused","reason":"sign-in failed: wrong password for user \"alice\""`,
+		`"msg":"session refused","path":"/vehicles/1","reason":"invalid session: session`} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("log lacks %s:\n%s", want, log.String())
+		}
 	}
 }

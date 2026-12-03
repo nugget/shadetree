@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
@@ -42,9 +43,35 @@ func (m memoryStore) Fills(_ context.Context, vehicleID int64) ([]fuel.Fill, err
 	return m.fills, nil
 }
 
-// ExampleNew serves a vehicle's fuel log from an in-memory Store. Volumes are
-// in 10^-4 of a US gallon, so 100000 is 10 gallons; 300 miles on the second
-// full fill gives 30 MPG. A request must name a loopback host.
+// memoryAccounts knows one session, whose secret is "example-session", and
+// refuses everything else.
+type memoryAccounts struct{}
+
+func (memoryAccounts) SignIn(context.Context, string, string) (account.Started, error) {
+	return account.Started{}, account.ErrSignInFailed
+}
+
+func (memoryAccounts) Session(_ context.Context, secret string) (account.Principal, time.Time, error) {
+	if secret != "example-session" {
+		return account.Principal{}, time.Time{}, account.ErrInvalidSession
+	}
+	return account.Principal{UserID: 1, Username: "example"}, time.Now().Add(account.SessionLifetime), nil
+}
+
+func (memoryAccounts) EndSession(context.Context, string) error { return nil }
+
+func (memoryAccounts) PasswordLink(context.Context, string) (string, error) {
+	return "", account.ErrInvalidLink
+}
+
+func (memoryAccounts) SetPassword(context.Context, string, string) (string, error) {
+	return "", account.ErrInvalidLink
+}
+
+// ExampleNew serves a vehicle's fuel log from an in-memory Store to a
+// browser with a session, and sends one without a session to sign in.
+// Volumes are in 10^-4 of a US gallon, so 100000 is 10 gallons; 300 miles on
+// the second full fill gives 30 MPG.
 func ExampleNew() {
 	s := memoryStore{
 		vehicle: vehicle.Vehicle{ID: 1, Fields: vehicle.Fields{Name: "Example Coupe", DistanceUnit: "mi", VolumeUnit: "us_gal"}},
@@ -53,22 +80,24 @@ func ExampleNew() {
 			{ID: 2, Fields: fuel.Fields{FilledAt: time.Date(2024, 3, 8, 18, 0, 0, 0, time.UTC), Odometer: 1300, Volume: 100000}},
 		},
 	}
-	handler, err := web.New(s, web.Options{Garage: "Example Garage", Location: time.UTC},
+	handler, err := web.New(s, memoryAccounts{}, web.Options{Garage: "Example Garage", Location: time.UTC},
 		slog.New(slog.DiscardHandler))
 	if err != nil {
 		fmt.Println("New:", err)
 		return
 	}
 
-	for _, host := range []string{"127.0.0.1:8080", "garage.example:8080"} {
+	for _, secret := range []string{"", "example-session"} {
 		request := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/vehicles/1", nil)
-		request.Host = host
+		if secret != "" {
+			request.Header.Set("Cookie", "__Host-shadetree="+secret)
+		}
 		recorder := httptest.NewRecorder()
 		handler.ServeHTTP(recorder, request)
 		body := recorder.Body.String()
-		fmt.Println(host, recorder.Code, strings.Contains(body, "<dd>30.00 MPG</dd>"))
+		fmt.Printf("%d %q %v\n", recorder.Code, recorder.Header().Get("Location"), strings.Contains(body, "<dd>30.00 MPG</dd>"))
 	}
 	// Output:
-	// 127.0.0.1:8080 200 true
-	// garage.example:8080 421 false
+	// 303 "/signin?next=%2Fvehicles%2F1" false
+	// 200 "" true
 }

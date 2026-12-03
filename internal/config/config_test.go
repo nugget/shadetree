@@ -88,10 +88,10 @@ func TestLoadServe(t *testing.T) {
 		{name: "pages and API ports both with leading zeros", listen: "127.0.0.1:09000", apiListen: "[::]:009000", wantErr: "different port"},
 		{name: "IPv4 loopback", listen: "127.0.0.1:9000", garage: " Example Garage ", want: config.Serve{Listen: "127.0.0.1:9000", GarageName: "Example Garage"}},
 		{name: "IPv6 loopback", listen: "[::1]:8080", want: config.Serve{Listen: "[::1]:8080", GarageName: "Shadetree"}},
-		{name: "all interfaces", listen: ":8080", wantErr: "loopback"},
-		{name: "unspecified address", listen: "0.0.0.0:8080", wantErr: "loopback"},
-		{name: "LAN address", listen: "192.168.1.5:8080", wantErr: "loopback"},
-		{name: "host name", listen: "localhost:8080", wantErr: "loopback"},
+		{name: "all interfaces", listen: ":8080", want: config.Serve{Listen: ":8080", GarageName: "Shadetree"}},
+		{name: "unspecified address", listen: "0.0.0.0:8080", want: config.Serve{Listen: "0.0.0.0:8080", GarageName: "Shadetree"}},
+		{name: "LAN address", listen: "192.168.1.5:8080", want: config.Serve{Listen: "192.168.1.5:8080", GarageName: "Shadetree"}},
+		{name: "host name", listen: "localhost:8080", wantErr: "literal IP address"},
 		{name: "no port", listen: "127.0.0.1", wantErr: config.ListenEnv},
 		{name: "highest port", listen: "127.0.0.1:65535", want: config.Serve{Listen: "127.0.0.1:65535", GarageName: "Shadetree"}},
 		{name: "lowest port", listen: "127.0.0.1:1", want: config.Serve{Listen: "127.0.0.1:1", GarageName: "Shadetree"}},
@@ -116,6 +116,49 @@ func TestLoadServe(t *testing.T) {
 			}
 			if err != nil || got != test.want {
 				t.Fatalf("LoadServe() = %+v, %v; want %+v", got, err, test.want)
+			}
+		})
+	}
+}
+
+func TestLoadPublicURL(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		name, value, want string
+		wantErr           bool
+	}{
+		{name: "unset"},
+		{name: "https host", value: "https://shadetree.example.com", want: "https://shadetree.example.com"},
+		{name: "trailing slash", value: "https://shadetree.example.com/", want: "https://shadetree.example.com"},
+		{name: "http with a port", value: "http://127.0.0.1:8080", want: "http://127.0.0.1:8080"},
+		{name: "a path", value: "https://example.com/shadetree", wantErr: true},
+		{name: "a query", value: "https://example.com/?sentinel=1", wantErr: true},
+		{name: "an empty query", value: "https://example.com/?", wantErr: true},
+		{name: "a fragment", value: "https://example.com/#sentinel", wantErr: true},
+		{name: "an empty fragment", value: "https://example.com/#", wantErr: true},
+		{name: "user info", value: "https://sentinel@example.com", wantErr: true},
+		{name: "another scheme", value: "ftp://example.com", wantErr: true},
+		{name: "no scheme", value: "example.com", wantErr: true},
+		{name: "no host", value: "https://", wantErr: true},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := config.LoadPublicURL(func(key string) string {
+				if key == config.PublicURLEnv {
+					return test.value
+				}
+				return ""
+			})
+			if test.wantErr {
+				if err == nil || !strings.Contains(err.Error(), config.PublicURLEnv) ||
+					strings.Contains(err.Error(), "sentinel") {
+					t.Fatalf("LoadPublicURL() error = %v, want one naming %s without the value", err, config.PublicURLEnv)
+				}
+				return
+			}
+			if err != nil || got != test.want {
+				t.Fatalf("LoadPublicURL() = %q, %v; want %q", got, err, test.want)
 			}
 		})
 	}

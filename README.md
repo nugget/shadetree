@@ -10,14 +10,16 @@ what needs attention next. Your garage, your records, your infrastructure.
 
 Pre-alpha. `shadetree import lubelogger` and `shadetree import roadtrip` load
 vehicles and fuel history into PostgreSQL, and `shadetree serve` shows the
-fleet and each vehicle's fuel log with MPG on a loopback address, without
-sign-in. A JSON API, under `/api/v1/`, answers clients that present an API
-token, which `shadetree token create` issues. It reads, writes, and deletes
-vehicles, work records, and registrations, recording who changed what. It also stores
-files, such as scanned invoices and photos, and attaches each one to the
-vehicles, work records, and registrations it belongs to, and keeps what
-readers made of each file, such as its OCR text or a model's draft, beside
-it. The example stack backs the files up each night with the database. The
+fleet and each vehicle's fuel log with MPG to a signed-in browser. A person
+sets their password through a single-use link that `shadetree user add` or
+`user reset` prints. A JSON API, under `/api/v1/`, answers clients that
+present an API token, which `shadetree token create` issues. It reads,
+writes, and deletes vehicles, work records, and registrations, recording who
+changed what. It also stores files, such as scanned invoices and photos, and
+attaches each one to the vehicles, work records, and registrations it
+belongs to, and keeps what readers made of each file, such as its OCR text
+or a model's draft, beside it. The example stack backs the files up each
+night with the database. The
 [api package](internal/api/api.go) describes the server, and each resource
 has a package beside it. Pointed at paperless-ngx, `shadetree serve` also
 keeps its own copy of your paperwork: every 15 minutes it copies the
@@ -77,9 +79,12 @@ milestone.
   stored once under its SHA-256 and backed up with the database.
   Registrations get API routes. Each file keeps its readings, from
   paperless-ngx's OCR text to a model's draft, with what produced them, so a
-  better model can read it again and the two can be compared.
+  better model can read it again and the two can be compared. Browser
+  sign-in arrives, with plain pages that show each record beside its
+  paperwork and readings, so a person can check them.
   *Done when* one vehicle's work records and registrations are in
-  production, each with the paperwork it came from attached.
+  production, each with the paperwork it came from attached, and a
+  signed-in browser shows each one beside its paperwork.
 - **M4 Document intake.** Work history comes from the paper trail: shop
   invoices, receipts, and registration papers, most already scanned into
   [paperless-ngx](https://docs.paperless-ngx.com/). A scanner copies the
@@ -87,10 +92,10 @@ milestone.
   the database. A vision model drafts each document's records, and Shadetree
   checks the draft's arithmetic and matches its vehicle by VIN. The model is
   reached through an OpenAI-compatible API, such as a local vLLM server's, or
-  through Anthropic's. Browser sign-in arrives with plain pages for review and
-  audit: each draft shows beside its scan, and a person accepts, edits, or
-  dismisses it. LubeLogger's and Road Trip's maintenance
-  entries become a checklist of visits to find paper for, not an import.
+  through Anthropic's. Plain review pages show each draft beside its scan,
+  and a person accepts, edits, or dismisses it. LubeLogger's and Road Trip's
+  maintenance entries become a checklist of visits to find paper for, not an
+  import.
   *Done when* one vehicle's documents in paperless-ngx are all reviewed in
   production, and its work records account for every LubeLogger and Road Trip
   maintenance entry it has.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"time"
 
@@ -29,7 +30,7 @@ func health(ctx context.Context, output io.Writer, getenv func(string) string) e
 	}
 	ctx, cancel := context.WithTimeout(ctx, healthCheckTimeout)
 	defer cancel()
-	url := "http://" + cfg.Listen + "/healthz"
+	url := "http://" + localAddress(cfg.Listen) + "/healthz"
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return fmt.Errorf("health check: %w", err)
@@ -50,4 +51,22 @@ func health(ctx context.Context, output io.Writer, getenv func(string) string) e
 		return fmt.Errorf("write health: %w", err)
 	}
 	return nil
+}
+
+// localAddress returns the address at which this machine reaches a server
+// listening on listen: listen itself, unless its host is empty or
+// unspecified, as when serve listens on every interface, where it is the
+// loopback address of the same family.
+func localAddress(listen string) string {
+	host, port, err := net.SplitHostPort(listen)
+	if err != nil {
+		return listen
+	}
+	switch ip := net.ParseIP(host); {
+	case host == "", ip != nil && ip.Equal(net.IPv4zero):
+		return net.JoinHostPort("127.0.0.1", port)
+	case ip != nil && ip.Equal(net.IPv6unspecified):
+		return net.JoinHostPort("::1", port)
+	}
+	return listen
 }

@@ -1,11 +1,13 @@
-// Package account manages Shadetree's users and their API tokens, and
-// authenticates the tokens that API clients present.
+// Package account manages Shadetree's users, their API tokens, and their
+// browser sign-in, and authenticates the tokens that API clients present
+// and the sessions that browsers hold.
 //
 // # Users
 //
 // A user has a unique username of 1 to 32 characters: a lowercase letter, then
 // lowercase letters, digits, underscores, or hyphens. Users are disabled,
-// never deleted. Disabling a user also revokes every token they hold.
+// never deleted. Disabling a user also revokes every token they hold and
+// ends their sessions.
 //
 // # Tokens
 //
@@ -22,11 +24,24 @@
 // wraps [ErrInvalidToken], so a caller can answer them all alike; the wrapped
 // text names the reason for logs and never includes the secret.
 //
+// # Browser sign-in
+//
+// A user signs in with a password, which only an administrator's
+// single-use link can set: [Service.CreatePasswordLink] issues one, and
+// [Service.SetPassword] uses it. There is no other way to set or reset one.
+// Passwords are stored only as Argon2id hashes, and [CheckPassword] holds
+// the rules. [Service.SignIn] starts a session, a 256-bit random secret
+// stored only as its SHA-256 hash, which [Service.Session] authenticates
+// and [Service.EndSession] ends. Setting a password ends every session the
+// user had.
+//
 // # Audit
 //
-// Every change writes a row to the events table in the same transaction:
-// user_added, user_disabled, token_created, and token_revoked, with the
-// details in its data. Events never hold a secret.
+// Every change to a user or a token writes a row to the events table in the
+// same transaction: user_added, user_disabled, token_created, token_revoked,
+// password_link_created, and password_set, with the details in its data.
+// Sessions keep their own record of when they started, were last used, and
+// ended. Events never hold a secret or a password.
 package account
 
 import (
@@ -77,8 +92,12 @@ var (
 	ErrUserDisabled = errors.New("user is disabled")
 )
 
+// MaxUsernameLength is the longest username, in bytes, that
+// [Service.AddUser] accepts.
+const MaxUsernameLength = 32
+
 // usernamePattern is the form [Service.AddUser] accepts.
-var usernamePattern = regexp.MustCompile(`^[a-z][a-z0-9_-]{0,31}$`)
+var usernamePattern = regexp.MustCompile(fmt.Sprintf(`^[a-z][a-z0-9_-]{0,%d}$`, MaxUsernameLength-1))
 
 // maxNameRunes bounds display names and token names.
 const maxNameRunes = 100
@@ -119,7 +138,9 @@ type Issued struct {
 	ExpiresAt time.Time
 }
 
-// Principal is who a valid token authenticates: the user and the token.
+// Principal is who a request authenticates: the user, and the API token
+// when the request presented one. A browser's session leaves the token
+// fields zero.
 type Principal struct {
 	UserID         int64
 	Username       string
@@ -136,6 +157,11 @@ type Principal struct {
 type Options struct {
 	Now    func() time.Time
 	Random io.Reader
+	// CheapHashes, for tests alone, hashes new passwords at Argon2id's
+	// least cost, which is easy to crack, so that tests that set passwords
+	// don't each spend 64 MiB and most of a second. Every hash records its
+	// own cost, so either kind verifies.
+	CheapHashes bool
 }
 
 // Service reads and changes users and tokens in a Shadetree database. It
@@ -146,12 +172,21 @@ type Service struct {
 	db     *pgxpool.Pool
 	now    func() time.Time
 	random io.Reader
+	// hashing holds a token for each password hash in progress; see
+	// [maxConcurrentHashes].
+	hashing chan struct{}
+	// hashParams is the cost of new password hashes.
+	hashParams argonParams
 }
 
 // New returns a Service for db, which must be non-nil and migrated. The
 // caller keeps ownership of db.
 func New(db *pgxpool.Pool, opts Options) *Service {
-	s := &Service{db: db, now: opts.Now, random: opts.Random}
+	s := &Service{db: db, now: opts.Now, random: opts.Random, hashing: make(chan struct{}, maxConcurrentHashes),
+		hashParams: newHashParams}
+	if opts.CheapHashes {
+		s.hashParams = cheapHashParams
+	}
 	if s.now == nil {
 		s.now = time.Now
 	}
@@ -216,12 +251,19 @@ func (s *Service) Users(ctx context.Context) ([]User, error) {
 	return users, nil
 }
 
-// DisableUser disables an active user and revokes every token they hold, and
-// returns how many it revoked. Disabling a user who is already disabled
-// changes nothing and returns 0. An unknown username is an error wrapping
-// [ErrNotFound].
-func (s *Service) DisableUser(ctx context.Context, username string) (int64, error) {
-	var revoked int64
+// Ended counts what revoking a user's access ended.
+type Ended struct {
+	Tokens   int64
+	Sessions int64
+}
+
+// DisableUser disables an active user, revokes every token they hold, and
+// ends their sessions and unused password links. It returns how many
+// tokens and sessions it ended. Disabling a user who is already disabled
+// changes nothing and returns zero counts. An unknown username is an error
+// wrapping [ErrNotFound].
+func (s *Service) DisableUser(ctx context.Context, username string) (Ended, error) {
+	var ended Ended
 	err := s.inTx(ctx, func(tx pgx.Tx) error {
 		var id int64
 		var disabledAt *time.Time
@@ -238,16 +280,19 @@ func (s *Service) DisableUser(ctx context.Context, username string) (int64, erro
 		if _, err := tx.Exec(ctx, `UPDATE users SET disabled_at = now() WHERE id = $1`, id); err != nil {
 			return fmt.Errorf("disable user %s: %w", quoteUsername(username), database.Redact(err))
 		}
-		revoked, err = revokeTokens(ctx, tx, revokeByUser, "user disabled", id)
-		if err != nil {
+		if ended.Tokens, err = revokeTokens(ctx, tx, revokeByUser, "user disabled", id); err != nil {
 			return err
 		}
-		return writeEvent(ctx, tx, "users", id, "user_disabled", map[string]any{"username": username, "tokens_revoked": revoked})
+		if ended.Sessions, err = endUserAccess(ctx, tx, id, s.now()); err != nil {
+			return err
+		}
+		return writeEvent(ctx, tx, "users", id, "user_disabled", map[string]any{"username": username,
+			"tokens_revoked": ended.Tokens, "sessions_ended": ended.Sessions})
 	})
 	if err != nil {
-		return 0, err
+		return Ended{}, err
 	}
-	return revoked, nil
+	return ended, nil
 }
 
 // writeEvent records an administrative change. Its actor is unknown, since

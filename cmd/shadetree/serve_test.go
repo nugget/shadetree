@@ -29,15 +29,15 @@ import (
 	"github.com/nugget/shadetree/internal/workrecord"
 )
 
-func TestServeRefusesNonLoopbackAddress(t *testing.T) {
+func TestServeRefusesHostNameAddress(t *testing.T) {
 	t.Parallel()
 	env := mapEnv(map[string]string{
-		config.DatabaseURLEnv: "postgres://u@127.0.0.1:1/x", config.TimezoneEnv: "UTC", config.ListenEnv: "0.0.0.0:8080",
+		config.DatabaseURLEnv: "postgres://u@127.0.0.1:1/x", config.TimezoneEnv: "UTC", config.ListenEnv: "localhost:8080",
 	})
 	var output, diagnostics bytes.Buffer
 	err := runme(t.Context(), &output, &diagnostics, []string{"serve"}, env)
-	if err == nil || !strings.Contains(err.Error(), "loopback") {
-		t.Fatalf("runme(serve) error = %v, want a loopback refusal", err)
+	if err == nil || !strings.Contains(err.Error(), "literal IP address") {
+		t.Fatalf("runme(serve) error = %v, want a refusal of the host name", err)
 	}
 }
 
@@ -327,15 +327,35 @@ func (acceptGood) Authenticate(_ context.Context, token string) (account.Princip
 	return account.Principal{Username: "tester", TokenPublicID: "0123456789abcdef"}, nil
 }
 
-// TestListenKeepsPagesOnLoopback checks, through real sockets, the rule that
-// keeps the pages, which have no sign-in, off the API listener: the listener
-// that listen opens for SHADETREE_API_LISTEN answers every page path with the
-// API's 401 or 404, never a page, whatever the Host header claims, while the
-// one for SHADETREE_LISTEN serves both.
-func TestListenKeepsPagesOnLoopback(t *testing.T) {
+// noSessions refuses every sign-in, session, and password link.
+type noSessions struct{}
+
+func (noSessions) SignIn(context.Context, string, string) (account.Started, error) {
+	return account.Started{}, account.ErrSignInFailed
+}
+
+func (noSessions) Session(context.Context, string) (account.Principal, time.Time, error) {
+	return account.Principal{}, time.Time{}, account.ErrInvalidSession
+}
+
+func (noSessions) EndSession(context.Context, string) error { return nil }
+
+func (noSessions) PasswordLink(context.Context, string) (string, error) {
+	return "", account.ErrInvalidLink
+}
+
+func (noSessions) SetPassword(context.Context, string, string) (string, error) {
+	return "", account.ErrInvalidLink
+}
+
+// TestListenKeepsPagesOffTheAPIListener checks, through real sockets, that
+// the listener that listen opens for SHADETREE_API_LISTEN answers every page
+// path with the API's 401 or 404, never a page, whatever the Host header
+// claims, while the one for SHADETREE_LISTEN serves both.
+func TestListenKeepsPagesOffTheAPIListener(t *testing.T) {
 	t.Parallel()
 	logger := slog.New(slog.DiscardHandler)
-	pages, err := web.New(pageStore{}, web.Options{Garage: "Example Garage", Location: time.UTC}, logger)
+	pages, err := web.New(pageStore{}, noSessions{}, web.Options{Garage: "Example Garage", Location: time.UTC}, logger)
 	if err != nil {
 		t.Fatalf("web.New() error = %v", err)
 	}
@@ -388,7 +408,7 @@ func TestListenKeepsPagesOnLoopback(t *testing.T) {
 		return response.StatusCode, string(body)
 	}
 	apiAddress, pagesAddress := opened[cfg.APIListen], opened[cfg.Listen]
-	for _, path := range []string{"/", "/healthz", "/vehicles/1", "/static/app.css"} {
+	for _, path := range []string{"/", "/signin", "/healthz", "/vehicles/1", "/static/app.css"} {
 		for _, token := range []string{"", "good"} {
 			code, body := get(t, apiAddress, path, token)
 			want := http.StatusUnauthorized
@@ -400,14 +420,15 @@ func TestListenKeepsPagesOnLoopback(t *testing.T) {
 			}
 		}
 	}
-	if code, body := get(t, pagesAddress, "/", ""); code != http.StatusOK || !strings.Contains(body, "Example Garage") {
-		t.Errorf("loopback GET / = %d, want the fleet page", code)
+	// The client follows the fleet's redirect to the sign-in page.
+	if code, body := get(t, pagesAddress, "/", ""); code != http.StatusOK || !strings.Contains(body, "Sign in · Example Garage") {
+		t.Errorf("GET / = %d, want the sign-in page", code)
 	}
 	if code, _ := get(t, pagesAddress, "/api/v1/whoami", ""); code != http.StatusUnauthorized {
-		t.Errorf("loopback GET /api/v1/whoami without a token = %d, want 401", code)
+		t.Errorf("GET /api/v1/whoami without a token = %d, want 401", code)
 	}
 	if code, _ := get(t, pagesAddress, "/api/v1/whoami", "good"); code != http.StatusOK {
-		t.Errorf("loopback GET /api/v1/whoami with a token = %d, want 200", code)
+		t.Errorf("GET /api/v1/whoami with a token = %d, want 200", code)
 	}
 
 	cancel()

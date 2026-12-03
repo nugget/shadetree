@@ -1,11 +1,10 @@
 # Install Shadetree
 
 Shadetree deploys as a Portainer stack, from this repository or from your own
-copy of its example stack. A deployment serves its token-protected API
-publicly through Traefik and backs up its database and stored files each
-night; the pages, which have no sign-in until the web UI arrives in the
-[roadmap](../README.md#roadmap), never leave the container. This page records
-the deployment as it is and as it will grow.
+copy of its example stack. A deployment serves its pages, which need a
+signed-in browser, and its token-protected API publicly through Traefik, and
+backs up its database and stored files each night. This page records the
+deployment as it is and as it will grow.
 
 ## Target deployment
 
@@ -31,11 +30,12 @@ change here reaches your production only when you copy it. It runs:
   cannot take the connection, even while PostgreSQL restarts. It also
   requires SCRAM authentication, so the password is never sent in the clear.
 - Shadetree also joins `SHADETREE_EDGE_NETWORK`, the Docker network on which
-  Traefik reaches the containers it routes to, so Traefik can reach its API.
-  Traefik forwards each API request over that network as plain HTTP, token
-  included. Docker's default capabilities let a container redirect its
-  neighbors' traffic, so any other container on that network that is
-  compromised could intercept tokens. Dropping the `NET_RAW` capability from
+  Traefik reaches the containers it routes to, so Traefik can reach its
+  pages and API. Traefik forwards each request over that network as plain
+  HTTP, with any token, password, or session cookie it carries. Docker's
+  default capabilities let a container redirect its neighbors' traffic, so
+  any other container on that network that is compromised could intercept
+  them. Dropping the `NET_RAW` capability from
   every container on it, or giving Traefik and Shadetree a network of their
   own, prevents that.
 - With the paperless-ngx scanner on, Shadetree also connects out over
@@ -53,11 +53,10 @@ change here reaches your production only when you copy it. It runs:
   backup service runs the same way, as `SHADETREE_BACKUP_USER`.
 - Each container keeps at most three 10 MB log files, so `docker logs` and
   Portainer show recent history only.
-- Traefik routes only the API to Shadetree: requests for `/api/` on
-  `TRAEFIK_HOSTNAME`, over HTTPS, reach a listener inside the container that
-  answers the API alone, and every API request needs a token. The pages, which
-  have no sign-in, and the health check stay on loopback inside the container,
-  where neither Traefik nor any other container can reach them.
+- Traefik routes every request for `TRAEFIK_HOSTNAME`, over HTTPS, to
+  Shadetree's listener on port 8080. The pages need a signed-in browser,
+  every API request needs a token, and only the sign-in pages, the
+  stylesheets, and the health check answer without either.
 - PostgreSQL's port is published where `POSTGRES_PUBLISH` says, for `psql` or
   pgAdmin, such as on the host's tailnet address; without it, only on the
   host's loopback at a random port. Every login needs the password. Its
@@ -95,7 +94,8 @@ stack before it starts:
 - `SHADETREE_GARAGE_NAME` (optional): titles the pages.
 - `POSTGRES_PUBLISH` (optional): where to publish PostgreSQL, as
   `ADDRESS:PORT`, such as the host's tailnet address and `5432`.
-- `TRAEFIK_HOSTNAME` (required): the API's public host name.
+- `TRAEFIK_HOSTNAME` (required): Shadetree's public host name. The stack
+  also sets `SHADETREE_PUBLIC_URL` from it.
 - `TRAEFIK_CERTRESOLVER` (required): the Traefik certificate resolver for that
   name.
 - `SHADETREE_EDGE_NETWORK` (required): the existing Docker network on which
@@ -151,18 +151,21 @@ Environment variables:
   and refuses it if it is the Shadetree database, which it detects with
   `pg_control_system()`. PostgreSQL lets every role run that function unless
   a server administrator revokes it.
-- `serve` and `health`: `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`;
-  `health` reads it to find the server it checks. It serves the pages, which
-  have no sign-in, so it must be a literal loopback IP address and port, such
-  as `127.0.0.1:8080` or `[::1]:8080`; host names, including `localhost`, are
-  refused. The port must be a number from 1 to 65535, so `0`, an empty port,
-  and service names such as `http` are refused.
+- `serve` and `health`: `SHADETREE_LISTEN` defaults to `127.0.0.1:8080`,
+  and the example stack sets `:8080`. `serve` answers the pages, the API,
+  and the health check there, and `health` checks it, over loopback when it
+  names every interface. Its host must be a literal IP address, such as
+  `127.0.0.1` or `[::1]`, or empty for every interface; host names,
+  including `localhost`, are refused. The port must be a number from 1 to
+  65535, so `0`, an empty port, and service names such as `http` are
+  refused. Browsers keep the session cookie only from an HTTPS site, though
+  most also take it from `localhost` or a loopback address, so serve the
+  pages to anything else through an HTTPS proxy.
 - `serve`: `SHADETREE_API_LISTEN` is optional. When set, `serve` also
-  listens there and answers only the API, which needs a token on every
-  request, so a reverse proxy can expose it without the pages. Its host must
-  be a literal IP address, or empty for every interface, such as `:8081`, and
-  its port must differ from `SHADETREE_LISTEN`'s. `health` refuses the same
-  invalid values, though it does not use the address.
+  listens there and answers only the API, for a proxy that should expose
+  the API without the pages. Its address follows `SHADETREE_LISTEN`'s rules,
+  and its port must differ. `health` refuses the same invalid values, though
+  it does not use the address.
 - `serve` only: `SHADETREE_GARAGE_NAME` is optional, titles the pages, and
   defaults to `Shadetree`.
 - `serve`: `SHADETREE_DATA_DIR` is optional and names the directory of
@@ -198,23 +201,34 @@ client address yet, so there is no setting for trusted proxy networks.
 
 ## Accounts and tokens
 
-API clients authenticate with tokens, which the `user` and `token` commands
-manage. They need only `SHADETREE_DATABASE_URL`, never migrate the database,
-and refuse one whose schema does not match their build. Run them inside the
-container, where the build always matches. The image has no shell and its
-binary is `/shadetree`, so use the full path: in Portainer's console, as a
-custom command such as `/shadetree token list`, or with `docker exec`:
+People sign in to the pages with a password, and API clients authenticate
+with tokens. The `user` and `token` commands manage both. They need only
+`SHADETREE_DATABASE_URL`, and `SHADETREE_PUBLIC_URL` for whole links; they
+never migrate the database, and refuse one whose schema does not match
+their build. Run them inside the container, where the build always matches
+and the stack sets both. The image has no shell and its binary is
+`/shadetree`, so use the full path: in Portainer's console, as a custom
+command such as `/shadetree token list`, or with `docker exec`:
 
 ```sh
-docker exec <stack>-shadetree-1 /shadetree user add -admin -name "Your Name" you
+docker exec <stack>-shadetree-1 /shadetree user add -admin -name "Your Name" you  # prints a password link
+docker exec <stack>-shadetree-1 /shadetree user reset you            # a new password link
 docker exec <stack>-shadetree-1 /shadetree token create -name laptop -expires 90d you  # prints the token once
 docker exec <stack>-shadetree-1 /shadetree token list
 docker exec <stack>-shadetree-1 /shadetree token revoke TOKEN_ID     # or the whole token, if it leaked
-docker exec <stack>-shadetree-1 /shadetree user disable someone      # also revokes their tokens
+docker exec <stack>-shadetree-1 /shadetree user disable someone      # also ends their tokens and sessions
 ```
 
 They also run as `shadetree` from a build of the matching release, against
 the database's published port.
+
+A password is set only through a link that `user add` or `user reset`
+prints. Open it within 24 hours and choose a password of 15 to 256
+characters; the link then stops working, and every session the user had
+ends. A newer link replaces an unused one. Without `SHADETREE_PUBLIC_URL`,
+the commands print the link's path, for you to put after Shadetree's
+address. Signing in starts a session that lasts 30 days from its last use.
+`user revoke-all` ends every token, session, and unused link.
 
 Clients send the token in an `Authorization: Bearer` header. `GET
 /api/v1/whoami` answers with the user and token it names, which is a quick way
@@ -575,8 +589,10 @@ exec /usr/bin/rrsync -ro /srv/shadetree/backups
 
 Restore beside the live database, then swap the two, so a failed restore
 leaves the live database as it was. A restored backup also brings back every
-API token that was revoked after it was taken, so revoke them all before
-Shadetree serves again. With `FILE` the backup to restore:
+API token revoked, password changed, and account disabled after it was
+taken, so revoke every token, clear every password, and disable those
+accounts again before Shadetree serves again. With `FILE` the backup to
+restore:
 
 1. In Portainer, turn off the stack's automatic updates, or its next poll
    starts the stopped containers again. Note the accounts disabled and added
@@ -590,15 +606,21 @@ Shadetree serves again. With `FILE` the backup to restore:
    docker stop <stack>-shadetree-1 <stack>-backup-1
    ```
 
-3. Restore the backup into a new database, then revoke every token in it,
-   writing a `token_revoked` event for each, as `user revoke-all` does. The
-   restore's own errors can quote rows, so its session keeps them out of
+3. Restore the backup into a new database. Then, in it, revoke every token,
+   writing a `token_revoked` event for each, and end every session and
+   password link, as `user revoke-all` does, and clear every password; a
+   backup from before v0.0.7 has no sessions or passwords. Last, disable
+   again each account from step 1 that was disabled after the backup was
+   taken, writing a `user_disabled` event for each: list their usernames in
+   place of `'NAME', 'OTHER'`, and skip that command when there are none.
+   The restore's own errors can quote rows, so its session keeps them out of
    PostgreSQL's log:
 
    ```sh
    docker exec <stack>-postgres-1 psql -U shadetree -d postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS shadetree_restore' -c 'CREATE DATABASE shadetree_restore'
    sudo cat FILE | docker exec -i -e PGOPTIONS='-c log_min_messages=panic -c log_min_error_statement=panic' <stack>-postgres-1 pg_restore -U shadetree -d shadetree_restore --exit-on-error --single-transaction
-   docker exec <stack>-postgres-1 psql -U shadetree -d shadetree_restore -v ON_ERROR_STOP=1 -c "WITH r AS (UPDATE auth_tokens SET revoked_at = now() WHERE revoked_at IS NULL RETURNING id, public_id) INSERT INTO events (entity_type, entity_id, action, note, data) SELECT 'auth_tokens', id, 'token_revoked', 'restore', jsonb_build_object('public_id', public_id, 'note', 'revoke-all') FROM r"
+   docker exec <stack>-postgres-1 psql -U shadetree -d shadetree_restore -v ON_ERROR_STOP=1 -c "WITH r AS (UPDATE auth_tokens SET revoked_at = now() WHERE revoked_at IS NULL RETURNING id, public_id) INSERT INTO events (entity_type, entity_id, action, note, data) SELECT 'auth_tokens', id, 'token_revoked', 'restore', jsonb_build_object('public_id', public_id, 'note', 'revoke-all') FROM r" -c 'DO $$ BEGIN IF to_regclass($t$sessions$t$) IS NOT NULL THEN UPDATE sessions SET ended_at = now() WHERE ended_at IS NULL; UPDATE password_links SET ended_at = now() WHERE ended_at IS NULL; UPDATE users SET password_hash = NULL; END IF; END $$'
+   docker exec <stack>-postgres-1 psql -U shadetree -d shadetree_restore -v ON_ERROR_STOP=1 -c "WITH d AS (UPDATE users SET disabled_at = now() WHERE disabled_at IS NULL AND username IN ('NAME', 'OTHER') RETURNING id, username) INSERT INTO events (entity_type, entity_id, action, note, data) SELECT 'users', id, 'user_disabled', 'restore', jsonb_build_object('username', username) FROM d"
    ```
 
    If any of these fails, stop here: the live database is untouched. Start
@@ -625,10 +647,11 @@ Shadetree serves again. With `FILE` the backup to restore:
    the backup was taken, which redeploys and starts the stack. Keep it pinned
    until a fixed release ships: the newer image would apply its migrations
    again.
-6. Disable each account from step 1 again, with `docker exec
-   <stack>-shadetree-1 /shadetree user disable NAME`, and add again each one
-   created since the backup, with `user add`. Then issue new tokens with
-   `token create`, and turn automatic updates back on. The replaced database
+6. Add again each account from step 1 created since the backup, with
+   `docker exec <stack>-shadetree-1 /shadetree user add NAME`, and give
+   everyone else who signs in a new password link, with `user reset NAME`.
+   Then issue new tokens with `token create`, and turn automatic updates
+   back on. The replaced database
    stays until you drop it: list the databases with `docker exec
    <stack>-postgres-1 psql -U shadetree -d postgres -l`, and once the
    restored one has proved itself, drop the old one by its name:

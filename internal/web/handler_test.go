@@ -71,22 +71,24 @@ func TestNewRejectsMissingInputs(t *testing.T) {
 	logger := slog.New(slog.DiscardHandler)
 	opts := Options{Garage: "Example Garage", Location: time.UTC}
 	tests := []struct {
-		name    string
-		store   Store
-		opts    Options
-		logger  *slog.Logger
-		wantErr string
+		name     string
+		store    Store
+		accounts Accounts
+		opts     Options
+		logger   *slog.Logger
+		wantErr  string
 	}{
-		{name: "valid", store: stubStore{}, opts: opts, logger: logger},
-		{name: "nil store", opts: opts, logger: logger, wantErr: "nil Store"},
-		{name: "nil logger", store: stubStore{}, opts: opts, wantErr: "nil logger"},
-		{name: "nil location", store: stubStore{}, opts: Options{Garage: "Example Garage"}, logger: logger,
-			wantErr: "nil Options.Location"},
+		{name: "valid", store: stubStore{}, accounts: stubAccounts{}, opts: opts, logger: logger},
+		{name: "nil store", accounts: stubAccounts{}, opts: opts, logger: logger, wantErr: "nil Store"},
+		{name: "nil accounts", store: stubStore{}, opts: opts, logger: logger, wantErr: "nil Accounts"},
+		{name: "nil logger", store: stubStore{}, accounts: stubAccounts{}, opts: opts, wantErr: "nil logger"},
+		{name: "nil location", store: stubStore{}, accounts: stubAccounts{}, opts: Options{Garage: "Example Garage"},
+			logger: logger, wantErr: "nil Options.Location"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			handler, err := New(test.store, test.opts, test.logger)
+			handler, err := New(test.store, test.accounts, test.opts, test.logger)
 			if test.wantErr == "" {
 				if err != nil || handler == nil {
 					t.Fatalf("New() = %v, %v; want a handler", handler, err)
@@ -100,17 +102,18 @@ func TestNewRejectsMissingInputs(t *testing.T) {
 	}
 }
 
-// serve sends a GET for path to a handler over s and returns the response
-// code and body, failing the test if the handler does not return promptly.
+// serve sends a signed-in GET for path to a handler over s and returns the
+// response code and body, failing the test if the handler does not return
+// promptly.
 func serve(t *testing.T, s Store, timeout time.Duration, path string) (int, string) {
 	t.Helper()
-	handler, err := newHandler(s, Options{Garage: "Example Garage", Location: time.UTC},
+	handler, err := newHandler(s, stubAccounts{}, Options{Garage: "Example Garage", Location: time.UTC},
 		slog.New(slog.DiscardHandler), timeout)
 	if err != nil {
 		t.Fatalf("newHandler() error = %v", err)
 	}
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
-	request.Host = "127.0.0.1:8080"
+	request.Header.Set("Cookie", sessionCookie+"="+goodSession)
 	recorder := httptest.NewRecorder()
 	done := make(chan struct{})
 	go func() {
@@ -261,7 +264,7 @@ func TestHealthLogLevel(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			var log bytes.Buffer
-			handler, err := newHandler(test.store, Options{Garage: "Example Garage", Location: time.UTC},
+			handler, err := newHandler(test.store, stubAccounts{}, Options{Garage: "Example Garage", Location: time.UTC},
 				slog.New(slog.NewJSONHandler(&log, nil)), pageTimeout)
 			if err != nil {
 				t.Fatalf("newHandler() error = %v", err)

@@ -63,12 +63,19 @@ type vehiclePage struct {
 	frame
 	Name        string
 	Description string
-	Units       units
-	Fills       int
-	TotalVolume string
-	TotalCost   string
-	Overall     string
-	Rows        []fillRow
+	// Facts, Details, and Notes are what the vehicle record holds, and
+	// WorkRecords, Registrations, and Files its records and paperwork.
+	Facts          []fact
+	Details, Notes string
+	WorkRecords    []workRecordRow
+	Registrations  []registrationRow
+	Files          []fileRow
+	Units          units
+	Fills          int
+	TotalVolume    string
+	TotalCost      string
+	Overall        string
+	Rows           []fillRow
 }
 
 type fillRow struct {

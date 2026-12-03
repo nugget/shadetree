@@ -117,7 +117,8 @@ func serveWith(ctx context.Context, logger *slog.Logger, getenv func(string) str
 	records := store.New(pool)
 	// One service for both, so they share its bound on password hashing.
 	accounts := account.New(pool, account.Options{})
-	pages, err := web.New(records, accounts, web.Options{Garage: serveCfg.GarageName, Location: cfg.Location}, logger)
+	pages, err := web.New(records, accounts, web.Options{Garage: serveCfg.GarageName, Location: cfg.Location,
+		Files: fileStore}, logger)
 	if err != nil {
 		return fmt.Errorf("build pages: %w", err)
 	}

@@ -1,0 +1,33 @@
+{{define "content"}}
+<p class="crumb">{{template "link" .Vehicle}}</p>
+<h1>{{.Title}}</h1>
+{{template "facts" .Facts}}
+
+<h2>Lines</h2>
+{{if .Lines}}
+<div class="table-wrap">
+<table>
+<thead>
+<tr><th>Job</th><th>Kind</th><th>Description</th><th>Part number</th><th class="num">Quantity</th><th class="num">Cost</th></tr>
+</thead>
+<tbody>
+{{range .Lines}}
+<tr>
+<td>{{.Job}}</td>
+<td>{{.Kind}}</td>
+<td>{{.Description}}</td>
+<td class="mono">{{.PartNumber}}</td>
+<td class="num">{{.Quantity}}</td>
+<td class="num">{{.Cost}}</td>
+</tr>
+{{end}}
+</tbody>
+</table>
+</div>
+{{if .LinesTotal}}<p class="check">The lines add up to {{.LinesTotal}}. {{.TotalCheck}}</p>{{else if .TotalCheck}}<p class="check">{{.TotalCheck}}</p>{{end}}
+{{else}}
+<p class="empty">No lines recorded.</p>
+{{end}}
+{{template "notes" .}}
+{{template "files" .Files}}
+{{end}}

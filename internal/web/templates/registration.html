@@ -1,0 +1,7 @@
+{{define "content"}}
+<p class="crumb">{{template "link" .Vehicle}}</p>
+<h1>{{.Title}}</h1>
+{{template "facts" .Facts}}
+{{template "notes" .}}
+{{template "files" .Files}}
+{{end}}

@@ -1,22 +1,29 @@
-// Package web serves Shadetree's server-rendered pages, the fleet and each
-// vehicle's fuel log with its fuel economy, to signed-in browsers, and the
-// pages that sign them in and out, and a health check.
+// Package web serves Shadetree's server-rendered pages to signed-in
+// browsers: the fleet, and each vehicle's records, paperwork, and fuel log,
+// so a person can check what Shadetree holds against the paper it came
+// from. It also serves the pages that sign people in and out, and a health
+// check.
 //
-// [New] builds a single [http.Handler] for every route. It reads vehicles and
-// fills through a [Store], which [store.Store] implements, signs people in
-// through [Accounts], which [account.Service] implements, and takes the
-// garage name and timezone from [Options]. Templates and stylesheets are
-// embedded in the binary, so the handler needs no files at run time.
+// [New] builds a single [http.Handler] for every route. It reads records
+// through a [Store], which [store.Store] implements, and stored files
+// through the [files.Store] in [Options], signs people in through
+// [Accounts], which [account.Service] implements, and takes the garage name
+// and timezone from Options. Templates and stylesheets are embedded in the
+// binary, so the handler needs no files of its own at run time.
 //
 // # Routes
 //
-//	GET /               the fleet
-//	GET /vehicles/{id}  one vehicle's fuel log
-//	GET /signin         the sign-in form, which POSTs to itself
-//	POST /signout       ends the browser's session
-//	GET /password       a password link's form, which POSTs to itself
-//	GET /static/{file}  the embedded stylesheets
-//	GET /healthz        "ok" when the database answers, else 503
+//	GET /                    the fleet
+//	GET /vehicles/{id}       a vehicle: its records, paperwork, and fuel log
+//	GET /work-records/{id}   a work record, its lines, and its paperwork
+//	GET /registrations/{id}  a registration and its paperwork
+//	GET /attachments/{id}    an attached file beside its readings
+//	GET /files/{sha256}      a stored file's bytes
+//	GET /signin              the sign-in form, which POSTs to itself
+//	POST /signout            ends the browser's session
+//	GET /password            a password link's form, which POSTs to itself
+//	GET /static/{file}       the embedded stylesheets
+//	GET /healthz             "ok" when the database answers, else 503
 //
 // Only the sign-in, sign-out, and password routes, the stylesheets, and the
 // health check answer without a session. Every other request, including one
@@ -33,12 +40,21 @@
 // GET routes also answer HEAD. The fleet lists every vehicle the Store
 // returns, in its order, with the number of fills, the date of the latest
 // fill by time, the highest odometer reading, and overall economy. A vehicle's
-// page shows its fill, volume, and cost totals and overall economy, then its
-// fills in reverse of the odometer order the Store returns, so the highest
-// reading, normally the newest fill, comes first. A vehicle ID that is not a
-// positive integer in canonical decimal form, without a sign or leading zeros,
-// or that [Store.Vehicle] reports as [store.ErrNotFound], gets a 404 error
-// page, so each vehicle has exactly one URL. A static file name that does not
+// page shows what the vehicle record holds, its work records and
+// registrations in the Store's order with a count of each one's files, and
+// its own files. Then come its fill, volume, and cost totals and overall
+// economy, and its fills in reverse of the odometer order the Store returns,
+// so the highest reading, normally the newest fill, comes first. A work
+// record's page adds up its lines' costs and says whether they match its
+// total, since an invoice whose lines don't add up was misread somewhere.
+// An attachment's page shows its file, a PDF in a frame and an image
+// inline, beside every reading of the file, oldest first: OCR text as text,
+// and any other result as indented JSON, each with the prompt its reader
+// was given. A record ID that is not a positive integer in canonical decimal
+// form, without a sign or leading zeros, or that the Store reports as
+// [store.ErrNotFound], gets a 404 error page, so each record has exactly one
+// URL. So does a file that is not stored, or any file when Options.Files is
+// nil. A static file name that does not
 // exist, and the bare /static/ directory, get the plain-text 404 of
 // [http.ServeMux]; there are no directory listings. Once signed in, any
 // other path gets that plain-text 404 too, and another method on a known
@@ -111,14 +127,17 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/nugget/shadetree/internal/account"
+	"github.com/nugget/shadetree/internal/attachment"
+	"github.com/nugget/shadetree/internal/files"
 	"github.com/nugget/shadetree/internal/fuel"
-	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/reading"
+	"github.com/nugget/shadetree/internal/registration"
 	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/workrecord"
 )
 
 //go:embed templates/*.html
@@ -137,9 +156,9 @@ const pageTimeout = 10 * time.Second
 // maxRequestBody bounds request bodies in bytes, far above any form's.
 const maxRequestBody = 1 << 20
 
-// contentSecurityPolicy allows only Shadetree's own stylesheets and images,
-// and forms that submit to Shadetree.
-const contentSecurityPolicy = "default-src 'none'; style-src 'self'; img-src 'self'; " +
+// contentSecurityPolicy allows only Shadetree's own stylesheets, images,
+// and framed files, and forms that submit to Shadetree.
+const contentSecurityPolicy = "default-src 'none'; style-src 'self'; img-src 'self'; frame-src 'self'; " +
 	"form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
 // Store is the read access the pages need; [store.Store] implements it. The
@@ -155,13 +174,24 @@ const contentSecurityPolicy = "default-src 'none'; style-src 'self'; img-src 'se
 // which the handler shows as a 404 page. Fills returns a vehicle's fills that
 // are not deleted, in nondecreasing odometer order, as the fuel package's
 // economy calculation requires; a vehicle without fills returns no fills and
-// no error. Any other error becomes a 500 page. Ping returns nil when the
-// database answers; GET /healthz calls it with a 2-second deadline.
+// no error. The other record methods behave as [store.Store]'s do: a list
+// leaves out deleted records, and a single record that is missing or
+// deleted is [store.ErrNotFound]. Attachments with an empty owner type
+// lists every attachment. Any other error becomes a 500 page. Ping returns
+// nil when the database answers; GET /healthz calls it with a 2-second
+// deadline.
 type Store interface {
 	Ping(ctx context.Context) error
 	Vehicles(ctx context.Context) ([]vehicle.Vehicle, error)
 	Vehicle(ctx context.Context, id int64) (vehicle.Vehicle, error)
 	Fills(ctx context.Context, vehicleID int64) ([]fuel.Fill, error)
+	WorkRecords(ctx context.Context, vehicleID int64) ([]workrecord.WorkRecord, error)
+	WorkRecord(ctx context.Context, id int64) (workrecord.WorkRecord, error)
+	Registrations(ctx context.Context, vehicleID int64) ([]registration.Registration, error)
+	Registration(ctx context.Context, id int64) (registration.Registration, error)
+	Attachments(ctx context.Context, ownerType attachment.OwnerType, ownerID int64) ([]attachment.Attachment, error)
+	Attachment(ctx context.Context, id int64) (attachment.Attachment, error)
+	Readings(ctx context.Context, d files.Digest) ([]reading.Reading, error)
 }
 
 // Options configures the pages.
@@ -172,6 +202,9 @@ type Options struct {
 	// Location is the garage timezone, in which fill dates are shown. New
 	// returns an error when it is nil.
 	Location *time.Location
+	// Files is the file store whose files attachment pages show, or nil
+	// when the server keeps none.
+	Files *files.Store
 }
 
 // app holds what the handlers share. It is not modified after New returns,
@@ -215,8 +248,10 @@ func newHandler(s Store, accounts Accounts, opts Options, logger *slog.Logger, t
 	}
 	a := &app{store: s, accounts: accounts, opts: opts, pages: map[string]*template.Template{}, logger: logger,
 		pageTimeout: timeout, signIns: newSignInLimits(time.Now)}
-	for _, page := range []string{"fleet", "vehicle", "error", "signin", "password"} {
-		parsed, err := template.ParseFS(templateFiles, "templates/layout.html", "templates/"+page+".html")
+	for _, page := range []string{"fleet", "vehicle", "workrecord", "registration", "attachment", "error", "signin",
+		"password"} {
+		parsed, err := template.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html",
+			"templates/"+page+".html")
 		if err != nil {
 			return nil, fmt.Errorf("parse %s page templates: %w", page, err)
 		}
@@ -229,6 +264,10 @@ func newHandler(s Store, accounts Accounts, opts Options, logger *slog.Logger, t
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", a.fleet)
 	mux.HandleFunc("GET /vehicles/{id}", a.vehicle)
+	mux.HandleFunc("GET /work-records/{id}", a.workRecord)
+	mux.HandleFunc("GET /registrations/{id}", a.registration)
+	mux.HandleFunc("GET /attachments/{id}", a.attachment)
+	mux.HandleFunc("GET /files/{sha256}", a.file)
 	// {file} matches one nonempty segment, so GET /static/ itself is a 404
 	// rather than the file server's directory listing.
 	mux.Handle("GET /static/{file}", http.StripPrefix("/static/", http.FileServerFS(static)))
@@ -280,27 +319,17 @@ func (a *app) health(w http.ResponseWriter, r *http.Request) {
 }
 
 func (a *app) vehicle(w http.ResponseWriter, r *http.Request) {
-	text := r.PathValue("id")
-	id, err := strconv.ParseInt(text, 10, 64)
-	// Only the canonical form is accepted, so "+7" and "007" are not also
-	// vehicle 7.
-	if err != nil || id <= 0 || strconv.FormatInt(id, 10) != text {
-		a.notFound(w, r)
-		return
-	}
 	ctx, cancel := context.WithTimeout(r.Context(), a.pageTimeout)
 	defer cancel()
-	v, err := a.store.Vehicle(ctx, id)
-	if errors.Is(err, store.ErrNotFound) {
-		a.notFound(w, r)
+	v, ok := lookup(ctx, a, w, r, "vehicle", a.store.Vehicle)
+	if !ok {
 		return
 	}
-	if err != nil {
-		a.serverError(w, r, err)
-		return
-	}
-	// ErrNotFound from Fills is not a missing vehicle, so it is a 500.
+	// ErrNotFound from here on is not a missing vehicle, so it is a 500.
 	page, err := a.vehiclePage(ctx, a.frame(r, v.Name), v)
+	if err == nil {
+		err = a.recordSections(ctx, &page, v)
+	}
 	if err != nil {
 		a.serverError(w, r, err)
 		return
@@ -335,9 +364,10 @@ type errorPage struct {
 	Message string
 }
 
-func (a *app) notFound(w http.ResponseWriter, r *http.Request) {
+// notFound answers a 404 page saying there is no such thing as what names.
+func (a *app) notFound(w http.ResponseWriter, r *http.Request, what string) {
 	a.render(w, r, http.StatusNotFound, "error", errorPage{frame: a.frame(r, "Not found"),
-		Message: "There is no such vehicle."})
+		Message: "There is no such " + what + "."})
 }
 
 func (a *app) serverError(w http.ResponseWriter, r *http.Request, err error) {

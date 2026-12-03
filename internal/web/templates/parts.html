@@ -1,0 +1,25 @@
+{{define "facts"}}{{if .}}
+<dl class="facts">
+{{range .}}<div><dt>{{.Label}}</dt><dd>{{.Value}}</dd></div>
+{{end}}</dl>
+{{end}}{{end}}
+
+{{define "link"}}{{if .Href}}<a href="{{.Href}}">{{.Text}}</a>{{else}}{{.Text}}{{end}}{{end}}
+
+{{define "notes"}}{{with .Notes}}
+<h2>Notes</h2>
+<p class="notes">{{.}}</p>
+{{end}}{{with .Details}}
+<h2>Details</h2>
+<pre class="json">{{.}}</pre>
+{{end}}{{end}}
+
+{{define "files"}}
+<h2>Paperwork</h2>
+{{if .}}
+<ul class="files">
+{{range .}}<li><a href="/attachments/{{.ID}}">{{.Title}}</a> <span class="detail">{{.Kind}}, {{.Size}}</span></li>
+{{end}}</ul>
+{{else}}
+<p class="empty">No files attached.</p>
+{{end}}{{end}}

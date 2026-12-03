@@ -1,6 +1,6 @@
 // Command shadetree imports a garage's fuel history into PostgreSQL, serves
-// the fleet list and each vehicle's fuel log to signed-in browsers, and a
-// token-protected JSON API, copies paperwork from paperless-ngx into its own
+// the fleet and each vehicle's records and paperwork to signed-in browsers,
+// and a token-protected JSON API, copies paperwork from paperless-ngx into its own
 // file store, manages the users, their passwords, and API tokens, and
 // reports its build identity.
 //
@@ -30,9 +30,9 @@
 // "build_date", "build_user", "go_version", and "platform", leaving out
 // fields the build did not record. It reads no configuration.
 //
-// serve applies pending migrations, then serves the fleet list and each
-// vehicle's fuel log, with MPG, to signed-in browsers, and the JSON API
-// under /api/, over HTTP on SHADETREE_LISTEN; see packages
+// serve applies pending migrations, then serves the fleet and each
+// vehicle's records, paperwork, and fuel log, with MPG, to signed-in
+// browsers, and the JSON API under /api/, over HTTP on SHADETREE_LISTEN; see packages
 // [github.com/nugget/shadetree/internal/web] and
 // [github.com/nugget/shadetree/internal/api]. Every API request must carry a
 // valid API token. Browsers keep the session cookie only from an HTTPS

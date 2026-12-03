@@ -209,7 +209,54 @@ func TestSessions(t *testing.T) {
 	if _, err := s.PasswordLink(ctx, link.Secret); !errors.Is(err, account.ErrInvalidLink) {
 		t.Fatalf("PasswordLink() after revoke-all error = %v, want ErrInvalidLink", err)
 	}
+	// Expired sessions are ended too, though no count includes them.
+	if n := count(t, pool, `SELECT count(*) FROM sessions WHERE ended_at IS NULL`); n != 0 {
+		t.Errorf("%d sessions left open after revoke-all, want none", n)
+	}
 	checkNoSecrets(t, pool)
+}
+
+// TestRenewalLosesToAnEnd ends a session after Session has checked it and
+// before it renews it, and requires the renewal to fail rather than give
+// the ended session another month.
+func TestRenewalLosesToAnEnd(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	pool := dbtest.NewPool(t)
+	var (
+		mu   sync.Mutex
+		now  = time.Now().Truncate(time.Microsecond)
+		then func()
+	)
+	// Session reads the clock once, between its check and its renewal.
+	clock := func() time.Time {
+		mu.Lock()
+		hook := then
+		then = nil
+		mu.Unlock()
+		if hook != nil {
+			hook()
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		return now
+	}
+	s := account.New(pool, account.Options{Now: clock, CheapHashes: true})
+	if _, err := s.AddUser(ctx, "alice", "", false); err != nil {
+		t.Fatalf("AddUser() error = %v", err)
+	}
+	setPassword(t, s, "alice", password)
+	session := signIn(t, s, "alice", password, true)
+	mu.Lock()
+	now = now.Add(2 * time.Hour)
+	then = func() {
+		if _, err := pool.Exec(ctx, `UPDATE sessions SET ended_at = now()`); err != nil {
+			t.Errorf("end the session: %v", err)
+		}
+	}
+	mu.Unlock()
+	checkEnded(t, s, session, "ended during use")
+	checkEnded(t, s, session, "ended")
 }
 
 // checkEnded requires Session to refuse secret for reason.

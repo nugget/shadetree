@@ -173,9 +173,16 @@ func (s *Service) Session(ctx context.Context, secret string) (Principal, time.T
 			quoteUsername(p.Username))
 	}
 	if next := now.Add(SessionLifetime); next.Sub(expiresAt) >= sessionSlide {
-		if _, err := s.db.Exec(ctx, `UPDATE sessions SET expires_at = $2, last_seen_at = $3 WHERE id = $1`,
-			id, next, now); err != nil {
+		// The renewal checks again that the session is open, so one that a
+		// password change or a revoke ended since the check above stays
+		// ended rather than gaining another month.
+		tag, err := s.db.Exec(ctx, `UPDATE sessions SET expires_at = $2, last_seen_at = $3
+			WHERE id = $1 AND ended_at IS NULL AND expires_at > $3`, id, next, now)
+		if err != nil {
 			return Principal{}, time.Time{}, fmt.Errorf("record use of session %d: %w", id, database.Redact(err))
+		}
+		if tag.RowsAffected() == 0 {
+			return Principal{}, time.Time{}, fmt.Errorf("%w: session %d ended during use", ErrInvalidSession, id)
 		}
 		expiresAt = next
 	}
@@ -196,20 +203,31 @@ func (s *Service) EndSession(ctx context.Context, secret string) error {
 	return nil
 }
 
-// endUserAccess ends every live session and unused password link of the
-// user with id, or of every user when id is 0, as of now, and returns how
-// many sessions it ended. Disabling a user, setting a password, and
-// revoking everything all end sessions this way. Expired ones are left as
-// they are, so the count is of sessions that could still have been used.
+// endUserAccess ends every session and unused password link of the user
+// with id, or of every user when id is 0, as of now, and returns how many
+// of the sessions were still live. Disabling a user, setting a password,
+// and revoking everything all end sessions this way. Expired sessions are
+// ended too, since one whose renewal is already under way could otherwise
+// come back.
 func endUserAccess(ctx context.Context, tx pgx.Tx, id int64, now time.Time) (int64, error) {
 	if _, err := tx.Exec(ctx, `UPDATE password_links SET ended_at = $2
-		WHERE ended_at IS NULL AND expires_at > $2 AND ($1 = 0 OR user_id = $1)`, id, now); err != nil {
+		WHERE ended_at IS NULL AND ($1 = 0 OR user_id = $1)`, id, now); err != nil {
 		return 0, fmt.Errorf("end password links: %w", database.Redact(err))
 	}
-	tag, err := tx.Exec(ctx, `UPDATE sessions SET ended_at = $2
-		WHERE ended_at IS NULL AND expires_at > $2 AND ($1 = 0 OR user_id = $1)`, id, now)
+	rows, err := tx.Query(ctx, `UPDATE sessions SET ended_at = $2
+		WHERE ended_at IS NULL AND ($1 = 0 OR user_id = $1) RETURNING expires_at > $2`, id, now)
 	if err != nil {
 		return 0, fmt.Errorf("end sessions: %w", database.Redact(err))
 	}
-	return tag.RowsAffected(), nil
+	live, err := pgx.CollectRows(rows, pgx.RowTo[bool])
+	if err != nil {
+		return 0, fmt.Errorf("end sessions: %w", database.Redact(err))
+	}
+	var n int64
+	for _, ok := range live {
+		if ok {
+			n++
+		}
+	}
+	return n, nil
 }

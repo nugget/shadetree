@@ -589,8 +589,10 @@ exec /usr/bin/rrsync -ro /srv/shadetree/backups
 
 Restore beside the live database, then swap the two, so a failed restore
 leaves the live database as it was. A restored backup also brings back every
-API token that was revoked after it was taken, so revoke them all before
-Shadetree serves again. With `FILE` the backup to restore:
+API token revoked, password changed, and account disabled after it was
+taken, so revoke every token, clear every password, and disable those
+accounts again before Shadetree serves again. With `FILE` the backup to
+restore:
 
 1. In Portainer, turn off the stack's automatic updates, or its next poll
    starts the stopped containers again. Note the accounts disabled and added
@@ -604,16 +606,21 @@ Shadetree serves again. With `FILE` the backup to restore:
    docker stop <stack>-shadetree-1 <stack>-backup-1
    ```
 
-3. Restore the backup into a new database, then revoke every token in it,
+3. Restore the backup into a new database. Then, in it, revoke every token,
    writing a `token_revoked` event for each, and end every session and
-   password link, as `user revoke-all` does; a backup from before v0.0.7
-   has no sessions to end. The restore's own errors can quote rows, so its
-   session keeps them out of PostgreSQL's log:
+   password link, as `user revoke-all` does, and clear every password; a
+   backup from before v0.0.7 has no sessions or passwords. Last, disable
+   again each account from step 1 that was disabled after the backup was
+   taken, writing a `user_disabled` event for each: list their usernames in
+   place of `'NAME', 'OTHER'`, and skip that command when there are none.
+   The restore's own errors can quote rows, so its session keeps them out of
+   PostgreSQL's log:
 
    ```sh
    docker exec <stack>-postgres-1 psql -U shadetree -d postgres -v ON_ERROR_STOP=1 -c 'DROP DATABASE IF EXISTS shadetree_restore' -c 'CREATE DATABASE shadetree_restore'
    sudo cat FILE | docker exec -i -e PGOPTIONS='-c log_min_messages=panic -c log_min_error_statement=panic' <stack>-postgres-1 pg_restore -U shadetree -d shadetree_restore --exit-on-error --single-transaction
-   docker exec <stack>-postgres-1 psql -U shadetree -d shadetree_restore -v ON_ERROR_STOP=1 -c "WITH r AS (UPDATE auth_tokens SET revoked_at = now() WHERE revoked_at IS NULL RETURNING id, public_id) INSERT INTO events (entity_type, entity_id, action, note, data) SELECT 'auth_tokens', id, 'token_revoked', 'restore', jsonb_build_object('public_id', public_id, 'note', 'revoke-all') FROM r" -c 'DO $$ BEGIN IF to_regclass($t$sessions$t$) IS NOT NULL THEN UPDATE sessions SET ended_at = now() WHERE ended_at IS NULL; UPDATE password_links SET ended_at = now() WHERE ended_at IS NULL; END IF; END $$'
+   docker exec <stack>-postgres-1 psql -U shadetree -d shadetree_restore -v ON_ERROR_STOP=1 -c "WITH r AS (UPDATE auth_tokens SET revoked_at = now() WHERE revoked_at IS NULL RETURNING id, public_id) INSERT INTO events (entity_type, entity_id, action, note, data) SELECT 'auth_tokens', id, 'token_revoked', 'restore', jsonb_build_object('public_id', public_id, 'note', 'revoke-all') FROM r" -c 'DO $$ BEGIN IF to_regclass($t$sessions$t$) IS NOT NULL THEN UPDATE sessions SET ended_at = now() WHERE ended_at IS NULL; UPDATE password_links SET ended_at = now() WHERE ended_at IS NULL; UPDATE users SET password_hash = NULL; END IF; END $$'
+   docker exec <stack>-postgres-1 psql -U shadetree -d shadetree_restore -v ON_ERROR_STOP=1 -c "WITH d AS (UPDATE users SET disabled_at = now() WHERE disabled_at IS NULL AND username IN ('NAME', 'OTHER') RETURNING id, username) INSERT INTO events (entity_type, entity_id, action, note, data) SELECT 'users', id, 'user_disabled', 'restore', jsonb_build_object('username', username) FROM d"
    ```
 
    If any of these fails, stop here: the live database is untouched. Start
@@ -640,10 +647,11 @@ Shadetree serves again. With `FILE` the backup to restore:
    the backup was taken, which redeploys and starts the stack. Keep it pinned
    until a fixed release ships: the newer image would apply its migrations
    again.
-6. Disable each account from step 1 again, with `docker exec
-   <stack>-shadetree-1 /shadetree user disable NAME`, and add again each one
-   created since the backup, with `user add`. Then issue new tokens with
-   `token create`, and turn automatic updates back on. The replaced database
+6. Add again each account from step 1 created since the backup, with
+   `docker exec <stack>-shadetree-1 /shadetree user add NAME`, and give
+   everyone else who signs in a new password link, with `user reset NAME`.
+   Then issue new tokens with `token create`, and turn automatic updates
+   back on. The replaced database
    stays until you drop it: list the databases with `docker exec
    <stack>-postgres-1 psql -U shadetree -d postgres -l`, and once the
    restored one has proved itself, drop the old one by its name:

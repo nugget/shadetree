@@ -22,14 +22,12 @@
 // with any other heading, rather than read that section's rows as part of the
 // one before it.
 //
-// # Import sources
+// # Vehicles and import sources
 //
-// Each imported fill's import_source is
-// roadtrip:fuel:<Road Trip vehicle name>:<record number>. A vehicle known only
-// to Road Trip is upserted with import_source roadtrip:vehicles:<Road Trip
-// vehicle name>; fuel for a vehicle mapped to LubeLogger goes to the existing
-// vehicle with import_source lubelogger:vehicles:<LubeLogger ID>, which the
-// LubeLogger import creates.
+// Vehicles are entered in Shadetree first, and the mapping gives each Road
+// Trip vehicle's fuel to one of them by its ID, or skips it; the import never
+// creates or changes a vehicle. Each imported fill's import_source is
+// roadtrip:fuel:<Road Trip vehicle name>:<record number>.
 package roadtrip
 
 import (

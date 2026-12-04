@@ -245,14 +245,23 @@ the next page, with no redeploy, and backups keep them.
 
 ## Importing history
 
-Run `shadetree import lubelogger` first, then `shadetree import roadtrip
--vehicles MAPPING.json EXPORT.csv...` with one Road Trip CSV export per vehicle.
-The mapping file is described in [design.md](design.md#imports). Each command
-prints per-vehicle totals to compare with its source, and can be re-run. The
-importers create the vehicles they name and can't yet attach fuel to a vehicle
-entered through the API, so don't run them against a database whose vehicles
-were entered that way: each vehicle would appear twice.
-Inside the deployed container, they can name only a database whose
+Enter the vehicles first, then run `shadetree import roadtrip -vehicles
+MAPPING.json EXPORT.csv...` with one Road Trip CSV export per vehicle. The
+mapping file gives each Road Trip vehicle's fuel to a Shadetree vehicle, by
+its ID, or skips it, as [design.md](design.md#imports) describes, for
+example `{"Example Roadster": 7, "Old Hatch": "skip"}`. A first run with an
+incomplete mapping changes nothing and names every vehicle it still needs.
+Each run replaces all Road Trip fuel, so re-running it is safe, and prints
+per-vehicle totals to compare with Road Trip. It never migrates, so run it in
+the image the server runs, against the live database; it refuses a database
+whose schema doesn't match.
+
+`shadetree import lubelogger` creates the vehicles it names and can't yet
+attach fuel to a vehicle entered through the API, so don't run it against a
+database whose vehicles were entered that way: each vehicle would appear
+twice.
+
+Inside the deployed container, the importers can name only a database whose
 container shares one of Shadetree's networks, including Traefik's, because
 Docker answers those names itself and the container sends no lookups to
 outside DNS. Reach any other database by its IP address.

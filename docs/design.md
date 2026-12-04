@@ -194,7 +194,7 @@ Vehicles are entered in Shadetree, through the API, before their records
 arrive. Their maintenance entries are not imported: work history comes from
 paperwork instead, through [document intake](#document-intake), and the entries
 become its checklist. An import source is one tool's records of one type: Road
-Trip fuel, Road Trip-only vehicles, LubeLogger vehicles, or LubeLogger fuel.
+Trip fuel, LubeLogger vehicles, or LubeLogger fuel.
 Document intake is not an import: its rows are added, never replaced or
 deleted, and carry `paperless_id`, not `import_source`.
 
@@ -208,12 +208,12 @@ deleted, and carry `paperless_id`, not `import_source`.
   with. The importer refuses electric and hour-metered vehicles. A vehicle's
   name is its year, make, and model, and its VIN comes from a `VIN` extra
   field.
-- **The importers still create their own vehicles**, from before vehicles
-  could be entered: LubeLogger's, and Road Trip-only ones. They can't yet
-  attach fuel to a vehicle entered in Shadetree, so running one against a
-  database whose vehicles were entered there adds a second copy of each
-  vehicle. Road Trip fuel needs its vehicle mapping to name Shadetree vehicles
-  before it can be imported into such a database.
+- **Road Trip fuel goes to vehicles entered in Shadetree.** Its vehicle
+  mapping names them, and that importer never creates or changes a vehicle.
+- **The LubeLogger importer still creates its own vehicles**, from before
+  vehicles could be entered. It can't yet attach fuel to a vehicle entered in
+  Shadetree, so running it against a database whose vehicles were entered
+  there adds a second copy of each vehicle.
 - **LubeLogger is read over SQL**, with its vehicles and directly entered fuel,
   from a database restored from a fresh `pg_dump`, never from production. The
   importer opens the source read-only and refuses to run if the source and
@@ -222,8 +222,8 @@ deleted, and carry `paperless_id`, not `import_source`.
   and reloads them in one transaction, so a re-run is safe. Rows without an
   `import_source` are never touched. Each imported row records its origin, for
   example `lubelogger:servicerecords:42`.
-- **Vehicles are upserted, never deleted**, keyed by `import_source`, so vehicle
-  IDs and entry URLs survive re-runs.
+- **LubeLogger's vehicles are upserted, never deleted**, keyed by
+  `import_source`, so vehicle IDs and entry URLs survive re-runs.
 - **There is one writer per record type.** Before a source's cutover, its
   imported rows are read-only in Shadetree and new entries go into the old tool.
   A cutover follows the source's final import, is recorded in Shadetree, and is
@@ -231,20 +231,22 @@ deleted, and carry `paperless_id`, not `import_source`.
   The table that records cutovers arrives with the first one. Road Trip fuel
   keeps arriving through its importer until phone entry in Shadetree can
   replace it. Fuel then cuts over, for both Road Trip and LubeLogger, and so do
-  any vehicles they created.
+  the vehicles LubeLogger created.
 - **Importers never merge rows.** Rows that look alike within a source are
   imported as they are and listed per vehicle as likely duplicates. The
   operator fixes them in the source tool before its final import.
 - A vehicle mapping file, kept outside the repository and reviewed by the
-  operator, maps each Road Trip vehicle to a LubeLogger vehicle or marks it as
-  Road Trip only. It is a JSON object keyed by Road Trip vehicle name, matched
-  after trimming surrounding space, whose values are LubeLogger vehicle IDs or
-  `"roadtrip-only"`; no key may appear twice and no two vehicles may map to one
-  LubeLogger ID. The importer refuses an empty mapping, unmapped vehicles, and a
-  mapped vehicle without an export, so each run replaces all Road Trip fuel. A
-  Road Trip-only vehicle is created with its Road Trip name and, like a mapped
-  LubeLogger vehicle, must record miles and US gallons; the LubeLogger import
-  must run before a Road Trip import that maps to its vehicles.
+  operator, gives each Road Trip vehicle's fuel to a Shadetree vehicle or
+  skips it. It is a JSON object keyed by Road Trip vehicle name, matched after
+  trimming surrounding space, whose values are Shadetree vehicle IDs or
+  `"skip"`; no key may appear twice and no two Road Trip vehicles may map to
+  one Shadetree vehicle. The importer refuses an empty mapping, unmapped
+  vehicles, and a mapped vehicle without an export, naming every one, so each
+  run replaces all Road Trip fuel. A mapped vehicle must exist, not be
+  deleted, and record miles and US gallons.
+- **The Road Trip importer runs against production.** It never migrates, and
+  refuses a database whose schema doesn't match its binary, so a newer build
+  can't migrate production ahead of its server.
 - Importers print per-vehicle counts, volume, and cost totals so each run can be
   reconciled against its source. The Road Trip importer also compares computed
   MPG with Road Trip's on each full fill whose calculation uses only that

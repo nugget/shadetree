@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"log/slog"
 	"os"
 
 	"github.com/nugget/shadetree/internal/config"
@@ -19,8 +18,10 @@ import (
 // in one transaction it replaces all of Shadetree's Road Trip fuel with the
 // given exports, one CSV file per vehicle, then writes per-vehicle totals and
 // the MPG check to output. It reads every file before connecting, so a bad
-// file changes nothing.
-func importRoadTrip(ctx context.Context, args []string, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
+// file changes nothing. It never migrates: the vehicles it fills were entered
+// through a server, which migrated the database already, and a newer binary
+// run against a deployed database must not migrate it ahead of that server.
+func importRoadTrip(ctx context.Context, args []string, output io.Writer, getenv func(string) string) error {
 	flags := flag.NewFlagSet("import roadtrip", flag.ContinueOnError)
 	// The flag package would print its own usage text to os.Stderr; parse
 	// errors are returned instead and reach stderr as the one JSON event.
@@ -53,7 +54,7 @@ func importRoadTrip(ctx context.Context, args []string, output io.Writer, logger
 		return fmt.Errorf("open Shadetree database: %w", err)
 	}
 	defer pool.Close()
-	if err := database.Migrate(ctx, pool, logger); err != nil {
+	if err := database.RequireCurrent(ctx, pool); err != nil {
 		return err
 	}
 	report, err := roadtrip.Import(ctx, pool, mapping, exports)

@@ -17,8 +17,7 @@ import (
 
 // Import sources, as prefixes of the import_source values this package writes;
 // the LubeLogger ID follows. They must not change: rows already imported carry
-// them, internal/roadtrip repeats vehicleSource to find LubeLogger vehicles,
-// and internal/web matches the shared "lubelogger:" prefix.
+// them, and internal/web matches the shared "lubelogger:" prefix.
 const (
 	vehicleSource = "lubelogger:vehicles:"
 	fillSource    = "lubelogger:gasrecords:"

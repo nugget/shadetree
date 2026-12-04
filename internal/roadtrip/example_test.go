@@ -51,36 +51,37 @@ func ExampleParse() {
 
 func ExampleReadMapping() {
 	mapping, err := roadtrip.ReadMapping(strings.NewReader(
-		`{"Test Roadster": 1, " Old Hatch ": "roadtrip-only"}`))
+		`{"Test Roadster": 7, " Old Hatch ": "skip"}`))
 	if err != nil {
 		fmt.Println(err)
 		return
 	}
 	fmt.Println(mapping["Test Roadster"], mapping["Old Hatch"])
 
-	_, err = roadtrip.ReadMapping(strings.NewReader(`{"Test Roadster": "skip"}`))
+	_, err = roadtrip.ReadMapping(strings.NewReader(`{"Test Roadster": "Example Roadster"}`))
 	fmt.Println(err)
 	// Output:
-	// 1 0
-	// vehicle mapping: "Test Roadster" must map to a LubeLogger vehicle ID or "roadtrip-only"
+	// 7 0
+	// vehicle mapping: "Test Roadster" must map to a Shadetree vehicle ID or "skip"
 }
 
 func ExampleReport_Write() {
 	roadTrip := 31.0
 	report := roadtrip.Report{Vehicles: []roadtrip.VehicleReport{
-		{RoadTrip: "Old Hatch", Vehicle: "Old Hatch", Fills: 2, Volume: 180000, MPGChecked: 1},
+		{RoadTrip: "Old Hatch", Vehicle: "2010 Example Hatch", Fills: 2, Volume: 180000, MPGChecked: 1},
 		{RoadTrip: "Test Roadster", Vehicle: "1999 Example Roadster", Fills: 8, Volume: 590000,
 			CostCents: 6510, MPGChecked: 3, MPGDifferent: []roadtrip.Difference{
 				{Fill: 7, Odometer: 2500, RoadTrip: &roadTrip, Shadetree: 29.9},
 			}},
-	}}
+	}, Skipped: []string{"Rental"}}
 	if err := report.Write(os.Stdout); err != nil {
 		fmt.Println(err)
 	}
 	// Output:
 	// ROAD TRIP VEHICLE  SHADETREE VEHICLE      FILLS  GALLONS  COST   MPG CHECKED  MPG DIFFERENT
-	// Old Hatch          Old Hatch              2      18.0000  0.00   1            0
+	// Old Hatch          2010 Example Hatch     2      18.0000  0.00   1            0
 	// Test Roadster      1999 Example Roadster  8      59.0000  65.10  3            1
 	// Totals: vehicles 2, fills 10, MPG checked 4, MPG different 1.
+	// Skipped, as the vehicle mapping says: Rental.
 	// MPG differs: Test Roadster fuel record 7 at 2500 mi: Road Trip 31, Shadetree 29.9000
 }

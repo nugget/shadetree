@@ -8,28 +8,29 @@ import (
 	"strings"
 )
 
-// roadTripOnly marks a mapping file entry for a vehicle that LubeLogger
-// lacks; [ReadMapping] stores it as 0.
-const roadTripOnly = "roadtrip-only"
+// skip marks a mapping file entry for a Road Trip vehicle whose fuel stays
+// out of Shadetree; [ReadMapping] stores it as 0.
+const skip = "skip"
 
 // Mapping says, by Road Trip vehicle name, which Shadetree vehicle receives
-// each export's fuel: the vehicle imported from LubeLogger with the given
-// LubeLogger vehicle ID, or, for 0, a vehicle known only to Road Trip. Keys
-// are compared exactly with [Export.Vehicle], which is trimmed, so a key with
-// surrounding whitespace never matches; [ReadMapping] trims its keys.
-// [Import] refuses an empty Mapping, requires exactly one export per key, and
-// refuses two keys with the same nonzero ID.
+// each export's fuel, by its ID, or, for 0, that the export is skipped.
+// Vehicles are entered in Shadetree before their fuel is imported, so a
+// mapping only ever names vehicles that exist. Keys are compared exactly
+// with [Export.Vehicle], which is trimmed, so a key with surrounding
+// whitespace never matches; [ReadMapping] trims its keys. [Import] refuses
+// an empty Mapping, requires exactly one export per key, and refuses two
+// keys with the same nonzero ID.
 type Mapping map[string]int64
 
 // ReadMapping reads a vehicle mapping file from r: one JSON object whose keys
-// are Road Trip vehicle names and whose values are positive LubeLogger
-// vehicle IDs or "roadtrip-only", for example
+// are Road Trip vehicle names and whose values are positive Shadetree vehicle
+// IDs or "skip", for example
 //
-//	{"Test Roadster": 1, "Old Hatch": "roadtrip-only"}
+//	{"Test Roadster": 7, "Old Hatch": "skip"}
 //
-// Keys are trimmed, and "roadtrip-only" becomes 0 in the [Mapping]. Only
-// whitespace may follow the object. ReadMapping fails on input that is not one
-// JSON object, a blank key, a key listed twice, whether repeated exactly or
+// Keys are trimmed, and "skip" becomes 0 in the [Mapping]. Only whitespace
+// may follow the object. ReadMapping fails on input that is not one JSON
+// object, a blank key, a key listed twice, whether repeated exactly or
 // differing only in surrounding whitespace, any other value (including 0, a
 // negative or fractional number, or a numeric string), or an empty object.
 // Errors carry context; an error from decoding the object, such as a
@@ -102,18 +103,18 @@ func readMember(decoder *json.Decoder) (string, json.RawMessage, error) {
 	return key, value, nil
 }
 
-// mappedID returns the Mapping value for one entry: a positive LubeLogger
-// vehicle ID, or 0 for "roadtrip-only".
+// mappedID returns the Mapping value for one entry: a positive Shadetree
+// vehicle ID, or 0 for "skip".
 func mappedID(value json.RawMessage) (int64, error) {
 	var id int64
 	if err := json.Unmarshal(value, &id); err == nil && id > 0 {
 		return id, nil
 	}
 	var word string
-	if err := json.Unmarshal(value, &word); err == nil && word == roadTripOnly {
+	if err := json.Unmarshal(value, &word); err == nil && word == skip {
 		return 0, nil
 	}
-	return 0, fmt.Errorf("must map to a LubeLogger vehicle ID or %q", roadTripOnly)
+	return 0, fmt.Errorf("must map to a Shadetree vehicle ID or %q", skip)
 }
 
 // checkEnd requires nothing but whitespace after the object. Any JSON after

@@ -8,8 +8,9 @@ what needs attention next. Your garage, your records, your infrastructure.
 
 ## Status
 
-Pre-alpha. `shadetree import lubelogger` and `shadetree import roadtrip` load
-vehicles and fuel history into PostgreSQL, and `shadetree serve` shows a
+Pre-alpha. `shadetree import roadtrip` loads Road Trip's fuel history into
+the vehicles entered in Shadetree, `shadetree import lubelogger` loads
+LubeLogger's vehicles and fuel, and `shadetree serve` shows a
 signed-in browser the fleet and each vehicle's records: its work records,
 registrations, and fuel log with MPG, and each file of paperwork beside
 what readers made of it. A person sets their password through a single-use

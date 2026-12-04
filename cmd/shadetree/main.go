@@ -76,17 +76,18 @@
 //
 // import roadtrip replaces all Road Trip fuel, in one transaction, with the
 // fills of one Road Trip CSV export per vehicle. The -vehicles flag names the
-// vehicle mapping file, a JSON object from each Road Trip vehicle name to a
-// LubeLogger vehicle ID or "roadtrip-only", such as
+// vehicle mapping file, a JSON object from each Road Trip vehicle name to the
+// ID of the Shadetree vehicle that gets its fuel, or "skip", such as
 //
-//	{"Test Roadster": 1, "Old Hatch": "roadtrip-only"}
+//	{"Test Roadster": 7, "Old Hatch": "skip"}
 //
-// The mapping must list exactly the vehicles the exports name, each once. The
-// flag must come before the exports; any argument after the first export is
-// read as another export's path. Every file is read before the database is
-// opened, so an unreadable or invalid file changes nothing. Run import
-// lubelogger first when the mapping names LubeLogger vehicles; a
-// "roadtrip-only" vehicle is upserted under its Road Trip name.
+// The mapping must list exactly the vehicles the exports name, each once, and
+// the import never creates a vehicle. The flag must come before the exports;
+// any argument after the first export is read as another export's path.
+// Every file is read before the database is opened, so an unreadable or
+// invalid file changes nothing. Like user and token, it never migrates, and
+// refuses a database whose schema does not match this binary exactly, so it
+// can run against a deployed database from the server's own image.
 //
 // Each import writes a per-vehicle table of fills, gallons, and cost to
 // standard output for reconciling with its source; Road Trip's also counts the
@@ -280,7 +281,7 @@ func runCommand(ctx context.Context, args []string, output io.Writer, logger *sl
 	case slices.Equal(args, []string{"import", "lubelogger"}):
 		return importLubeLogger(ctx, output, logger, getenv)
 	case len(args) >= 2 && args[0] == "import" && args[1] == "roadtrip":
-		return importRoadTrip(ctx, args[2:], output, logger, getenv)
+		return importRoadTrip(ctx, args[2:], output, getenv)
 	case len(args) >= 1 && args[0] == "user":
 		return runUser(ctx, args[1:], output, logger, getenv)
 	case len(args) >= 1 && args[0] == "token":

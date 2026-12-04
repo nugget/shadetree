@@ -18,6 +18,7 @@ import (
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/reading"
 	"github.com/nugget/shadetree/internal/registration"
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/workrecord"
@@ -26,11 +27,12 @@ import (
 // stubStore is a synthetic [Store]. With block set, every call waits until
 // its context is done and returns the context's error.
 type stubStore struct {
-	vehicles   []vehicle.Vehicle
-	vehicleErr error
-	fillsErr   error
-	pingErr    error
-	block      bool
+	vehicles    []vehicle.Vehicle
+	vehicleErr  error
+	fillsErr    error
+	pingErr     error
+	settingsErr error
+	block       bool
 }
 
 func (s stubStore) Ping(ctx context.Context) error {
@@ -100,10 +102,23 @@ func (s stubStore) Readings(ctx context.Context, _ files.Digest) ([]reading.Read
 	return nil, s.wait(ctx)
 }
 
+// Settings names the site Example Garage, or fails with settingsErr.
+func (s stubStore) Settings(ctx context.Context) (site.Settings, error) {
+	if err := cmp.Or(s.wait(ctx), s.settingsErr); err != nil {
+		return site.Settings{}, err
+	}
+	return site.Settings{Fields: site.Fields{SiteName: "Example Garage"}}, nil
+}
+
+// SaveSettings saves nothing, since no test here saves settings.
+func (s stubStore) SaveSettings(ctx context.Context, _ int64, _ func(*site.Fields)) (site.Settings, error) {
+	return site.Settings{}, cmp.Or(s.wait(ctx), errors.New("stubStore saves no settings"))
+}
+
 func TestNewRejectsMissingInputs(t *testing.T) {
 	t.Parallel()
 	logger := slog.New(slog.DiscardHandler)
-	opts := Options{Garage: "Example Garage", Location: time.UTC}
+	opts := Options{Location: time.UTC}
 	tests := []struct {
 		name     string
 		store    Store
@@ -116,7 +131,7 @@ func TestNewRejectsMissingInputs(t *testing.T) {
 		{name: "nil store", accounts: stubAccounts{}, opts: opts, logger: logger, wantErr: "nil Store"},
 		{name: "nil accounts", store: stubStore{}, opts: opts, logger: logger, wantErr: "nil Accounts"},
 		{name: "nil logger", store: stubStore{}, accounts: stubAccounts{}, opts: opts, wantErr: "nil logger"},
-		{name: "nil location", store: stubStore{}, accounts: stubAccounts{}, opts: Options{Garage: "Example Garage"},
+		{name: "nil location", store: stubStore{}, accounts: stubAccounts{}, opts: Options{},
 			logger: logger, wantErr: "nil Options.Location"},
 	}
 	for _, test := range tests {
@@ -141,7 +156,7 @@ func TestNewRejectsMissingInputs(t *testing.T) {
 // promptly.
 func serve(t *testing.T, s Store, timeout time.Duration, path string) (int, string) {
 	t.Helper()
-	handler, err := newHandler(s, stubAccounts{}, Options{Garage: "Example Garage", Location: time.UTC},
+	handler, err := newHandler(s, stubAccounts{}, Options{Location: time.UTC},
 		slog.New(slog.DiscardHandler), timeout)
 	if err != nil {
 		t.Fatalf("newHandler() error = %v", err)
@@ -298,7 +313,7 @@ func TestHealthLogLevel(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 			var log bytes.Buffer
-			handler, err := newHandler(test.store, stubAccounts{}, Options{Garage: "Example Garage", Location: time.UTC},
+			handler, err := newHandler(test.store, stubAccounts{}, Options{Location: time.UTC},
 				slog.New(slog.NewJSONHandler(&log, nil)), pageTimeout)
 			if err != nil {
 				t.Fatalf("newHandler() error = %v", err)
@@ -315,5 +330,39 @@ func TestHealthLogLevel(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestSettingsUnavailable checks that a page goes on with the default name
+// when the settings can't be read, and that the settings page, which must
+// never show or save those defaults, fails instead.
+func TestSettingsUnavailable(t *testing.T) {
+	t.Parallel()
+	var log bytes.Buffer
+	handler, err := newHandler(stubStore{settingsErr: errors.New("synthetic outage")}, stubAccounts{admin: true},
+		Options{Location: time.UTC}, slog.New(slog.NewJSONHandler(&log, nil)), pageTimeout)
+	if err != nil {
+		t.Fatalf("newHandler() error = %v", err)
+	}
+	for _, test := range []struct {
+		path   string
+		status int
+		want   string
+	}{
+		{"/", http.StatusOK, "<title>Fleet · Shadetree</title>"},
+		{"/settings", http.StatusInternalServerError, "The page could not be shown."},
+		{"/logo", http.StatusNotFound, "There is no such logo."},
+	} {
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, test.path, nil)
+		request.Header.Set("Cookie", sessionCookie+"="+goodSession)
+		recorder := httptest.NewRecorder()
+		handler.ServeHTTP(recorder, request)
+		if recorder.Code != test.status || !strings.Contains(recorder.Body.String(), test.want) {
+			t.Errorf("GET %s = %d %s, want %d with %q", test.path, recorder.Code, recorder.Body.String(), test.status,
+				test.want)
+		}
+	}
+	if !strings.Contains(log.String(), `"msg":"settings unavailable"`) {
+		t.Errorf("log = %s, want settings unavailable", log.String())
 	}
 }

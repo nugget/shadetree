@@ -9,7 +9,7 @@ request.
 
 | Area | Decision |
 | --- | --- |
-| Tenancy | One garage per installation. The garage name, IANA timezone, and optional logo are configuration; there is no settings table. |
+| Tenancy | One garage per installation. Its name and optional logo are settings that an administrator changes in the browser, kept in the database's one `settings` row; its IANA timezone is configuration. |
 | People | Local accounts created by an admin from the command line. An admin flag gates administrative actions; any signed-in user or valid API token can enter and edit records. Accounts are disabled, never deleted. |
 | Sign-in | API clients send a bearer token minted from the command line. Browsers sign in with a password, which only a single-use link from the command line can set, stored as an Argon2id hash, and hold a server-side session. No OIDC or single sign-on. Second factors are parked. |
 | Service | One Go binary. Subcommands under `runme`: `serve`, `health`, `import`, `user`, `token`, and `version`. `serve` and `import` share configuration and apply pending migrations before writing to Shadetree's database. |
@@ -80,6 +80,11 @@ for intake's documents. The SQL comments describe each table and column.
   better model's reading sits beside the old ones to be compared. `events`
   record who changed what, when, and why, with the values before and after;
   nothing updates or deletes them.
+- **Settings:** one `settings` row holds what makes an installation its
+  own: the site's name and its logo, a stored file. Each setting is a
+  column of its own type, so adding one is a migration, and there is no
+  row until an administrator first saves them; until then, each setting
+  has its default.
 - **Stored files:** a `bytea` column whose name ends in `_sha256` names a
   file in the file store by its SHA-256, so the files a database names can
   be listed from its schema alone, as the nightly backup lists them. A
@@ -334,10 +339,10 @@ developer uses it:
   migrate the database: they refuse a schema that does not match their
   build, so one run from a newer checkout cannot migrate a deployed database.
 - **Routes deny by default.** Every API route needs a token, and every page
-  but sign-in, sign-out, the password form, the stylesheets, and the health
-  check needs a session, including routes added later. Tests check that
-  non-public routes reject anonymous requests; admin routes, when they
-  arrive, must reject non-admins.
+  but sign-in, sign-out, the password form, the stylesheets, the logo, and
+  the health check needs a session, including routes added later. Tests
+  check that non-public routes reject anonymous requests, and that admin
+  routes, such as the settings page, reject non-admins.
 - **HTTP:** server and handler timeouts, request body limits, strict input
   validation, and security headers (CSP, `frame-ancestors 'none'`, `nosniff`,
   `Referrer-Policy`, and HSTS). Forwarded client addresses are trusted only
@@ -352,14 +357,17 @@ developer uses it:
   writes 1e100000 out digit by digit, and responses wrap them deeper still.
 - **Uploads:** PDF, JPEG, and PNG only, identified with `http.DetectContentType`,
   with a size cap: the API and intake take files of up to 64 MiB, and intake
-  takes source text of up to 16 MiB. An upload's body is the file itself, the
-  one body allowed past 1 MiB, and an upload or a download gets five minutes
-  to move its bytes. File inputs accept only those types, so iOS uploads
+  takes source text of up to 16 MiB. The settings page takes a logo, a JPEG
+  or PNG of up to 500 KB, in a form within the pages' 1 MiB limit. An API
+  upload's body is the file itself, the one body allowed past 1 MiB, and an
+  upload or a download gets five minutes to move its bytes. File inputs accept only those types, so iOS uploads
   HEIC photos as JPEG. Files are served with the type their bytes show and
   `nosniff`; a stored file of any other type, such as OCR text, is served
   as `application/octet-stream`. The pages serve them to signed-in browsers
   without the pages' Content-Security-Policy, which would stop a browser's
-  PDF viewer, and frame only Shadetree's own files.
+  PDF viewer, and frame only Shadetree's own files. The logo alone is
+  served to anyone, since the sign-in page shows it, and only as a JPEG or
+  PNG, under the pages' policy.
 - **Logging:** structured `slog` events that never include passwords, tokens,
   connection strings, VINs, plates, locations, request bodies, or a
   document's text, title, or file name.
@@ -392,8 +400,9 @@ Browser sign-in adds:
 
 ## Web UI
 
-The first pages are plain and read-only. Each vehicle lists its records and
-paperwork; a work record adds up its lines against its total; and each
+The first pages are plain and read-only, but for the settings page, where
+an administrator names the site and gives it a logo. Each vehicle lists its
+records and paperwork; a work record adds up its lines against its total; and each
 attached file shows beside every reading of it, with the prompt each reader
 was given, so a person can check a record against the paper it came from
 and compare one model's reading with another's. Review pages for intake's

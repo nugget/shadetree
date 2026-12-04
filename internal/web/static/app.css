@@ -127,6 +127,15 @@ td a {
 
 .signout { display: flex; align-items: center; gap: var(--wdw-space-2); color: var(--wdw-ink-3); }
 
+/* A logo of any shape fits the header's height. */
+.site img {
+  height: 32px;
+  max-width: 40vw;
+  object-fit: contain;
+  vertical-align: middle;
+  margin-right: var(--wdw-space-2);
+}
+
 /* Entry forms: one column, inputs at 16px so phones don't zoom, and tap
  * targets at least 44px tall. */
 .entry {
@@ -153,6 +162,16 @@ input, button {
 }
 
 .entry input[readonly] { background: var(--wdw-paper-alt); }
+
+.entry input[type="file"] { padding: var(--wdw-space-2) var(--wdw-space-3); }
+
+.entry .check { display: flex; align-items: center; gap: var(--wdw-space-2); font-weight: normal; }
+
+.entry .check input { min-height: 0; width: 20px; height: 20px; padding: 0; }
+
+.entry .logo { align-self: flex-start; max-height: 64px; max-width: 100%; }
+
+.hint { margin: 0; color: var(--wdw-ink-3); }
 
 button {
   padding: 0 var(--wdw-space-4);

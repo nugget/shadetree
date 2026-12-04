@@ -157,7 +157,7 @@ func newRecordFixture(t *testing.T) recordFixture {
 	}
 	accounts := account.New(pool, account.Options{CheapHashes: true})
 	f.session = signedIn(t, accounts)
-	f.handler, err = web.New(s, accounts, web.Options{Garage: "Example Garage", Location: time.UTC, Files: fileStore},
+	f.handler, err = web.New(s, accounts, web.Options{Location: time.UTC, Files: fileStore},
 		slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
@@ -325,7 +325,7 @@ func TestFilesWithoutAStore(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.NewPool(t)
 	accounts := account.New(pool, account.Options{CheapHashes: true})
-	handler, err := web.New(store.New(pool), accounts, web.Options{Garage: "Example Garage", Location: time.UTC},
+	handler, err := web.New(store.New(pool), accounts, web.Options{Location: time.UTC},
 		slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)

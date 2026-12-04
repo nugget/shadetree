@@ -13,10 +13,12 @@ vehicles and fuel history into PostgreSQL, and `shadetree serve` shows a
 signed-in browser the fleet and each vehicle's records: its work records,
 registrations, and fuel log with MPG, and each file of paperwork beside
 what readers made of it. A person sets their password through a single-use
-link that `shadetree user add` or `user reset` prints. A JSON API, under `/api/v1/`, answers clients that
-present an API token, which `shadetree token create` issues. It reads,
-writes, and deletes vehicles, work records, and registrations, recording who
-changed what. It also stores files, such as scanned invoices and photos, and
+link that `shadetree user add` or `user reset` prints, and an
+administrator names the site and gives it a logo on its settings page. A
+JSON API, under `/api/v1/`, answers clients that present an API token,
+which `shadetree token create` issues. It reads, writes, and deletes
+vehicles, work records, and registrations, recording who changed what. It
+also stores files, such as scanned invoices and photos, and
 attaches each one to the vehicles, work records, and registrations it
 belongs to, and keeps what readers made of each file, such as its OCR text
 or a model's draft, beside it. The example stack backs the files up each
@@ -32,8 +34,9 @@ Records by hand** in the [roadmap](#roadmap).
 
 ## Scope
 
-- **One garage per installation.** The garage's name, logo, and timezone are
-  configuration. Shadetree is the project, not the shop.
+- **One garage per installation.** An administrator sets the garage's name
+  and logo in the browser, and its timezone is configuration. Shadetree is
+  the project, not the shop.
 - **A handful of people.** An admin, family, and shop staff each sign in with a
   local account, and records show who entered them.
 - **The records a garage keeps:** vehicles, fuel fill-ups with MPG,
@@ -82,7 +85,8 @@ milestone.
   paperless-ngx's OCR text to a model's draft, with what produced them, so a
   better model can read it again and the two can be compared. Browser
   sign-in arrives, with plain pages that show each record beside its
-  paperwork and readings, so a person can check them.
+  paperwork and readings, so a person can check them, and a settings page
+  where an administrator names the site and gives it a logo.
   *Done when* one vehicle's work records and registrations are in
   production, each with the paperwork it came from attached, and a
   signed-in browser shows each one beside its paperwork.
@@ -116,8 +120,8 @@ reminders, and Home Assistant MQTT discovery.
 Not planned until explicitly requested: multiple garages per installation, OIDC
 or other single sign-on, TOTP and other second factors, inventory beyond what
 M5 needs, track events, receipt import by email, native clients, offline sync,
-a branding editor, federation between installations, and multi-architecture
-release images.
+branding beyond a name and a logo, federation between installations, and
+multi-architecture release images.
 
 ## Documentation
 

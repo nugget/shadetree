@@ -91,7 +91,6 @@ stack before it starts:
   failed and you change the password before retrying, remove the
   `<stack>_postgres19` volume first; deleting the stack in Portainer keeps it.
 - `SHADETREE_TIMEZONE` (required): the garage's IANA timezone.
-- `SHADETREE_GARAGE_NAME` (optional): titles the pages.
 - `POSTGRES_PUBLISH` (optional): where to publish PostgreSQL, as
   `ADDRESS:PORT`, such as the host's tailnet address and `5432`.
 - `TRAEFIK_HOSTNAME` (required): Shadetree's public host name. The stack
@@ -166,8 +165,6 @@ Environment variables:
   the API without the pages. Its address follows `SHADETREE_LISTEN`'s rules,
   and its port must differ. `health` refuses the same invalid values, though
   it does not use the address.
-- `serve` only: `SHADETREE_GARAGE_NAME` is optional, titles the pages, and
-  defaults to `Shadetree`.
 - `serve`: `SHADETREE_DATA_DIR` is optional and names the directory of
   Shadetree's file store, where each file is named by its SHA-256. Files
   uploaded through the API, and the documents that the paperless-ngx
@@ -195,9 +192,11 @@ Environment variables:
   `health` refuses the same invalid values, naming the variable and never
   its value, though it does not use them.
 
-Later milestones add their settings here, such as the public URL and
-intake's model server in M4, and the logo in M5. Nothing reads a forwarded
-client address yet, so there is no setting for trusted proxy networks.
+Later milestones add their settings here, such as intake's model server
+in M4. The site's name and logo are not configuration: an administrator
+sets them in the browser, as [Settings](#settings) describes. Nothing reads
+a forwarded client address yet, so there is no setting for trusted proxy
+networks.
 
 ## Accounts and tokens
 
@@ -233,6 +232,16 @@ address. Signing in starts a session that lasts 30 days from its last use.
 Clients send the token in an `Authorization: Bearer` header. `GET
 /api/v1/whoami` answers with the user and token it names, which is a quick way
 to check one, and `GET /api/v1/version` with the running build.
+
+## Settings
+
+An administrator names the site and gives it a logo on the settings page,
+which the header links to for administrators. The name titles and heads
+every page, and is `Shadetree` until one is set. The logo is a PNG or JPEG
+of up to 500 KB, kept in the file store, so a server without
+`SHADETREE_DATA_DIR` takes none. The sign-in page shows it too, so `/logo`
+answers without a session. Both live in the database, so a change shows on
+the next page, with no redeploy, and backups keep them.
 
 ## Importing history
 

@@ -10,7 +10,7 @@
 // # Writes
 //
 // A Store writes vehicles, work records, registrations, attachments,
-// readings, and documents. Each write checks its input in Go and returns a
+// readings, documents, and the site's settings. Each write checks its input in Go and returns a
 // *[github.com/nugget/shadetree/internal/check.Error] for the first problem
 // it finds. It runs in one transaction, records the acting user and the time
 // on the row, and writes an event holding the record before and after the
@@ -21,7 +21,7 @@
 // file. Nothing changes or deletes either, and no importer writes them. The
 // store records each file's digest and never reads the file store: a caller
 // commits a file there before it creates the document, attachment, or
-// reading that names it.
+// reading that names it, or saves the settings that name it as the logo.
 package store
 
 import (

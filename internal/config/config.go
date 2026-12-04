@@ -131,8 +131,6 @@ const (
 	// APIListenEnv names an address where `serve` also answers the API
 	// alone; see [Serve.APIListen].
 	APIListenEnv = "SHADETREE_API_LISTEN"
-	// GarageNameEnv names the garage name that titles the pages.
-	GarageNameEnv = "SHADETREE_GARAGE_NAME"
 	// DataDirEnv names the directory that holds the file store; see
 	// [Serve.DataDir].
 	DataDirEnv = "SHADETREE_DATA_DIR"
@@ -158,9 +156,6 @@ type Serve struct {
 	// alone. Its host and port follow Listen's rules, and its port must
 	// differ from Listen's.
 	APIListen string
-	// GarageName titles the pages. LoadServe trims surrounding white space
-	// and uses "Shadetree" when nothing remains.
-	GarageName string
 	// DataDir is empty, when serve keeps no files, or the directory that
 	// holds the file store; see package
 	// [github.com/nugget/shadetree/internal/files]. It is an absolute path
@@ -174,11 +169,10 @@ type Serve struct {
 	Paperless *Paperless
 }
 
-// LoadServe reads [ListenEnv], [APIListenEnv], [GarageNameEnv],
-// [DataDirEnv], and the paperless-ngx scanner's variables, such as
-// [PaperlessURLEnv], through getenv, normally [os.Getenv]. It uses
-// [DefaultListen] when ListenEnv is unset or empty, and sets GarageName as
-// described on [Serve]. It returns an error naming ListenEnv or APIListenEnv
+// LoadServe reads [ListenEnv], [APIListenEnv], [DataDirEnv], and the
+// paperless-ngx scanner's variables, such as [PaperlessURLEnv], through
+// getenv, normally [os.Getenv]. It uses [DefaultListen] when ListenEnv is
+// unset or empty. It returns an error naming ListenEnv or APIListenEnv
 // when that address breaks the rules on [Serve.Listen] or
 // [Serve.APIListen], an error naming
 // DataDirEnv when that directory breaks the rules on [Serve.DataDir], and
@@ -207,10 +201,6 @@ func LoadServe(getenv func(string) string) (Serve, error) {
 			return Serve{}, fmt.Errorf("%s must use a different port from %s", APIListenEnv, ListenEnv)
 		}
 	}
-	name := strings.TrimSpace(getenv(GarageNameEnv))
-	if name == "" {
-		name = "Shadetree"
-	}
 	dataDir := getenv(DataDirEnv)
 	if err := checkDataDir(dataDir); err != nil {
 		return Serve{}, err
@@ -219,7 +209,7 @@ func LoadServe(getenv func(string) string) (Serve, error) {
 	if err != nil {
 		return Serve{}, err
 	}
-	return Serve{Listen: listen, APIListen: apiListen, GarageName: name, DataDir: dataDir, Paperless: scanner}, nil
+	return Serve{Listen: listen, APIListen: apiListen, DataDir: dataDir, Paperless: scanner}, nil
 }
 
 // checkListen applies the rules on [Serve.Listen] to address, which the

@@ -13,13 +13,14 @@ import (
 
 	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/web"
 )
 
-// newHandler seeds a database with synthetic vehicles and fills and a user,
-// alice, whose password is password, and returns the pages' handler, its
-// request log, and the accounts.
+// newHandler seeds a database with synthetic vehicles and fills, a user,
+// alice, whose password is password, and a site name, and returns the
+// pages' handler, its request log, and the accounts.
 func newHandler(t *testing.T) (http.Handler, *bytes.Buffer, *account.Service) {
 	t.Helper()
 	pool := dbtest.NewPool(t)
@@ -53,8 +54,12 @@ func newHandler(t *testing.T) (http.Handler, *bytes.Buffer, *account.Service) {
 	if _, err := accounts.SetPassword(t.Context(), link.Secret, password); err != nil {
 		t.Fatalf("SetPassword() error = %v", err)
 	}
+	records := store.New(pool)
+	if _, err := records.SaveSettings(t.Context(), 0, func(f *site.Fields) { f.SiteName = "Example Garage" }); err != nil {
+		t.Fatalf("SaveSettings() error = %v", err)
+	}
 	var log bytes.Buffer
-	handler, err := web.New(store.New(pool), accounts, web.Options{Garage: "Example Garage", Location: chicago},
+	handler, err := web.New(records, accounts, web.Options{Location: chicago},
 		slog.New(slog.NewJSONHandler(&log, nil)))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
@@ -111,7 +116,7 @@ func TestPages(t *testing.T) {
 		{name: "vehicle ID with a plus sign", path: "/vehicles/+1", wantStatus: http.StatusNotFound, wantNot: []string{"Roadster"}},
 		{name: "vehicle ID with a leading zero", path: "/vehicles/01", wantStatus: http.StatusNotFound, wantNot: []string{"Roadster"}},
 		{name: "vehicle ID out of range", path: "/vehicles/9223372036854775808", wantStatus: http.StatusNotFound},
-		{name: "unknown page", path: "/settings", wantStatus: http.StatusNotFound},
+		{name: "unknown page", path: "/nowhere", wantStatus: http.StatusNotFound},
 		{
 			name: "stylesheet", path: "/static/app.css", wantStatus: http.StatusOK, want: []string{"--wdw-font-sans"},
 			wantHeader: map[string]string{"Content-Type": "text/css; charset=utf-8"},

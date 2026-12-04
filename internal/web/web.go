@@ -5,11 +5,12 @@
 // check.
 //
 // [New] builds a single [http.Handler] for every route. It reads records
-// through a [Store], which [store.Store] implements, and stored files
-// through the [files.Store] in [Options], signs people in through
-// [Accounts], which [account.Service] implements, and takes the garage name
-// and timezone from Options. Templates and stylesheets are embedded in the
-// binary, so the handler needs no files of its own at run time.
+// and the site's settings through a [Store], which [store.Store]
+// implements, and stored files through the [files.Store] in [Options],
+// signs people in through [Accounts], which [account.Service] implements,
+// and takes the timezone from Options. Templates and stylesheets are
+// embedded in the binary, so the handler needs no files of its own at run
+// time.
 //
 // # Routes
 //
@@ -19,17 +20,22 @@
 //	GET /registrations/{id}  a registration and its paperwork
 //	GET /attachments/{id}    an attached file beside its readings
 //	GET /files/{sha256}      a stored file's bytes
+//	GET /settings            the site's name and logo, for an administrator
+//	                         to change, which POSTs to itself
+//	GET /logo                the site's logo
 //	GET /signin              the sign-in form, which POSTs to itself
 //	POST /signout            ends the browser's session
 //	GET /password            a password link's form, which POSTs to itself
 //	GET /static/{file}       the embedded stylesheets
 //	GET /healthz             "ok" when the database answers, else 503
 //
-// Only the sign-in, sign-out, and password routes, the stylesheets, and the
-// health check answer without a session. Every other request, including one
-// for a page that does not exist, is sent to sign in first, with a 303 to
-// GET /signin that carries the page asked for in its next parameter when the
-// request was a GET or HEAD. Signing in sends the browser on there, when it
+// Only the sign-in, sign-out, and password routes, the stylesheets, the
+// logo, and the health check answer without a session, and only an
+// administrator's session reaches the settings, which answer anyone else
+// with a 403 page. Every other request, including one for a page that does
+// not exist, is sent to sign in first, with a 303 to GET /signin that
+// carries the page asked for in its next parameter when the request was a
+// GET or HEAD. Signing in sends the browser on there, when it
 // is a path on this site, or to the fleet.
 //
 // GET /healthz answers 200 with the plain-text body "ok" when [Store.Ping]
@@ -92,10 +98,12 @@
 // X-Content-Type-Options: nosniff, Referrer-Policy: same-origin,
 // Strict-Transport-Security, and a Content-Security-Policy that allows only
 // Shadetree's own stylesheets and images, submits forms only to Shadetree,
-// and forbids framing. Nothing but the stylesheets may be cached. Cross-origin unsafe requests
-// are refused with 403 by [http.CrossOriginProtection], before any route,
-// so no other site can sign a browser in or out, and request bodies are
-// capped at 1 MiB.
+// and forbids framing. Nothing but the stylesheets and the logo may be
+// cached, and the logo only once the browser checks that it is unchanged.
+// Cross-origin unsafe requests are refused with 403 by
+// [http.CrossOriginProtection], before any route, so no other site can sign
+// a browser in or out or change the settings, and request bodies are capped
+// at 1 MiB.
 //
 // # Logging and errors
 //
@@ -136,6 +144,7 @@ import (
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/reading"
 	"github.com/nugget/shadetree/internal/registration"
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/workrecord"
 )
@@ -161,7 +170,7 @@ const maxRequestBody = 1 << 20
 const contentSecurityPolicy = "default-src 'none'; style-src 'self'; img-src 'self'; frame-src 'self'; " +
 	"form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
 
-// Store is the read access the pages need; [store.Store] implements it. The
+// Store is what the pages read and write; [store.Store] implements it. The
 // handler passes every call a context derived from the request's, which
 // carries its cancellation and adds a 10-second deadline shared by all of one
 // page's calls; a Store should return promptly once that context is done. The
@@ -180,6 +189,15 @@ const contentSecurityPolicy = "default-src 'none'; style-src 'self'; img-src 'se
 // lists every attachment. Any other error becomes a 500 page. Ping returns
 // nil when the database answers; GET /healthz calls it with a 2-second
 // deadline.
+//
+// Settings returns the site's settings, which every request but the
+// stylesheets' and the health check's reads once, with a deadline of its
+// own: when it fails, the request goes on with every setting at its
+// default. SaveSettings applies the settings page's change to the
+// settings as stored, recording the acting user's ID, so a save never
+// undoes another's change to a setting its own form left alone, and
+// returns a *[github.com/nugget/shadetree/internal/check.Error] for
+// invalid input.
 type Store interface {
 	Ping(ctx context.Context) error
 	Vehicles(ctx context.Context) ([]vehicle.Vehicle, error)
@@ -192,18 +210,18 @@ type Store interface {
 	Attachments(ctx context.Context, ownerType attachment.OwnerType, ownerID int64) ([]attachment.Attachment, error)
 	Attachment(ctx context.Context, id int64) (attachment.Attachment, error)
 	Readings(ctx context.Context, d files.Digest) ([]reading.Reading, error)
+	Settings(ctx context.Context) (site.Settings, error)
+	SaveSettings(ctx context.Context, actor int64, change func(*site.Fields)) (site.Settings, error)
 }
 
 // Options configures the pages.
 type Options struct {
-	// Garage names the garage in every page's title and header. It is shown
-	// as given; New supplies no default when it is empty.
-	Garage string
 	// Location is the garage timezone, in which fill dates are shown. New
 	// returns an error when it is nil.
 	Location *time.Location
-	// Files is the file store whose files attachment pages show, or nil
-	// when the server keeps none.
+	// Files is the file store whose files attachment pages show, and which
+	// keeps the logo, or nil when the server keeps none, and so shows no
+	// logo and takes none.
 	Files *files.Store
 }
 
@@ -249,7 +267,7 @@ func newHandler(s Store, accounts Accounts, opts Options, logger *slog.Logger, t
 	a := &app{store: s, accounts: accounts, opts: opts, pages: map[string]*template.Template{}, logger: logger,
 		pageTimeout: timeout, signIns: newSignInLimits(time.Now)}
 	for _, page := range []string{"fleet", "vehicle", "workrecord", "registration", "attachment", "error", "signin",
-		"password"} {
+		"password", "settings"} {
 		parsed, err := template.ParseFS(templateFiles, "templates/layout.html", "templates/parts.html",
 			"templates/"+page+".html")
 		if err != nil {
@@ -268,6 +286,9 @@ func newHandler(s Store, accounts Accounts, opts Options, logger *slog.Logger, t
 	mux.HandleFunc("GET /registrations/{id}", a.registration)
 	mux.HandleFunc("GET /attachments/{id}", a.attachment)
 	mux.HandleFunc("GET /files/{sha256}", a.file)
+	mux.HandleFunc("GET /settings", a.settingsForm)
+	mux.HandleFunc("POST /settings", a.saveSettings)
+	mux.HandleFunc("GET /logo", a.logo)
 	// {file} matches one nonempty segment, so GET /static/ itself is a 404
 	// rather than the file server's directory listing.
 	mux.Handle("GET /static/{file}", http.StripPrefix("/static/", http.FileServerFS(static)))
@@ -279,6 +300,7 @@ func newHandler(s Store, accounts Accounts, opts Options, logger *slog.Logger, t
 	mux.HandleFunc("POST /password", a.setPassword)
 
 	handler := a.requireSession(mux)
+	handler = a.loadSettings(handler)
 	handler = http.NewCrossOriginProtection().Handler(handler)
 	handler = http.MaxBytesHandler(handler, maxRequestBody)
 	handler = securityHeaders(handler)
@@ -337,21 +359,26 @@ func (a *app) vehicle(w http.ResponseWriter, r *http.Request) {
 	a.render(w, r, http.StatusOK, "vehicle", page)
 }
 
-// frame is what the layout shows around every page: the garage, the page's
-// title, and who is signed in. Each page's data embeds it.
+// frame is what the layout shows around every page: the site's name and
+// logo, the page's title, and who is signed in. Each page's data embeds it.
 type frame struct {
-	Garage, Title string
+	SiteName, Title string
+	// Logo is whether the header shows the site's logo.
+	Logo bool
 	// User names the signed-in person, and is empty on the pages that need
-	// no session.
-	User string
+	// no session. Admin is whether they may change the site's settings.
+	User  string
+	Admin bool
 }
 
-// frame returns the frame for a page titled title, naming the person r's
-// session authenticates.
+// frame returns the frame for a page titled title, with the settings that
+// r's context holds and the person its session authenticates.
 func (a *app) frame(r *http.Request, title string) frame {
-	f := frame{Garage: a.opts.Garage, Title: title}
+	settings := settingsFrom(r.Context())
+	f := frame{SiteName: cmp.Or(settings.SiteName, site.DefaultName), Title: title,
+		Logo: settings.LogoSHA256 != nil && a.opts.Files != nil}
 	if p, ok := account.FromContext(r.Context()); ok {
-		f.User = cmp.Or(p.DisplayName, p.Username)
+		f.User, f.Admin = cmp.Or(p.DisplayName, p.Username), p.Admin
 	}
 	return f
 }

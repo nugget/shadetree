@@ -122,9 +122,9 @@ commit messages, pull requests, issues, and release notes.
   Every API route requires a valid token, and admin actions check the admin
   flag. Any valid token has full access for now. An opaque ID is not an
   authorization check. Every page but sign-in, sign-out, the password form,
-  the stylesheets, and the health check needs a signed-in browser; the web
-  package's gate denies by default, so a new page needs no opt-in. The
-  API's own listener never serves pages.
+  the stylesheets, the logo, and the health check needs a signed-in
+  browser; the web package's gate denies by default, so a new page needs no
+  opt-in. The API's own listener never serves pages.
 - Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
   headers only from configured proxies.
 - Keep secrets, session tokens, connection strings, VINs, plates, locations,

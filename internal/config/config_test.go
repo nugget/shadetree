@@ -68,17 +68,17 @@ func TestLoad(t *testing.T) {
 func TestLoadServe(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
-		name, listen, garage, apiListen string
-		want                            config.Serve
-		wantErr                         string
+		name, listen, apiListen string
+		want                    config.Serve
+		wantErr                 string
 	}{
-		{name: "defaults", want: config.Serve{Listen: "127.0.0.1:8080", GarageName: "Shadetree"}},
+		{name: "defaults", want: config.Serve{Listen: "127.0.0.1:8080"}},
 		{name: "API on every interface", apiListen: ":8081",
-			want: config.Serve{Listen: "127.0.0.1:8080", APIListen: ":8081", GarageName: "Shadetree"}},
+			want: config.Serve{Listen: "127.0.0.1:8080", APIListen: ":8081"}},
 		{name: "API on an IPv4 address", apiListen: "0.0.0.0:8081",
-			want: config.Serve{Listen: "127.0.0.1:8080", APIListen: "0.0.0.0:8081", GarageName: "Shadetree"}},
+			want: config.Serve{Listen: "127.0.0.1:8080", APIListen: "0.0.0.0:8081"}},
 		{name: "API on an IPv6 address", apiListen: "[::]:8081",
-			want: config.Serve{Listen: "127.0.0.1:8080", APIListen: "[::]:8081", GarageName: "Shadetree"}},
+			want: config.Serve{Listen: "127.0.0.1:8080", APIListen: "[::]:8081"}},
 		{name: "API on a host name", apiListen: "api.example.com:8081", wantErr: config.APIListenEnv},
 		{name: "API without a port", apiListen: "0.0.0.0", wantErr: config.APIListenEnv},
 		{name: "API on port 0", apiListen: ":0", wantErr: "1 to 65535"},
@@ -86,15 +86,15 @@ func TestLoadServe(t *testing.T) {
 		{name: "API on the pages port", apiListen: ":8080", wantErr: "different port"},
 		{name: "API on the pages port with a leading zero", apiListen: ":08080", wantErr: "different port"},
 		{name: "pages and API ports both with leading zeros", listen: "127.0.0.1:09000", apiListen: "[::]:009000", wantErr: "different port"},
-		{name: "IPv4 loopback", listen: "127.0.0.1:9000", garage: " Example Garage ", want: config.Serve{Listen: "127.0.0.1:9000", GarageName: "Example Garage"}},
-		{name: "IPv6 loopback", listen: "[::1]:8080", want: config.Serve{Listen: "[::1]:8080", GarageName: "Shadetree"}},
-		{name: "all interfaces", listen: ":8080", want: config.Serve{Listen: ":8080", GarageName: "Shadetree"}},
-		{name: "unspecified address", listen: "0.0.0.0:8080", want: config.Serve{Listen: "0.0.0.0:8080", GarageName: "Shadetree"}},
-		{name: "LAN address", listen: "192.168.1.5:8080", want: config.Serve{Listen: "192.168.1.5:8080", GarageName: "Shadetree"}},
+		{name: "IPv4 loopback", listen: "127.0.0.1:9000", want: config.Serve{Listen: "127.0.0.1:9000"}},
+		{name: "IPv6 loopback", listen: "[::1]:8080", want: config.Serve{Listen: "[::1]:8080"}},
+		{name: "all interfaces", listen: ":8080", want: config.Serve{Listen: ":8080"}},
+		{name: "unspecified address", listen: "0.0.0.0:8080", want: config.Serve{Listen: "0.0.0.0:8080"}},
+		{name: "LAN address", listen: "192.168.1.5:8080", want: config.Serve{Listen: "192.168.1.5:8080"}},
 		{name: "host name", listen: "localhost:8080", wantErr: "literal IP address"},
 		{name: "no port", listen: "127.0.0.1", wantErr: config.ListenEnv},
-		{name: "highest port", listen: "127.0.0.1:65535", want: config.Serve{Listen: "127.0.0.1:65535", GarageName: "Shadetree"}},
-		{name: "lowest port", listen: "127.0.0.1:1", want: config.Serve{Listen: "127.0.0.1:1", GarageName: "Shadetree"}},
+		{name: "highest port", listen: "127.0.0.1:65535", want: config.Serve{Listen: "127.0.0.1:65535"}},
+		{name: "lowest port", listen: "127.0.0.1:1", want: config.Serve{Listen: "127.0.0.1:1"}},
 		{name: "empty port", listen: "127.0.0.1:", wantErr: "1 to 65535"},
 		{name: "non-numeric port", listen: "127.0.0.1:abc", wantErr: "1 to 65535"},
 		{name: "service name", listen: "127.0.0.1:http", wantErr: "1 to 65535"},
@@ -106,7 +106,7 @@ func TestLoadServe(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			env := map[string]string{config.ListenEnv: test.listen, config.GarageNameEnv: test.garage, config.APIListenEnv: test.apiListen}
+			env := map[string]string{config.ListenEnv: test.listen, config.APIListenEnv: test.apiListen}
 			got, err := config.LoadServe(func(key string) string { return env[key] })
 			if test.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), test.wantErr) {
@@ -203,7 +203,7 @@ func TestLoadServeDataDir(t *testing.T) {
 				}
 				return
 			}
-			want := config.Serve{Listen: config.DefaultListen, GarageName: "Shadetree", DataDir: test.dir}
+			want := config.Serve{Listen: config.DefaultListen, DataDir: test.dir}
 			if err != nil || got != want {
 				t.Fatalf("LoadServe() = %+v, %v; want %+v", got, err, want)
 			}

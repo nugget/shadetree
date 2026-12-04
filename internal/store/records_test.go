@@ -26,6 +26,7 @@ import (
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/reading"
 	"github.com/nugget/shadetree/internal/registration"
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/workrecord"
 )
@@ -37,7 +38,10 @@ type record struct {
 	table          string
 	// server is the keys the stored type adds to its Fields, when they are
 	// not serverKeys.
-	server   []string
+	server []string
+	// spare is the table's columns that no field holds, besides
+	// auditColumns.
+	spare    []string
 	children []child
 }
 
@@ -49,7 +53,7 @@ type child struct {
 	row                reflect.Type
 }
 
-// records are every garage record the store reads and writes.
+// records are every record the store reads and writes.
 var records = []record{
 	{stored: reflect.TypeFor[vehicle.Vehicle](), fields: reflect.TypeFor[vehicle.Fields](), table: "vehicles"},
 	{stored: reflect.TypeFor[workrecord.WorkRecord](), fields: reflect.TypeFor[workrecord.Fields](), table: "work_records",
@@ -70,6 +74,9 @@ var records = []record{
 	// changes.
 	{stored: reflect.TypeFor[reading.Reading](), fields: reflect.TypeFor[reading.Fields](), table: "readings",
 		server: []string{"id", "file_sha256", "created_at"}},
+	// The settings are one row, whose fixed id no field holds.
+	{stored: reflect.TypeFor[site.Settings](), fields: reflect.TypeFor[site.Fields](), table: "settings",
+		server: []string{"updated_at"}, spare: []string{"id"}},
 }
 
 // serverKeys are the keys a stored record adds to its Fields, unless the
@@ -241,7 +248,7 @@ func columnType(t reflect.Type) string {
 // table's identity and parent ID need none either.
 func schemaProblems(t *testing.T, pool *pgxpool.Pool, r record) []string {
 	t.Helper()
-	problems := tableProblems(t, pool, r.table, r.stored, r.children, auditColumns)
+	problems := tableProblems(t, pool, r.table, r.stored, r.children, append(slices.Clone(auditColumns), r.spare...))
 	for _, c := range r.children {
 		problems = append(problems, tableProblems(t, pool, c.table, c.row, nil, []string{"id", c.parent})...)
 	}

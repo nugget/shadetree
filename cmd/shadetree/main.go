@@ -155,8 +155,6 @@
 //   - SHADETREE_API_LISTEN: optional, an address that answers only the API,
 //     such as :8081 for every interface; its host must be a literal IP
 //     address or empty, and its port must differ from SHADETREE_LISTEN's.
-//   - SHADETREE_GARAGE_NAME: the pages' title, "Shadetree" when unset or
-//     blank.
 //   - SHADETREE_DATA_DIR: optional, the directory of the file store; see
 //     package [github.com/nugget/shadetree/internal/files]. While it is
 //     unset serve opens no store, the API's routes that store, send, or

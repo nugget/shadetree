@@ -24,7 +24,6 @@
 #                          docs/install.md to change it later.
 #   SHADETREE_TIMEZONE     Required. The garage's IANA timezone, such as
 #                          America/Denver. SHADETREE_BACKUP_HOUR is in it.
-#   SHADETREE_GARAGE_NAME  Optional. Titles the pages; Shadetree when unset.
 #   POSTGRES_PUBLISH       Optional. Where the host publishes PostgreSQL for
 #                          psql or pgAdmin, as ADDRESS:PORT, such as the host's
 #                          tailnet address and 5432. Unset, it is published
@@ -100,7 +99,6 @@ services:
       # the clear, even to a server that asks for it.
       SHADETREE_DATABASE_URL: postgres://shadetree:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres.${COMPOSE_PROJECT_NAME:?deploy this file as a Compose project, such as a Portainer stack}_backend:5432/shadetree?sslmode=disable&require_auth=scram-sha-256
       SHADETREE_TIMEZONE: ${SHADETREE_TIMEZONE:?set SHADETREE_TIMEZONE to the garage's IANA timezone}
-      SHADETREE_GARAGE_NAME: ${SHADETREE_GARAGE_NAME:-}
       # The pages, the API, and the health check, on every interface, for
       # Traefik; `shadetree health` checks it over loopback.
       SHADETREE_LISTEN: ":8080"

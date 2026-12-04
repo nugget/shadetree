@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{.Title}} · {{.Garage}}</title>
+<title>{{.Title}} · {{.SiteName}}</title>
 <link rel="stylesheet" href="/static/tokens.css">
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body class="wdw">
-<header class="site"><a href="/">{{.Garage}}</a>
+<header class="site"><a href="/">{{if .Logo}}<img src="/logo" alt="">{{end}}{{.SiteName}}</a>
 {{- if .User}}
-<form class="signout" method="post" action="/signout"><span>{{.User}}</span> <button type="submit">Sign out</button></form>
+<form class="signout" method="post" action="/signout">{{if .Admin}}<a href="/settings">Settings</a> {{end}}<span>{{.User}}</span> <button type="submit">Sign out</button></form>
 {{- end}}
 </header>
 <main>

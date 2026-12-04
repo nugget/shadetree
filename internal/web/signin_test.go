@@ -30,10 +30,12 @@ const (
 // goodPassword, knows the session goodSession and the password link
 // goodLink, and refuses everything else. With err set, every call fails
 // with it instead, as an outage would. ended, when set, collects the
-// secrets that EndSession was given.
+// secrets that EndSession was given. With admin set, alice is an
+// administrator.
 type stubAccounts struct {
 	err   error
 	ended *[]string
+	admin bool
 }
 
 var alice = account.Principal{UserID: 7, Username: "alice", DisplayName: "Alice Example"}
@@ -55,7 +57,9 @@ func (s stubAccounts) Session(_ context.Context, secret string) (account.Princip
 	if secret != goodSession {
 		return account.Principal{}, time.Time{}, fmt.Errorf("%w: synthetic", account.ErrInvalidSession)
 	}
-	return alice, time.Now().Add(account.SessionLifetime), nil
+	p := alice
+	p.Admin = s.admin
+	return p, time.Now().Add(account.SessionLifetime), nil
 }
 
 func (s stubAccounts) EndSession(_ context.Context, secret string) error {
@@ -110,7 +114,7 @@ type answer struct {
 // returns its answer.
 func (test signInRequest) do(t *testing.T) answer {
 	t.Helper()
-	handler, err := New(stubStore{}, test.accounts, Options{Garage: "Example Garage", Location: time.UTC},
+	handler, err := New(stubStore{}, test.accounts, Options{Location: time.UTC},
 		slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
@@ -284,7 +288,7 @@ func TestSignOutEndsTheSession(t *testing.T) {
 // the password check.
 func TestSignInThrottle(t *testing.T) {
 	t.Parallel()
-	handler, err := New(stubStore{}, stubAccounts{}, Options{Garage: "Example Garage", Location: time.UTC},
+	handler, err := New(stubStore{}, stubAccounts{}, Options{Location: time.UTC},
 		slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)

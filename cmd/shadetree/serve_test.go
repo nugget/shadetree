@@ -23,6 +23,7 @@ import (
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/reading"
 	"github.com/nugget/shadetree/internal/registration"
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/web"
@@ -240,6 +241,15 @@ func (pageStore) Vehicle(_ context.Context, id int64) (vehicle.Vehicle, error) {
 
 func (pageStore) Fills(context.Context, int64) ([]fuel.Fill, error) { return nil, nil }
 
+// pageStore names the site Example Garage, and saves no settings.
+func (pageStore) Settings(context.Context) (site.Settings, error) {
+	return site.Settings{Fields: site.Fields{SiteName: "Example Garage"}}, nil
+}
+
+func (pageStore) SaveSettings(context.Context, int64, site.Fields) (site.Settings, error) {
+	return site.Settings{}, errors.New("pageStore saves no settings")
+}
+
 // pageStore refuses vehicle writes, which these tests don't make.
 func (pageStore) CreateVehicle(context.Context, int64, vehicle.Fields) (vehicle.Vehicle, error) {
 	return vehicle.Vehicle{}, &check.Error{Field: "name", Problem: "is required"}
@@ -355,7 +365,7 @@ func (noSessions) SetPassword(context.Context, string, string) (string, error) {
 func TestListenKeepsPagesOffTheAPIListener(t *testing.T) {
 	t.Parallel()
 	logger := slog.New(slog.DiscardHandler)
-	pages, err := web.New(pageStore{}, noSessions{}, web.Options{Garage: "Example Garage", Location: time.UTC}, logger)
+	pages, err := web.New(pageStore{}, noSessions{}, web.Options{Location: time.UTC}, logger)
 	if err != nil {
 		t.Fatalf("web.New() error = %v", err)
 	}

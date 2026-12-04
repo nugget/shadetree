@@ -33,7 +33,7 @@ func ExampleLoadServe() {
 		fmt.Println(err)
 		return
 	}
-	fmt.Printf("%s %q\n", serve.Listen, serve.GarageName)
+	fmt.Println(serve.Listen)
 
 	named := func(key string) string {
 		if key == config.ListenEnv {
@@ -44,6 +44,6 @@ func ExampleLoadServe() {
 	_, err = config.LoadServe(named)
 	fmt.Println(err)
 	// Output:
-	// 127.0.0.1:8080 "Shadetree"
+	// 127.0.0.1:8080
 	// SHADETREE_LISTEN must be a literal IP address and port, such as 127.0.0.1:8080, or a port alone such as :8080
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/reading"
 	"github.com/nugget/shadetree/internal/registration"
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/web"
@@ -77,6 +78,13 @@ func (memoryStore) Readings(context.Context, files.Digest) ([]reading.Reading, e
 	return nil, nil
 }
 
+// Settings leaves every setting at its default.
+func (memoryStore) Settings(context.Context) (site.Settings, error) { return site.Settings{}, nil }
+
+func (memoryStore) SaveSettings(_ context.Context, _ int64, f site.Fields) (site.Settings, error) {
+	return site.Settings{Fields: f}, nil
+}
+
 // memoryAccounts knows one session, whose secret is "example-session", and
 // refuses everything else.
 type memoryAccounts struct{}
@@ -114,7 +122,7 @@ func ExampleNew() {
 			{ID: 2, Fields: fuel.Fields{FilledAt: time.Date(2024, 3, 8, 18, 0, 0, 0, time.UTC), Odometer: 1300, Volume: 100000}},
 		},
 	}
-	handler, err := web.New(s, memoryAccounts{}, web.Options{Garage: "Example Garage", Location: time.UTC},
+	handler, err := web.New(s, memoryAccounts{}, web.Options{Location: time.UTC},
 		slog.New(slog.DiscardHandler))
 	if err != nil {
 		fmt.Println("New:", err)

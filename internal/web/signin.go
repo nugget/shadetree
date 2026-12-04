@@ -40,6 +40,7 @@ var publicRoutes = map[string]bool{
 	"GET /password":      true,
 	"POST /password":     true,
 	"GET /static/{file}": true,
+	"GET /logo":          true,
 	"GET /healthz":       true,
 }
 

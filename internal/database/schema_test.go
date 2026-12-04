@@ -299,6 +299,8 @@ func TestStoredFileColumns(t *testing.T) {
 		"readings.file_sha256 bytea",
 		// A session's hash, which names no file.
 		"sessions.secret_hash bytea",
+		// The site's logo.
+		"settings.logo_sha256 bytea",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("bytea and _sha256 columns = %q, want %q", got, want)

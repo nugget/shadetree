@@ -1,0 +1,19 @@
+{{define "content"}}
+<h1>Settings</h1>
+{{if .Saved}}<p class="notice">Saved.</p>{{end}}
+{{if .Problem}}<p class="problem" role="alert">{{.Problem}}</p>{{end}}
+<form class="entry" method="post" action="/settings" enctype="multipart/form-data">
+<label for="site_name">Site name</label>
+<input id="site_name" name="site_name" value="{{.Name}}" placeholder="{{.DefaultName}}">
+{{if .Uploads}}
+<label for="logo">Logo</label>
+{{if .HasLogo}}<img class="logo" src="/logo" alt="The current logo">{{end}}
+<input id="logo" name="logo" type="file" accept="image/png,image/jpeg">
+<p class="hint">A PNG or JPEG of at most {{.MaxLogo}}.</p>
+{{if .HasLogo}}<label class="check"><input type="checkbox" name="remove_logo" value="1"> Remove the logo</label>{{end}}
+{{else}}
+<p class="hint">This server keeps no files, so it takes no logo.</p>
+{{end}}
+<button type="submit">Save</button>
+</form>
+{{end}}

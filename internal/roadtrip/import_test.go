@@ -1,6 +1,7 @@
 package roadtrip_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"math"
@@ -222,6 +223,77 @@ func TestImportRefusesIncompleteMapping(t *testing.T) {
 				t.Fatalf("refused import left fills %v", got)
 			}
 		})
+	}
+}
+
+// TestImportWaitsForPendingVehicleChange checks that the import's checks of a
+// vehicle hold until it commits: an edit still in flight is waited for and
+// then seen, so fuel in gallons never lands on a vehicle that the edit has
+// just made metric.
+func TestImportWaitsForPendingVehicleChange(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	pool := dbtest.NewPool(t)
+	id := addVehicle(t, pool, "Example", "mi", "us_gal")
+	parsed, err := roadtrip.Parse(strings.NewReader(export(t, "A", "MPG", hatchFills...)), time.UTC)
+	if err != nil {
+		t.Fatalf("Parse() error = %v", err)
+	}
+	// An edit, locked and written as the store's ReplaceVehicle does, that
+	// hasn't committed yet.
+	edit, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin the edit: %v", err)
+	}
+	t.Cleanup(func() {
+		// The pool can't close while the edit holds a connection.
+		cleanupCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := edit.Rollback(cleanupCtx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+			t.Errorf("roll back the edit: %v", err)
+		}
+	})
+	if _, err := edit.Exec(ctx, `SELECT id FROM vehicles WHERE id = $1 FOR UPDATE`, id); err != nil {
+		t.Fatalf("lock the vehicle: %v", err)
+	}
+	if _, err := edit.Exec(ctx, `UPDATE vehicles SET distance_unit = 'km', volume_unit = 'l' WHERE id = $1`, id); err != nil {
+		t.Fatalf("edit the vehicle: %v", err)
+	}
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := roadtrip.Import(ctx, pool, roadtrip.Mapping{"A": id}, []roadtrip.Export{parsed})
+		done <- err
+	}()
+	// Wait until the import is blocked behind the edit. One that checked the
+	// vehicle without locking it blocks too, at its first fill's foreign key,
+	// but having passed the units as they were before the edit.
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		select {
+		case err := <-done:
+			t.Fatalf("Import() returned %v without waiting for the edit", err)
+		default:
+		}
+		var waiting int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM pg_stat_activity
+			WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting); err != nil {
+			t.Fatalf("look for the import's lock wait: %v", err)
+		}
+		if waiting > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the import neither waited for the edit nor finished")
+		}
+	}
+	if err := edit.Commit(ctx); err != nil {
+		t.Fatalf("commit the edit: %v", err)
+	}
+	if err := <-done; err == nil || !strings.Contains(err.Error(), "which records km and l, not miles and US gallons") {
+		t.Fatalf("Import() error = %v, want the edited vehicle refused", err)
+	}
+	if got := rows(t, pool, `SELECT id::text FROM fuel_logs`); len(got) != 0 {
+		t.Fatalf("refused import left fills %v", got)
 	}
 }
 

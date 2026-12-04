@@ -218,14 +218,17 @@ func quoted(names []string) string {
 // Road Trip vehicle's fuel, and requires it to exist, not be deleted, and
 // record miles and US gallons, the units Road Trip's fills are read in.
 // Fuel for a deleted vehicle would vanish from every page, so a mapping that
-// names one is taken for a mistake.
+// names one is taken for a mistake. The row is locked FOR SHARE so that the
+// checks hold until the import commits: an edit or delete still in flight,
+// which locks the row FOR UPDATE, is waited for and then seen, and one that
+// starts later waits for the import.
 func resolveVehicle(ctx context.Context, tx pgx.Tx, roadTripName string, id int64) (string, error) {
 	var name string
 	var deleted bool
 	var distanceUnit vehicle.DistanceUnit
 	var volumeUnit vehicle.VolumeUnit
-	err := tx.QueryRow(ctx, `SELECT name, deleted_at IS NOT NULL, distance_unit, volume_unit FROM vehicles WHERE id = $1`,
-		id).Scan(&name, &deleted, &distanceUnit, &volumeUnit)
+	err := tx.QueryRow(ctx, `SELECT name, deleted_at IS NOT NULL, distance_unit, volume_unit FROM vehicles
+		WHERE id = $1 FOR SHARE`, id).Scan(&name, &deleted, &distanceUnit, &volumeUnit)
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return "", fmt.Errorf("the vehicle mapping maps %q to vehicle %d, which Shadetree doesn't have", roadTripName, id)

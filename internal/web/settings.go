@@ -115,9 +115,9 @@ var (
 	errNoFileStore = errors.New("the server keeps no files")
 )
 
-// saveSettings saves the settings form. The form is the whole of the
-// settings but the logo, which stays as it is unless the form brings a new
-// one or asks to remove it.
+// saveSettings saves the settings form. The form sets the name, and the
+// logo stays as it is stored unless the form brings a new one or asks to
+// remove it.
 func (a *app) saveSettings(w http.ResponseWriter, r *http.Request) {
 	p, ok := a.admin(w, r)
 	if !ok {
@@ -147,15 +147,12 @@ func (a *app) saveSettings(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	page.Name = r.PostFormValue("site_name")
-	f := site.Fields{SiteName: page.Name, LogoSHA256: current.LogoSHA256}
-	if r.PostFormValue("remove_logo") != "" {
-		f.LogoSHA256 = nil
-	}
 	// The name is checked first, so a refused form stores no logo.
-	if err := f.Normalize(); err != nil {
+	if err := (&site.Fields{SiteName: page.Name}).Normalize(); err != nil {
 		a.settingsProblem(w, r, page, http.StatusBadRequest, problemText(err))
 		return
 	}
+	var logo *files.Digest
 	if upload := uploadedLogo(r.MultipartForm); upload != nil {
 		d, err := a.keepLogo(r, upload)
 		switch {
@@ -172,9 +169,19 @@ func (a *app) saveSettings(w http.ResponseWriter, r *http.Request) {
 			a.serverError(w, r, err)
 			return
 		}
-		f.LogoSHA256 = &d
+		logo = &d
 	}
-	if _, err := a.store.SaveSettings(ctx, p.UserID, f); err != nil {
+	remove := r.PostFormValue("remove_logo") != ""
+	_, err = a.store.SaveSettings(ctx, p.UserID, func(f *site.Fields) {
+		f.SiteName = page.Name
+		switch {
+		case logo != nil:
+			f.LogoSHA256 = logo
+		case remove:
+			f.LogoSHA256 = nil
+		}
+	})
+	if err != nil {
 		var invalid *check.Error
 		if errors.As(err, &invalid) {
 			a.settingsProblem(w, r, page, http.StatusBadRequest, problemText(err))

@@ -193,9 +193,11 @@ const contentSecurityPolicy = "default-src 'none'; style-src 'self'; img-src 'se
 // Settings returns the site's settings, which every request but the
 // stylesheets' and the health check's reads once, with a deadline of its
 // own: when it fails, the request goes on with every setting at its
-// default. SaveSettings makes the settings page's fields the whole of the
-// settings, recording the acting user's ID, and returns a
-// *[github.com/nugget/shadetree/internal/check.Error] for invalid input.
+// default. SaveSettings applies the settings page's change to the
+// settings as stored, recording the acting user's ID, so a save never
+// undoes another's change to a setting its own form left alone, and
+// returns a *[github.com/nugget/shadetree/internal/check.Error] for
+// invalid input.
 type Store interface {
 	Ping(ctx context.Context) error
 	Vehicles(ctx context.Context) ([]vehicle.Vehicle, error)
@@ -209,7 +211,7 @@ type Store interface {
 	Attachment(ctx context.Context, id int64) (attachment.Attachment, error)
 	Readings(ctx context.Context, d files.Digest) ([]reading.Reading, error)
 	Settings(ctx context.Context) (site.Settings, error)
-	SaveSettings(ctx context.Context, actor int64, f site.Fields) (site.Settings, error)
+	SaveSettings(ctx context.Context, actor int64, change func(*site.Fields)) (site.Settings, error)
 }
 
 // Options configures the pages.

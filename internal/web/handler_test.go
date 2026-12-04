@@ -111,7 +111,7 @@ func (s stubStore) Settings(ctx context.Context) (site.Settings, error) {
 }
 
 // SaveSettings saves nothing, since no test here saves settings.
-func (s stubStore) SaveSettings(ctx context.Context, _ int64, _ site.Fields) (site.Settings, error) {
+func (s stubStore) SaveSettings(ctx context.Context, _ int64, _ func(*site.Fields)) (site.Settings, error) {
 	return site.Settings{}, cmp.Or(s.wait(ctx), errors.New("stubStore saves no settings"))
 }
 

@@ -17,29 +17,41 @@ const settingsID = 1
 // Settings returns the site's settings: their zero value, in which every
 // setting has its default, until an administrator first saves them.
 func (s *Store) Settings(ctx context.Context) (site.Settings, error) {
-	settings, _, err := readSettings(ctx, s.db, false)
+	settings, _, err := readSettings(ctx, s.db)
 	if err != nil {
 		return site.Settings{}, fmt.Errorf("read settings: %w", err)
 	}
 	return settings, nil
 }
 
-// SaveSettings normalizes and checks f, as [site.Fields.Normalize]
-// describes, and makes it the whole of the site's settings, with actor as
-// the user who changed them (0 records no user), and records a
-// "settings_updated" event holding them before and after; the first save
-// has no before. It returns the settings as saved. Invalid input returns a
-// *[check.Error] and changes nothing. A logo must be committed to the file
-// store before f names it.
-func (s *Store) SaveSettings(ctx context.Context, actor int64, f site.Fields) (site.Settings, error) {
-	if err := f.Normalize(); err != nil {
-		return site.Settings{}, err
-	}
+// SaveSettings hands change the site's settings as stored, then
+// normalizes and checks what change leaves, as [site.Fields.Normalize]
+// describes, and saves it, with actor as the user who changed them (0
+// records no user). It records a "settings_updated" event holding the
+// settings before and after; the first save has no before. Saves take
+// their turns, each reading what the last one saved, so a setting that
+// change leaves alone keeps its stored value even when another save changed
+// it after the caller last read the settings. It returns the settings as
+// saved. When what change leaves is invalid, it returns a *[check.Error]
+// and changes nothing. A logo must be committed to the file store before
+// change names it.
+func (s *Store) SaveSettings(ctx context.Context, actor int64, change func(*site.Fields)) (site.Settings, error) {
 	var saved site.Settings
 	err := s.inTx(ctx, pgx.TxOptions{}, func(tx pgx.Tx) error {
-		before, found, err := readSettings(ctx, tx, true)
+		// The first save has no row to lock, so a save locks the table: two
+		// first saves would otherwise both find no row, and the later one
+		// would record no before. EXCLUSIVE mode still lets pages read.
+		if _, err := tx.Exec(ctx, `LOCK TABLE settings IN EXCLUSIVE MODE`); err != nil {
+			return fmt.Errorf("save settings: %w", database.Redact(err))
+		}
+		before, found, err := readSettings(ctx, tx)
 		if err != nil {
 			return fmt.Errorf("save settings: %w", err)
+		}
+		f := before.Fields
+		change(&f)
+		if err := f.Normalize(); err != nil {
+			return err
 		}
 		rows, err := tx.Query(ctx, `INSERT INTO settings (id, site_name, logo_sha256, updated_by)
 			VALUES ($1, $2, $3, NULLIF($4::bigint, 0))
@@ -74,14 +86,9 @@ func scanSettings(row pgx.CollectableRow) (site.Settings, error) {
 }
 
 // readSettings reads the settings through q, and reports whether their row
-// exists. With lock set it holds the row until q's transaction ends, so a
-// save's event records what the save replaced.
-func readSettings(ctx context.Context, q querier, lock bool) (site.Settings, bool, error) {
-	query := `SELECT ` + settingsColumns + ` FROM settings WHERE id = $1`
-	if lock {
-		query += ` FOR UPDATE`
-	}
-	rows, err := q.Query(ctx, query, settingsID)
+// exists.
+func readSettings(ctx context.Context, q querier) (site.Settings, bool, error) {
+	rows, err := q.Query(ctx, `SELECT `+settingsColumns+` FROM settings WHERE id = $1`, settingsID)
 	if err != nil {
 		return site.Settings{}, false, database.Redact(err)
 	}

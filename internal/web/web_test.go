@@ -55,7 +55,7 @@ func newHandler(t *testing.T) (http.Handler, *bytes.Buffer, *account.Service) {
 		t.Fatalf("SetPassword() error = %v", err)
 	}
 	records := store.New(pool)
-	if _, err := records.SaveSettings(t.Context(), 0, site.Fields{SiteName: "Example Garage"}); err != nil {
+	if _, err := records.SaveSettings(t.Context(), 0, func(f *site.Fields) { f.SiteName = "Example Garage" }); err != nil {
 		t.Fatalf("SaveSettings() error = %v", err)
 	}
 	var log bytes.Buffer

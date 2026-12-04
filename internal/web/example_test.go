@@ -81,8 +81,10 @@ func (memoryStore) Readings(context.Context, files.Digest) ([]reading.Reading, e
 // Settings leaves every setting at its default.
 func (memoryStore) Settings(context.Context) (site.Settings, error) { return site.Settings{}, nil }
 
-func (memoryStore) SaveSettings(_ context.Context, _ int64, f site.Fields) (site.Settings, error) {
-	return site.Settings{Fields: f}, nil
+func (memoryStore) SaveSettings(_ context.Context, _ int64, change func(*site.Fields)) (site.Settings, error) {
+	var settings site.Settings
+	change(&settings.Fields)
+	return settings, nil
 }
 
 // memoryAccounts knows one session, whose secret is "example-session", and

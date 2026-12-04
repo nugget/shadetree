@@ -246,7 +246,7 @@ func (pageStore) Settings(context.Context) (site.Settings, error) {
 	return site.Settings{Fields: site.Fields{SiteName: "Example Garage"}}, nil
 }
 
-func (pageStore) SaveSettings(context.Context, int64, site.Fields) (site.Settings, error) {
+func (pageStore) SaveSettings(context.Context, int64, func(*site.Fields)) (site.Settings, error) {
 	return site.Settings{}, errors.New("pageStore saves no settings")
 }
 

@@ -15,7 +15,10 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 	err := db.QueryRow(ctx, `SELECT bool_or(pg_has_role(relowner, 'USAGE'))
 		FROM pg_catalog.pg_class WHERE oid IN ('public.api_tokens'::regclass,
 		'public.users'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
-		'public.registrations'::regclass, 'public.registration_renewals'::regclass,
+		'public.services'::regclass,'public.workshops'::regclass,'public.technicians'::regclass,
+        'public.work_records'::regclass,'public.work_record_services'::regclass,'public.work_record_technicians'::regclass,
+        'public.work_record_squawks'::regclass,'public.squawks'::regclass,'public.squawk_updates'::regclass,
+        'public.vehicle_restrictions'::regclass,'public.registrations'::regclass, 'public.registration_renewals'::regclass,
 		'public.odometer_readings'::regclass, 'public.fuel_fills'::regclass,
 		'public.fuel_fill_prices'::regclass, 'public.active_reading_references'::regclass, 'public.media'::regclass, 'public.media_attachments'::regclass)`).Scan(&owner)
 	if err != nil {
@@ -44,6 +47,8 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 	var ok bool
 	err := db.QueryRow(ctx, `SELECT NOT current_setting('transaction_read_only')::boolean
         AND has_table_privilege('public.api_writes','SELECT')
+        AND has_table_privilege('public.technicians','SELECT')
+        AND has_table_privilege('public.vehicle_restrictions','SELECT')
         AND has_table_privilege('public.registration_renewals','SELECT')
         AND has_table_privilege('public.fuel_fill_prices','SELECT')
         AND has_table_privilege('public.active_reading_references','SELECT')
@@ -79,8 +84,8 @@ func (g writeGrants) check(ctx context.Context, db *pgxpool.Pool) error {
         AND has_column_privilege($1,'deleted','SELECT')
         AND (SELECT bool_and(has_column_privilege($1,col,'SELECT') AND has_column_privilege($1,col,'INSERT'))
             FROM unnest($2::text[]) AS col)
-        AND (SELECT bool_and(has_column_privilege($1,col,'UPDATE'))
-            FROM unnest($3::text[]) AS col)`, g.table, g.insert, g.update).Scan(&ok)
+        AND NOT EXISTS (SELECT FROM unnest($3::text[]) AS col
+            WHERE has_column_privilege($1,col,'UPDATE') IS NOT TRUE)`, g.table, g.insert, g.update).Scan(&ok)
 	if err != nil {
 		return fmt.Errorf("check %s grants: %w", g.table, database.Redact(err))
 	}

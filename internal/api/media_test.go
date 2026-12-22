@@ -167,7 +167,7 @@ func TestAttachmentAPI(t *testing.T) {
 	meter := input + `"odometer_reading_id":"` + reading + `","caption":"Meter"}`
 	receipt := input + `"fuel_fill_id":"` + fill + `","caption":"Receipt"}`
 	profile := input + `"vehicle_id":"` + carID + `"}`
-	request(t, h, 400, "POST", attachmentPath, editor, testKey, input+`"work_record_id":"`+fill+`"}`)
+	request(t, h, 400, "POST", attachmentPath, editor, testKey, input+`"measurement_id":"`+fill+`"}`)
 	request(t, h, 422, "POST", attachmentPath, editor, testKey, input+`"caption":"private"}`)
 	request(t, h, 422, "POST", attachmentPath, editor, testKey, input+`"vehicle_id":"`+carID+`","fuel_fill_id":"`+fill+`"}`)
 	request(t, h, 404, "POST", attachmentPath, editor, testKey, strings.Replace(receipt, fill, otherID, 1))

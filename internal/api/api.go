@@ -67,6 +67,7 @@ type archiveRoute struct {
 
 // Keep the patterns enumerable so tests can compare both directions with OpenAPI.
 func (s server) archiveRoutes() map[string]archiveRoute {
+	services, workshops := store.Services(), store.Workshops()
 	return map[string]archiveRoute{
 		"GET /api/v1/vehicles":      {store.Viewer, s.vehicles},
 		"POST /api/v1/vehicles":     {store.Member, createRecord(s, store.CreateVehicle)},
@@ -94,6 +95,35 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"PUT /api/v1/registrations/{id}":          {store.Member, editRecord(s, store.ReplaceRegistration)},
 		"PATCH /api/v1/registrations/{id}":        {store.Member, editRecord(s, store.ReassignRegistration)},
 		"DELETE /api/v1/registrations/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawRegistration)},
+
+		"GET /api/v1/services":         {store.Viewer, listRecords(s, services.List, directory)},
+		"POST /api/v1/services":        {store.Member, createRecord(s, services.Create)},
+		"GET /api/v1/services/{id}":    {store.Viewer, readRecord(s, services.Get)},
+		"PUT /api/v1/services/{id}":    {store.Member, editRecord(s, services.Replace)},
+		"DELETE /api/v1/services/{id}": {store.Admin, withdrawRecord(s, services.Retire)},
+
+		"GET /api/v1/workshops":         {store.Viewer, listRecords(s, workshops.List, directory)},
+		"POST /api/v1/workshops":        {store.Member, createRecord(s, workshops.Create)},
+		"GET /api/v1/workshops/{id}":    {store.Viewer, readRecord(s, workshops.Get)},
+		"PUT /api/v1/workshops/{id}":    {store.Member, editRecord(s, workshops.Replace)},
+		"DELETE /api/v1/workshops/{id}": {store.Admin, withdrawRecord(s, workshops.Retire)},
+		"GET /api/v1/technicians":       {store.Viewer, listRecords(s, store.Technicians, directory)},
+
+		"GET /api/v1/vehicles/{id}/work-records":    {store.Viewer, listHistory(s, store.WorkHistory, visitPage)},
+		"GET /api/v1/vehicles/{id}/service-credits": {store.Viewer, listHistory(s, store.ServiceCredits, creditPage)},
+		"POST /api/v1/work-records":                 {store.Member, createRecord(s, store.CreateWorkRecord)},
+		"GET /api/v1/work-records/{id}":             {store.Viewer, readRecord(s, store.WorkRecord)},
+		"PUT /api/v1/work-records/{id}":             {store.Member, editRecord(s, store.ReplaceWorkRecord)},
+		"PATCH /api/v1/work-records/{id}":           {store.Member, editRecord(s, store.ReassignWorkRecord)},
+		"DELETE /api/v1/work-records/{id}":          {store.Admin, withdrawRecord(s, store.WithdrawWorkRecord)},
+
+		"GET /api/v1/squawks":               {store.Viewer, listRecords(s, store.SquawkQueue, queue)},
+		"GET /api/v1/vehicles/{id}/squawks": {store.Viewer, listHistory(s, store.SquawkHistory, squawkPage)},
+		"POST /api/v1/squawks":              {store.Member, createRecord(s, store.CreateSquawk)},
+		"GET /api/v1/squawks/{id}":          {store.Viewer, readRecord(s, store.Squawk)},
+		"PUT /api/v1/squawks/{id}":          {store.Member, editRecord(s, store.ReplaceSquawk)},
+		"PATCH /api/v1/squawks/{id}":        {store.Member, editRecord(s, store.UpdateSquawk)},
+		"DELETE /api/v1/squawks/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawSquawk)},
 
 		"GET /api/v1/media":              {store.Admin, s.uploads},
 		uploadPattern:                    {uploadRole, s.upload},

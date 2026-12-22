@@ -179,7 +179,7 @@ func TestSharedPhoto(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	visit := media.Attachment{HistoryAttachment: media.HistoryAttachment{MediaID: photo, Caption: "Before removal"}, WorkRecordID: &job}
+	visit := media.Attachment{HistoryAttachment: media.HistoryAttachment{MediaID: photo, Caption: "Before removal", WorkRecordID: &job}}
 	reference := media.Attachment{HistoryAttachment: media.HistoryAttachment{MediaID: photo, Caption: "Undertray fastener locations"}, ServiceGuideID: &guide}
 	jobLink, err := attach(ctx, db, actor, jobKey, visit)
 	if err != nil {

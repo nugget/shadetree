@@ -51,13 +51,15 @@ func (m Metadata) Validate() error {
 }
 
 // HistoryAttachment describes one use of an original on a vehicle, fuel
-// fill, odometer reading or registration. Each use has its own caption.
+// fill, odometer reading, registration, work record or squawk. Each use has its own caption.
 type HistoryAttachment struct {
 	MediaID           pgtype.UUID  `json:"media_id"`
 	VehicleID         *pgtype.UUID `json:"vehicle_id,omitempty"`
 	FuelFillID        *pgtype.UUID `json:"fuel_fill_id,omitempty"`
 	OdometerReadingID *pgtype.UUID `json:"odometer_reading_id,omitempty"`
 	RegistrationID    *pgtype.UUID `json:"registration_id,omitempty"`
+	WorkRecordID      *pgtype.UUID `json:"work_record_id,omitempty"`
+	SquawkID          *pgtype.UUID `json:"squawk_id,omitempty"`
 	Caption           string       `json:"caption,omitempty"`
 }
 
@@ -71,8 +73,6 @@ func (a HistoryAttachment) Validate() error {
 // and MeasurementID for evidence specific to one result.
 type Attachment struct {
 	HistoryAttachment
-	WorkRecordID      *pgtype.UUID `json:"work_record_id,omitempty"`
-	SquawkID          *pgtype.UUID `json:"squawk_id,omitempty"`
 	TireID            *pgtype.UUID `json:"tire_id,omitempty"`
 	TireMountingID    *pgtype.UUID `json:"tire_mounting_id,omitempty"`
 	ServiceScheduleID *pgtype.UUID `json:"service_schedule_id,omitempty"`

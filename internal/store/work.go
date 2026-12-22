@@ -1,0 +1,200 @@
+package store
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/validation"
+	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/work"
+)
+
+// WorkEntry identifies one visit in vehicle history, including open jobs.
+type WorkEntry struct {
+	ID pgtype.UUID `json:"id"`
+	work.Record
+}
+
+// Read all three lists in the same statement as the visit. A stable order
+// keeps the version independent of query plans and insertion order.
+const visitLinks = `,
+    (SELECT jsonb_agg(jsonb_build_object('service_id',service_id,'notes',notes) ORDER BY service_id)
+        FROM public.work_record_services WHERE work_record_id=w.id AND deleted IS NULL),
+    (SELECT jsonb_agg(user_id ORDER BY user_id)
+        FROM public.work_record_technicians WHERE work_record_id=w.id AND deleted IS NULL),
+    (SELECT jsonb_agg(jsonb_build_object('squawk_id',squawk_id,'outcome',outcome) ORDER BY squawk_id)
+        FROM public.work_record_squawks WHERE work_record_id=w.id AND deleted IS NULL)`
+
+const visibleWork = ` FROM public.work_records w JOIN public.vehicles v ON v.id=w.vehicle_id
+    WHERE w.deleted IS NULL AND v.deleted IS NULL`
+
+func recordDest(r *work.Record) []any {
+	return append(visitDest(&r.Visit), &r.Services, &r.Technicians, &r.Squawks)
+}
+
+// WorkHistory lists up to [HistoryPageSize] visits, newest completion or
+// start first and undated last. A nil next offset marks the last page.
+func WorkHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]WorkEntry, *int, error) {
+	const query = "SELECT w.id," + visitColumns + visitLinks + visibleWork + ` AND w.vehicle_id=$1
+        ORDER BY coalesce(w.completed_on,w.started_on) DESC NULLS LAST,w.id DESC LIMIT $2 OFFSET $3`
+	return historyPage(ctx, db, vehicleID, offset, query, func(row pgx.CollectableRow) (WorkEntry, error) {
+		var entry WorkEntry
+		err := row.Scan(append([]any{&entry.ID}, recordDest(&entry.Record)...)...)
+		return entry, err
+	})
+}
+
+// ServiceCredit identifies one performance on a completed visit. The meter
+// ID refers to the outgoing reading when present, otherwise the intake.
+type ServiceCredit struct {
+	WorkRecordID      pgtype.UUID  `json:"work_record_id"`
+	ServiceID         pgtype.UUID  `json:"service_id"`
+	CompletedOn       pgtype.Date  `json:"completed_on"`
+	OdometerReadingID *pgtype.UUID `json:"odometer_reading_id,omitempty"`
+	Notes             string       `json:"notes,omitempty"`
+}
+
+// ServiceCredits lists up to [HistoryPageSize] performances by completion
+// date, newest first. Retiring a service preserves past credit. A nil next
+// offset marks the last page.
+func ServiceCredits(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]ServiceCredit, *int, error) {
+	const query = `SELECT w.id,s.service_id,w.completed_on,coalesce(w.odometer_out_id,w.odometer_in_id),s.notes
+        FROM public.work_records w JOIN public.vehicles v ON v.id=w.vehicle_id
+        JOIN public.work_record_services s ON s.work_record_id=w.id
+        WHERE w.vehicle_id=$1 AND w.completed_on IS NOT NULL AND w.deleted IS NULL AND v.deleted IS NULL AND s.deleted IS NULL
+        ORDER BY w.completed_on DESC,w.id DESC,s.service_id LIMIT $2 OFFSET $3`
+	return historyPage(ctx, db, vehicleID, offset, query, func(row pgx.CollectableRow) (ServiceCredit, error) {
+		var c ServiceCredit
+		err := row.Scan(&c.WorkRecordID, &c.ServiceID, &c.CompletedOn, &c.OdometerReadingID, &c.Notes)
+		return c, err
+	})
+}
+
+// WorkRecord returns the writable visit and a version covering all its links.
+func WorkRecord(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (work.Record, string, error) {
+	return visit(ctx, db, id, false)
+}
+
+func visit(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (work.Record, string, error) {
+	const visible = visibleWork + " AND w.id=$1"
+	query := "SELECT " + visitColumns + visitLinks + visible
+	if lock {
+		// Lock first. The next statement must see any child changes that
+		// committed while we waited, even if the parent fields stayed equal.
+		var found int
+		if err := db.QueryRow(ctx, "SELECT 1 FROM public.work_records WHERE id=$1 AND deleted IS NULL FOR NO KEY UPDATE", id).Scan(&found); err != nil {
+			return work.Record{}, "", recordError(err)
+		}
+		query += " FOR SHARE OF v"
+	}
+	var r work.Record
+	if err := db.QueryRow(ctx, query, numericText(), id).Scan(recordDest(&r)...); err != nil {
+		return work.Record{}, "", recordError(err)
+	}
+	version, err := recordVersion(id, r)
+	return r, version, err
+}
+
+// CreateWorkRecord saves the visit, participants, service tags and attempts
+// in one retryable operation. A job stays open until it has a completion day.
+func CreateWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, r work.Record) (pgtype.UUID, error) {
+	if err := r.Validate(); err != nil {
+		return pgtype.UUID{}, err
+	}
+	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/work-records", r, func(tx pgx.Tx, id pgtype.UUID) error {
+		if err := lockVehicle(ctx, tx, r.VehicleID); err != nil {
+			return err
+		}
+		return saveVisit(ctx, tx, id, nil, r)
+	})
+}
+
+// ReplaceWorkRecord replaces the visit and its link lists at the version
+// from [WorkRecord]. Send an explicit empty list to remove all its links.
+func ReplaceWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, r work.Record) error {
+	if err := r.Validate(); err != nil {
+		return err
+	}
+	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
+		old, current, err := visit(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if current != version {
+			return ErrStaleRecord
+		}
+		if old.VehicleID != r.VehicleID {
+			return validation.Error("use PATCH to change vehicle_id")
+		}
+		if len(old.Services) > 0 && r.Services == nil || len(old.Technicians) > 0 && r.Technicians == nil || len(old.Squawks) > 0 && r.Squawks == nil {
+			return validation.Error("include existing link lists or send an empty array to clear one")
+		}
+		return saveVisit(ctx, tx, id, &old, r)
+	})
+}
+
+func saveVisit(ctx context.Context, tx pgx.Tx, id pgtype.UUID, previous *work.Record, r work.Record) error {
+	var old work.Record
+	query := visitInsert
+	if previous != nil {
+		old = *previous
+		query = visitUpdate
+	}
+	if err := checkWorkshop(ctx, tx, old.WorkshopID, r.WorkshopID); err != nil {
+		return err
+	}
+	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerInID, r.OdometerInID); err != nil {
+		return err
+	}
+	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerOutID, r.OdometerOutID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, query, visitArgs(id, r.Visit)...); err != nil {
+		return recordError(err)
+	}
+	return saveLinks(ctx, tx, id, old, r)
+}
+
+// ReassignWorkRecord moves a visit without meter or squawk links to another
+// vehicle at the version from [WorkRecord]. Its files and credits follow.
+func ReassignWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, move vehicle.Reassignment) error {
+	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
+		old, current, err := visit(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if current != version {
+			return ErrStaleRecord
+		}
+		if old.OdometerInID != nil || old.OdometerOutID != nil || len(old.Squawks) > 0 {
+			return validation.Error("a visit with meter or squawk links cannot move alone")
+		}
+		return moveWorkshopRecord(ctx, tx, id, old.VehicleID, move.VehicleID, "UPDATE public.work_records SET vehicle_id=$1 WHERE id=$2")
+	})
+}
+
+// Composite keys also cover withdrawn history. Never discard a link to
+// force a move, even if the other record is no longer visible.
+func moveWorkshopRecord(ctx context.Context, tx pgx.Tx, id, from, to pgtype.UUID, query string) error {
+	if err := lockDestination(ctx, tx, from, to); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, query, to, id)
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) && pe.Code == "23503" {
+		return validation.Error("linked history still belongs to the original vehicle")
+	}
+	return recordError(err)
+}
+
+// WithdrawWorkRecord hides a visit and its service credits at the version
+// from [WorkRecord]. Readings, squawks and original files remain independent.
+func WithdrawWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string) error {
+	return withdraw(ctx, db, actor, id, version, visit, "UPDATE public.work_records SET deleted=now() WHERE id=$1")
+}

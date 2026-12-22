@@ -18,6 +18,7 @@ import (
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/work"
 )
 
 var update = flag.Bool("update-bindings", false, "write generated bindings to the store")
@@ -43,6 +44,7 @@ import (
     "github.com/nugget/shadetree/internal/fuel"
     "github.com/nugget/shadetree/internal/media"
     "github.com/nugget/shadetree/internal/vehicle"
+    "github.com/nugget/shadetree/internal/work"
 )
 `)
 	var grants strings.Builder
@@ -53,13 +55,24 @@ import (
 		{"registration", "registrations", "g", reflect.TypeFor[vehicle.Registration](), []string{"vehicle_id"}},
 		{"renewal", "", "n", reflect.TypeFor[vehicle.RegistrationRenewal](), nil},
 		{"metadata", "media", "m", reflect.TypeFor[media.Metadata](), nil},
-		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id"}},
+		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id"}},
+		{"service", "services", "s", reflect.TypeFor[work.Service](), nil},
+		{"workshop", "workshops", "w", reflect.TypeFor[work.Workshop](), nil},
+		{"visit", "work_records", "w", reflect.TypeFor[work.Visit](), []string{"vehicle_id"}},
+		{"squawk", "squawks", "q", reflect.TypeFor[work.Squawk](), []string{"vehicle_id", "reported_by"}},
 		{"fill", "fuel_fills", "f", reflect.TypeFor[fuel.Fill](), []string{"vehicle_id"}},
 	} {
 		if err := b.write(&out, &grants); err != nil {
 			t.Fatal(err)
 		}
 	}
+	// These child rows are written in sets under their parent's version.
+	// PostgreSQL assigns their IDs. Timeline entries are append-only.
+	grants.WriteString(`
+        {"public.work_record_services", []string{"work_record_id","service_id","notes"}, []string{"notes","deleted"}},
+        {"public.work_record_squawks", []string{"work_record_id","vehicle_id","squawk_id","outcome"}, []string{"outcome","deleted"}},
+        {"public.work_record_technicians", []string{"work_record_id","user_id"}, []string{"deleted"}},
+        {"public.squawk_updates", []string{"squawk_id","user_id","kind","notes"}, nil},`)
 	fmt.Fprintf(&out, "\nfunc archiveGrants() []writeGrants { return []writeGrants{\n%s} }\n", grants.String())
 	data, err := format.Source([]byte(out.String()))
 	if err != nil {
@@ -90,8 +103,12 @@ func (b binding) write(out, grants *strings.Builder) error {
 	var writable []string
 	var selectList, dest, assignments []string
 	columns, params, args := []string{"id"}, []string{"$1"}, []string{"id"}
+	insertArgs := []string{"id"}
 	predicates := []string{"id=$1", "deleted IS NULL"}
-	for f := range b.record.Fields() {
+	for _, f := range reflect.VisibleFields(b.record) {
+		if f.Anonymous && (f.Type == reflect.TypeFor[work.Request]() || f.Type == reflect.TypeFor[work.Report]()) {
+			continue
+		}
 		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
 		if !f.IsExported() || f.Anonymous || !identifier.MatchString(name) || slices.Contains(reserved, name) {
 			return fmt.Errorf("%s.%s: invalid or duplicate column %q", b.record, f.Name, name)
@@ -101,9 +118,14 @@ func (b binding) write(out, grants *strings.Builder) error {
 		param := fmt.Sprintf("$%d", len(args)+1)
 		selectList = append(selectList, b.alias+"."+col)
 		dest = append(dest, "&v."+f.Name)
-		columns = append(columns, col)
-		insert = append(insert, name)
-		params = append(params, param)
+		// A new report has no closure or release stamps. Only a later
+		// decision can supply them. Number the two statements independently.
+		if b.table != "squawks" || !slices.Contains([]string{"disposition", "closed", "closed_by", "released", "released_by"}, name) {
+			columns = append(columns, col)
+			insert = append(insert, name)
+			params = append(params, fmt.Sprintf("$%d", len(insert)))
+			insertArgs = append(insertArgs, "v."+f.Name)
+		}
 		args = append(args, "v."+f.Name)
 		if slices.Contains(b.fixed, name) {
 			predicates = append(predicates, col+" IS NOT DISTINCT FROM "+param)
@@ -137,6 +159,13 @@ func %sDest(v *%s) []any {
 		params = append(params, fmt.Sprintf("$%d", len(params)+1))
 	}
 	fmt.Fprintf(out, "\nconst %sInsert = `INSERT INTO public.%s (%s)\n    VALUES (%s)`\n", b.name, b.table, join(columns), join(params))
+	if !slices.Equal(insertArgs, args) {
+		fmt.Fprintf(out, `
+func %sInsertArgs(id pgtype.UUID, v %s) []any {
+    return []any{%s}
+}
+`, b.name, b.record, join(insertArgs))
+	}
 	fmt.Fprintf(out, "const %sUpdate = `UPDATE public.%s SET %s\n    WHERE %s`\n", b.name, b.table, join(assignments), strings.Join(predicates, " AND "))
 	fmt.Fprintf(out, `
 func %sArgs(id pgtype.UUID, v %s) []any {
@@ -145,12 +174,13 @@ func %sArgs(id pgtype.UUID, v %s) []any {
 `, b.name, b.record, join(args))
 	// A dedicated reassignment can update vehicle_id. The ordinary
 	// replacement still matches it in WHERE and never assigns it.
-	if b.table == "fuel_fills" || b.table == "odometer_readings" || b.table == "registrations" {
+	switch b.table {
+	case "fuel_fills", "odometer_readings", "registrations", "work_records", "squawks":
 		writable = append(writable, "vehicle_id")
 	}
 	// Withdrawal is a separate operation, never a client-writable field.
 	switch b.table {
-	case "fuel_fills", "odometer_readings", "registrations", "media", "media_attachments":
+	case "fuel_fills", "odometer_readings", "registrations", "media", "media_attachments", "workshops", "services", "work_records", "squawks":
 		writable = append(writable, "deleted")
 	}
 	fmt.Fprintf(grants, "{%q, %#v, %#v},\n", "public."+b.table, insert, writable)

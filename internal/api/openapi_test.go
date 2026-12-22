@@ -170,11 +170,49 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		success, output, responseHeader string
 		errors                          []int
 	}
+	get := func(output string) contract {
+		return contract{success: "200", output: output, responseHeader: "ETag", errors: []int{404}}
+	}
+	post := func(input string, links bool) contract {
+		codes := []int{409, 413, 415, 422}
+		if links {
+			codes = append(codes, 404)
+		}
+		return contract{input: input, requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt", responseHeader: "Location", errors: codes}
+	}
+	edit := func(input string) contract {
+		return contract{input: input, requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428}}
+	}
 	withdraw := contract{requestHeader: "If-Match", success: "204", errors: []int{404, 412, 428}}
 	want, ok := map[string]contract{
-		"GET " + renewalPath:                       {success: "200", output: "RegistrationRenewals"},
-		"GET " + fleetPath + "/{id}/registrations": {success: "200", output: "RegistrationHistory", errors: []int{404}},
-		"GET " + registrationPath + "/{id}":        {success: "200", output: "Registration", responseHeader: "ETag", errors: []int{404}},
+		"GET " + servicesPath:                        {success: "200", output: "Directory"},
+		"GET " + shopsPath:                           {success: "200", output: "Directory"},
+		"GET " + crewPath:                            {success: "200", output: "Directory"},
+		"GET " + squawkPath:                          {success: "200", output: "SquawkQueue"},
+		"GET " + fleetPath + "/{id}/work-records":    {success: "200", output: "WorkHistory", errors: []int{404}},
+		"GET " + fleetPath + "/{id}/squawks":         {success: "200", output: "SquawkHistory", errors: []int{404}},
+		"GET " + fleetPath + "/{id}/service-credits": {success: "200", output: "CreditHistory", errors: []int{404}},
+		"GET " + servicesPath + "/{id}":              get("Service"),
+		"GET " + shopsPath + "/{id}":                 get("Workshop"),
+		"GET " + workPath + "/{id}":                  get("WorkRecord"),
+		"GET " + squawkPath + "/{id}":                get("SquawkDetail"),
+		"POST " + servicesPath:                       post("Service", false),
+		"POST " + shopsPath:                          post("Workshop", false),
+		"POST " + workPath:                           post("WorkInput", true),
+		"POST " + squawkPath:                         post("NewSquawk", true),
+		"PUT " + servicesPath + "/{id}":              edit("Service"),
+		"PUT " + shopsPath + "/{id}":                 edit("Workshop"),
+		"PUT " + workPath + "/{id}":                  edit("WorkInput"),
+		"PUT " + squawkPath + "/{id}":                edit("SquawkCorrection"),
+		"PATCH " + workPath + "/{id}":                edit("WorkReassignment"),
+		"PATCH " + squawkPath + "/{id}":              edit("SquawkDecision"),
+		"DELETE " + servicesPath + "/{id}":           withdraw,
+		"DELETE " + shopsPath + "/{id}":              withdraw,
+		"DELETE " + workPath + "/{id}":               withdraw,
+		"DELETE " + squawkPath + "/{id}":             {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
+		"GET " + renewalPath:                         {success: "200", output: "RegistrationRenewals"},
+		"GET " + fleetPath + "/{id}/registrations":   {success: "200", output: "RegistrationHistory", errors: []int{404}},
+		"GET " + registrationPath + "/{id}":          {success: "200", output: "Registration", responseHeader: "ETag", errors: []int{404}},
 		"POST " + registrationPath: {
 			input: "RegistrationInput", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt",
 			responseHeader: "Location", errors: []int{404, 409, 413, 415, 422},

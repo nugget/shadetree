@@ -8,8 +8,9 @@ attention next, and which records support each answer.
 
 This branch is a clean rewrite. The command currently supports
 `shadetree version` only. It has no server, importer or upgrade path from
-the earlier application. Keep existing installations on their published
-release and follow its [operator instructions](docs/install.md).
+the earlier application. Integration tests install the
+[archive schema](internal/database/migrations/0001_archive.sql) in fresh
+databases. Keep existing installations on their published release and follow its [operator instructions](docs/install.md).
 
 ## Scope
 

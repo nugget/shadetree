@@ -29,6 +29,46 @@ archive that a person can maintain through the API.
   its vehicle rows are private. Only reviewed definitions and public
   installation defaults belong in the initial migration.
 
+## Archive schema
+
+The [initial migration](../internal/database/migrations/0001_archive.sql)
+is the source of truth for storage. It includes the column definitions,
+comments, relationships, reporting views, a blank site settings row and
+three editable starter services. It contains no accounts or vehicles.
+The migration runner checks the file names as well as their sequence.
+The earlier application's first file has a different name.
+
+- **Vehicle history.** Separate the vehicle's identity from dated odometer
+  readings. Retirement preserves history. A logbook entry can stand alone.
+  Explicit links connect events to observations, even days after a trip.
+- **Fuel.** Keep each transaction's volume, unit, cost and currency. Derive
+  unit price. Preserve location evidence and station names at the time of
+  purchase so later groupings can change without rewriting the record.
+- **Work.** A squawk captures a concern. Its review date, appointment,
+  deadline and restriction have independent meanings. A work record keeps
+  the visit and both checkpoints. Services credited to completed work can
+  satisfy rolling intervals or fixed milestones. Guides hold reusable tools,
+  parts and instructions. A balanced cost split replaces the visit total
+  in reports.
+- **Registration.** Use the expiration of continuous coverage for renewal
+  reminders. Keep the notice with the expiring term and proof of renewal
+  with the new term.
+- **Wear.** Track physical wheels, tires, mountings and time on the car.
+  Missing readings can leave mileage unknown. Group measurements by
+  observation. A single reading is a set of one. Preserve numeric scale,
+  qualifiers and explicit negative findings.
+- **Evidence.** Store each original once. Link it to individual records with
+  independent captions. A lab report can support a whole set of readings.
+- **Accountability.** The writer sets `shadetree.user_id` locally in a
+  transaction. The trigger maintains creator and latest editor. A client
+  retry key belongs to the acting user and must identify the same request
+  to return the original result. The API still needs to implement this flow.
+
+The [type audit](../internal/database/testdata/type-audit.sql) and
+[field audit](../internal/database/testdata/field-audit.sql) read only the
+catalog. Run them in a SQL client to inspect the design. The tests run the
+same queries against each fresh migration.
+
 ## Development and CI
 
 `just ci` runs locally and in GitHub Actions. The gate checks formatting,

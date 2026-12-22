@@ -1,4 +1,8 @@
-// Package database opens PostgreSQL pools and protects connection secrets.
+// Package database opens PostgreSQL pools and applies embedded SQL migrations.
+//
+// Use [Migrate] with an owner connection to initialize an empty database.
+// Each numbered file runs once in its own transaction. Use [RequireCurrent]
+// to check a database without applying pending migrations.
 //
 // Use [Open] for a writable database or [OpenReadOnly] for a read-only source.
 // Compare [Identity] values to detect two connections to the same database.

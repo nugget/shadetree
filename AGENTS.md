@@ -156,6 +156,11 @@ commit messages, pull requests, issues, and release notes.
   the expiring term and receipts to the new term. Use `registration_renewals`
   for fleet deadlines. Keep a known sticker expiration even when the start
   date is unknown.
+- Save an observation and its readings in one transaction. Use stable
+  reading IDs and the set ETag for corrections and withdrawals. Preserve
+  decimal scale, comparisons, trace findings, explicit false and zero.
+  Keep retired metric definitions readable. Recording a measurement
+  never grants service credit.
 - Require admin access for the upload list and withdrawals. Withdraw with
   the current ETag and an attributed update to `deleted`. Retain original
   bytes, links and retry receipts. Include new consumers of odometer values

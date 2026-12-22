@@ -65,8 +65,9 @@ or a production server for these tests.
 
 Run `just install-check` to try first boot and recovery with disposable
 data. It builds the local amd64 image, issues a member token and
-creates a vehicle, a registration, a fill with a reading and an attached
-file over HTTP. It checks the sticker deadline before and after recovery.
+creates a vehicle, a registration, a pad check, a fill with a reading
+and an attached file over HTTP. It compares the sticker deadline, reading
+IDs and exact measurement values before and after recovery.
 It changes the account to viewer, restores a dump into a second project
 with fresh database passwords and verifies that the token can read but
 cannot repeat a write. It restores member access, retries the writes with
@@ -179,6 +180,12 @@ link that ID and the services performed. Replace the sample IDs with
 values from the archive. After saving the visit, read the squawk again
 for its current ETag and use **Add a finding or record a decision**.
 
+For a [pad check](design.md#measurement-records), use **List measurement
+metrics** to find the thickness metric or **Define a measurement metric**
+to create one with `result_kind` set to `numeric`. In **Record a measurement
+set**, replace the vehicle ID, date, metric ID and four depths. Keep the
+same metric ID for all four positions. Remove positions you did not check.
+
 For a pump receipt, use **Upload an original**, then **Attach a file to
 a record** with the returned media ID, the fill ID and a new key. See
 [media and attachments](design.md#media-and-attachments).
@@ -189,7 +196,8 @@ Edit that body before sending it. For file metadata, remove the computed
 `byte_size` and `sha256`. For a [squawk](design.md#squawks), use only
 the report and plan fields and supply a reason. Omitted optional fields
 are cleared. Repeat the lists already on a visit or explicitly clear
-them with `[]`.
+them with `[]`. For measurement sets, keep every reading ID. An administrator
+can use **Withdraw one measurement** with the set’s current ETag.
 
 An administrator can use **List uploaded originals** to find a lost file
 ID. To [withdraw a record](design.md#withdrawing-records), copy its current
@@ -278,13 +286,20 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
 **Review existing tokens before upgrading.** Every enabled account can
 download original files, including receipt details and embedded photo
 locations. Tokens also grant access to full profiles, odometer readings,
-fuel fills, registrations, workshop history and attachments. Revoke tokens whose
-holders should have less access. There is no summary-only token scope.
+fuel fills, registrations, workshop history, measurements and attachments.
+Revoke tokens whose holders should have less access. There is no
+summary-only token scope.
 
 New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0010` grants the application login access to metrics, observations,
+readings and both measurement attachment targets. It allows reference checks
+on event and tire IDs. It leaves existing records and tokens unchanged.
+Allow PATCH and DELETE on the measurement routes through the HTTPS proxy.
+No new settings are required.
 
 Migration `0009` grants the application login access to workshop history
 and adds the technician directory. It leaves existing data unchanged.

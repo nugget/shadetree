@@ -1076,7 +1076,7 @@
             ]
           },
           "retired_on": {
-            "description": "Removes the vehicle from the active fleet. Must be on or after acquisition.",
+            "description": "First day outside the active fleet, using the database calendar. Must be on or after acquisition.",
             "format": "date",
             "type": [
               "string",
@@ -1381,7 +1381,7 @@
             "type": "string"
           },
           "retired_on": {
-            "description": "Removes the vehicle from the active fleet. Must be on or after acquisition.",
+            "description": "First day outside the active fleet, using the database calendar. Must be on or after acquisition.",
             "format": "date",
             "type": "string"
           },
@@ -1500,7 +1500,7 @@
             ]
           },
           "retired_on": {
-            "description": "Removes the vehicle from the active fleet. Must be on or after acquisition.",
+            "description": "First day outside the active fleet, using the database calendar. Must be on or after acquisition.",
             "format": "date",
             "type": [
               "string",
@@ -1853,7 +1853,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** POST, PUT and PATCH change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List the active fleet**. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Reload the page to clear the token from the explorer."
+    "description": "**Requests run against this archive.** POST, PUT and PATCH change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Reload the page to clear the token from the explorer."
   },
   "servers": [
     {
@@ -1891,12 +1891,30 @@
         "tags": [
           "Vehicles"
         ],
-        "summary": "List the active fleet",
-        "description": "Any enabled account can read summaries. Results exclude retired and withdrawn vehicles and sort by display name, then ID. An empty fleet returns an empty array. Summaries omit private profile fields.\n\nMinimum role is **viewer**.",
+        "summary": "List fleet vehicles",
+        "description": "Lists active vehicles by default. Use status=retired to find former vehicles or status=all for both. Withdrawn vehicles never appear. Summaries omit private profile fields and sort by display name, then ID.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Retirement takes effect on retired_on using the database calendar, the same day as for registration reminders.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "retired",
+                "all"
+              ],
+              "default": "active"
+            },
+            "example": "active"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Active fleet summaries.",
+            "description": "Fleet summaries for the selected status. An empty result returns an empty array.",
             "content": {
               "application/json": {
                 "schema": {

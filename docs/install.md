@@ -153,7 +153,8 @@ of them.
 
 1. [Issue a token](#local-fleet-api) and enter just the token under
    **Authentication**. Use a viewer account for read-only exploration.
-2. Open **List the active fleet**, select **Test Request** and send it.
+2. Open **List fleet vehicles**, select **Test Request** and send it.
+   Leave `status` at `active` or select `retired` to find a former vehicle.
    The response includes the ID to use for a profile request.
 3. Reload the page to clear the token. Keep copied requests private.
    They can include the authorization header.

@@ -37,7 +37,7 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 	if _, err := db.Exec(ctx, actorQuery+" LIMIT 0", []byte{}); err != nil {
 		return fmt.Errorf("check credential access: %w", database.Redact(err))
 	}
-	if _, err := db.Exec(ctx, fleetQuery+" LIMIT 0"); err != nil {
+	if _, err := db.Exec(ctx, fleetQuery+" LIMIT 0", "active"); err != nil {
 		return fmt.Errorf("check fleet access: %w", database.Redact(err))
 	}
 	var ok bool

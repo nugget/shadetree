@@ -15,7 +15,9 @@ trace the last oil change back to the invoice and see when the next one is due.
 ## Status
 
 Everyone with a valid token can read the shared fleet and download original
-files. [Viewers](docs/design.md#account-roles) have read-only access.
+files. The [fleet list](docs/design.md#fleet-api) shows active vehicles by
+default. Use `?status=retired` to find a former vehicle and its history.
+[Viewers](docs/design.md#account-roles) have read-only access.
 Members and administrators can also create and edit
 [vehicle profiles](docs/design.md#vehicle-profiles),
 [odometer readings and fuel fills](docs/design.md#vehicle-history-api).

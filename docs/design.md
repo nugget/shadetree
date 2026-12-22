@@ -131,10 +131,14 @@ It needs no account, so Compose can check readiness before the first user
 exists.
 
 `GET /api/v1/vehicles` returns a `vehicles` array for any enabled account.
-An empty fleet returns `{"vehicles":[]}`. The list omits withdrawn vehicles
-and those with a retirement date. It sorts by display name in PostgreSQL's
-`C` collation, then by ID. Clients should keep the ID even when a name
-looks unique. The endpoint accepts no filters or request body.
+The default, `?status=active`, includes vehicles until the start of
+`retired_on` on the database calendar, consistent with registration reminders.
+Use `?status=retired` to find former vehicles and `?status=all` for both.
+No selection includes withdrawn vehicles. Send no request body.
+
+An empty result returns `{"vehicles":[]}`. The list sorts by display name
+in PostgreSQL's `C` collation, then by ID. Keep the ID even when a name
+looks unique.
 
 Each [summary](../internal/vehicle/vehicle.go) includes the ID and display
 name. It adds the vehicle type, make, model, trim, model year and odometer

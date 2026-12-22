@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"strings"
 	"time"
 
@@ -149,11 +150,21 @@ func bearer(values []string) string {
 }
 
 func (s server) vehicles(w http.ResponseWriter, r *http.Request, _ store.Actor) {
-	if r.ContentLength != 0 || len(r.TransferEncoding) != 0 || r.URL.RawQuery != "" {
+	if r.ContentLength != 0 || len(r.TransferEncoding) != 0 {
 		s.fail(r.Context(), w, http.StatusBadRequest)
 		return
 	}
-	list, err := store.ActiveFleet(r.Context(), s.db)
+	status := "active"
+	if r.URL.RawQuery != "" {
+		query, err := url.ParseQuery(r.URL.RawQuery)
+		status = query.Get("status")
+		if err != nil || len(query) != 1 || len(query["status"]) != 1 ||
+			(status != "active" && status != "retired" && status != "all") {
+			s.fail(r.Context(), w, http.StatusBadRequest)
+			return
+		}
+	}
+	list, err := store.Fleet(r.Context(), s.db, status)
 	if err != nil {
 		s.databaseError(w, r, "list", err)
 		return

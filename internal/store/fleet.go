@@ -16,13 +16,16 @@ import (
 )
 
 const fleetQuery = "SELECT " + summaryColumns + `
-    FROM public.vehicles v WHERE deleted IS NULL AND retired_on IS NULL
+    FROM public.vehicles v WHERE deleted IS NULL
+        AND ($1::text='all' OR $1=CASE WHEN retired_on <= CURRENT_DATE THEN 'retired' ELSE 'active' END)
     ORDER BY display_name COLLATE "C",id`
 
-// ActiveFleet returns a non-nil slice ordered by display name and then ID.
-// Retirement and withdrawal both remove a vehicle from this list.
-func ActiveFleet(ctx context.Context, db *pgxpool.Pool) ([]vehicle.Summary, error) {
-	rows, err := db.Query(ctx, fleetQuery)
+// Fleet returns active, retired or all vehicle summaries ordered by display
+// name and then ID. Supply "active", "retired" or "all". Retirement takes
+// effect on the database calendar date, as in registration_renewals.
+// Withdrawn vehicles never appear. An empty result is a non-nil slice.
+func Fleet(ctx context.Context, db *pgxpool.Pool, status string) ([]vehicle.Summary, error) {
+	rows, err := db.Query(ctx, fleetQuery, status)
 	if err != nil {
 		return nil, fmt.Errorf("query fleet: %w", database.Redact(err))
 	}

@@ -318,7 +318,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case "first_in_service_on":
 		prop["description"] = "First day in service. This may precede acquisition."
 	case "retired_on":
-		prop["description"] = "Removes the vehicle from the active fleet. Must be on or after acquisition."
+		prop["description"] = "First day outside the active fleet, using the database calendar. Must be on or after acquisition."
 	case "odometer_in_id", "odometer_out_id":
 		prop["description"] = "ID of an existing odometer reading for this vehicle."
 	}

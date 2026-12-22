@@ -27,7 +27,7 @@ type Summary struct {
 
 // Vehicle holds the writable profile of a physical vehicle. Only DisplayName
 // is required. Nil fields are unknown. FirstInServiceOn can predate ownership.
-// RetiredOn ends active fleet membership while preserving the vehicle's history.
+// RetiredOn is the first day outside the active fleet. History remains available.
 //
 // OdometerInID and OdometerOutID identify specific [OdometerReading] records
 // at acquisition and retirement. Neither is inferred from the reading dates.

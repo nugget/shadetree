@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -233,4 +234,51 @@ func TestWithdrawnCheckpoint(t *testing.T) {
 	if tag() != current {
 		t.Fatal("rejected link changed profile")
 	}
+}
+
+func TestFleetRetirement(t *testing.T) {
+	t.Parallel()
+	h, db, viewer, _ := historyFixture(t)
+	ctx := t.Context()
+	if _, err := db.Exec(ctx, `UPDATE users SET role='viewer' WHERE username='tech';
+		UPDATE vehicles SET retired_on=CURRENT_DATE-1 WHERE display_name='Car';
+		INSERT INTO vehicles(display_name,retired_on,deleted,notes) VALUES
+			('Today',CURRENT_DATE,NULL,'private'),('Tomorrow',CURRENT_DATE+1,NULL,'private'),
+			('Withdrawn',NULL,now(),'private'),('Withdrawn retirement',CURRENT_DATE,now(),'private')`); err != nil {
+		t.Fatal(err)
+	}
+	var reminders []string
+	if err := db.QueryRow(ctx, `SELECT array_agg(display_name ORDER BY display_name COLLATE "C")
+		FROM registration_renewals`).Scan(&reminders); err != nil || !slices.Equal(reminders, []string{"Other", "Tomorrow"}) {
+		t.Fatalf("active registrations: %v, %v", reminders, err)
+	}
+	for _, tc := range []struct {
+		query string
+		want  []string
+	}{
+		{"", reminders},
+		{"?status=active", reminders},
+		{"?status=retired", []string{"Car", "Today"}},
+		{"?status=all", []string{"Car", "Other", "Today", "Tomorrow"}},
+	} {
+		resp := request(t, h, 200, "GET", fleetPath+tc.query, viewer, "", "")
+		var fleet fleetResponse
+		if err := json.Unmarshal(resp.Body.Bytes(), &fleet); err != nil || strings.Contains(resp.Body.String(), "private") {
+			t.Fatal("expected fleet summaries")
+		}
+		var names []string
+		for _, v := range fleet.Vehicles {
+			names = append(names, v.DisplayName)
+			if tc.query == "?status=retired" {
+				request(t, h, 200, "GET", fleetPath+"/"+v.ID.String(), viewer, "", "")
+			}
+		}
+		if !slices.Equal(names, tc.want) {
+			t.Errorf("%q returned %v, want %v", tc.query, names, tc.want)
+		}
+	}
+	for _, query := range []string{"status=", "status=withdrawn", "status=active&status=all", "status=all&other=value", "status=%XX"} {
+		request(t, h, 400, "GET", fleetPath+"?"+query, viewer, "", "")
+	}
+	request(t, h, 401, "GET", fleetPath+"?status=retired", "", "", "")
 }

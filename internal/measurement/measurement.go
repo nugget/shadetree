@@ -96,15 +96,24 @@ type Result struct {
 }
 
 // ValidateResult checks the result against the metric's declared kind.
-// Numeric readings require a finite value and a unit. Boolean findings
-// have no unit or qualifier. Unknown kinds return an error.
+// Numeric metrics require a unit and a finite value unless the lab reported
+// only a trace. Comparisons such as < require the stated bound. Boolean
+// findings have no unit or qualifier. Unknown kinds return an error.
 func (r Result) ValidateResult(kind string) error {
 	switch kind {
 	case "numeric":
+		if r.BooleanValue != nil || r.Unit == nil || strings.TrimSpace(*r.Unit) == "" {
+			return validation.Error("numeric results need a unit and cannot include a boolean")
+		}
+		if r.Qualifier != nil && (*r.Qualifier == "TR" || *r.Qualifier == "trace") {
+			if r.Value != nil {
+				return validation.Error("omit the value for a trace finding")
+			}
+			return nil
+		}
 		// Unconstrained PostgreSQL numeric permits 131072 whole and 16383 fractional digits.
-		if r.Value == nil || !validation.FitsDecimal(*r.Value, 131072+16383, 16383) ||
-			r.BooleanValue != nil || r.Unit == nil || strings.TrimSpace(*r.Unit) == "" {
-			return validation.Error("need one finite numeric reading and a unit")
+		if r.Value == nil || !validation.FitsDecimal(*r.Value, 131072+16383, 16383) {
+			return validation.Error("supply a finite numeric value or a trace finding")
 		}
 	case "boolean":
 		if r.BooleanValue == nil || r.Value != nil || r.Unit != nil || r.Qualifier != nil {

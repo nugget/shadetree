@@ -100,10 +100,12 @@ commit messages, pull requests, issues, and release notes.
   and zero values. Keep unknown values distinct.
 - Use domain types for the API. Check their writable fields against the
   database catalog and test representative JSON round trips. Keep domain
-  packages independent of the store.
-- Register archive operations in `server.archiveRoutes` and update
+  packages independent of the store. Register records and fixed columns in
+  `internal/store/bindgen`. Run `just bindings` for storage changes. Preserve
+  v1 field order and encoding for retry receipts and ETags.
+- Declare the minimum role for each operation in `server.archiveRoutes` and update
   `internal/api/openapi.json` with synthetic examples in the same PR. Run
-  `just openapi` after changing wire types. Keep the public Scalar reference
+  `just openapi` after changing wire types or route permissions. Keep the public Scalar reference
   self-hosted, same-origin and free of saved credentials.
 - Keep original bytes separate from metadata. Serve downloads as binary
   attachments. Keep client-supplied names and types out of response headers.
@@ -113,21 +115,22 @@ commit messages, pull requests, issues, and release notes.
 - Start a transaction for each write. Authenticate the account before setting
   the transaction-local actor. Keep credentials out of ordinary record APIs.
   An opaque ID never substitutes for authorization.
-- Migrations run forward and preserve data. During development the first
-  migration may change in place. After deployment use a new migration.
+- Migrations run forward and preserve data. The rewrite is deployed.
+  Add a new numbered migration for schema or grant changes.
 - Fail closed on invalid configuration and missing credentials. No default
   credentials or public signup.
 - Default to loopback. Only opt in to a wildcard listener inside an
   isolated container. Keep the host port on loopback or use an HTTPS
   reverse proxy without publishing the HTTP port. Keep `/healthz` local
   to the server. Use one application pool for
-  authentication and archive operations. Allow any enabled account with a
-  valid token to create, read and edit profiles and history. Reserve
-  destructive actions for administrators. Use only
+  authentication and archive operations. All roles read the shared fleet.
+  Members and administrators also create and edit records. Reserve
+  destructive actions for administrators. Authorize before parsing input
+  or replaying a receipt. Use only
   `SHADETREE_DATABASE_URL` for each invocation. Clear inherited `PG*` settings
   once at the process boundary before pgx runs. The image runs `start` to
   migrate before serving. Keep `serve` free of migrations.
-- Keep account creation and token issuance separate and CLI-only. Require
+- Keep account creation, role changes and token issuance separate and CLI-only. Require
   explicit `--admin` even for the first account. Use `database.SetLocalOwner`
   only in migration and administration transactions.
 - Keep normal API writes under the login's own grants.

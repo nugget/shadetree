@@ -14,8 +14,10 @@ trace the last oil change back to the invoice and see when the next one is due.
 
 ## Status
 
-Any enabled account with a token can list the fleet and create, read and
-edit [vehicle profiles](docs/design.md#vehicle-profiles),
+Everyone with a valid token can read the shared fleet and download original
+files. [Viewers](docs/design.md#account-roles) have read-only access.
+Members and administrators can also create and edit
+[vehicle profiles](docs/design.md#vehicle-profiles),
 [odometer readings and fuel fills](docs/design.md#vehicle-history-api).
 Log a fill and its odometer reading in one request, even when the pump
 uses litres and the vehicle counts miles. [Upload a receipt or photo](docs/design.md#media-and-attachments)
@@ -40,9 +42,10 @@ just install-check
 ```
 
 The check creates a test vehicle, a fuel fill with a reading and an
-attached file. It restores a backup into a second database, retries the
-writes and compares the downloaded file byte for byte. It removes both
-stacks and their volumes when it finishes.
+attached file. It restores a backup into a second database, checks
+read-only access, retries the writes as a member and compares the
+downloaded file byte for byte. It removes both stacks and their volumes
+when it finishes.
 
 For a persistent development setup, [start a local archive](docs/install.md#fresh-compose-install)
 with a fresh PostgreSQL 19 database. The [local API guide](docs/install.md#local-fleet-api)
@@ -63,11 +66,11 @@ retry an uncertain submission and find the evidence again.
    quality checks. Keep the earlier application in Git history.
 2. **Schema.** Start with an empty PostgreSQL 19 database. Prove the
    relationships, attribution and reporting queries with synthetic records.
-3. **Go records.** Check types against the schema and round-trip real use
-   cases through JSON and PostgreSQL.
-4. **API.** The interactive reference covers the fleet, profiles, odometer
-   readings, fuel fills and attachments. Extend the same transaction and
-   retry handling to more of the records that build a vehicle history.
+3. **Go records.** Generate SQL bindings from Go records. Check them
+   against PostgreSQL grants and test the API with synthetic records.
+4. **API.** The interactive reference shows the required role for each
+   fleet, profile, odometer, fuel and attachment operation. Extend the
+   same transaction and retry handling to more vehicle history records.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.
@@ -89,7 +92,8 @@ selection and a C compiler for the race detector.
 
 - `just version` builds the command and prints its identity as JSON.
 - `just test` starts PostgreSQL and runs the race-enabled tests.
-- `just openapi` refreshes the [API schemas](docs/design.md#api-reference) from Go.
+- `just bindings` regenerates [store bindings](docs/design.md#record-bindings) from Go.
+- `just openapi` refreshes [API schemas and permissions](docs/design.md#api-reference).
 - `just ci` runs the full local and GitHub Actions gate.
 - `just install-check` builds the image and exercises a disposable Compose
   install and restore. It also requires curl and OpenSSL.

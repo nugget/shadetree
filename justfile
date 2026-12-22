@@ -13,7 +13,10 @@ golangci := "go tool -modfile=tools/golangci-lint/go.mod golangci-lint"
 # opens with the major version that wrote it; a new major starts empty.
 db_container := "shadetree-postgres"
 db_volume := "shadetree-postgres19-data"
-db_image := "postgres:19.0-alpine@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f"
+# Dependabot updates both PostgreSQL images in Compose. Check the major
+# and digest before using the image in shell commands or touching a volume.
+postgres := `awk '$1 == "image:" && $2 ~ /^postgres:/ { print $2; exit }' deploy/compose.yaml`
+db_image := if postgres =~ '^postgres:19[.][0-9]+-alpine@sha256:[0-9a-f]{64}$' { postgres } else { error("Expected a pinned PostgreSQL 19 Alpine image in deploy/compose.yaml") }
 db_port := "55432"
 
 default:

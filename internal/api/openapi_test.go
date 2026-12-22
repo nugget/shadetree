@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -37,7 +38,7 @@ type operation struct {
 		In       string `json:"in"`
 		Name     string `json:"name"`
 		Required bool   `json:"required"`
-		Example  string `json:"example"`
+		Example  any    `json:"example"`
 	} `json:"parameters"`
 	RequestBody struct {
 		Required bool                 `json:"required"`
@@ -80,6 +81,14 @@ func TestOpenAPINullability(t *testing.T) {
 		format        string
 		enum          []any
 	}{
+		{"ReadingInput", "observed_at", textOrNull, "date-time", nil},
+		{"ReadingInput", "unit", "string", "", []any{"mi", "km"}},
+		{"NewFill", "card_present", []any{"boolean", "null"}, "", nil},
+		{"NewFill", "odometer", []any{"object", "null"}, "", nil},
+		{"NewFill", "cost", []any{"number", "null"}, "", nil},
+		{"FillReplacement", "odometer_reading_id", textOrNull, "uuid", nil},
+		{"FuelFill", "volume", "number", "", nil},
+		{"FillEntry", "unit_price", "number", "", nil},
 		{"NewVehicle", "make", textOrNull, "", nil},
 		{"NewVehicle", "model_year", []any{"integer", "null"}, "", nil},
 		{"NewVehicle", "acquired_on", textOrNull, "date", nil},
@@ -165,16 +174,39 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 			input: "VehicleReplacement", requestHeader: "If-Match", success: "204",
 			errors: []int{404, 412, 413, 415, 422, 428},
 		},
+		"GET " + fleetPath + "/{id}/odometer-readings": {success: "200", output: "ReadingHistory", errors: []int{404}},
+		"GET " + fleetPath + "/{id}/fuel-fills":        {success: "200", output: "FillHistory", errors: []int{404}},
+		"POST " + readingPath: {
+			input: "ReadingInput", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt",
+			responseHeader: "Location", errors: []int{404, 409, 413, 415, 422},
+		},
+		"POST " + fillPath: {
+			input: "NewFill", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt",
+			responseHeader: "Location", errors: []int{404, 409, 413, 415, 422},
+		},
+		"GET " + readingPath + "/{id}": {success: "200", output: "OdometerReading", responseHeader: "ETag", errors: []int{404}},
+		"GET " + fillPath + "/{id}":    {success: "200", output: "FuelFill", responseHeader: "ETag", errors: []int{404}},
+		"PUT " + readingPath + "/{id}": {
+			input: "ReadingInput", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428},
+		},
+		"PUT " + fillPath + "/{id}": {
+			input: "FillReplacement", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428},
+		},
 	}[pattern]
 	if !ok {
 		t.Fatalf("add contract checks for %s", pattern)
 	}
+	hasOffset := false
 	for _, p := range op.Parameters {
-		if !p.Required || p.Example == "" {
+		if p.In == "query" && p.Name == "offset" && !p.Required && p.Example == float64(0) {
+			hasOffset = true
+			continue
+		}
+		if !p.Required || p.Example == "" || p.Example == nil {
 			t.Errorf("%s needs a required %s with an example", pattern, p.Name)
 		}
 	}
-	if strings.Contains(pattern, "{id}") != (op.example("path", "id") != "") ||
+	if hasOffset != strings.HasSuffix(want.output, "History") || strings.Contains(pattern, "{id}") != (op.example("path", "id") != "") ||
 		(want.requestHeader != "" && op.example("header", want.requestHeader) == "") {
 		t.Errorf("%s has incorrect path or header parameters", pattern)
 	}
@@ -208,7 +240,8 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 func (op operation) example(in, name string) string {
 	for _, p := range op.Parameters {
 		if p.In == in && p.Name == name {
-			return p.Example
+			value, _ := p.Example.(string)
+			return value
 		}
 	}
 	return ""
@@ -245,4 +278,33 @@ func TestOpenAPIExamples(t *testing.T) {
 	edit := doc.Paths["/vehicles/{id}"]["put"].RequestBody.Content["application/json"].Example.String()
 	request(t, h, 204, "PUT", path, token, tag, edit)
 	request(t, h, 412, "PUT", path, token, tag, edit)
+	vehicleID := strings.TrimPrefix(path, fleetPath+"/")
+	exampleID := doc.Paths["/vehicles/{id}"]["get"].example("path", "id")
+	for _, collection := range []string{"/odometer-readings", "/fuel-fills"} {
+		post := doc.Paths[collection]["post"]
+		put := doc.Paths[collection+"/{id}"]["put"]
+		input := func(op operation) string {
+			return strings.ReplaceAll(op.RequestBody.Content["application/json"].Example.String(), exampleID, vehicleID)
+		}
+		receipt := request(t, h, 201, "POST", "/api/v1"+collection, token, post.example("header", "Idempotency-Key"), input(post))
+		resource := receipt.Header().Get("Location")
+		current := request(t, h, 200, "GET", resource, token, "", "")
+		edit := input(put)
+		if collection == "/fuel-fills" {
+			var f fuel.Fill
+			if err := json.Unmarshal(current.Body.Bytes(), &f); err != nil || f.OdometerReadingID == nil {
+				t.Fatal("fill example did not create an observation")
+			}
+			sample := doc.Paths[collection+"/{id}"]["get"].Responses["200"].Content["application/json"].Example
+			var example fuel.Fill
+			if err := json.Unmarshal(sample, &example); err != nil || example.OdometerReadingID == nil {
+				t.Fatal("expected a linked reading in the fill example")
+			}
+			edit = strings.ReplaceAll(edit, example.OdometerReadingID.String(), f.OdometerReadingID.String())
+		}
+		version := current.Header().Get("ETag")
+		request(t, h, 204, "PUT", resource, token, version, edit)
+		request(t, h, 412, "PUT", resource, token, version, edit)
+		request(t, h, 200, "GET", path+collection, token, "", "")
+	}
 }

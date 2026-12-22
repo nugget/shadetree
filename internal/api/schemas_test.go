@@ -11,9 +11,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
@@ -43,7 +46,17 @@ func TestOpenAPISchemas(t *testing.T) {
 		"Error":              objectSchema(t, responseSchema, reflect.TypeFor[errorResponse]()),
 		"Fleet":              objectSchema(t, responseSchema, reflect.TypeFor[fleetResponse]()),
 		"VehicleSummary":     objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Summary]()),
-		"VehicleReceipt":     objectSchema(t, responseSchema, reflect.TypeFor[vehicleReceipt]()),
+		"VehicleReceipt":     objectSchema(t, responseSchema, reflect.TypeFor[recordReceipt]()),
+		"RecordReceipt":      objectSchema(t, responseSchema, reflect.TypeFor[recordReceipt]()),
+		"ReadingInput":       objectSchema(t, requestSchema, reflect.TypeFor[vehicle.OdometerReading]()),
+		"OdometerReading":    objectSchema(t, responseSchema, reflect.TypeFor[vehicle.OdometerReading]()),
+		"ReadingEntry":       objectSchema(t, responseSchema, reflect.TypeFor[store.ReadingEntry]()),
+		"ReadingHistory":     objectSchema(t, responseSchema, reflect.TypeFor[readingsResponse]()),
+		"NewFill":            objectSchema(t, requestSchema, reflect.TypeFor[fuel.Purchase]()),
+		"FillReplacement":    objectSchema(t, requestSchema, reflect.TypeFor[fuel.Fill]()),
+		"FuelFill":           objectSchema(t, responseSchema, reflect.TypeFor[fuel.Fill]()),
+		"FillEntry":          objectSchema(t, responseSchema, reflect.TypeFor[store.FillEntry]()),
+		"FillHistory":        objectSchema(t, responseSchema, reflect.TypeFor[fillsResponse]()),
 		"Vehicle":            objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Vehicle]()),
 		"VehicleReplacement": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle]()),
 		// A new vehicle has no odometer observations to link.
@@ -77,7 +90,11 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 	t.Helper()
 	properties := make(map[string]any)
 	var required []string
-	for field := range typ.Fields() {
+	for _, field := range reflect.VisibleFields(typ) {
+		// The purchase and history entries embed the same writable fields.
+		if field.Anonymous && field.Tag.Get("json") == "" && (field.Type == reflect.TypeFor[fuel.Fill]() || field.Type == reflect.TypeFor[vehicle.OdometerReading]()) {
+			continue
+		}
 		name, option, _ := strings.Cut(field.Tag.Get("json"), ",")
 		if name == "" || name == "-" || !field.IsExported() || field.Anonymous ||
 			(option != "" && option != "omitempty") {
@@ -86,7 +103,8 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		if slices.Contains(omit, name) {
 			continue
 		}
-		if option == "" {
+		defaulted := direction == requestSchema && (name == "partial" || name == "fuel_economy_reset")
+		if option == "" && !defaulted {
 			required = append(required, name)
 		}
 		prop := propertySchema(t, name, field.Type)
@@ -115,6 +133,20 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		prop = map[string]any{"type": "string", "format": "uuid"}
 	case reflect.TypeFor[pgtype.Date]():
 		prop = map[string]any{"type": "string", "format": "date"}
+	case reflect.TypeFor[time.Time]():
+		prop = map[string]any{"type": "string", "format": "date-time", "description": "Exact instant with up to six fractional digits. Omit for a date-only record."}
+	case reflect.TypeFor[pgtype.Numeric]():
+		prop = decimalSchema(t, name)
+	case reflect.TypeFor[bool]():
+		prop = map[string]any{"type": "boolean"}
+	case reflect.TypeFor[int]():
+		prop = map[string]any{"type": "integer", "minimum": 0}
+	case reflect.TypeFor[fuel.Meter]():
+		prop = objectSchema(t, requestSchema, typ)
+	case reflect.TypeFor[[]store.ReadingEntry]():
+		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/ReadingEntry"}, "maxItems": store.HistoryPageSize}
+	case reflect.TypeFor[[]store.FillEntry]():
+		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/FillEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[int16]():
 		prop = map[string]any{"type": "integer", "minimum": math.MinInt16, "maximum": math.MaxInt16}
 	case reflect.TypeFor[string]():
@@ -128,6 +160,29 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case "display_name":
 		prop["minLength"] = 1
 		prop["description"] = "Include at least one non-space character."
+	case "odometer":
+		prop["description"] = "New observation at the pump. Uses the fill’s vehicle, date, time and zone. Omit when supplying odometer_reading_id."
+	case "odometer_reading_id":
+		prop["description"] = "Unused reading for this vehicle. Omit when recording a new reading at the pump."
+	case "unit":
+		prop["enum"] = []any{"mi", "km"}
+	case "volume_unit":
+		prop["enum"] = []any{"L", "gal_us", "gal_imperial"}
+	case "currency":
+		prop["pattern"] = "^[A-Z]{3}$"
+		prop["description"] = "Original ISO 4217 code, including historical currencies."
+	case "filled_on", "observed_on":
+		prop["description"] = "Local calendar day at the vehicle."
+	case "time_zone":
+		prop["description"] = "Source IANA name or UTC offset such as -08:00."
+	case "partial":
+		prop["default"] = false
+		prop["description"] = "The tank was left partly full."
+	case "fuel_economy_reset":
+		prop["default"] = false
+		prop["description"] = "Discard the previous fuel economy baseline before this fill."
+	case "payment_source":
+		prop["description"] = "Label such as cash or a card nickname. Omit account numbers."
 	case "odometer_unit":
 		prop["enum"] = []any{"mi", "km"}
 		prop["description"] = "Expected unit for new odometer readings."
@@ -137,6 +192,44 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		prop["description"] = "Removes the vehicle from the active fleet. Must be on or after acquisition."
 	case "odometer_in_id", "odometer_out_id":
 		prop["description"] = "ID of an existing odometer reading for this vehicle."
+	}
+	return prop
+}
+
+// Describe the stored decimal scale and the input bounds without converting
+// the record itself through a floating point representation.
+func decimalSchema(t *testing.T, name string) map[string]any {
+	t.Helper()
+	prop := map[string]any{"type": "number", "multipleOf": 0.0001}
+	switch name {
+	case "volume":
+		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 100000
+	case "reading", "cost":
+		prop["minimum"], prop["exclusiveMaximum"] = 0, 10000000000
+		if name == "cost" {
+			prop["description"] = "Total paid in major units of the recorded currency."
+		}
+	case "latitude", "longitude":
+		limit := 90
+		if name == "longitude" {
+			limit = 180
+		}
+		prop["minimum"], prop["maximum"], prop["multipleOf"] = -limit, limit, 0.000001
+		prop["description"] = "Supply both WGS 84 coordinates together."
+	case "temperature_c", "elevation_m", "location_accuracy_m":
+		prop["multipleOf"] = 0.01
+		switch name {
+		case "temperature_c":
+			prop["exclusiveMinimum"], prop["exclusiveMaximum"] = -1000, 1000
+		case "elevation_m":
+			prop["exclusiveMinimum"], prop["exclusiveMaximum"] = -1000000, 1000000
+		case "location_accuracy_m":
+			prop["minimum"], prop["exclusiveMaximum"] = 0, 1000000
+		}
+	case "unit_price":
+		prop["description"] = "Derived cost per pump unit rounded to four decimal places."
+	default:
+		t.Fatalf("define decimal precision for %s", name)
 	}
 	return prop
 }

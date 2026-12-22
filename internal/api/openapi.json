@@ -13,6 +13,345 @@
         ],
         "type": "object"
       },
+      "FillEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "card_present": {
+            "type": "boolean"
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "elevation_m": {
+            "exclusiveMaximum": 1000000,
+            "exclusiveMinimum": -1000000,
+            "multipleOf": 0.01,
+            "type": "number"
+          },
+          "filled_at": {
+            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "filled_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "fuel_economy_reset": {
+            "default": false,
+            "description": "Discard the previous fuel economy baseline before this fill.",
+            "type": "boolean"
+          },
+          "fuel_grade": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "latitude": {
+            "description": "Supply both WGS 84 coordinates together.",
+            "maximum": 90,
+            "minimum": -90,
+            "multipleOf": 0.000001,
+            "type": "number"
+          },
+          "location_accuracy_m": {
+            "exclusiveMaximum": 1000000,
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "type": "number"
+          },
+          "location_source": {
+            "type": "string"
+          },
+          "longitude": {
+            "description": "Supply both WGS 84 coordinates together.",
+            "maximum": 180,
+            "minimum": -180,
+            "multipleOf": 0.000001,
+            "type": "number"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "description": "Unused reading for this vehicle. Omit when recording a new reading at the pump.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "partial": {
+            "default": false,
+            "description": "The tank was left partly full.",
+            "type": "boolean"
+          },
+          "payment_source": {
+            "description": "Label such as cash or a card nickname. Omit account numbers.",
+            "type": "string"
+          },
+          "payment_wallet": {
+            "type": "string"
+          },
+          "station": {
+            "type": "string"
+          },
+          "temperature_c": {
+            "exclusiveMaximum": 1000,
+            "exclusiveMinimum": -1000,
+            "multipleOf": 0.01,
+            "type": "number"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00.",
+            "type": "string"
+          },
+          "unit_price": {
+            "description": "Derived cost per pump unit rounded to four decimal places.",
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "volume": {
+            "exclusiveMaximum": 100000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "volume_unit": {
+            "enum": [
+              "L",
+              "gal_us",
+              "gal_imperial"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "filled_on",
+          "volume",
+          "volume_unit",
+          "partial",
+          "fuel_economy_reset"
+        ],
+        "type": "object"
+      },
+      "FillHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "fills": {
+            "items": {
+              "$ref": "#/components/schemas/FillEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fills"
+        ],
+        "type": "object"
+      },
+      "FillReplacement": {
+        "additionalProperties": false,
+        "properties": {
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "card_present": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "elevation_m": {
+            "exclusiveMaximum": 1000000,
+            "exclusiveMinimum": -1000000,
+            "multipleOf": 0.01,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "filled_at": {
+            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filled_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "fuel_economy_reset": {
+            "default": false,
+            "description": "Discard the previous fuel economy baseline before this fill.",
+            "type": "boolean"
+          },
+          "fuel_grade": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latitude": {
+            "description": "Supply both WGS 84 coordinates together.",
+            "maximum": 90,
+            "minimum": -90,
+            "multipleOf": 0.000001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "location_accuracy_m": {
+            "exclusiveMaximum": 1000000,
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "location_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "longitude": {
+            "description": "Supply both WGS 84 coordinates together.",
+            "maximum": 180,
+            "minimum": -180,
+            "multipleOf": 0.000001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "description": "Unused reading for this vehicle. Omit when recording a new reading at the pump.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partial": {
+            "default": false,
+            "description": "The tank was left partly full.",
+            "type": "boolean"
+          },
+          "payment_source": {
+            "description": "Label such as cash or a card nickname. Omit account numbers.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_wallet": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "station": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "temperature_c": {
+            "exclusiveMaximum": 1000,
+            "exclusiveMinimum": -1000,
+            "multipleOf": 0.01,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "volume": {
+            "exclusiveMaximum": 100000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "volume_unit": {
+            "enum": [
+              "L",
+              "gal_us",
+              "gal_imperial"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "filled_on",
+          "volume",
+          "volume_unit"
+        ],
+        "type": "object"
+      },
       "Fleet": {
         "additionalProperties": false,
         "properties": {
@@ -25,6 +364,342 @@
         },
         "required": [
           "vehicles"
+        ],
+        "type": "object"
+      },
+      "FuelFill": {
+        "additionalProperties": false,
+        "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "card_present": {
+            "type": "boolean"
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "elevation_m": {
+            "exclusiveMaximum": 1000000,
+            "exclusiveMinimum": -1000000,
+            "multipleOf": 0.01,
+            "type": "number"
+          },
+          "filled_at": {
+            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "filled_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "fuel_economy_reset": {
+            "default": false,
+            "description": "Discard the previous fuel economy baseline before this fill.",
+            "type": "boolean"
+          },
+          "fuel_grade": {
+            "type": "string"
+          },
+          "latitude": {
+            "description": "Supply both WGS 84 coordinates together.",
+            "maximum": 90,
+            "minimum": -90,
+            "multipleOf": 0.000001,
+            "type": "number"
+          },
+          "location_accuracy_m": {
+            "exclusiveMaximum": 1000000,
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "type": "number"
+          },
+          "location_source": {
+            "type": "string"
+          },
+          "longitude": {
+            "description": "Supply both WGS 84 coordinates together.",
+            "maximum": 180,
+            "minimum": -180,
+            "multipleOf": 0.000001,
+            "type": "number"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "description": "Unused reading for this vehicle. Omit when recording a new reading at the pump.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "partial": {
+            "default": false,
+            "description": "The tank was left partly full.",
+            "type": "boolean"
+          },
+          "payment_source": {
+            "description": "Label such as cash or a card nickname. Omit account numbers.",
+            "type": "string"
+          },
+          "payment_wallet": {
+            "type": "string"
+          },
+          "station": {
+            "type": "string"
+          },
+          "temperature_c": {
+            "exclusiveMaximum": 1000,
+            "exclusiveMinimum": -1000,
+            "multipleOf": 0.01,
+            "type": "number"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00.",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "volume": {
+            "exclusiveMaximum": 100000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "volume_unit": {
+            "enum": [
+              "L",
+              "gal_us",
+              "gal_imperial"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "filled_on",
+          "volume",
+          "volume_unit",
+          "partial",
+          "fuel_economy_reset"
+        ],
+        "type": "object"
+      },
+      "NewFill": {
+        "additionalProperties": false,
+        "properties": {
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "card_present": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "elevation_m": {
+            "exclusiveMaximum": 1000000,
+            "exclusiveMinimum": -1000000,
+            "multipleOf": 0.01,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "filled_at": {
+            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filled_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "fuel_economy_reset": {
+            "default": false,
+            "description": "Discard the previous fuel economy baseline before this fill.",
+            "type": "boolean"
+          },
+          "fuel_grade": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "latitude": {
+            "description": "Supply both WGS 84 coordinates together.",
+            "maximum": 90,
+            "minimum": -90,
+            "multipleOf": 0.000001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "location_accuracy_m": {
+            "exclusiveMaximum": 1000000,
+            "minimum": 0,
+            "multipleOf": 0.01,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "location_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "longitude": {
+            "description": "Supply both WGS 84 coordinates together.",
+            "maximum": 180,
+            "minimum": -180,
+            "multipleOf": 0.000001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer": {
+            "additionalProperties": false,
+            "description": "New observation at the pump. Uses the fill’s vehicle, date, time and zone. Omit when supplying odometer_reading_id.",
+            "properties": {
+              "reading": {
+                "exclusiveMaximum": 10000000000,
+                "minimum": 0,
+                "multipleOf": 0.0001,
+                "type": "number"
+              },
+              "unit": {
+                "enum": [
+                  "mi",
+                  "km"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reading",
+              "unit"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "odometer_reading_id": {
+            "description": "Unused reading for this vehicle. Omit when recording a new reading at the pump.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "partial": {
+            "default": false,
+            "description": "The tank was left partly full.",
+            "type": "boolean"
+          },
+          "payment_source": {
+            "description": "Label such as cash or a card nickname. Omit account numbers.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_wallet": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "station": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "temperature_c": {
+            "exclusiveMaximum": 1000,
+            "exclusiveMinimum": -1000,
+            "multipleOf": 0.01,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "volume": {
+            "exclusiveMaximum": 100000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "volume_unit": {
+            "enum": [
+              "L",
+              "gal_us",
+              "gal_imperial"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "filled_on",
+          "volume",
+          "volume_unit"
         ],
         "type": "object"
       },
@@ -127,6 +802,179 @@
         },
         "required": [
           "display_name"
+        ],
+        "type": "object"
+      },
+      "OdometerReading": {
+        "additionalProperties": false,
+        "properties": {
+          "observed_at": {
+            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "reading": {
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00.",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "observed_on",
+          "reading",
+          "unit"
+        ],
+        "type": "object"
+      },
+      "ReadingEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "observed_at": {
+            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "reading": {
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00.",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "observed_on",
+          "reading",
+          "unit"
+        ],
+        "type": "object"
+      },
+      "ReadingHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "readings"
+        ],
+        "type": "object"
+      },
+      "ReadingInput": {
+        "additionalProperties": false,
+        "properties": {
+          "observed_at": {
+            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "reading": {
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "observed_on",
+          "reading",
+          "unit"
+        ],
+        "type": "object"
+      },
+      "RecordReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
         ],
         "type": "object"
       },
@@ -390,7 +1238,7 @@
     },
     "responses": {
       "BadRequest": {
-        "description": "The request has an invalid ID, header, query, body or JSON field. Reads accept no body. No operation accepts query parameters.",
+        "description": "The request has an invalid ID, header, query, body or JSON field. Reads accept no body. Only the two history lists accept an offset.",
         "content": {
           "application/json": {
             "schema": {
@@ -426,7 +1274,7 @@
         }
       },
       "NotFound": {
-        "description": "The vehicle is unknown or withdrawn.",
+        "description": "The record or its vehicle is missing or withdrawn.",
         "content": {
           "application/json": {
             "schema": {
@@ -439,7 +1287,7 @@
         }
       },
       "Conflict": {
-        "description": "This account already used this key with different profile data.",
+        "description": "This account already used the key for a different operation or input.",
         "content": {
           "application/json": {
             "schema": {
@@ -452,7 +1300,7 @@
         }
       },
       "PreconditionFailed": {
-        "description": "The profile changed. Read it again and reconcile your edits with the current version.",
+        "description": "The record changed. Read it again and reconcile your edits with the current version.",
         "content": {
           "application/json": {
             "schema": {
@@ -504,7 +1352,7 @@
         }
       },
       "PreconditionRequired": {
-        "description": "Supply the current profile ETag in If-Match.",
+        "description": "Supply the current record ETag in If-Match.",
         "content": {
           "application/json": {
             "schema": {
@@ -541,6 +1389,19 @@
             }
           }
         }
+      },
+      "InvalidHistory": {
+        "description": "Check dates, precision, units and links. An edit must retain the vehicle. A fill can use one reading from that vehicle. Each reading can belong to only one fill.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity"
+            }
+          }
+        }
       }
     }
   },
@@ -548,7 +1409,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** Sending a create or replacement request changes real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List the active fleet**. Every enabled account can read and change full profiles. Reload the page to clear the token from the explorer."
+    "description": "**Requests run against this archive.** Sending a create or replacement request changes real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List the active fleet**. Every enabled account can read and change full profiles, readings and fills. Reload the page to clear the token from the explorer."
   },
   "servers": [
     {
@@ -565,6 +1426,14 @@
     {
       "name": "Vehicles",
       "description": "Identify vehicles by ID. Display names can repeat."
+    },
+    {
+      "name": "Odometer",
+      "description": "Use the unit displayed on the meter. Supply the vehicle ID and local day even when the exact time is known. The same mileage can occur in multiple observations."
+    },
+    {
+      "name": "Fuel",
+      "description": "Use the pump unit. Omit the odometer, link an existing reading with `odometer_reading_id`, or include `odometer` to record the meter at this fill in the same transaction. Read the saved fill for the linked ID."
     }
   ],
   "paths": {
@@ -839,6 +1708,680 @@
           },
           "422": {
             "$ref": "#/components/responses/InvalidProfile"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/odometer-readings": {
+      "get": {
+        "operationId": "listReadings",
+        "tags": [
+          "Odometer"
+        ],
+        "summary": "List a vehicle’s odometer readings",
+        "description": "Up to 50 records per page, newest local day first. Timed entries precede date-only entries on that day. Use the record ID for an individual GET before editing. The last page omits next_offset.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle history, including retired vehicles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingHistory"
+                },
+                "example": {
+                  "readings": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000002",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "observed_on": "2026-01-01",
+                      "reading": 12000,
+                      "unit": "km"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/odometer-readings": {
+      "post": {
+        "operationId": "createReading",
+        "tags": [
+          "Odometer"
+        ],
+        "summary": "Record an odometer reading",
+        "description": "Use the unit displayed on the meter. Supply the vehicle ID and local day even when the exact time is known. The same mileage can occur in multiple observations. Generate a fresh UUID for each creation. Repeat the same input and key to retry.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "ba74a42c-9bdd-4eac-a622-aaca568facb1"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "observed_on": "2026-01-01",
+                "reading": 12000,
+                "unit": "km"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/odometer-readings/01947b6a-cb00-7000-8000-000000000002"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000002"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidHistory"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/odometer-readings/{id}": {
+      "get": {
+        "operationId": "getReading",
+        "tags": [
+          "Odometer"
+        ],
+        "summary": "Read a saved odometer reading",
+        "description": "Save the full response and its quoted ETag before correcting this record.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000002"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Writable fields of the saved odometer reading.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OdometerReading"
+                },
+                "example": {
+                  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                  "observed_on": "2026-01-01",
+                  "reading": 12000,
+                  "unit": "km"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceReading",
+        "tags": [
+          "Odometer"
+        ],
+        "summary": "Correct a saved odometer reading",
+        "description": "**Omitted optional fields are cleared.** Start with the individual GET response and its quoted ETag. Corrections apply everywhere this reading is linked. Retain the original vehicle ID.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000002"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "observed_on": "2026-01-01",
+                "reading": 12001,
+                "unit": "km"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidHistory"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/fuel-fills": {
+      "get": {
+        "operationId": "listFills",
+        "tags": [
+          "Fuel"
+        ],
+        "summary": "List a vehicle’s fuel fills",
+        "description": "Up to 50 records per page, newest local day first. Timed entries precede date-only entries on that day. Use the record ID for an individual GET before editing. The last page omits next_offset.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle history, including retired vehicles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillHistory"
+                },
+                "example": {
+                  "fills": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000003",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "filled_on": "2026-01-03",
+                      "filled_at": "2026-01-04T06:10:00Z",
+                      "time_zone": "-08:00",
+                      "volume": 25,
+                      "volume_unit": "L",
+                      "cost": 42.5,
+                      "currency": "CAD",
+                      "station": "Example Stop",
+                      "card_present": false,
+                      "partial": false,
+                      "fuel_economy_reset": false,
+                      "odometer_reading_id": "01947b6a-cb00-7000-8000-000000000004",
+                      "unit_price": 1.7
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/fuel-fills": {
+      "post": {
+        "operationId": "createFill",
+        "tags": [
+          "Fuel"
+        ],
+        "summary": "Record a fuel fill",
+        "description": "Use the pump unit. Omit the odometer, link an existing reading with `odometer_reading_id`, or include `odometer` to record the meter at this fill in the same transaction. Read the saved fill for the linked ID. Generate a fresh UUID for each creation. Repeat the same input and key to retry.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "ba74a42c-9bdd-4eac-a622-aaca568facb2"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewFill"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "filled_on": "2026-01-03",
+                "filled_at": "2026-01-04T06:10:00Z",
+                "time_zone": "-08:00",
+                "volume": 25,
+                "volume_unit": "L",
+                "cost": 42.5,
+                "currency": "CAD",
+                "station": "Example Stop",
+                "card_present": false,
+                "odometer": {
+                  "reading": 12123.4,
+                  "unit": "km"
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/fuel-fills/01947b6a-cb00-7000-8000-000000000003"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000003"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidHistory"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/fuel-fills/{id}": {
+      "get": {
+        "operationId": "getFill",
+        "tags": [
+          "Fuel"
+        ],
+        "summary": "Read a saved fuel fill",
+        "description": "Save the full response and its quoted ETag before correcting this record.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000003"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Writable fields of the saved fuel fill.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FuelFill"
+                },
+                "example": {
+                  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                  "filled_on": "2026-01-03",
+                  "filled_at": "2026-01-04T06:10:00Z",
+                  "time_zone": "-08:00",
+                  "volume": 25,
+                  "volume_unit": "L",
+                  "cost": 42.5,
+                  "currency": "CAD",
+                  "station": "Example Stop",
+                  "card_present": false,
+                  "partial": false,
+                  "fuel_economy_reset": false,
+                  "odometer_reading_id": "01947b6a-cb00-7000-8000-000000000004"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceFill",
+        "tags": [
+          "Fuel"
+        ],
+        "summary": "Correct a saved fuel fill",
+        "description": "**Omitted optional fields are cleared.** Start with the individual GET response and its quoted ETag. Retain the original vehicle ID. Link or clear an existing reading by ID. Correct the reading itself separately. Omit the derived unit price.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000003"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillReplacement"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "filled_on": "2026-01-03",
+                "filled_at": "2026-01-04T06:10:00Z",
+                "time_zone": "-08:00",
+                "volume": 25,
+                "volume_unit": "L",
+                "cost": 43,
+                "currency": "CAD",
+                "station": "Example Stop",
+                "card_present": false,
+                "partial": false,
+                "fuel_economy_reset": false,
+                "odometer_reading_id": "01947b6a-cb00-7000-8000-000000000004"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidHistory"
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"

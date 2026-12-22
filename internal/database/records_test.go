@@ -12,11 +12,13 @@ import (
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/measurement"
+	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
-// Check writable JSON fields against the migrated catalog. Identity and audit
-// fields belong to the server. A nested reading gets its ID link from the set.
+// Check writable fields against the migrated catalog. Identity, generated
+// columns and audit fields belong to the server. A nested reading gets its
+// ID link from the set.
 func TestWritableShape(t *testing.T) {
 	ctx := t.Context()
 	db := dbtest.NewPool(t)
@@ -31,6 +33,7 @@ func TestWritableShape(t *testing.T) {
 		reflect.TypeFor[int16]():       "smallint",
 		reflect.TypeFor[bool]():        "boolean",
 		reflect.TypeFor[string]():      "text",
+		reflect.TypeFor[[]byte]():      "bytea",
 	}
 	// pgtype.Numeric carries the value but does not declare column precision.
 	numerics := map[string]string{
@@ -50,12 +53,18 @@ func TestWritableShape(t *testing.T) {
 		{"metrics", reflect.TypeFor[measurement.Metric]()},
 		{"measurement_sets", reflect.TypeFor[measurement.Set]()},
 		{"measurements", reflect.TypeFor[measurement.Reading]()},
+		{"media", reflect.TypeFor[media.Upload]()},
+		{"media_attachments", reflect.TypeFor[media.Attachment]()},
 	} {
 		t.Run(tt.table, func(t *testing.T) {
 			fields, columns := map[string]shape{}, map[string]shape{}
 			for i := 0; i < tt.typ.NumField(); i++ {
 				f := tt.typ.Field(i)
 				name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+				// The original travels separately from the JSON metadata.
+				if tt.table == "media" && f.Name == "Content" && name == "-" {
+					name = "content"
+				}
 				if tt.table == "measurement_sets" && name == "readings" && f.Type == reflect.TypeFor[[]measurement.Reading]() {
 					continue
 				}
@@ -78,6 +87,7 @@ func TestWritableShape(t *testing.T) {
 			}
 			rows, err := db.Query(ctx, `SELECT attname,format_type(atttypid,atttypmod),NOT attnotnull
    FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped
+   AND attgenerated = ''
    AND attname NOT IN ('id','added','changed','deleted','added_by','changed_by')
    AND NOT ($2::boolean AND attname='measurement_set_id')`, "public."+tt.table, tt.table == "measurements")
 			if err != nil {

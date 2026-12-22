@@ -57,8 +57,8 @@ The earlier application's first file has a different name.
   Missing readings can leave mileage unknown. Group measurements by
   observation. A single reading is a set of one. Preserve numeric scale,
   qualifiers and explicit negative findings.
-- **Evidence.** Store each original once. Link it to individual records with
-  independent captions. A lab report can support a whole set of readings.
+- **Evidence.** Link one upload to several records with independent captions.
+  A lab report can support a whole set of readings.
 - **Accountability.** The writer sets `shadetree.user_id` locally in a
   transaction. The trigger maintains creator and latest editor. A client
   retry key belongs to the acting user and must identify the same request
@@ -120,6 +120,20 @@ The measurement tests save a whole set in a single transaction. They use
 the pgx text wire format for numeric results so a zero retains its original
 decimal scale. The Go value remains a number. The storage and retry code
 is test-only until the API defines the full write contract.
+
+## Media and attachments
+
+An original can arrive before anyone enters the records it supports. Keep
+its bytes separate from the JSON metadata. PostgreSQL derives the byte
+count and SHA-256 digest. The upload tests compare both metadata and a
+digest of the submitted bytes on retry. Independent submissions can retain
+different sources even when the files are identical.
+
+Each attachment names one target. An undertray photo can document a job
+and show fastener locations in a service guide. Withdrawing the guide link
+leaves the job photo in place. Withdrawing the original hides both uses.
+Restoring it brings back only the links that were still active. Restore a
+withdrawn link in place to keep its identity and caption.
 
 ## Development and CI
 

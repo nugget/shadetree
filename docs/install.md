@@ -65,7 +65,8 @@ or a production server for these tests.
 
 Run `just install-check` to try first boot and recovery with disposable
 data. It builds the local amd64 image, issues a member token and
-creates a vehicle, a fill with a reading and an attached file over HTTP.
+creates a vehicle, a registration, a fill with a reading and an attached
+file over HTTP. It checks the sticker deadline before and after recovery.
 It changes the account to viewer, restores a dump into a second project
 with fresh database passwords and verifies that the token can read but
 cannot repeat a write. It restores member access, retries the writes with
@@ -167,6 +168,11 @@ with a fresh UUID for each new record. In **Record a fuel fill**, replace
 the sample vehicle ID with one from the fleet. Include `odometer` to save
 the reading in the same request. See [vehicle history](design.md#vehicle-history-api).
 
+To find the next sticker deadline, open **Check fleet renewal deadlines**.
+Use **Record a confirmed registration** for a completed renewal. Attach
+the notice to the expiring term and the receipt to the new one. See
+[registration renewals](design.md#registration-renewals).
+
 For a pump receipt, use **Upload an original**, then **Attach a file to
 a record** with the returned media ID, the fill ID and a new key. See
 [media and attachments](design.md#media-and-attachments).
@@ -263,20 +269,26 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
 **Review existing tokens before upgrading.** Every enabled account can
 download original files, including receipt details and embedded photo
 locations. Tokens also grant access to full profiles, odometer readings,
-fuel fills and their attachments. Revoke tokens whose holders should
-have less access. There is no summary-only token scope.
+fuel fills, registrations and their attachments. Revoke tokens whose
+holders should have less access. There is no summary-only token scope.
 
 New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
 
+Migration `0008` grants access to registration history, the renewal view
+and the registration target for attachments. It leaves stored records
+unchanged. Existing tokens can read registration details, including
+historical plates and payment labels. Allow DELETE on
+`/api/v1/registrations/{id}` for administrator withdrawals.
+
 Migration `0007` preserves existing records and rebuilds the unique indexes
 for fuel readings and attachment links. Only active rows reserve those
 relationships. The application login gains access to the reading reference
 view and permission to set `deleted` on fills, readings, files and links.
 Existing administrator tokens can now list uploads and withdraw records.
-Allow DELETE on the [four withdrawal routes](design.md#withdrawing-records)
+Allow DELETE on the [withdrawal routes](design.md#withdrawing-records)
 through the HTTPS proxy.
 
 Migration `0006` grants the application login permission to update

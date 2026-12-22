@@ -3,7 +3,6 @@
 package fuel
 
 import (
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -81,19 +80,16 @@ func (f Fill) ValidateFields() error {
 	if f.VolumeUnit != "L" && f.VolumeUnit != "gal_us" && f.VolumeUnit != "gal_imperial" {
 		return validation.Error("volume unit must be L, gal_us or gal_imperial")
 	}
-	if !fits(f.Volume, 9, 4) || f.Volume.Int.Sign() <= 0 {
+	if !validation.FitsDecimal(f.Volume, 9, 4) || f.Volume.Int.Sign() <= 0 {
 		return validation.Error("volume must be positive with at most 5 whole digits and 4 decimal places")
 	}
-	if f.Cost != nil && (!fits(*f.Cost, 14, 4) || f.Cost.Int.Sign() < 0) {
-		return validation.Error("cost must be nonnegative with at most 10 whole digits and 4 decimal places")
+	if err := validation.Cost(f.Cost, f.Currency); err != nil {
+		return err
 	}
-	if f.Currency != nil && !knownCurrency(*f.Currency) {
-		return validation.Error("expected a current or historical ISO 4217 currency code")
-	}
-	if f.TemperatureC != nil && !fits(*f.TemperatureC, 5, 2) {
+	if f.TemperatureC != nil && !validation.FitsDecimal(*f.TemperatureC, 5, 2) {
 		return validation.Error("temperature_c allows at most 3 whole digits and 2 decimal places")
 	}
-	if f.ElevationM != nil && !fits(*f.ElevationM, 8, 2) {
+	if f.ElevationM != nil && !validation.FitsDecimal(*f.ElevationM, 8, 2) {
 		return validation.Error("elevation_m allows at most 6 whole digits and 2 decimal places")
 	}
 	return f.validateLocation()
@@ -109,24 +105,14 @@ func (f Fill) validateLocation() error {
 	if !coordinate(*f.Latitude, 90) || !coordinate(*f.Longitude, 180) {
 		return validation.Error("invalid fill coordinates or more than six decimal places")
 	}
-	if a := f.LocationAccuracyM; a != nil && (!fits(*a, 8, 2) || a.Int.Sign() < 0) {
+	if a := f.LocationAccuracyM; a != nil && (!validation.FitsDecimal(*a, 8, 2) || a.Int.Sign() < 0) {
 		return validation.Error("location_accuracy_m must be nonnegative with at most 6 whole digits and 2 decimal places")
 	}
 	return nil
 }
 
-// Check the decimal coefficient and exponent before PostgreSQL can round a
-// value to the column's scale. The sign takes no space in the precision.
-func fits(n pgtype.Numeric, precision, scale int64) bool {
-	if !n.Valid || n.NaN || n.InfinityModifier != pgtype.Finite || n.Int == nil {
-		return false
-	}
-	digits := len(strings.TrimPrefix(n.Int.String(), "-"))
-	return int64(n.Exp) >= -scale && int64(digits)+int64(n.Exp) <= precision-scale
-}
-
 func coordinate(n pgtype.Numeric, limit int64) bool {
-	if !fits(n, 9, 6) {
+	if !validation.FitsDecimal(n, 9, 6) {
 		return false
 	}
 	// At most nine digits, including the six fractional places.

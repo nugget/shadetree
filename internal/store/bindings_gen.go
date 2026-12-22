@@ -46,6 +46,27 @@ func readingArgs(id pgtype.UUID, v vehicle.OdometerReading) []any {
 	return []any{id, v.VehicleID, v.ObservedOn, v.Reading, v.Unit, v.ObservedAt, v.TimeZone}
 }
 
+const registrationColumns = `g."vehicle_id", g."jurisdiction", g."registration_class", g."plate", g."issued_on", g."starts_on", g."expires_on", g."remind_on", g."cost", g."currency", g."payment_source", g."payment_wallet", g."card_present", g."notes"`
+
+func registrationDest(v *vehicle.Registration) []any {
+	return []any{&v.VehicleID, &v.Jurisdiction, &v.RegistrationClass, &v.Plate, &v.IssuedOn, &v.StartsOn, &v.ExpiresOn, &v.RemindOn, &v.Cost, &v.Currency, &v.PaymentSource, &v.PaymentWallet, &v.CardPresent, &v.Notes}
+}
+
+const registrationInsert = `INSERT INTO public.registrations (id, "vehicle_id", "jurisdiction", "registration_class", "plate", "issued_on", "starts_on", "expires_on", "remind_on", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes")
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`
+const registrationUpdate = `UPDATE public.registrations SET "jurisdiction"=$3, "registration_class"=$4, "plate"=$5, "issued_on"=$6, "starts_on"=$7, "expires_on"=$8, "remind_on"=$9, "cost"=$10, "currency"=$11, "payment_source"=$12, "payment_wallet"=$13, "card_present"=$14, "notes"=$15
+    WHERE id=$1 AND deleted IS NULL AND "vehicle_id" IS NOT DISTINCT FROM $2`
+
+func registrationArgs(id pgtype.UUID, v vehicle.Registration) []any {
+	return []any{id, v.VehicleID, v.Jurisdiction, v.RegistrationClass, v.Plate, v.IssuedOn, v.StartsOn, v.ExpiresOn, v.RemindOn, v.Cost, v.Currency, v.PaymentSource, v.PaymentWallet, v.CardPresent, v.Notes}
+}
+
+const renewalColumns = `n."vehicle_id", n."display_name", n."plate", n."coverage_status", n."current_registration_id", n."current_expires_on", n."next_starts_on", n."renewal_registration_id", n."renew_by", n."days_until_renewal", n."remind_on"`
+
+func renewalDest(v *vehicle.RegistrationRenewal) []any {
+	return []any{&v.VehicleID, &v.DisplayName, &v.Plate, &v.CoverageStatus, &v.CurrentRegistrationID, &v.CurrentExpiresOn, &v.NextStartsOn, &v.RenewalRegistrationID, &v.RenewBy, &v.DaysUntilRenewal, &v.RemindOn}
+}
+
 const metadataColumns = `m."content_type", m."original_filename", m."source", m."source_reference"`
 
 func metadataDest(v *media.Metadata) []any {
@@ -61,19 +82,19 @@ func metadataArgs(id pgtype.UUID, v media.Metadata) []any {
 	return []any{id, v.ContentType, v.OriginalFilename, v.Source, v.SourceReference}
 }
 
-const attachmentColumns = `a."media_id", a."vehicle_id", a."fuel_fill_id", a."odometer_reading_id", a."caption"`
+const attachmentColumns = `a."media_id", a."vehicle_id", a."fuel_fill_id", a."odometer_reading_id", a."registration_id", a."caption"`
 
 func attachmentDest(v *media.HistoryAttachment) []any {
-	return []any{&v.MediaID, &v.VehicleID, &v.FuelFillID, &v.OdometerReadingID, &v.Caption}
+	return []any{&v.MediaID, &v.VehicleID, &v.FuelFillID, &v.OdometerReadingID, &v.RegistrationID, &v.Caption}
 }
 
-const attachmentInsert = `INSERT INTO public.media_attachments (id, "media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "caption")
-    VALUES ($1, $2, $3, $4, $5, $6)`
-const attachmentUpdate = `UPDATE public.media_attachments SET "caption"=$6
-    WHERE id=$1 AND deleted IS NULL AND "media_id" IS NOT DISTINCT FROM $2 AND "vehicle_id" IS NOT DISTINCT FROM $3 AND "fuel_fill_id" IS NOT DISTINCT FROM $4 AND "odometer_reading_id" IS NOT DISTINCT FROM $5`
+const attachmentInsert = `INSERT INTO public.media_attachments (id, "media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "caption")
+    VALUES ($1, $2, $3, $4, $5, $6, $7)`
+const attachmentUpdate = `UPDATE public.media_attachments SET "caption"=$7
+    WHERE id=$1 AND deleted IS NULL AND "media_id" IS NOT DISTINCT FROM $2 AND "vehicle_id" IS NOT DISTINCT FROM $3 AND "fuel_fill_id" IS NOT DISTINCT FROM $4 AND "odometer_reading_id" IS NOT DISTINCT FROM $5 AND "registration_id" IS NOT DISTINCT FROM $6`
 
 func attachmentArgs(id pgtype.UUID, v media.HistoryAttachment) []any {
-	return []any{id, v.MediaID, v.VehicleID, v.FuelFillID, v.OdometerReadingID, v.Caption}
+	return []any{id, v.MediaID, v.VehicleID, v.FuelFillID, v.OdometerReadingID, v.RegistrationID, v.Caption}
 }
 
 const fillColumns = `f."vehicle_id", f."odometer_reading_id", f."filled_on", f."filled_at", f."time_zone", f."volume", f."volume_unit", f."cost", f."currency", f."partial", f."fuel_economy_reset", f."fuel_grade", f."station", f."brand", f."latitude", f."longitude", f."location_accuracy_m", f."location_source", f."temperature_c", f."elevation_m", f."payment_source", f."payment_wallet", f."card_present", f."notes"`
@@ -95,8 +116,9 @@ func archiveGrants() []writeGrants {
 	return []writeGrants{
 		{"public.vehicles", []string{"id", "display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit"}, []string{"display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit"}},
 		{"public.odometer_readings", []string{"id", "vehicle_id", "observed_on", "reading", "unit", "observed_at", "time_zone"}, []string{"observed_on", "reading", "unit", "observed_at", "time_zone", "vehicle_id", "deleted"}},
+		{"public.registrations", []string{"id", "vehicle_id", "jurisdiction", "registration_class", "plate", "issued_on", "starts_on", "expires_on", "remind_on", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes"}, []string{"jurisdiction", "registration_class", "plate", "issued_on", "starts_on", "expires_on", "remind_on", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes", "vehicle_id", "deleted"}},
 		{"public.media", []string{"id", "content_type", "original_filename", "source", "source_reference", "content"}, []string{"content_type", "original_filename", "source", "source_reference", "deleted"}},
-		{"public.media_attachments", []string{"id", "media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "caption"}, []string{"caption", "deleted"}},
+		{"public.media_attachments", []string{"id", "media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "caption"}, []string{"caption", "deleted"}},
 		{"public.fuel_fills", []string{"id", "vehicle_id", "odometer_reading_id", "filled_on", "filled_at", "time_zone", "volume", "volume_unit", "cost", "currency", "partial", "fuel_economy_reset", "fuel_grade", "station", "brand", "latitude", "longitude", "location_accuracy_m", "location_source", "temperature_c", "elevation_m", "payment_source", "payment_wallet", "card_present", "notes"}, []string{"odometer_reading_id", "filled_on", "filled_at", "time_zone", "volume", "volume_unit", "cost", "currency", "partial", "fuel_economy_reset", "fuel_grade", "station", "brand", "latitude", "longitude", "location_accuracy_m", "location_source", "temperature_c", "elevation_m", "payment_source", "payment_wallet", "card_present", "notes", "vehicle_id", "deleted"}},
 	}
 }

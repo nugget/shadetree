@@ -49,6 +49,8 @@ grants the login permission to correct the vehicle on fills and readings.
 [Withdrawal](../internal/database/migrations/0007_archive_withdrawal.sql)
 limits uniqueness to active fills and attachments. The application can
 check for records using a reading through `active_reading_references`.
+[Registration grants](../internal/database/migrations/0008_registration_access.sql)
+cover terms, the renewal view and attachments to a term.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -273,6 +275,60 @@ returns just the writable fields and a quoted `ETag`. PUT the complete
 record with that tag in `If-Match`. Retain the vehicle ID. A correction
 to a reading applies wherever that observation is linked.
 
+### Registration renewals
+
+Use `GET /api/v1/registration-renewals` for sticker reminders. The
+`renewals` array includes every active vehicle on the database calendar,
+earliest deadline first. Unknown deadlines come last. Each row includes
+the vehicle ID, display name and current profile plate when known.
+
+- **Use `renew_by` for reminders.** It is the last valid day of continuous
+  recorded coverage. `days_until_renewal` is zero that day and negative
+  afterward. Use `remind_on` when present or choose a lead time in the
+  client. The server sends no notifications.
+- **Use `current_expires_on` for the current term.** If that term ends
+  December 31 and the confirmed renewal starts January 1, `renew_by`
+  advances to the new expiration. A January 2 start leaves December 31
+  as the deadline. `next_starts_on` shows the next known start.
+- **Check `coverage_status` alongside the deadline.** A dated term
+  covering today is `current`. The records can also show `expired` or
+  `upcoming`. With only a future sticker expiration, coverage is `unknown`
+  and the countdown is still available. A vehicle with no terms has
+  `no_record` and no countdown. Missing dates alone cannot establish a lapse.
+
+Read `GET /api/v1/vehicles/{id}/registrations` for up to 50 terms per
+page, including history on retired vehicles. Follow `next_offset` as for
+[other history](#vehicle-history-api). The `registrations` array sorts
+newest first by start date, falling back to expiration then issue date.
+Undated terms come last.
+
+Use `POST /api/v1/registrations` for each confirmed term with a fresh
+`Idempotency-Key`. A sticker is enough to record a known expiration.
+Leave the start date unknown when the evidence omits it.
+
+```json
+{
+  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+  "jurisdiction": "US-TX",
+  "expires_on": "2027-12-31"
+}
+```
+
+Attach a notice to the expiring term. A notice leaves the deadline
+unchanged. Once renewed, record the new term with `starts_on` and
+`expires_on` when known. `issued_on` records the issue date even if it
+precedes the start. A term's `plate` records what the document shows
+and leaves the profile unchanged. Keep the total `cost` and original
+`currency` when known. [Attach the receipt](#media-and-attachments)
+using the new `registration_id`.
+
+Read `GET /api/v1/registrations/{id}` using a history ID, the
+`current_registration_id` or the `renewal_registration_id` from the
+renewal list. The latter identifies the term supplying the deadline.
+Use its quoted ETag in `If-Match` for a complete PUT correction,
+a [PATCH to move the term](#correcting-the-vehicle) or an administrator
+withdrawal. A move keeps all documents with the term.
+
 ### Withdrawing records
 
 An administrator can withdraw a mistake from the shared archive. GET the
@@ -281,6 +337,7 @@ in `If-Match` and no request body. Each URL starts with `/api/v1`.
 
 | Record | Effect |
 | --- | --- |
+| `/registrations/{id}` | Hides the term and its attachments. The renewal list reflects the remaining terms. |
 | `/fuel-fills/{id}` | Hides the purchase and its attachments. The reading stays available for another fill on that vehicle. |
 | `/odometer-readings/{id}` | Hides the reading and its attachments. An active fill, vehicle checkpoint or other record using the value blocks withdrawal with 422. Correct that record first. |
 | `/media-attachments/{id}` | Hides one link. The original remains downloadable and can be attached again. |
@@ -301,8 +358,8 @@ Vehicles still use retirement to leave the active fleet.
 If a record was filed under the wrong vehicle, PATCH its individual URL
 with `Content-Type: application/json` and its current quoted ETag in
 `If-Match`. Members and administrators can make this correction. Send only
-`{"vehicle_id":"01947b6a-cb00-7000-8000-000000000009"}` for an independent
-reading or a fill without a reading.
+`{"vehicle_id":"01947b6a-cb00-7000-8000-000000000009"}` for a registration, an
+independent reading or a fill without a reading.
 
 For a linked pair, GET the fill and its `odometer_reading_id` record.
 PATCH the **fill** using the fill’s ETag in the header. Include the
@@ -363,7 +420,7 @@ when the odometer uses a different measurement system. Cost and currency
 can each be unknown. The `fuel_fill_prices` view derives unit price from
 the total and volume in their original units.
 
-The [currency list](../internal/fuel/currency.go) includes current and
+The [currency list](../internal/validation/currency.go) includes current and
 historical codes from [SIX's ISO 4217 lists](https://www.six-group.com/en/products-services/financial-information/data-standards.html).
 Refresh it when codes change. Keep the currency absent when unknown.
 
@@ -449,12 +506,12 @@ as for vehicle history.
    }
    ```
 
-   The same file can support an odometer observation or a vehicle directly.
-   Use `odometer_reading_id` or `vehicle_id` on a separate link. The caption
+   For other targets, use `registration_id`, `odometer_reading_id` or
+   `vehicle_id` on a separate link for each record. The caption
    is optional and belongs only to that link. A second active link for
    the same pair returns 422.
-3. Read `GET /api/v1/vehicles/{id}/media-attachments` for all three kinds
-   of attachment, newest link first. Each page contains up to 50 entries
+3. Read `GET /api/v1/vehicles/{id}/media-attachments` for all attachments,
+   newest link first. Each page contains up to 50 entries
    in `attachments` with the link ID, target, caption when set and
    original metadata. Use `next_offset` as in [vehicle history](#vehicle-history-api).
    Download the bytes with `GET /api/v1/media/{media_id}/content`. The

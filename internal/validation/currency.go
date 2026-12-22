@@ -1,4 +1,4 @@
-package fuel
+package validation
 
 import "strings"
 

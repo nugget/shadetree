@@ -87,6 +87,10 @@ func TestOpenAPINullability(t *testing.T) {
 		format        string
 		enum          []any
 	}{
+		{"RegistrationInput", "starts_on", textOrNull, "date", nil},
+		{"Registration", "expires_on", "string", "date", nil},
+		{"RegistrationRenewal", "days_until_renewal", "integer", "int32", nil},
+		{"AttachmentInput", "registration_id", textOrNull, "uuid", nil},
 		{"ReadingInput", "observed_at", textOrNull, "date-time", nil},
 		{"ReadingInput", "unit", "string", "", []any{"mi", "km"}},
 		{"NewFill", "card_present", []any{"boolean", "null"}, "", nil},
@@ -168,11 +172,25 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	withdraw := contract{requestHeader: "If-Match", success: "204", errors: []int{404, 412, 428}}
 	want, ok := map[string]contract{
-		"GET " + mediaPath:                   {success: "200", output: "MediaList"},
-		"DELETE " + readingPath + "/{id}":    {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
-		"DELETE " + fillPath + "/{id}":       withdraw,
-		"DELETE " + mediaPath + "/{id}":      withdraw,
-		"DELETE " + attachmentPath + "/{id}": withdraw,
+		"GET " + renewalPath:                       {success: "200", output: "RegistrationRenewals"},
+		"GET " + fleetPath + "/{id}/registrations": {success: "200", output: "RegistrationHistory", errors: []int{404}},
+		"GET " + registrationPath + "/{id}":        {success: "200", output: "Registration", responseHeader: "ETag", errors: []int{404}},
+		"POST " + registrationPath: {
+			input: "RegistrationInput", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt",
+			responseHeader: "Location", errors: []int{404, 409, 413, 415, 422},
+		},
+		"PUT " + registrationPath + "/{id}": {
+			input: "RegistrationInput", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428},
+		},
+		"PATCH " + registrationPath + "/{id}": {
+			input: "RegistrationReassignment", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428},
+		},
+		"DELETE " + registrationPath + "/{id}": withdraw,
+		"GET " + mediaPath:                     {success: "200", output: "MediaList"},
+		"DELETE " + readingPath + "/{id}":      {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
+		"DELETE " + fillPath + "/{id}":         withdraw,
+		"DELETE " + mediaPath + "/{id}":        withdraw,
+		"DELETE " + attachmentPath + "/{id}":   withdraw,
 		"GET " + fleetPath: {
 			success: "200", output: "Fleet",
 		},
@@ -340,7 +358,7 @@ func TestOpenAPIExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	exampleID := doc.Paths["/vehicles/{id}"]["get"].example("path", "id")
-	for _, collection := range []string{"/odometer-readings", "/fuel-fills"} {
+	for _, collection := range []string{"/odometer-readings", "/fuel-fills", "/registrations"} {
 		post := doc.Paths[collection]["post"]
 		put := doc.Paths[collection+"/{id}"]["put"]
 		input := func(op operation) string {

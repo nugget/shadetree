@@ -1,5 +1,5 @@
-// Package vehicle describes a vehicle's profile and the odometer observations
-// in its history. PostgreSQL assigns IDs and maintains attribution separately.
+// Package vehicle describes a vehicle's profile, odometer observations
+// and registration history. PostgreSQL assigns IDs and maintains attribution separately.
 package vehicle
 
 import (
@@ -126,8 +126,8 @@ func validDate(d pgtype.Date) bool {
 	return d.Valid && d.InfinityModifier == pgtype.Finite
 }
 
-// ReadingReassignment identifies the destination vehicle for an independent
-// observation. A reading referenced by another record cannot move alone.
-type ReadingReassignment struct {
+// Reassignment identifies the destination for a registration or independent
+// odometer reading. A reading referenced by another record cannot move alone.
+type Reassignment struct {
 	VehicleID pgtype.UUID `json:"vehicle_id"`
 }

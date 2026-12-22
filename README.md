@@ -20,7 +20,12 @@ default. Use `?status=retired` to find a former vehicle and its history.
 [Viewers](docs/design.md#account-roles) have read-only access.
 Members and administrators can also create and edit
 [vehicle profiles](docs/design.md#vehicle-profiles),
-[odometer readings and fuel fills](docs/design.md#vehicle-history-api).
+[odometer readings](docs/design.md#vehicle-history-api),
+[fuel fills](docs/design.md#vehicle-history-api)
+and [registrations](docs/design.md#registration-renewals).
+Check sticker deadlines across the active fleet, including renewals
+completed before the current term expires.
+
 Log a fill and its odometer reading in one request, even when the pump
 uses litres and the vehicle counts miles. If you picked the wrong vehicle,
 [move the fill and reading together](docs/design.md#correcting-the-vehicle)
@@ -49,7 +54,7 @@ cd shadetree
 just install-check
 ```
 
-The check creates a test vehicle, a fuel fill with a reading and an
+The check creates a test vehicle, a registration, a fill with a reading and an
 attached file. It restores a backup into a second database, checks
 read-only access, retries the writes as a member and compares the
 downloaded file byte for byte. It removes both stacks and their volumes
@@ -77,10 +82,10 @@ retry an uncertain submission and find the evidence again.
 3. **Go records.** Generate SQL bindings from Go records. Check them
    against PostgreSQL grants and test the API with synthetic records.
 4. **API.** The interactive reference shows the required role for each
-   fleet, profile, odometer, fuel and attachment operation. Fills and readings
-   keep their own local dates and can be corrected together. Administrators
-   can withdraw fills, readings, files and links. Extend these operations
-   to more vehicle history records.
+   fleet, profile, odometer, fuel, registration and attachment operation.
+   Fills and readings keep their own local dates and can be corrected
+   together. Administrators can withdraw fills, readings, registrations,
+   files and links. Extend these operations to more vehicle history records.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.

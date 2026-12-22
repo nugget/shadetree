@@ -40,6 +40,10 @@ func lockEndpoints(ctx context.Context, tx pgx.Tx, a media.HistoryAttachment) er
 		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.fuel_fills f
             JOIN public.vehicles v ON v.id=f.vehicle_id
             WHERE f.id=$1 AND f.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.FuelFillID).Scan(&found))
+	case a.RegistrationID != nil:
+		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.registrations g
+            JOIN public.vehicles v ON v.id=g.vehicle_id
+            WHERE g.id=$1 AND g.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.RegistrationID).Scan(&found))
 	case a.OdometerReadingID != nil:
 		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings r
             JOIN public.vehicles v ON v.id=r.vehicle_id
@@ -62,11 +66,12 @@ const visibleAttachments = `
     JOIN public.media m ON m.id=a.media_id
     LEFT JOIN public.fuel_fills f ON f.id=a.fuel_fill_id AND f.deleted IS NULL
     LEFT JOIN public.odometer_readings r ON r.id=a.odometer_reading_id AND r.deleted IS NULL
-    JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id)
+    LEFT JOIN public.registrations g ON g.id=a.registration_id AND g.deleted IS NULL
+    JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id,g.vehicle_id)
     WHERE v.deleted IS NULL AND a.deleted IS NULL AND m.deleted IS NULL`
 
-// AttachmentHistory lists direct attachments and those on a vehicle's fills
-// and readings, most recently attached first. Supply a nonnegative offset.
+// AttachmentHistory lists direct attachments and those on a vehicle's fills,
+// readings and registrations, newest first. Supply a nonnegative offset.
 // A nil next offset marks the last page of up to [HistoryPageSize] entries.
 func AttachmentHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]AttachmentEntry, *int, error) {
 	return historyPage(ctx, db, vehicleID, offset, "SELECT a.id,"+attachmentColumns+","+originalColumns+visibleAttachments+
@@ -111,7 +116,9 @@ func ReplaceAttachment(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.U
 		if current != version {
 			return ErrStaleRecord
 		}
-		if old.MediaID != a.MediaID || !sameID(old.VehicleID, a.VehicleID) || !sameID(old.OdometerReadingID, a.OdometerReadingID) || !sameID(old.FuelFillID, a.FuelFillID) {
+		if old.MediaID != a.MediaID || !sameID(old.VehicleID, a.VehicleID) ||
+			!sameID(old.OdometerReadingID, a.OdometerReadingID) || !sameID(old.FuelFillID, a.FuelFillID) ||
+			!sameID(old.RegistrationID, a.RegistrationID) {
 			return validation.Error("attachment media and target cannot change")
 		}
 		if err := lockEndpoints(ctx, tx, a); err != nil {

@@ -146,6 +146,10 @@ commit messages, pull requests, issues, and release notes.
   Keep the vehicle fixed on PUT. Use PATCH for history reassignment.
   Keep fill and reading dates independent and check both versions before
   editing or moving a pair in one transaction.
+- Record each confirmed registration as a separate term. Attach notices to
+  the expiring term and receipts to the new term. Use `registration_renewals`
+  for fleet deadlines. Keep a known sticker expiration even when the start
+  date is unknown.
 - Require admin access for the upload list and withdrawals. Withdraw with
   the current ETag and an attributed update to `deleted`. Retain original
   bytes, links and retry receipts. Include new consumers of odometer values

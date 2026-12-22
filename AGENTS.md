@@ -168,13 +168,15 @@ commit messages, pull requests, issues, and release notes.
 ## Change workflow
 
 - Inspect the working tree and live branch/PR state first. Preserve unrelated
-  user work. Target `rewrite` with focused PRs while the rewrite is in progress.
+  user work. Target `main` with focused PRs.
   Stack dependent PRs on their predecessor. Never push directly to `main`.
 - Make signed conventional commits (`feat:`, `fix:`, `docs:`, `refactor:`,
   `test:`, `chore:`) using your agent identity from global git configuration.
   Never set a repository-local git identity. Do not add co-author trailers.
-- Never create or push `v*` tags, run `just release`, or deploy. Releases and
-  deploys are the maintainer's, from their own checkout with their own keys.
+- Never create or push `v*` tags, run `just release`, publish images or
+  deploy. Only the maintainer runs `just latest` to publish. Use
+  `just latest --dry-run` for readiness and `just publish-check` to test
+  the publication logic offline.
 - After `just ci` passes locally, push the branch and open a PR ready for
   review unless the user requests a draft. Report what you tested and any
   material limitations.

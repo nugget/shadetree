@@ -38,14 +38,6 @@ newer() {
     [ "$3" -gt "$6" ]
 }
 
-# newest_run WORKFLOW prints "ID STATUS/CONCLUSION" for the newest run of
-# WORKFLOW on main at $head that a pull request did not start, or nothing.
-newest_run() {
-    gh run list --workflow "$1" --branch main --commit "$head" \
-        --json databaseId,event,status,conclusion \
-        --jq 'map(select(.event != "pull_request")) | .[0] // empty | "\(.databaseId) \(.status)/\(.conclusion // "none")"'
-}
-
 dry_run=false
 if [ "${1:-}" = --dry-run ]; then
     dry_run=true
@@ -54,26 +46,7 @@ fi
 [ $# -le 1 ] || die "usage: scripts/release [--dry-run] [vMAJOR.MINOR.PATCH]"
 version=${1:-}
 
-command -v gh >/dev/null 2>&1 || die "the GitHub CLI (gh) is required"
-
-# The tag must name exactly what origin/main holds, and CI must have passed
-# on it. Untracked files cannot change what the tag points at, so only
-# changes to tracked files stop a release.
-[ "$(git symbolic-ref --quiet --short HEAD || true)" = main ] || die "check out main first"
-[ -z "$(git status --porcelain --untracked-files=no)" ] || die "main has uncommitted changes; commit or stash them first"
-git fetch --quiet --tags origin main
-head=$(git rev-parse HEAD)
-[ "$head" = "$(git rev-parse origin/main)" ] || die "main is not the same as origin/main; pull or push first"
-
-# The newest of the push and weekly gate runs on this commit decides, so a
-# failure the weekly run found after a green push still stops a release.
-push_run=$(newest_run ci.yml) || die "could not read the CI runs for $head"
-weekly_run=$(newest_run weekly.yml) || die "could not read the weekly runs for $head"
-if [ -n "$weekly_run" ] && { [ -z "$push_run" ] || [ "${weekly_run%% *}" -gt "${push_run%% *}" ]; }; then
-    push_run=$weekly_run
-fi
-ci=${push_run#* }
-[ "$ci" = completed/success ] || die "CI has not passed on main at $head (newest run: ${ci:-none})"
+head=$(scripts/checked-main)
 
 latest=$(git tag --list 'v*' --sort=-version:refname | grep -E "$semver" | head -n 1 || true)
 if [ -z "$version" ]; then

@@ -1,0 +1,35 @@
+#!/bin/sh
+# Publish a checked main commit without creating a Git tag or release.
+set -eu
+
+die() {
+    printf 'latest: %s\n' "$*" >&2
+    exit 1
+}
+
+if [ "$#" -eq 1 ] && [ "$1" = --dry-run ]; then
+    head=$(scripts/checked-main)
+    printf 'Would publish main at %s as :sha-%s and :latest.\n' "$head" "$head"
+    exit 0
+fi
+[ "$#" -eq 0 ] || die "usage: scripts/latest [--dry-run]"
+head=$(scripts/checked-main --wait-for-ci)
+
+# Follow exactly this dispatch, even if another build starts on the same
+# commit. The workflow returns its own digest in case :latest moves again.
+run=$(gh api --method POST 'repos/{owner}/{repo}/actions/workflows/latest.yml/dispatches' \
+    -H 'X-GitHub-Api-Version: 2026-03-10' -f ref=main -f "inputs[revision]=$head" \
+    --jq .workflow_run_id) || die "could not start the latest workflow"
+case "$run" in
+    ''|*[!0-9]*) die "no run ID returned, check GitHub Actions before retrying" ;;
+esac
+printf 'Publishing main at %s in run %s.\n' "$head" "$run"
+gh run watch "$run" --exit-status --compact || die "check the result of run $run in GitHub Actions"
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+gh run download "$run" --name latest-image --dir "$work" || die "could not read the image digest from run $run"
+image=$(cat "$work/image.txt")
+printf '%s\n' "$image" | grep -Eq '^ghcr\.io/[^/]+/[^/@]+@sha256:[0-9a-f]{64}$' ||
+    die "invalid image reference from run $run"
+printf 'Published %s:sha-%s as :latest.\n%s\n' "${image%@*}" "$head" "$image"

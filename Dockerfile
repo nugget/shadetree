@@ -1,11 +1,11 @@
-# Shadetree's release image: one static binary on distroless, running as a
-# non-root user. The build stage runs on the build machine's platform and
+# Shadetree runs one static binary on distroless as a non-root user.
+# The build stage runs on the build machine's platform and
 # cross-compiles, so an amd64 image builds without emulation. Base images are
 # pinned by digest, and the Go version matches go.mod.
 #
 # The build arguments stamp the build's identity into the binary (see
-# internal/buildinfo) and into the image's OCI labels. `just image` and the
-# release workflow set them all: BASE_NAME and BASE_DIGEST from the final
+# internal/buildinfo) and into the image's OCI labels. `just image` and both
+# publishing workflows derive BASE_NAME and BASE_DIGEST from the final
 # FROM line below, and SOURCE_URL from wherever the source is hosted, so the
 # image names no forge of its own. A plain docker build leaves them empty,
 # and the binary then reports the version "dev".

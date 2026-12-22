@@ -93,6 +93,19 @@ selection and a C compiler for the race detector.
 Tests create and drop isolated databases. See the
 [development setup](docs/install.md#development) before selecting a server.
 
+## Publishing images
+
+The maintainer can publish a build between releases. From a clean, current
+`main`, run `just latest` using an authenticated GitHub CLI. It waits for
+CI on that commit if the run is still in progress. `just latest --dry-run`
+checks readiness without waiting or publishing.
+
+The command prints the commit and image digest. It moves
+`ghcr.io/nugget/shadetree:latest` without creating a Git tag or GitHub
+release. Merging a PR alone publishes nothing. For formal releases only,
+track `:release`. See [choosing an image](docs/install.md#choosing-an-image)
+before changing a running archive.
+
 ## Release preparation
 
 Before a release, the maintainer updates Git and Go on the release machine.

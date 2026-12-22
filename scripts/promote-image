@@ -1,0 +1,49 @@
+#!/bin/sh
+# Run under the shared release-promote lock, after attestation. Only a
+# published, immutable release can also move :release.
+set -eu
+
+die() {
+    printf 'promote-image: %s\n' "$*" >&2
+    exit 1
+}
+
+tag=$1
+digest=$2
+image=ghcr.io/$GITHUB_REPOSITORY
+printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$' || die "invalid image digest"
+
+promote() {
+    # Preserve the attested manifest instead of wrapping it in an index.
+    docker buildx imagetools create --prefer-index=false --tag "$image:$1" "$image@$digest"
+    moved=$(docker buildx imagetools inspect "$image:$1" --format '{{.Manifest.Digest}}')
+    [ "$moved" = "$digest" ] || die "$image:$1 names $moved, expected $digest"
+    printf '%s:%s now names %s at %s.\n' "$image" "$1" "$digest" "$GITHUB_SHA"
+}
+
+case "$GITHUB_EVENT_NAME:$tag" in
+    workflow_dispatch:latest) ;;
+    push:v*)
+        # A retry of an older release must leave both moving tags alone.
+        refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate --jq '.[].ref')
+        newest=$(printf '%s\n' "$refs" | sed 's|^refs/tags/||' |
+            grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' | sort -V | tail -n 1)
+        [ -n "$newest" ] || die "could not determine the newest version tag"
+        if [ "$newest" != "$tag" ]; then
+            echo "$newest is newer than $tag, leaving both tags in place"
+            exit 0
+        fi
+        promote release
+        ;;
+    *) die "unexpected promotion for $GITHUB_EVENT_NAME and $tag" ;;
+esac
+
+# Main can advance during a build. A release is still valid in that case,
+# but never let an old run put :latest behind a newer build.
+main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+if [ "$main" != "$GITHUB_SHA" ]; then
+    [ "$tag" != latest ] || die "main advanced, update your checkout and run just latest again"
+    echo "main advanced beyond $tag, leaving :latest in place"
+    exit 0
+fi
+promote latest

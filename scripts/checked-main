@@ -1,0 +1,57 @@
+#!/bin/sh
+# Print the one revision that may be published. Both maintainer commands
+# use the local checks. The manual workflow repeats the CI check on GitHub.
+set -eu
+
+die() {
+    printf 'publish: %s\n' "$*" >&2
+    exit 1
+}
+
+# newest_run WORKFLOW prints "ID STATUS/CONCLUSION" for the newest run of
+# WORKFLOW on main at $head that a pull request did not start, or nothing.
+newest_run() {
+    gh run list --workflow "$1" --branch main --commit "$head" \
+        --json databaseId,event,status,conclusion \
+        --jq 'map(select(.event != "pull_request")) | .[0] // empty | "\(.databaseId) \(.status)/\(.conclusion // "none")"'
+}
+
+command -v gh >/dev/null 2>&1 || die "the GitHub CLI (gh) is required"
+head=$(git rev-parse HEAD)
+if [ "${1:-}" = --dispatch ]; then
+    [ "$GITHUB_REF" = refs/heads/main ] || die "only main can publish latest"
+    [ "$GITHUB_ACTOR" = "$GITHUB_REPOSITORY_OWNER" ] &&
+        [ "$GITHUB_TRIGGERING_ACTOR" = "$GITHUB_REPOSITORY_OWNER" ] ||
+        die "only the repository owner can publish latest"
+    [ "$REQUESTED_REVISION" = "$GITHUB_SHA" ] && [ "$head" = "$GITHUB_SHA" ] ||
+        die "main changed before the workflow started"
+    main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+    [ "$head" = "$main" ] || die "this run no longer builds the tip of main"
+else
+    [ "$(git symbolic-ref --quiet --short HEAD || true)" = main ] || die "check out main first"
+    changes=$(git status --porcelain --untracked-files=no)
+    [ -z "$changes" ] || die "commit or stash changes to main first"
+    git fetch --quiet --tags origin main
+    [ "$head" = "$(git rev-parse origin/main)" ] || die "main differs from origin/main, pull first"
+fi
+
+# The newest of the push and weekly gate runs on this commit decides, so a
+# failure the weekly run found after a green push still stops publication.
+push_run=$(newest_run ci.yml) || die "could not read the CI runs for $head"
+weekly_run=$(newest_run weekly.yml) || die "could not read the weekly runs for $head"
+if [ -n "$weekly_run" ] && { [ -z "$push_run" ] || [ "${weekly_run%% *}" -gt "${push_run%% *}" ]; }; then
+    push_run=$weekly_run
+fi
+ci=${push_run#* }
+case "${1:-}:$ci" in
+    *:completed/success) ;;
+    --wait-for-ci:queued/*|--wait-for-ci:in_progress/*|--wait-for-ci:pending/*)
+        # A maintainer can start just latest as soon as the merge lands.
+        # The runner checks the revision and newest result again at dispatch.
+        gh run watch "${push_run%% *}" --exit-status --compact >&2 ||
+            die "CI did not pass on main at $head"
+        ;;
+    *) die "CI has not passed on main at $head (newest run: ${ci:-none})" ;;
+esac
+
+printf '%s\n' "$head"

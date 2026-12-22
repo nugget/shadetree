@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 type readingsResponse struct {
@@ -70,4 +71,40 @@ func (s server) fills(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 		return
 	}
 	s.write(r.Context(), w, http.StatusOK, fillsResponse{list, next})
+}
+
+type registrationsResponse struct {
+	Registrations []store.RegistrationEntry `json:"registrations"`
+	NextOffset    *int                      `json:"next_offset,omitempty"`
+}
+
+type registrationRenewalsResponse struct {
+	Renewals []vehicle.RegistrationRenewal `json:"renewals"`
+}
+
+func (s server) registrations(w http.ResponseWriter, r *http.Request, _ store.Actor) {
+	id, offset, ok := historyParams(r)
+	if !ok {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return
+	}
+	list, next, err := store.RegistrationHistory(r.Context(), s.db, id, offset)
+	if err != nil {
+		s.recordError(w, r, "list", err)
+		return
+	}
+	s.write(r.Context(), w, http.StatusOK, registrationsResponse{list, next})
+}
+
+func (s server) registrationRenewals(w http.ResponseWriter, r *http.Request, _ store.Actor) {
+	if r.ContentLength != 0 || len(r.TransferEncoding) != 0 || r.URL.RawQuery != "" {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return
+	}
+	list, err := store.RegistrationRenewals(r.Context(), s.db)
+	if err != nil {
+		s.databaseError(w, r, "list", err)
+		return
+	}
+	s.write(r.Context(), w, http.StatusOK, registrationRenewalsResponse{list})
 }

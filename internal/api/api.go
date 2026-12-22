@@ -87,6 +87,14 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"DELETE /api/v1/fuel-fills/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawFill)},
 		"PATCH /api/v1/fuel-fills/{id}":        {store.Member, editRecord(s, store.ReassignFill)},
 
+		"GET /api/v1/registration-renewals":       {store.Viewer, s.registrationRenewals},
+		"GET /api/v1/vehicles/{id}/registrations": {store.Viewer, s.registrations},
+		"POST /api/v1/registrations":              {store.Member, createRecord(s, store.CreateRegistration)},
+		"GET /api/v1/registrations/{id}":          {store.Viewer, readRecord(s, store.Registration)},
+		"PUT /api/v1/registrations/{id}":          {store.Member, editRecord(s, store.ReplaceRegistration)},
+		"PATCH /api/v1/registrations/{id}":        {store.Member, editRecord(s, store.ReassignRegistration)},
+		"DELETE /api/v1/registrations/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawRegistration)},
+
 		"GET /api/v1/media":              {store.Admin, s.uploads},
 		uploadPattern:                    {uploadRole, s.upload},
 		"GET /api/v1/media/{id}":         {store.Viewer, readRecord(s, store.Media)},

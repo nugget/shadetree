@@ -1473,6 +1473,364 @@
         ],
         "type": "object"
       },
+      "Registration": {
+        "additionalProperties": false,
+        "properties": {
+          "card_present": {
+            "type": "boolean"
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "expires_on": {
+            "description": "Last valid day of this term, inclusive.",
+            "format": "date",
+            "type": "string"
+          },
+          "issued_on": {
+            "description": "Date of issue, which can precede the effective date.",
+            "format": "date",
+            "type": "string"
+          },
+          "jurisdiction": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "payment_source": {
+            "description": "Label such as cash or a card nickname. Omit account numbers.",
+            "type": "string"
+          },
+          "payment_wallet": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "registration_class": {
+            "type": "string"
+          },
+          "remind_on": {
+            "description": "Optional date to begin reminders. Otherwise the client chooses a lead time.",
+            "format": "date",
+            "type": "string"
+          },
+          "starts_on": {
+            "description": "First effective day. Omit if only the expiration is known.",
+            "format": "date",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id"
+        ],
+        "type": "object"
+      },
+      "RegistrationEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "card_present": {
+            "type": "boolean"
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "expires_on": {
+            "description": "Last valid day of this term, inclusive.",
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "issued_on": {
+            "description": "Date of issue, which can precede the effective date.",
+            "format": "date",
+            "type": "string"
+          },
+          "jurisdiction": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "payment_source": {
+            "description": "Label such as cash or a card nickname. Omit account numbers.",
+            "type": "string"
+          },
+          "payment_wallet": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "registration_class": {
+            "type": "string"
+          },
+          "remind_on": {
+            "description": "Optional date to begin reminders. Otherwise the client chooses a lead time.",
+            "format": "date",
+            "type": "string"
+          },
+          "starts_on": {
+            "description": "First effective day. Omit if only the expiration is known.",
+            "format": "date",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id"
+        ],
+        "type": "object"
+      },
+      "RegistrationHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "registrations": {
+            "items": {
+              "$ref": "#/components/schemas/RegistrationEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "registrations"
+        ],
+        "type": "object"
+      },
+      "RegistrationInput": {
+        "additionalProperties": false,
+        "properties": {
+          "card_present": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expires_on": {
+            "description": "Last valid day of this term, inclusive.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "issued_on": {
+            "description": "Date of issue, which can precede the effective date.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jurisdiction": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "payment_source": {
+            "description": "Label such as cash or a card nickname. Omit account numbers.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_wallet": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registration_class": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "remind_on": {
+            "description": "Optional date to begin reminders. Otherwise the client chooses a lead time.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "starts_on": {
+            "description": "First effective day. Omit if only the expiration is known.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id"
+        ],
+        "type": "object"
+      },
+      "RegistrationReassignment": {
+        "additionalProperties": false,
+        "properties": {
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id"
+        ],
+        "type": "object"
+      },
+      "RegistrationRenewal": {
+        "additionalProperties": false,
+        "properties": {
+          "coverage_status": {
+            "description": "Current requires a dated term covering today. Unknown means incomplete dates. No_record means no registration on file.",
+            "enum": [
+              "current",
+              "expired",
+              "upcoming",
+              "unknown",
+              "no_record"
+            ],
+            "type": "string"
+          },
+          "current_expires_on": {
+            "description": "Last day of the most recently started term covering today.",
+            "format": "date",
+            "type": "string"
+          },
+          "current_registration_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "days_until_renewal": {
+            "description": "Calendar days to renew_by. Zero means today. Negative means overdue.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "display_name": {
+            "description": "Include at least one non-space character.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "next_starts_on": {
+            "description": "First recorded start after today. Check for a gap after the current term.",
+            "format": "date",
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "remind_on": {
+            "description": "Optional date to begin reminders. Otherwise the client chooses a lead time.",
+            "format": "date",
+            "type": "string"
+          },
+          "renew_by": {
+            "description": "Last day of continuous recorded coverage from today, or the known deadline when coverage is uncertain. Check coverage_status.",
+            "format": "date",
+            "type": "string"
+          },
+          "renewal_registration_id": {
+            "description": "Term supplying the renewal deadline and optional reminder date.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "display_name",
+          "coverage_status"
+        ],
+        "type": "object"
+      },
+      "RegistrationRenewals": {
+        "additionalProperties": false,
+        "properties": {
+          "renewals": {
+            "items": {
+              "$ref": "#/components/schemas/RegistrationRenewal"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "renewals"
+        ],
+        "type": "object"
+      },
       "Vehicle": {
         "additionalProperties": false,
         "properties": {
@@ -2008,6 +2366,34 @@
             }
           }
         }
+      },
+      "InvalidRegistration": {
+        "description": "Check the term dates, cost and currency. Use PATCH to change vehicles.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "registration expiration precedes its start"
+            }
+          }
+        }
+      },
+      "InvalidRegistrationReassignment": {
+        "description": "Choose a different vehicle.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "supply a different vehicle_id"
+            }
+          }
+        }
       }
     }
   },
@@ -2040,6 +2426,10 @@
     {
       "name": "Fuel",
       "description": "Use the pump unit. Omit the odometer, link an existing reading with `odometer_reading_id`, or include `odometer` to record the meter at this fill in the same transaction. Read the saved fill for the linked ID."
+    },
+    {
+      "name": "Registrations",
+      "description": "Record one term per confirmed registration. Attach notices to the expiring term and receipts to the new term. Use the renewal list to check sticker deadlines across the active fleet."
     },
     {
       "name": "Media",
@@ -3304,6 +3694,561 @@
               "format": "uuid"
             },
             "example": "01947b6a-cb00-7000-8000-000000000003"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/registration-renewals": {
+      "get": {
+        "operationId": "listRegistrationRenewals",
+        "tags": [
+          "Registrations"
+        ],
+        "summary": "Check fleet renewal deadlines",
+        "description": "One row per active vehicle on the database calendar, earliest deadline first and unknown deadlines last. The current term can expire before renew_by when a confirmed renewal extends coverage without a gap. A missing record does not establish a lapse. The plate comes from the vehicle profile.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "Renewal status for the active fleet. The example shows an early renewal as of December 10, 2026.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationRenewals"
+                },
+                "example": {
+                  "renewals": [
+                    {
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "display_name": "Workshop van",
+                      "plate": "EXAMPLE",
+                      "coverage_status": "current",
+                      "current_registration_id": "01947b6a-cb00-7000-8000-000000000010",
+                      "current_expires_on": "2026-12-31",
+                      "next_starts_on": "2027-01-01",
+                      "renewal_registration_id": "01947b6a-cb00-7000-8000-000000000011",
+                      "renew_by": "2027-12-31",
+                      "days_until_renewal": 386
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/registrations": {
+      "get": {
+        "operationId": "listRegistrations",
+        "tags": [
+          "Registrations"
+        ],
+        "summary": "List registration history",
+        "description": "Includes retired vehicles. Up to 50 terms per page, newest first by start date, falling back to expiration then issue date. Undated terms come last. Use next_offset for the next page.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle history, including retired vehicles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationHistory"
+                },
+                "example": {
+                  "registrations": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000011",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "jurisdiction": "US-TX",
+                      "registration_class": "Passenger",
+                      "plate": "EXAMPLE",
+                      "issued_on": "2026-12-10",
+                      "starts_on": "2027-01-01",
+                      "expires_on": "2027-12-31",
+                      "cost": 85.25,
+                      "currency": "USD",
+                      "card_present": false
+                    },
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000010",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "starts_on": "2026-01-01",
+                      "expires_on": "2026-12-31"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/registrations": {
+      "post": {
+        "operationId": "createRegistration",
+        "tags": [
+          "Registrations"
+        ],
+        "summary": "Record a confirmed registration",
+        "description": "Use a new key for each completed renewal. A sticker expiration alone is sufficient with the vehicle ID. Omit unknown dates. The plate on the term records what the document shows and leaves the vehicle profile unchanged.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "34a4e579-81ef-4c23-b5f1-eab6d09286c3"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "jurisdiction": "US-TX",
+                "registration_class": "Passenger",
+                "plate": "EXAMPLE",
+                "issued_on": "2026-12-10",
+                "starts_on": "2027-01-01",
+                "expires_on": "2027-12-31",
+                "cost": 85.25,
+                "currency": "USD",
+                "card_present": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/registrations/01947b6a-cb00-7000-8000-000000000011"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000011"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidRegistration"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/registrations/{id}": {
+      "get": {
+        "operationId": "getRegistration",
+        "tags": [
+          "Registrations"
+        ],
+        "summary": "Read a registration",
+        "description": "Save the full response and its quoted ETag before correcting this term. Use registration_id in the vehicle’s media attachments to find its documents.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000011"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Writable fields of the confirmed term.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Registration"
+                },
+                "example": {
+                  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                  "jurisdiction": "US-TX",
+                  "registration_class": "Passenger",
+                  "plate": "EXAMPLE",
+                  "issued_on": "2026-12-10",
+                  "starts_on": "2027-01-01",
+                  "expires_on": "2027-12-31",
+                  "cost": 85.25,
+                  "currency": "USD",
+                  "card_present": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceRegistration",
+        "tags": [
+          "Registrations"
+        ],
+        "summary": "Correct a registration",
+        "description": "**Omitted optional fields are cleared.** Start with the individual GET response and its quoted ETag. Retain the vehicle ID. Create each subsequent renewal with POST.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000011"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "jurisdiction": "US-TX",
+                "registration_class": "Passenger",
+                "plate": "EXAMPLE",
+                "issued_on": "2026-12-10",
+                "starts_on": "2027-01-01",
+                "expires_on": "2027-12-31",
+                "cost": 85.25,
+                "currency": "USD",
+                "card_present": false,
+                "remind_on": "2027-11-01"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidRegistration"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "reassignRegistration",
+        "tags": [
+          "Registrations"
+        ],
+        "summary": "Move a registration to another vehicle",
+        "description": "Supply the current quoted ETag and the corrected vehicle ID. The term keeps its ID and attachments. Vehicle profiles stay unchanged.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000011"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Vehicle correction up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationReassignment"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000009"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidRegistrationReassignment"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawRegistration",
+        "tags": [
+          "Registrations"
+        ],
+        "summary": "Withdraw a registration",
+        "description": "Hide the term and its attachments from history and recalculate renewal status. Original files remain downloadable. Supply the current quoted ETag in If-Match and send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000011"
           },
           {
             "in": "header",

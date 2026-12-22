@@ -46,34 +46,41 @@ func TestOpenAPISchemas(t *testing.T) {
 		t.Fatal(err)
 	}
 	schemas := map[string]any{
-		"Error":               objectSchema(t, responseSchema, reflect.TypeFor[errorResponse]()),
-		"Fleet":               objectSchema(t, responseSchema, reflect.TypeFor[fleetResponse]()),
-		"VehicleSummary":      objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Summary]()),
-		"VehicleReceipt":      objectSchema(t, responseSchema, reflect.TypeFor[recordReceipt]()),
-		"RecordReceipt":       objectSchema(t, responseSchema, reflect.TypeFor[recordReceipt]()),
-		"ReadingReassignment": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Reassignment]()),
-		"FillReassignment":    objectSchema(t, requestSchema, reflect.TypeFor[fuel.Reassignment]()),
-		"ReadingInput":        objectSchema(t, requestSchema, reflect.TypeFor[vehicle.OdometerReading]()),
-		"OdometerReading":     objectSchema(t, responseSchema, reflect.TypeFor[vehicle.OdometerReading]()),
-		"ReadingEntry":        objectSchema(t, responseSchema, reflect.TypeFor[store.ReadingEntry]()),
-		"ReadingHistory":      objectSchema(t, responseSchema, reflect.TypeFor[readingsResponse]()),
-		"NewFill":             objectSchema(t, requestSchema, reflect.TypeFor[fuel.Purchase]()),
-		"FillReplacement":     objectSchema(t, requestSchema, reflect.TypeFor[fuel.Replacement]()),
-		"FuelFill":            objectSchema(t, responseSchema, reflect.TypeFor[fuel.Fill]()),
-		"FillEntry":           objectSchema(t, responseSchema, reflect.TypeFor[store.FillEntry]()),
-		"FillHistory":         objectSchema(t, responseSchema, reflect.TypeFor[fillsResponse]()),
-		"MediaEntry":          objectSchema(t, responseSchema, reflect.TypeFor[store.MediaEntry]()),
-		"MediaList":           objectSchema(t, responseSchema, reflect.TypeFor[mediaResponse]()),
-		"MediaUpload":         uploadSchema(t),
-		"FileContent":         fileSchema(),
-		"MediaMetadata":       objectSchema(t, requestSchema, reflect.TypeFor[media.Metadata]()),
-		"Original":            objectSchema(t, responseSchema, reflect.TypeFor[store.Original]()),
-		"AttachmentInput":     objectSchema(t, requestSchema, reflect.TypeFor[media.HistoryAttachment]()),
-		"Attachment":          objectSchema(t, responseSchema, reflect.TypeFor[media.HistoryAttachment]()),
-		"AttachmentEntry":     objectSchema(t, responseSchema, reflect.TypeFor[store.AttachmentEntry]()),
-		"AttachmentHistory":   objectSchema(t, responseSchema, reflect.TypeFor[attachmentsResponse]()),
-		"Vehicle":             objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Vehicle]()),
-		"VehicleReplacement":  objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle]()),
+		"Error":                    objectSchema(t, responseSchema, reflect.TypeFor[errorResponse]()),
+		"Fleet":                    objectSchema(t, responseSchema, reflect.TypeFor[fleetResponse]()),
+		"VehicleSummary":           objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Summary]()),
+		"VehicleReceipt":           objectSchema(t, responseSchema, reflect.TypeFor[recordReceipt]()),
+		"RecordReceipt":            objectSchema(t, responseSchema, reflect.TypeFor[recordReceipt]()),
+		"ReadingReassignment":      objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Reassignment]()),
+		"FillReassignment":         objectSchema(t, requestSchema, reflect.TypeFor[fuel.Reassignment]()),
+		"ReadingInput":             objectSchema(t, requestSchema, reflect.TypeFor[vehicle.OdometerReading]()),
+		"OdometerReading":          objectSchema(t, responseSchema, reflect.TypeFor[vehicle.OdometerReading]()),
+		"ReadingEntry":             objectSchema(t, responseSchema, reflect.TypeFor[store.ReadingEntry]()),
+		"ReadingHistory":           objectSchema(t, responseSchema, reflect.TypeFor[readingsResponse]()),
+		"RegistrationInput":        objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Registration]()),
+		"Registration":             objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Registration]()),
+		"RegistrationReassignment": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Reassignment]()),
+		"RegistrationEntry":        objectSchema(t, responseSchema, reflect.TypeFor[store.RegistrationEntry]()),
+		"RegistrationHistory":      objectSchema(t, responseSchema, reflect.TypeFor[registrationsResponse]()),
+		"RegistrationRenewal":      objectSchema(t, responseSchema, reflect.TypeFor[vehicle.RegistrationRenewal]()),
+		"RegistrationRenewals":     objectSchema(t, responseSchema, reflect.TypeFor[registrationRenewalsResponse]()),
+		"NewFill":                  objectSchema(t, requestSchema, reflect.TypeFor[fuel.Purchase]()),
+		"FillReplacement":          objectSchema(t, requestSchema, reflect.TypeFor[fuel.Replacement]()),
+		"FuelFill":                 objectSchema(t, responseSchema, reflect.TypeFor[fuel.Fill]()),
+		"FillEntry":                objectSchema(t, responseSchema, reflect.TypeFor[store.FillEntry]()),
+		"FillHistory":              objectSchema(t, responseSchema, reflect.TypeFor[fillsResponse]()),
+		"MediaEntry":               objectSchema(t, responseSchema, reflect.TypeFor[store.MediaEntry]()),
+		"MediaList":                objectSchema(t, responseSchema, reflect.TypeFor[mediaResponse]()),
+		"MediaUpload":              uploadSchema(t),
+		"FileContent":              fileSchema(),
+		"MediaMetadata":            objectSchema(t, requestSchema, reflect.TypeFor[media.Metadata]()),
+		"Original":                 objectSchema(t, responseSchema, reflect.TypeFor[store.Original]()),
+		"AttachmentInput":          objectSchema(t, requestSchema, reflect.TypeFor[media.HistoryAttachment]()),
+		"Attachment":               objectSchema(t, responseSchema, reflect.TypeFor[media.HistoryAttachment]()),
+		"AttachmentEntry":          objectSchema(t, responseSchema, reflect.TypeFor[store.AttachmentEntry]()),
+		"AttachmentHistory":        objectSchema(t, responseSchema, reflect.TypeFor[attachmentsResponse]()),
+		"Vehicle":                  objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Vehicle]()),
+		"VehicleReplacement":       objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle]()),
 		// A new vehicle has no odometer observations to link.
 		"NewVehicle": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle](), "odometer_in_id", "odometer_out_id"),
 	}
@@ -203,7 +210,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		// The purchase and history entries embed the same writable fields.
 		if field.Anonymous && field.Tag.Get("json") == "" {
 			switch field.Type {
-			case reflect.TypeFor[fuel.Fill](), reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[media.Metadata](), reflect.TypeFor[media.HistoryAttachment]():
+			case reflect.TypeFor[vehicle.Registration](), reflect.TypeFor[fuel.Fill](), reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[media.Metadata](), reflect.TypeFor[media.HistoryAttachment]():
 				continue
 			}
 		}
@@ -268,6 +275,12 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		prop = map[string]any{"type": "integer", "minimum": 0}
 	case reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[fuel.Meter]():
 		prop = objectSchema(t, requestSchema, typ)
+	case reflect.TypeFor[int32]():
+		prop = map[string]any{"type": "integer", "format": "int32"}
+	case reflect.TypeFor[[]store.RegistrationEntry]():
+		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/RegistrationEntry"}, "maxItems": store.HistoryPageSize}
+	case reflect.TypeFor[[]vehicle.RegistrationRenewal]():
+		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/RegistrationRenewal"}}
 	case reflect.TypeFor[[]store.ReadingEntry]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/ReadingEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[store.Original]():
@@ -288,6 +301,27 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		t.Fatalf("define the JSON representation for %s (%s)", name, typ)
 	}
 	switch name {
+	case "coverage_status":
+		prop["enum"] = []any{"current", "expired", "upcoming", "unknown", "no_record"}
+		prop["description"] = "Current requires a dated term covering today. Unknown means incomplete dates. No_record means no registration on file."
+	case "issued_on":
+		prop["description"] = "Date of issue, which can precede the effective date."
+	case "starts_on":
+		prop["description"] = "First effective day. Omit if only the expiration is known."
+	case "expires_on":
+		prop["description"] = "Last valid day of this term, inclusive."
+	case "remind_on":
+		prop["description"] = "Optional date to begin reminders. Otherwise the client chooses a lead time."
+	case "current_expires_on":
+		prop["description"] = "Last day of the most recently started term covering today."
+	case "next_starts_on":
+		prop["description"] = "First recorded start after today. Check for a gap after the current term."
+	case "renewal_registration_id":
+		prop["description"] = "Term supplying the renewal deadline and optional reminder date."
+	case "renew_by":
+		prop["description"] = "Last day of continuous recorded coverage from today, or the known deadline when coverage is uncertain. Check coverage_status."
+	case "days_until_renewal":
+		prop["description"] = "Calendar days to renew_by. Zero means today. Negative means overdue."
 	case "added":
 		prop["description"] = "Time the original was uploaded."
 	case "display_name":

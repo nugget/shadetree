@@ -1,4 +1,4 @@
-package fuel
+package store
 
 import (
 	"context"
@@ -13,13 +13,14 @@ import (
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 // Exercise a single submission with an optional new meter observation and
-// a receipt already uploaded to the archive. The HTTP contract is still open.
+// a receipt already uploaded to the archive. Media uploads remain a test fixture.
 type purchase struct {
-	Fill      Fill                     `json:"fill"`
+	Fill      fuel.Fill                `json:"fill"`
 	Reading   *vehicle.OdometerReading `json:"reading,omitempty"`
 	ReceiptID *pgtype.UUID             `json:"receipt_id,omitempty"`
 }
@@ -39,26 +40,13 @@ func submit(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p pur
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/fuel-fills", p, func(tx pgx.Tx, id pgtype.UUID) error {
 		if r := p.Reading; r != nil {
-			var meter pgtype.UUID
-			err := tx.QueryRow(ctx, `INSERT INTO odometer_readings
-				(vehicle_id,observed_on,reading,unit,observed_at,time_zone)
-				VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-				r.VehicleID, r.ObservedOn, r.Reading, r.Unit, r.ObservedAt, r.TimeZone).Scan(&meter)
+			meter, err := insertReading(ctx, tx, pgtype.UUID{}, *r)
 			if err != nil {
 				return fmt.Errorf("save meter reading: %w", err)
 			}
 			f.OdometerReadingID = &meter
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO fuel_fills
-			(id,vehicle_id,odometer_reading_id,filled_on,filled_at,time_zone,volume,volume_unit,
-			 cost,currency,partial,fuel_economy_reset,fuel_grade,station,brand,latitude,longitude,
-			 location_accuracy_m,location_source,temperature_c,elevation_m,payment_source,
-			 payment_wallet,card_present,notes)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
-			id, f.VehicleID, f.OdometerReadingID, f.FilledOn, f.FilledAt, f.TimeZone, f.Volume, f.VolumeUnit,
-			f.Cost, f.Currency, f.Partial, f.FuelEconomyReset, f.FuelGrade, f.Station, f.Brand, f.Latitude, f.Longitude,
-			f.LocationAccuracyM, f.LocationSource, f.TemperatureC, f.ElevationM, f.PaymentSource,
-			f.PaymentWallet, f.CardPresent, f.Notes)
+		err := insertFill(ctx, tx, id, f)
 		if err != nil {
 			return fmt.Errorf("save fill: %w", err)
 		}
@@ -70,25 +58,6 @@ func submit(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p pur
 		}
 		return nil
 	})
-}
-
-func load(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (Fill, error) {
-	var f Fill
-	// Read numeric in text format so a zero retains the column scale.
-	formats := pgx.QueryResultFormatsByOID{pgtype.NumericOID: pgx.TextFormatCode}
-	err := db.QueryRow(ctx, `SELECT vehicle_id,odometer_reading_id,filled_on,filled_at,time_zone,volume,volume_unit,
-		cost,currency,partial,fuel_economy_reset,fuel_grade,station,brand,latitude,longitude,
-		location_accuracy_m,location_source,temperature_c,elevation_m,payment_source,payment_wallet,card_present,notes
-		FROM fuel_fills f WHERE id=$1 AND deleted IS NULL
-		AND EXISTS (SELECT FROM vehicles v WHERE v.id=f.vehicle_id AND v.deleted IS NULL)`, formats, id).Scan(
-		&f.VehicleID, &f.OdometerReadingID, &f.FilledOn, &f.FilledAt, &f.TimeZone, &f.Volume, &f.VolumeUnit,
-		&f.Cost, &f.Currency, &f.Partial, &f.FuelEconomyReset, &f.FuelGrade, &f.Station, &f.Brand, &f.Latitude, &f.Longitude,
-		&f.LocationAccuracyM, &f.LocationSource, &f.TemperatureC, &f.ElevationM, &f.PaymentSource, &f.PaymentWallet,
-		&f.CardPresent, &f.Notes)
-	if f.FilledAt != nil {
-		*f.FilledAt = f.FilledAt.UTC()
-	}
-	return f, err
 }
 
 func TestPurchase(t *testing.T) {
@@ -109,7 +78,7 @@ func TestPurchase(t *testing.T) {
 
 	// The pump, vehicle and card each supply independent facts. The local
 	// purchase day differs from the date of the same instant in UTC.
-	f := decode[Fill](t, `{
+	f := decode[fuel.Fill](t, `{
 		"vehicle_id":"00000000-0000-0000-0000-000000000002","filled_on":"2026-01-01",
 		"filled_at":"2026-01-02T06:10:00Z","time_zone":"-08:00","volume":25.0000,"volume_unit":"L",
 		"cost":42.5000,"currency":"CAD","fuel_grade":"Premium","station":"Example Stop","brand":"First",
@@ -167,7 +136,7 @@ func TestPurchase(t *testing.T) {
 		t.Fatalf("original units, price, attachment or attribution changed: %v", err)
 	}
 	f.OdometerReadingID = &reading
-	got, err := load(ctx, db, id)
+	got, _, err := FuelFill(ctx, db, id)
 	if err != nil || encode(t, got) != encode(t, f) {
 		t.Fatalf("fuel purchase changed on round trip: %v", err)
 	}
@@ -192,7 +161,7 @@ func TestFillHistory(t *testing.T) {
 
 	// Read back after the rebrand. Neither the shared point nor the latest
 	// station name should change what was recorded at an earlier visit.
-	visits := decode[[]Fill](t, `[
+	visits := decode[[]fuel.Fill](t, `[
 		{"filled_on":"2025-01-01","volume":10.0000,"volume_unit":"gal_us",
 		 "partial":true,"station":"Old Stop","brand":"Original","latitude":1.123456,"longitude":-1.654321},
 		{"filled_on":"2025-02-01","volume":5.0000,"volume_unit":"gal_us","cost":0.0000,
@@ -207,16 +176,21 @@ func TestFillHistory(t *testing.T) {
 		if err := db.QueryRow(ctx, "SELECT uuidv7()").Scan(&key); err != nil {
 			t.Fatal(err)
 		}
-		ids[i], err = submit(ctx, db, actor, key, purchase{Fill: visits[i]})
+		ids[i], err = CreateFill(ctx, db, actor, key, fuel.Purchase{Fill: visits[i]})
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
 	for i, id := range ids {
-		got, err := load(ctx, db, id)
+		got, _, err := FuelFill(ctx, db, id)
 		if err != nil || encode(t, got) != encode(t, visits[i]) {
 			t.Fatalf("visit %d changed on round trip: %v", i, err)
 		}
+	}
+	entries, next, err := FillHistory(ctx, db, car, 0)
+	if err != nil || len(entries) != 3 || next != nil || entries[0].ID != ids[2] ||
+		encode(t, entries[0].UnitPrice) != "1.6665" || encode(t, entries[1].UnitPrice) != "0.0000" || entries[2].UnitPrice != nil {
+		t.Fatalf("unexpected price history: %v", err)
 	}
 	var ok bool
 	err = db.QueryRow(ctx, `SELECT

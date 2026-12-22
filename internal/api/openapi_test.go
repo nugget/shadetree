@@ -203,6 +203,12 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"PUT " + attachmentPath + "/{id}": {input: "AttachmentInput", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428}},
 		"GET " + readingPath + "/{id}":    {success: "200", output: "OdometerReading", responseHeader: "ETag", errors: []int{404}},
 		"GET " + fillPath + "/{id}":       {success: "200", output: "FuelFill", responseHeader: "ETag", errors: []int{404}},
+		"PATCH " + readingPath + "/{id}": {
+			input: "ReadingReassignment", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428},
+		},
+		"PATCH " + fillPath + "/{id}": {
+			input: "FillReassignment", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428},
+		},
 		"PUT " + readingPath + "/{id}": {
 			input: "ReadingInput", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428},
 		},
@@ -255,7 +261,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		media := r.Content["application/json"]
 		var example errorResponse
 		if !strings.HasPrefix(ref, "#/components/responses/") || !matchesSchema(r.Content, "Error") ||
-			json.Unmarshal(media.Example, &example) != nil || example.Error != http.StatusText(status) ||
+			json.Unmarshal(media.Example, &example) != nil || example.Error != http.StatusText(status) || (status == 422 && example.Detail == "") ||
 			(status == 401 && !r.Headers["WWW-Authenticate"].Required) {
 			t.Errorf("%s has an invalid %d response", pattern, status)
 		}
@@ -311,6 +317,9 @@ func TestOpenAPIExamples(t *testing.T) {
 	request(t, h, 204, "PUT", path, token, tag, edit)
 	request(t, h, 412, "PUT", path, token, tag, edit)
 	vehicleID := strings.TrimPrefix(path, fleetPath+"/")
+	if _, err := db.Exec(t.Context(), "INSERT INTO vehicles(id,display_name) VALUES ($1,'Destination')", otherID); err != nil {
+		t.Fatal(err)
+	}
 	exampleID := doc.Paths["/vehicles/{id}"]["get"].example("path", "id")
 	for _, collection := range []string{"/odometer-readings", "/fuel-fills"} {
 		post := doc.Paths[collection]["post"]
@@ -322,6 +331,12 @@ func TestOpenAPIExamples(t *testing.T) {
 		resource := receipt.Header().Get("Location")
 		current := request(t, h, 200, "GET", resource, token, "", "")
 		edit := input(put)
+		patch := input(doc.Paths[collection+"/{id}"]["patch"])
+		var move fuel.Reassignment
+		if err := json.Unmarshal([]byte(patch), &move); err != nil || !move.VehicleID.Valid {
+			t.Fatal("expected a destination in the correction example")
+		}
+		patch = strings.Replace(patch, move.VehicleID.String(), otherID, 1)
 		if collection == "/fuel-fills" {
 			var f fuel.Fill
 			if err := json.Unmarshal(current.Body.Bytes(), &f); err != nil || f.OdometerReadingID == nil {
@@ -333,11 +348,18 @@ func TestOpenAPIExamples(t *testing.T) {
 				t.Fatal("expected a linked reading in the fill example")
 			}
 			edit = strings.ReplaceAll(edit, example.OdometerReadingID.String(), f.OdometerReadingID.String())
+			if move.OdometerReadingETag == nil || !strings.HasPrefix(*move.OdometerReadingETag, `"`) || !strings.HasSuffix(*move.OdometerReadingETag, `"`) {
+				t.Fatal("expected a quoted reading ETag")
+			}
+			reading := request(t, h, 200, "GET", readingPath+"/"+f.OdometerReadingID.String(), token, "", "")
+			patch = strings.Replace(patch, strconv.Quote(*move.OdometerReadingETag), strconv.Quote(reading.Header().Get("ETag")), 1)
 		}
 		version := current.Header().Get("ETag")
 		request(t, h, 204, "PUT", resource, token, version, edit)
 		request(t, h, 412, "PUT", resource, token, version, edit)
 		request(t, h, 200, "GET", path+collection, token, "", "")
+		current = request(t, h, 200, "GET", resource, token, "", "")
+		request(t, h, 204, "PATCH", resource, token, current.Header().Get("ETag"), patch)
 	}
 }
 

@@ -27,7 +27,7 @@ func request(t *testing.T, handler http.Handler, status int, method, path, token
 	if method == "POST" {
 		r.Header.Set("Idempotency-Key", condition)
 	}
-	if method == "PUT" && condition != "" {
+	if (method == "PUT" || method == "PATCH") && condition != "" {
 		r.Header.Set("If-Match", condition)
 	}
 	if body != "" {

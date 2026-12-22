@@ -20,7 +20,9 @@ Members and administrators can also create and edit
 [vehicle profiles](docs/design.md#vehicle-profiles),
 [odometer readings and fuel fills](docs/design.md#vehicle-history-api).
 Log a fill and its odometer reading in one request, even when the pump
-uses litres and the vehicle counts miles. [Upload a receipt or photo](docs/design.md#media-and-attachments)
+uses litres and the vehicle counts miles. If you picked the wrong vehicle,
+[move the fill and reading together](docs/design.md#correcting-the-vehicle)
+without losing the receipt. [Upload a receipt or photo](docs/design.md#media-and-attachments)
 once and attach it to each record it supports. Download the original
 from the vehicle’s attachment history.
 
@@ -69,8 +71,9 @@ retry an uncertain submission and find the evidence again.
 3. **Go records.** Generate SQL bindings from Go records. Check them
    against PostgreSQL grants and test the API with synthetic records.
 4. **API.** The interactive reference shows the required role for each
-   fleet, profile, odometer, fuel and attachment operation. Extend the
-   same transaction and retry handling to more vehicle history records.
+   fleet, profile, odometer, fuel and attachment operation. You can correct
+   the vehicle on a fill or reading. Extend the same transaction and retry
+   handling to more vehicle history records.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.

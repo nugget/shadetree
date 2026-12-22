@@ -398,6 +398,26 @@
         ],
         "type": "object"
       },
+      "FillReassignment": {
+        "additionalProperties": false,
+        "properties": {
+          "odometer_reading_etag": {
+            "description": "The linked reading’s ETag including its quotes. Required only when moving a fill with its reading.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id"
+        ],
+        "type": "object"
+      },
       "FillReplacement": {
         "additionalProperties": false,
         "properties": {
@@ -1279,6 +1299,19 @@
         ],
         "type": "object"
       },
+      "ReadingReassignment": {
+        "additionalProperties": false,
+        "properties": {
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id"
+        ],
+        "type": "object"
+      },
       "RecordReceipt": {
         "additionalProperties": false,
         "properties": {
@@ -1719,7 +1752,7 @@
         }
       },
       "InvalidHistory": {
-        "description": "Check dates, precision, units and links. An edit must retain the vehicle. A fill can use one reading from that vehicle. Each reading can belong to only one fill.",
+        "description": "Check dates, precision, units and links. PUT must retain the vehicle. Use PATCH to change it. A fill can use one reading from that vehicle. Each reading can belong to only one fill.",
         "content": {
           "application/json": {
             "schema": {
@@ -1727,7 +1760,7 @@
             },
             "example": {
               "error": "Unprocessable Entity",
-              "detail": "volume must be positive and fit numeric(9,4)"
+              "detail": "volume must be positive with at most 5 whole digits and 4 decimal places"
             }
           }
         }
@@ -1785,6 +1818,34 @@
             }
           }
         }
+      },
+      "InvalidReadingReassignment": {
+        "description": "Choose a different vehicle and check which records use the reading.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "move the reading with its fill or unlink it from the fill first"
+            }
+          }
+        }
+      },
+      "InvalidFillReassignment": {
+        "description": "Choose a different vehicle and check which records use the reading.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "supply odometer_reading_etag to move the reading too, or unlink it first with PUT"
+            }
+          }
+        }
       }
     }
   },
@@ -1792,7 +1853,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** Sending a create or replacement request changes real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List the active fleet**. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Reload the page to clear the token from the explorer."
+    "description": "**Requests run against this archive.** POST, PUT and PATCH change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List the active fleet**. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Reload the page to clear the token from the explorer."
   },
   "servers": [
     {
@@ -2444,6 +2505,90 @@
             "$ref": "#/components/responses/Unavailable"
           }
         }
+      },
+      "patch": {
+        "operationId": "reassignReading",
+        "tags": [
+          "Odometer"
+        ],
+        "summary": "Move an odometer reading to another vehicle",
+        "description": "Move an independent reading using its current ETag. A reading used by another record cannot move alone. For a linked purchase, move both through the fuel fill or unlink the reading first. IDs, attachments and all other fields stay intact.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000002"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Vehicle correction up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadingReassignment"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000009"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidReadingReassignment"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
       }
     },
     "/vehicles/{id}/fuel-fills": {
@@ -2799,6 +2944,91 @@
           },
           "422": {
             "$ref": "#/components/responses/InvalidHistory"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "reassignFill",
+        "tags": [
+          "Fuel"
+        ],
+        "summary": "Move a fuel fill to another vehicle",
+        "description": "Send the fill’s ETag in If-Match. If it has a reading, GET the reading and include its quoted ETag in the body to move both together. Omit odometer_reading_etag for an unlinked fill. To leave the reading behind, clear the link with PUT first and get a fresh fill ETag. Other links to the original vehicle block a paired move. IDs, attachments and all other fields stay intact.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000003"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Vehicle correction up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FillReassignment"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000009",
+                "odometer_reading_etag": "\"b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6\""
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidFillReassignment"
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"

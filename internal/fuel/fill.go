@@ -72,19 +72,19 @@ func (f Fill) Validate() error {
 		return validation.Error("volume unit must be L, gal_us or gal_imperial")
 	}
 	if !fits(f.Volume, 9, 4) || f.Volume.Int.Sign() <= 0 {
-		return validation.Error("volume must be positive and fit numeric(9,4)")
+		return validation.Error("volume must be positive with at most 5 whole digits and 4 decimal places")
 	}
 	if f.Cost != nil && (!fits(*f.Cost, 14, 4) || f.Cost.Int.Sign() < 0) {
-		return validation.Error("cost must be nonnegative and fit numeric(14,4)")
+		return validation.Error("cost must be nonnegative with at most 10 whole digits and 4 decimal places")
 	}
 	if f.Currency != nil && !knownCurrency(*f.Currency) {
 		return validation.Error("expected a current or historical ISO 4217 currency code")
 	}
 	if f.TemperatureC != nil && !fits(*f.TemperatureC, 5, 2) {
-		return validation.Error("temperature must fit numeric(5,2)")
+		return validation.Error("temperature_c allows at most 3 whole digits and 2 decimal places")
 	}
 	if f.ElevationM != nil && !fits(*f.ElevationM, 8, 2) {
-		return validation.Error("elevation must fit numeric(8,2)")
+		return validation.Error("elevation_m allows at most 6 whole digits and 2 decimal places")
 	}
 	return f.validateLocation()
 }
@@ -100,7 +100,7 @@ func (f Fill) validateLocation() error {
 		return validation.Error("invalid fill coordinates or more than six decimal places")
 	}
 	if a := f.LocationAccuracyM; a != nil && (!fits(*a, 8, 2) || a.Int.Sign() < 0) {
-		return validation.Error("location accuracy must be nonnegative and fit numeric(8,2)")
+		return validation.Error("location_accuracy_m must be nonnegative with at most 6 whole digits and 2 decimal places")
 	}
 	return nil
 }
@@ -140,4 +140,12 @@ type Purchase struct {
 type Meter struct {
 	Reading pgtype.Numeric `json:"reading"`
 	Unit    string         `json:"unit"`
+}
+
+// Reassignment corrects the vehicle on a purchase. If the fill links to a
+// reading, supply its entire quoted ETag to move both records together.
+// Otherwise leave OdometerReadingETag nil.
+type Reassignment struct {
+	VehicleID           pgtype.UUID `json:"vehicle_id"`
+	OdometerReadingETag *string     `json:"odometer_reading_etag,omitempty"`
 }

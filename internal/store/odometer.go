@@ -96,7 +96,7 @@ func ReplaceReading(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID
 			return ErrStaleRecord
 		}
 		if old.VehicleID != r.VehicleID {
-			return validation.Error("vehicle_id cannot change through PUT")
+			return validation.Error("use PATCH to change vehicle_id")
 		}
 		_, err = tx.Exec(ctx, readingUpdate, readingArgs(id, r)...)
 		return recordError(err)

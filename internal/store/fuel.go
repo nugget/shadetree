@@ -112,7 +112,7 @@ func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, v
 			return ErrStaleRecord
 		}
 		if old.VehicleID != f.VehicleID {
-			return validation.Error("vehicle_id cannot change through PUT")
+			return validation.Error("use PATCH to change vehicle_id")
 		}
 		if err := checkReadingLink(ctx, tx, f.VehicleID, old.OdometerReadingID, f.OdometerReadingID); err != nil {
 			return err

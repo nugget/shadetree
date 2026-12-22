@@ -46,30 +46,32 @@ func TestOpenAPISchemas(t *testing.T) {
 		t.Fatal(err)
 	}
 	schemas := map[string]any{
-		"Error":              objectSchema(t, responseSchema, reflect.TypeFor[errorResponse]()),
-		"Fleet":              objectSchema(t, responseSchema, reflect.TypeFor[fleetResponse]()),
-		"VehicleSummary":     objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Summary]()),
-		"VehicleReceipt":     objectSchema(t, responseSchema, reflect.TypeFor[recordReceipt]()),
-		"RecordReceipt":      objectSchema(t, responseSchema, reflect.TypeFor[recordReceipt]()),
-		"ReadingInput":       objectSchema(t, requestSchema, reflect.TypeFor[vehicle.OdometerReading]()),
-		"OdometerReading":    objectSchema(t, responseSchema, reflect.TypeFor[vehicle.OdometerReading]()),
-		"ReadingEntry":       objectSchema(t, responseSchema, reflect.TypeFor[store.ReadingEntry]()),
-		"ReadingHistory":     objectSchema(t, responseSchema, reflect.TypeFor[readingsResponse]()),
-		"NewFill":            objectSchema(t, requestSchema, reflect.TypeFor[fuel.Purchase]()),
-		"FillReplacement":    objectSchema(t, requestSchema, reflect.TypeFor[fuel.Fill]()),
-		"FuelFill":           objectSchema(t, responseSchema, reflect.TypeFor[fuel.Fill]()),
-		"FillEntry":          objectSchema(t, responseSchema, reflect.TypeFor[store.FillEntry]()),
-		"FillHistory":        objectSchema(t, responseSchema, reflect.TypeFor[fillsResponse]()),
-		"MediaUpload":        uploadSchema(t),
-		"FileContent":        fileSchema(),
-		"MediaMetadata":      objectSchema(t, requestSchema, reflect.TypeFor[media.Metadata]()),
-		"Original":           objectSchema(t, responseSchema, reflect.TypeFor[store.Original]()),
-		"AttachmentInput":    objectSchema(t, requestSchema, reflect.TypeFor[media.HistoryAttachment]()),
-		"Attachment":         objectSchema(t, responseSchema, reflect.TypeFor[media.HistoryAttachment]()),
-		"AttachmentEntry":    objectSchema(t, responseSchema, reflect.TypeFor[store.AttachmentEntry]()),
-		"AttachmentHistory":  objectSchema(t, responseSchema, reflect.TypeFor[attachmentsResponse]()),
-		"Vehicle":            objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Vehicle]()),
-		"VehicleReplacement": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle]()),
+		"Error":               objectSchema(t, responseSchema, reflect.TypeFor[errorResponse]()),
+		"Fleet":               objectSchema(t, responseSchema, reflect.TypeFor[fleetResponse]()),
+		"VehicleSummary":      objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Summary]()),
+		"VehicleReceipt":      objectSchema(t, responseSchema, reflect.TypeFor[recordReceipt]()),
+		"RecordReceipt":       objectSchema(t, responseSchema, reflect.TypeFor[recordReceipt]()),
+		"ReadingReassignment": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.ReadingReassignment]()),
+		"FillReassignment":    objectSchema(t, requestSchema, reflect.TypeFor[fuel.Reassignment]()),
+		"ReadingInput":        objectSchema(t, requestSchema, reflect.TypeFor[vehicle.OdometerReading]()),
+		"OdometerReading":     objectSchema(t, responseSchema, reflect.TypeFor[vehicle.OdometerReading]()),
+		"ReadingEntry":        objectSchema(t, responseSchema, reflect.TypeFor[store.ReadingEntry]()),
+		"ReadingHistory":      objectSchema(t, responseSchema, reflect.TypeFor[readingsResponse]()),
+		"NewFill":             objectSchema(t, requestSchema, reflect.TypeFor[fuel.Purchase]()),
+		"FillReplacement":     objectSchema(t, requestSchema, reflect.TypeFor[fuel.Fill]()),
+		"FuelFill":            objectSchema(t, responseSchema, reflect.TypeFor[fuel.Fill]()),
+		"FillEntry":           objectSchema(t, responseSchema, reflect.TypeFor[store.FillEntry]()),
+		"FillHistory":         objectSchema(t, responseSchema, reflect.TypeFor[fillsResponse]()),
+		"MediaUpload":         uploadSchema(t),
+		"FileContent":         fileSchema(),
+		"MediaMetadata":       objectSchema(t, requestSchema, reflect.TypeFor[media.Metadata]()),
+		"Original":            objectSchema(t, responseSchema, reflect.TypeFor[store.Original]()),
+		"AttachmentInput":     objectSchema(t, requestSchema, reflect.TypeFor[media.HistoryAttachment]()),
+		"Attachment":          objectSchema(t, responseSchema, reflect.TypeFor[media.HistoryAttachment]()),
+		"AttachmentEntry":     objectSchema(t, responseSchema, reflect.TypeFor[store.AttachmentEntry]()),
+		"AttachmentHistory":   objectSchema(t, responseSchema, reflect.TypeFor[attachmentsResponse]()),
+		"Vehicle":             objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Vehicle]()),
+		"VehicleReplacement":  objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle]()),
 		// A new vehicle has no odometer observations to link.
 		"NewVehicle": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle](), "odometer_in_id", "odometer_out_id"),
 	}
@@ -283,6 +285,8 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case "display_name":
 		prop["minLength"] = 1
 		prop["description"] = "Include at least one non-space character."
+	case "odometer_reading_etag":
+		prop["description"] = "The linked reading’s ETag including its quotes. Required only when moving a fill with its reading."
 	case "odometer":
 		prop["description"] = "New observation at the pump. Uses the fill’s vehicle, date, time and zone. Omit when supplying odometer_reading_id."
 	case "content_type":

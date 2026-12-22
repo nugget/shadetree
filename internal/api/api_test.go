@@ -185,7 +185,7 @@ func TestValidationDetail(t *testing.T) {
 	for _, tc := range []struct{ path, body, detail string }{
 		{fleetPath, `{"vin":"private"}`, "vehicle needs a display name"},
 		{readingPath, strings.Replace(standalone, `"mi"`, `"private"`, 1), "odometer reading unit must be mi or km"},
-		{fillPath, strings.Replace(minimalFill, "25,", "0,", 1) + `,"station":"private"}`, "volume must be positive and fit numeric(9,4)"},
+		{fillPath, strings.Replace(minimalFill, "25,", "0,", 1) + `,"station":"private"}`, "volume must be positive with at most 5 whole digits and 4 decimal places"},
 		{fillPath, minimalFill + `,"odometer":{"reading":-1,"unit":"mi"}}`, "odometer reading must be finite and nonnegative"},
 		{fillPath, minimalFill + `,"notes":"private\u0000"}`, "text fields cannot contain a zero byte"},
 	} {

@@ -141,6 +141,11 @@ func %sArgs(id pgtype.UUID, v %s) []any {
     return []any{%s}
 }
 `, b.name, b.record, join(args))
+	// A dedicated reassignment can update vehicle_id. The ordinary
+	// replacement still matches it in WHERE and never assigns it.
+	if b.table == "fuel_fills" || b.table == "odometer_readings" {
+		writable = append(writable, "vehicle_id")
+	}
 	fmt.Fprintf(grants, "{%q, %#v, %#v},\n", "public."+b.table, insert, writable)
 	return nil
 }

@@ -71,7 +71,7 @@ func readRecord[T any](s server, read func(context.Context, *pgxpool.Pool, pgtyp
 	}
 }
 
-func replaceRecord[T any](s server, replace func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, string, T) error) archiveHandler {
+func editRecord[T any](s server, edit func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, string, T) error) archiveHandler {
 	return func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
 		var id pgtype.UUID
 		if !parseID(r.PathValue("id"), &id) {
@@ -94,8 +94,8 @@ func replaceRecord[T any](s server, replace func(context.Context, *pgxpool.Pool,
 			return
 		}
 		version := tags[0][1 : len(tags[0])-1]
-		if err := replace(r.Context(), s.db, actor.ID, id, version, v); err != nil {
-			s.recordError(w, r, "replace", err)
+		if err := edit(r.Context(), s.db, actor.ID, id, version, v); err != nil {
+			s.recordError(w, r, "edit", err)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)

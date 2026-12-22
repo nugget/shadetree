@@ -67,27 +67,29 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"GET /api/v1/vehicles":      {store.Viewer, s.vehicles},
 		"POST /api/v1/vehicles":     {store.Member, createRecord(s, store.CreateVehicle)},
 		"GET /api/v1/vehicles/{id}": {store.Viewer, readRecord(s, store.VehicleProfile)},
-		"PUT /api/v1/vehicles/{id}": {store.Member, replaceRecord(s, store.ReplaceVehicle)},
+		"PUT /api/v1/vehicles/{id}": {store.Member, editRecord(s, store.ReplaceVehicle)},
 
 		"GET /api/v1/vehicles/{id}/odometer-readings": {store.Viewer, s.readings},
 		"POST /api/v1/odometer-readings":              {store.Member, createRecord(s, store.CreateReading)},
 		"GET /api/v1/odometer-readings/{id}":          {store.Viewer, readRecord(s, store.OdometerReading)},
-		"PUT /api/v1/odometer-readings/{id}":          {store.Member, replaceRecord(s, store.ReplaceReading)},
+		"PUT /api/v1/odometer-readings/{id}":          {store.Member, editRecord(s, store.ReplaceReading)},
+		"PATCH /api/v1/odometer-readings/{id}":        {store.Member, editRecord(s, store.ReassignReading)},
 
 		"GET /api/v1/vehicles/{id}/fuel-fills": {store.Viewer, s.fills},
 		"POST /api/v1/fuel-fills":              {store.Member, createRecord(s, store.CreateFill)},
 		"GET /api/v1/fuel-fills/{id}":          {store.Viewer, readRecord(s, store.FuelFill)},
-		"PUT /api/v1/fuel-fills/{id}":          {store.Member, replaceRecord(s, store.ReplaceFill)},
+		"PUT /api/v1/fuel-fills/{id}":          {store.Member, editRecord(s, store.ReplaceFill)},
+		"PATCH /api/v1/fuel-fills/{id}":        {store.Member, editRecord(s, store.ReassignFill)},
 
 		"POST /api/v1/media":             {store.Member, createWith(s, store.CreateMedia, s.readUpload)},
 		"GET /api/v1/media/{id}":         {store.Viewer, readRecord(s, store.Media)},
-		"PUT /api/v1/media/{id}":         {store.Member, replaceRecord(s, store.ReplaceMetadata)},
+		"PUT /api/v1/media/{id}":         {store.Member, editRecord(s, store.ReplaceMetadata)},
 		"GET /api/v1/media/{id}/content": {store.Viewer, s.download},
 
 		"GET /api/v1/vehicles/{id}/media-attachments": {store.Viewer, s.attachments},
 		"POST /api/v1/media-attachments":              {store.Member, createRecord(s, store.CreateAttachment)},
 		"GET /api/v1/media-attachments/{id}":          {store.Viewer, readRecord(s, store.Attachment)},
-		"PUT /api/v1/media-attachments/{id}":          {store.Member, replaceRecord(s, store.ReplaceAttachment)},
+		"PUT /api/v1/media-attachments/{id}":          {store.Member, editRecord(s, store.ReplaceAttachment)},
 	}
 }
 

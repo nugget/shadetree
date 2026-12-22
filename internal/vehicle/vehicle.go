@@ -118,3 +118,9 @@ func validUnit(unit string) bool {
 func validDate(d pgtype.Date) bool {
 	return d.Valid && d.InfinityModifier == pgtype.Finite
 }
+
+// ReadingReassignment identifies the destination vehicle for an independent
+// observation. A reading referenced by another record cannot move alone.
+type ReadingReassignment struct {
+	VehicleID pgtype.UUID `json:"vehicle_id"`
+}

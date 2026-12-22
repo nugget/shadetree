@@ -255,6 +255,12 @@ locations. Tokens also grant access to full profiles, odometer readings,
 fuel fills and their attachments. Revoke tokens whose holders should
 have less access. There is no summary-only token scope.
 
+Migration `0006` grants the application login permission to update
+`vehicle_id` on fuel fills and odometer readings. It leaves existing rows
+unchanged. Members and administrators can [correct the vehicle](design.md#correcting-the-vehicle)
+through PATCH. Allow PATCH through the reverse proxy alongside GET, POST
+and PUT.
+
 Migration `0005` converts regular accounts to members and keeps
 administrators as administrators. Existing tokens remain valid under
 the same expiry, revocation and account rules. No one becomes a viewer

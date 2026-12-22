@@ -58,7 +58,7 @@ func TestOpenAPISchemas(t *testing.T) {
 		"ReadingEntry":        objectSchema(t, responseSchema, reflect.TypeFor[store.ReadingEntry]()),
 		"ReadingHistory":      objectSchema(t, responseSchema, reflect.TypeFor[readingsResponse]()),
 		"NewFill":             objectSchema(t, requestSchema, reflect.TypeFor[fuel.Purchase]()),
-		"FillReplacement":     objectSchema(t, requestSchema, reflect.TypeFor[fuel.Fill]()),
+		"FillReplacement":     objectSchema(t, requestSchema, reflect.TypeFor[fuel.Replacement]()),
 		"FuelFill":            objectSchema(t, responseSchema, reflect.TypeFor[fuel.Fill]()),
 		"FillEntry":           objectSchema(t, responseSchema, reflect.TypeFor[store.FillEntry]()),
 		"FillHistory":         objectSchema(t, responseSchema, reflect.TypeFor[fillsResponse]()),
@@ -218,7 +218,9 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 			required = append(required, name)
 		}
 		prop := propertySchema(t, name, field.Type)
-		if name == "odometer_reading_id" && typ != reflect.TypeFor[media.HistoryAttachment]() && typ != reflect.TypeFor[store.AttachmentEntry]() {
+		if name == "odometer_reading_id" && typ == reflect.TypeFor[fuel.Replacement]() {
+			prop["description"] = "Keep the existing ID for a paired edit. Otherwise supply a reading on this vehicle or omit to unlink."
+		} else if name == "odometer_reading_id" && typ != reflect.TypeFor[media.HistoryAttachment]() && typ != reflect.TypeFor[store.AttachmentEntry]() {
 			prop["description"] = "Unused reading for this vehicle. Omit when recording a new reading at the pump."
 		}
 		// A write can explicitly clear a pointer. Reads omit nil fields.
@@ -262,7 +264,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		prop = map[string]any{"type": "boolean"}
 	case reflect.TypeFor[int]():
 		prop = map[string]any{"type": "integer", "minimum": 0}
-	case reflect.TypeFor[fuel.Meter]():
+	case reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[fuel.Meter]():
 		prop = objectSchema(t, requestSchema, typ)
 	case reflect.TypeFor[[]store.ReadingEntry]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/ReadingEntry"}, "maxItems": store.HistoryPageSize}
@@ -285,8 +287,10 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case "display_name":
 		prop["minLength"] = 1
 		prop["description"] = "Include at least one non-space character."
+	case "odometer_reading":
+		prop["description"] = "Optional complete replacement for the linked reading. Include odometer_reading_etag to edit both together."
 	case "odometer_reading_etag":
-		prop["description"] = "The linked reading’s ETag including its quotes. Required only when moving a fill with its reading."
+		prop["description"] = "The linked reading’s ETag including its quotes. Required only when editing or moving both records."
 	case "odometer":
 		prop["description"] = "New observation at the pump. Uses the fill’s vehicle, date, time and zone. Omit when supplying odometer_reading_id."
 	case "content_type":

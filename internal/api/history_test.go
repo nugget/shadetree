@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -274,5 +275,67 @@ func TestHistoryLocalTime(t *testing.T) {
 				t.Fatal("the retry changed the stored source zone")
 			}
 		})
+	}
+}
+
+func TestPairedPurchaseCorrection(t *testing.T) {
+	t.Parallel()
+	h, db, tech, editor := historyFixture(t)
+	const purchase = minimalFill + `,"filled_at":"2026-01-01T09:00:00+01:00","odometer":{"reading":12000,"unit":"mi"}}`
+	id := createdID(t, h, fillPath, tech, testKey, purchase)
+	path := fillPath + "/" + id
+	get := request(t, h, 200, "GET", path, editor, "", "")
+	var fill fuel.Fill
+	if err := json.Unmarshal(get.Body.Bytes(), &fill); err != nil || fill.OdometerReadingID == nil {
+		t.Fatal("missing pump reading")
+	}
+	meterID := fill.OdometerReadingID.String()
+	meter := readingPath + "/" + meterID
+	tag := func(path string) string {
+		return request(t, h, 200, "GET", path, editor, "", "").Header().Get("ETag")
+	}
+	readingTag := tag(meter)
+	// An ordinary replacement may change just the purchase day.
+	fillOnly := strings.ReplaceAll(get.Body.String(), "2026-01-01", "2026-01-02")
+	request(t, h, 204, "PUT", path, editor, get.Header().Get("ETag"), fillOnly)
+	if tag(meter) != readingTag {
+		t.Fatal("editing the fill changed its reading")
+	}
+	fillTag := tag(path)
+	base := strings.TrimSuffix(strings.TrimSpace(strings.ReplaceAll(fillOnly, "2026-01-02", "2026-01-04")), "}")
+	reading := `,"odometer_reading":{"vehicle_id":"` + carID + `","observed_on":"2026-01-03","observed_at":"2026-01-03T21:30:00-06:00","reading":12001,"unit":"mi"}`
+	etag := fmt.Sprintf(`,"odometer_reading_etag":%q`, readingTag)
+	both := base + reading + etag + "}"
+	for _, tc := range []struct {
+		status        int
+		version, body string
+	}{
+		{422, fillTag, base + reading + "}"},
+		{422, fillTag, base + etag + "}"},
+		{422, fillTag, strings.Replace(both, meterID, otherID, 1)},
+		{422, fillTag, base + strings.Replace(reading, carID, otherID, 1) + etag + "}"},
+		{422, fillTag, strings.Replace(both, "2026-01-03T", "2026-02-01T", 1)},
+		{412, get.Header().Get("ETag"), both},
+		{412, fillTag, base + reading + `,"odometer_reading_etag":"stale"}`},
+		// PostgreSQL rejects the fill after the reading has been written.
+		{422, fillTag, base + reading + etag + `,"notes":"private\u0000"}`},
+	} {
+		request(t, h, tc.status, "PUT", path, editor, tc.version, tc.body)
+		if tag(meter) != readingTag || tag(path) != fillTag {
+			t.Fatal("failed correction changed a record")
+		}
+	}
+	request(t, h, 204, "PUT", path, editor, fillTag, both)
+	if createdID(t, h, fillPath, tech, testKey, purchase) != id {
+		t.Fatal("lost purchase receipt")
+	}
+	var ok bool
+	err := db.QueryRow(t.Context(), `SELECT f.filled_on='2026-01-04' AND f.filled_at='2026-01-04 08:00Z' AND f.time_zone='+01:00'
+		AND r.observed_on='2026-01-03' AND r.observed_at='2026-01-04 03:30Z' AND r.time_zone='-06:00'
+		AND r.reading=12001 AND r.id=$2 AND r.changed_by=u.id AND f.changed_by=u.id
+		FROM fuel_fills f JOIN odometer_readings r ON r.id=f.odometer_reading_id
+		JOIN users u ON u.username='editor' WHERE f.id=$1`, id, meterID).Scan(&ok)
+	if err != nil || !ok {
+		t.Fatalf("lost independent dates, offsets or attribution: %v", err)
 	}
 }

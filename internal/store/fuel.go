@@ -105,7 +105,13 @@ func fill(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (fuel.Fi
 
 // ReplaceFill replaces the purchase on the original vehicle at the version
 // from [FuelFill]. Relinking or clearing the odometer leaves readings intact.
-func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, f fuel.Fill) error {
+// With an explicit reading and its quoted ETag, both replacements commit
+// together. A stale version on either record returns [ErrStaleRecord].
+func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, edit fuel.Replacement) error {
+	f := edit.Fill
+	if (edit.OdometerReading == nil) != (edit.OdometerReadingETag == nil) {
+		return validation.Error("supply odometer_reading and odometer_reading_etag together")
+	}
 	f.TimeZone = sourceZone(f.FilledAt, f.TimeZone)
 	if err := f.Validate(); err != nil {
 		return err
@@ -121,7 +127,14 @@ func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, v
 		if old.VehicleID != f.VehicleID {
 			return validation.Error("use PATCH to change vehicle_id")
 		}
-		if err := checkReadingLink(ctx, tx, f.VehicleID, old.OdometerReadingID, f.OdometerReadingID); err != nil {
+		if edit.OdometerReading != nil {
+			if old.OdometerReadingID == nil || !sameID(old.OdometerReadingID, f.OdometerReadingID) {
+				return validation.Error("keep the current odometer_reading_id when editing both records")
+			}
+			if err := replaceReading(ctx, tx, *old.OdometerReadingID, *edit.OdometerReadingETag, *edit.OdometerReading); err != nil {
+				return err
+			}
+		} else if err := checkReadingLink(ctx, tx, f.VehicleID, old.OdometerReadingID, f.OdometerReadingID); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, fillUpdate, fillArgs(id, f)...)

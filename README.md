@@ -73,9 +73,9 @@ retry an uncertain submission and find the evidence again.
 3. **Go records.** Generate SQL bindings from Go records. Check them
    against PostgreSQL grants and test the API with synthetic records.
 4. **API.** The interactive reference shows the required role for each
-   fleet, profile, odometer, fuel and attachment operation. You can correct
-   the vehicle on a fill or reading. Extend the same transaction and retry
-   handling to more vehicle history records.
+   fleet, profile, odometer, fuel and attachment operation. Fills and readings
+   keep their own local dates and can be corrected together. Extend the
+   same transaction and retry handling to more vehicle history records.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.

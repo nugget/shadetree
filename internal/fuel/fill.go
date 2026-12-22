@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/nugget/shadetree/internal/validation"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 // Fill holds the writable fields of a fuel purchase. FilledOn is the local
@@ -149,6 +150,15 @@ type Purchase struct {
 type Meter struct {
 	Reading pgtype.Numeric `json:"reading"`
 	Unit    string         `json:"unit"`
+}
+
+// Replacement edits a fill alone by default. To correct its existing
+// reading too, keep the link and include the complete reading and its
+// quoted ETag. The two observations can have different dates and times.
+type Replacement struct {
+	Fill
+	OdometerReading     *vehicle.OdometerReading `json:"odometer_reading,omitempty"`
+	OdometerReadingETag *string                  `json:"odometer_reading_etag,omitempty"`
 }
 
 // Reassignment corrects the vehicle on a purchase. If the fill links to a

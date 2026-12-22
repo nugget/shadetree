@@ -343,8 +343,8 @@ visit's station name, brand and optional location even after a rebrand.
 Record card presence only when known, independently of the payment wallet.
 
 To log an observation at the pump, include `odometer` on the fill POST.
-The reading shares the fill's vehicle, day, instant and source zone. A
-single transaction saves both records and the retry receipt.
+The reading starts with the fill’s vehicle, day, instant and source zone.
+One transaction saves both records and the retry receipt.
 
 ```json
 {
@@ -362,6 +362,15 @@ The receipt identifies the fill. GET that fill to find its
 `odometer_reading_id`. You can also supply an existing reading ID on POST
 or leave both fields out. Each reading can serve only one fill on the same
 vehicle. PUT can change or clear the link while preserving the observation.
+Each record keeps its own date and time. Correcting one leaves the other alone.
+
+To correct both in one request, GET the fill and its linked reading. Edit
+the two complete records and PUT the fill with its quoted ETag in
+`If-Match`. Keep `odometer_reading_id` unchanged. Include the complete
+edited reading as `odometer_reading` and its quoted ETag as
+`odometer_reading_etag`. A stale version returns 412 and neither edit
+is saved. Omit both extra fields for a normal fill edit.
+
 Each fill history entry includes the derived `unit_price` rounded to four
 decimal places when cost is known. Use the fill ID to [attach a pump
 receipt](#media-and-attachments). Fuel economy calculations remain outside

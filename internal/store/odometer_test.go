@@ -13,6 +13,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
@@ -184,5 +185,53 @@ func waitForBlockedWrites(ctx context.Context, db *pgxpool.Pool, count int) erro
 			return ctx.Err()
 		case <-ticker.C:
 		}
+	}
+}
+
+func TestEditWhileMovingHistory(t *testing.T) {
+	t.Parallel()
+	for _, kind := range []string{"reading", "fill"} {
+		t.Run(kind, func(t *testing.T) {
+			db := dbtest.NewPool(t)
+			ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			actor, car, id := checkpointFixture(t, db)
+			change := `UPDATE odometer_readings SET vehicle_id=$1 WHERE id=$2`
+			r, tag, err := OdometerReading(ctx, db, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			edit := func() error { return ReplaceReading(ctx, db, actor, id, tag, r) }
+			if kind == "fill" {
+				err := db.QueryRow(ctx, `INSERT INTO fuel_fills(vehicle_id,filled_on,volume,volume_unit)
+					VALUES ($1,'2026-01-01',10,'L') RETURNING id`, car).Scan(&id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				f, version, err := FuelFill(ctx, db, id)
+				if err != nil {
+					t.Fatal(err)
+				}
+				change = `UPDATE fuel_fills SET vehicle_id=$1 WHERE id=$2`
+				edit = func() error { return ReplaceFill(ctx, db, actor, id, version, fuel.Replacement{Fill: f}) }
+			}
+			var dest pgtype.UUID
+			if err := db.QueryRow(ctx, `INSERT INTO vehicles(display_name) VALUES ('Other') RETURNING id`).Scan(&dest); err != nil {
+				t.Fatal(err)
+			}
+			var wg sync.WaitGroup
+			var editErr error
+			err = database.Write(ctx, db, actor, func(tx pgx.Tx) error {
+				if _, err := tx.Exec(ctx, change, dest, id); err != nil {
+					return err
+				}
+				wg.Go(func() { editErr = edit() })
+				return waitForBlockedWrites(ctx, db, 1)
+			})
+			wg.Wait()
+			if err != nil || !errors.Is(editErr, ErrStaleRecord) {
+				t.Fatalf("move: %v, concurrent edit: %v, want stale record", err, editErr)
+			}
+		})
 	}
 }

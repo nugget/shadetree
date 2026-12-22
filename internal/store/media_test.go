@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -231,4 +233,46 @@ func TestSharedPhoto(t *testing.T) {
 	edit("UPDATE media_attachments SET deleted=NULL WHERE id=$1", guideLink)
 	checkLink(t, db, guideLink, actor, &reference)
 	checkLink(t, db, jobLink, actor, &visit)
+}
+
+func TestMeasurementAttachmentWaitsForSet(t *testing.T) {
+	t.Parallel()
+	db := dbtest.NewPool(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	var actor, key, file, set, reading pgtype.UUID
+	err := db.QueryRow(ctx, `WITH
+        tech AS (INSERT INTO users(username) VALUES ('operator') RETURNING id),
+        photo AS (INSERT INTO media(content_type,content) VALUES ('image/jpeg','synthetic') RETURNING id),
+        car AS (INSERT INTO vehicles(display_name) VALUES ('Example') RETURNING id),
+        metric AS (INSERT INTO metrics(name) VALUES ('Thickness') RETURNING id),
+        panel AS (INSERT INTO measurement_sets(vehicle_id,observed_on) SELECT id,CURRENT_DATE FROM car RETURNING id),
+        results AS (INSERT INTO measurements(measurement_set_id,metric_id,value,unit)
+            SELECT panel.id,metric.id,n,'mm' FROM panel,metric,generate_series(1,2) n RETURNING id)
+        SELECT tech.id,uuidv7(),photo.id,panel.id,results.id FROM tech,photo,panel,results LIMIT 1`).
+		Scan(&actor, &key, &file, &set, &reading)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	var attachErr error
+	err = database.Write(ctx, db, actor, func(tx pgx.Tx) error {
+		if _, _, err := observation(ctx, tx, set, true); err != nil {
+			return err
+		}
+		wg.Go(func() {
+			_, attachErr = CreateAttachment(ctx, db, actor, key, media.HistoryAttachment{MediaID: file, MeasurementID: &reading})
+		})
+		if err := waitForBlockedWrites(ctx, db, 1); err != nil {
+			return err
+		}
+		// The queued attachment must leave this result unlocked and then
+		// see its withdrawal after the set lock is released.
+		_, err := tx.Exec(ctx, "UPDATE measurements SET deleted=now() WHERE id=$1", reading)
+		return err
+	})
+	wg.Wait()
+	if err != nil || !errors.Is(attachErr, ErrRecordNotFound) {
+		t.Fatalf("withdrawal: %v, attachment: %v", err, attachErr)
+	}
 }

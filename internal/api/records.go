@@ -175,6 +175,8 @@ func decodeInstant(data []byte, instant *time.Time) error {
 	return nil
 }
 
+const replaceSetPattern = "PUT /api/v1/measurement-sets/{id}"
+
 func (s server) readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
 	if r.URL.RawQuery != "" {
 		s.fail(r.Context(), w, http.StatusBadRequest)
@@ -185,7 +187,11 @@ func (s server) readJSON(w http.ResponseWriter, r *http.Request, target any) boo
 		s.fail(r.Context(), w, http.StatusUnsupportedMediaType)
 		return false
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+	limit := int64(64 << 10)
+	if r.Pattern == replaceSetPattern {
+		limit = store.MaxMeasurementSetBytes
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
 	var large *http.MaxBytesError
 	if errors.As(err, &large) {
 		s.fail(r.Context(), w, http.StatusRequestEntityTooLarge)

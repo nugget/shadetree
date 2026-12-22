@@ -36,6 +36,20 @@ func lockEndpoints(ctx context.Context, tx pgx.Tx, a media.HistoryAttachment) er
 		return recordError(err)
 	}
 	switch {
+	case a.MeasurementSetID != nil:
+		return recordError(tx.QueryRow(ctx, "SELECT 1"+visibleSets+" AND s.id=$1 FOR SHARE", a.MeasurementSetID).Scan(&found))
+	case a.MeasurementID != nil:
+		// Corrections and withdrawals lock the set first. Check the reading
+		// in a fresh snapshot in case it was withdrawn while we waited.
+		var setID pgtype.UUID
+		err := tx.QueryRow(ctx, "SELECT s.id"+visibleSets+`
+            AND s.id=(SELECT measurement_set_id FROM public.measurements WHERE id=$1)
+            FOR SHARE OF s,v`, a.MeasurementID).Scan(&setID)
+		if err != nil {
+			return recordError(err)
+		}
+		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.measurements
+            WHERE id=$1 AND measurement_set_id=$2 AND deleted IS NULL FOR SHARE`, a.MeasurementID, setID).Scan(&found))
 	case a.FuelFillID != nil:
 		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.fuel_fills f
             JOIN public.vehicles v ON v.id=f.vehicle_id
@@ -77,11 +91,13 @@ const visibleAttachments = `
     LEFT JOIN public.registrations g ON g.id=a.registration_id AND g.deleted IS NULL
     LEFT JOIN public.work_records w ON w.id=a.work_record_id AND w.deleted IS NULL
     LEFT JOIN public.squawks q ON q.id=a.squawk_id AND q.deleted IS NULL
-    JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id,g.vehicle_id,w.vehicle_id,q.vehicle_id)
+    LEFT JOIN public.measurements x ON x.id=a.measurement_id AND x.deleted IS NULL
+    LEFT JOIN public.measurement_sets s ON s.id=coalesce(a.measurement_set_id,x.measurement_set_id) AND s.deleted IS NULL
+    JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id,g.vehicle_id,w.vehicle_id,q.vehicle_id,s.vehicle_id)
     WHERE v.deleted IS NULL AND a.deleted IS NULL AND m.deleted IS NULL`
 
 // AttachmentHistory lists direct attachments and those on a vehicle's fills,
-// readings, registrations, work and squawks. Newest first. Supply a nonnegative offset.
+// readings, registrations, work, squawks and measurements. Newest first. Supply a nonnegative offset.
 // A nil next offset marks the last page of up to [HistoryPageSize] entries.
 func AttachmentHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]AttachmentEntry, *int, error) {
 	return historyPage(ctx, db, vehicleID, offset, "SELECT a.id,"+attachmentColumns+","+originalColumns+visibleAttachments+
@@ -129,7 +145,8 @@ func ReplaceAttachment(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.U
 		if old.MediaID != a.MediaID || !sameID(old.VehicleID, a.VehicleID) ||
 			!sameID(old.OdometerReadingID, a.OdometerReadingID) || !sameID(old.FuelFillID, a.FuelFillID) ||
 			!sameID(old.RegistrationID, a.RegistrationID) || !sameID(old.WorkRecordID, a.WorkRecordID) ||
-			!sameID(old.SquawkID, a.SquawkID) {
+			!sameID(old.SquawkID, a.SquawkID) || !sameID(old.MeasurementSetID, a.MeasurementSetID) ||
+			!sameID(old.MeasurementID, a.MeasurementID) {
 			return validation.Error("attachment media and target cannot change")
 		}
 		if err := lockEndpoints(ctx, tx, a); err != nil {

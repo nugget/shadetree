@@ -53,6 +53,8 @@ check for records using a reading through `active_reading_references`.
 cover terms, the renewal view and attachments to a term.
 [Workshop grants](../internal/database/migrations/0009_workshop_history.sql)
 add work history, squawks and a limited technician directory.
+[Measurement grants](../internal/database/migrations/0010_measurement_access.sql)
+cover metrics, sets, individual readings and evidence for both levels.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -339,9 +341,11 @@ in `If-Match` and no request body. Each URL starts with `/api/v1`.
 
 | Record | Effect |
 | --- | --- |
-| `/services/{id}` and `/workshops/{id}` | Retires a definition. Its name and past uses remain visible. |
-| `/work-records/{id}` | Hides the visit, its service credit and its attachments. Readings and squawks remain. |
-| `/squawks/{id}` | Hides the report and its attachments. Release any hold and correct active visit links first. |
+| `/services/{id}`, `/workshops/{id}` and `/metrics/{id}` | Retires a definition. Its name and past uses remain visible. |
+| `/work-records/{id}` | Hides the visit, its service credit and its attachments. Correct linked measurements first. Odometer readings and squawks remain. |
+| `/squawks/{id}` | Hides the report and its attachments. Release any hold and correct active visit and measurement links first. |
+| `/measurement-sets/{id}` | Hides the observation, all readings and their attachments. |
+| `/measurement-sets/{id}/readings/{reading_id}` | Hides one reading and its attachments. Use the set ETag. Withdraw the whole set for its last reading. |
 | `/registrations/{id}` | Hides the term and its attachments. The renewal list reflects the remaining terms. |
 | `/fuel-fills/{id}` | Hides the purchase and its attachments. The reading stays available for another fill on that vehicle. |
 | `/odometer-readings/{id}` | Hides the reading and its attachments. An active fill, vehicle checkpoint or other record using the value blocks withdrawal with 422. Correct that record first. |
@@ -364,7 +368,8 @@ If a record was filed under the wrong vehicle, PATCH its individual URL
 with `Content-Type: application/json` and its current quoted ETag in
 `If-Match`. Members and administrators can make this correction. Send only
 `{"vehicle_id":"01947b6a-cb00-7000-8000-000000000009"}` for a registration, an
-independent reading, an unlinked work record or a fill without a reading.
+independent reading, an unlinked work record or measurement set, or a fill
+without a reading.
 A [squawk](#squawks) uses a reassignment decision with notes. Vehicle-specific
 links can prevent a move even when the linked record has been withdrawn.
 
@@ -589,16 +594,67 @@ The API does not yet calculate the next service or allocate invoice costs.
 
 ## Measurement records
 
-A set owns the context shared by one or more readings. For example, a pad
-inspection after unloading a trailer can name the track event and still
-keep its actual observation day. A spot reading uses the same representation.
-Four-corner pad entry is an optional helper. A negative rotor finding is
-explicit false. An unchecked rotor has no result.
+Save the readings taken together in one set. A single spot check is a
+set of one. A later check gets its own set, even on the same day. Each
+URL below starts with `/api/v1`. Use the [usual creation key and version
+headers](#vehicle-profiles).
 
-The measurement tests save a whole set in a single transaction. They use
-the pgx text wire format for numeric results so a zero retains its original
-decimal scale. The Go value remains a number. Measurement storage remains
-a test fixture and uses the shared create transaction.
+GET `/metrics` for the site's definitions, including inactive ones.
+POST `/metrics` with a `name`, optional `description` and `result_kind`
+of `numeric` or `boolean`. GET and PUT `/metrics/{id}` to correct an
+active definition. Its result kind is permanent. Retiring a metric
+preserves existing results and allows corrections to them.
+
+POST `/measurement-sets` with the vehicle, local observation day and
+one or more readings. The server saves all of them together. For a lab
+panel, use the sample date and the vehicle's odometer at collection.
+Record miles on the oil as a separate metric only if known. Use the
+sample column for readings. Keep report dates, reference ranges,
+historical averages and recommendations with the original report.
+A report can be the evidence for the entire panel.
+
+```json
+{
+  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+  "observed_on": "2026-06-10",
+  "readings": [
+    {"metric_id": "01947b6a-cb00-7000-8000-000000000041", "value": 0.0100, "unit": "ppm", "qualifier": "<"},
+    {"metric_id": "01947b6a-cb00-7000-8000-000000000042", "unit": "%", "qualifier": "TR"},
+    {"metric_id": "01947b6a-cb00-7000-8000-000000000043", "value": 0.00, "unit": "%"}
+  ]
+}
+```
+
+Use the original unit for numeric readings. A bound needs its value.
+A trace finding uses `TR` or `trace` without a value. For a yes/no check
+send `boolean_value` alone, including `false` for a checked condition
+that was absent. Omit unperformed checks.
+
+For a pad check, use the same metric with positions `left_front`,
+`right_front`, `left_rear` and `right_rear`. Set `point` to distinguish
+inner and outer pads when measured separately. See **Record a measurement
+set** in the [interactive reference](install.md#interactive-api-reference).
+A reading can identify a known `tire_id` even while the tire is in storage.
+
+Link a set to a known `work_record_id`, `squawk_id`, `odometer_reading_id`
+or `event_id` on the same vehicle. Links are optional and explicit.
+An inspection after unloading can refer to a track day several days
+earlier. Event and tire creation have no API routes yet. A measurement
+does not close a squawk, release a restriction or grant service credit.
+
+GET `/vehicles/{id}/measurement-sets` for up to 50 sets per page in
+`measurement_sets`. Follow `next_offset` as for [fuel fills](#vehicle-history-api).
+GET `/measurement-sets/{id}` for the editable record. PUT the complete
+set with the current `If-Match` and every existing reading ID exactly
+once. Keep IDs with their readings when reordering. Omit the ID to add
+a missed reading. The ETag covers all results. Only administrators can
+[withdraw](#withdrawing-records) one reading or the entire set.
+
+POST accepts up to 64 KiB. PUT accepts up to 128 KiB to make room for
+reading IDs. A larger request returns 413. Before saving either request,
+Shadetree checks that the individual GET response fits in 128 KiB. If it
+would exceed that limit, the API returns 422 and saves nothing. Shorten
+notes or split a large panel into smaller sets.
 
 ## Media and attachments
 
@@ -630,8 +686,9 @@ as for vehicle history.
    ```
 
    For other targets, use `registration_id`, `odometer_reading_id`, `vehicle_id`,
-   `work_record_id` or `squawk_id` on a separate link for each record. The caption
-   is optional and belongs only to that link. A second active link for
+   `work_record_id`, `squawk_id`, `measurement_set_id` or `measurement_id`.
+   Use the set ID for a shared report or the reading ID for a detail photo.
+   Each link has its own optional caption. A second active link for
    the same pair returns 422.
 3. Read `GET /api/v1/vehicles/{id}/media-attachments` for all attachments,
    newest link first. Each page contains up to 50 entries

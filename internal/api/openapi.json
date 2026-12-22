@@ -63,6 +63,26 @@
             "required": [
               "squawk_id"
             ]
+          },
+          {
+            "properties": {
+              "measurement_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "measurement_id"
+            ]
+          },
+          {
+            "properties": {
+              "measurement_set_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "measurement_set_id"
+            ]
           }
         ],
         "properties": {
@@ -70,6 +90,14 @@
             "type": "string"
           },
           "fuel_fill_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "measurement_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "measurement_set_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -165,6 +193,26 @@
             "required": [
               "squawk_id"
             ]
+          },
+          {
+            "properties": {
+              "measurement_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "measurement_id"
+            ]
+          },
+          {
+            "properties": {
+              "measurement_set_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "measurement_set_id"
+            ]
           }
         ],
         "properties": {
@@ -176,6 +224,14 @@
             "type": "string"
           },
           "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "measurement_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "measurement_set_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -296,6 +352,26 @@
             "required": [
               "squawk_id"
             ]
+          },
+          {
+            "properties": {
+              "measurement_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "measurement_id"
+            ]
+          },
+          {
+            "properties": {
+              "measurement_set_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "measurement_set_id"
+            ]
           }
         ],
         "properties": {
@@ -303,6 +379,20 @@
             "type": "string"
           },
           "fuel_fill_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "measurement_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "measurement_set_id": {
             "format": "uuid",
             "type": [
               "string",
@@ -1029,6 +1119,482 @@
         ],
         "type": "object"
       },
+      "Measurement": {
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "boolean_value": {
+                "type": "null"
+              },
+              "qualifier": {
+                "enum": [
+                  "TR",
+                  "trace"
+                ]
+              },
+              "unit": {
+                "type": "string"
+              },
+              "value": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "qualifier",
+              "unit"
+            ]
+          },
+          {
+            "properties": {
+              "boolean_value": {
+                "type": "null"
+              },
+              "qualifier": {
+                "not": {
+                  "enum": [
+                    "TR",
+                    "trace"
+                  ]
+                }
+              },
+              "unit": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "value",
+              "unit"
+            ]
+          },
+          {
+            "properties": {
+              "boolean_value": {
+                "type": "boolean"
+              },
+              "qualifier": {
+                "type": "null"
+              },
+              "unit": {
+                "type": "null"
+              },
+              "value": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "boolean_value"
+            ]
+          }
+        ],
+        "properties": {
+          "boolean_value": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "metric_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "point": {
+            "type": "string"
+          },
+          "position": {
+            "type": "string"
+          },
+          "qualifier": {
+            "description": "Use a comparison such as < with a numeric bound. Supply TR or trace without a value for a trace finding.",
+            "type": "string"
+          },
+          "tire_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "unit": {
+            "description": "Original unit for a numeric result, such as mm, ppm or Shore A.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "value": {
+            "description": "Exact decimal in the original unit. Keep the recorded precision, including zeros.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "metric_id",
+          "id"
+        ],
+        "type": "object"
+      },
+      "MeasurementEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "observed_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/Measurement"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "squawk_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "observed_on",
+          "readings"
+        ],
+        "type": "object"
+      },
+      "MeasurementHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "measurement_sets": {
+            "items": {
+              "$ref": "#/components/schemas/MeasurementEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "measurement_sets"
+        ],
+        "type": "object"
+      },
+      "MeasurementInput": {
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "boolean_value": {
+                "type": "null"
+              },
+              "qualifier": {
+                "enum": [
+                  "TR",
+                  "trace"
+                ]
+              },
+              "unit": {
+                "type": "string"
+              },
+              "value": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "qualifier",
+              "unit"
+            ]
+          },
+          {
+            "properties": {
+              "boolean_value": {
+                "type": "null"
+              },
+              "qualifier": {
+                "not": {
+                  "enum": [
+                    "TR",
+                    "trace"
+                  ]
+                }
+              },
+              "unit": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "value",
+              "unit"
+            ]
+          },
+          {
+            "properties": {
+              "boolean_value": {
+                "type": "boolean"
+              },
+              "qualifier": {
+                "type": "null"
+              },
+              "unit": {
+                "type": "null"
+              },
+              "value": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "boolean_value"
+            ]
+          }
+        ],
+        "properties": {
+          "boolean_value": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metric_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "point": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "qualifier": {
+            "description": "Use a comparison such as < with a numeric bound. Supply TR or trace without a value for a trace finding.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tire_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "description": "Original unit for a numeric result, such as mm, ppm or Shore A.",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "description": "Exact decimal in the original unit. Keep the recorded precision, including zeros.",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "metric_id"
+        ],
+        "type": "object"
+      },
+      "MeasurementReassignment": {
+        "additionalProperties": false,
+        "properties": {
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id"
+        ],
+        "type": "object"
+      },
+      "MeasurementReplacement": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "observed_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/MeasurementInput"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "squawk_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "observed_on",
+          "readings"
+        ],
+        "type": "object"
+      },
+      "MeasurementSet": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "observed_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/Measurement"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "squawk_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "observed_on",
+          "readings"
+        ],
+        "type": "object"
+      },
       "MediaEntry": {
         "additionalProperties": false,
         "properties": {
@@ -1126,6 +1692,80 @@
         },
         "required": [
           "file"
+        ],
+        "type": "object"
+      },
+      "Metric": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "result_kind": {
+            "description": "Fixed for the life of the metric.",
+            "enum": [
+              "numeric",
+              "boolean"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "result_kind"
+        ],
+        "type": "object"
+      },
+      "MetricDirectory": {
+        "additionalProperties": false,
+        "properties": {
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/MetricEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "metrics"
+        ],
+        "type": "object"
+      },
+      "MetricEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "inactive": {
+            "type": "boolean"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "result_kind": {
+            "description": "Fixed for the life of the metric.",
+            "enum": [
+              "numeric",
+              "boolean"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "result_kind",
+          "inactive"
         ],
         "type": "object"
       },
@@ -1332,6 +1972,211 @@
           "filled_on",
           "volume",
           "volume_unit"
+        ],
+        "type": "object"
+      },
+      "NewMeasurement": {
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "boolean_value": {
+                "type": "null"
+              },
+              "qualifier": {
+                "enum": [
+                  "TR",
+                  "trace"
+                ]
+              },
+              "unit": {
+                "type": "string"
+              },
+              "value": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "qualifier",
+              "unit"
+            ]
+          },
+          {
+            "properties": {
+              "boolean_value": {
+                "type": "null"
+              },
+              "qualifier": {
+                "not": {
+                  "enum": [
+                    "TR",
+                    "trace"
+                  ]
+                }
+              },
+              "unit": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "value",
+              "unit"
+            ]
+          },
+          {
+            "properties": {
+              "boolean_value": {
+                "type": "boolean"
+              },
+              "qualifier": {
+                "type": "null"
+              },
+              "unit": {
+                "type": "null"
+              },
+              "value": {
+                "type": "null"
+              }
+            },
+            "required": [
+              "boolean_value"
+            ]
+          }
+        ],
+        "properties": {
+          "boolean_value": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "metric_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "point": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "qualifier": {
+            "description": "Use a comparison such as < with a numeric bound. Supply TR or trace without a value for a trace finding.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tire_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "description": "Original unit for a numeric result, such as mm, ppm or Shore A.",
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "description": "Exact decimal in the original unit. Keep the recorded precision, including zeros.",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "metric_id"
+        ],
+        "type": "object"
+      },
+      "NewMeasurementSet": {
+        "additionalProperties": false,
+        "properties": {
+          "event_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "observed_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "readings": {
+            "items": {
+              "$ref": "#/components/schemas/NewMeasurement"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "squawk_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "observed_on",
+          "readings"
         ],
         "type": "object"
       },
@@ -3548,6 +4393,19 @@
           }
         }
       },
+      "MeasurementReplacementTooLarge": {
+        "description": "The measurement set replacement exceeds 128 KiB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Request Entity Too Large"
+            }
+          }
+        }
+      },
       "UnsupportedMediaType": {
         "description": "Send application/json without a Content-Encoding header.",
         "content": {
@@ -3719,7 +4577,7 @@
             },
             "example": {
               "error": "Unprocessable Entity",
-              "detail": "another active record still uses this odometer reading"
+              "detail": "another active record still references this entry"
             }
           }
         }
@@ -3823,7 +4681,7 @@
         }
       },
       "SquawkInUse": {
-        "description": "An outstanding restriction or an active visit link prevents withdrawal.",
+        "description": "An outstanding restriction, visit or measurement link prevents withdrawal.",
         "content": {
           "application/json": {
             "schema": {
@@ -3832,6 +4690,76 @@
             "example": {
               "error": "Unprocessable Entity",
               "detail": "release the restriction before withdrawing the squawk"
+            }
+          }
+        }
+      },
+      "VisitInUse": {
+        "description": "Correct or withdraw measurements linked to this visit first.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "another active record still references this entry"
+            }
+          }
+        }
+      },
+      "InvalidMetric": {
+        "description": "Use a nonblank name and the same result kind throughout the life of the metric.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "result_kind must be numeric or boolean"
+            }
+          }
+        }
+      },
+      "InvalidMeasurement": {
+        "description": "Check the observation day, links and readings against the chosen metric kinds. Include existing reading IDs on PUT. The saved set with all assigned IDs must fit in 128 KiB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "supply a finite numeric value or a trace finding"
+            }
+          }
+        }
+      },
+      "InvalidMeasurementMove": {
+        "description": "Unlink vehicle-specific records before moving this observation.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "unlink the odometer reading, event, visit and squawk before changing vehicles"
+            }
+          }
+        }
+      },
+      "LastMeasurement": {
+        "description": "The set needs at least one visible reading.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "withdraw the whole observation to remove its last reading"
             }
           }
         }
@@ -3885,8 +4813,12 @@
       "description": "Record in-house jobs and third-party visits, including their actual services, participants and outcomes. Attach invoices and photos using work_record_id."
     },
     {
+      "name": "Measurements",
+      "description": "Choose site metrics, then submit one or more readings taken together. Attach a report to the set or a photo to an individual reading."
+    },
+    {
       "name": "Media",
-      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading, registration, work record or squawk it supports. Use a separate creation key for each request."
+      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading, registration, work record, squawk, measurement set or result it supports. Use a separate creation key for each request."
     }
   ],
   "paths": {
@@ -6966,7 +7898,7 @@
           "Squawks"
         ],
         "summary": "Withdraw a mistaken report",
-        "description": "Release any restriction and correct active visit links first. Use the current quoted ETag and send no body. Original files remain downloadable.\n\nMinimum role is **admin**.",
+        "description": "Release any restriction and correct active visit and measurement links first. Use the current quoted ETag and send no body. Original files remain downloadable.\n\nMinimum role is **admin**.",
         "x-shadetree-minimum-role": "admin",
         "parameters": [
           {
@@ -7562,7 +8494,7 @@
           "Work records"
         ],
         "summary": "Withdraw a work record",
-        "description": "Hide this visit, its service credits and its attachments. Squawks, readings and original files remain. Use the quoted ETag and send no body.\n\nMinimum role is **admin**.",
+        "description": "Correct linked measurement sets first. Hide this visit, its service credits and its attachments. Squawks, readings and original files remain. Use the quoted ETag and send no body.\n\nMinimum role is **admin**.",
         "x-shadetree-minimum-role": "admin",
         "parameters": [
           {
@@ -7605,6 +8537,9 @@
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/VisitInUse"
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"
@@ -8067,7 +9002,7 @@
           "Media"
         ],
         "summary": "Attach a file to a record",
-        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id, registration_id, work_record_id or squawk_id. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
+        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id, registration_id, work_record_id, squawk_id, measurement_set_id or measurement_id. Use measurement_set_id for a lab report or measurement_id for a single result. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -8378,7 +9313,7 @@
           "Media"
         ],
         "summary": "List a vehicle’s attachments",
-        "description": "Includes links to the vehicle, its fills, readings, registrations, work records and squawks. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
+        "description": "Includes links to the vehicle, its fills, readings, registrations, work records, squawks, measurement sets and individual results. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -8443,6 +9378,1026 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "listMetrics",
+        "tags": [
+          "Measurements"
+        ],
+        "summary": "List measurement metrics",
+        "description": "Use active IDs for new results. Retired entries keep their name, description and result kind for history.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "List measurement metrics.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricDirectory"
+                },
+                "example": {
+                  "metrics": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000030",
+                      "name": "Brake pad thickness",
+                      "description": "Friction material only",
+                      "result_kind": "numeric",
+                      "inactive": false
+                    },
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000038",
+                      "name": "Rotor crack observed",
+                      "result_kind": "boolean",
+                      "inactive": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createMetric",
+        "tags": [
+          "Measurements"
+        ],
+        "summary": "Define a measurement metric",
+        "description": "Pick numeric for a quantity or boolean for a yes/no finding. The site shares the definition. A numeric result carries its original unit.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000130"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Metric"
+              },
+              "example": {
+                "name": "Brake pad thickness",
+                "description": "Friction material only",
+                "result_kind": "numeric"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/metrics/01947b6a-cb00-7000-8000-000000000030"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000030"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidMetric"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/metrics/{id}": {
+      "get": {
+        "operationId": "getMetric",
+        "tags": [
+          "Measurements"
+        ],
+        "summary": "Read an active metric",
+        "description": "Use the quoted ETag to correct or retire this definition.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000030"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read an active metric.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Metric"
+                },
+                "example": {
+                  "name": "Brake pad thickness",
+                  "description": "Friction material only",
+                  "result_kind": "numeric"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceMetric",
+        "tags": [
+          "Measurements"
+        ],
+        "summary": "Correct a metric label",
+        "description": "Send the full definition with its original result_kind. Use a new metric when the meaning changes.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000030"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Metric"
+              },
+              "example": {
+                "name": "Remaining pad thickness",
+                "description": "Friction material only",
+                "result_kind": "numeric"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidMetric"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "retireMetric",
+        "tags": [
+          "Measurements"
+        ],
+        "summary": "Retire a metric",
+        "description": "Existing readings remain visible and editable. New readings must use active metrics. Send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000030"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/measurement-sets": {
+      "get": {
+        "operationId": "listMeasurementSets",
+        "tags": [
+          "Measurements"
+        ],
+        "summary": "List a vehicle’s measurements",
+        "description": "Up to 50 sets, newest local date first. Within each day, timed observations appear newest first, followed by date-only observations. Use next_offset to continue.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List a vehicle’s measurements.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementHistory"
+                },
+                "example": {
+                  "measurement_sets": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000031",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "observed_on": "2026-06-14",
+                      "notes": "After unloading",
+                      "readings": [
+                        {
+                          "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                          "position": "left_front",
+                          "value": 7.8,
+                          "unit": "mm",
+                          "id": "01947b6a-cb00-7000-8000-000000000032"
+                        },
+                        {
+                          "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                          "position": "right_front",
+                          "value": 7.5,
+                          "unit": "mm",
+                          "id": "01947b6a-cb00-7000-8000-000000000033"
+                        },
+                        {
+                          "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                          "position": "left_rear",
+                          "value": 6.9,
+                          "unit": "mm",
+                          "id": "01947b6a-cb00-7000-8000-000000000034"
+                        },
+                        {
+                          "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                          "position": "right_rear",
+                          "value": 6.7,
+                          "unit": "mm",
+                          "id": "01947b6a-cb00-7000-8000-000000000035"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/measurement-sets": {
+      "post": {
+        "operationId": "createMeasurementSet",
+        "tags": [
+          "Measurements"
+        ],
+        "summary": "Record a measurement set",
+        "description": "Use the sample day, even when filing later. Enter one spot reading, a full pad check or a panel together. Omit reading IDs. Include value and unit for quantities, or boolean_value for findings. For a trace result supply unit and qualifier TR without value. Omit unchecked items. Supply IDs only for confirmed links. No service credit is created.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000131"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewMeasurementSet"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "observed_on": "2026-06-14",
+                "notes": "After unloading",
+                "readings": [
+                  {
+                    "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                    "position": "left_front",
+                    "value": 7.8,
+                    "unit": "mm"
+                  },
+                  {
+                    "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                    "position": "right_front",
+                    "value": 7.5,
+                    "unit": "mm"
+                  },
+                  {
+                    "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                    "position": "left_rear",
+                    "value": 6.9,
+                    "unit": "mm"
+                  },
+                  {
+                    "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                    "position": "right_rear",
+                    "value": 6.7,
+                    "unit": "mm"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/measurement-sets/01947b6a-cb00-7000-8000-000000000031"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000031"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidMeasurement"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/measurement-sets/{id}": {
+      "get": {
+        "operationId": "getMeasurementSet",
+        "tags": [
+          "Measurements"
+        ],
+        "summary": "Read a measurement set",
+        "description": "Each reading has a stable ID. Use the set ID for a shared report or a reading ID for individual evidence. The quoted ETag covers the entire set.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000031"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a measurement set.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementSet"
+                },
+                "example": {
+                  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                  "observed_on": "2026-06-14",
+                  "notes": "After unloading",
+                  "readings": [
+                    {
+                      "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                      "position": "left_front",
+                      "value": 7.8,
+                      "unit": "mm",
+                      "id": "01947b6a-cb00-7000-8000-000000000032"
+                    },
+                    {
+                      "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                      "position": "right_front",
+                      "value": 7.5,
+                      "unit": "mm",
+                      "id": "01947b6a-cb00-7000-8000-000000000033"
+                    },
+                    {
+                      "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                      "position": "left_rear",
+                      "value": 6.9,
+                      "unit": "mm",
+                      "id": "01947b6a-cb00-7000-8000-000000000034"
+                    },
+                    {
+                      "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                      "position": "right_rear",
+                      "value": 6.7,
+                      "unit": "mm",
+                      "id": "01947b6a-cb00-7000-8000-000000000035"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceMeasurementSet",
+        "tags": [
+          "Measurements"
+        ],
+        "summary": "Correct a measurement set",
+        "description": "Use the set ETag. Include all existing readings with their IDs, even when correcting only the context. To add a missed reading omit its ID. Record later observations as new sets.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000031"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 128 KiB, including reading IDs.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurementReplacement"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "observed_on": "2026-06-14",
+                "notes": "After unloading",
+                "readings": [
+                  {
+                    "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                    "position": "left_front",
+                    "value": 7.8,
+                    "unit": "mm",
+                    "id": "01947b6a-cb00-7000-8000-000000000032"
+                  },
+                  {
+                    "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                    "position": "right_front",
+                    "value": 7.4,
+                    "unit": "mm",
+                    "id": "01947b6a-cb00-7000-8000-000000000033"
+                  },
+                  {
+                    "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                    "position": "left_rear",
+                    "value": 6.9,
+                    "unit": "mm",
+                    "id": "01947b6a-cb00-7000-8000-000000000034"
+                  },
+                  {
+                    "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                    "position": "right_rear",
+                    "value": 6.7,
+                    "unit": "mm",
+                    "id": "01947b6a-cb00-7000-8000-000000000035"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/MeasurementReplacementTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidMeasurement"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "reassignMeasurementSet",
+        "tags": [
+          "Measurements"
+        ],
+        "summary": "Correct the vehicle for a measurement set",
+        "description": "Use the set ETag. First remove any linked odometer reading, visit, event or squawk with PUT. The readings and their attachments follow the set.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000031"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Vehicle correction up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeasurementReassignment"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000009"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidMeasurementMove"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawMeasurementSet",
+        "tags": [
+          "Measurements"
+        ],
+        "summary": "Withdraw a measurement set",
+        "description": "Hide the set, readings and their attachments. Original files remain available. Use the set ETag and send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000031"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/measurement-sets/{id}/readings/{reading_id}": {
+      "delete": {
+        "operationId": "withdrawMeasurement",
+        "tags": [
+          "Measurements"
+        ],
+        "summary": "Withdraw one measurement",
+        "description": "Use the current ETag of the whole set and send no body. The remaining readings keep their IDs. Withdraw the set to remove its last result.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000031"
+          },
+          {
+            "name": "reading_id",
+            "in": "path",
+            "required": true,
+            "description": "ID of a reading from this set.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000032"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "Quoted ETag from GET /measurement-sets/{id}.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/LastMeasurement"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"

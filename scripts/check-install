@@ -128,6 +128,29 @@ check_renewal() {
     esac
 }
 check_renewal
+define_metric() {
+    request metrics -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000006' \
+        --data '{"name":"Pad thickness","result_kind":"numeric"}'
+}
+metric_receipt=$(define_metric)
+metric=$(record_id "$metric_receipt")
+test -n "$metric"
+measure_pads() {
+    request measurement-sets -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000007' \
+        --data '{"vehicle_id":"'"$vehicle"'","observed_on":"2026-01-02","readings":[
+          {"metric_id":"'"$metric"'","position":"left_front","value":6.30,"unit":"mm"},
+          {"metric_id":"'"$metric"'","position":"right_front","value":6.10,"unit":"mm"}]}'
+}
+set_receipt=$(measure_pads)
+set_id=$(record_id "$set_receipt")
+test -n "$set_id"
+measurements=$(request "measurement-sets/$set_id")
+case "$measurements" in
+    *'"value":6.30'*'"value":6.10'*) ;;
+    *) echo "missing or rounded measurements" >&2; exit 1 ;;
+esac
 # A backup must preserve a downgrade even when the token and receipt predate it.
 compose fresh exec -T shadetree /shadetree user set-role editor --viewer >/dev/null
 compose fresh exec -T postgres pg_dump -U postgres -Fc shadetree > "$work/archive.dump"
@@ -142,6 +165,7 @@ compose restore exec -T postgres pg_restore -U postgres --exit-on-error \
 start restore
 test "$(request vehicles)" = "$fleet"
 check_renewal
+test "$(request "measurement-sets/$set_id")" = "$measurements"
 denied=$(create --no-fail --output /dev/null --write-out '%{http_code}')
 if [ "$denied" != 403 ]; then
     echo "restored viewer replay returned $denied instead of 403" >&2
@@ -153,6 +177,8 @@ replayed_purchase=$(purchase)
 replayed_upload=$(upload)
 replayed_link=$(attach)
 replayed_registration=$(register_vehicle)
+replayed_metric=$(define_metric)
+replayed_set=$(measure_pads)
 restored_registrations=$(request "vehicles/$vehicle/registrations")
 restored_attachments=$(request "vehicles/$vehicle/media-attachments")
 request "media/$media/content" > "$work/restored.bin"
@@ -164,8 +190,9 @@ if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
    [ "$replayed_purchase" != "$purchase_receipt" ] || [ "$restored_fills" != "$fills" ] ||
    [ "$replayed_upload" != "$upload_receipt" ] || [ "$replayed_link" != "$link_receipt" ] ||
    [ "$replayed_registration" != "$registration_receipt" ] || [ "$restored_registrations" != "$registrations" ] ||
+   [ "$replayed_metric" != "$metric_receipt" ] || [ "$replayed_set" != "$set_receipt" ] ||
    [ "$restored_attachments" != "$attachments" ] || [ "$restored_readings" != "$readings" ]; then
     echo "restored vehicle, history, attachment or retry receipts differ" >&2
     exit 1
 fi
-echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, registration deadline, original file, attachment and retry receipts."
+echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, registration deadline, measurements, original file, attachment and retry receipts."

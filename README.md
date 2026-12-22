@@ -32,6 +32,10 @@ with the services performed, technicians and outcome for each concern.
 A completed job earns service credit. Closing a squawk and lifting a
 vehicle restriction are separate decisions.
 
+Record a [measurement](docs/design.md#measurement-records) at any time.
+Save one tread depth, all four pad thicknesses or a whole oil analysis
+together. Attach a photo to one reading or a lab report to the set.
+
 Log a fill and its odometer reading in one request, even when the pump
 uses litres and the vehicle counts miles. If you picked the wrong vehicle,
 [move the fill and reading together](docs/design.md#correcting-the-vehicle)
@@ -46,9 +50,6 @@ original blocks all further downloads while preserving its bytes in the archive.
 Explore these operations in the [interactive reference](docs/install.md#interactive-api-reference)
 or use the [OpenAPI 3.1 document](internal/api/openapi.json) in your own client.
 
-The Go data model also covers [measurements](internal/measurement/measurement.go).
-Those records don't have API endpoints yet.
-
 ## Getting started
 
 To try Shadetree locally, you'll need Git, [just](https://just.systems/),
@@ -60,11 +61,11 @@ cd shadetree
 just install-check
 ```
 
-The check creates a test vehicle, a registration, a fill with a reading and an
-attached file. It restores a backup into a second database, checks
-read-only access, retries the writes as a member and compares the
-downloaded file byte for byte. It removes both stacks and their volumes
-when it finishes.
+The check creates a test vehicle, a registration, a pad check, a fill
+with an odometer reading and an attached file. It restores a backup
+into a second database, checks read-only access, retries the writes as
+a member and compares the downloaded file byte for byte. It removes
+both stacks and their volumes when it finishes.
 
 For a persistent development setup, [start a local archive](docs/install.md#fresh-compose-install)
 with a fresh PostgreSQL 19 database. The [local API guide](docs/install.md#local-fleet-api)
@@ -88,9 +89,9 @@ retry an uncertain submission and find the evidence again.
 3. **Go records.** Generate SQL bindings from Go records. Check them
    against PostgreSQL grants and test the API with synthetic records.
 4. **API.** The interactive reference covers the fleet, fuel, odometer,
-   registrations, workshop history, squawks and attachments. It shows the
-   required role for each operation. Service history lists completed work.
-   Schedule calculations and measurement entry still need API support.
+   registrations, workshop history, squawks, measurements and attachments.
+   It shows the required role for each operation. Service history lists
+   completed work. Schedule calculations still need API support.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.

@@ -67,7 +67,7 @@ type archiveRoute struct {
 
 // Keep the patterns enumerable so tests can compare both directions with OpenAPI.
 func (s server) archiveRoutes() map[string]archiveRoute {
-	services, workshops := store.Services(), store.Workshops()
+	services, workshops, metrics := store.Services(), store.Workshops(), store.Metrics()
 	return map[string]archiveRoute{
 		"GET /api/v1/vehicles":      {store.Viewer, s.vehicles},
 		"POST /api/v1/vehicles":     {store.Member, createRecord(s, store.CreateVehicle)},
@@ -124,6 +124,20 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"PUT /api/v1/squawks/{id}":          {store.Member, editRecord(s, store.ReplaceSquawk)},
 		"PATCH /api/v1/squawks/{id}":        {store.Member, editRecord(s, store.UpdateSquawk)},
 		"DELETE /api/v1/squawks/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawSquawk)},
+
+		"GET /api/v1/metrics":         {store.Viewer, listRecords(s, store.MetricDirectory, metricList)},
+		"POST /api/v1/metrics":        {store.Member, createRecord(s, metrics.Create)},
+		"GET /api/v1/metrics/{id}":    {store.Viewer, readRecord(s, metrics.Get)},
+		"PUT /api/v1/metrics/{id}":    {store.Member, editRecord(s, metrics.Replace)},
+		"DELETE /api/v1/metrics/{id}": {store.Admin, withdrawRecord(s, metrics.Retire)},
+
+		"GET /api/v1/vehicles/{id}/measurement-sets":                 {store.Viewer, listHistory(s, store.MeasurementHistory, measurementPage)},
+		"POST /api/v1/measurement-sets":                              {store.Member, createRecord(s, store.CreateMeasurementSet)},
+		"GET /api/v1/measurement-sets/{id}":                          {store.Viewer, readRecord(s, store.MeasurementSet)},
+		replaceSetPattern:                                            {store.Member, editRecord(s, store.ReplaceMeasurementSet)},
+		"PATCH /api/v1/measurement-sets/{id}":                        {store.Member, editRecord(s, store.ReassignMeasurementSet)},
+		"DELETE /api/v1/measurement-sets/{id}":                       {store.Admin, withdrawRecord(s, store.WithdrawMeasurementSet)},
+		"DELETE /api/v1/measurement-sets/{id}/readings/{reading_id}": {store.Admin, s.withdrawMeasurement},
 
 		"GET /api/v1/media":              {store.Admin, s.uploads},
 		uploadPattern:                    {uploadRole, s.upload},

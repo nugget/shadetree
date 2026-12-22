@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/work"
@@ -42,6 +43,7 @@ import (
     "github.com/jackc/pgx/v5/pgtype"
 
     "github.com/nugget/shadetree/internal/fuel"
+    "github.com/nugget/shadetree/internal/measurement"
     "github.com/nugget/shadetree/internal/media"
     "github.com/nugget/shadetree/internal/vehicle"
     "github.com/nugget/shadetree/internal/work"
@@ -55,7 +57,10 @@ import (
 		{"registration", "registrations", "g", reflect.TypeFor[vehicle.Registration](), []string{"vehicle_id"}},
 		{"renewal", "", "n", reflect.TypeFor[vehicle.RegistrationRenewal](), nil},
 		{"metadata", "media", "m", reflect.TypeFor[media.Metadata](), nil},
-		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id"}},
+		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id"}},
+		{"metric", "metrics", "k", reflect.TypeFor[measurement.Metric](), []string{"result_kind"}},
+		{"observation", "measurement_sets", "s", reflect.TypeFor[measurement.Observation](), []string{"vehicle_id"}},
+		{"result", "measurements", "m", reflect.TypeFor[measurement.Result](), nil},
 		{"service", "services", "s", reflect.TypeFor[work.Service](), nil},
 		{"workshop", "workshops", "w", reflect.TypeFor[work.Workshop](), nil},
 		{"visit", "work_records", "w", reflect.TypeFor[work.Visit](), []string{"vehicle_id"}},
@@ -139,18 +144,24 @@ func (b binding) write(out, grants *strings.Builder) error {
 	}
 	join := func(s []string) string { return strings.Join(s, ", ") }
 	fmt.Fprintf(out, "\nconst %sColumns = `%s`\n", b.name, join(selectList))
-	fmt.Fprintf(out, `
+	if b.table != "measurements" { // Results are aggregated by name with their set.
+		fmt.Fprintf(out, `
 func %sDest(v *%s) []any {
     return []any{%s}
 }
 `, b.name, b.record, join(dest))
+	}
 	if b.table == "" {
 		return nil
 	}
 
-	// Only an inline observation lacks a receipt ID. Media bytes travel
+	// Inline readings have no separate receipt. Media bytes travel
 	// separately and belong exclusively to the initial insert.
 	switch b.table {
+	case "measurements":
+		// The first argument identifies the set on insert and the reading
+		// on update. PostgreSQL supplies each new reading ID.
+		columns[0], insert[0] = "measurement_set_id", "measurement_set_id"
 	case "odometer_readings":
 		params[0] = "COALESCE($1,uuidv7())"
 	case "media":
@@ -175,12 +186,12 @@ func %sArgs(id pgtype.UUID, v %s) []any {
 	// A dedicated reassignment can update vehicle_id. The ordinary
 	// replacement still matches it in WHERE and never assigns it.
 	switch b.table {
-	case "fuel_fills", "odometer_readings", "registrations", "work_records", "squawks":
+	case "fuel_fills", "odometer_readings", "registrations", "work_records", "squawks", "measurement_sets":
 		writable = append(writable, "vehicle_id")
 	}
 	// Withdrawal is a separate operation, never a client-writable field.
 	switch b.table {
-	case "fuel_fills", "odometer_readings", "registrations", "media", "media_attachments", "workshops", "services", "work_records", "squawks":
+	case "fuel_fills", "odometer_readings", "registrations", "media", "media_attachments", "workshops", "services", "work_records", "squawks", "measurement_sets", "metrics", "measurements":
 		writable = append(writable, "deleted")
 	}
 	fmt.Fprintf(grants, "{%q, %#v, %#v},\n", "public."+b.table, insert, writable)

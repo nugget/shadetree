@@ -18,6 +18,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
@@ -86,6 +87,7 @@ func TestOpenAPISchemas(t *testing.T) {
 		"NewVehicle": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle](), "odometer_in_id", "odometer_out_id"),
 	}
 	addWorkSchemas(t, schemas)
+	addMeasurementSchemas(t, schemas)
 	want, err := json.Marshal(schemas, json.Deterministic(true))
 	if err != nil {
 		t.Fatal(err)
@@ -212,6 +214,8 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		// The purchase and history entries embed the same writable fields.
 		if field.Anonymous && field.Tag.Get("json") == "" {
 			switch field.Type {
+			case reflect.TypeFor[measurement.Observation](), reflect.TypeFor[measurement.Set](), reflect.TypeFor[measurement.Metric](), reflect.TypeFor[measurement.Result]():
+				continue
 			case reflect.TypeFor[work.Report](), reflect.TypeFor[work.Request](), reflect.TypeFor[work.Squawk](), reflect.TypeFor[work.Record](), reflect.TypeFor[work.Visit]():
 				continue
 			case reflect.TypeFor[vehicle.Registration](), reflect.TypeFor[fuel.Fill](), reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[media.Metadata](), reflect.TypeFor[media.HistoryAttachment]():
@@ -232,6 +236,11 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		}
 		prop := propertySchema(t, name, field.Type)
 		describeWorkshopField(typ, name, prop, direction)
+		if name == "unit" && (typ == reflect.TypeFor[measurement.Result]() || typ == reflect.TypeFor[measurement.Reading]()) {
+			delete(prop, "enum")
+			prop["description"] = "Original unit for a numeric result, such as mm, ppm or Shore A."
+			prop["minLength"] = 1
+		}
 		if name == "odometer_reading_id" && typ == reflect.TypeFor[fuel.Replacement]() {
 			prop["description"] = "Keep the existing ID for a paired edit. Otherwise supply a reading on this vehicle or omit to unlink."
 		} else if name == "odometer_reading_id" && (typ == reflect.TypeFor[fuel.Fill]() || typ == reflect.TypeFor[fuel.Purchase]() || typ == reflect.TypeFor[store.FillEntry]()) {
@@ -249,7 +258,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 	schema := map[string]any{"type": "object", "additionalProperties": false, "required": required, "properties": properties}
 	if typ == reflect.TypeFor[media.HistoryAttachment]() || typ == reflect.TypeFor[store.AttachmentEntry]() {
 		var targets []any
-		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id", "registration_id", "work_record_id", "squawk_id"} {
+		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id"} {
 			targets = append(targets, map[string]any{"required": []string{name}, "properties": map[string]any{name: map[string]string{"type": "string"}}})
 		}
 		schema["oneOf"] = targets
@@ -282,6 +291,12 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		prop = objectSchema(t, requestSchema, typ)
 	case reflect.TypeFor[int32]():
 		prop = map[string]any{"type": "integer", "format": "int32"}
+	case reflect.TypeFor[[]measurement.Reading]():
+		prop = map[string]any{"type": "array", "minItems": 1, "items": map[string]string{"$ref": "#/components/schemas/Measurement"}}
+	case reflect.TypeFor[[]store.MeasurementEntry]():
+		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/MeasurementEntry"}, "maxItems": store.HistoryPageSize}
+	case reflect.TypeFor[[]store.MetricEntry]():
+		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/MetricEntry"}}
 	case reflect.TypeFor[[]store.RegistrationEntry]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/RegistrationEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]vehicle.RegistrationRenewal]():
@@ -306,6 +321,11 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		prop = workListSchema(t, typ)
 	}
 	switch name {
+	case "result_kind":
+		prop["enum"] = []any{"numeric", "boolean"}
+		prop["description"] = "Fixed for the life of the metric."
+	case "qualifier":
+		prop["description"] = "Use a comparison such as < with a numeric bound. Supply TR or trace without a value for a trace finding."
 	case "coverage_status":
 		prop["enum"] = []any{"current", "expired", "upcoming", "unknown", "no_record"}
 		prop["description"] = "Current requires a dated term covering today. Unknown means incomplete dates. No_record means no registration on file."
@@ -380,6 +400,8 @@ func decimalSchema(t *testing.T, name string) map[string]any {
 	t.Helper()
 	prop := map[string]any{"type": "number", "multipleOf": 0.0001}
 	switch name {
+	case "value":
+		return map[string]any{"type": "number", "description": "Exact decimal in the original unit. Keep the recorded precision, including zeros."}
 	case "volume":
 		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 100000
 	case "reading", "cost", "review_odometer":

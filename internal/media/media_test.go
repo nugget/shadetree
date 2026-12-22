@@ -78,7 +78,7 @@ func TestInvalidAttachment(t *testing.T) {
 		"missing media":  {HistoryAttachment: HistoryAttachment{VehicleID: &id}},
 		"missing target": {HistoryAttachment: HistoryAttachment{MediaID: id}},
 		"invalid target": {HistoryAttachment: HistoryAttachment{MediaID: id}, TireID: &pgtype.UUID{}},
-		"two targets":    {HistoryAttachment: HistoryAttachment{MediaID: id}, MeasurementID: &id, MeasurementSetID: &id},
+		"two targets":    {HistoryAttachment: HistoryAttachment{MediaID: id, MeasurementID: &id, MeasurementSetID: &id}},
 	} {
 		if a.Validate() == nil {
 			t.Errorf("accepted %s", name)

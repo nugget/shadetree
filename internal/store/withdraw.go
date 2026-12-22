@@ -40,7 +40,7 @@ func WithdrawAttachment(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.
 }
 
 // Use the same visibility, row locks and version checks as replacement.
-// Only the additional reading dependency check can exclude the locked row.
+// An active reference can prevent withdrawal even after the version matches.
 func withdraw[T any](ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string,
 	read func(context.Context, rowReader, pgtype.UUID, bool) (T, string, error), query string) error {
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
@@ -56,7 +56,7 @@ func withdraw[T any](ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUI
 			return recordError(err)
 		}
 		if tag.RowsAffected() == 0 {
-			return validation.Error("another active record still uses this odometer reading")
+			return validation.Error("another active record still references this entry")
 		}
 		return nil
 	})

@@ -1,4 +1,4 @@
-package measurement
+package measurement_test
 
 import (
 	"bytes"
@@ -11,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/measurement"
+	"github.com/nugget/shadetree/internal/store"
 )
 
 func sampleID(t *testing.T, n int) pgtype.UUID {
@@ -55,7 +57,7 @@ func TestObservation(t *testing.T) {
 		t.Fatal(err)
 	}
 	actor := sampleID(t, 1)
-	base := decode[Set](t, `{"vehicle_id":"00000000-0000-0000-0000-000000000002","observed_on":"2026-05-06"}`)
+	base := decode[measurement.Set](t, `{"vehicle_id":"00000000-0000-0000-0000-000000000002","observed_on":"2026-05-06"}`)
 	event := sampleID(t, 4)
 	count := func(t *testing.T) [3]int {
 		t.Helper()
@@ -65,16 +67,22 @@ func TestObservation(t *testing.T) {
 		}
 		return c
 	}
-	roundTrip := func(t *testing.T, input Set, n int) pgtype.UUID {
+	roundTrip := func(t *testing.T, input measurement.Set, n int) pgtype.UUID {
 		t.Helper()
 		encoded := encode(t, input)
-		id, err := submit(ctx, conn, actor, sampleID(t, n), decode[Set](t, encoded))
+		id, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, n), decode[measurement.Set](t, encoded))
 		if err != nil {
 			t.Fatal(err)
 		}
-		output, err := loadSet(ctx, conn, id)
+		output, _, err := store.MeasurementSet(ctx, conn, id)
 		if err != nil {
 			t.Fatal(err)
+		}
+		for i, r := range output.Readings {
+			if r.ID == nil || !r.ID.Valid {
+				t.Fatal("missing reading identity")
+			}
+			output.Readings[i].ID = nil
 		}
 		if got := encode(t, output); got != encoded {
 			t.Fatalf("changed on round trip:\n%s\n%s", encoded, got)
@@ -84,7 +92,7 @@ func TestObservation(t *testing.T) {
 	t.Run("post-event pads, repeat inspection and idempotency", func(t *testing.T) {
 		s := base
 		s.EventID = &event
-		p := decode[Pads](t, `{"rr":6.30,"rf":8.4,"lr":6.1,"lf":8.2}`)
+		p := decode[measurement.Pads](t, `{"rr":6.30,"rf":8.4,"lr":6.1,"lf":8.2}`)
 		rs, err := p.Readings(sampleID(t, 10), "mm")
 		if err != nil {
 			t.Fatal(err)
@@ -98,7 +106,7 @@ func TestObservation(t *testing.T) {
 			t.Fatal("retry duplicated check")
 		}
 		s.Readings[0].Notes = "Corrected at source"
-		if _, err := submit(ctx, conn, actor, sampleID(t, 100), s); err == nil {
+		if _, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, 100), s); err == nil {
 			t.Fatal("conflicting retry accepted")
 		}
 		s.Readings[0].Notes = ""
@@ -120,7 +128,7 @@ func TestObservation(t *testing.T) {
 	})
 	t.Run("rotor findings, true and false, two positions uninspected", func(t *testing.T) {
 		s := base
-		s.Readings = decode[[]Reading](t, `[{"metric_id":"00000000-0000-0000-0000-000000000011","position":"left_front","boolean_value":false},{"metric_id":"00000000-0000-0000-0000-000000000011","position":"right_front","boolean_value":true}]`)
+		s.Readings = decode[[]measurement.Reading](t, `[{"metric_id":"00000000-0000-0000-0000-000000000011","position":"left_front","boolean_value":false},{"metric_id":"00000000-0000-0000-0000-000000000011","position":"right_front","boolean_value":true}]`)
 		id := roundTrip(t, s, 102)
 		var n, neg int
 		err := conn.QueryRow(ctx, "SELECT count(*),count(*) FILTER (WHERE boolean_value IS FALSE AND value IS NULL AND unit IS NULL) FROM measurements WHERE measurement_set_id=$1", id).Scan(&n, &neg)
@@ -130,11 +138,11 @@ func TestObservation(t *testing.T) {
 	})
 	t.Run("single independent fluid sample with measured zero", func(t *testing.T) {
 		s := base
-		s.Readings = decode[[]Reading](t, `[{"metric_id":"00000000-0000-0000-0000-000000000014","value":0.00,"unit":"%"}]`)
+		s.Readings = decode[[]measurement.Reading](t, `[{"metric_id":"00000000-0000-0000-0000-000000000014","value":0.00,"unit":"%"}]`)
 		roundTrip(t, s, 103)
 	})
 	t.Run("known midnight and source zone", func(t *testing.T) {
-		s := decode[Set](t, `{
+		s := decode[measurement.Set](t, `{
 			"vehicle_id":"00000000-0000-0000-0000-000000000002",
 			"observed_on":"2026-05-06","observed_at":"2026-05-06T00:00:00Z","time_zone":"UTC",
 			"readings":[{"metric_id":"00000000-0000-0000-0000-000000000010",
@@ -144,7 +152,7 @@ func TestObservation(t *testing.T) {
 	})
 	t.Run("oil panel with exact bounds and a single report", func(t *testing.T) {
 		s := base
-		s.Readings = decode[[]Reading](t, `[{"metric_id":"00000000-0000-0000-0000-000000000012","value":16.00,"unit":"ppm"},{"metric_id":"00000000-0000-0000-0000-000000000013","value":0.0100,"unit":"ppm","qualifier":"<"}]`)
+		s.Readings = decode[[]measurement.Reading](t, `[{"metric_id":"00000000-0000-0000-0000-000000000012","value":16.00,"unit":"ppm"},{"metric_id":"00000000-0000-0000-0000-000000000013","value":0.0100,"unit":"ppm","qualifier":"<"}]`)
 		id := roundTrip(t, s, 104)
 		err := pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
 			if _, err := tx.Exec(ctx, "SELECT set_config('shadetree.user_id',$1,true)", actor.String()); err != nil {
@@ -170,10 +178,10 @@ func TestObservation(t *testing.T) {
 	t.Run("rollback on invalid final result and cross-vehicle link", func(t *testing.T) {
 		before := count(t)
 		s := base
-		if _, err := submit(ctx, conn, actor, sampleID(t, 105), s); err == nil || count(t) != before {
+		if _, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, 105), s); err == nil || count(t) != before {
 			t.Fatal("accepted empty observation")
 		}
-		p := decode[Pads](t, `{"lf":8,"rf":8,"lr":7,"rr":7}`)
+		p := decode[measurement.Pads](t, `{"lf":8,"rf":8,"lr":7,"rr":7}`)
 		var err error
 		s.Readings, err = p.Readings(sampleID(t, 10), "mm")
 		if err != nil {
@@ -187,15 +195,15 @@ func TestObservation(t *testing.T) {
 			`{"metric_id":"00000000-0000-0000-0000-000000000010","value":0,"unit":"mm","boolean_value":false}`,
 			`{"metric_id":"00000000-0000-0000-0000-000000000010","value":0}`,
 		} {
-			s.Readings[3] = decode[Reading](t, bad)
-			if _, err := submit(ctx, conn, actor, sampleID(t, 105), s); err == nil || count(t) != before {
+			s.Readings[3] = decode[measurement.Reading](t, bad)
+			if _, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, 105), s); err == nil || count(t) != before {
 				t.Fatal("partial check or receipt persisted")
 			}
 		}
 		s.Readings[3] = original
 		s.VehicleID = sampleID(t, 3)
 		s.EventID = &event
-		if _, err := submit(ctx, conn, actor, sampleID(t, 105), s); err == nil || count(t) != before {
+		if _, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, 105), s); err == nil || count(t) != before {
 			t.Fatal("cross-vehicle check persisted")
 		}
 		s.VehicleID = base.VehicleID

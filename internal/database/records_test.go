@@ -57,8 +57,8 @@ func TestWritableShape(t *testing.T) {
 		{"odometer_readings", reflect.TypeFor[vehicle.OdometerReading]()},
 		{"fuel_fills", reflect.TypeFor[fuel.Fill]()},
 		{"metrics", reflect.TypeFor[measurement.Metric]()},
-		{"measurement_sets", reflect.TypeFor[measurement.Set]()},
-		{"measurements", reflect.TypeFor[measurement.Reading]()},
+		{"measurement_sets", reflect.TypeFor[measurement.Observation]()},
+		{"measurements", reflect.TypeFor[measurement.Result]()},
 		{"media", reflect.TypeFor[media.Upload]()},
 		{"media_attachments", reflect.TypeFor[media.Attachment]()},
 	} {
@@ -72,9 +72,6 @@ func TestWritableShape(t *testing.T) {
 				// The original travels separately from the JSON metadata.
 				if tt.table == "media" && f.Name == "Content" && name == "-" {
 					name = "content"
-				}
-				if tt.table == "measurement_sets" && name == "readings" && f.Type == reflect.TypeFor[[]measurement.Reading]() {
-					continue
 				}
 				base := f.Type
 				ptr := base.Kind() == reflect.Pointer

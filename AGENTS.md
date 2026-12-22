@@ -91,7 +91,7 @@ commit messages, pull requests, issues, and release notes.
   migration code, and use transactions for changes that span rows. Do not add
   an ORM or SQLite compatibility.
 - The rewrite starts with a fresh database. Keep the legacy application in
-  Git history. Do not run the rewrite against an existing installation.
+  Git history. Never run the rewrite against a legacy database.
 - Use PostgreSQL for identity, relationships, uniqueness, attribution and
   atomic changes. Keep workflow and entry validation in Go. Exercise both
   with real database tests and synthetic fixtures.
@@ -112,6 +112,8 @@ commit messages, pull requests, issues, and release notes.
 - Keep original bytes separate from metadata. Serve downloads as binary
   attachments. Keep client-supplied names and types out of response headers.
   Preserve original bytes and attachment destinations on correction.
+  Authorize before accepting an upload and again after its bounded transfer.
+  Start the write deadline after receiving the body.
 - Never pass a record or a map containing one as a SQL argument. Driver
   errors can include an argument's full value.
 - Start a transaction for each write. Authenticate the account before setting
@@ -144,6 +146,10 @@ commit messages, pull requests, issues, and release notes.
   Keep the vehicle fixed on PUT. Use PATCH for history reassignment.
   Keep fill and reading dates independent and check both versions before
   editing or moving a pair in one transaction.
+- Require admin access for the upload list and withdrawals. Withdraw with
+  the current ETag and an attributed update to `deleted`. Retain original
+  bytes, links and retry receipts. Include new consumers of odometer values
+  in `active_reading_references` before allowing them to link readings.
 - Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
   headers only from configured proxies.
 - Return only fixed `validation.Error` messages in 422 details. Log the
@@ -156,7 +162,7 @@ commit messages, pull requests, issues, and release notes.
   fixtures are synthetic.
 - Keep `deploy/compose.yaml` and `just backup-check` for legacy releases.
   Use `deploy/compose.rewrite.yaml` for fresh development installs. Keep
-  real deployment settings out of Git. Do not deploy this branch.
+  real deployment settings out of Git. Only the maintainer deploys.
 
 ## Checks and tests
 

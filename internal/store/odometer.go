@@ -83,13 +83,13 @@ func reading(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehi
 		// just the vehicle first here too, independently of join order.
 		const parent = "SELECT v.id" + visibleReadings + byID + " FOR SHARE OF v"
 		if err := db.QueryRow(ctx, parent, id).Scan(&lockedVehicle); err != nil {
-			return vehicle.OdometerReading{}, "", recordError(err)
+			return vehicle.OdometerReading{}, "", historyReadError(ctx, db, id, lock, visibleReadings+byID, err)
 		}
 		query += " FOR NO KEY UPDATE OF r"
 	}
 	entry, err := scanReading(db.QueryRow(ctx, query, numericText(), id))
 	if err != nil {
-		return vehicle.OdometerReading{}, "", recordError(err)
+		return vehicle.OdometerReading{}, "", historyReadError(ctx, db, id, lock, visibleReadings+byID, err)
 	}
 	// A reassignment can commit between the two reads. Never edit a
 	// reading under a lock on its former vehicle.

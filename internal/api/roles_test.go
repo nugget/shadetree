@@ -17,11 +17,14 @@ func TestViewerAccess(t *testing.T) {
 	// disclosing that a receipt, version or target exists.
 	for pattern := range (server{}).archiveRoutes() {
 		method, path, _ := strings.Cut(pattern, " ")
-		if method == "GET" {
+		if method == "GET" && path != mediaPath {
 			continue
 		}
 		path = strings.ReplaceAll(path, "{id}", carID)
 		request(t, h, 401, method, path, "", "", "")
+		if method == "DELETE" || pattern == "GET "+mediaPath {
+			request(t, h, 403, method, path, member, "", "")
+		}
 		r := request(t, h, 403, method, path, viewer, "", "")
 		if r.Header().Get("WWW-Authenticate") != "" || strings.TrimSpace(r.Body.String()) != `{"error":"Forbidden"}` {
 			t.Errorf("unexpected denial for %s", pattern)

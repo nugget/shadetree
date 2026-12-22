@@ -37,6 +37,19 @@ func recordVersion(id pgtype.UUID, record any) (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(append(id.Bytes[:], data...))), nil
 }
 
+// A move committed while waiting for the row lock can invalidate the
+// vehicle join. Only recheck a missed locking read. Never retry the write.
+func historyReadError(ctx context.Context, db rowReader, id pgtype.UUID, lock bool, visible string, err error) error {
+	if lock && errors.Is(err, pgx.ErrNoRows) {
+		var found int
+		err = db.QueryRow(ctx, "SELECT 1"+visible, id).Scan(&found)
+		if err == nil {
+			return ErrStaleRecord
+		}
+	}
+	return recordError(err)
+}
+
 func recordError(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrRecordNotFound
@@ -114,6 +127,10 @@ func historyPage[T any](ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.
 			return nil, nil, recordError(err)
 		}
 	}
+	return page(entries, offset)
+}
+
+func page[T any](entries []T, offset int) ([]T, *int, error) {
 	if len(entries) > HistoryPageSize {
 		next := offset + HistoryPageSize
 		return entries[:HistoryPageSize], &next, nil

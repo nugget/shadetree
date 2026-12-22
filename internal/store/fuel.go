@@ -88,16 +88,17 @@ func FuelFill(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (fuel.Fill,
 }
 
 func fill(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (fuel.Fill, string, error) {
-	query := "SELECT " + fillColumns + `
+	const visible = `
         FROM public.fuel_fills f JOIN public.vehicles v ON v.id=f.vehicle_id
         WHERE f.deleted IS NULL AND v.deleted IS NULL AND f.id=$1`
+	query := "SELECT " + fillColumns + visible
 	if lock {
 		query += " FOR NO KEY UPDATE OF f FOR SHARE OF v"
 	}
 	var f fuel.Fill
 	err := db.QueryRow(ctx, query, numericText(), id).Scan(fillDest(&f)...)
 	if err != nil {
-		return fuel.Fill{}, "", recordError(err)
+		return fuel.Fill{}, "", historyReadError(ctx, db, id, lock, visible, err)
 	}
 	version, err := recordVersion(id, f)
 	return f, version, err

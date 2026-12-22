@@ -25,29 +25,34 @@ type recordReceipt struct {
 type creator[T any] func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, T) (pgtype.UUID, error)
 
 func createRecord[T any](s server, create creator[T]) archiveHandler {
-	return createWith(s, create, func(w http.ResponseWriter, r *http.Request, v *T) bool { return s.readJSON(w, r, v) })
+	return func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
+		key, ok := s.requestKey(w, r)
+		var v T
+		if !ok || !s.readJSON(w, r, &v) {
+			return
+		}
+		saveRecord(s, w, r, actor, key, v, create)
+	}
 }
 
-func createWith[T any](s server, create creator[T], read func(http.ResponseWriter, *http.Request, *T) bool) archiveHandler {
-	return func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
-		keys := r.Header.Values("Idempotency-Key")
-		var key pgtype.UUID
-		if len(keys) != 1 || !parseID(keys[0], &key) || key.Bytes == [16]byte{} {
-			s.fail(r.Context(), w, http.StatusBadRequest)
-			return
-		}
-		var v T
-		if !read(w, r, &v) {
-			return
-		}
-		id, err := create(r.Context(), s.db, actor.ID, key, v)
-		if err != nil {
-			s.recordError(w, r, "create", err)
-			return
-		}
-		w.Header().Set("Location", r.URL.Path+"/"+id.String())
-		s.write(r.Context(), w, http.StatusCreated, recordReceipt{id})
+func (s server) requestKey(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
+	keys := r.Header.Values("Idempotency-Key")
+	var key pgtype.UUID
+	if len(keys) != 1 || !parseID(keys[0], &key) || key.Bytes == [16]byte{} {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return pgtype.UUID{}, false
 	}
+	return key, true
+}
+
+func saveRecord[T any](s server, w http.ResponseWriter, r *http.Request, actor store.Actor, key pgtype.UUID, v T, create creator[T]) {
+	id, err := create(r.Context(), s.db, actor.ID, key, v)
+	if err != nil {
+		s.recordError(w, r, "create", err)
+		return
+	}
+	w.Header().Set("Location", r.URL.Path+"/"+id.String())
+	s.write(r.Context(), w, http.StatusCreated, recordReceipt{id})
 }
 
 func readID(r *http.Request, id *pgtype.UUID) bool {
@@ -78,24 +83,50 @@ func editRecord[T any](s server, edit func(context.Context, *pgxpool.Pool, pgtyp
 			s.fail(r.Context(), w, http.StatusBadRequest)
 			return
 		}
-		tags := r.Header.Values("If-Match")
-		if len(tags) == 0 {
-			s.fail(r.Context(), w, http.StatusPreconditionRequired)
-			return
-		}
-		// Require one strong tag from the record read. A wildcard would
-		// allow an editor to overwrite a different version.
-		if len(tags) != 1 || len(tags[0]) < 3 || tags[0][0] != '"' || tags[0][len(tags[0])-1] != '"' {
-			s.fail(r.Context(), w, http.StatusBadRequest)
+		version, ok := s.matchVersion(w, r)
+		if !ok {
 			return
 		}
 		var v T
 		if !s.readJSON(w, r, &v) {
 			return
 		}
-		version := tags[0][1 : len(tags[0])-1]
 		if err := edit(r.Context(), s.db, actor.ID, id, version, v); err != nil {
 			s.recordError(w, r, "edit", err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+// A wildcard or a list of alternatives would let an editor change a version
+// other than the one they inspected. Require one strong tag on all changes.
+func (s server) matchVersion(w http.ResponseWriter, r *http.Request) (string, bool) {
+	tags := r.Header.Values("If-Match")
+	if len(tags) == 0 {
+		s.fail(r.Context(), w, http.StatusPreconditionRequired)
+		return "", false
+	}
+	if len(tags) != 1 || len(tags[0]) < 3 || tags[0][0] != '"' || tags[0][len(tags[0])-1] != '"' || strings.Count(tags[0], `"`) != 2 {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return "", false
+	}
+	return tags[0][1 : len(tags[0])-1], true
+}
+
+func withdrawRecord(s server, withdraw func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, string) error) archiveHandler {
+	return func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
+		var id pgtype.UUID
+		if !readID(r, &id) {
+			s.fail(r.Context(), w, http.StatusBadRequest)
+			return
+		}
+		version, ok := s.matchVersion(w, r)
+		if !ok {
+			return
+		}
+		if err := withdraw(r.Context(), s.db, actor.ID, id, version); err != nil {
+			s.recordError(w, r, "withdraw", err)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)

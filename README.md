@@ -28,6 +28,10 @@ without losing the receipt. [Upload a receipt or photo](docs/design.md#media-and
 once and attach it to each record it supports. Download the original
 from the vehicle’s attachment history.
 
+Administrators can [find unattached uploads](docs/design.md#media-and-attachments)
+and [withdraw mistakes](docs/design.md#withdrawing-records). Withdrawing an
+original blocks all further downloads while preserving its bytes in the archive.
+
 Explore these operations in the [interactive reference](docs/install.md#interactive-api-reference)
 or use the [OpenAPI 3.1 document](internal/api/openapi.json) in your own client.
 
@@ -74,8 +78,9 @@ retry an uncertain submission and find the evidence again.
    against PostgreSQL grants and test the API with synthetic records.
 4. **API.** The interactive reference shows the required role for each
    fleet, profile, odometer, fuel and attachment operation. Fills and readings
-   keep their own local dates and can be corrected together. Extend the
-   same transaction and retry handling to more vehicle history records.
+   keep their own local dates and can be corrected together. Administrators
+   can withdraw fills, readings, files and links. Extend these operations
+   to more vehicle history records.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.

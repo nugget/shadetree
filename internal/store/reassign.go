@@ -94,7 +94,7 @@ func moveResult(tag pgconn.CommandTag, err error) error {
 	var pe *pgconn.PgError
 	if errors.As(err, &pe) && pe.Code == "23503" {
 		if pe.ConstraintName == "fuel_fills_vehicle_reading_fkey" {
-			return validation.Error("move the reading with its fill or unlink it from the fill first")
+			return validation.Error("an active or withdrawn fill still links this reading to the original vehicle")
 		}
 		return validation.Error("another record on the original vehicle still uses this reading")
 	}

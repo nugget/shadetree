@@ -85,7 +85,7 @@ type Attachment struct {
 }
 
 // Validate checks the upload ID and target selection. PostgreSQL checks
-// that both records exist and the pair is unique, even after withdrawal.
+// that both records exist and each pair has at most one active link.
 func (a Attachment) Validate() error {
 	if !a.MediaID.Valid {
 		return validation.Error("attachment needs a media ID")

@@ -37,10 +37,13 @@ type errorResponse struct {
 
 // New returns a concurrent handler for the v1 API and GET /healthz. Supply
 // the application pool checked by [store.CheckAccess] and a non-nil logger.
-// The caller owns the pool and sets socket deadlines. Each API request has
-// five seconds for database work. Every enabled account with a token can read
+// The caller owns the pool and sets the default socket deadlines. Requests
+// have five seconds for database work. An authenticated media upload has
+// two minutes to transfer and a fresh five seconds to authorize and save.
+// Every enabled account with a token can read
 // the archive and download originals. Only members and administrators can
-// create or edit records and upload files. The reference and
+// create or edit records and upload files. Only administrators can list
+// uploads or withdraw records. The reference and
 // OpenAPI document contain only static examples and require no token.
 // The probe accepts only loopback peers
 // and returns 204 if the pool can reach PostgreSQL or 503 if it cannot.
@@ -74,23 +77,28 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"POST /api/v1/odometer-readings":              {store.Member, createRecord(s, store.CreateReading)},
 		"GET /api/v1/odometer-readings/{id}":          {store.Viewer, readRecord(s, store.OdometerReading)},
 		"PUT /api/v1/odometer-readings/{id}":          {store.Member, editRecord(s, store.ReplaceReading)},
+		"DELETE /api/v1/odometer-readings/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawReading)},
 		"PATCH /api/v1/odometer-readings/{id}":        {store.Member, editRecord(s, store.ReassignReading)},
 
 		"GET /api/v1/vehicles/{id}/fuel-fills": {store.Viewer, s.fills},
 		"POST /api/v1/fuel-fills":              {store.Member, createRecord(s, store.CreateFill)},
 		"GET /api/v1/fuel-fills/{id}":          {store.Viewer, readRecord(s, store.FuelFill)},
 		"PUT /api/v1/fuel-fills/{id}":          {store.Member, editRecord(s, store.ReplaceFill)},
+		"DELETE /api/v1/fuel-fills/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawFill)},
 		"PATCH /api/v1/fuel-fills/{id}":        {store.Member, editRecord(s, store.ReassignFill)},
 
-		"POST /api/v1/media":             {store.Member, createWith(s, store.CreateMedia, s.readUpload)},
+		"GET /api/v1/media":              {store.Admin, s.uploads},
+		uploadPattern:                    {uploadRole, s.upload},
 		"GET /api/v1/media/{id}":         {store.Viewer, readRecord(s, store.Media)},
 		"PUT /api/v1/media/{id}":         {store.Member, editRecord(s, store.ReplaceMetadata)},
+		"DELETE /api/v1/media/{id}":      {store.Admin, withdrawRecord(s, store.WithdrawMedia)},
 		"GET /api/v1/media/{id}/content": {store.Viewer, s.download},
 
 		"GET /api/v1/vehicles/{id}/media-attachments": {store.Viewer, s.attachments},
 		"POST /api/v1/media-attachments":              {store.Member, createRecord(s, store.CreateAttachment)},
 		"GET /api/v1/media-attachments/{id}":          {store.Viewer, readRecord(s, store.Attachment)},
 		"PUT /api/v1/media-attachments/{id}":          {store.Member, editRecord(s, store.ReplaceAttachment)},
+		"DELETE /api/v1/media-attachments/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawAttachment)},
 	}
 }
 
@@ -110,30 +118,46 @@ func (s server) health(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+const databaseTimeout = 5 * time.Second
+
 func (s server) authenticated(route archiveRoute) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
 		defer cancel()
-
-		actor, err := store.Authenticate(ctx, s.db, bearer(r.Header.Values("Authorization")))
-		if errors.Is(err, store.ErrUnauthorized) {
-			w.Header().Set("WWW-Authenticate", `Bearer realm="shadetree"`)
-			s.fail(ctx, w, http.StatusUnauthorized)
+		bounded := r.WithContext(ctx)
+		actor, ok := s.authorize(w, bounded, route.minimum)
+		if !ok {
 			return
 		}
-		if err != nil {
-			s.databaseError(w, r.WithContext(ctx), "authenticate", err)
+		if r.Pattern == uploadPattern {
+			// Preserve the caller's cancellation and deadline during transfer.
+			// The upload handler starts its own database budget after the body.
+			route.handle(w, r, actor)
 			return
 		}
-		if !actor.Role.Allows(route.minimum) {
-			s.fail(ctx, w, http.StatusForbidden)
-			return
-		}
-		route.handle(w, r.WithContext(ctx), actor)
+		route.handle(w, bounded, actor)
 	}
+}
+
+func (s server) authorize(w http.ResponseWriter, r *http.Request, minimum store.Role) (store.Actor, bool) {
+	actor, err := store.Authenticate(r.Context(), s.db, bearer(r.Header.Values("Authorization")))
+	if errors.Is(err, store.ErrUnauthorized) {
+		w.Header().Set("WWW-Authenticate", `Bearer realm="shadetree"`)
+		s.fail(r.Context(), w, http.StatusUnauthorized)
+		return store.Actor{}, false
+	}
+	if err != nil {
+		s.databaseError(w, r, "authenticate", err)
+		return store.Actor{}, false
+	}
+	if !actor.Role.Allows(minimum) {
+		s.fail(r.Context(), w, http.StatusForbidden)
+		return store.Actor{}, false
+	}
+	return actor, true
 }
 
 // Accept exactly one credential. Reject combined header values too.

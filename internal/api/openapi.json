@@ -314,7 +314,7 @@
             "type": "string"
           },
           "odometer_reading_id": {
-            "description": "Unused reading for this vehicle. Omit when recording a new reading at the pump.",
+            "description": "Reading on this vehicle with no other active fill. Omit when recording a new reading at the pump.",
             "format": "uuid",
             "type": "string"
           },
@@ -744,7 +744,7 @@
             "type": "string"
           },
           "odometer_reading_id": {
-            "description": "Unused reading for this vehicle. Omit when recording a new reading at the pump.",
+            "description": "Reading on this vehicle with no other active fill. Omit when recording a new reading at the pump.",
             "format": "uuid",
             "type": "string"
           },
@@ -799,6 +799,49 @@
           "volume_unit",
           "partial",
           "fuel_economy_reset"
+        ],
+        "type": "object"
+      },
+      "MediaEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "description": "Time the original was uploaded.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "original": {
+            "$ref": "#/components/schemas/Original"
+          }
+        },
+        "required": [
+          "id",
+          "added",
+          "original"
+        ],
+        "type": "object"
+      },
+      "MediaList": {
+        "additionalProperties": false,
+        "properties": {
+          "media": {
+            "items": {
+              "$ref": "#/components/schemas/MediaEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "media"
         ],
         "type": "object"
       },
@@ -991,7 +1034,7 @@
             ]
           },
           "odometer_reading_id": {
-            "description": "Unused reading for this vehicle. Omit when recording a new reading at the pump.",
+            "description": "Reading on this vehicle with no other active fill. Omit when recording a new reading at the pump.",
             "format": "uuid",
             "type": [
               "string",
@@ -1812,7 +1855,7 @@
         }
       },
       "InvalidHistory": {
-        "description": "Check dates, precision, units and links. PUT must retain the vehicle. Use PATCH to change it. A fill can use one reading from that vehicle. Each reading can belong to only one fill.",
+        "description": "Check dates, precision, units and links. PUT must retain the vehicle. Use PATCH to change it. A fill can use one reading from that vehicle. Each reading can belong to only one active fill.",
         "content": {
           "application/json": {
             "schema": {
@@ -1866,7 +1909,7 @@
         }
       },
       "InvalidAttachment": {
-        "description": "Supply one original ID and one target. Each pair can appear once. Only the caption may change.",
+        "description": "Supply one original ID and one target. Each pair can have one active link. Only the caption may change.",
         "content": {
           "application/json": {
             "schema": {
@@ -1888,7 +1931,7 @@
             },
             "example": {
               "error": "Unprocessable Entity",
-              "detail": "move the reading with its fill or unlink it from the fill first"
+              "detail": "an active or withdrawn fill still links this reading to the original vehicle"
             }
           }
         }
@@ -1906,6 +1949,20 @@
             }
           }
         }
+      },
+      "ReadingInUse": {
+        "description": "Correct or withdraw the active records using this reading first.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "another active record still uses this odometer reading"
+            }
+          }
+        }
       }
     }
   },
@@ -1913,7 +1970,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** POST, PUT and PATCH change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Reload the page to clear the token from the explorer."
+    "description": "**Requests run against this archive.** POST, PUT, PATCH and DELETE change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Only administrators can list uploads and withdraw records. Reload the page to clear the token from the explorer."
   },
   "servers": [
     {
@@ -2667,6 +2724,70 @@
             "$ref": "#/components/responses/Unavailable"
           }
         }
+      },
+      "delete": {
+        "operationId": "withdrawReading",
+        "tags": [
+          "Odometer"
+        ],
+        "summary": "Withdraw an odometer reading",
+        "description": "Hide this observation and its attachments. Correct or withdraw any active record using the value first. Supply the current quoted ETag in If-Match and send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000002"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/ReadingInUse"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
       }
     },
     "/vehicles/{id}/fuel-fills": {
@@ -3118,16 +3239,144 @@
             "$ref": "#/components/responses/Unavailable"
           }
         }
+      },
+      "delete": {
+        "operationId": "withdrawFill",
+        "tags": [
+          "Fuel"
+        ],
+        "summary": "Withdraw a fuel fill",
+        "description": "Hide this purchase and its attachments. Its reading remains available for another fill on the same vehicle. Supply the current quoted ETag in If-Match and send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000003"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
       }
     },
     "/media": {
+      "get": {
+        "operationId": "listMedia",
+        "tags": [
+          "Media"
+        ],
+        "summary": "List uploaded originals",
+        "description": "Find uploads even before they have attachments. Returns up to 50 active originals per page, newest upload first. Use next_offset for the next page and id to fetch the current ETag or download the file.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Upload metadata without file contents.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaList"
+                },
+                "example": {
+                  "media": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000005",
+                      "added": "2026-01-01T12:00:00Z",
+                      "original": {
+                        "content_type": "text/plain",
+                        "original_filename": "example.txt",
+                        "source": "scanner",
+                        "source_reference": "example-1",
+                        "byte_size": 9,
+                        "sha256": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
       "post": {
         "operationId": "createMedia",
         "tags": [
           "Media"
         ],
         "summary": "Upload an original",
-        "description": "Select one file up to 16 MiB. The file part supplies the name and MIME type unless you override them. If unspecified, the type defaults to application/octet-stream. Keep the returned ID for attachment. Retrying requires the same key, bytes and metadata.\n\nMinimum role is **member**.",
+        "description": "Select one file up to 16 MiB. The server allows two minutes to transfer the file and checks access again before saving it. The file part supplies the name and MIME type unless you override them. If unspecified, the type defaults to application/octet-stream. Keep the returned ID for attachment. Retrying requires the same key, bytes and metadata.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -3360,6 +3609,67 @@
           },
           "422": {
             "$ref": "#/components/responses/InvalidMedia"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawMedia",
+        "tags": [
+          "Media"
+        ],
+        "summary": "Withdraw an original",
+        "description": "Block new downloads and hide every attachment of this original. The archive retains the bytes. Supply the current quoted ETag in If-Match and send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000005"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"
@@ -3671,6 +3981,67 @@
           },
           "422": {
             "$ref": "#/components/responses/InvalidAttachment"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawAttachment",
+        "tags": [
+          "Media"
+        ],
+        "summary": "Withdraw an attachment",
+        "description": "Hide only this link. The original stays downloadable. A new request key can attach it again. Supply the current quoted ETag in If-Match and send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000006"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"

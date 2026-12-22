@@ -1,9 +1,10 @@
 # Running Shadetree
 
-The rewrite image defaults to `start`. It applies pending migrations and
-serves the development API on loopback by default. Do not deploy this branch or point
-it at an existing installation. Use `version` to inspect the build without
-opening a database.
+The image runs `start` to apply pending migrations and serve the API.
+The default listener is loopback. Use a fresh PostgreSQL 19 database for
+a new archive or [upgrade an existing rewrite database](#upgrading-a-rewrite-database).
+Never point the rewrite at a legacy database. Use `version` to inspect a
+build without opening a database.
 
 ## Existing installations
 
@@ -38,7 +39,6 @@ For an archive on the current schema, choose how to follow
   Rebuilding the same commit can change its digest. Save the printed
   `ghcr.io/nugget/shadetree@sha256:…` reference to pin the exact image.
 
-Wait for the first successful publication before switching to `:latest`.
 Publishing an image leaves running containers alone. For a stack using
 `SHADETREE_IMAGE`, set it to `ghcr.io/nugget/shadetree:latest` once, then
 pull the image and redeploy when ready. Run `/shadetree version` inside
@@ -130,7 +130,10 @@ Never publish the plain HTTP port to the internet.
 Forward only `/api/v1/` on the HTTPS hostname. Preserve the Authorization
 header and exclude it, query strings and request bodies from proxy logs.
 To accept the largest upload, allow a multipart body of 16 MiB plus
-128 KiB. The five-second API deadline includes reading the request body.
+128 KiB. Allow two minutes for authenticated upload bodies at the proxy
+and additional time for the response. Shadetree checks access before
+reading the file, then gives the second access check and write a fresh
+five seconds. Ordinary JSON requests retain the five-second deadline.
 Clients need the public HTTPS URL and a token. They need no private
 network access. The API ignores forwarded identity headers. The local
 `/shadetree health` command probes `GET /healthz` over loopback. It succeeds
@@ -172,6 +175,12 @@ To correct a record, read it individually. Copy the full response body
 into the replacement request and its quoted `ETag` into `If-Match`.
 Edit that body before sending it. For file metadata, remove the computed
 `byte_size` and `sha256`. Omitted optional fields are cleared.
+
+An administrator can use **List uploaded originals** to find a lost file
+ID. To [withdraw a record](design.md#withdrawing-records), copy its current
+quoted `ETag` into `If-Match` on the corresponding DELETE request. Withdrawing
+an attachment leaves its original downloadable. Withdraw the original to
+stop all future downloads of that file.
 
 ### Local fleet API
 
@@ -245,7 +254,8 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
    Viewers can read the [fleet summary](design.md#fleet-api),
    [full profiles](design.md#vehicle-profiles), history and original files.
    Members and administrators can also create and edit records and upload
-   originals. A valid token with insufficient access receives HTTP 403.
+   originals. Only administrators can list uploads or withdraw records.
+   A valid token with insufficient access receives HTTP 403.
    Use `dist/shadetree token revoke ID` to withdraw a credential.
 
 ### Upgrading a rewrite database
@@ -260,6 +270,14 @@ New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0007` preserves existing records and rebuilds the unique indexes
+for fuel readings and attachment links. Only active rows reserve those
+relationships. The application login gains access to the reading reference
+view and permission to set `deleted` on fills, readings, files and links.
+Existing administrator tokens can now list uploads and withdraw records.
+Allow DELETE on the [four withdrawal routes](design.md#withdrawing-records)
+through the HTTPS proxy.
 
 Migration `0006` grants the application login permission to update
 `vehicle_id` on fuel fills and odometer readings. It leaves existing rows

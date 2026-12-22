@@ -112,9 +112,11 @@ func TestHistoryUpgrade(t *testing.T) {
 		err := app.QueryRow(ctx, `SELECT NOT has_table_privilege($1,'DELETE')
 			AND has_column_privilege($1,'vehicle_id','UPDATE')
 			AND NOT has_column_privilege($1,'id','UPDATE')
+			AND has_column_privilege($1,'deleted','UPDATE')
+			AND NOT has_column_privilege($1,'deleted','INSERT')
 			AND (SELECT bool_and(NOT has_column_privilege($1,col,'UPDATE')
 				AND NOT has_column_privilege($1,col,'INSERT'))
-				FROM unnest(ARRAY['added','changed','deleted','added_by','changed_by']) AS col)`, table).Scan(&ok)
+				FROM unnest(ARRAY['added','changed','added_by','changed_by']) AS col)`, table).Scan(&ok)
 		if err != nil || !ok {
 			t.Fatalf("unexpected grants for %s: %v", table, err)
 		}
@@ -149,12 +151,12 @@ func TestMediaUpgrade(t *testing.T) {
 	}
 	for _, query := range []string{
 		"UPDATE media SET content='changed' WHERE false",
-		"UPDATE media SET deleted=now() WHERE false",
+		"INSERT INTO media(deleted) SELECT now() WHERE false",
 		"UPDATE media_attachments SET media_id=NULL WHERE false",
 		"UPDATE media_attachments SET fuel_fill_id=NULL WHERE false",
 		"UPDATE media_attachments SET vehicle_id=NULL WHERE false",
 		"UPDATE media_attachments SET odometer_reading_id=NULL WHERE false",
-		"UPDATE media_attachments SET deleted=now() WHERE false",
+		"INSERT INTO media_attachments(deleted) SELECT now() WHERE false",
 		"INSERT INTO media_attachments(work_record_id) SELECT NULL::uuid WHERE false",
 		"DELETE FROM media_attachments WHERE false",
 		"DELETE FROM media WHERE false",

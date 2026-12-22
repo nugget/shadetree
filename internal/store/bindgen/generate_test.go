@@ -146,6 +146,11 @@ func %sArgs(id pgtype.UUID, v %s) []any {
 	if b.table == "fuel_fills" || b.table == "odometer_readings" {
 		writable = append(writable, "vehicle_id")
 	}
+	// Withdrawal is a separate operation, never a client-writable field.
+	switch b.table {
+	case "fuel_fills", "odometer_readings", "media", "media_attachments":
+		writable = append(writable, "deleted")
+	}
 	fmt.Fprintf(grants, "{%q, %#v, %#v},\n", "public."+b.table, insert, writable)
 	return nil
 }

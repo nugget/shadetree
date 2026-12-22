@@ -197,7 +197,7 @@ func TestHistoryInputs(t *testing.T) {
 		request(t, h, 401, "POST", collection, "", "", "")
 		request(t, h, 401, "GET", collection+"/"+testKey, "", "", "")
 		request(t, h, 401, "PUT", collection+"/"+testKey, "", "", "")
-		request(t, h, 405, "DELETE", collection+"/"+testKey, token, "", "")
+		request(t, h, 403, "DELETE", collection+"/"+testKey, token, "", "")
 		request(t, h, 404, "GET", collection+"/"+testKey, token, "", "")
 		request(t, h, 400, "POST", collection, token, "", "{}")
 		request(t, h, 413, "POST", collection, token, testKey, strings.Repeat(" ", 64<<10)+"{}")

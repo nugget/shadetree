@@ -110,6 +110,24 @@ case "$attachments" in
     *"$link"*"$media"*"$fill"*) ;;
     *) echo "missing attachment in vehicle history" >&2; exit 1 ;;
 esac
+register_vehicle() {
+    request registrations -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000005' \
+        --data '{"vehicle_id":"'"$vehicle"'","expires_on":"2027-12-31"}'
+}
+registration_receipt=$(register_vehicle)
+term=$(record_id "$registration_receipt")
+test -n "$term"
+registrations=$(request "vehicles/$vehicle/registrations")
+# The countdown can cross midnight during restore. Compare the deadline.
+check_renewal() {
+    renewals=$(request registration-renewals)
+    case "$renewals" in
+        *'"renewal_registration_id":"'"$term"'"'*'"renew_by":"2027-12-31"'*) ;;
+        *) echo "missing registration deadline" >&2; exit 1 ;;
+    esac
+}
+check_renewal
 # A backup must preserve a downgrade even when the token and receipt predate it.
 compose fresh exec -T shadetree /shadetree user set-role editor --viewer >/dev/null
 compose fresh exec -T postgres pg_dump -U postgres -Fc shadetree > "$work/archive.dump"
@@ -123,6 +141,7 @@ compose restore exec -T postgres pg_restore -U postgres --exit-on-error \
     --single-transaction -d shadetree < "$work/archive.dump"
 start restore
 test "$(request vehicles)" = "$fleet"
+check_renewal
 denied=$(create --no-fail --output /dev/null --write-out '%{http_code}')
 if [ "$denied" != 403 ]; then
     echo "restored viewer replay returned $denied instead of 403" >&2
@@ -133,6 +152,8 @@ replay=$(create)
 replayed_purchase=$(purchase)
 replayed_upload=$(upload)
 replayed_link=$(attach)
+replayed_registration=$(register_vehicle)
+restored_registrations=$(request "vehicles/$vehicle/registrations")
 restored_attachments=$(request "vehicles/$vehicle/media-attachments")
 request "media/$media/content" > "$work/restored.bin"
 cmp "$work/example.bin" "$work/restored.bin"
@@ -142,8 +163,9 @@ restored_readings=$(request "vehicles/$vehicle/odometer-readings")
 if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
    [ "$replayed_purchase" != "$purchase_receipt" ] || [ "$restored_fills" != "$fills" ] ||
    [ "$replayed_upload" != "$upload_receipt" ] || [ "$replayed_link" != "$link_receipt" ] ||
+   [ "$replayed_registration" != "$registration_receipt" ] || [ "$restored_registrations" != "$registrations" ] ||
    [ "$restored_attachments" != "$attachments" ] || [ "$restored_readings" != "$readings" ]; then
     echo "restored vehicle, history, attachment or retry receipts differ" >&2
     exit 1
 fi
-echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, original file, attachment and retry receipts."
+echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, registration deadline, original file, attachment and retry receipts."

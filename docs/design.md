@@ -91,6 +91,13 @@ and keep that credential out of the server.
 
 ## Fleet API
 
+The default listener is loopback. A [reverse proxy](install.md#https-reverse-proxy)
+can terminate TLS and reach an explicit wildcard listener inside a private
+container network. The server ignores forwarded headers. `GET /healthz`
+accepts only loopback peers, uses the application pool and returns no data.
+It needs no account, so Compose can check readiness before the first user
+exists.
+
 `GET /api/v1/vehicles` returns a `vehicles` array for any enabled account.
 An empty fleet returns `{"vehicles":[]}`. The list omits withdrawn vehicles
 and those with a retirement date. It sorts by display name in PostgreSQL's
@@ -213,7 +220,8 @@ withdrawn link in place to keep its identity and caption.
 `just ci` runs locally and in GitHub Actions. The gate checks formatting,
 module consistency, lint, vet, race tests, coverage generation, known
 vulnerabilities, pure Go builds for Linux amd64 and arm64, the amd64 image
-build and the legacy Compose configuration. The Go version in `go.mod`
+build and both Compose configurations. Run `just install-check` separately
+to exercise a fresh install and restore. The Go version in `go.mod`
 must match the pinned Docker builder. Lint and vulnerability tooling live in
 separate modules under `tools/`.
 

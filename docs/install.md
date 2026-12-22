@@ -1,7 +1,7 @@
 # Running Shadetree
 
 The rewrite image defaults to `start`. It applies pending migrations and
-serves the development API on loopback. Do not deploy this branch or point
+serves the development API on loopback by default. Do not deploy this branch or point
 it at an existing installation. Use `version` to inspect the build without
 opening a database.
 
@@ -36,6 +36,76 @@ To use another dedicated test server, set `SHADETREE_TEST_DATABASE_URL`
 to a lowercase `postgres://` or `postgresql://` URL. The test role needs
 permission to create databases and roles. Never use production credentials
 or a production server for these tests.
+
+### Fresh Compose install
+
+Run `just install-check` to try first boot and recovery with disposable
+data. It builds the local amd64 image, issues a token and creates a test
+vehicle over HTTP. It restores a dump into a second project with fresh
+database passwords, then retries the write with the original token and
+key. It removes both projects and their volumes on exit. This checks the
+rewrite only. It leaves the legacy stack and its files alone.
+
+For a persistent development archive, use the
+[rewrite stack](../deploy/compose.rewrite.yaml) on a local Docker Engine
+28 or newer with current Compose and support for amd64 images. Choose an unused
+project name. Keep it and both passwords for subsequent starts. Generate
+the passwords once in a private terminal and store them outside Git.
+Use hexadecimal values so the application password is safe in a URL.
+
+```sh
+just image
+export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+export SHADETREE_DB_PASSWORD="$(openssl rand -hex 32)"
+archive() { docker compose -p garage-dev -f deploy/compose.rewrite.yaml "$@"; }
+archive up -d --wait
+archive exec -T shadetree /shadetree user add editor --admin
+archive exec -T shadetree /shadetree token issue editor workshop
+```
+
+Keep the token output private. Use it with the [fleet API](#local-fleet-api)
+on `127.0.0.1:8080`. Set `SHADETREE_HTTP_PORT` to change the host port.
+The PostgreSQL port stays unpublished. `archive down` keeps the volume.
+Reusing a volume skips initialization, even if you rename the database.
+Changing the Compose passwords cannot reset an existing login.
+
+To test recovery, save a private custom dump and use a different, unused
+project. Start only PostgreSQL there so the init script creates the roles
+and empty database before the application can migrate it. These commands
+use the same passwords for convenience. You can set new ones for the
+second project. Give it a different host port if the first is still up.
+
+```sh
+restore() { SHADETREE_HTTP_PORT=8081 docker compose -p garage-restore -f deploy/compose.rewrite.yaml "$@"; }
+backup=$(mktemp -d) &&
+archive exec -T postgres pg_dump -U postgres -Fc shadetree > "$backup/archive.dump" &&
+  restore up -d --wait postgres &&
+  restore exec -T postgres pg_restore -U postgres --exit-on-error \
+    --single-transaction -d shadetree < "$backup/archive.dump" &&
+  restore up -d --wait
+```
+
+Verify the restored records and credentials. A restore also brings back
+tokens that were revoked after the dump. Keep the restored archive private
+until you reconcile access. The development stack has no scheduled backup.
+
+### HTTPS reverse proxy
+
+Shadetree speaks plain HTTP. Keep the default `127.0.0.1:8080` for a
+local process. A proxy on the same host can forward HTTPS requests to the
+rewrite stack's loopback port. For a proxy in another container, remove
+the app's `ports` mapping and connect the proxy and app to a shared Docker
+network. Keep PostgreSQL on a separate internal network. Set
+`SHADETREE_LISTEN=0.0.0.0:8080` inside the app for IPv4, or `[::]:8080` for
+IPv6. These binds accept traffic on every interface in that family.
+Never publish the plain HTTP port to the internet.
+
+Forward only `/api/v1/` on the HTTPS hostname. Preserve the Authorization
+header and exclude it, query strings and request bodies from proxy logs.
+Clients need the public HTTPS URL and a token. They need no private
+network access. The API ignores forwarded identity headers. The local
+`/shadetree health` command probes `GET /healthz` over loopback. It succeeds
+only when the running server can reach PostgreSQL.
 
 ### Local fleet API
 

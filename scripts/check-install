@@ -1,0 +1,82 @@
+#!/bin/sh
+# Exercise only disposable projects. Never take a project name, database URL,
+# image or credentials from the operator's environment.
+set -eu
+umask 077
+work=$(mktemp -d)
+project=shadetree-test-$(openssl rand -hex 10)
+export SHADETREE_REWRITE_IMAGE=shadetree:dev SHADETREE_HTTP_PORT=0
+credentials() {
+    POSTGRES_PASSWORD=$(openssl rand -hex 32)
+    SHADETREE_DB_PASSWORD=$(openssl rand -hex 32)
+    export POSTGRES_PASSWORD SHADETREE_DB_PASSWORD
+}
+credentials
+compose() {
+    suffix=$1
+    shift
+    docker compose --env-file /dev/null -f deploy/compose.rewrite.yaml -p "$project-$suffix" "$@"
+}
+cleanup() {
+    status=$?
+    trap - EXIT
+    compose restore down --volumes --timeout 5 || status=1
+    compose fresh down --volumes --timeout 5 || status=1
+    rm -rf "$work"
+    exit "$status"
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+start() {
+    compose "$1" up -d --wait --wait-timeout 100
+    addr=$(compose "$1" port shadetree 8080)
+    case "$addr" in
+        127.0.0.1:*) url="http://$addr/api/v1/vehicles" ;;
+        *) echo "expected a loopback port" >&2; exit 1 ;;
+    esac
+}
+
+# Keep the synthetic token off the command line and out of logs.
+request() {
+    printf 'Authorization: Bearer %s\n' "$token" |
+        curl -q --noproxy '*' --max-time 10 --silent --show-error --fail --header @- "$@" "$url"
+}
+
+start fresh
+compose fresh exec -T shadetree /shadetree user add editor --admin >/dev/null
+compose fresh exec -T shadetree /shadetree token issue editor test > "$work/token"
+token=$(sed -n 's/.*"token":"\([^"]*\)".*/\1/p' "$work/token")
+test -n "$token"
+initial=$(request)
+test "$initial" = '{"vehicles":[]}'
+create() {
+    request -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000001' \
+        --data '{"display_name":"Test vehicle"}'
+}
+receipt=$(create)
+fleet=$(request)
+case "$fleet" in
+    *'"display_name":"Test vehicle"'*) ;;
+    *) echo 'vehicle missing after creation' >&2; exit 1 ;;
+esac
+compose fresh exec -T postgres pg_dump -U postgres -Fc shadetree > "$work/archive.dump"
+compose fresh down
+
+# The init script provisions matching roles in a second cluster. Restore
+# before the application has a chance to migrate its empty database.
+credentials
+compose restore up -d --wait --wait-timeout 60 postgres
+compose restore exec -T postgres pg_restore -U postgres --exit-on-error \
+    --single-transaction -d shadetree < "$work/archive.dump"
+start restore
+replay=$(create)
+restored=$(request)
+if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ]; then
+    echo "restored vehicle or retry receipt differs" >&2
+    exit 1
+fi
+echo "Fresh install and independent restore passed with the original token and retry receipt."

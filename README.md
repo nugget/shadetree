@@ -6,7 +6,9 @@ attention next, and which records support each answer.
 
 ## Status
 
-The rewrite runs a loopback API with one PostgreSQL login.
+The rewrite runs an API with one PostgreSQL login. It listens on
+loopback by default. [Try a fresh Compose install](docs/install.md#fresh-compose-install)
+with a local image and an empty volume.
 [`shadetree start`](docs/install.md#local-fleet-api) applies pending
 migrations before it listens. Use `shadetree user add` to create an
 account and `shadetree token issue` to grant a client access. Any active
@@ -44,9 +46,9 @@ retry an uncertain submission and find the evidence again.
 4. **API.** Token authentication, fleet summaries and attributed vehicle
    writes work locally. Extend the same transaction and retry handling to
    odometer readings and the records that build a vehicle history.
-5. **Operation.** Automatic schema upgrades and command-line account
-   creation work locally. Rehearse backup, restore and data transfer on a
-   separate installation before considering a cutover.
+5. **Operation.** Rehearse first boot, account creation and recovery with
+   `just install-check`. Verify production backups and rehearse any data
+   transfer separately before considering a cutover.
 
 See [design decisions](docs/design.md) for the working model. The schema
 can describe a record before any command or endpoint supports it.
@@ -66,6 +68,8 @@ selection and a C compiler for the race detector.
 - `just version` builds the command and prints its identity as JSON.
 - `just test` starts PostgreSQL and runs the race-enabled tests.
 - `just ci` runs the full local and GitHub Actions gate.
+- `just install-check` builds the image and exercises a disposable Compose
+  install and restore. It also requires curl and OpenSSL.
 
 Tests create and drop isolated databases. See the
 [development setup](docs/install.md#development) before selecting a server.

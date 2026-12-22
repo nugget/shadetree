@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -154,6 +155,10 @@ func TestFleetCommand(t *testing.T) {
 		}
 	}
 	endpoint := startServer(t, "serve", a.AppURL, issued.Token)
+	probe := setting("SHADETREE_LISTEN", strings.TrimSuffix(strings.TrimPrefix(endpoint, "http://"), "/api/v1/vehicles"))
+	if err := runme(ctx, io.Discard, io.Discard, []string{"health"}, probe); err != nil {
+		t.Fatal(err)
+	}
 	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{}}
 	t.Cleanup(client.CloseIdleConnections)
 	fetch := func(status int) string {
@@ -204,5 +209,42 @@ func TestFleetCommand(t *testing.T) {
 	}
 	if fetch(http.StatusUnauthorized) != denied {
 		t.Fatal("response revealed reason for authentication failure")
+	}
+}
+
+func TestListenAddress(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ value, want string }{
+		{"", "127.0.0.1:8080"},
+		{"[::1]:9090", "[::1]:9090"},
+		{"0.0.0.0:8080", "0.0.0.0:8080"},
+		{"[::]:8080", "[::]:8080"},
+	} {
+		got, err := listenAddress(setting("SHADETREE_LISTEN", tc.value))
+		if err != nil || got.String() != tc.want {
+			t.Fatalf("listen on %q: got %v, %v", tc.value, got, err)
+		}
+	}
+}
+
+func TestHealthCommand(t *testing.T) {
+	t.Parallel()
+	for _, status := range []int{http.StatusOK, http.StatusFound, http.StatusServiceUnavailable} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/healthz" || r.Method != http.MethodGet {
+					t.Error("unexpected health request or redirect")
+				}
+				w.Header().Set("Location", "/private")
+				w.WriteHeader(status)
+			}))
+			defer srv.Close()
+			var output, logs bytes.Buffer
+			getenv := setting("SHADETREE_LISTEN", strings.Replace(srv.Listener.Addr().String(), "127.0.0.1", "0.0.0.0", 1))
+			err := runme(t.Context(), &output, &logs, []string{"health"}, getenv)
+			if err == nil || output.Len() != 0 || strings.Contains(logs.String(), "private") {
+				t.Fatal("expected failed probe without response details")
+			}
+		})
 	}
 }

@@ -16,14 +16,59 @@ import (
 	"github.com/nugget/shadetree/internal/store"
 )
 
-func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string, autoMigrate bool) error {
+func listenAddress(getenv func(string) string) (netip.AddrPort, error) {
 	address := getenv("SHADETREE_LISTEN")
 	if address == "" {
 		address = "127.0.0.1:8080"
 	}
 	addr, err := netip.ParseAddrPort(address)
-	if err != nil || !addr.Addr().IsLoopback() {
-		return errors.New("SHADETREE_LISTEN requires a loopback IP address and port")
+	if err != nil || addr.Addr().Zone() != "" || (!addr.Addr().IsLoopback() && !addr.Addr().IsUnspecified()) {
+		return netip.AddrPort{}, errors.New("SHADETREE_LISTEN requires a loopback or wildcard IP address and port")
+	}
+	return addr, nil
+}
+
+// Probe the running server through its own pool. Never send a local
+// health check through an environment proxy or follow a redirect.
+func health(ctx context.Context, getenv func(string) string) error {
+	addr, err := listenAddress(getenv)
+	if err != nil {
+		return err
+	}
+	if addr.Addr().IsUnspecified() {
+		ip := netip.IPv6Loopback()
+		if addr.Addr().Is4() {
+			ip = netip.MustParseAddr("127.0.0.1")
+		}
+		addr = netip.AddrPortFrom(ip, addr.Port())
+	}
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+addr.String()+"/healthz", nil)
+	if err != nil {
+		return fmt.Errorf("build local health check: %w", err)
+	}
+	transport := &http.Transport{DisableKeepAlives: true}
+	resp, err := transport.RoundTrip(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return fmt.Errorf("local health check failed: %w", ctx.Err())
+		}
+		return errors.New("local health check failed")
+	}
+	if err := resp.Body.Close(); err != nil {
+		return errors.New("close health response failed")
+	}
+	if resp.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("local health check returned HTTP %d", resp.StatusCode)
+	}
+	return nil
+}
+
+func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string, autoMigrate bool) error {
+	addr, err := listenAddress(getenv)
+	if err != nil {
+		return err
 	}
 	timeout := 10 * time.Second
 	if autoMigrate {
@@ -51,9 +96,14 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string,
 		return err
 	}
 	var lc net.ListenConfig
-	ln, err := lc.Listen(startup, "tcp", addr.String())
+	// Go's "tcp" listener can expose both families for a wildcard bind.
+	network := "tcp6"
+	if addr.Addr().Unmap().Is4() {
+		network = "tcp4"
+	}
+	ln, err := lc.Listen(startup, network, addr.String())
 	if err != nil {
-		return fmt.Errorf("listen on loopback: %w", err)
+		return fmt.Errorf("listen for HTTP: %w", err)
 	}
 	cancel()
 	logger.InfoContext(ctx, "listening", "address", ln.Addr().String())

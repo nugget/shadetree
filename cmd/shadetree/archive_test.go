@@ -120,6 +120,10 @@ func TestStartupGuards(t *testing.T) {
 	if err := runme(t.Context(), io.Discard, io.Discard, []string{"migrate"}, setting(databaseURL, a.AppURL)); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := owner.Exec(t.Context(), "REVOKE UPDATE (reading) ON public.odometer_readings FROM "+a.Login); err != nil {
+		t.Fatal(err)
+	}
+	refuse("serve", a.AppURL, "odometer and fuel grants")
 	if _, err := owner.Exec(t.Context(), "REVOKE UPDATE (display_name) ON public.vehicles FROM "+a.Login); err != nil {
 		t.Fatal(err)
 	}

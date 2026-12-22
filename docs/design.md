@@ -51,6 +51,8 @@ limits uniqueness to active fills and attachments. The application can
 check for records using a reading through `active_reading_references`.
 [Registration grants](../internal/database/migrations/0008_registration_access.sql)
 cover terms, the renewal view and attachments to a term.
+[Workshop grants](../internal/database/migrations/0009_workshop_history.sql)
+add work history, squawks and a limited technician directory.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -337,6 +339,9 @@ in `If-Match` and no request body. Each URL starts with `/api/v1`.
 
 | Record | Effect |
 | --- | --- |
+| `/services/{id}` and `/workshops/{id}` | Retires a definition. Its name and past uses remain visible. |
+| `/work-records/{id}` | Hides the visit, its service credit and its attachments. Readings and squawks remain. |
+| `/squawks/{id}` | Hides the report and its attachments. Release any hold and correct active visit links first. |
 | `/registrations/{id}` | Hides the term and its attachments. The renewal list reflects the remaining terms. |
 | `/fuel-fills/{id}` | Hides the purchase and its attachments. The reading stays available for another fill on that vehicle. |
 | `/odometer-readings/{id}` | Hides the reading and its attachments. An active fill, vehicle checkpoint or other record using the value blocks withdrawal with 422. Correct that record first. |
@@ -359,7 +364,9 @@ If a record was filed under the wrong vehicle, PATCH its individual URL
 with `Content-Type: application/json` and its current quoted ETag in
 `If-Match`. Members and administrators can make this correction. Send only
 `{"vehicle_id":"01947b6a-cb00-7000-8000-000000000009"}` for a registration, an
-independent reading or a fill without a reading.
+independent reading, an unlinked work record or a fill without a reading.
+A [squawk](#squawks) uses a reassignment decision with notes. Vehicle-specific
+links can prevent a move even when the linked record has been withdrawn.
 
 For a linked pair, GET the fill and its `odometer_reading_id` record.
 PATCH the **fill** using the fill’s ETag in the header. Include the
@@ -464,6 +471,122 @@ decimal places when cost is known. Use the fill ID to [attach a pump
 receipt](#media-and-attachments). Fuel economy calculations remain outside
 this API.
 
+## Workshop history
+
+Use `/api/v1` before each path below. All roles can read this history.
+Members and administrators can write it. Use a new `Idempotency-Key`
+for each POST. GET an individual record before changing it and put its
+quoted ETag in `If-Match`. After a change, read it again for the new tag.
+
+### Services, workshops and technicians
+
+GET `/services`, `/workshops` or `/technicians` for `entries` ordered
+by name and ID. Use the ID to link a record. An `inactive` entry still
+identifies earlier work. New links require active entries.
+
+POST a `name` and optional `description` to `/services` for work the
+site wants to track. POST a `name` and optional `notes` to `/workshops`
+for an external provider. Append `/{id}` to read or replace one active
+entry. Renaming it changes the label everywhere. An administrator can
+retire it with DELETE.
+
+The technician directory uses the account display name or, when blank,
+the username. Disabled accounts stay visible for attribution. The
+directory exposes no preferences, tokens or account administration.
+
+### Squawks
+
+POST `/squawks` with a vehicle ID and summary. The authenticated user
+becomes the reporter. Use `origin` to distinguish an `operator` report
+(the default), a `vehicle` indication, a `maintenance` finding or an
+explicit request prompted by a `schedule`. Keep the original symptoms
+in `notes`. Link an existing reading with `odometer_reading_id`.
+An exact observation time requires its [local date](#local-dates-and-times).
+
+```json
+{
+  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+  "summary": "Oil service reminder",
+  "origin": "vehicle",
+  "observed_on": "2026-04-01",
+  "due_on": "2026-04-30"
+}
+```
+
+GET `/squawks` for the fleet queue. It includes open reports and closed
+reports with an outstanding hold. Groundings come first, then restrictions,
+then advisories. Within a group the earliest deadline comes first.
+`vehicle_impact` shows the strongest outstanding hold on that vehicle.
+GET `/vehicles/{id}/squawks` for history including closed requests, newest
+first. GET `/squawks/{id}` for the timeline and linked work record IDs.
+The ETag covers both. Read the detail again after linking or withdrawing a visit.
+
+PUT replaces the report and plan. Send the original report fields,
+any revised plan and a `reason` for the timeline. Keep the vehicle ID.
+Omitted optional fields clear. Leave out the timeline, work IDs, impact,
+restriction, progress and server attribution. Assign a follow-up owner
+with `assigned_to` and a planned shop with `workshop_id`. The appointment
+(`scheduled_for`), completion deadline (`due_on`) and review date
+(`review_on`) are independent. A meter review target requires both
+`review_odometer` and `review_unit` (`mi` or `km`).
+
+PATCH `/squawks/{id}` with one `kind` and explanatory `notes`.
+The server saves the decision and its dated, attributed timeline entry
+together. The original report starts as `reported` and `advisory` unless
+the reporter supplies a restriction.
+
+| Kind | Additional fields and effect |
+| --- | --- |
+| `observation` or `finding` | Appends notes without changing progress. |
+| `progress` | Set `status` to `accepted`, `scheduled`, `in_progress`, `deferred` or `monitoring`. |
+| `closure` | Set `disposition`, for example `repaired` or `no_fault_found`. A hold stays in force. |
+| `reopening` | Returns a closed request to `reported`. The timeline retains the previous outcome. |
+| `restriction` | Supply `impact` (`restricted` or `grounded`) and `restriction` describing the limits. A new hold requires a new release. Release a grounding before reducing it. |
+| `release` | Records who lifted the current hold and when. Other holds remain in force. |
+| `reassignment` | Supply a different `vehicle_id`. Release any outstanding hold and unlink the reading first. Linked history can prevent the move. |
+
+### Work records
+
+POST `/work-records` to save one job and its links together. Include
+`vehicle_id`, `summary` and `provider_kind`. For `in_house` work,
+`technicians` lists participating account IDs. The writer receives no
+automatic credit. For `external` work, include `workshop_id` when known.
+Use `unknown` when the evidence omits the provider.
+
+```json
+{
+  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+  "summary": "Oil and filter service",
+  "provider_kind": "external",
+  "started_on": "2026-04-15",
+  "completed_on": "2026-04-16",
+  "services": [{"service_id": "01947b6a-cb00-7000-8000-000000000020"}],
+  "squawks": [{"squawk_id": "01947b6a-cb00-7000-8000-000000000023", "outcome": "Service completed"}]
+}
+```
+
+Use `odometer_in_id` and `odometer_out_id` for existing readings on
+the vehicle. Either can be unknown. Keep `invoice_number` as printed,
+including leading zeros. Record the owner’s total `cost` in the original
+`currency`, even when zero. `work_kind` and `expected` describe the
+overall visit. Attach invoices or photos using `work_record_id`.
+
+Each squawk can have several attempts across visits. Keep failed attempts
+and their outcomes too. A visit leaves the report open. Read the squawk
+again after linking a visit, then PATCH a closure if appropriate.
+
+GET `/work-records/{id}` for the editable visit and PUT its full
+replacement. Include existing service, technician and squawk lists.
+Send `[]` to clear a list. Removing and later restoring a link retains
+its original ID and creator. The version covers all three lists.
+
+GET `/vehicles/{id}/work-records` for jobs, newest completion or start
+first. GET `/vehicles/{id}/service-credits` for services performed on
+completed jobs. A credit links the visit, service, completion date and
+outgoing reading, falling back to intake. Follow `next_offset` on
+vehicle histories as for [fuel fills](#vehicle-history-api).
+The API does not yet calculate the next service or allocate invoice costs.
+
 ## Measurement records
 
 A set owns the context shared by one or more readings. For example, a pad
@@ -506,8 +629,8 @@ as for vehicle history.
    }
    ```
 
-   For other targets, use `registration_id`, `odometer_reading_id` or
-   `vehicle_id` on a separate link for each record. The caption
+   For other targets, use `registration_id`, `odometer_reading_id`, `vehicle_id`,
+   `work_record_id` or `squawk_id` on a separate link for each record. The caption
    is optional and belongs only to that link. A second active link for
    the same pair returns 422.
 3. Read `GET /api/v1/vehicles/{id}/media-attachments` for all attachments,

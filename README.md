@@ -26,6 +26,12 @@ and [registrations](docs/design.md#registration-renewals).
 Check sticker deadlines across the active fleet, including renewals
 completed before the current term expires.
 
+[File a squawk](docs/design.md#squawks) when a driver spots a problem
+or a service light comes on. Record an [in-house job or outside visit](docs/design.md#work-records)
+with the services performed, technicians and outcome for each concern.
+A completed job earns service credit. Closing a squawk and lifting a
+vehicle restriction are separate decisions.
+
 Log a fill and its odometer reading in one request, even when the pump
 uses litres and the vehicle counts miles. If you picked the wrong vehicle,
 [move the fill and reading together](docs/design.md#correcting-the-vehicle)
@@ -81,11 +87,10 @@ retry an uncertain submission and find the evidence again.
    relationships, attribution and reporting queries with synthetic records.
 3. **Go records.** Generate SQL bindings from Go records. Check them
    against PostgreSQL grants and test the API with synthetic records.
-4. **API.** The interactive reference shows the required role for each
-   fleet, profile, odometer, fuel, registration and attachment operation.
-   Fills and readings keep their own local dates and can be corrected
-   together. Administrators can withdraw fills, readings, registrations,
-   files and links. Extend these operations to more vehicle history records.
+4. **API.** The interactive reference covers the fleet, fuel, odometer,
+   registrations, workshop history, squawks and attachments. It shows the
+   required role for each operation. Service history lists completed work.
+   Schedule calculations and measurement entry still need API support.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.

@@ -146,6 +146,12 @@ commit messages, pull requests, issues, and release notes.
   Keep the vehicle fixed on PUT. Use PATCH for history reassignment.
   Keep fill and reading dates independent and check both versions before
   editing or moving a pair in one transaction.
+- A visit owns its performed services, participating accounts and squawk
+  outcomes. Save them together. Credit only completed work. Preserve retired
+  service names and disabled technician attributions in history.
+- Keep squawk decisions and timeline entries in one transaction. A visit
+  never closes a request. Closure never releases a restriction. Require
+  explicit release before withdrawing a restricted or grounded report.
 - Record each confirmed registration as a separate term. Attach notices to
   the expiring term and receipts to the new term. Use `registration_renewals`
   for fleet deadlines. Keep a known sticker expiration even when the start

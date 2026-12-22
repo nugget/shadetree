@@ -173,6 +173,12 @@ Use **Record a confirmed registration** for a completed renewal. Attach
 the notice to the expiring term and the receipt to the new one. See
 [registration renewals](design.md#registration-renewals).
 
+To try the [workshop workflow](design.md#workshop-history), use **Report
+a concern** and keep the returned ID. **Record a job or shop visit** can
+link that ID and the services performed. Replace the sample IDs with
+values from the archive. After saving the visit, read the squawk again
+for its current ETag and use **Add a finding or record a decision**.
+
 For a pump receipt, use **Upload an original**, then **Attach a file to
 a record** with the returned media ID, the fill ID and a new key. See
 [media and attachments](design.md#media-and-attachments).
@@ -180,7 +186,10 @@ a record** with the returned media ID, the fill ID and a new key. See
 To correct a record, read it individually. Copy the full response body
 into the replacement request and its quoted `ETag` into `If-Match`.
 Edit that body before sending it. For file metadata, remove the computed
-`byte_size` and `sha256`. Omitted optional fields are cleared.
+`byte_size` and `sha256`. For a [squawk](design.md#squawks), use only
+the report and plan fields and supply a reason. Omitted optional fields
+are cleared. Repeat the lists already on a visit or explicitly clear
+them with `[]`.
 
 An administrator can use **List uploaded originals** to find a lost file
 ID. To [withdraw a record](design.md#withdrawing-records), copy its current
@@ -269,13 +278,20 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
 **Review existing tokens before upgrading.** Every enabled account can
 download original files, including receipt details and embedded photo
 locations. Tokens also grant access to full profiles, odometer readings,
-fuel fills, registrations and their attachments. Revoke tokens whose
+fuel fills, registrations, workshop history and attachments. Revoke tokens whose
 holders should have less access. There is no summary-only token scope.
 
 New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0009` grants the application login access to workshop history
+and adds the technician directory. It leaves existing data unchanged.
+Every account can see technician IDs, names and inactive status. A blank
+display name exposes the username. Members and administrators can record
+decisions, including release of a restriction. Allow PATCH and DELETE
+on the relevant routes through the HTTPS proxy. No new settings are required.
 
 Migration `0008` grants access to registration history, the renewal view
 and the registration target for attachments. It leaves stored records

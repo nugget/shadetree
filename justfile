@@ -126,7 +126,7 @@ test: db-up
 bindings:
     go test ./internal/store/bindgen -run '^TestBindings$' -args -update-bindings
 
-# Regenerate the embedded document's schemas from the API's Go types.
+# Refresh the embedded reference from Go types and route permissions.
 openapi:
     go test ./internal/api -run '^TestOpenAPISchemas$' -args -update-openapi
 

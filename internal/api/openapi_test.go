@@ -32,9 +32,11 @@ type response struct {
 }
 
 type operation struct {
-	ID         string         `json:"operationId"`
-	Security   jsontext.Value `json:"security"`
-	Parameters []struct {
+	Minimum     store.Role     `json:"x-shadetree-minimum-role"`
+	Description string         `json:"description"`
+	ID          string         `json:"operationId"`
+	Security    jsontext.Value `json:"security"`
+	Parameters  []struct {
 		In       string `json:"in"`
 		Name     string `json:"name"`
 		Required bool   `json:"required"`
@@ -136,8 +138,11 @@ func TestOpenAPIContract(t *testing.T) {
 	for path, methods := range doc.Paths {
 		for method, op := range methods {
 			pattern := strings.ToUpper(method) + " " + doc.Servers[0].URL + path
-			if routes[pattern] == nil || op.ID == "" || ids[op.ID] || op.Security != nil {
+			if routes[pattern].handle == nil || op.ID == "" || ids[op.ID] || op.Security != nil {
 				t.Fatalf("unexpected route, operation ID or security override for %s", pattern)
+			}
+			if routes[pattern].minimum != op.Minimum || !strings.HasSuffix(op.Description, roleNote(op.Minimum)) {
+				t.Errorf("refresh the role for %s with just openapi", pattern)
 			}
 			delete(routes, pattern)
 			ids[op.ID] = true
@@ -233,6 +238,14 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		t.Errorf("missing %s header on %s", want.responseHeader, pattern)
 	}
 	statuses := append([]int{400, 401, 500, 503}, want.errors...)
+	minimum := store.Viewer
+	if want.input != "" {
+		minimum = store.Member
+		statuses = append(statuses, http.StatusForbidden)
+	}
+	if op.Minimum != minimum {
+		t.Errorf("%s minimum role is %q, want %q", pattern, op.Minimum, minimum)
+	}
 	if len(op.Responses) != len(statuses)+1 {
 		t.Errorf("unexpected response count for %s", pattern)
 	}

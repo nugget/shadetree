@@ -8,6 +8,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/store"
 )
 
 func TestUpgradeAsLocalOwner(t *testing.T) {
@@ -154,5 +155,53 @@ func TestMediaUpgrade(t *testing.T) {
 		if !errors.As(err, &pe) || pe.Code != "42501" {
 			t.Errorf("expected insufficient privileges for %s, got %v", query, err)
 		}
+	}
+}
+
+func TestAccountUpgrade(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	db := dbtest.OpenPool(t, a.AppURL)
+	owner := dbtest.OpenPool(t, a.OwnerURL)
+	log := discardLogger()
+	migrations, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.RunMigrations(ctx, db, migrations[:4], log); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, `INSERT INTO users(username,is_admin,disabled) VALUES
+        ('member',false,NULL),('admin',true,NULL),('inactive',true,now())`); err != nil {
+		t.Fatal(err)
+	}
+	tokens := map[string]string{}
+	for _, name := range []string{"admin", "member"} {
+		_, token, err := store.IssueToken(ctx, db, name, "before", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tokens[name] = token
+	}
+	if err := database.Migrate(ctx, db, log); err != nil {
+		t.Fatal(err)
+	}
+	for name, token := range tokens {
+		user, err := store.Authenticate(ctx, db, token)
+		if err != nil || !user.ID.Valid || user.Role != store.Role(name) {
+			t.Fatalf("lost %s access during upgrade: %v", name, err)
+		}
+	}
+	var ok bool
+	if err := owner.QueryRow(ctx, `SELECT role='admin' AND disabled IS NOT NULL AND added=changed
+        FROM users WHERE username='inactive'`).Scan(&ok); err != nil || !ok {
+		t.Fatalf("inactive account changed: %v", err)
+	}
+	if _, err := db.Exec(ctx, "UPDATE users SET role='admin' WHERE false"); err == nil {
+		t.Fatal("runtime login can promote users")
+	}
+	if _, err := owner.Exec(ctx, "UPDATE users SET role='unknown'"); err == nil {
+		t.Fatal("unrecognized role accepted")
 	}
 }

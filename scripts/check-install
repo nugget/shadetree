@@ -60,7 +60,7 @@ test -n "$token"
 initial=$(request vehicles)
 test "$initial" = '{"vehicles":[]}'
 create() {
-    request vehicles -H 'Content-Type: application/json' \
+    request vehicles "$@" -H 'Content-Type: application/json' \
         -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000001' \
         --data '{"display_name":"Test vehicle"}'
 }
@@ -110,6 +110,8 @@ case "$attachments" in
     *"$link"*"$media"*"$fill"*) ;;
     *) echo "missing attachment in vehicle history" >&2; exit 1 ;;
 esac
+# A backup must preserve a downgrade even when the token and receipt predate it.
+compose fresh exec -T shadetree /shadetree user set-role editor --viewer >/dev/null
 compose fresh exec -T postgres pg_dump -U postgres -Fc shadetree > "$work/archive.dump"
 compose fresh down
 
@@ -120,6 +122,13 @@ compose restore up -d --wait --wait-timeout 60 postgres
 compose restore exec -T postgres pg_restore -U postgres --exit-on-error \
     --single-transaction -d shadetree < "$work/archive.dump"
 start restore
+test "$(request vehicles)" = "$fleet"
+denied=$(create --no-fail --output /dev/null --write-out '%{http_code}')
+if [ "$denied" != 403 ]; then
+    echo "restored viewer replay returned $denied instead of 403" >&2
+    exit 1
+fi
+compose restore exec -T shadetree /shadetree user set-role editor --member >/dev/null
 replay=$(create)
 replayed_purchase=$(purchase)
 replayed_upload=$(upload)
@@ -137,4 +146,4 @@ if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
     echo "restored vehicle, history, attachment or retry receipts differ" >&2
     exit 1
 fi
-echo "Fresh install and restore preserved the token, vehicle, linked fuel history, original file, attachment and retry receipts."
+echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, original file, attachment and retry receipts."

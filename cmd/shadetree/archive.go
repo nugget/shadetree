@@ -60,10 +60,29 @@ func openCurrentArchive(ctx context.Context, raw string) (*pgxpool.Pool, error) 
 	return db, nil
 }
 
-func addUser(ctx context.Context, args []string, output io.Writer, getenv func(string) string) error {
-	isAdmin := len(args) == 2 && args[1] == "--admin"
-	if (len(args) != 1 && !isAdmin) || strings.HasPrefix(args[0], "-") {
+func saveUser(ctx context.Context, args []string, output io.Writer, getenv func(string) string) error {
+	if len(args) < 2 || len(args) > 3 || strings.HasPrefix(args[1], "-") {
 		return errors.New(usage)
+	}
+	save, action := store.AddUser, "created"
+	if args[0] == "set-role" {
+		if len(args) != 3 {
+			return errors.New(usage)
+		}
+		save, action = store.SetRole, "updated"
+	}
+	role := store.Member
+	if len(args) == 3 {
+		switch args[2] {
+		case "--viewer":
+			role = store.Viewer
+		case "--member":
+			role = store.Member
+		case "--admin":
+			role = store.Admin
+		default:
+			return errors.New(usage)
+		}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
@@ -72,15 +91,16 @@ func addUser(ctx context.Context, args []string, output io.Writer, getenv func(s
 		return err
 	}
 	defer db.Close()
-	user, err := store.AddUser(ctx, db, args[0], isAdmin)
+	user, err := save(ctx, db, args[1], role)
 	if err != nil {
 		return err
 	}
 	if err := json.NewEncoder(output).Encode(struct {
 		ID      pgtype.UUID `json:"id"`
 		IsAdmin bool        `json:"is_admin"`
-	}{user.ID, user.IsAdmin}); err != nil {
-		return fmt.Errorf("created user %s but could not write the result", user.ID.String())
+		Role    store.Role  `json:"role"`
+	}{user.ID, user.Role == store.Admin, user.Role}); err != nil {
+		return fmt.Errorf("%s user %s but could not write the result", action, user.ID.String())
 	}
 	return nil
 }

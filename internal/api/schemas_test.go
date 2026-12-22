@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"flag"
+	"io"
 	"math"
 	"os"
 	"reflect"
@@ -21,7 +23,7 @@ import (
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
-var updateOpenAPI = flag.Bool("update-openapi", false, "refresh the Go schemas in openapi.json")
+var updateOpenAPI = flag.Bool("update-openapi", false, "refresh schemas and permissions in openapi.json")
 
 type schemaDirection int
 
@@ -31,7 +33,7 @@ const (
 )
 
 // Keep the document usable by offline clients and serve it without running
-// a generator at startup. Only components.schemas comes from Go.
+// a generator at startup. Go supplies field schemas and route permissions.
 func TestOpenAPISchemas(t *testing.T) {
 	var doc struct {
 		Other      jsontext.Value `json:",embed"`
@@ -75,23 +77,99 @@ func TestOpenAPISchemas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !*updateOpenAPI {
-		got := doc.Components.Schemas
-		if err := got.Compact(); err != nil {
-			t.Fatal(err)
-		}
-		if !bytes.Equal(got, want) {
-			t.Fatal("OpenAPI schemas differ from Go types. Run just openapi and review the diff.")
-		}
-		return
-	}
 	doc.Components.Schemas = want
-	data, err := json.Marshal(doc, jsontext.WithIndent("  "))
+	doc.Other = describeRoles(t, doc.Other)
+	data, err := json.Marshal(doc, jsontext.WithIndent("  "), json.Deterministic(true))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile("openapi.json", append(data, '\n'), 0o600); err != nil {
+	data = append(data, '\n')
+	if !*updateOpenAPI {
+		if !bytes.Equal(data, []byte(openAPI)) {
+			t.Fatal("OpenAPI differs from Go schemas or route permissions. Run just openapi and review the diff.")
+		}
+		return
+	}
+	if err := os.WriteFile("openapi.json", data, 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Preserve hand-written examples, parameters and prose when refreshing
+// the access information shown in the interactive reference.
+type documentedOperation struct {
+	ID          string                    `json:"operationId"`
+	Tags        []string                  `json:"tags"`
+	Summary     string                    `json:"summary"`
+	Description string                    `json:"description"`
+	Minimum     store.Role                `json:"x-shadetree-minimum-role"`
+	Other       jsontext.Value            `json:",embed"`
+	Parameters  jsontext.Value            `json:"parameters,omitzero"`
+	RequestBody jsontext.Value            `json:"requestBody,omitzero"`
+	Responses   map[string]jsontext.Value `json:"responses"`
+}
+
+// Keep the hand-written path order in the explorer. Rewrite only operation
+// objects, leaving nested schemas and example objects alone.
+func describeRoles(t *testing.T, raw jsontext.Value) jsontext.Value {
+	t.Helper()
+	var out bytes.Buffer
+	dec := jsontext.NewDecoder(bytes.NewReader(raw))
+	enc := jsontext.NewEncoder(&out)
+	routes := (server{}).archiveRoutes()
+	for {
+		tok, err := dec.ReadToken()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := enc.WriteToken(tok); err != nil {
+			t.Fatal(err)
+		}
+		if dec.StackDepth() != 3 || tok.Kind() != '"' || dec.PeekKind() != '{' {
+			continue
+		}
+		ptr := dec.StackPointer()
+		if ptr.Parent().Parent() != "/paths" {
+			continue
+		}
+		pattern := strings.ToUpper(ptr.LastToken()) + " /api/v1" + ptr.Parent().LastToken()
+		route := routes[pattern]
+		if !route.minimum.Allows(store.Viewer) {
+			t.Fatalf("missing operation or role for %s", pattern)
+		}
+		var op documentedOperation
+		if err := json.UnmarshalDecode(dec, &op); err != nil {
+			t.Fatal(err)
+		}
+		if op.Responses == nil {
+			t.Fatalf("missing responses for %s", pattern)
+		}
+		op.setRole(route.minimum)
+		if err := json.MarshalEncode(enc, op, json.Deterministic(true)); err != nil {
+			t.Fatal(err)
+		}
+		delete(routes, pattern)
+	}
+	for pattern := range routes {
+		t.Fatalf("missing OpenAPI operation for %s", pattern)
+	}
+	return out.Bytes()
+}
+
+func roleNote(role store.Role) string {
+	return "\n\nMinimum role is **" + string(role) + "**."
+}
+
+func (op *documentedOperation) setRole(role store.Role) {
+	op.Description = strings.TrimSuffix(op.Description, roleNote(op.Minimum)) + roleNote(role)
+	op.Minimum = role
+	if role == store.Viewer {
+		delete(op.Responses, "403")
+	} else {
+		op.Responses["403"] = jsontext.Value(`{"$ref":"#/components/responses/Forbidden"}`)
 	}
 }
 

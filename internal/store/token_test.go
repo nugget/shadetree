@@ -43,13 +43,15 @@ func TestTokenAuthority(t *testing.T) {
 		secret string
 		want   Actor
 	}{
-		{"", secret, Actor{ID: user}},
-		{"UPDATE users SET is_admin=true", secret, Actor{ID: user, IsAdmin: true}},
-		{"UPDATE users SET is_admin=false", secret, Actor{ID: user}},
+		{"", secret, Actor{ID: user, Role: Member}},
+		{"UPDATE users SET role='admin'", secret, Actor{ID: user, Role: Admin}},
+		{"UPDATE users SET role='member'", secret, Actor{ID: user, Role: Member}},
+		{"UPDATE users SET role='viewer'", second, Actor{ID: user, Role: Viewer}},
+		{"UPDATE users SET role='member'", second, Actor{ID: user, Role: Member}},
 		{"UPDATE users SET disabled=now()", secret, Actor{}},
-		{"UPDATE users SET disabled=NULL", second, Actor{ID: user}},
+		{"UPDATE users SET disabled=NULL", second, Actor{ID: user, Role: Member}},
 		{"UPDATE api_tokens SET expires=now() WHERE name='first'", secret, Actor{}},
-		{"", second, Actor{ID: user}},
+		{"", second, Actor{ID: user, Role: Member}},
 		{"", "", Actor{}},
 		{"", "unknown", Actor{}},
 	} {

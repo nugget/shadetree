@@ -48,7 +48,7 @@ func TestVehicleAPI(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := dbtest.NewPool(t)
-	if _, err := db.Exec(ctx, `INSERT INTO users(username,is_admin) VALUES ('creator',false),('editor',false),('reader',false)`); err != nil {
+	if _, err := db.Exec(ctx, `INSERT INTO users(username) VALUES ('creator'),('editor'),('reader')`); err != nil {
 		t.Fatal(err)
 	}
 	issue := func(name string) string {
@@ -162,7 +162,7 @@ func TestVehicleInputs(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := dbtest.NewPool(t)
-	if _, err := db.Exec(ctx, "INSERT INTO users(username,is_admin) VALUES ('tech',true)"); err != nil {
+	if _, err := db.Exec(ctx, "INSERT INTO users(username,role) VALUES ('tech','admin')"); err != nil {
 		t.Fatal(err)
 	}
 	_, secret, err := store.IssueToken(ctx, db, "tech", "test", nil)

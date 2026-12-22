@@ -1584,6 +1584,19 @@
           }
         }
       },
+      "Forbidden": {
+        "description": "Your account lacks the required role for this operation.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Forbidden"
+            }
+          }
+        }
+      },
       "NotFound": {
         "description": "The record, original, target or vehicle is missing or withdrawn.",
         "content": {
@@ -1772,7 +1785,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** Sending a create or replacement request changes real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List the active fleet**. Every enabled account can read and change full profiles, readings, fills and file descriptions. Every enabled account can upload and download originals. Reload the page to clear the token from the explorer."
+    "description": "**Requests run against this archive.** Sending a create or replacement request changes real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List the active fleet**. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Reload the page to clear the token from the explorer."
   },
   "servers": [
     {
@@ -1811,7 +1824,8 @@
           "Vehicles"
         ],
         "summary": "List the active fleet",
-        "description": "Any enabled account can read summaries. Results exclude retired and withdrawn vehicles and sort by display name, then ID. An empty fleet returns an empty array. Summaries omit private profile fields.",
+        "description": "Any enabled account can read summaries. Results exclude retired and withdrawn vehicles and sort by display name, then ID. An empty fleet returns an empty array. Summaries omit private profile fields.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
         "responses": {
           "200": {
             "description": "Active fleet summaries.",
@@ -1853,7 +1867,8 @@
           "Vehicles"
         ],
         "summary": "Create a vehicle",
-        "description": "Start with a display name. A new vehicle cannot link existing odometer readings.\n\nGenerate a fresh nonzero UUID for each new vehicle. If the response is lost, retry with the same account, key and profile to recover the original ID.",
+        "description": "Start with a display name. A new vehicle cannot link existing odometer readings.\n\nGenerate a fresh nonzero UUID for each new vehicle. If the response is lost, retry with the same account, key and profile to recover the original ID.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
         "parameters": [
           {
             "in": "header",
@@ -1916,6 +1931,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -1944,7 +1962,8 @@
           "Vehicles"
         ],
         "summary": "Read the full profile",
-        "description": "Includes private fields when present. Retired vehicles remain available by ID. Save the full JSON response and its quoted `ETag` before editing.",
+        "description": "Includes private fields when present. Retired vehicles remain available by ID. Save the full JSON response and its quoted `ETag` before editing.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
             "name": "id",
@@ -2009,7 +2028,8 @@
           "Vehicles"
         ],
         "summary": "Replace the entire profile",
-        "description": "**Omitted optional fields are cleared.** Edit the full response from **Read the full profile**. Never submit a fleet summary. Copy its current quoted `ETag` into `If-Match`.\n\nYou can also clear nullable fields explicitly. For example, setting `odometer_in_id` to `null` removes the link and keeps the reading.\n\nRead the profile again after a successful or uncertain write. On 412, reconcile your changes before retrying.",
+        "description": "**Omitted optional fields are cleared.** Edit the full response from **Read the full profile**. Never submit a fleet summary. Copy its current quoted `ETag` into `If-Match`.\n\nYou can also clear nullable fields explicitly. For example, setting `odometer_in_id` to `null` removes the link and keeps the reading.\n\nRead the profile again after a successful or uncertain write. On 412, reconcile your changes before retrying.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
         "parameters": [
           {
             "name": "id",
@@ -2061,6 +2081,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -2095,7 +2118,8 @@
           "Odometer"
         ],
         "summary": "List a vehicle’s odometer readings",
-        "description": "Up to 50 records per page, newest local day first. Timed entries precede date-only entries on that day. Use the record ID for an individual GET before editing. The last page omits next_offset.",
+        "description": "Up to 50 records per page, newest local day first. Timed entries precede date-only entries on that day. Use the record ID for an individual GET before editing. The last page omits next_offset.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
             "name": "id",
@@ -2169,7 +2193,8 @@
           "Odometer"
         ],
         "summary": "Record an odometer reading",
-        "description": "Use the unit displayed on the meter. Supply the vehicle ID and local day even when the exact time is known. The same mileage can occur in multiple observations. Generate a fresh UUID for each creation. Repeat the same input and key to retry.",
+        "description": "Use the unit displayed on the meter. Supply the vehicle ID and local day even when the exact time is known. The same mileage can occur in multiple observations. Generate a fresh UUID for each creation. Repeat the same input and key to retry.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
         "parameters": [
           {
             "in": "header",
@@ -2233,6 +2258,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -2264,7 +2292,8 @@
           "Odometer"
         ],
         "summary": "Read a saved odometer reading",
-        "description": "Save the full response and its quoted ETag before correcting this record.",
+        "description": "Save the full response and its quoted ETag before correcting this record.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
             "name": "id",
@@ -2328,7 +2357,8 @@
           "Odometer"
         ],
         "summary": "Correct a saved odometer reading",
-        "description": "**Omitted optional fields are cleared.** Start with the individual GET response and its quoted ETag. Corrections apply everywhere this reading is linked. Retain the original vehicle ID.",
+        "description": "**Omitted optional fields are cleared.** Start with the individual GET response and its quoted ETag. Corrections apply everywhere this reading is linked. Retain the original vehicle ID.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
         "parameters": [
           {
             "name": "id",
@@ -2379,6 +2409,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -2413,7 +2446,8 @@
           "Fuel"
         ],
         "summary": "List a vehicle’s fuel fills",
-        "description": "Up to 50 records per page, newest local day first. Timed entries precede date-only entries on that day. Use the record ID for an individual GET before editing. The last page omits next_offset.",
+        "description": "Up to 50 records per page, newest local day first. Timed entries precede date-only entries on that day. Use the record ID for an individual GET before editing. The last page omits next_offset.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
             "name": "id",
@@ -2497,7 +2531,8 @@
           "Fuel"
         ],
         "summary": "Record a fuel fill",
-        "description": "Use the pump unit. Omit the odometer, link an existing reading with `odometer_reading_id`, or include `odometer` to record the meter at this fill in the same transaction. Read the saved fill for the linked ID. Generate a fresh UUID for each creation. Repeat the same input and key to retry.",
+        "description": "Use the pump unit. Omit the odometer, link an existing reading with `odometer_reading_id`, or include `odometer` to record the meter at this fill in the same transaction. Read the saved fill for the linked ID. Generate a fresh UUID for each creation. Repeat the same input and key to retry.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
         "parameters": [
           {
             "in": "header",
@@ -2571,6 +2606,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -2602,7 +2640,8 @@
           "Fuel"
         ],
         "summary": "Read a saved fuel fill",
-        "description": "Save the full response and its quoted ETag before correcting this record.",
+        "description": "Save the full response and its quoted ETag before correcting this record.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
             "name": "id",
@@ -2675,7 +2714,8 @@
           "Fuel"
         ],
         "summary": "Correct a saved fuel fill",
-        "description": "**Omitted optional fields are cleared.** Start with the individual GET response and its quoted ETag. Retain the original vehicle ID. Link or clear an existing reading by ID. Correct the reading itself separately. Omit the derived unit price.",
+        "description": "**Omitted optional fields are cleared.** Start with the individual GET response and its quoted ETag. Retain the original vehicle ID. Link or clear an existing reading by ID. Correct the reading itself separately. Omit the derived unit price.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
         "parameters": [
           {
             "name": "id",
@@ -2735,6 +2775,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -2769,7 +2812,8 @@
           "Media"
         ],
         "summary": "Upload an original",
-        "description": "Select one file up to 16 MiB. The file part supplies the name and MIME type unless you override them. If unspecified, the type defaults to application/octet-stream. Keep the returned ID for attachment. Retrying requires the same key, bytes and metadata.",
+        "description": "Select one file up to 16 MiB. The file part supplies the name and MIME type unless you override them. If unspecified, the type defaults to application/octet-stream. Keep the returned ID for attachment. Retrying requires the same key, bytes and metadata.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
         "parameters": [
           {
             "in": "header",
@@ -2834,6 +2878,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -2862,7 +2909,8 @@
           "Media"
         ],
         "summary": "Read original file metadata",
-        "description": "Returns the description, size in bytes and SHA-256 digest. Use the content route for the file itself.",
+        "description": "Returns the description, size in bytes and SHA-256 digest. Use the content route for the file itself.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
             "name": "id",
@@ -2928,7 +2976,8 @@
           "Media"
         ],
         "summary": "Correct file metadata",
-        "description": "Use the quoted ETag. Omit byte_size and sha256. Supply the complete description. Omitted optional fields are cleared on every use of this file. The bytes stay intact.",
+        "description": "Use the quoted ETag. Omit byte_size and sha256. Supply the complete description. Omitted optional fields are cleared on every use of this file. The bytes stay intact.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
         "parameters": [
           {
             "name": "id",
@@ -2979,6 +3028,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -3013,7 +3065,8 @@
           "Media"
         ],
         "summary": "Download the original file",
-        "description": "Returns the exact stored bytes as an attachment. Read the name and declared MIME type separately from the metadata.",
+        "description": "Returns the exact stored bytes as an attachment. Read the name and declared MIME type separately from the metadata.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
             "name": "id",
@@ -3073,7 +3126,8 @@
           "Media"
         ],
         "summary": "Attach a file to a record",
-        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id or fuel_fill_id. A file can have a different caption on each record.",
+        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id or fuel_fill_id. A file can have a different caption on each record.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
         "parameters": [
           {
             "in": "header",
@@ -3136,6 +3190,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -3167,7 +3224,8 @@
           "Media"
         ],
         "summary": "Read an attachment",
-        "description": "Copy the response and its quoted ETag before changing the caption.",
+        "description": "Copy the response and its quoted ETag before changing the caption.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
             "name": "id",
@@ -3230,7 +3288,8 @@
           "Media"
         ],
         "summary": "Correct an attachment caption",
-        "description": "Keep the media and target IDs from the individual GET. Omitting caption clears it on this link. Use the quoted ETag.",
+        "description": "Keep the media and target IDs from the individual GET. Omitting caption clears it on this link. Use the quoted ETag.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
         "parameters": [
           {
             "name": "id",
@@ -3280,6 +3339,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -3314,7 +3376,8 @@
           "Media"
         ],
         "summary": "List a vehicle’s attachments",
-        "description": "Includes links to the vehicle, its fills and its readings. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.",
+        "description": "Includes links to the vehicle, its fills and its readings. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
             "name": "id",

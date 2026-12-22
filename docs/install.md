@@ -107,6 +107,28 @@ network access. The API ignores forwarded identity headers. The local
 `/shadetree health` command probes `GET /healthz` over loopback. It succeeds
 only when the running server can reach PostgreSQL.
 
+### Interactive API reference
+
+Open `/api/v1/docs/` on the archive's HTTPS hostname or use
+[the local explorer](http://127.0.0.1:8080/api/v1/docs/). The page and
+[`/api/v1/openapi.json`](http://127.0.0.1:8080/api/v1/openapi.json) are
+public. They contain synthetic examples. The binary serves the page,
+scripts and document on the same origin. The proxy rule above covers all
+of them.
+
+1. [Issue a token](#local-fleet-api) and enter just the token under
+   **Authentication**. Use an ordinary account to explore the fleet.
+2. Open **List the active fleet**, select **Test Request** and send it.
+   The response includes the ID to use for a profile request.
+3. Reload the page to clear the token. Keep copied requests private.
+   They can include the authorization header.
+
+**Writes change the running archive.** To create a vehicle as an
+administrator, replace the sample `Idempotency-Key` with a fresh UUID.
+To edit one, start with **Read the full profile**. Copy the response
+body into **Replace the entire profile** and its quoted `ETag` into
+`If-Match`. Edit that body before sending it. Omitted fields are cleared.
+
 ### Local fleet API
 
 Use a fresh PostgreSQL 19 database and synthetic records. The image and

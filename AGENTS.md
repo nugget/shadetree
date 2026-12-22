@@ -101,6 +101,10 @@ commit messages, pull requests, issues, and release notes.
 - Use domain types for the API. Check their writable fields against the
   database catalog and test representative JSON round trips. Keep domain
   packages independent of the store.
+- Register archive operations in `server.archiveRoutes` and update
+  `internal/api/openapi.json` with synthetic examples in the same PR. Run
+  `just openapi` after changing wire types. Keep the public Scalar reference
+  self-hosted, same-origin and free of saved credentials.
 - Never pass a record or a map containing one as a SQL argument. Driver
   errors can include an argument's full value.
 - Start a transaction for each write. Authenticate the account before setting

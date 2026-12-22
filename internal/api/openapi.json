@@ -1,0 +1,878 @@
+{
+  "components": {
+    "schemas": {
+      "Error": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "type": "object"
+      },
+      "Fleet": {
+        "additionalProperties": false,
+        "properties": {
+          "vehicles": {
+            "items": {
+              "$ref": "#/components/schemas/VehicleSummary"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "vehicles"
+        ],
+        "type": "object"
+      },
+      "NewVehicle": {
+        "additionalProperties": false,
+        "properties": {
+          "acquired_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "description": "Include at least one non-space character.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "first_in_service_on": {
+            "description": "First day in service. This may precede acquisition.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "make": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manufacturer_serial": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model_year": {
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_unit": {
+            "description": "Expected unit for new odometer readings.",
+            "enum": [
+              "mi",
+              "km",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "retired_on": {
+            "description": "Removes the vehicle from the active fleet. Must be on or after acquisition.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trim": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "display_name"
+        ],
+        "type": "object"
+      },
+      "Vehicle": {
+        "additionalProperties": false,
+        "properties": {
+          "acquired_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "display_name": {
+            "description": "Include at least one non-space character.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "first_in_service_on": {
+            "description": "First day in service. This may precede acquisition.",
+            "format": "date",
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "manufacturer_serial": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "model_year": {
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_in_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "odometer_out_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "odometer_unit": {
+            "description": "Expected unit for new odometer readings.",
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "retired_on": {
+            "description": "Removes the vehicle from the active fleet. Must be on or after acquisition.",
+            "format": "date",
+            "type": "string"
+          },
+          "trim": {
+            "type": "string"
+          },
+          "vehicle_type": {
+            "type": "string"
+          },
+          "vin": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "display_name"
+        ],
+        "type": "object"
+      },
+      "VehicleReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "VehicleReplacement": {
+        "additionalProperties": false,
+        "properties": {
+          "acquired_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "description": "Include at least one non-space character.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "first_in_service_on": {
+            "description": "First day in service. This may precede acquisition.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "make": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manufacturer_serial": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model_year": {
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_in_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "odometer_out_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "odometer_unit": {
+            "description": "Expected unit for new odometer readings.",
+            "enum": [
+              "mi",
+              "km",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "retired_on": {
+            "description": "Removes the vehicle from the active fleet. Must be on or after acquisition.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trim": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "display_name"
+        ],
+        "type": "object"
+      },
+      "VehicleSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "description": "Include at least one non-space character.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "model_year": {
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": "integer"
+          },
+          "odometer_unit": {
+            "description": "Expected unit for new odometer readings.",
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
+          "trim": {
+            "type": "string"
+          },
+          "vehicle_type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Issue a token with `shadetree token issue` on the server. Enter the token alone. Requests use your account’s current permissions."
+      }
+    },
+    "responses": {
+      "BadRequest": {
+        "description": "The request has an invalid ID, header, query, body or JSON field. Reads accept no body. No operation accepts query parameters.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Bad Request"
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "The bearer token is missing, invalid, expired or revoked, or the account is disabled.",
+        "headers": {
+          "WWW-Authenticate": {
+            "description": "Bearer authentication challenge.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Bearer realm=\"shadetree\""
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unauthorized"
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "This operation requires an administrator.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Forbidden"
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "The vehicle is unknown or withdrawn.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Not Found"
+            }
+          }
+        }
+      },
+      "Conflict": {
+        "description": "This account already used this key with different profile data.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Conflict"
+            }
+          }
+        }
+      },
+      "PreconditionFailed": {
+        "description": "The profile changed. Read it again and reconcile your edits with the current version.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Precondition Failed"
+            }
+          }
+        }
+      },
+      "TooLarge": {
+        "description": "The request body exceeds 64 KiB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Request Entity Too Large"
+            }
+          }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "Send application/json without a Content-Encoding header.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unsupported Media Type"
+            }
+          }
+        }
+      },
+      "InvalidProfile": {
+        "description": "The profile failed validation. Check the name, dates, units and odometer links.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "PreconditionRequired": {
+        "description": "Supply the current profile ETag in If-Match.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Precondition Required"
+            }
+          }
+        }
+      },
+      "InternalError": {
+        "description": "An internal error prevented the operation.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Internal Server Error"
+            }
+          }
+        }
+      },
+      "Unavailable": {
+        "description": "The database is unavailable or the request timed out.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Service Unavailable"
+            }
+          }
+        }
+      }
+    }
+  },
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Shadetree API",
+    "version": "v1",
+    "description": "**Requests run against this archive.** Sending a create or replacement request changes real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List the active fleet**. Only administrators can read or change full profiles. Reload the page to clear the token from the explorer."
+  },
+  "servers": [
+    {
+      "url": "/api/v1",
+      "description": "This Shadetree installation"
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Vehicles",
+      "description": "Identify vehicles by ID. Display names can repeat."
+    }
+  ],
+  "paths": {
+    "/vehicles": {
+      "get": {
+        "operationId": "listVehicles",
+        "tags": [
+          "Vehicles"
+        ],
+        "summary": "List the active fleet",
+        "description": "Any enabled account can read summaries. Results exclude retired and withdrawn vehicles and sort by display name, then ID. An empty fleet returns an empty array. Summaries omit private profile fields.",
+        "responses": {
+          "200": {
+            "description": "Active fleet summaries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Fleet"
+                },
+                "example": {
+                  "vehicles": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000001",
+                      "display_name": "Workshop van",
+                      "model_year": 2022,
+                      "odometer_unit": "km"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createVehicle",
+        "tags": [
+          "Vehicles"
+        ],
+        "summary": "Create a vehicle",
+        "description": "**Administrator only.** Start with a display name. A new vehicle cannot link existing odometer readings.\n\nGenerate a fresh nonzero UUID for each new vehicle. If the response is lost, retry with the same account, key and profile to recover the original ID.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "Use a different UUID for each new vehicle. Reuse a key only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "ba74a42c-9bdd-4eac-a622-aaca568facb7"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewVehicle"
+              },
+              "example": {
+                "display_name": "Workshop van",
+                "model_year": 2022,
+                "odometer_unit": "km"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The vehicle was created or the original receipt was replayed.",
+            "headers": {
+              "Location": {
+                "description": "Path to the full profile.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/vehicles/01947b6a-cb00-7000-8000-000000000001"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000001"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidProfile"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}": {
+      "get": {
+        "operationId": "getVehicle",
+        "tags": [
+          "Vehicles"
+        ],
+        "summary": "Read the full profile",
+        "description": "**Administrator only.** Includes private fields when present. Retired vehicles remain available by ID. Save the full JSON response and its quoted `ETag` before editing.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The writable profile for this vehicle. The ID stays in the URL.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Vehicle"
+                },
+                "example": {
+                  "display_name": "Workshop van",
+                  "model_year": 2022,
+                  "odometer_unit": "km",
+                  "acquired_on": "2025-01-18",
+                  "notes": "Spare key in the office."
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceVehicle",
+        "tags": [
+          "Vehicles"
+        ],
+        "summary": "Replace the entire profile",
+        "description": "**Administrator only. Omitted optional fields are cleared.** Edit the full response from **Read the full profile**. Never submit a fleet summary. Copy its current quoted `ETag` into `If-Match`.\n\nYou can also clear nullable fields explicitly. For example, setting `odometer_in_id` to `null` removes the link and keeps the reading.\n\nRead the profile again after a successful or uncertain write. On 412, reconcile your changes before retrying.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the profile read. Wildcards are rejected.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VehicleReplacement"
+              },
+              "example": {
+                "display_name": "Workshop van",
+                "model_year": 2022,
+                "odometer_unit": "km",
+                "acquired_on": "2025-01-18",
+                "notes": "Spare key in the workshop."
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Profile saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidProfile"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    }
+  }
+}

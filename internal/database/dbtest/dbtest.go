@@ -10,9 +10,7 @@
 //
 // Setup helpers report failures with t.Fatal and register cleanup with
 // t.Cleanup. Call them from the test's own goroutine. Each [NewDatabase] or
-// [NewPool] call creates a separate, randomly named database. [CreateRecord]
-// returns write errors to the caller so tests can assert rollback and retry
-// behavior.
+// [NewPool] call creates a separate, randomly named database.
 package dbtest
 
 import (

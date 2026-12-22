@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
@@ -36,7 +37,7 @@ func submit(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p pur
 			return pgtype.UUID{}, err
 		}
 	}
-	return dbtest.CreateRecord(ctx, db, actor, key, "POST /api/v1/fuel-fills", p, func(tx pgx.Tx, id pgtype.UUID) error {
+	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/fuel-fills", p, func(tx pgx.Tx, id pgtype.UUID) error {
 		if r := p.Reading; r != nil {
 			var meter pgtype.UUID
 			err := tx.QueryRow(ctx, `INSERT INTO odometer_readings

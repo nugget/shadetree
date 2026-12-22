@@ -1,6 +1,7 @@
 // Package store reads and writes the Shadetree archive in PostgreSQL.
 // Callers own the pools and must authenticate and authorize each operation.
-// Token administration assumes ownership for one transaction.
+// Account creation and token administration assume database ownership
+// for one transaction per command.
 package store
 
 import (

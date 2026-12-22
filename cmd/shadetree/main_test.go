@@ -25,6 +25,11 @@ func TestRunme(t *testing.T) {
 		{name: "extra argument", args: []string{"version", "extra"}, wantErr: usage},
 		{name: "extra server argument", args: []string{"serve", "extra"}, wantErr: usage},
 		{name: "legacy importer", args: []string{"import", "roadtrip"}, wantErr: usage},
+		{name: "missing username", args: []string{"user", "add"}, wantErr: usage},
+		{name: "only flag", args: []string{"user", "add", "--admin"}, wantErr: usage},
+		{name: "misplaced flag", args: []string{"user", "add", "--admin", "tech"}, wantErr: usage},
+		{name: "unknown flag", args: []string{"user", "add", "tech", "--root"}, wantErr: usage},
+		{name: "extra flag", args: []string{"user", "add", "tech", "--admin", "--admin"}, wantErr: usage},
 		{name: "invalid token ID", args: []string{"token", "revoke", "private"}, wantErr: usage},
 	}
 	for _, test := range tests {

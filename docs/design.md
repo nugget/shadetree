@@ -77,8 +77,8 @@ Go fields against PostgreSQL column names, types and nullability.
 ## Database privileges
 
 One PostgreSQL login handles all API requests. The default setup lets it
-assume the database owner with `SET LOCAL ROLE` inside a migration or token
-administration transaction. The owner has no login. The server discovers
+assume the database owner with `SET LOCAL ROLE` during migrations, account
+creation and token administration. The owner has no login. The server discovers
 it from PostgreSQL and rejects a login that already inherits ownership.
 Each migration grants access to `SESSION_USER`, the original login, even
 when `CURRENT_USER` is the owner. A commit or rollback restores the login's
@@ -102,7 +102,11 @@ name. It adds the vehicle type, make, model, trim, model year and odometer
 unit when known. The query leaves VINs, plates, serial numbers, notes and
 ownership details in the archive.
 
-The owner issues a random bearer token for an existing user. PostgreSQL
+`user add` creates an enabled account without credentials. Only an
+explicit `--admin` grants administrator access. Usernames stay reserved
+when accounts are disabled.
+
+`token issue` creates a random bearer token for an enabled user. PostgreSQL
 stores its SHA-256 digest. Each request checks the credential and reads
 the account's current permissions. The account has access until the first
 of expiry, revocation or disablement. Re-enabling an account restores

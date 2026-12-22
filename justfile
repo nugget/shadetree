@@ -303,6 +303,15 @@ backup-check file:
     fi
     echo "$base: $count files named, all present and whole"
 
+# Publish a checked main build as :latest. Pass --dry-run to check only.
+[positional-arguments]
+latest *args:
+    scripts/latest "$@"
+
+# Check the publishing commands without a registry or GitHub credentials.
+publish-check:
+    scripts/check-publish
+
 # Releases are the maintainer's, from their own checkout; agents never run
 # this. `just release --dry-run` only checks. See docs/design.md.
 # Update Git and Go first (see README), then sign and push a version tag on main.
@@ -321,4 +330,4 @@ build-check:
     CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=true -o dist/linux-arm64/ ./...
 
 # Identical full gate for developers and GitHub Actions.
-ci: check compose-check fmt-check mod-tidy-check mod-verify lint-config-check vet lint test vuln build-check image-check
+ci: check publish-check compose-check fmt-check mod-tidy-check mod-verify lint-config-check vet lint test vuln build-check image-check

@@ -252,17 +252,30 @@ must match the pinned Docker builder. Lint and vulnerability tooling live in
 separate modules under `tools/`.
 
 Use focused branches and signed commits. Once `just ci` passes locally,
-open PRs ready for review against `rewrite`. Base dependent PRs on the
-preceding branch. Review the rewrite against `main` once the API and
-recovery path are ready. Keep the legacy application out of the build.
+open PRs ready for review against `main`. Base dependent PRs on the
+preceding branch. Keep the legacy application out of the build.
 Consult its tests and parsers in Git history when checking assumptions.
 
 ## Release boundary
 
-Only the maintainer releases from a clean, tested `main`. A signed version
-tag starts the workflow that builds and attests the image, publishes the
-immutable release and promotes the newest one to `:release`. A branch
-push runs no release. Keep the tag ruleset, required Go CI check, signing
-keys and release immutability in place. A trusted signing key is checked
-separately by `just verify-release`. See [operator guidance](install.md)
-before changing a production stack.
+Only the maintainer publishes images. Both commands check that tracked
+files are clean, `main` matches `origin/main` and the newest CI or weekly
+run for that commit passed. A branch push alone runs CI.
+
+- `just latest` dispatches [Latest](../.github/workflows/latest.yml) with
+  the exact commit. The workflow checks the owner, revision and existing
+  CI result before building `:sha-<full-commit-id>`. The command follows
+  that run and reads its digest from the run's `image.txt` artifact.
+- `just release` pushes a signed version tag. [Release](../.github/workflows/release.yml)
+  checks the tag, runs CI again and publishes an immutable GitHub release.
+  Only the newest release can move `:release`. Keep the tag ruleset,
+  required Go CI check, signing keys and release immutability in place.
+  `just verify-release` checks the tag against a trusted signing key.
+
+Both workflows [build and attest](../.github/actions/publish-image/action.yml)
+one amd64 image per run. They serialize [promotion by digest](../scripts/promote-image).
+Only a build still at the tip of `main` moves `:latest`. If `main` advances
+while the build runs, the manual command fails and can be retried after
+pulling. A formal release can still move `:release` in that case.
+`just publish-check` tests these decisions offline as part of `just ci`.
+See [operator guidance](install.md#choosing-an-image) before redeploying.

@@ -1,0 +1,126 @@
+#!/bin/sh
+# Exercise both promotion paths offline. Stub all GitHub, Git and registry
+# operations so that a PR test can never publish an image.
+set -eu
+for script in scripts/checked-main scripts/latest scripts/promote-image scripts/release; do
+    sh -n "$script"
+done
+
+stubdir=$(mktemp -d)
+trap 'rm -rf "$stubdir"' EXIT
+export stubdir
+unset branch dirty tip ci weekly result observed
+export GITHUB_SHA=0123456789abcdef0123456789abcdef01234567
+export GITHUB_REPOSITORY=owner/archive GITHUB_REPOSITORY_OWNER=owner
+export GITHUB_ACTOR=owner GITHUB_TRIGGERING_ACTOR=owner GITHUB_REF=refs/heads/main
+export REQUESTED_REVISION=$GITHUB_SHA GITHUB_EVENT_NAME=workflow_dispatch
+export digest=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+
+cat > "$stubdir/git" <<'EOF'
+#!/bin/sh
+set -eu
+case "$*" in
+    'rev-parse HEAD') echo "$GITHUB_SHA" ;;
+    'symbolic-ref --quiet --short HEAD') echo "${branch-main}" ;;
+    'status --porcelain --untracked-files=no') echo "${dirty-}" ;;
+    'fetch --quiet --tags origin main') ;;
+    'rev-parse origin/main') echo "${tip-$GITHUB_SHA}" ;;
+    *) echo "unexpected stub arguments: $*" >&2; exit 2 ;;
+esac
+EOF
+
+cat > "$stubdir/gh" <<'EOF'
+#!/bin/sh
+set -eu
+case "$*" in
+    "run list --workflow ci.yml --branch main --commit $GITHUB_SHA "*) echo "${ci-10 completed/success}" ;;
+    "run list --workflow weekly.yml --branch main --commit $GITHUB_SHA "*) echo "${weekly-}" ;;
+    "api repos/$GITHUB_REPOSITORY/git/ref/heads/main "*) echo "${tip-$GITHUB_SHA}" ;;
+    "api repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v "*)
+        printf '%s\n' refs/tags/v1.9.0 refs/tags/v1.10.0 refs/tags/v2.0.0-beta ;;
+    "api --method POST repos/{owner}/{repo}/actions/workflows/latest.yml/dispatches "*"ref=main -f inputs[revision]=$GITHUB_SHA "*)
+        echo dispatch >> "$stubdir/calls"
+        echo 42 ;;
+    "run watch 10 --exit-status --compact")
+        echo wait >> "$stubdir/calls"
+        exit "${result-0}" ;;
+    "run watch 42 --exit-status --compact")
+        echo watch >> "$stubdir/calls"
+        exit "${result-0}" ;;
+    "run download 42 --name latest-image --dir "*)
+        echo download >> "$stubdir/calls"
+        echo "ghcr.io/$GITHUB_REPOSITORY@$digest" > "$7/image.txt" ;;
+    *) echo "unexpected stub arguments: $*" >&2; exit 2 ;;
+esac
+EOF
+
+cat > "$stubdir/docker" <<'EOF'
+#!/bin/sh
+set -eu
+image=ghcr.io/$GITHUB_REPOSITORY
+case "$*" in
+    "buildx imagetools create --prefer-index=false --tag $image:"*" $image@$digest")
+        echo "${6##*:}" >> "$stubdir/tags" ;;
+    "buildx imagetools inspect $image:"*) echo "${observed-$digest}" ;;
+    *) echo "unexpected stub arguments: $*" >&2; exit 2 ;;
+esac
+EOF
+chmod +x "$stubdir/git" "$stubdir/gh" "$stubdir/docker"
+export PATH="$stubdir:$PATH"
+
+reject() {
+    if "$@" > "$stubdir/unexpected" 2>&1; then
+        echo "unexpected success: $*" >&2
+        exit 1
+    fi
+}
+
+# Latest binds the dispatch to the checked commit and watches that run.
+reject scripts/latest v1.0.0
+reject env branch=topic scripts/latest
+reject env dirty=' M file' scripts/latest
+reject env tip=other scripts/latest
+reject env ci='' scripts/latest
+reject env ci='10 in_progress/' scripts/latest --dry-run
+reject env weekly='11 completed/failure' scripts/latest
+scripts/latest --dry-run > /dev/null
+test ! -e "$stubdir/calls"
+reject env ci='10 queued/' result=1 scripts/latest
+test "$(cat "$stubdir/calls")" = wait
+rm "$stubdir/calls"
+ci='10 in_progress/' weekly='9 completed/failure' scripts/latest > "$stubdir/output"
+test "$(cat "$stubdir/calls")" = "$(printf 'wait\ndispatch\nwatch\ndownload')"
+grep -Fxq "ghcr.io/$GITHUB_REPOSITORY@$digest" "$stubdir/output"
+reject env result=1 scripts/latest
+
+# A dispatch must also pass the checks on the runner.
+scripts/checked-main --dispatch > /dev/null
+reject env ci='10 in_progress/' scripts/checked-main --dispatch
+reject env GITHUB_ACTOR=other scripts/checked-main --dispatch
+reject env GITHUB_TRIGGERING_ACTOR=other scripts/checked-main --dispatch
+reject env GITHUB_REF=refs/heads/other scripts/checked-main --dispatch
+reject env REQUESTED_REVISION=other scripts/checked-main --dispatch
+reject env tip=other scripts/checked-main --dispatch
+reject env ci='10 completed/failure' scripts/checked-main --dispatch
+
+# Only a release on the current main can move both tags. Retrying an
+# older release must leave both in place.
+reject scripts/promote-image latest invalid
+reject scripts/promote-image v1.10.0 "$digest"
+reject env tip=other scripts/promote-image latest "$digest"
+test ! -e "$stubdir/tags"
+scripts/promote-image latest "$digest" > /dev/null
+test "$(cat "$stubdir/tags")" = latest
+reject env observed=other scripts/promote-image latest "$digest"
+rm "$stubdir/tags"
+
+export GITHUB_EVENT_NAME=push
+reject scripts/promote-image latest "$digest"
+scripts/promote-image v1.9.0 "$digest" > /dev/null
+test ! -e "$stubdir/tags"
+tip=other scripts/promote-image v1.10.0 "$digest" > /dev/null
+test "$(cat "$stubdir/tags")" = release
+rm "$stubdir/tags"
+scripts/promote-image v1.10.0 "$digest" > /dev/null
+test "$(cat "$stubdir/tags")" = "$(printf 'release\nlatest')"
+echo "Image publication checks passed."

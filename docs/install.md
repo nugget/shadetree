@@ -24,6 +24,30 @@ The rewrite needs a fresh database. Keep any transfer of historical data
 separate from schema installation. Verify a restore of both sources before
 retiring either copy.
 
+## Choosing an image
+
+For an archive on the current schema, choose how to follow
+`ghcr.io/nugget/shadetree` when you pull and recreate the container.
+
+- `:release` follows the newest formal release. To pin a verified release,
+  use the digest from `just verify-release vX.Y.Z`.
+- `:latest` follows builds the maintainer explicitly publishes from
+  `main`, including changes between releases. This is also the tag Docker
+  uses if you omit the tag.
+- `:sha-<full-commit-id>` identifies a build published by `just latest`.
+  Rebuilding the same commit can change its digest. Save the printed
+  `ghcr.io/nugget/shadetree@sha256:…` reference to pin the exact image.
+
+Wait for the first successful publication before switching to `:latest`.
+Publishing an image leaves running containers alone. For a stack using
+`SHADETREE_IMAGE`, set it to `ghcr.io/nugget/shadetree:latest` once, then
+pull the image and redeploy when ready. Run `/shadetree version` inside
+the new container to check the revision.
+
+Back up before upgrading. Either channel can [apply migrations at
+startup](#upgrading-a-rewrite-database). An older image can refuse a
+newer schema, so returning to `:release` may require restoring a backup.
+
 ## Development
 
 Run `just version` from a checkout. It needs no application settings.

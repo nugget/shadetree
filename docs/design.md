@@ -128,6 +128,8 @@ the [OpenAPI 3.1 document](../internal/api/openapi.json). Run
 `just openapi` to regenerate `components.schemas` from the Go JSON types.
 The [schema generator](../internal/api/schemas_test.go) maps dates and
 UUIDs to their wire formats and excludes odometer links on creation.
+Request schemas allow explicit `null` for pointer fields. Profile and
+fleet responses omit those fields when their values are unknown.
 `just test` compares the documented operations with the registered routes
 and submits the write examples to the handlers against PostgreSQL.
 

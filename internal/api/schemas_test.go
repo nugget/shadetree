@@ -19,6 +19,13 @@ import (
 
 var updateOpenAPI = flag.Bool("update-openapi", false, "refresh the Go schemas in openapi.json")
 
+type schemaDirection int
+
+const (
+	requestSchema schemaDirection = iota
+	responseSchema
+)
+
 // Keep the document usable by offline clients and serve it without running
 // a generator at startup. Only components.schemas comes from Go.
 func TestOpenAPISchemas(t *testing.T) {
@@ -33,13 +40,14 @@ func TestOpenAPISchemas(t *testing.T) {
 		t.Fatal(err)
 	}
 	schemas := map[string]any{
-		"Error":          objectSchema(t, reflect.TypeFor[errorResponse]()),
-		"Fleet":          objectSchema(t, reflect.TypeFor[fleetResponse]()),
-		"VehicleSummary": objectSchema(t, reflect.TypeFor[vehicle.Summary]()),
-		"VehicleReceipt": objectSchema(t, reflect.TypeFor[vehicleReceipt]()),
-		"Vehicle":        objectSchema(t, reflect.TypeFor[vehicle.Vehicle]()),
+		"Error":              objectSchema(t, responseSchema, reflect.TypeFor[errorResponse]()),
+		"Fleet":              objectSchema(t, responseSchema, reflect.TypeFor[fleetResponse]()),
+		"VehicleSummary":     objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Summary]()),
+		"VehicleReceipt":     objectSchema(t, responseSchema, reflect.TypeFor[vehicleReceipt]()),
+		"Vehicle":            objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Vehicle]()),
+		"VehicleReplacement": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle]()),
 		// A new vehicle has no odometer observations to link.
-		"NewVehicle": objectSchema(t, reflect.TypeFor[vehicle.Vehicle](), "odometer_in_id", "odometer_out_id"),
+		"NewVehicle": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle](), "odometer_in_id", "odometer_out_id"),
 	}
 	want, err := json.Marshal(schemas, json.Deterministic(true))
 	if err != nil {
@@ -65,7 +73,7 @@ func TestOpenAPISchemas(t *testing.T) {
 	}
 }
 
-func objectSchema(t *testing.T, typ reflect.Type, omit ...string) map[string]any {
+func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omit ...string) map[string]any {
 	t.Helper()
 	properties := make(map[string]any)
 	var required []string
@@ -81,7 +89,15 @@ func objectSchema(t *testing.T, typ reflect.Type, omit ...string) map[string]any
 		if option == "" {
 			required = append(required, name)
 		}
-		properties[name] = propertySchema(t, name, field.Type)
+		prop := propertySchema(t, name, field.Type)
+		// A write can explicitly clear a pointer. Reads omit nil fields.
+		if direction == requestSchema && field.Type.Kind() == reflect.Pointer {
+			prop["type"] = []any{prop["type"], "null"}
+			if values, ok := prop["enum"].([]any); ok {
+				prop["enum"] = append(values, nil)
+			}
+		}
+		properties[name] = prop
 	}
 	return map[string]any{"type": "object", "additionalProperties": false, "required": required, "properties": properties}
 }
@@ -113,7 +129,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		prop["minLength"] = 1
 		prop["description"] = "Include at least one non-space character."
 	case "odometer_unit":
-		prop["enum"] = []string{"mi", "km"}
+		prop["enum"] = []any{"mi", "km"}
 		prop["description"] = "Expected unit for new odometer readings."
 	case "first_in_service_on":
 		prop["description"] = "First day in service. This may precede acquisition."

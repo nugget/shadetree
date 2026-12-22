@@ -102,7 +102,8 @@ func TestVehicleAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	linked := `{"display_name":"Example","odometer_in_id":"` + meter.String() + `"}`
-	request(t, h, 204, "PUT", path, editor, tag, linked)
+	request(t, h, 204, "PUT", path, editor, tag,
+		`{"display_name":"Example","odometer_in_id":"`+meter.String()+`","model_year":null,"odometer_unit":null}`)
 	observed := request(t, h, 200, "GET", path, creator, "", "")
 	if strings.TrimSpace(observed.Body.String()) != linked {
 		t.Fatal("checkpoint ID did not round trip")
@@ -112,9 +113,9 @@ func TestVehicleAPI(t *testing.T) {
 		`{"display_name":"Corrected","retired_on":"2025-06-01","odometer_in_id":null,"plate":""}`)
 	request(t, h, 412, "PUT", path, creator, tag, original)
 
-	// Retrying the original create with reordered JSON and a rotated token
-	// must neither insert a second vehicle nor undo the correction.
-	const reordered = `{"notes":"private notes","odometer_unit":"mi","model_year":2021,"vin":"private","display_name":"Example"}`
+	// Retrying the original create with explicit nulls for absent fields,
+	// reordered JSON and a rotated token must preserve the original receipt.
+	const reordered = `{"make":null,"acquired_on":null,"notes":"private notes","odometer_unit":"mi","model_year":2021,"vin":"private","display_name":"Example"}`
 	replay := request(t, h, 201, "POST", fleetPath, rotated, testKey, reordered)
 	if replay.Body.String() != created.Body.String() || replay.Header().Get("Location") != path {
 		t.Fatal("retry lost the original ID")

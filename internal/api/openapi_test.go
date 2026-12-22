@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -53,12 +54,53 @@ type referenceDoc struct {
 	Security   []map[string][]string           `json:"security"`
 	Paths      map[string]map[string]operation `json:"paths"`
 	Components struct {
+		Schemas map[string]struct {
+			Properties map[string]struct {
+				Type   any    `json:"type"`
+				Format string `json:"format"`
+				Enum   []any  `json:"enum"`
+			} `json:"properties"`
+		} `json:"schemas"`
 		Schemes map[string]struct {
 			Type   string `json:"type"`
 			Scheme string `json:"scheme"`
 		} `json:"securitySchemes"`
 		Responses map[string]response `json:"responses"`
 	} `json:"components"`
+}
+
+func TestOpenAPINullability(t *testing.T) {
+	t.Parallel()
+	schemas := readReference(t).Components.Schemas
+	textOrNull := []any{"string", "null"}
+	unitsOrNull := []any{"mi", "km", nil}
+	for _, tc := range []struct {
+		schema, field string
+		kind          any
+		format        string
+		enum          []any
+	}{
+		{"NewVehicle", "make", textOrNull, "", nil},
+		{"NewVehicle", "model_year", []any{"integer", "null"}, "", nil},
+		{"NewVehicle", "acquired_on", textOrNull, "date", nil},
+		{"NewVehicle", "odometer_unit", textOrNull, "", unitsOrNull},
+		{"VehicleReplacement", "odometer_unit", textOrNull, "", unitsOrNull},
+		{"VehicleReplacement", "odometer_in_id", textOrNull, "uuid", nil},
+		{"VehicleReplacement", "odometer_out_id", textOrNull, "uuid", nil},
+		{"VehicleReplacement", "display_name", "string", "", nil},
+		{"Vehicle", "odometer_in_id", "string", "uuid", nil},
+		{"VehicleSummary", "odometer_unit", "string", "", []any{"mi", "km"}},
+	} {
+		prop := schemas[tc.schema].Properties[tc.field]
+		if !reflect.DeepEqual(prop.Type, tc.kind) || prop.Format != tc.format || !reflect.DeepEqual(prop.Enum, tc.enum) {
+			t.Errorf("%s.%s = %+v, want type %v, format %q and enum %v", tc.schema, tc.field, prop, tc.kind, tc.format, tc.enum)
+		}
+	}
+	for _, name := range []string{"odometer_in_id", "odometer_out_id"} {
+		if _, ok := schemas["NewVehicle"].Properties[name]; ok {
+			t.Errorf("creation must omit %s", name)
+		}
+	}
 }
 
 func readReference(t *testing.T) referenceDoc {
@@ -120,7 +162,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 			errors: []int{403, 404},
 		},
 		"PUT " + fleetPath + "/{id}": {
-			input: "Vehicle", requestHeader: "If-Match", success: "204",
+			input: "VehicleReplacement", requestHeader: "If-Match", success: "204",
 			errors: []int{403, 404, 412, 413, 415, 422, 428},
 		},
 	}[pattern]

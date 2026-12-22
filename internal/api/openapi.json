@@ -33,7 +33,10 @@
         "properties": {
           "acquired_on": {
             "format": "date",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "display_name": {
             "description": "Include at least one non-space character.",
@@ -43,21 +46,36 @@
           "first_in_service_on": {
             "description": "First day in service. This may precede acquisition.",
             "format": "date",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "make": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "manufacturer_serial": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "model": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "model_year": {
             "maximum": 32767,
             "minimum": -32768,
-            "type": "integer"
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "notes": {
             "type": "string"
@@ -66,26 +84,45 @@
             "description": "Expected unit for new odometer readings.",
             "enum": [
               "mi",
-              "km"
+              "km",
+              null
             ],
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "plate": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "retired_on": {
             "description": "Removes the vehicle from the active fleet. Must be on or after acquisition.",
             "format": "date",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "trim": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vehicle_type": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "vin": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -178,6 +215,124 @@
         },
         "required": [
           "id"
+        ],
+        "type": "object"
+      },
+      "VehicleReplacement": {
+        "additionalProperties": false,
+        "properties": {
+          "acquired_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "display_name": {
+            "description": "Include at least one non-space character.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "first_in_service_on": {
+            "description": "First day in service. This may precede acquisition.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "make": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "manufacturer_serial": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model_year": {
+            "maximum": 32767,
+            "minimum": -32768,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_in_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "odometer_out_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "odometer_unit": {
+            "description": "Expected unit for new odometer readings.",
+            "enum": [
+              "mi",
+              "km",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plate": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "retired_on": {
+            "description": "Removes the vehicle from the active fleet. Must be on or after acquisition.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trim": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "display_name"
         ],
         "type": "object"
       },
@@ -637,7 +792,7 @@
           "Vehicles"
         ],
         "summary": "Replace the entire profile",
-        "description": "**Administrator only. Omitted optional fields are cleared.** Edit the full response from **Read the full profile**. Never submit a fleet summary. Copy its current quoted `ETag` into `If-Match`.\n\nRead the profile again after a successful or uncertain write. On 412, reconcile your changes before retrying.",
+        "description": "**Administrator only. Omitted optional fields are cleared.** Edit the full response from **Read the full profile**. Never submit a fleet summary. Copy its current quoted `ETag` into `If-Match`.\n\nYou can also clear nullable fields explicitly. For example, setting `odometer_in_id` to `null` removes the link and keeps the reading.\n\nRead the profile again after a successful or uncertain write. On 412, reconcile your changes before retrying.",
         "parameters": [
           {
             "name": "id",
@@ -667,7 +822,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Vehicle"
+                "$ref": "#/components/schemas/VehicleReplacement"
               },
               "example": {
                 "display_name": "Workshop van",

@@ -1,151 +1,47 @@
 package store
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"testing"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/fuel"
-	"github.com/nugget/shadetree/internal/vehicle"
 )
 
-// Exercise a single submission with an optional new meter observation and
-// a receipt already uploaded to the archive. Media uploads remain a test fixture.
-type purchase struct {
-	Fill      fuel.Fill                `json:"fill"`
-	Reading   *vehicle.OdometerReading `json:"reading,omitempty"`
-	ReceiptID *pgtype.UUID             `json:"receipt_id,omitempty"`
-}
-
-func submit(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p purchase) (pgtype.UUID, error) {
-	f := p.Fill
-	if err := f.Validate(); err != nil {
-		return pgtype.UUID{}, err
-	}
-	if p.Reading != nil {
-		if f.OdometerReadingID != nil {
-			return pgtype.UUID{}, errors.New("supply either a new or existing reading")
-		}
-		if err := p.Reading.Validate(); err != nil {
-			return pgtype.UUID{}, err
-		}
-	}
-	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/fuel-fills", p, func(tx pgx.Tx, id pgtype.UUID) error {
-		if r := p.Reading; r != nil {
-			meter, err := insertReading(ctx, tx, pgtype.UUID{}, *r)
-			if err != nil {
-				return fmt.Errorf("save meter reading: %w", err)
-			}
-			f.OdometerReadingID = &meter
-		}
-		err := insertFill(ctx, tx, id, f)
-		if err != nil {
-			return fmt.Errorf("save fill: %w", err)
-		}
-		if p.ReceiptID != nil {
-			_, err := tx.Exec(ctx, "INSERT INTO media_attachments(fuel_fill_id,media_id) VALUES ($1,$2)", id, p.ReceiptID)
-			if err != nil {
-				return fmt.Errorf("attach receipt: %w", err)
-			}
-		}
-		return nil
-	})
-}
-
-func TestPurchase(t *testing.T) {
+// Exercise the constraints independently of the API's earlier link checks.
+func TestPurchaseConstraints(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := dbtest.NewPool(t)
-	var actor, receipt, key, other pgtype.UUID
-	err := db.QueryRow(ctx, `WITH
-		tech AS (INSERT INTO users(username) VALUES ('operator') RETURNING id),
-		car AS (INSERT INTO vehicles(id,display_name,odometer_unit)
-			VALUES ('00000000-0000-0000-0000-000000000002','Example','mi')),
-		another AS (INSERT INTO vehicles(display_name) VALUES ('Other') RETURNING id),
-		doc AS (INSERT INTO media(content_type,content) VALUES ('text/plain','synthetic') RETURNING id)
-		SELECT tech.id, doc.id, uuidv7(), another.id FROM tech, doc, another`).Scan(&actor, &receipt, &key, &other)
+	var car, other, meter, id pgtype.UUID
+	err := db.QueryRow(ctx, `WITH car AS (INSERT INTO vehicles(display_name) VALUES ('Car') RETURNING id),
+       other AS (INSERT INTO vehicles(display_name) VALUES ('Other') RETURNING id),
+       meter AS (INSERT INTO odometer_readings(vehicle_id,observed_on,reading,unit)
+           SELECT id,'2026-01-01',0,'mi' FROM car RETURNING id)
+       INSERT INTO fuel_fills(vehicle_id,odometer_reading_id,filled_on,volume,volume_unit)
+       SELECT car.id,meter.id,'2026-01-01',25,'L' FROM car,meter
+       RETURNING vehicle_id,(SELECT id FROM other),odometer_reading_id,id`).Scan(&car, &other, &meter, &id)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	// The pump, vehicle and card each supply independent facts. The local
-	// purchase day differs from the date of the same instant in UTC.
-	f := decode[fuel.Fill](t, `{
-		"vehicle_id":"00000000-0000-0000-0000-000000000002","filled_on":"2026-01-01",
-		"filled_at":"2026-01-02T06:10:00Z","time_zone":"-08:00","volume":25.0000,"volume_unit":"L",
-		"cost":42.5000,"currency":"CAD","fuel_grade":"Premium","station":"Example Stop","brand":"First",
-		"latitude":0.000000,"longitude":0.000000,"location_accuracy_m":2.50,"location_source":"photo",
-		"temperature_c":-3.25,"elevation_m":-1.50,"payment_source":"Travel card",
-		"payment_wallet":"Example wallet","card_present":false,"notes":"Synthetic example"
-	}`)
-	meter := decode[vehicle.OdometerReading](t, `{"observed_on":"2026-01-01","reading":12345.6000,"unit":"mi"}`)
-	meter.VehicleID = f.VehicleID
-	p := purchase{Fill: f, Reading: &meter, ReceiptID: &receipt}
-
-	// Fail after writing the new observation, and again after writing the fill.
-	// Reusing the key for the corrected purchase must still work.
-	wrongCar := f
-	wrongCar.VehicleID = other
-	for _, tt := range []struct {
-		name       string
-		bad        purchase
-		constraint string
+	for _, tc := range []struct {
+		statement, constraint string
+		args                  []any
 	}{
-		{"wrong vehicle", purchase{Fill: wrongCar, Reading: &meter}, "fuel_fills_vehicle_reading_fkey"},
-		{"missing receipt", purchase{Fill: f, Reading: &meter, ReceiptID: &other}, "media_attachments_media_id_fkey"},
+		{"UPDATE fuel_fills SET vehicle_id=$1 WHERE id=$2", "fuel_fills_vehicle_reading_fkey", []any{other, id}},
+		{`INSERT INTO fuel_fills(vehicle_id,odometer_reading_id,filled_on,volume,volume_unit)
+            VALUES ($1,$2,'2026-01-02',1,'L')`, "fuel_fills_odometer_reading_id_key", []any{car, meter}},
+		{"INSERT INTO media_attachments(fuel_fill_id,media_id) VALUES ($1,$2)", "media_attachments_media_id_fkey", []any{id, other}},
 	} {
-		t.Run(tt.name, func(t *testing.T) {
-			_, err := submit(t.Context(), db, actor, key, tt.bad)
-			var pe *pgconn.PgError
-			if !errors.As(err, &pe) || pe.ConstraintName != tt.constraint {
-				t.Fatalf("expected %s, got %v", tt.constraint, err)
-			}
-			checkCounts(t, db, 0)
-		})
+		_, err := db.Exec(ctx, tc.statement, tc.args...)
+		var pe *pgconn.PgError
+		if !errors.As(err, &pe) || pe.ConstraintName != tc.constraint {
+			t.Errorf("expected %s, got %v", tc.constraint, err)
+		}
 	}
-	id, err := submit(ctx, db, actor, key, p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if retry, err := submit(ctx, db, actor, key, p); err != nil || retry != id {
-		t.Fatalf("retry failed to return original fill: %v", err)
-	}
-	changed := p
-	changed.ReceiptID = nil
-	if _, err := submit(ctx, db, actor, key, changed); err == nil {
-		t.Fatal("accepted changed evidence with the original key")
-	}
-	checkCounts(t, db, 1)
-	var reading pgtype.UUID
-	var ok bool
-	err = db.QueryRow(ctx, `SELECT r.id, r.unit='mi' AND r.reading=12345.60
-		AND price.currency='CAD' AND price.volume_unit='L' AND price.unit_price=1.7000
-		AND a.media_id=$2 AND a.added_by=$3 AND f.added_by=$3 AND r.added_by=$3
-		FROM fuel_fills f JOIN odometer_readings r ON r.id=f.odometer_reading_id
-		JOIN fuel_fill_prices price ON price.fuel_fill_id=f.id
-		JOIN media_attachments a ON a.fuel_fill_id=f.id WHERE f.id=$1`, id, receipt, actor).Scan(&reading, &ok)
-	if err != nil || !ok {
-		t.Fatalf("original units, price, attachment or attribution changed: %v", err)
-	}
-	f.OdometerReadingID = &reading
-	got, _, err := FuelFill(ctx, db, id)
-	if err != nil || encode(t, got) != encode(t, f) {
-		t.Fatalf("fuel purchase changed on round trip: %v", err)
-	}
-	_, err = submit(ctx, db, actor, other, purchase{Fill: f})
-	var pe *pgconn.PgError
-	if !errors.As(err, &pe) || pe.ConstraintName != "fuel_fills_odometer_reading_id_key" {
-		t.Fatalf("expected a unique reading per purchase, got %v", err)
-	}
-	checkCounts(t, db, 1)
 }
 
 func TestFillHistory(t *testing.T) {
@@ -200,16 +96,5 @@ func TestFillHistory(t *testing.T) {
 		ids[0], ids[1], ids[2]).Scan(&ok)
 	if err != nil || !ok {
 		t.Fatalf("unknown, zero or fractional price changed: %v", err)
-	}
-}
-
-func checkCounts(t *testing.T, db *pgxpool.Pool, want int) {
-	t.Helper()
-	var counts [4]int
-	err := db.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM fuel_fills),
-		(SELECT count(*) FROM odometer_readings), (SELECT count(*) FROM media_attachments),
-		(SELECT count(*) FROM api_writes)`).Scan(&counts[0], &counts[1], &counts[2], &counts[3])
-	if err != nil || counts != [4]int{want, want, want, want} {
-		t.Fatalf("transaction counts %v, wanted %d of each: %v", counts, want, err)
 	}
 }

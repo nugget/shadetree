@@ -95,14 +95,18 @@ Tests create and drop isolated databases. See the
 
 ## Publishing images
 
-The maintainer can publish a build between releases. From a clean, current
-`main`, run `just latest` using an authenticated GitHub CLI. It waits for
-CI on that commit if the run is still in progress. `just latest --dry-run`
-checks readiness without waiting or publishing.
+The repository owner can publish `ghcr.io/nugget/shadetree:latest` between
+releases. From a clean, current `main`, run `just latest`. It checks the
+GitHub CLI account, waits for CI and prints the commit and image digest.
+`just latest --dry-run` checks readiness without waiting or publishing.
 
-The command prints the commit and image digest. It moves
-`ghcr.io/nugget/shadetree:latest` without creating a Git tag or GitHub
-release. Merging a PR alone publishes nothing. For formal releases only,
+Check the CLI account with `gh api user --jq .login` in the same shell.
+It can differ from the Git signing identity. To publish from a browser,
+sign in as the owner, open [Latest](https://github.com/nugget/shadetree/actions/workflows/latest.yml)
+and choose **Run workflow** on `main`. Enter the full commit ID at the tip of `main`.
+
+Neither path creates a Git tag or GitHub release. Merging a PR alone
+publishes nothing. For formal releases only,
 track `:release`. See [choosing an image](docs/install.md#choosing-an-image)
 before changing a running archive.
 

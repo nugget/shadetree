@@ -7,12 +7,24 @@ die() {
     exit 1
 }
 
-if [ "$#" -eq 1 ] && [ "$1" = --dry-run ]; then
+if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != --dry-run ]; }; then
+    die "usage: scripts/latest [--dry-run]"
+fi
+
+# The CLI account dispatches the workflow, independently of the Git
+# identity. GitHub can accept the dispatch and then skip its only job.
+command -v gh >/dev/null 2>&1 || die "the GitHub CLI (gh) is required"
+login=$(gh api user --jq '.login // empty') || die "could not check the GitHub CLI account"
+owner=$(gh api 'repos/{owner}/{repo}' --jq '.owner.login // empty') || die "could not check the repository owner"
+[ -n "$login" ] && [ -n "$owner" ] || die "could not identify the GitHub CLI account and repository owner"
+[ "$login" = "$owner" ] ||
+    die "gh is authenticated as $login. Publishing :latest requires $owner. Sign in as $owner in gh or run Latest in GitHub Actions."
+
+if [ "$#" -eq 1 ]; then
     head=$(scripts/checked-main)
     printf 'Would publish main at %s as :sha-%s and :latest.\n' "$head" "$head"
     exit 0
 fi
-[ "$#" -eq 0 ] || die "usage: scripts/latest [--dry-run]"
 head=$(scripts/checked-main --wait-for-ci)
 
 # Follow exactly this dispatch, even if another build starts on the same

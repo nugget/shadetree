@@ -16,12 +16,14 @@ import (
 	"testing"
 
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/media"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 var update = flag.Bool("update-bindings", false, "write generated bindings to the store")
 
 type binding struct {
-	name, table, alias string
+	name, table, alias string // An empty table generates a read-only projection.
 	record             reflect.Type
 	// These fields must match the locked record on replacement. Include
 	// them only in INSERT and the UPDATE predicate, never in SET.
@@ -39,15 +41,24 @@ import (
     "github.com/jackc/pgx/v5/pgtype"
 
     "github.com/nugget/shadetree/internal/fuel"
+    "github.com/nugget/shadetree/internal/media"
+    "github.com/nugget/shadetree/internal/vehicle"
 )
 `)
+	var grants strings.Builder
 	for _, b := range []binding{
+		{"summary", "", "v", reflect.TypeFor[vehicle.Summary](), nil},
+		{"profile", "vehicles", "v", reflect.TypeFor[vehicle.Vehicle](), nil},
+		{"reading", "odometer_readings", "r", reflect.TypeFor[vehicle.OdometerReading](), []string{"vehicle_id"}},
+		{"metadata", "media", "m", reflect.TypeFor[media.Metadata](), nil},
+		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id"}},
 		{"fill", "fuel_fills", "f", reflect.TypeFor[fuel.Fill](), []string{"vehicle_id"}},
 	} {
-		if err := b.write(&out); err != nil {
+		if err := b.write(&out, &grants); err != nil {
 			t.Fatal(err)
 		}
 	}
+	fmt.Fprintf(&out, "\nfunc archiveGrants() []writeGrants { return []writeGrants{\n%s} }\n", grants.String())
 	data, err := format.Source([]byte(out.String()))
 	if err != nil {
 		t.Fatal(err)
@@ -67,9 +78,14 @@ import (
 	}
 }
 
-func (b binding) write(out *strings.Builder) error {
+func (b binding) write(out, grants *strings.Builder) error {
 	identifier := regexp.MustCompile(`^[a-z][a-z0-9_]*$`)
-	reserved := []string{"id", "added", "changed", "deleted", "added_by", "changed_by"}
+	reserved := []string{"added", "changed", "deleted", "added_by", "changed_by"}
+	if b.table != "" {
+		reserved = append(reserved, "id")
+	}
+	insert := []string{"id"}
+	var writable []string
 	var selectList, dest, assignments []string
 	columns, params, args := []string{"id"}, []string{"$1"}, []string{"id"}
 	predicates := []string{"id=$1", "deleted IS NULL"}
@@ -84,11 +100,13 @@ func (b binding) write(out *strings.Builder) error {
 		selectList = append(selectList, b.alias+"."+col)
 		dest = append(dest, "&v."+f.Name)
 		columns = append(columns, col)
+		insert = append(insert, name)
 		params = append(params, param)
 		args = append(args, "v."+f.Name)
 		if slices.Contains(b.fixed, name) {
 			predicates = append(predicates, col+" IS NOT DISTINCT FROM "+param)
 		} else {
+			writable = append(writable, name)
 			assignments = append(assignments, col+"="+param)
 		}
 	}
@@ -97,17 +115,33 @@ func (b binding) write(out *strings.Builder) error {
 	}
 	join := func(s []string) string { return strings.Join(s, ", ") }
 	fmt.Fprintf(out, "\nconst %sColumns = `%s`\n", b.name, join(selectList))
-	fmt.Fprintf(out, "const %sInsert = `INSERT INTO public.%s (%s)\n    VALUES (%s)`\n", b.name, b.table, join(columns), join(params))
+	fmt.Fprintf(out, `
+func %sDest(v *%s) []any {
+    return []any{%s}
+}
+`, b.name, b.record, join(dest))
+	if b.table == "" {
+		return nil
+	}
+
+	// Only an inline observation lacks a receipt ID. Media bytes travel
+	// separately and belong exclusively to the initial insert.
+	switch b.table {
+	case "odometer_readings":
+		params[0] = "COALESCE($1,uuidv7())"
+	case "media":
+		columns = append(columns, "content")
+		insert = append(insert, "content")
+		params = append(params, fmt.Sprintf("$%d", len(params)+1))
+	}
+	fmt.Fprintf(out, "\nconst %sInsert = `INSERT INTO public.%s (%s)\n    VALUES (%s)`\n", b.name, b.table, join(columns), join(params))
 	fmt.Fprintf(out, "const %sUpdate = `UPDATE public.%s SET %s\n    WHERE %s`\n", b.name, b.table, join(assignments), strings.Join(predicates, " AND "))
 	fmt.Fprintf(out, `
 func %sArgs(id pgtype.UUID, v %s) []any {
     return []any{%s}
 }
-
-func %sDest(v *%s) []any {
-    return []any{%s}
-}
-`, b.name, b.record, join(args), b.name, b.record, join(dest))
+`, b.name, b.record, join(args))
+	fmt.Fprintf(grants, "{%q, %#v, %#v},\n", "public."+b.table, insert, writable)
 	return nil
 }
 
@@ -131,7 +165,7 @@ func TestInvalidBinding(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			b := binding{"test", "records", "r", reflect.TypeOf(tc.record), tc.fixed}
-			if err := b.write(&strings.Builder{}); err == nil {
+			if err := b.write(&strings.Builder{}, &strings.Builder{}); err == nil {
 				t.Fatal("expected generation to fail")
 			}
 		})

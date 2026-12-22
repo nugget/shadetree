@@ -26,10 +26,8 @@ func CreateMedia(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, 
 		Digest   [sha256.Size]byte `json:"digest"`
 	}{u.Metadata, sha256.Sum256(u.Content)}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/media", input, func(tx pgx.Tx, id pgtype.UUID) error {
-		_, err := tx.Exec(ctx, `INSERT INTO public.media
-			(id,content,content_type,original_filename,source,source_reference)
-			VALUES ($1,$2,$3,$4,$5,$6)`,
-			id, u.Content, u.ContentType, u.OriginalFilename, u.Source, u.SourceReference)
+		args := append(metadataArgs(id, u.Metadata), u.Content)
+		_, err := tx.Exec(ctx, metadataInsert, args...)
 		return historyError(err)
 	})
 }
@@ -48,14 +46,19 @@ func Media(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (Original, str
 	return original(ctx, db, id, false)
 }
 
+const originalColumns = metadataColumns + ",m.byte_size,encode(m.sha256,'hex')"
+
+func originalDest(m *Original) []any {
+	return append(metadataDest(&m.Metadata), &m.ByteSize, &m.SHA256)
+}
+
 func original(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (Original, string, error) {
-	query := `SELECT content_type,original_filename,source,source_reference,byte_size,encode(sha256,'hex')
-         FROM public.media WHERE id=$1 AND deleted IS NULL`
+	query := "SELECT " + originalColumns + " FROM public.media m WHERE m.id=$1 AND m.deleted IS NULL"
 	if lock {
 		query += " FOR NO KEY UPDATE"
 	}
 	var m Original
-	err := db.QueryRow(ctx, query, id).Scan(&m.ContentType, &m.OriginalFilename, &m.Source, &m.SourceReference, &m.ByteSize, &m.SHA256)
+	err := db.QueryRow(ctx, query, id).Scan(originalDest(&m)...)
 	if err != nil {
 		return Original{}, "", historyError(err)
 	}
@@ -85,8 +88,7 @@ func ReplaceMetadata(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUI
 		if current != version {
 			return ErrStaleRecord
 		}
-		_, err = tx.Exec(ctx, `UPDATE public.media SET content_type=$2,original_filename=$3,source=$4,source_reference=$5 WHERE id=$1`,
-			id, m.ContentType, m.OriginalFilename, m.Source, m.SourceReference)
+		_, err = tx.Exec(ctx, metadataUpdate, metadataArgs(id, m)...)
 		return historyError(err)
 	})
 }

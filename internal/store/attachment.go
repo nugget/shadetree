@@ -22,9 +22,7 @@ func CreateAttachment(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.U
 		if err := lockEndpoints(ctx, tx, a); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, `INSERT INTO public.media_attachments
-            (id,media_id,vehicle_id,fuel_fill_id,odometer_reading_id,caption)
-            VALUES ($1,$2,$3,$4,$5,$6)`, id, a.MediaID, a.VehicleID, a.FuelFillID, a.OdometerReadingID, a.Caption)
+		_, err := tx.Exec(ctx, attachmentInsert, attachmentArgs(id, a)...)
 		return historyError(err)
 	})
 }
@@ -70,13 +68,11 @@ const visibleAttachments = `
 // and readings, most recently attached first. Supply a nonnegative offset.
 // A nil next offset marks the last page of up to [HistoryPageSize] entries.
 func AttachmentHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]AttachmentEntry, *int, error) {
-	return historyPage(ctx, db, vehicleID, offset, `SELECT a.id,a.media_id,a.vehicle_id,a.fuel_fill_id,a.odometer_reading_id,a.caption,
-        m.content_type,m.original_filename,m.source,m.source_reference,m.byte_size,encode(m.sha256,'hex')`+visibleAttachments+
+	return historyPage(ctx, db, vehicleID, offset, "SELECT a.id,"+attachmentColumns+","+originalColumns+visibleAttachments+
 		` AND v.id=$1 ORDER BY a.added DESC,a.id DESC LIMIT $2 OFFSET $3`, func(row pgx.CollectableRow) (AttachmentEntry, error) {
 		var entry AttachmentEntry
-		m := &entry.Original
-		err := row.Scan(&entry.ID, &entry.MediaID, &entry.VehicleID, &entry.FuelFillID, &entry.OdometerReadingID, &entry.Caption,
-			&m.ContentType, &m.OriginalFilename, &m.Source, &m.SourceReference, &m.ByteSize, &m.SHA256)
+		dest := append([]any{&entry.ID}, attachmentDest(&entry.HistoryAttachment)...)
+		err := row.Scan(append(dest, originalDest(&entry.Original)...)...)
 		return entry, err
 	})
 }
@@ -87,12 +83,12 @@ func Attachment(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (media.Hi
 }
 
 func attachment(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (media.HistoryAttachment, string, error) {
-	query := `SELECT a.media_id,a.vehicle_id,a.fuel_fill_id,a.odometer_reading_id,a.caption` + visibleAttachments + " AND a.id=$1"
+	query := "SELECT " + attachmentColumns + visibleAttachments + " AND a.id=$1"
 	if lock {
 		query += " FOR NO KEY UPDATE OF a"
 	}
 	var a media.HistoryAttachment
-	err := db.QueryRow(ctx, query, id).Scan(&a.MediaID, &a.VehicleID, &a.FuelFillID, &a.OdometerReadingID, &a.Caption)
+	err := db.QueryRow(ctx, query, id).Scan(attachmentDest(&a)...)
 	if err != nil {
 		return media.HistoryAttachment{}, "", historyError(err)
 	}
@@ -120,7 +116,7 @@ func ReplaceAttachment(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.U
 		if err := lockEndpoints(ctx, tx, a); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, "UPDATE public.media_attachments SET caption=$2 WHERE id=$1", id, a.Caption)
+		_, err = tx.Exec(ctx, attachmentUpdate, attachmentArgs(id, a)...)
 		return historyError(err)
 	})
 }

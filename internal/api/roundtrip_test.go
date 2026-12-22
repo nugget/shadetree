@@ -115,3 +115,48 @@ func TestPreviousFillContract(t *testing.T) {
 	}
 	request(t, h, 204, "PUT", url, tech, tag, minimalFill+"}")
 }
+
+// Verify a connected set of records using public edits and an independent
+// view of each named column. IDs, original bytes and calculated fields are
+// outside the replacement bodies.
+func TestArchiveReplacements(t *testing.T) {
+	t.Parallel()
+	h, db, tech, editor := historyFixture(t)
+	start := createdID(t, h, readingPath, tech, testKey, standalone)
+	end := createdID(t, h, readingPath, tech, nextKey, standalone)
+	file := sendFile(t, h, 201, tech, fillKey, "file", "original")
+	target := `{"media_id":"` + file + `","odometer_reading_id":"` + end + `"`
+	link := createdID(t, h, attachmentPath, editor, testKey, target+"}")
+	for _, tc := range []struct{ path, id, input, query string }{
+		{fleetPath, carID, `{"display_name":"Example","vehicle_type":"car","make":"Manufacturer","model":"Sample","trim":"Sport",
+            "model_year":2021,"vin":"synthetic","manufacturer_serial":"demo","first_in_service_on":"2021-04-01",
+            "notes":"corrected","acquired_on":"2025-12-01","odometer_in_id":"` + start + `","retired_on":"2026-05-31",
+            "odometer_out_id":"` + end + `","plate":"example","odometer_unit":"mi"}`,
+			"SELECT to_jsonb(v) FROM vehicles v WHERE id=$1"},
+		{readingPath, end, `{"vehicle_id":"` + carID + `","observed_on":"2026-05-31","reading":54321.1234,
+            "unit":"km","observed_at":"2026-05-31T12:00:00.123456Z","time_zone":"UTC"}`,
+			`SELECT to_jsonb(r) || jsonb_build_object('observed_at',to_char(observed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))
+                FROM odometer_readings r WHERE id=$1`},
+		{mediaPath, file, `{"content_type":"text/plain","original_filename":"example.txt","source":"sample","source_reference":"entry"}`,
+			"SELECT to_jsonb(m) FROM media m WHERE id=$1 AND content='original'"},
+		{attachmentPath, link, target + `,"caption":"corrected"}`,
+			"SELECT to_jsonb(a) FROM media_attachments a WHERE id=$1"},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			url := tc.path + "/" + tc.id
+			tag := request(t, h, 200, "GET", url, tech, "", "").Header().Get("ETag")
+			request(t, h, 204, "PUT", url, editor, tag, tc.input)
+			var row []byte
+			if err := db.QueryRow(t.Context(), tc.query, tc.id).Scan(&row); err != nil {
+				t.Fatal(err)
+			}
+			result := request(t, h, 200, "GET", url, tech, "", "")
+			saved, returned := fields(t, row), fields(t, result.Body.Bytes())
+			for name, v := range fields(t, []byte(tc.input)) {
+				if string(saved[name]) != string(v) || string(returned[name]) != string(v) {
+					t.Errorf("%s changed on round trip", name)
+				}
+			}
+		})
+	}
+}

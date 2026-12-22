@@ -31,10 +31,7 @@ func CreateReading(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID
 // a purchase needs its own ID since the receipt identifies the fill.
 func insertReading(ctx context.Context, tx pgx.Tx, id pgtype.UUID, r vehicle.OdometerReading) (pgtype.UUID, error) {
 	var result pgtype.UUID
-	err := tx.QueryRow(ctx, `INSERT INTO public.odometer_readings
-		(id,vehicle_id,observed_on,reading,unit,observed_at,time_zone)
-		VALUES (COALESCE($1,uuidv7()),$2,$3,$4,$5,$6,$7) RETURNING id`,
-		id, r.VehicleID, r.ObservedOn, r.Reading, r.Unit, r.ObservedAt, r.TimeZone).Scan(&result)
+	err := tx.QueryRow(ctx, readingInsert+" RETURNING id", readingArgs(id, r)...).Scan(&result)
 	return result, historyError(err)
 }
 
@@ -44,13 +41,13 @@ type ReadingEntry struct {
 	vehicle.OdometerReading
 }
 
-const readingQuery = `SELECT r.id,r.vehicle_id,r.observed_on,r.reading,r.unit,r.observed_at,r.time_zone
-	FROM public.odometer_readings r JOIN public.vehicles v ON v.id=r.vehicle_id
+const readingQuery = "SELECT r.id," + readingColumns + `
+    FROM public.odometer_readings r JOIN public.vehicles v ON v.id=r.vehicle_id
 	WHERE r.deleted IS NULL AND v.deleted IS NULL`
 
 func scanReading(row pgx.Row) (ReadingEntry, error) {
 	var r ReadingEntry
-	err := row.Scan(&r.ID, &r.VehicleID, &r.ObservedOn, &r.Reading, &r.Unit, &r.ObservedAt, &r.TimeZone)
+	err := row.Scan(append([]any{&r.ID}, readingDest(&r.OdometerReading)...)...)
 	return r, err
 }
 
@@ -99,9 +96,7 @@ func ReplaceReading(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID
 		if old.VehicleID != r.VehicleID {
 			return ErrInvalidRecord
 		}
-		_, err = tx.Exec(ctx, `UPDATE public.odometer_readings SET
-			observed_on=$2,reading=$3,unit=$4,observed_at=$5,time_zone=$6
-			WHERE id=$1`, id, r.ObservedOn, r.Reading, r.Unit, r.ObservedAt, r.TimeZone)
+		_, err = tx.Exec(ctx, readingUpdate, readingArgs(id, r)...)
 		return historyError(err)
 	})
 }

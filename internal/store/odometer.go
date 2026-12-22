@@ -43,9 +43,11 @@ type ReadingEntry struct {
 	vehicle.OdometerReading
 }
 
-const readingQuery = "SELECT r.id," + readingColumns + `
+const visibleReadings = `
     FROM public.odometer_readings r JOIN public.vehicles v ON v.id=r.vehicle_id
 	WHERE r.deleted IS NULL AND v.deleted IS NULL`
+
+const readingQuery = "SELECT r.id," + readingColumns + visibleReadings
 
 func scanReading(row pgx.Row) (ReadingEntry, error) {
 	var r ReadingEntry
@@ -69,13 +71,26 @@ func OdometerReading(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (veh
 }
 
 func reading(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehicle.OdometerReading, string, error) {
-	query := readingQuery + " AND r.id=$1"
+	const byID = " AND r.id=$1"
+	query := readingQuery + byID
+	var lockedVehicle pgtype.UUID
 	if lock {
-		query += " FOR NO KEY UPDATE OF r FOR SHARE OF v"
+		// A checkpoint edit locks the vehicle before the reading. Lock
+		// just the vehicle first here too, independently of join order.
+		const parent = "SELECT v.id" + visibleReadings + byID + " FOR SHARE OF v"
+		if err := db.QueryRow(ctx, parent, id).Scan(&lockedVehicle); err != nil {
+			return vehicle.OdometerReading{}, "", recordError(err)
+		}
+		query += " FOR NO KEY UPDATE OF r"
 	}
 	entry, err := scanReading(db.QueryRow(ctx, query, numericText(), id))
 	if err != nil {
 		return vehicle.OdometerReading{}, "", recordError(err)
+	}
+	// A reassignment can commit between the two reads. Never edit a
+	// reading under a lock on its former vehicle.
+	if lock && entry.VehicleID != lockedVehicle {
+		return vehicle.OdometerReading{}, "", ErrStaleRecord
 	}
 	version, err := recordVersion(id, entry.OdometerReading)
 	return entry.OdometerReading, version, err

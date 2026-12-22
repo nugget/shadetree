@@ -39,10 +39,17 @@ func lockEndpoints(ctx context.Context, tx pgx.Tx, a media.HistoryAttachment) er
 	case a.MeasurementSetID != nil:
 		return recordError(tx.QueryRow(ctx, "SELECT 1"+visibleSets+" AND s.id=$1 FOR SHARE", a.MeasurementSetID).Scan(&found))
 	case a.MeasurementID != nil:
-		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.measurements r
-            JOIN public.measurement_sets s ON s.id=r.measurement_set_id
-            JOIN public.vehicles v ON v.id=s.vehicle_id
-            WHERE r.id=$1 AND r.deleted IS NULL AND s.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.MeasurementID).Scan(&found))
+		// Corrections and withdrawals lock the set first. Check the reading
+		// in a fresh snapshot in case it was withdrawn while we waited.
+		var setID pgtype.UUID
+		err := tx.QueryRow(ctx, "SELECT s.id"+visibleSets+`
+            AND s.id=(SELECT measurement_set_id FROM public.measurements WHERE id=$1)
+            FOR SHARE OF s,v`, a.MeasurementID).Scan(&setID)
+		if err != nil {
+			return recordError(err)
+		}
+		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.measurements
+            WHERE id=$1 AND measurement_set_id=$2 AND deleted IS NULL FOR SHARE`, a.MeasurementID, setID).Scan(&found))
 	case a.FuelFillID != nil:
 		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.fuel_fills f
             JOIN public.vehicles v ON v.id=f.vehicle_id

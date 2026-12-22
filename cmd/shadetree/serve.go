@@ -11,6 +11,8 @@ import (
 	"net/netip"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/nugget/shadetree/internal/api"
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/store"
@@ -27,7 +29,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 	}
 	startup, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	db, err := openArchive(startup, readerURL, getenv)
+	db, err := openArchive(startup, readerURL, getenv(readerURL))
 	if err != nil {
 		return err
 	}
@@ -38,6 +40,20 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 	if err := store.CheckReader(startup, db); err != nil {
 		return err
 	}
+	var writer *pgxpool.Pool
+	if raw := getenv(writerURL); raw != "" {
+		writer, err = openArchive(startup, writerURL, raw)
+		if err != nil {
+			return err
+		}
+		defer writer.Close()
+		if err := database.RequireCurrent(startup, writer); err != nil {
+			return err
+		}
+		if err := store.CheckWriter(startup, db, writer); err != nil {
+			return err
+		}
+	}
 	var lc net.ListenConfig
 	ln, err := lc.Listen(startup, "tcp", addr.String())
 	if err != nil {
@@ -45,7 +61,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 	}
 	cancel()
 	logger.InfoContext(ctx, "listening", "address", ln.Addr().String())
-	return runServer(ctx, ln, api.New(db, logger), logger)
+	return runServer(ctx, ln, api.New(db, writer, logger), logger)
 }
 
 // net/http diagnostics can include raw request details and panic values.

@@ -20,11 +20,11 @@ import (
 
 const adminURL = "SHADETREE_ADMIN_DATABASE_URL"
 const readerURL = "SHADETREE_DATABASE_URL"
+const writerURL = "SHADETREE_WRITER_DATABASE_URL"
 
 // An empty or partial connection string can silently select a different
 // database through the local PostgreSQL environment.
-func openArchive(ctx context.Context, key string, getenv func(string) string) (*pgxpool.Pool, error) {
-	raw := getenv(key)
+func openArchive(ctx context.Context, key, raw string) (*pgxpool.Pool, error) {
 	u, err := url.Parse(raw)
 	if err != nil || (!strings.HasPrefix(raw, "postgres://") && !strings.HasPrefix(raw, "postgresql://")) ||
 		u.User.Username() == "" || u.Hostname() == "" || len(u.Path) < 2 || u.Fragment != "" {
@@ -39,7 +39,7 @@ func openArchive(ctx context.Context, key string, getenv func(string) string) (*
 func migrate(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	db, err := openArchive(ctx, adminURL, getenv)
+	db, err := openArchive(ctx, adminURL, getenv(adminURL))
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func token(ctx context.Context, args []string, output io.Writer, getenv func(str
 
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	db, err := openArchive(ctx, adminURL, getenv)
+	db, err := openArchive(ctx, adminURL, getenv(adminURL))
 	if err != nil {
 		return err
 	}

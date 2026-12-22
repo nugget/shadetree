@@ -1,0 +1,211 @@
+package api
+
+import (
+	"bytes"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/store"
+)
+
+const fleetPath = "/api/v1/vehicles"
+const testKey = "00000000-0000-0000-0000-000000000001"
+
+func request(t *testing.T, handler http.Handler, status int, method, path, token, condition, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	r := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
+	if token != "" {
+		r.Header.Set("Authorization", "Bearer "+token)
+	}
+	if method == "POST" {
+		r.Header.Set("Idempotency-Key", condition)
+	}
+	if method == "PUT" && condition != "" {
+		r.Header.Set("If-Match", condition)
+	}
+	if body != "" {
+		r.Header.Set("Content-Type", "application/json")
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, r)
+	if rec.Code != status {
+		t.Fatalf("%s %s returned %d, want %d", method, path, rec.Code, status)
+	}
+	if status >= 400 && strings.Contains(rec.Body.String(), "private") {
+		t.Fatal("error disclosed a private value")
+	}
+	return rec
+}
+
+func TestVehicleAPI(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := dbtest.NewPool(t)
+	if _, err := db.Exec(ctx, `INSERT INTO users(username,is_admin) VALUES ('creator',true),('editor',true),('reader',false)`); err != nil {
+		t.Fatal(err)
+	}
+	issue := func(name string) string {
+		t.Helper()
+		_, secret, err := store.IssueToken(ctx, db, name, "test", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return secret
+	}
+	creator, rotated, editor, reader := issue("creator"), issue("creator"), issue("editor"), issue("reader")
+	var logs bytes.Buffer
+	h := New(db, db, slog.New(slog.NewJSONHandler(&logs, nil)))
+	const original = `{"display_name":"Example","model_year":2021,"vin":"private","notes":"private notes","odometer_unit":"mi"}`
+	created := request(t, h, 201, "POST", fleetPath, creator, testKey, original)
+	var result struct {
+		ID pgtype.UUID `json:"id"`
+	}
+	if err := json.Unmarshal(created.Body.Bytes(), &result); err != nil || !result.ID.Valid || strings.Contains(created.Body.String(), "private") {
+		t.Fatal("expected a receipt with a vehicle ID")
+	}
+	path := created.Header().Get("Location")
+	if path != fleetPath+"/"+result.ID.String() {
+		t.Fatal("incorrect vehicle location")
+	}
+	for _, method := range []string{"GET", "PUT", "POST"} {
+		url := path
+		if method == "POST" {
+			url = fleetPath
+		}
+		request(t, h, 401, method, url, "", "", "")
+		request(t, h, 403, method, url, reader, "", "")
+	}
+	if strings.Contains(request(t, h, 200, "GET", fleetPath, reader, "", "").Body.String(), "private") {
+		t.Fatal("summary disclosed profile details")
+	}
+	first := request(t, h, 200, "GET", path, creator, "", "")
+	tag := first.Header().Get("ETag")
+	if tag == "" || strings.TrimSpace(first.Body.String()) != original {
+		t.Fatal("profile or validator missing")
+	}
+	request(t, h, 428, "PUT", path, editor, "", original)
+	request(t, h, 400, "PUT", path, editor, "*", original)
+	request(t, h, 422, "PUT", path, editor, tag, `{"display_name":"Invalid","odometer_unit":"mph"}`)
+	request(t, h, 422, "PUT", path, editor, tag, `{"display_name":"Invalid","odometer_in_id":"`+testKey+`"}`)
+	// A checkpoint can be linked only to its own vehicle, and explicitly
+	// cleared without deleting the underlying observation.
+	var meter pgtype.UUID
+	if err := db.QueryRow(ctx, `INSERT INTO odometer_readings(vehicle_id,observed_on,reading,unit)
+		VALUES ($1,'2021-01-01',0,'mi') RETURNING id`, result.ID).Scan(&meter); err != nil {
+		t.Fatal(err)
+	}
+	linked := `{"display_name":"Example","odometer_in_id":"` + meter.String() + `"}`
+	request(t, h, 204, "PUT", path, editor, tag, linked)
+	observed := request(t, h, 200, "GET", path, creator, "", "")
+	if strings.TrimSpace(observed.Body.String()) != linked {
+		t.Fatal("checkpoint ID did not round trip")
+	}
+	const retired = `{"display_name":"Corrected","retired_on":"2025-06-01","plate":""}`
+	request(t, h, 204, "PUT", path, editor, observed.Header().Get("ETag"),
+		`{"display_name":"Corrected","retired_on":"2025-06-01","odometer_in_id":null,"plate":""}`)
+	request(t, h, 412, "PUT", path, creator, tag, original)
+
+	// Retrying the original create with reordered JSON and a rotated token
+	// must neither insert a second vehicle nor undo the correction.
+	const reordered = `{"notes":"private notes","odometer_unit":"mi","model_year":2021,"vin":"private","display_name":"Example"}`
+	replay := request(t, h, 201, "POST", fleetPath, rotated, testKey, reordered)
+	if replay.Body.String() != created.Body.String() || replay.Header().Get("Location") != path {
+		t.Fatal("retry lost the original ID")
+	}
+	request(t, h, 409, "POST", fleetPath, rotated, testKey, retired)
+	if strings.TrimSpace(request(t, h, 200, "GET", fleetPath, reader, "", "").Body.String()) != `{"vehicles":[]}` {
+		t.Fatal("retired vehicle remained active")
+	}
+	latest := request(t, h, 200, "GET", path, editor, "", "")
+	if latest.Header().Get("ETag") == tag || strings.TrimSpace(latest.Body.String()) != retired {
+		t.Fatal("edit lost, or omitted fields retained")
+	}
+	// A no-op by the original author must leave the actual editor intact.
+	request(t, h, 204, "PUT", path, creator, latest.Header().Get("ETag"), retired)
+	var ok bool
+	err := db.QueryRow(ctx, `SELECT added_by=(SELECT id FROM users WHERE username='creator')
+		AND EXISTS(SELECT FROM odometer_readings WHERE vehicle_id=$1 AND deleted IS NULL)
+		AND changed_by=(SELECT id FROM users WHERE username='editor') AND (SELECT count(*)=1 FROM api_writes)
+		FROM vehicles WHERE id=$1`, result.ID).Scan(&ok)
+	if err != nil || !ok {
+		t.Fatalf("unexpected write attribution or receipt count: %v", err)
+	}
+	if _, err := db.Exec(ctx, "UPDATE vehicles SET deleted=now() WHERE id=$1", result.ID); err != nil {
+		t.Fatal(err)
+	}
+	request(t, h, 404, "GET", path, creator, "", "")
+	request(t, h, 404, "PUT", path, creator, latest.Header().Get("ETag"), original)
+	if request(t, h, 201, "POST", fleetPath, creator, testKey, original).Body.String() != created.Body.String() {
+		t.Fatal("withdrawal lost receipt")
+	}
+	if request(t, h, 201, "POST", fleetPath, editor, testKey, original).Body.String() == created.Body.String() {
+		t.Fatal("different actor shared a receipt")
+	}
+	if _, err := db.Exec(ctx, "UPDATE users SET is_admin=false WHERE username='creator'"); err != nil {
+		t.Fatal(err)
+	}
+	request(t, h, 403, "POST", fleetPath, creator, testKey, original)
+	if logs.Len() != 0 {
+		t.Fatal("unexpected diagnostics for normal requests")
+	}
+}
+
+func TestVehicleInputs(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := dbtest.NewPool(t)
+	if _, err := db.Exec(ctx, "INSERT INTO users(username,is_admin) VALUES ('tech',true)"); err != nil {
+		t.Fatal(err)
+	}
+	_, secret, err := store.IssueToken(ctx, db, "tech", "test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	h := New(db, db, slog.New(slog.NewJSONHandler(&logs, nil)))
+	const valid = `{"display_name":"Example"}`
+	for _, tc := range []struct {
+		name   string
+		input  string
+		status int
+	}{
+		{"blank", `{"display_name":" "}`, 422},
+		{"date", `{"display_name":"Car","acquired_on":"yesterday"}`, 400},
+		{"reversed", `{"display_name":"Car","acquired_on":"2025-12-01","retired_on":"2024-01-01"}`, 422},
+		{"existing reading", `{"display_name":"Car","odometer_in_id":"` + testKey + `"}`, 422},
+		{"bad UUID", `{"display_name":"Car","odometer_in_id":"00000000_0000_0000_0000_000000000001"}`, 400},
+		{"id", `{"display_name":"Car","id":"private"}`, 400},
+		{"attribution", `{"display_name":"Car","added_by":"private"}`, 400},
+		{"withdrawal", `{"display_name":"Car","deleted":null}`, 400},
+		{"wrong case", `{"DISPLAY_NAME":"Car"}`, 400},
+		{"duplicate", `{"display_name":"Car","display_name":"Trailer"}`, 400},
+		{"trailing", valid + " {}", 400},
+		{"encoding", "{\"display_name\":\"\xff\"}", 400},
+		{"too large", strings.Repeat(" ", 64<<10) + valid, 413},
+		{"postgres text", `{"display_name":"private\u0000"}`, 422},
+	} {
+		t.Run(tc.name, func(t *testing.T) { request(t, h, tc.status, "POST", fleetPath, secret, testKey, tc.input) })
+	}
+	for _, key := range []string{"", "private", "00000000-0000-0000-0000-000000000000"} {
+		request(t, h, 400, "POST", fleetPath, secret, key, valid)
+	}
+	request(t, h, 400, "POST", fleetPath+"?debug=true", secret, testKey, valid)
+	request(t, h, 415, "POST", fleetPath, secret, testKey, "")
+	request(t, h, 400, "GET", fleetPath+"/private", secret, "", "")
+	request(t, h, 400, "PUT", fleetPath+"/private", secret, "", valid)
+	var empty bool
+	if err := db.QueryRow(ctx, "SELECT NOT EXISTS(SELECT FROM api_writes) AND NOT EXISTS(SELECT FROM vehicles)").Scan(&empty); err != nil || !empty {
+		t.Fatal("rejected request left a record or claimed its key")
+	}
+	request(t, h, 201, "POST", fleetPath, secret, testKey, valid)
+	if strings.Contains(logs.String(), "private") || strings.Contains(logs.String(), secret) {
+		t.Fatal("logged sensitive input")
+	}
+}

@@ -26,11 +26,20 @@ func setting(key, value string) func(string) string {
 	}
 }
 
-// Only this disposable database grants privileges to the test role.
 func reader(t *testing.T, db *pgxpool.Pool, raw string) string {
 	t.Helper()
+	return roleURL(t, db, raw, []string{
+		"GRANT SELECT(id,is_admin,disabled) ON users",
+		"GRANT SELECT(token_hash,user_id,revoked,expires) ON api_tokens",
+		`GRANT SELECT(id,display_name,vehicle_type,make,model,"trim",model_year,odometer_unit,deleted,retired_on) ON vehicles`,
+	})
+}
+
+// Only this disposable database grants privileges to the test role.
+func roleURL(t *testing.T, db *pgxpool.Pool, raw string, grants []string) string {
+	t.Helper()
 	var name string
-	if err := db.QueryRow(t.Context(), `SELECT 'reader_' || replace(uuidv7()::text,'-','')`).Scan(&name); err != nil {
+	if err := db.QueryRow(t.Context(), `SELECT 'test_' || replace(uuidv7()::text,'-','')`).Scan(&name); err != nil {
 		t.Fatal(err)
 	}
 	role := pgx.Identifier{name}.Sanitize()
@@ -44,14 +53,15 @@ func reader(t *testing.T, db *pgxpool.Pool, raw string) string {
 			t.Errorf("remove test role: %v", err)
 		}
 	})
-	for _, grant := range []string{
+	statements := []string{
 		"GRANT " + role + " TO CURRENT_USER",
 		"GRANT USAGE ON SCHEMA public TO " + role,
 		"GRANT SELECT(version,name) ON schema_migrations TO " + role,
-		"GRANT SELECT(id,is_admin,disabled) ON users TO " + role,
-		"GRANT SELECT(token_hash,user_id,revoked,expires) ON api_tokens TO " + role,
-		`GRANT SELECT(id,display_name,vehicle_type,make,model,"trim",model_year,odometer_unit,deleted,retired_on) ON vehicles TO ` + role,
-	} {
+	}
+	for _, grant := range grants {
+		statements = append(statements, grant+" TO "+role)
+	}
+	for _, grant := range statements {
 		if _, err := db.Exec(t.Context(), grant); err != nil {
 			t.Fatal(err)
 		}
@@ -75,7 +85,7 @@ func (l *listenerLog) Write(p []byte) (int, error) {
 	return l.Buffer.Write(p)
 }
 
-func startServer(t *testing.T, raw, secret string) string {
+func startServer(t *testing.T, raw, writer, secret string) string {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	diagnostics := listenerLog{ready: make(chan string, 1)}
@@ -86,6 +96,8 @@ func startServer(t *testing.T, raw, secret string) string {
 			return "127.0.0.1:0"
 		case readerURL:
 			return raw
+		case writerURL:
+			return writer
 		default:
 			panic("unexpected environment lookup")
 		}
@@ -100,7 +112,8 @@ func startServer(t *testing.T, raw, secret string) string {
 				if err != nil {
 					t.Errorf("shutdown: %v", err)
 				}
-				if strings.Contains(diagnostics.String(), secret) || strings.Contains(diagnostics.String(), raw) {
+				if strings.Contains(diagnostics.String(), secret) || strings.Contains(diagnostics.String(), raw) ||
+					(writer != "" && strings.Contains(diagnostics.String(), writer)) {
 					t.Error("server logged a secret")
 				}
 			case <-time.After(10 * time.Second):
@@ -157,7 +170,7 @@ func TestFleetCommand(t *testing.T) {
 			t.Fatal("reader was able to administer credentials")
 		}
 	}
-	endpoint := startServer(t, restricted, issued.Token)
+	endpoint := startServer(t, restricted, "", issued.Token)
 	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{}}
 	t.Cleanup(client.CloseIdleConnections)
 	fetch := func(status int) string {

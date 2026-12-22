@@ -110,10 +110,13 @@ commit messages, pull requests, issues, and release notes.
   migration may change in place. After deployment use a new migration.
 - Fail closed on invalid configuration and missing credentials. No default
   credentials or public signup.
-- Keep the development API on loopback with a separate reader role. Use
-  the owner connection only for explicit administration commands. Keep
-  the fleet list limited to summary fields and check its column grants
-  when changing the query.
+- Keep the development API on loopback. Use the reader for authentication
+  and fleet summaries. Require an admin account and the optional writer
+  role for full vehicle profiles. Reserve the owner for explicit
+  administration commands. Check grants when changing queries.
+- Use `database.CreateRecord` for retryable creates and `database.Write`
+  for attributed edits. A full vehicle replacement requires the current
+  profile version. Never build a replacement from the fleet summary.
 - Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
   headers only from configured proxies.
 - Keep secrets, session tokens, connection strings, VINs, plates, locations,

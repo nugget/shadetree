@@ -83,3 +83,38 @@ host and database. Keep credentials out of shell history and logs.
 To withdraw access, run `dist/shadetree token revoke ID` with the owner
 URL in the administration environment. Use the credential's UUID. Revoked
 tokens remain in the archive. Issue a new one to restore access.
+
+### Vehicle profile writes
+
+Leave `SHADETREE_WRITER_DATABASE_URL` unset to keep the summary-only API.
+To enable [vehicle profiles](design.md#vehicle-profiles), create a separate
+PostgreSQL login named `fleet_writer` without owner privileges. Configure
+its password privately. Use the same fresh database as the reader.
+
+Run the following as the owner. This creates a separate Shadetree admin
+account for testing. The ordinary `operator` account keeps summary access.
+
+```sql
+GRANT USAGE ON SCHEMA public TO fleet_writer;
+GRANT SELECT (version, name) ON public.schema_migrations TO fleet_writer;
+GRANT SELECT (id, disabled) ON public.users TO fleet_writer;
+GRANT SELECT, INSERT (user_id, request_key, request_hash)
+    ON public.api_writes TO fleet_writer;
+GRANT SELECT, INSERT (id, display_name, vehicle_type, make, model, "trim",
+    model_year, vin, manufacturer_serial, first_in_service_on, notes, acquired_on,
+    odometer_in_id, retired_on, odometer_out_id, plate, odometer_unit),
+    UPDATE (display_name, vehicle_type, make, model, "trim", model_year, vin,
+    manufacturer_serial, first_in_service_on, notes, acquired_on,
+    odometer_in_id, retired_on, odometer_out_id, plate, odometer_unit)
+    ON public.vehicles TO fleet_writer;
+INSERT INTO public.users (username, is_admin) VALUES ('editor', true);
+```
+
+Issue the admin token with `dist/shadetree token issue editor local-test`
+in the private administration environment. All tokens for this account can
+read and replace full profiles. Keep the summary client on its own account.
+
+Start `dist/shadetree serve` with `SHADETREE_DATABASE_URL` for the reader
+and `SHADETREE_WRITER_DATABASE_URL` for the writer. Keep the owner URL out
+of the server environment. The server checks database identity, migration
+history, role separation and required grants before listening.

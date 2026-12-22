@@ -19,18 +19,36 @@ import (
 )
 
 type server struct {
-	db  *pgxpool.Pool
-	log *slog.Logger
+	db     *pgxpool.Pool
+	writer *pgxpool.Pool
+	log    *slog.Logger
 }
 
-// New returns a concurrent handler for the v1 API. Supply a checked,
-// read-only pool and a non-nil logger. The caller owns the pool and sets
-// socket deadlines. Each request has five seconds for all database work.
-func New(db *pgxpool.Pool, logger *slog.Logger) http.Handler {
-	s := server{db: db, log: logger}
+// New returns a concurrent handler for the v1 API. Supply a checked reader
+// pool and a non-nil logger. A nil writer exposes only the fleet list.
+// Pass a pool checked by [store.CheckWriter] to enable administrator routes.
+// The caller owns the pools and sets socket deadlines. Each request has
+// five seconds for all database work.
+func New(db, writer *pgxpool.Pool, logger *slog.Logger) http.Handler {
+	s := server{db: db, writer: writer, log: logger}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/v1/vehicles", s.authenticated(s.vehicles))
+	if writer != nil {
+		mux.HandleFunc("POST /api/v1/vehicles", s.admin(s.createVehicle))
+		mux.HandleFunc("GET /api/v1/vehicles/{id}", s.admin(s.vehicleProfile))
+		mux.HandleFunc("PUT /api/v1/vehicles/{id}", s.admin(s.replaceVehicle))
+	}
 	return mux
+}
+
+func (s server) admin(next func(http.ResponseWriter, *http.Request, store.Actor)) http.HandlerFunc {
+	return s.authenticated(func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
+		if !actor.IsAdmin {
+			s.fail(r.Context(), w, http.StatusForbidden)
+			return
+		}
+		next(w, r, actor)
+	})
 }
 
 func (s server) authenticated(next func(http.ResponseWriter, *http.Request, store.Actor)) http.HandlerFunc {

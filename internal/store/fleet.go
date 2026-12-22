@@ -1,6 +1,6 @@
-// Package store reads the Shadetree archive and manages credentials in
-// PostgreSQL. Callers own the pools and must authorize access before reading
-// fleet data. Use a separate owner connection for token administration.
+// Package store reads and writes the Shadetree archive in PostgreSQL.
+// Callers own the pools and must authenticate and authorize each operation.
+// Use a separate owner connection for token administration.
 package store
 
 import (
@@ -15,19 +15,26 @@ import (
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
-// CheckReader rejects an API connection with archive owner privileges or
-// missing read permissions for the accounts or fleet.
-// Call it after [database.RequireCurrent] and before accepting requests.
-func CheckReader(ctx context.Context, db *pgxpool.Pool) error {
+func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 	var owner bool
 	err := db.QueryRow(ctx, `SELECT bool_or(pg_has_role(relowner, 'USAGE'))
 		FROM pg_catalog.pg_class WHERE oid IN ('public.api_tokens'::regclass,
-		'public.users'::regclass, 'public.vehicles'::regclass)`).Scan(&owner)
+		'public.users'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass)`).Scan(&owner)
 	if err != nil {
 		return fmt.Errorf("check archive role: %w", database.Redact(err))
 	}
 	if owner {
 		return errors.New("serve requires a separate database role without archive ownership")
+	}
+	return nil
+}
+
+// CheckReader rejects an API connection with archive owner privileges or
+// missing read permissions for the accounts or fleet.
+// Call it after [database.RequireCurrent] and before accepting requests.
+func CheckReader(ctx context.Context, db *pgxpool.Pool) error {
+	if err := checkNonOwner(ctx, db); err != nil {
+		return err
 	}
 	// Check the actual column grants without reading credentials or records.
 	if _, err := db.Exec(ctx, actorQuery+" LIMIT 0", []byte{}); err != nil {

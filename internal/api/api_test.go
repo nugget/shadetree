@@ -27,7 +27,7 @@ func TestFleetAccess(t *testing.T) {
 	}
 	auth := "Bearer " + secret
 	var logs bytes.Buffer
-	handler := New(db, slog.New(slog.NewJSONHandler(&logs, nil)))
+	handler := New(db, nil, slog.New(slog.NewJSONHandler(&logs, nil)))
 	const path = "/api/v1/vehicles"
 	for _, tc := range []struct {
 		name   string
@@ -80,7 +80,7 @@ func TestDatabaseFailure(t *testing.T) {
 	t.Parallel()
 	db := dbtest.NewPool(t)
 	var logs bytes.Buffer
-	handler := New(db, slog.New(slog.NewJSONHandler(&logs, nil)))
+	handler := New(db, nil, slog.New(slog.NewJSONHandler(&logs, nil)))
 	// A missing table is a service fault, not a bad credential.
 	if _, err := db.Exec(t.Context(), "ALTER TABLE api_tokens RENAME TO unavailable"); err != nil {
 		t.Fatal(err)

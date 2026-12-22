@@ -2,7 +2,8 @@
 //
 // Run shadetree version for the build identity without configuration. Use
 // migrate and token with the owner database URL and serve with a separate
-// reader URL. Only token issue prints a secret. Keep its output private.
+// reader URL. A separate writer URL enables administrator profile routes.
+// Only token issue prints a secret. Keep its output private.
 package main
 
 import (

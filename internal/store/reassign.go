@@ -18,7 +18,7 @@ import (
 // ReassignReading moves an independent observation to another vehicle.
 // Pass the version from [OdometerReading]. If a fill uses the observation,
 // move both through [ReassignFill] or first unlink it with [ReplaceFill].
-func ReassignReading(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, move vehicle.ReadingReassignment) error {
+func ReassignReading(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, move vehicle.Reassignment) error {
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
 		old, current, err := reading(ctx, tx, id, true)
 		if err != nil {

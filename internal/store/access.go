@@ -15,6 +15,7 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 	err := db.QueryRow(ctx, `SELECT bool_or(pg_has_role(relowner, 'USAGE'))
 		FROM pg_catalog.pg_class WHERE oid IN ('public.api_tokens'::regclass,
 		'public.users'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
+		'public.registrations'::regclass, 'public.registration_renewals'::regclass,
 		'public.odometer_readings'::regclass, 'public.fuel_fills'::regclass,
 		'public.fuel_fill_prices'::regclass, 'public.active_reading_references'::regclass, 'public.media'::regclass, 'public.media_attachments'::regclass)`).Scan(&owner)
 	if err != nil {
@@ -43,6 +44,7 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 	var ok bool
 	err := db.QueryRow(ctx, `SELECT NOT current_setting('transaction_read_only')::boolean
         AND has_table_privilege('public.api_writes','SELECT')
+        AND has_table_privilege('public.registration_renewals','SELECT')
         AND has_table_privilege('public.fuel_fill_prices','SELECT')
         AND has_table_privilege('public.active_reading_references','SELECT')
         AND has_column_privilege('public.media_attachments','added','SELECT')

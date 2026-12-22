@@ -50,8 +50,10 @@ import (
 		{"summary", "", "v", reflect.TypeFor[vehicle.Summary](), nil},
 		{"profile", "vehicles", "v", reflect.TypeFor[vehicle.Vehicle](), nil},
 		{"reading", "odometer_readings", "r", reflect.TypeFor[vehicle.OdometerReading](), []string{"vehicle_id"}},
+		{"registration", "registrations", "g", reflect.TypeFor[vehicle.Registration](), []string{"vehicle_id"}},
+		{"renewal", "", "n", reflect.TypeFor[vehicle.RegistrationRenewal](), nil},
 		{"metadata", "media", "m", reflect.TypeFor[media.Metadata](), nil},
-		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id"}},
+		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id"}},
 		{"fill", "fuel_fills", "f", reflect.TypeFor[fuel.Fill](), []string{"vehicle_id"}},
 	} {
 		if err := b.write(&out, &grants); err != nil {
@@ -143,12 +145,12 @@ func %sArgs(id pgtype.UUID, v %s) []any {
 `, b.name, b.record, join(args))
 	// A dedicated reassignment can update vehicle_id. The ordinary
 	// replacement still matches it in WHERE and never assigns it.
-	if b.table == "fuel_fills" || b.table == "odometer_readings" {
+	if b.table == "fuel_fills" || b.table == "odometer_readings" || b.table == "registrations" {
 		writable = append(writable, "vehicle_id")
 	}
 	// Withdrawal is a separate operation, never a client-writable field.
 	switch b.table {
-	case "fuel_fills", "odometer_readings", "media", "media_attachments":
+	case "fuel_fills", "odometer_readings", "registrations", "media", "media_attachments":
 		writable = append(writable, "deleted")
 	}
 	fmt.Fprintf(grants, "{%q, %#v, %#v},\n", "public."+b.table, insert, writable)

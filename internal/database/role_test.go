@@ -216,3 +216,49 @@ func TestAccountUpgrade(t *testing.T) {
 		t.Fatal("unrecognized role accepted")
 	}
 }
+
+func TestRegistrationUpgrade(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	app := dbtest.OpenPool(t, a.AppURL)
+	owner := dbtest.OpenPool(t, a.OwnerURL)
+	versions, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.RunMigrations(ctx, app, versions[:7], discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, `WITH car AS (INSERT INTO vehicles(display_name) VALUES ('Existing') RETURNING id),
+        term AS (INSERT INTO registrations(vehicle_id,starts_on,expires_on)
+                 SELECT id,CURRENT_DATE-10,CURRENT_DATE+15 FROM car RETURNING id),
+        receipt AS (INSERT INTO media(content,content_type) VALUES ('synthetic','text/plain') RETURNING id)
+        INSERT INTO media_attachments(registration_id,media_id) SELECT term.id,receipt.id FROM term,receipt`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, app, discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CheckAccess(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err := app.QueryRow(ctx, `SELECT count(*)=1 FROM registration_renewals n
+        JOIN registrations g ON g.id=n.current_registration_id
+        JOIN media_attachments a ON a.registration_id=g.id JOIN media m ON m.id=a.media_id
+        WHERE n.days_until_renewal=15 AND m.content='synthetic'`).Scan(&ok); err != nil || !ok {
+		t.Fatalf("lost registration or evidence: %v", err)
+	}
+	for _, query := range []string{
+		"UPDATE media_attachments SET registration_id=NULL WHERE false",
+		"UPDATE registrations SET added_by=NULL WHERE false",
+		"DELETE FROM registrations WHERE false",
+	} {
+		_, err := app.Exec(ctx, query)
+		var pe *pgconn.PgError
+		if !errors.As(err, &pe) || pe.Code != "42501" {
+			t.Errorf("expected insufficient privileges for %s, got %v", query, err)
+		}
+	}
+}

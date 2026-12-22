@@ -48,6 +48,7 @@ func TestWritableShape(t *testing.T) {
 		typ   reflect.Type
 	}{
 		{"vehicles", reflect.TypeFor[vehicle.Vehicle]()},
+		{"registrations", reflect.TypeFor[vehicle.Registration]()},
 		{"odometer_readings", reflect.TypeFor[vehicle.OdometerReading]()},
 		{"fuel_fills", reflect.TypeFor[fuel.Fill]()},
 		{"metrics", reflect.TypeFor[measurement.Metric]()},

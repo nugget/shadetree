@@ -35,9 +35,10 @@ The [initial migration](../internal/database/migrations/0001_archive.sql)
 is the source of truth for storage. It includes the column definitions,
 comments, relationships, reporting views, a blank site settings row and
 three editable starter services. It contains no accounts or vehicles.
-The [access migration](../internal/database/migrations/0002_api_access.sql)
-grants the login only the operations the API needs. Both migrations run
-before the default server starts. The runner checks file names and their
+The [initial grants](../internal/database/migrations/0002_api_access.sql)
+and [history grants](../internal/database/migrations/0003_fuel_history_access.sql)
+give the login the operations the API needs. Migration runs before the
+default server starts. The runner checks file names and their
 sequence. The earlier application's first file has a different name.
 
 - **Vehicle history.** Separate the vehicle's identity from dated odometer
@@ -64,7 +65,7 @@ sequence. The earlier application's first file has a different name.
 - **Accountability.** The writer sets `shadetree.user_id` locally in a
   transaction. The trigger maintains creator and latest editor. A client
   retry key belongs to the acting user and must identify the same request
-  to return the original result. Vehicle creation uses this flow.
+  to return the original result. Every API creation uses this flow.
 
 The [type audit](../internal/database/testdata/type-audit.sql) and
 [field audit](../internal/database/testdata/field-audit.sql) read only the
@@ -127,9 +128,9 @@ Describe their operations, headers, responses and synthetic examples in
 the [OpenAPI 3.1 document](../internal/api/openapi.json). Run
 `just openapi` to regenerate `components.schemas` from the Go JSON types.
 The [schema generator](../internal/api/schemas_test.go) maps dates and
-UUIDs to their wire formats and excludes odometer links on creation.
-Request schemas allow explicit `null` for pointer fields. Profile and
-fleet responses omit those fields when their values are unknown.
+UUIDs and decimal measurements to their wire formats. A vehicle creation
+request excludes odometer links. Request schemas allow explicit `null` for
+pointer fields. Responses omit those fields when their values are unknown.
 `just test` compares the documented operations with the registered routes
 and submits the write examples to the handlers against PostgreSQL.
 
@@ -178,6 +179,29 @@ original ID, even after token rotation, an edit or withdrawal. Different
 input for a claimed key returns 409. A failed transaction leaves the key
 available. An uncertain PUT can be checked by reading the profile again.
 
+### Vehicle history API
+
+Every enabled account can read or correct history, including records for
+retired vehicles. A withdrawn vehicle or record returns 404. Use the same
+JSON, authentication, retry and version rules as for profiles.
+
+| Action | Odometer | Fuel |
+| --- | --- | --- |
+| POST a new record | `/api/v1/odometer-readings` | `/api/v1/fuel-fills` |
+| GET or PUT a single record | `/api/v1/odometer-readings/{id}` | `/api/v1/fuel-fills/{id}` |
+| GET a vehicle’s history | `/api/v1/vehicles/{id}/odometer-readings` | `/api/v1/vehicles/{id}/fuel-fills` |
+
+Each history page holds up to 50 entries in `readings` or `fills`. Newer
+local days come first. Within each day, known instants sort newest first,
+then date-only entries. Descending record ID breaks ties. When the response
+includes `next_offset`, pass it as `?offset=50` (using the returned value)
+to continue. Concurrent edits can shift later pages.
+
+Use an entry's `id` to GET the individual record before editing. This
+returns just the writable fields and a quoted `ETag`. PUT the complete
+record with that tag in `If-Match`. Retain the vehicle ID. A correction
+to a reading applies wherever that observation is linked.
+
 ## Vehicle and odometer records
 
 A display name is enough to record a vehicle, including a trailer with
@@ -209,10 +233,29 @@ A fill defaults to a full tank with no break in fuel economy history.
 visit's station name, brand and optional location even after a rebrand.
 Record card presence only when known, independently of the payment wallet.
 
-The tests save a fill, an optional odometer reading and a link to an
-uploaded receipt in one transaction. They use the same retry handling
-as vehicle creation. The fuel API and fuel economy calculations remain
-unimplemented.
+To log an observation at the pump, include `odometer` on the fill POST.
+The reading shares the fill's vehicle, day, instant and source zone. A
+single transaction saves both records and the retry receipt.
+
+```json
+{
+  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+  "filled_on": "2026-01-03",
+  "volume": 25,
+  "volume_unit": "L",
+  "cost": 42.50,
+  "currency": "CAD",
+  "odometer": {"reading": 12000, "unit": "mi"}
+}
+```
+
+The receipt identifies the fill. GET that fill to find its
+`odometer_reading_id`. You can also supply an existing reading ID on POST
+or leave both fields out. Each reading can serve only one fill on the same
+vehicle. PUT can change or clear the link while preserving the observation.
+Each fill history entry includes the derived `unit_price` rounded to four
+decimal places when cost is known. Receipt uploads and fuel economy
+calculations remain outside this API.
 
 ## Measurement records
 

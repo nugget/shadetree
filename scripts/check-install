@@ -34,15 +34,17 @@ start() {
     compose "$1" up -d --wait --wait-timeout 100
     addr=$(compose "$1" port shadetree 8080)
     case "$addr" in
-        127.0.0.1:*) url="http://$addr/api/v1/vehicles" ;;
+        127.0.0.1:*) url="http://$addr/api/v1" ;;
         *) echo "expected a loopback port" >&2; exit 1 ;;
     esac
 }
 
 # Keep the synthetic token off the command line and out of logs.
 request() {
+    route=$1
+    shift
     printf 'Authorization: Bearer %s\n' "$token" |
-        curl -q --noproxy '*' --max-time 10 --silent --show-error --fail --header @- "$@" "$url"
+        curl -q --noproxy '*' --max-time 10 --silent --show-error --fail --header @- "$@" "$url/$route"
 }
 
 start fresh
@@ -50,23 +52,37 @@ start fresh
 # Pass the URL by name to keep the password off the command line.
 (
     export SHADETREE_DATABASE_URL="postgres://shadetree:${SHADETREE_DB_PASSWORD}@postgres/shadetree?sslmode=disable&require_auth=scram-sha-256"
-    compose fresh exec -T -e SHADETREE_DATABASE_URL -e PGPORT=55432 shadetree /shadetree user add editor --admin >/dev/null
+    compose fresh exec -T -e SHADETREE_DATABASE_URL -e PGPORT=55432 shadetree /shadetree user add editor >/dev/null
 )
 compose fresh exec -T -e PGSERVICE=missing shadetree /shadetree token issue editor test > "$work/token"
 token=$(sed -n 's/.*"token":"\([^"]*\)".*/\1/p' "$work/token")
 test -n "$token"
-initial=$(request)
+initial=$(request vehicles)
 test "$initial" = '{"vehicles":[]}'
 create() {
-    request -H 'Content-Type: application/json' \
+    request vehicles -H 'Content-Type: application/json' \
         -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000001' \
         --data '{"display_name":"Test vehicle"}'
 }
 receipt=$(create)
-fleet=$(request)
+fleet=$(request vehicles)
 case "$fleet" in
     *'"display_name":"Test vehicle"'*) ;;
     *) echo 'vehicle missing after creation' >&2; exit 1 ;;
+esac
+vehicle=$(printf '%s\n' "$receipt" | sed -n 's/^{"id":"\([0-9a-f-]*\)"}$/\1/p')
+test -n "$vehicle"
+purchase() {
+    request fuel-fills -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000002' \
+        --data '{"vehicle_id":"'"$vehicle"'","filled_on":"2026-01-01","volume":25,"volume_unit":"L","cost":42.50,"currency":"CAD","odometer":{"reading":123,"unit":"mi"}}'
+}
+purchase_receipt=$(purchase)
+fills=$(request "vehicles/$vehicle/fuel-fills")
+readings=$(request "vehicles/$vehicle/odometer-readings")
+case "$fills:$readings" in
+    *'"unit_price":1.7000'*:*'"reading":123.0000'*) ;;
+    *) echo 'missing fuel history after creation' >&2; exit 1 ;;
 esac
 compose fresh exec -T postgres pg_dump -U postgres -Fc shadetree > "$work/archive.dump"
 compose fresh down
@@ -79,9 +95,14 @@ compose restore exec -T postgres pg_restore -U postgres --exit-on-error \
     --single-transaction -d shadetree < "$work/archive.dump"
 start restore
 replay=$(create)
-restored=$(request)
-if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ]; then
-    echo "restored vehicle or retry receipt differs" >&2
+replayed_purchase=$(purchase)
+restored=$(request vehicles)
+restored_fills=$(request "vehicles/$vehicle/fuel-fills")
+restored_readings=$(request "vehicles/$vehicle/odometer-readings")
+if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
+   [ "$replayed_purchase" != "$purchase_receipt" ] || [ "$restored_fills" != "$fills" ] ||
+   [ "$restored_readings" != "$readings" ]; then
+    echo "restored vehicle, history or retry receipts differ" >&2
     exit 1
 fi
-echo "Fresh install and independent restore passed with the original token and retry receipt."
+echo "Fresh install and restore preserved the token, vehicle, linked fuel history and retry receipts."

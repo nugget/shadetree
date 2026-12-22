@@ -64,10 +64,11 @@ or a production server for these tests.
 ### Fresh Compose install
 
 Run `just install-check` to try first boot and recovery with disposable
-data. It builds the local amd64 image, issues a token and creates a test
-vehicle over HTTP. It restores a dump into a second project with fresh
-database passwords, then retries the write with the original token and
-key. It removes both projects and their volumes on exit. This checks the
+data. It builds the local amd64 image, issues an ordinary user token and
+creates a vehicle and a fill with a reading over HTTP. It restores a dump
+into a second project with fresh database passwords, retries both writes
+with the original token and keys, and compares both histories. It removes
+both projects and their volumes on exit. This checks the
 rewrite only. It leaves the legacy stack and its files alone.
 
 For a persistent development archive, use the
@@ -147,10 +148,14 @@ of them.
 3. Reload the page to clear the token. Keep copied requests private.
    They can include the authorization header.
 
-**Writes change the running archive.** To create a vehicle, replace the sample `Idempotency-Key` with a fresh UUID.
-To edit one, start with **Read the full profile**. Copy the response
-body into **Replace the entire profile** and its quoted `ETag` into
-`If-Match`. Edit that body before sending it. Omitted fields are cleared.
+**Writes change the running archive.** Replace the sample `Idempotency-Key`
+with a fresh UUID for each new record. In **Record a fuel fill**, replace
+the sample vehicle ID with one from the fleet. Include `odometer` to save
+the reading in the same request. See [vehicle history](design.md#vehicle-history-api).
+
+To correct a record, read it individually. Copy the full response body
+into the replacement request and its quoted `ETag` into `If-Match`.
+Edit that body before sending it. Omitted optional fields are cleared.
 
 ### Local fleet API
 
@@ -216,15 +221,21 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
 5. Request `GET http://127.0.0.1:8080/api/v1/vehicles` with one
    `Authorization: Bearer <token>` header. Keep the token out of URLs.
    Every enabled account can read the [fleet summary](design.md#fleet-api)
-   and create, read and replace [full profiles](design.md#vehicle-profiles).
+   and create, read and replace [full profiles](design.md#vehicle-profiles),
+   odometer readings and fuel fills.
    Use `dist/shadetree token revoke ID` to withdraw a credential.
 
 ### Upgrading a rewrite database
 
 **Review existing tokens before upgrading.** Ordinary accounts gain read
-and write access to full vehicle profiles, including VINs, plates and notes.
+and write access to full vehicle profiles, odometer readings and fuel
+fills. These can include VINs, plates, locations, payment labels and notes.
 Existing tokens inherit this access. Revoke any token whose holder should
 only see fleet summaries. There is no summary-only token scope.
+
+Migration `0003` grants the application login access to fuel and odometer
+history. It leaves existing rows intact. The previous binary refuses the
+newer migration history. Keep a pre-upgrade backup for rollback.
 
 Keep the same database and application login. Back up the archive and
 stop the old server before starting the new image. The default `start`

@@ -175,6 +175,16 @@ digest, for a stack that pins it. `just backup-check FILE` restores one
 backup into a throwaway database and checks the stored files it names. See
 [install.md](docs/install.md).
 
+## Release preparation
+
+Before a release, the maintainer updates Git and Go on the release machine.
+With Homebrew, run `brew update` and `brew upgrade git go`. Check
+`git --version` and `GOTOOLCHAIN=local go version` to see the installed
+tools. If Go has advanced, update the root `go.mod` and the matching
+`golang` builder tag and digest in `Dockerfile` together. Run `just ci` and
+merge those changes through a PR before tagging. Git follows the host
+installation. The build and release commands never upgrade host software.
+
 ## License
 
 Copyright 2026 Nugget McNett and Shadetree contributors.

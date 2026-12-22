@@ -217,16 +217,17 @@ func TestSharedPhoto(t *testing.T) {
 	edit("UPDATE media_attachments SET deleted=now() WHERE id=$1", guideLink)
 	checkLink(t, db, guideLink, actor, nil)
 	checkLink(t, db, jobLink, actor, &visit)
-	_, err = attach(ctx, db, actor, newKey, reference)
-	var pe *pgconn.PgError
-	if !errors.As(err, &pe) || pe.ConstraintName != "media_attachments_media_target_key" {
-		t.Fatalf("expected duplicate link rejection after withdrawal: %v", err)
+	replacement, err := attach(ctx, db, actor, newKey, reference)
+	if err != nil || replacement == guideLink {
+		t.Fatalf("expected a new link after withdrawal: %v", err)
 	}
+	checkLink(t, db, replacement, actor, &reference)
 	edit("UPDATE media SET deleted=now() WHERE id=$1", photo)
 	checkLink(t, db, jobLink, actor, nil)
 	edit("UPDATE media SET deleted=NULL WHERE id=$1", photo)
 	checkLink(t, db, jobLink, actor, &visit)
 	checkLink(t, db, guideLink, actor, nil)
+	edit("UPDATE media_attachments SET deleted=now() WHERE id=$1", replacement)
 	edit("UPDATE media_attachments SET deleted=NULL WHERE id=$1", guideLink)
 	checkLink(t, db, guideLink, actor, &reference)
 	checkLink(t, db, jobLink, actor, &visit)

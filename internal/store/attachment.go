@@ -14,7 +14,7 @@ import (
 
 // CreateAttachment links one existing original to a visible history record.
 // A retry returns the original link ID. A new key for the same pair returns
-// a [validation.Error], even when the earlier link was withdrawn.
+// a [validation.Error] while that link is active.
 func CreateAttachment(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, a media.HistoryAttachment) (pgtype.UUID, error) {
 	if err := a.Validate(); err != nil {
 		return pgtype.UUID{}, err

@@ -229,7 +229,12 @@ func TestAttachmentAPI(t *testing.T) {
 	request(t, h, 404, "POST", attachmentPath, tech, otherID, receipt)
 	withdraw("UPDATE media_attachments SET deleted=now() WHERE id=$1", third)
 	list(attachmentList, second)
-	request(t, h, 422, "POST", attachmentPath, tech, otherID, profile)
+	replacement := createdID(t, h, attachmentPath, tech, carID, profile)
+	if replacement == third {
+		t.Fatal("reattachment revived the old link")
+	}
+	list(attachmentList, replacement, second)
+	request(t, h, 404, "GET", attachmentPath+"/"+third, editor, "", "")
 	withdraw("UPDATE media SET deleted=now() WHERE id=$1", id)
 	list(attachmentList)
 	request(t, h, 404, "GET", attachmentPath+"/"+second, tech, "", "")
@@ -237,7 +242,7 @@ func TestAttachmentAPI(t *testing.T) {
 	request(t, h, 404, "GET", mediaPath+"/"+id+"/content", tech, "", "")
 	request(t, h, 404, "POST", attachmentPath, tech, otherID, meter)
 	withdraw("UPDATE media SET deleted=NULL WHERE id=$1", id)
-	list(attachmentList, second)
+	list(attachmentList, replacement, second)
 	withdraw("UPDATE vehicles SET deleted=now() WHERE id=$1", carID)
 	request(t, h, 404, "GET", attachmentList, tech, "", "")
 	request(t, h, 404, "GET", attachmentPath+"/"+second, tech, "", "")

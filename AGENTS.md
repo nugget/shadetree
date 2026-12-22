@@ -151,8 +151,9 @@ commit messages, pull requests, issues, and release notes.
   Never set a repository-local git identity. Do not add co-author trailers.
 - Never create or push `v*` tags, run `just release`, or deploy. Releases and
   deploys are the maintainer's, from their own checkout with their own keys.
-- After green local validation, push and open a draft PR unless the user asks
-  otherwise. Report actual validation and material limitations.
+- After `just ci` passes locally, push the branch and open a PR ready for
+  review unless the user requests a draft. Report what you tested and any
+  material limitations.
 - Keep changes scoped. Do not reformat unrelated code, leave TODO comments, or
   disable checks to make a change pass. Fix issues or file a concrete issue.
 - Update the README roadmap and affected docs when scope, behavior, or operator

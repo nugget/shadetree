@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/database/dbtest"
-	"github.com/nugget/shadetree/internal/store"
 )
 
 func TestAutomaticStartupAndVehicleWrites(t *testing.T) {
@@ -21,14 +20,8 @@ func TestAutomaticStartupAndVehicleWrites(t *testing.T) {
 		startServer(t, "start", a.AppURL, "")
 	})
 	db := dbtest.OpenPool(t, a.OwnerURL)
-	if _, err := db.Exec(ctx, "INSERT INTO users(username,is_admin) VALUES ('editor',true)"); err != nil {
-		t.Fatal(err)
-	}
-	_, token, err := store.IssueToken(ctx, dbtest.OpenPool(t, a.AppURL), "editor", "example", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	endpoint := startServer(t, "start", a.AppURL, token)
+	editor, issued := provision(t, a.AppURL, "editor", true)
+	endpoint := startServer(t, "start", a.AppURL, issued.Token)
 	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{}}
 	t.Cleanup(client.CloseIdleConnections)
 	send := func(method, path, body, version string, status int) (http.Header, string) {
@@ -37,7 +30,7 @@ func TestAutomaticStartupAndVehicleWrites(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Authorization", "Bearer "+issued.Token)
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
 		}
@@ -82,8 +75,8 @@ func TestAutomaticStartupAndVehicleWrites(t *testing.T) {
 	}
 
 	var attributed bool
-	if err := db.QueryRow(ctx, `SELECT v.added_by = u.id AND v.changed_by = u.id
-		FROM vehicles v CROSS JOIN users u WHERE u.username='editor' AND v.id=$1`, result.ID).Scan(&attributed); err != nil || !attributed {
+	if err := db.QueryRow(ctx, `SELECT added_by = $2 AND changed_by = $2
+		FROM vehicles WHERE id=$1`, result.ID, editor).Scan(&attributed); err != nil || !attributed {
 		t.Fatalf("missing attribution after automatic upgrade: %v", err)
 	}
 }

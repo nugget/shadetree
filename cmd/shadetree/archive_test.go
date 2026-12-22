@@ -51,7 +51,7 @@ func TestArchiveBoundary(t *testing.T) {
 	defer cancel()
 	a := dbtest.NewArchive(t)
 	admin := setting(databaseURL, a.AppURL)
-	for _, args := range [][]string{{"serve"}, {"token", "issue", "tech", "test"}} {
+	for _, args := range [][]string{{"serve"}, {"user", "add", "tech"}, {"token", "issue", "tech", "test"}} {
 		err := runme(ctx, io.Discard, io.Discard, args, admin)
 		if !errors.Is(err, database.ErrSchemaBehind) {
 			t.Fatalf("expected missing schema, got %v", err)
@@ -64,13 +64,18 @@ func TestArchiveBoundary(t *testing.T) {
 		t.Fatalf("expected refusal to serve as owner, got %v", err)
 	}
 	db := dbtest.OpenPool(t, a.OwnerURL)
-	if _, err := db.Exec(ctx, `INSERT INTO users(username) VALUES ('tech')`); err != nil {
-		t.Fatal(err)
-	}
 	var diagnostics bytes.Buffer
 	writer := failingWriter{err: errors.New("private writer details")}
-	err := runme(ctx, writer, &diagnostics, []string{"token", "issue", "tech", "test", "2099-01-01T00:00:00Z"}, admin)
+	err := runme(ctx, writer, &diagnostics, []string{"user", "add", "tech"}, admin)
 	var id string
+	if qerr := db.QueryRow(ctx, "SELECT id::text FROM users WHERE username='tech'").Scan(&id); qerr != nil {
+		t.Fatal(qerr)
+	}
+	if err == nil || !strings.Contains(diagnostics.String(), id) || strings.Contains(diagnostics.String(), "private") {
+		t.Fatal("output failure needs the created user ID without the writer error")
+	}
+	diagnostics.Reset()
+	err = runme(ctx, writer, &diagnostics, []string{"token", "issue", "tech", "test", "2099-01-01T00:00:00Z"}, admin)
 	if qerr := db.QueryRow(ctx, "SELECT id::text FROM api_tokens WHERE expires='2099-01-01T00:00:00Z'").Scan(&id); qerr != nil {
 		t.Fatal(qerr)
 	}

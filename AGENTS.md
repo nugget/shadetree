@@ -114,8 +114,10 @@ commit messages, pull requests, issues, and release notes.
   authentication, summaries and admin-only vehicle profiles. Use only
   `SHADETREE_DATABASE_URL` for each invocation. The image runs `start` to
   migrate before serving. Keep `serve` free of migrations.
-- Use `database.SetLocalOwner` only in migration and administration
-  transactions. Keep normal API writes under the login's own grants.
+- Keep account creation and token issuance separate and CLI-only. Require
+  explicit `--admin` even for the first account. Use `database.SetLocalOwner`
+  only in migration and administration transactions.
+- Keep normal API writes under the login's own grants.
   Update grants to `SESSION_USER` in numbered migrations and check them
   with a real restricted login when changing queries.
 - Use `database.CreateRecord` for retryable creates and `database.Write`

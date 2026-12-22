@@ -41,8 +41,8 @@ or a production server for these tests.
 
 Use a fresh PostgreSQL 19 database and synthetic records. The image and
 all database commands take one `SHADETREE_DATABASE_URL`. The login can
-assume the database owner for migrations and token administration. It
-never needs to be a PostgreSQL superuser.
+assume the database owner for migrations and for user and token commands.
+It never needs to be a PostgreSQL superuser.
 
 For a new, dedicated PostgreSQL container, mount
 [`deploy/init-archive.sh`](../deploy/init-archive.sh) at
@@ -73,20 +73,24 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
    `SHADETREE_LISTEN` to another loopback IP and port if needed. The
    development listener speaks plain HTTP. In a container, loopback
    is private to its network namespace.
-3. The first migration creates no accounts. Connect to the new database
-   with the application login in a private SQL session. Substitute the
-   owner role chosen above if needed.
+3. In another private terminal with the same database URL, create the
+   accounts you need. The first account has ordinary access unless you
+   include `--admin`.
 
-   ```sql
-   BEGIN;
-   SET LOCAL ROLE shadetree_owner;
-   INSERT INTO public.users (username, is_admin)
-       VALUES ('operator', false), ('editor', true);
-   COMMIT;
+   ```sh
+   dist/shadetree user add operator
+   dist/shadetree user add editor --admin
    ```
 
-4. In another private terminal with the same database URL, run
-   `dist/shadetree token issue operator workshop`. The JSON result
+   Choose a nonempty username without a leading dash, control characters
+   or surrounding whitespace. The command returns `id` and `is_admin` as
+   JSON. Reusing a name leaves the existing account unchanged and returns
+   an error, even if the account is disabled.
+
+   In a development container named `shadetree`, use
+   `docker exec shadetree /shadetree user add operator` for the first example.
+
+4. Run `dist/shadetree token issue operator workshop`. The JSON result
    includes the revocation `id` and the client `token`. This is the
    only time the secret is shown. Store both privately. An optional
    final RFC 3339 instant limits the token lifetime. If output fails,
@@ -111,8 +115,9 @@ a compatible backup. This process cannot upgrade a legacy installation.
 
 The default login can deliberately assume ownership. To keep this power
 out of the running server, run `dist/shadetree migrate` with the original
-application login before each upgrade. Use the same login for token
-commands. Migrations grant privileges to the login that runs them.
+application login before each upgrade. Use the same login for `user` and
+`token` commands. Both require a current schema. Migrations grant
+privileges to the login that runs them.
 
 Provision another login for `dist/shadetree serve` and give it the
 application privileges without permission to switch roles. Run this once as the

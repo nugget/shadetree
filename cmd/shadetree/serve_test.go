@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -83,6 +84,43 @@ func startServer(t *testing.T, command, raw, secret string) string {
 	return ""
 }
 
+type testToken struct {
+	ID    pgtype.UUID `json:"id"`
+	Token string      `json:"token"`
+}
+
+func provision(t *testing.T, raw, username string, isAdmin bool) (pgtype.UUID, testToken) {
+	t.Helper()
+	admin := setting(databaseURL, raw)
+	args := []string{"user", "add", username}
+	if isAdmin {
+		args = append(args, "--admin")
+	}
+	var output, diagnostics bytes.Buffer
+	if err := runme(t.Context(), &output, &diagnostics, args, admin); err != nil {
+		t.Fatal(err)
+	}
+	var user struct {
+		ID      pgtype.UUID `json:"id"`
+		IsAdmin *bool       `json:"is_admin"`
+	}
+	decoder := json.NewDecoder(&output)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&user); err != nil || !user.ID.Valid || user.IsAdmin == nil || *user.IsAdmin != isAdmin ||
+		!errors.Is(decoder.Decode(new(any)), io.EOF) || diagnostics.Len() != 0 {
+		t.Fatal("expected only the user ID and explicit admin status on stdout")
+	}
+	output.Reset()
+	if err := runme(t.Context(), &output, &diagnostics, []string{"token", "issue", username, "test"}, admin); err != nil {
+		t.Fatal(err)
+	}
+	var issued testToken
+	if err := json.Unmarshal(output.Bytes(), &issued); err != nil || !issued.ID.Valid || issued.Token == "" || diagnostics.Len() != 0 {
+		t.Fatal("expected token and ID on stdout only")
+	}
+	return user.ID, issued
+}
+
 func TestFleetCommand(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -98,31 +136,21 @@ func TestFleetCommand(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	exec("INSERT INTO users(username) VALUES ('operator')")
-	var output, diagnostics bytes.Buffer
-	if err := runme(ctx, &output, &diagnostics, []string{"token", "issue", "operator", "test"}, admin); err != nil {
-		t.Fatal(err)
-	}
-	var issued struct {
-		ID    pgtype.UUID `json:"id"`
-		Token string      `json:"token"`
-	}
-	if err := json.Unmarshal(output.Bytes(), &issued); err != nil || !issued.ID.Valid || issued.Token == "" || diagnostics.Len() != 0 {
-		t.Fatal("expected token and ID on stdout only")
-	}
+	_, issued := provision(t, a.AppURL, "operator", false)
 	// Without SET membership, the same login can serve a current archive
-	// but cannot issue or revoke credentials.
+	// but cannot administer users or credentials.
 	control := dbtest.OpenPool(t, a.AdminURL)
 	if _, err := control.Exec(ctx, "REVOKE "+a.Owner+" FROM "+a.Login); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{
+		{"user", "add", "other", "--admin"},
 		{"token", "issue", "operator", "other"},
 		{"token", "revoke", issued.ID.String()},
 	} {
 		var denied bytes.Buffer
 		if err := runme(ctx, &denied, io.Discard, args, admin); err == nil || denied.Len() != 0 {
-			t.Fatal("restricted login was able to administer credentials")
+			t.Fatal("restricted login was able to administer accounts")
 		}
 	}
 	endpoint := startServer(t, "serve", a.AppURL, issued.Token)

@@ -47,6 +47,44 @@ func migrate(ctx context.Context, logger *slog.Logger, getenv func(string) strin
 	return database.Migrate(ctx, db, logger)
 }
 
+// Account commands must never upgrade an archive as a side effect.
+func openCurrentArchive(ctx context.Context, raw string) (*pgxpool.Pool, error) {
+	db, err := openArchive(ctx, raw)
+	if err != nil {
+		return nil, err
+	}
+	if err := database.RequireCurrent(ctx, db); err != nil {
+		db.Close()
+		return nil, err
+	}
+	return db, nil
+}
+
+func addUser(ctx context.Context, args []string, output io.Writer, getenv func(string) string) error {
+	isAdmin := len(args) == 2 && args[1] == "--admin"
+	if (len(args) != 1 && !isAdmin) || strings.HasPrefix(args[0], "-") {
+		return errors.New(usage)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	db, err := openCurrentArchive(ctx, getenv(databaseURL))
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	user, err := store.AddUser(ctx, db, args[0], isAdmin)
+	if err != nil {
+		return err
+	}
+	if err := json.NewEncoder(output).Encode(struct {
+		ID      pgtype.UUID `json:"id"`
+		IsAdmin bool        `json:"is_admin"`
+	}{user.ID, user.IsAdmin}); err != nil {
+		return fmt.Errorf("created user %s but could not write the result", user.ID.String())
+	}
+	return nil
+}
+
 func token(ctx context.Context, args []string, output io.Writer, getenv func(string) string) error {
 	var id pgtype.UUID
 	var expiry *time.Time
@@ -69,14 +107,11 @@ func token(ctx context.Context, args []string, output io.Writer, getenv func(str
 
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	db, err := openArchive(ctx, getenv(databaseURL))
+	db, err := openCurrentArchive(ctx, getenv(databaseURL))
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	if err := database.RequireCurrent(ctx, db); err != nil {
-		return err
-	}
 	if args[0] == "revoke" {
 		return store.RevokeToken(ctx, db, id)
 	}

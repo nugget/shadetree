@@ -3,7 +3,8 @@
 // Run shadetree version for the build identity without configuration. Use
 // start to migrate and serve with one application login. Use migrate and
 // serve separately to control the upgrade or withhold owner access at runtime.
-// Only token issue prints a secret. Keep its output private.
+// Use user add to provision an account. Only token issue prints a secret.
+// Keep its output private.
 package main
 
 import (
@@ -47,7 +48,7 @@ func runme(ctx context.Context, stdout, stderr io.Writer, args []string, getenv 
 	return nil
 }
 
-const usage = "usage: shadetree version | start | migrate | token issue USER NAME [EXPIRY] | token revoke ID | serve"
+const usage = "usage: shadetree version | start | migrate | user add USER [--admin] | token issue USER NAME [EXPIRY] | token revoke ID | serve"
 
 func runCommand(ctx context.Context, args []string, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
 	if err := ctx.Err(); err != nil {
@@ -63,6 +64,8 @@ func runCommand(ctx context.Context, args []string, output io.Writer, logger *sl
 		return serve(ctx, logger, getenv, args[0] == "start")
 	case len(args) == 1 && args[0] == "migrate":
 		return migrate(ctx, logger, getenv)
+	case len(args) >= 2 && args[0] == "user" && args[1] == "add":
+		return addUser(ctx, args[2:], output, getenv)
 	case len(args) >= 2 && args[0] == "token":
 		return token(ctx, args[1:], output, getenv)
 	default:

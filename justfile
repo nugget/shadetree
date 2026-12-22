@@ -292,7 +292,7 @@ backup-check file:
 
 # Releases are the maintainer's, from their own checkout; agents never run
 # this. `just release --dry-run` only checks. See docs/design.md.
-# Sign and push a version tag on main for the release workflow to publish.
+# Update Git and Go first (see README), then sign and push a version tag on main.
 release *args:
     scripts/release {{args}}
 

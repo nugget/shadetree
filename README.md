@@ -161,6 +161,14 @@ volume and leaves the old one for `docker volume rm`. Set
 `postgresql://` to test against another server; its role must be able to
 create databases and roles.
 
+Before a release, the maintainer updates Git and Go on the release machine.
+With Homebrew, run `brew update` and `brew upgrade git go`. Check
+`git --version` and `GOTOOLCHAIN=local go version` to see the installed
+tools. If Go has advanced, update the root `go.mod` and the matching
+`golang` builder tag and digest in `Dockerfile` together. Run `just ci` and
+merge those changes through a PR before tagging. Git follows the host
+installation. The build and release commands never upgrade host software.
+
 Releases are cut by the maintainer with `just release` from their own checkout
 of a clean `main` whose CI has passed. It signs a version tag with their git
 signing key and pushes it, and GitHub Actions then builds, attests, and

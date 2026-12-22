@@ -131,10 +131,14 @@ It needs no account, so Compose can check readiness before the first user
 exists.
 
 `GET /api/v1/vehicles` returns a `vehicles` array for any enabled account.
-An empty fleet returns `{"vehicles":[]}`. The list omits withdrawn vehicles
-and those with a retirement date. It sorts by display name in PostgreSQL's
-`C` collation, then by ID. Clients should keep the ID even when a name
-looks unique. The endpoint accepts no filters or request body.
+The default, `?status=active`, includes vehicles until the start of
+`retired_on` on the database calendar, consistent with registration reminders.
+Use `?status=retired` to find former vehicles and `?status=all` for both.
+No selection includes withdrawn vehicles. Send no request body.
+
+An empty result returns `{"vehicles":[]}`. The list sorts by display name
+in PostgreSQL's `C` collation, then by ID. Keep the ID even when a name
+looks unique.
 
 Each [summary](../internal/vehicle/vehicle.go) includes the ID and display
 name. It adds the vehicle type, make, model, trim, model year and odometer
@@ -293,6 +297,20 @@ A successful PATCH returns 204. IDs, attached evidence and original POST
 receipts survive the correction. Each moved record gets a new ETag. A
 stale version returns 412. Read both records again before retrying.
 
+### Local dates and times
+
+Use the local day on the receipt or observation. If the clock time is
+unknown, omit `filled_at` or `observed_at`. An explicit midnight is a real
+instant. A supplied `time_zone` must be an IANA name such as
+`America/Vancouver` or a signed UTC offset such as `-08:00`.
+
+For a known instant, the calendar day in that zone must match `filled_on`
+or `observed_on` on the same record. Without a separate zone, the timestamp
+offset determines the day. The API saves a nonzero offset in `time_zone`
+because PostgreSQL returns the instant in UTC. For example,
+`2026-01-01T23:45:00-08:00` comes back as `2026-01-02T07:45:00Z` with
+`time_zone` set to `-08:00` and the original January 1 date.
+
 ## Vehicle and odometer records
 
 A display name is enough to record a vehicle, including a trailer with
@@ -325,8 +343,8 @@ visit's station name, brand and optional location even after a rebrand.
 Record card presence only when known, independently of the payment wallet.
 
 To log an observation at the pump, include `odometer` on the fill POST.
-The reading shares the fill's vehicle, day, instant and source zone. A
-single transaction saves both records and the retry receipt.
+The reading starts with the fill’s vehicle, day, instant and source zone.
+One transaction saves both records and the retry receipt.
 
 ```json
 {
@@ -344,6 +362,15 @@ The receipt identifies the fill. GET that fill to find its
 `odometer_reading_id`. You can also supply an existing reading ID on POST
 or leave both fields out. Each reading can serve only one fill on the same
 vehicle. PUT can change or clear the link while preserving the observation.
+Each record keeps its own date and time. Correcting one leaves the other alone.
+
+To correct both in one request, GET the fill and its linked reading. Edit
+the two complete records and PUT the fill with its quoted ETag in
+`If-Match`. Keep `odometer_reading_id` unchanged. Include the complete
+edited reading as `odometer_reading` and its quoted ETag as
+`odometer_reading_etag`. A stale version returns 412 and neither edit
+is saved. Omit both extra fields for a normal fill edit.
+
 Each fill history entry includes the derived `unit_price` rounded to four
 decimal places when cost is known. Use the fill ID to [attach a pump
 receipt](#media-and-attachments). Fuel economy calculations remain outside

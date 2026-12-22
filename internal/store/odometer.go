@@ -17,10 +17,14 @@ import (
 // The same key and input replay the original ID. Repeating a value with a new
 // key records another observation, even on the same day.
 func CreateReading(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, r vehicle.OdometerReading) (pgtype.UUID, error) {
-	if err := r.Validate(); err != nil {
+	if err := r.ValidateFields(); err != nil {
 		return pgtype.UUID{}, err
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/odometer-readings", r, func(tx pgx.Tx, id pgtype.UUID) error {
+		r.TimeZone = sourceZone(r.ObservedAt, r.TimeZone)
+		if err := validation.ObservationTime(r.ObservedOn, r.ObservedAt, r.TimeZone); err != nil {
+			return err
+		}
 		if err := lockVehicle(ctx, tx, r.VehicleID); err != nil {
 			return err
 		}
@@ -99,23 +103,29 @@ func reading(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehi
 // ReplaceReading corrects an observation in place for all records that link
 // to it. The vehicle must stay the same. Pass the version from [OdometerReading].
 func ReplaceReading(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, r vehicle.OdometerReading) error {
+	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
+		return replaceReading(ctx, tx, id, `"`+version+`"`, r)
+	})
+}
+
+// The same version check protects standalone and paired corrections.
+func replaceReading(ctx context.Context, tx pgx.Tx, id pgtype.UUID, etag string, r vehicle.OdometerReading) error {
+	r.TimeZone = sourceZone(r.ObservedAt, r.TimeZone)
 	if err := r.Validate(); err != nil {
 		return err
 	}
-	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
-		old, current, err := reading(ctx, tx, id, true)
-		if err != nil {
-			return err
-		}
-		if current != version {
-			return ErrStaleRecord
-		}
-		if old.VehicleID != r.VehicleID {
-			return validation.Error("use PATCH to change vehicle_id")
-		}
-		_, err = tx.Exec(ctx, readingUpdate, readingArgs(id, r)...)
-		return recordError(err)
-	})
+	old, current, err := reading(ctx, tx, id, true)
+	if err != nil {
+		return err
+	}
+	if etag != `"`+current+`"` {
+		return ErrStaleRecord
+	}
+	if old.VehicleID != r.VehicleID {
+		return validation.Error("use PATCH to change vehicle_id")
+	}
+	_, err = tx.Exec(ctx, readingUpdate, readingArgs(id, r)...)
+	return recordError(err)
 }
 
 // The composite key enforces vehicle identity, but a withdrawn reading

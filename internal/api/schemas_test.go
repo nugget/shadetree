@@ -58,7 +58,7 @@ func TestOpenAPISchemas(t *testing.T) {
 		"ReadingEntry":        objectSchema(t, responseSchema, reflect.TypeFor[store.ReadingEntry]()),
 		"ReadingHistory":      objectSchema(t, responseSchema, reflect.TypeFor[readingsResponse]()),
 		"NewFill":             objectSchema(t, requestSchema, reflect.TypeFor[fuel.Purchase]()),
-		"FillReplacement":     objectSchema(t, requestSchema, reflect.TypeFor[fuel.Fill]()),
+		"FillReplacement":     objectSchema(t, requestSchema, reflect.TypeFor[fuel.Replacement]()),
 		"FuelFill":            objectSchema(t, responseSchema, reflect.TypeFor[fuel.Fill]()),
 		"FillEntry":           objectSchema(t, responseSchema, reflect.TypeFor[store.FillEntry]()),
 		"FillHistory":         objectSchema(t, responseSchema, reflect.TypeFor[fillsResponse]()),
@@ -218,7 +218,9 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 			required = append(required, name)
 		}
 		prop := propertySchema(t, name, field.Type)
-		if name == "odometer_reading_id" && typ != reflect.TypeFor[media.HistoryAttachment]() && typ != reflect.TypeFor[store.AttachmentEntry]() {
+		if name == "odometer_reading_id" && typ == reflect.TypeFor[fuel.Replacement]() {
+			prop["description"] = "Keep the existing ID for a paired edit. Otherwise supply a reading on this vehicle or omit to unlink."
+		} else if name == "odometer_reading_id" && typ != reflect.TypeFor[media.HistoryAttachment]() && typ != reflect.TypeFor[store.AttachmentEntry]() {
 			prop["description"] = "Unused reading for this vehicle. Omit when recording a new reading at the pump."
 		}
 		// A write can explicitly clear a pointer. Reads omit nil fields.
@@ -255,14 +257,14 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case reflect.TypeFor[pgtype.Date]():
 		prop = map[string]any{"type": "string", "format": "date"}
 	case reflect.TypeFor[time.Time]():
-		prop = map[string]any{"type": "string", "format": "date-time", "description": "Exact instant with up to six fractional digits. Omit for a date-only record."}
+		prop = map[string]any{"type": "string", "format": "date-time", "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record."}
 	case reflect.TypeFor[pgtype.Numeric]():
 		prop = decimalSchema(t, name)
 	case reflect.TypeFor[bool]():
 		prop = map[string]any{"type": "boolean"}
 	case reflect.TypeFor[int]():
 		prop = map[string]any{"type": "integer", "minimum": 0}
-	case reflect.TypeFor[fuel.Meter]():
+	case reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[fuel.Meter]():
 		prop = objectSchema(t, requestSchema, typ)
 	case reflect.TypeFor[[]store.ReadingEntry]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/ReadingEntry"}, "maxItems": store.HistoryPageSize}
@@ -285,8 +287,10 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case "display_name":
 		prop["minLength"] = 1
 		prop["description"] = "Include at least one non-space character."
+	case "odometer_reading":
+		prop["description"] = "Optional complete replacement for the linked reading. Include odometer_reading_etag to edit both together."
 	case "odometer_reading_etag":
-		prop["description"] = "The linked reading’s ETag including its quotes. Required only when moving a fill with its reading."
+		prop["description"] = "The linked reading’s ETag including its quotes. Required only when editing or moving both records."
 	case "odometer":
 		prop["description"] = "New observation at the pump. Uses the fill’s vehicle, date, time and zone. Omit when supplying odometer_reading_id."
 	case "content_type":
@@ -303,7 +307,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case "filled_on", "observed_on":
 		prop["description"] = "Local calendar day at the vehicle."
 	case "time_zone":
-		prop["description"] = "Source IANA name or UTC offset such as -08:00."
+		prop["description"] = "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here."
 	case "partial":
 		prop["default"] = false
 		prop["description"] = "The tank was left partly full."
@@ -318,7 +322,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case "first_in_service_on":
 		prop["description"] = "First day in service. This may precede acquisition."
 	case "retired_on":
-		prop["description"] = "Removes the vehicle from the active fleet. Must be on or after acquisition."
+		prop["description"] = "First day outside the active fleet, using the database calendar. Must be on or after acquisition."
 	case "odometer_in_id", "odometer_out_id":
 		prop["description"] = "ID of an existing odometer reading for this vehicle."
 	}

@@ -41,6 +41,10 @@ type operation struct {
 		Name     string `json:"name"`
 		Required bool   `json:"required"`
 		Example  any    `json:"example"`
+		Schema   struct {
+			Default any      `json:"default"`
+			Enum    []string `json:"enum"`
+		} `json:"schema"`
 	} `json:"parameters"`
 	RequestBody struct {
 		Required bool                 `json:"required"`
@@ -219,8 +223,13 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	if !ok {
 		t.Fatalf("add contract checks for %s", pattern)
 	}
-	hasOffset := false
+	hasOffset, hasStatus := false, false
 	for _, p := range op.Parameters {
+		if p.In == "query" && p.Name == "status" && !p.Required && p.Example == "active" &&
+			p.Schema.Default == "active" && reflect.DeepEqual(p.Schema.Enum, []string{"active", "retired", "all"}) {
+			hasStatus = true
+			continue
+		}
 		if p.In == "query" && p.Name == "offset" && !p.Required && p.Example == float64(0) {
 			hasOffset = true
 			continue
@@ -229,7 +238,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 			t.Errorf("%s needs a required %s with an example", pattern, p.Name)
 		}
 	}
-	if hasOffset != strings.HasSuffix(want.output, "History") || strings.Contains(pattern, "{id}") != (op.example("path", "id") != "") ||
+	if hasStatus != (want.output == "Fleet") || hasOffset != strings.HasSuffix(want.output, "History") || strings.Contains(pattern, "{id}") != (op.example("path", "id") != "") ||
 		(want.requestHeader != "" && op.example("header", want.requestHeader) == "") {
 		t.Errorf("%s has incorrect path or header parameters", pattern)
 	}

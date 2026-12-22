@@ -266,7 +266,7 @@
             "type": "number"
           },
           "filled_at": {
-            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
             "format": "date-time",
             "type": "string"
           },
@@ -340,7 +340,7 @@
             "type": "number"
           },
           "time_zone": {
-            "description": "Source IANA name or UTC offset such as -08:00.",
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
             "type": "string"
           },
           "unit_price": {
@@ -402,7 +402,7 @@
         "additionalProperties": false,
         "properties": {
           "odometer_reading_etag": {
-            "description": "The linked reading’s ETag including its quotes. Required only when moving a fill with its reading.",
+            "description": "The linked reading’s ETag including its quotes. Required only when editing or moving both records.",
             "type": [
               "string",
               "null"
@@ -461,7 +461,7 @@
             ]
           },
           "filled_at": {
-            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
             "format": "date-time",
             "type": [
               "string",
@@ -522,8 +522,68 @@
           "notes": {
             "type": "string"
           },
+          "odometer_reading": {
+            "additionalProperties": false,
+            "description": "Optional complete replacement for the linked reading. Include odometer_reading_etag to edit both together.",
+            "properties": {
+              "observed_at": {
+                "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "observed_on": {
+                "description": "Local calendar day at the vehicle.",
+                "format": "date",
+                "type": "string"
+              },
+              "reading": {
+                "exclusiveMaximum": 10000000000,
+                "minimum": 0,
+                "multipleOf": 0.0001,
+                "type": "number"
+              },
+              "time_zone": {
+                "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "unit": {
+                "enum": [
+                  "mi",
+                  "km"
+                ],
+                "type": "string"
+              },
+              "vehicle_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "vehicle_id",
+              "observed_on",
+              "reading",
+              "unit"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "odometer_reading_etag": {
+            "description": "The linked reading’s ETag including its quotes. Required only when editing or moving both records.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "odometer_reading_id": {
-            "description": "Unused reading for this vehicle. Omit when recording a new reading at the pump.",
+            "description": "Keep the existing ID for a paired edit. Otherwise supply a reading on this vehicle or omit to unlink.",
             "format": "uuid",
             "type": [
               "string",
@@ -564,7 +624,7 @@
             ]
           },
           "time_zone": {
-            "description": "Source IANA name or UTC offset such as -08:00.",
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
             "type": [
               "string",
               "null"
@@ -640,7 +700,7 @@
             "type": "number"
           },
           "filled_at": {
-            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
             "format": "date-time",
             "type": "string"
           },
@@ -710,7 +770,7 @@
             "type": "number"
           },
           "time_zone": {
-            "description": "Source IANA name or UTC offset such as -08:00.",
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
             "type": "string"
           },
           "vehicle_id": {
@@ -842,7 +902,7 @@
             ]
           },
           "filled_at": {
-            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
             "format": "date-time",
             "type": [
               "string",
@@ -972,7 +1032,7 @@
             ]
           },
           "time_zone": {
-            "description": "Source IANA name or UTC offset such as -08:00.",
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
             "type": [
               "string",
               "null"
@@ -1076,7 +1136,7 @@
             ]
           },
           "retired_on": {
-            "description": "Removes the vehicle from the active fleet. Must be on or after acquisition.",
+            "description": "First day outside the active fleet, using the database calendar. Must be on or after acquisition.",
             "format": "date",
             "type": [
               "string",
@@ -1111,7 +1171,7 @@
         "additionalProperties": false,
         "properties": {
           "observed_at": {
-            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
             "format": "date-time",
             "type": "string"
           },
@@ -1127,7 +1187,7 @@
             "type": "number"
           },
           "time_zone": {
-            "description": "Source IANA name or UTC offset such as -08:00.",
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
             "type": "string"
           },
           "unit": {
@@ -1190,7 +1250,7 @@
             "type": "string"
           },
           "observed_at": {
-            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
             "format": "date-time",
             "type": "string"
           },
@@ -1206,7 +1266,7 @@
             "type": "number"
           },
           "time_zone": {
-            "description": "Source IANA name or UTC offset such as -08:00.",
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
             "type": "string"
           },
           "unit": {
@@ -1254,7 +1314,7 @@
         "additionalProperties": false,
         "properties": {
           "observed_at": {
-            "description": "Exact instant with up to six fractional digits. Omit for a date-only record.",
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
             "format": "date-time",
             "type": [
               "string",
@@ -1273,7 +1333,7 @@
             "type": "number"
           },
           "time_zone": {
-            "description": "Source IANA name or UTC offset such as -08:00.",
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
             "type": [
               "string",
               "null"
@@ -1381,7 +1441,7 @@
             "type": "string"
           },
           "retired_on": {
-            "description": "Removes the vehicle from the active fleet. Must be on or after acquisition.",
+            "description": "First day outside the active fleet, using the database calendar. Must be on or after acquisition.",
             "format": "date",
             "type": "string"
           },
@@ -1500,7 +1560,7 @@
             ]
           },
           "retired_on": {
-            "description": "Removes the vehicle from the active fleet. Must be on or after acquisition.",
+            "description": "First day outside the active fleet, using the database calendar. Must be on or after acquisition.",
             "format": "date",
             "type": [
               "string",
@@ -1853,7 +1913,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** POST, PUT and PATCH change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List the active fleet**. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Reload the page to clear the token from the explorer."
+    "description": "**Requests run against this archive.** POST, PUT and PATCH change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Reload the page to clear the token from the explorer."
   },
   "servers": [
     {
@@ -1891,12 +1951,30 @@
         "tags": [
           "Vehicles"
         ],
-        "summary": "List the active fleet",
-        "description": "Any enabled account can read summaries. Results exclude retired and withdrawn vehicles and sort by display name, then ID. An empty fleet returns an empty array. Summaries omit private profile fields.\n\nMinimum role is **viewer**.",
+        "summary": "List fleet vehicles",
+        "description": "Lists active vehicles by default. Use status=retired to find former vehicles or status=all for both. Withdrawn vehicles never appear. Summaries omit private profile fields and sort by display name, then ID.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Retirement takes effect on retired_on using the database calendar, the same day as for registration reminders.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "retired",
+                "all"
+              ],
+              "default": "active"
+            },
+            "example": "active"
+          }
+        ],
         "responses": {
           "200": {
-            "description": "Active fleet summaries.",
+            "description": "Fleet summaries for the selected status. An empty result returns an empty array.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2866,7 +2944,7 @@
           "Fuel"
         ],
         "summary": "Correct a saved fuel fill",
-        "description": "**Omitted optional fields are cleared.** Start with the individual GET response and its quoted ETag. Retain the original vehicle ID. Link or clear an existing reading by ID. Correct the reading itself separately. Omit the derived unit price.\n\nMinimum role is **member**.",
+        "description": "**Omitted optional fields are cleared.** Start with the individual GET response and its quoted ETag. Retain the original vehicle ID. Keep odometer_reading_id to retain a link. The reading keeps its own day and time. To correct both records, also include the complete reading GET body as odometer_reading and its quoted ETag as odometer_reading_etag. Both edits commit together. You can change or clear the link only when editing the fill alone. Omit the derived unit price.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {

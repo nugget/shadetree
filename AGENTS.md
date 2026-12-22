@@ -97,7 +97,9 @@ commit messages, pull requests, issues, and release notes.
   with real database tests and synthetic fixtures.
 - Give dates, UUIDs and exact numeric values their proper types in Go, JSON
   and PostgreSQL. Preserve original units, decimal scale and explicit false
-  and zero values. Keep unknown values distinct.
+  and zero values. Keep unknown values distinct. Check local dates and
+  optional instants with `validation.ObservationTime`. Preserve the original
+  input for retry receipts when filling in an omitted source offset.
 - Use domain types for the API. Check their writable fields against the
   database catalog and test representative JSON round trips. Keep domain
   packages independent of the store. Register records and fixed columns in
@@ -139,8 +141,9 @@ commit messages, pull requests, issues, and release notes.
 - Use `database.CreateRecord` for retryable creates and `database.Write`
   for attributed edits. A full vehicle replacement requires the current
   profile version. Never build a replacement from the fleet summary.
-  Keep the vehicle fixed on PUT. Use PATCH for history reassignment and
-  check both versions before moving a fill with its reading.
+  Keep the vehicle fixed on PUT. Use PATCH for history reassignment.
+  Keep fill and reading dates independent and check both versions before
+  editing or moving a pair in one transaction.
 - Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
   headers only from configured proxies.
 - Return only fixed `validation.Error` messages in 422 details. Log the

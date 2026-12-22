@@ -153,7 +153,8 @@ of them.
 
 1. [Issue a token](#local-fleet-api) and enter just the token under
    **Authentication**. Use a viewer account for read-only exploration.
-2. Open **List the active fleet**, select **Test Request** and send it.
+2. Open **List fleet vehicles**, select **Test Request** and send it.
+   Leave `status` at `active` or select `retired` to find a former vehicle.
    The response includes the ID to use for a profile request.
 3. Reload the page to clear the token. Keep copied requests private.
    They can include the authorization header.
@@ -254,6 +255,11 @@ download original files, including receipt details and embedded photo
 locations. Tokens also grant access to full profiles, odometer readings,
 fuel fills and their attachments. Revoke tokens whose holders should
 have less access. There is no summary-only token scope.
+
+New and replacement fills and readings must have [consistent local dates
+and times](design.md#local-dates-and-times). Existing rows stay unchanged.
+If a replacement returns 422, check the original date and source zone.
+An exact retry of a previous creation still returns its original receipt.
 
 Migration `0006` grants the application login permission to update
 `vehicle_id` on fuel fills and odometer readings. It leaves existing rows

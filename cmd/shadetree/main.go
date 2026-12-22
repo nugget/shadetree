@@ -20,6 +20,7 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+	_ "time/tzdata" // Keep named observation zones available in minimal images.
 
 	"github.com/nugget/shadetree/internal/buildinfo"
 )

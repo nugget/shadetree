@@ -58,6 +58,16 @@ selection and a C compiler for the race detector.
 Tests create and drop isolated databases. See the
 [development setup](docs/install.md#development) before selecting a server.
 
+## Release preparation
+
+Before a release, the maintainer updates Git and Go on the release machine.
+With Homebrew, run `brew update` and `brew upgrade git go`. Check
+`git --version` and `GOTOOLCHAIN=local go version` to see the installed
+tools. If Go has advanced, update the root `go.mod` and the matching
+`golang` builder tag and digest in `Dockerfile` together. Run `just ci` and
+merge those changes through a PR before tagging. Git follows the host
+installation. The build and release commands never upgrade host software.
+
 ## License
 
 Copyright 2026 Nugget McNett and Shadetree contributors.

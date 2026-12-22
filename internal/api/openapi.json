@@ -2705,6 +2705,7 @@
             "items": {
               "$ref": "#/components/schemas/SquawkEntry"
             },
+            "maxItems": 50,
             "type": "array"
           }
         },

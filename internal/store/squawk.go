@@ -91,12 +91,18 @@ func squawk(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (Squaw
         (SELECT jsonb_agg(w.id ORDER BY w.id) FROM public.work_record_squawks a JOIN public.work_records w ON w.id=a.work_record_id
             WHERE a.squawk_id=q.id AND a.deleted IS NULL AND w.deleted IS NULL)` + visible
 	if lock {
-		query += " FOR NO KEY UPDATE OF q FOR SHARE OF v"
+		// Lock first. The next statement must see any child changes that
+		// committed while we waited, even if the parent fields stayed equal.
+		var found int
+		if err := db.QueryRow(ctx, "SELECT 1 FROM public.squawks WHERE id=$1 AND deleted IS NULL FOR NO KEY UPDATE", id).Scan(&found); err != nil {
+			return SquawkDetail{}, "", recordError(err)
+		}
+		query += " FOR SHARE OF v"
 	}
 	var d SquawkDetail
 	err := db.QueryRow(ctx, query, numericText(), id).Scan(append(squawkDest(&d.Squawk), &d.Added, &d.Updates, &d.WorkRecordIDs)...)
 	if err != nil {
-		return d, "", historyReadError(ctx, db, id, lock, visible, err)
+		return d, "", recordError(err)
 	}
 	version, err := recordVersion(id, d)
 	return d, version, err
@@ -119,7 +125,7 @@ func CreateSquawk(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID,
 			r.Impact = "advisory"
 		}
 		q := work.Squawk{Request: r, ReportedBy: actor, Status: "reported"}
-		_, err := tx.Exec(ctx, squawkInsert, squawkArgs(id, q)[:squawkInsertCount]...)
+		_, err := tx.Exec(ctx, squawkInsert, squawkInsertArgs(id, q)...)
 		return recordError(err)
 	})
 }

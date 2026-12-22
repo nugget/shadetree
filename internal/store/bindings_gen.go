@@ -76,7 +76,6 @@ func metadataDest(v *media.Metadata) []any {
 
 const metadataInsert = `INSERT INTO public.media (id, "content_type", "original_filename", "source", "source_reference", content)
     VALUES ($1, $2, $3, $4, $5, $6)`
-const metadataInsertCount = 6
 const metadataUpdate = `UPDATE public.media SET "content_type"=$2, "original_filename"=$3, "source"=$4, "source_reference"=$5
     WHERE id=$1 AND deleted IS NULL`
 
@@ -152,7 +151,11 @@ func squawkDest(v *work.Squawk) []any {
 
 const squawkInsert = `INSERT INTO public.squawks (id, "vehicle_id", "summary", "origin", "notes", "observed_on", "observed_at", "time_zone", "odometer_reading_id", "assigned_to", "workshop_id", "scheduled_for", "due_on", "review_on", "review_odometer", "review_unit", "impact", "restriction", "reported_by", "status")
     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`
-const squawkInsertCount = 20
+
+func squawkInsertArgs(id pgtype.UUID, v work.Squawk) []any {
+	return []any{id, v.VehicleID, v.Summary, v.Origin, v.Notes, v.ObservedOn, v.ObservedAt, v.TimeZone, v.OdometerReadingID, v.AssignedTo, v.WorkshopID, v.ScheduledFor, v.DueOn, v.ReviewOn, v.ReviewOdometer, v.ReviewUnit, v.Impact, v.Restriction, v.ReportedBy, v.Status}
+}
+
 const squawkUpdate = `UPDATE public.squawks SET "summary"=$3, "origin"=$4, "notes"=$5, "observed_on"=$6, "observed_at"=$7, "time_zone"=$8, "odometer_reading_id"=$9, "assigned_to"=$10, "workshop_id"=$11, "scheduled_for"=$12, "due_on"=$13, "review_on"=$14, "review_odometer"=$15, "review_unit"=$16, "impact"=$17, "restriction"=$18, "status"=$20, "disposition"=$21, "closed"=$22, "closed_by"=$23, "released"=$24, "released_by"=$25
     WHERE id=$1 AND deleted IS NULL AND "vehicle_id" IS NOT DISTINCT FROM $2 AND "reported_by" IS NOT DISTINCT FROM $19`
 

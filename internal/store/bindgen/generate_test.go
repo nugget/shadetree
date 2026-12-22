@@ -103,6 +103,7 @@ func (b binding) write(out, grants *strings.Builder) error {
 	var writable []string
 	var selectList, dest, assignments []string
 	columns, params, args := []string{"id"}, []string{"$1"}, []string{"id"}
+	insertArgs := []string{"id"}
 	predicates := []string{"id=$1", "deleted IS NULL"}
 	for _, f := range reflect.VisibleFields(b.record) {
 		if f.Anonymous && (f.Type == reflect.TypeFor[work.Request]() || f.Type == reflect.TypeFor[work.Report]()) {
@@ -118,11 +119,12 @@ func (b binding) write(out, grants *strings.Builder) error {
 		selectList = append(selectList, b.alias+"."+col)
 		dest = append(dest, "&v."+f.Name)
 		// A new report has no closure or release stamps. Only a later
-		// decision can supply them. These are the last fields in Squawk.
+		// decision can supply them. Number the two statements independently.
 		if b.table != "squawks" || !slices.Contains([]string{"disposition", "closed", "closed_by", "released", "released_by"}, name) {
 			columns = append(columns, col)
 			insert = append(insert, name)
-			params = append(params, param)
+			params = append(params, fmt.Sprintf("$%d", len(insert)))
+			insertArgs = append(insertArgs, "v."+f.Name)
 		}
 		args = append(args, "v."+f.Name)
 		if slices.Contains(b.fixed, name) {
@@ -157,13 +159,12 @@ func %sDest(v *%s) []any {
 		params = append(params, fmt.Sprintf("$%d", len(params)+1))
 	}
 	fmt.Fprintf(out, "\nconst %sInsert = `INSERT INTO public.%s (%s)\n    VALUES (%s)`\n", b.name, b.table, join(columns), join(params))
-	if len(insert) != len(args) {
-		for i, param := range params {
-			if param != fmt.Sprintf("$%d", i+1) {
-				return fmt.Errorf("%s: decision stamps must follow insert fields", b.name)
-			}
-		}
-		fmt.Fprintf(out, "const %sInsertCount = %d\n", b.name, len(insert))
+	if !slices.Equal(insertArgs, args) {
+		fmt.Fprintf(out, `
+func %sInsertArgs(id pgtype.UUID, v %s) []any {
+    return []any{%s}
+}
+`, b.name, b.record, join(insertArgs))
 	}
 	fmt.Fprintf(out, "const %sUpdate = `UPDATE public.%s SET %s\n    WHERE %s`\n", b.name, b.table, join(assignments), strings.Join(predicates, " AND "))
 	fmt.Fprintf(out, `

@@ -136,7 +136,9 @@ func (s Squawk) Apply(d Decision, actor pgtype.UUID, at time.Time) (Squawk, erro
 	if strings.TrimSpace(d.Notes) == "" {
 		return s, validation.Error("a squawk update needs notes")
 	}
-	if (d.Kind == "reassignment") != (d.VehicleID != nil) || d.Kind != "progress" && d.Status != "" || d.Kind != "closure" && d.Disposition != "" ||
+	if (d.Kind == "reassignment") != (d.VehicleID != nil) ||
+		d.Kind != "progress" && d.Status != "" ||
+		d.Kind != "closure" && d.Disposition != "" ||
 		d.Kind != "restriction" && (d.Impact != "" || d.Restriction != "") {
 		return s, validation.Error("supply only the fields for this decision")
 	}

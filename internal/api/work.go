@@ -14,6 +14,10 @@ type directoryResponse struct {
 	Entries []store.DirectoryEntry `json:"entries"`
 }
 
+type queueResponse struct {
+	Squawks []store.SquawkEntry `json:"squawks"`
+}
+
 type squawksResponse struct {
 	Squawks    []store.SquawkEntry `json:"squawks"`
 	NextOffset *int                `json:"next_offset,omitempty"`
@@ -61,7 +65,7 @@ func listHistory[T, R any](s server, list func(context.Context, *pgxpool.Pool, p
 }
 
 func directory(rows []store.DirectoryEntry) directoryResponse { return directoryResponse{rows} }
-func queue(rows []store.SquawkEntry) squawksResponse          { return squawksResponse{rows, nil} }
+func queue(rows []store.SquawkEntry) queueResponse            { return queueResponse{rows} }
 func squawkPage(rows []store.SquawkEntry, next *int) squawksResponse {
 	return squawksResponse{rows, next}
 }

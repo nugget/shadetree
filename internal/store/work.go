@@ -85,11 +85,17 @@ func visit(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (work.R
 	const visible = visibleWork + " AND w.id=$1"
 	query := "SELECT " + visitColumns + visitLinks + visible
 	if lock {
-		query += " FOR NO KEY UPDATE OF w FOR SHARE OF v"
+		// Lock first. The next statement must see any child changes that
+		// committed while we waited, even if the parent fields stayed equal.
+		var found int
+		if err := db.QueryRow(ctx, "SELECT 1 FROM public.work_records WHERE id=$1 AND deleted IS NULL FOR NO KEY UPDATE", id).Scan(&found); err != nil {
+			return work.Record{}, "", recordError(err)
+		}
+		query += " FOR SHARE OF v"
 	}
 	var r work.Record
 	if err := db.QueryRow(ctx, query, numericText(), id).Scan(recordDest(&r)...); err != nil {
-		return work.Record{}, "", historyReadError(ctx, db, id, lock, visible, err)
+		return work.Record{}, "", recordError(err)
 	}
 	version, err := recordVersion(id, r)
 	return r, version, err

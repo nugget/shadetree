@@ -32,7 +32,7 @@ func addWorkSchemas(t *testing.T, schemas map[string]any) {
 	} {
 		schemas[name] = objectSchema(t, responseSchema, typ)
 	}
-	schemas["SquawkQueue"] = objectSchema(t, responseSchema, reflect.TypeFor[squawksResponse](), "next_offset")
+	schemas["SquawkQueue"] = objectSchema(t, responseSchema, reflect.TypeFor[queueResponse]())
 	for name, typ := range map[string]reflect.Type{
 		"WorkInput":        reflect.TypeFor[work.Record](),
 		"AttemptInput":     reflect.TypeFor[work.Attempt](),
@@ -116,6 +116,9 @@ func describeWorkshopField(typ reflect.Type, name string, p map[string]any, dire
 	case "name", "summary", "reason":
 		p["minLength"] = 1
 	case "squawks":
+		if typ == reflect.TypeFor[squawksResponse]() {
+			p["maxItems"] = store.HistoryPageSize
+		}
 		if direction == requestSchema {
 			p["items"] = map[string]string{"$ref": "#/components/schemas/AttemptInput"}
 		}

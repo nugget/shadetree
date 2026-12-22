@@ -132,3 +132,56 @@ func TestWorkshopEvidence(t *testing.T) {
 		request(t, h, 200, "GET", mediaPath+"/"+file+"/content", member, "", "")
 	}
 }
+
+func TestSquawkFields(t *testing.T) {
+	t.Parallel()
+	h, db, member, _ := historyFixture(t)
+	shop := createdID(t, h, shopsPath, member, testKey, `{"name":"Independent"}`)
+	meter := createdID(t, h, readingPath, member, fillKey, standalone)
+	var editor string
+	if err := db.QueryRow(t.Context(), "SELECT id::text FROM users WHERE username='editor'").Scan(&editor); err != nil {
+		t.Fatal(err)
+	}
+	report := workVehicle + `"summary":"Noise","notes":"At idle","origin":"maintenance",
+        "observed_on":"2026-01-01","observed_at":"2026-01-01T18:00:00.123456Z","time_zone":"-06:00",
+        "assigned_to":"` + editor + `","workshop_id":"` + shop + `","odometer_reading_id":"` + meter + `",
+        "scheduled_for":"2026-01-20","due_on":"2026-02-05","review_on":"2026-01-14","review_odometer":123.4567,"review_unit":"mi"`
+	const hold = `,"impact":"restricted","restriction":"Inspection first"}`
+	id := createdID(t, h, squawkPath, member, nextKey, report+hold)
+	path := squawkPath + "/" + id
+	check := func(input string) string {
+		t.Helper()
+		res := request(t, h, 200, "GET", path, member, "", "")
+		var raw []byte
+		if err := db.QueryRow(t.Context(), `SELECT to_jsonb(q) ||
+            jsonb_build_object('observed_at',to_char(observed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))
+            FROM squawks q WHERE id=$1`, id).Scan(&raw); err != nil {
+			t.Fatal(err)
+		}
+		want := fields(t, []byte(input+hold))
+		for source, data := range map[string][]byte{"API": res.Body.Bytes(), "PostgreSQL": raw} {
+			got := fields(t, data)
+			for k, v := range want {
+				if string(got[k]) != string(v) {
+					t.Errorf("%s changed %s", source, k)
+				}
+			}
+		}
+		return res.Header().Get("ETag")
+	}
+	updated := strings.NewReplacer("Noise", "Click", "At idle", "On startup", "maintenance", "operator", "01-20", "01-21", "02-05", "02-06", "01-14", "01-15", "123.4567", "0.0000", "mi\"", "km\"").Replace(report)
+	request(t, h, 204, "PUT", path, member, check(report), updated+`,"reason":"Revised plan"}`)
+	check(updated)
+	if _, err := db.Exec(t.Context(), "UPDATE users SET disabled=now() WHERE username='editor'"); err != nil {
+		t.Fatal(err)
+	}
+	request(t, h, 404, "POST", squawkPath, member, workKey(18), updated+hold)
+	request(t, h, 422, "POST", workPath, member, workKey(18), simpleVisit+`,"technicians":["`+editor+`"]}`)
+	request(t, h, 204, "PUT", path, member, check(updated), simpleReport+`,"reason":"Cleared plan"}`)
+	cleared := fields(t, request(t, h, 200, "GET", path, member, "", "").Body.Bytes())
+	for _, key := range []string{"observed_on", "observed_at", "review_on", "due_on", "assigned_to", "workshop_id", "review_odometer", "review_unit"} {
+		if _, ok := cleared[key]; ok {
+			t.Errorf("failed to clear %s", key)
+		}
+	}
+}

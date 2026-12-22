@@ -42,9 +42,9 @@ updates:
         update-types: [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
     commit-message:
       prefix: chore
-  # The example stack's PostgreSQL pin, written out on its postgres and backup
-  # services because Dependabot updates an image only on an `image:` line; one
-  # update bumps both. The justfile reads the same pin for tests and restores.
+  # Keep the PostgreSQL image on each Compose service's own `image:` line
+  # so one update covers both stacks, including the legacy backup service.
+  # The justfile reads the same pin for tests and restores.
   # A major upgrade requires a deliberate change of the data volume.
   - package-ecosystem: docker-compose
     directory: /deploy

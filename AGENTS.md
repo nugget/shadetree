@@ -110,7 +110,10 @@ commit messages, pull requests, issues, and release notes.
   migration may change in place. After deployment use a new migration.
 - Fail closed on invalid configuration and missing credentials. No default
   credentials or public signup.
-- Keep the development API on loopback. Use one application pool for
+- Default to loopback. Only opt in to a wildcard listener inside an
+  isolated container. Keep the host port on loopback or use an HTTPS
+  reverse proxy without publishing the HTTP port. Keep `/healthz` local
+  to the server. Use one application pool for
   authentication, summaries and admin-only vehicle profiles. Use only
   `SHADETREE_DATABASE_URL` for each invocation. The image runs `start` to
   migrate before serving. Keep `serve` free of migrations.
@@ -130,13 +133,16 @@ commit messages, pull requests, issues, and release notes.
 - Never commit real LubeLogger or Road Trip exports, receipts, photos, VINs,
   plates, location data, or documents' text, titles, or file names. Test
   fixtures are synthetic.
-- The Compose stack and backup checker still serve legacy installations.
-  Keep real deployment settings out of Git. Do not deploy this branch.
+- Keep `deploy/compose.yaml` and `just backup-check` for legacy releases.
+  Use `deploy/compose.rewrite.yaml` for fresh development installs. Keep
+  real deployment settings out of Git. Do not deploy this branch.
 
 ## Checks and tests
 
 - Use the recipes in `justfile`. `just ci` is the full local gate and must pass
   before every push. Do not rely on GitHub CI to find what can be caught locally.
+- Run `just install-check` for changes to first boot, the rewrite stack or
+  recovery. It creates and removes two disposable Compose projects.
 - Keep the local and GitHub gates equivalent. Pin Go and tool versions in module
   manifests, and keep tool dependencies out of the application module.
 - `just lint` enforces GoDoc and error, context, resource, security, and structured

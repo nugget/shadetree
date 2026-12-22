@@ -1,5 +1,5 @@
-// Package api serves Shadetree's authenticated HTTP routes. Every request
-// resolves its own account. The fleet list is available to all active users.
+// Package api serves Shadetree's authenticated HTTP routes and a local
+// health probe. Every request for archive data resolves its own account.
 package api
 
 import (
@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -23,18 +24,37 @@ type server struct {
 	log *slog.Logger
 }
 
-// New returns a concurrent handler for the v1 API. Supply the application
-// pool checked by [store.CheckAccess] and a non-nil logger. The caller owns
-// the pool and sets socket deadlines. Each request has five seconds for
-// all database work. Only administrators can access full vehicle profiles.
+// New returns a concurrent handler for the v1 API and GET /healthz. Supply
+// the application pool checked by [store.CheckAccess] and a non-nil logger.
+// The caller owns the pool and sets socket deadlines. Each API request has
+// five seconds for database work. Only administrators can access full
+// vehicle profiles. The probe accepts only loopback peers and returns 204
+// if the pool can reach PostgreSQL or 503 if it cannot.
 func New(db *pgxpool.Pool, logger *slog.Logger) http.Handler {
 	s := server{db: db, log: logger}
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("GET /api/v1/vehicles", s.authenticated(s.vehicles))
 	mux.HandleFunc("POST /api/v1/vehicles", s.admin(s.createVehicle))
 	mux.HandleFunc("GET /api/v1/vehicles/{id}", s.admin(s.vehicleProfile))
 	mux.HandleFunc("PUT /api/v1/vehicles/{id}", s.admin(s.replaceVehicle))
 	return mux
+}
+
+func (s server) health(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	peer, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil || !peer.Addr().IsLoopback() {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := s.db.Ping(ctx); err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (s server) admin(next func(http.ResponseWriter, *http.Request, store.Actor)) http.HandlerFunc {

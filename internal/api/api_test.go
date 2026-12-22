@@ -13,6 +13,30 @@ import (
 	"github.com/nugget/shadetree/internal/store"
 )
 
+func TestHealth(t *testing.T) {
+	t.Parallel()
+	db := dbtest.NewPool(t)
+	var logs bytes.Buffer
+	handler := New(db, slog.New(slog.NewJSONHandler(&logs, nil)))
+	probe := func(peer string, want int) {
+		t.Helper()
+		req := httptest.NewRequestWithContext(t.Context(), "GET", "/healthz", nil)
+		req.RemoteAddr = peer
+		req.Header.Set("X-Forwarded-For", "127.0.0.1")
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != want || rec.Header().Get("Cache-Control") != "no-store" || rec.Body.Len() != 0 || logs.Len() != 0 {
+			t.Fatalf("expected only the probe status %d, got %d", want, rec.Code)
+		}
+	}
+	probe("192.0.2.1:8080", http.StatusNotFound)
+	probe("bad-address", http.StatusNotFound)
+	probe("127.0.0.1:4567", http.StatusNoContent)
+	probe("[::1]:4567", http.StatusNoContent)
+	db.Close()
+	probe("127.0.0.1:4567", http.StatusServiceUnavailable)
+}
+
 func TestFleetAccess(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

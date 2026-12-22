@@ -1,0 +1,67 @@
+# Local rehearsal only. Use a new project and a fresh PostgreSQL volume.
+# Publish only to the host's loopback address for local clients.
+name: shadetree-rewrite
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  postgres:
+    image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set a private bootstrap password}
+      SHADETREE_DB_PASSWORD: ${SHADETREE_DB_PASSWORD:?set a separate URL-safe application password}
+    volumes:
+      - archive19:/var/lib/postgresql
+      - type: bind
+        source: ./init-archive.sh
+        target: /docker-entrypoint-initdb.d/10-shadetree.sh
+        read_only: true
+        bind:
+          create_host_path: false
+    healthcheck:
+      # The temporary server running the init scripts accepts only local sockets.
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+      retries: 5
+    logging: *logging
+
+  shadetree:
+    image: ${SHADETREE_REWRITE_IMAGE:-shadetree:dev}
+    platform: linux/amd64
+    pull_policy: never
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SHADETREE_DATABASE_URL: postgres://shadetree:${SHADETREE_DB_PASSWORD:?set the application password}@postgres:5432/shadetree?sslmode=disable&require_auth=scram-sha-256
+      SHADETREE_LISTEN: "0.0.0.0:8080"
+    ports:
+      - "127.0.0.1:${SHADETREE_HTTP_PORT:-8080}:8080"
+    # Docker cannot forward the host port through an internal-only bridge.
+    networks: [default, client]
+    healthcheck:
+      test: ["CMD", "/shadetree", "health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 1m
+      start_interval: 1s
+      retries: 3
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging: *logging
+
+networks:
+  default:
+    internal: true
+  client: {}
+
+volumes:
+  archive19:

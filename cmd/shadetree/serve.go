@@ -16,7 +16,7 @@ import (
 	"github.com/nugget/shadetree/internal/store"
 )
 
-func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
+func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string, autoMigrate bool) error {
 	address := getenv("SHADETREE_LISTEN")
 	if address == "" {
 		address = "127.0.0.1:8080"
@@ -25,17 +25,29 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string)
 	if err != nil || !addr.Addr().IsLoopback() {
 		return errors.New("SHADETREE_LISTEN requires a loopback IP address and port")
 	}
-	startup, cancel := context.WithTimeout(ctx, 10*time.Second)
+	timeout := 10 * time.Second
+	if autoMigrate {
+		timeout = time.Minute
+	}
+	startup, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	db, err := openArchive(startup, readerURL, getenv)
+	db, err := openArchive(startup, getenv(databaseURL))
 	if err != nil {
 		return err
 	}
 	defer db.Close()
+	if err := database.CheckLogin(startup, db); err != nil {
+		return err
+	}
+	if autoMigrate {
+		if err := database.Migrate(startup, db, logger); err != nil {
+			return err
+		}
+	}
 	if err := database.RequireCurrent(startup, db); err != nil {
 		return err
 	}
-	if err := store.CheckReader(startup, db); err != nil {
+	if err := store.CheckAccess(startup, db); err != nil {
 		return err
 	}
 	var lc net.ListenConfig

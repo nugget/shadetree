@@ -10,9 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database/dbtest"
 )
@@ -24,39 +22,6 @@ func setting(key, value string) func(string) string {
 		}
 		return ""
 	}
-}
-
-// Only this disposable database grants privileges to the test role.
-func reader(t *testing.T, db *pgxpool.Pool, raw string) string {
-	t.Helper()
-	var name string
-	if err := db.QueryRow(t.Context(), `SELECT 'reader_' || replace(uuidv7()::text,'-','')`).Scan(&name); err != nil {
-		t.Fatal(err)
-	}
-	role := pgx.Identifier{name}.Sanitize()
-	if _, err := db.Exec(t.Context(), "CREATE ROLE "+role); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 5*time.Second)
-		defer cancel()
-		if _, err := db.Exec(ctx, "DROP OWNED BY "+role+"; DROP ROLE "+role); err != nil {
-			t.Errorf("remove test role: %v", err)
-		}
-	})
-	for _, grant := range []string{
-		"GRANT " + role + " TO CURRENT_USER",
-		"GRANT USAGE ON SCHEMA public TO " + role,
-		"GRANT SELECT(version,name) ON schema_migrations TO " + role,
-		"GRANT SELECT(id,is_admin,disabled) ON users TO " + role,
-		"GRANT SELECT(token_hash,user_id,revoked,expires) ON api_tokens TO " + role,
-		`GRANT SELECT(id,display_name,vehicle_type,make,model,"trim",model_year,odometer_unit,deleted,retired_on) ON vehicles TO ` + role,
-	} {
-		if _, err := db.Exec(t.Context(), grant); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return dbtest.WithSetting(t, raw, "role", name)
 }
 
 // Observe the assigned loopback port through runme's injected diagnostics.
@@ -75,7 +40,7 @@ func (l *listenerLog) Write(p []byte) (int, error) {
 	return l.Buffer.Write(p)
 }
 
-func startServer(t *testing.T, raw, secret string) string {
+func startServer(t *testing.T, command, raw, secret string) string {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	diagnostics := listenerLog{ready: make(chan string, 1)}
@@ -84,13 +49,13 @@ func startServer(t *testing.T, raw, secret string) string {
 		switch key {
 		case "SHADETREE_LISTEN":
 			return "127.0.0.1:0"
-		case readerURL:
+		case databaseURL:
 			return raw
 		default:
 			panic("unexpected environment lookup")
 		}
 	}
-	go func() { done <- runme(ctx, io.Discard, &diagnostics, []string{"serve"}, getenv) }()
+	go func() { done <- runme(ctx, io.Discard, &diagnostics, []string{command}, getenv) }()
 	select {
 	case addr := <-diagnostics.ready:
 		t.Cleanup(func() {
@@ -100,7 +65,7 @@ func startServer(t *testing.T, raw, secret string) string {
 				if err != nil {
 					t.Errorf("shutdown: %v", err)
 				}
-				if strings.Contains(diagnostics.String(), secret) || strings.Contains(diagnostics.String(), raw) {
+				if (secret != "" && strings.Contains(diagnostics.String(), secret)) || strings.Contains(diagnostics.String(), raw) {
 					t.Error("server logged a secret")
 				}
 			case <-time.After(10 * time.Second):
@@ -121,12 +86,12 @@ func startServer(t *testing.T, raw, secret string) string {
 func TestFleetCommand(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	raw := dbtest.NewDatabase(t)
-	admin := setting(adminURL, raw)
+	a := dbtest.NewArchive(t)
+	admin := setting(databaseURL, a.AppURL)
 	if err := runme(ctx, io.Discard, io.Discard, []string{"migrate"}, admin); err != nil {
 		t.Fatal(err)
 	}
-	db := dbtest.OpenPool(t, raw)
+	db := dbtest.OpenPool(t, a.OwnerURL)
 	exec := func(sql string) {
 		t.Helper()
 		if _, err := db.Exec(ctx, sql); err != nil {
@@ -145,19 +110,22 @@ func TestFleetCommand(t *testing.T) {
 	if err := json.Unmarshal(output.Bytes(), &issued); err != nil || !issued.ID.Valid || issued.Token == "" || diagnostics.Len() != 0 {
 		t.Fatal("expected token and ID on stdout only")
 	}
-	restricted := reader(t, db, raw)
-	// Supplying the server's login to an owner command must not grant
-	// token administration. The original credential must still work.
+	// Without SET membership, the same login can serve a current archive
+	// but cannot issue or revoke credentials.
+	control := dbtest.OpenPool(t, a.AdminURL)
+	if _, err := control.Exec(ctx, "REVOKE "+a.Owner+" FROM "+a.Login); err != nil {
+		t.Fatal(err)
+	}
 	for _, args := range [][]string{
 		{"token", "issue", "operator", "other"},
 		{"token", "revoke", issued.ID.String()},
 	} {
 		var denied bytes.Buffer
-		if err := runme(ctx, &denied, io.Discard, args, setting(adminURL, restricted)); err == nil || denied.Len() != 0 {
-			t.Fatal("reader was able to administer credentials")
+		if err := runme(ctx, &denied, io.Discard, args, admin); err == nil || denied.Len() != 0 {
+			t.Fatal("restricted login was able to administer credentials")
 		}
 	}
-	endpoint := startServer(t, restricted, issued.Token)
+	endpoint := startServer(t, "serve", a.AppURL, issued.Token)
 	client := &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{}}
 	t.Cleanup(client.CloseIdleConnections)
 	fetch := func(status int) string {
@@ -203,7 +171,7 @@ func TestFleetCommand(t *testing.T) {
 	if fetch(http.StatusOK) != want {
 		t.Fatal("re-enabled user lost fleet access")
 	}
-	if err := runme(ctx, io.Discard, io.Discard, []string{"token", "revoke", issued.ID.String()}, admin); err != nil {
+	if err := runme(ctx, io.Discard, io.Discard, []string{"token", "revoke", issued.ID.String()}, setting(databaseURL, a.OwnerURL)); err != nil {
 		t.Fatal(err)
 	}
 	if fetch(http.StatusUnauthorized) != denied {

@@ -9,14 +9,14 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/database"
 )
 
 func submit(ctx context.Context, conn *pgxpool.Pool, actor, key pgtype.UUID, s Set) (pgtype.UUID, error) {
 	if !s.VehicleID.Valid || !s.ObservedOn.Valid || s.ObservedOn.InfinityModifier != pgtype.Finite || len(s.Readings) == 0 {
 		return pgtype.UUID{}, errors.New("vehicle, day and readings required")
 	}
-	return dbtest.CreateRecord(ctx, conn, actor, key, "POST /api/v1/measurement-sets", s, func(tx pgx.Tx, id pgtype.UUID) error {
+	return database.CreateRecord(ctx, conn, actor, key, "POST /api/v1/measurement-sets", s, func(tx pgx.Tx, id pgtype.UUID) error {
 		_, err := tx.Exec(ctx, `INSERT INTO measurement_sets
    (id,vehicle_id,observed_on,observed_at,time_zone,odometer_reading_id,event_id,work_record_id,squawk_id,notes)
    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, id, s.VehicleID, s.ObservedOn, s.ObservedAt, s.TimeZone, s.OdometerReadingID, s.EventID, s.WorkRecordID, s.SquawkID, s.Notes)

@@ -19,15 +19,6 @@ func decode[T any](t *testing.T, body string) T {
 	return v
 }
 
-func encode(t *testing.T, v any) string {
-	t.Helper()
-	b, err := json.Marshal(v)
-	if err != nil {
-		t.Fatal(err)
-	}
-	return string(b)
-}
-
 func TestVehicleValidation(t *testing.T) {
 	for _, tt := range []struct {
 		name  string

@@ -57,4 +57,4 @@ LABEL org.opencontainers.image.title="Shadetree" \
 COPY --from=build /out/shadetree /shadetree
 USER nonroot:nonroot
 ENTRYPOINT ["/shadetree"]
-CMD ["version"]
+CMD ["start"]

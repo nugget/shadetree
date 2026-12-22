@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 )
 
@@ -27,7 +28,7 @@ func upload(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, u Upl
 		Metadata Upload            `json:"metadata"`
 		Digest   [sha256.Size]byte `json:"digest"`
 	}{u, sha256.Sum256(u.Content)}
-	return dbtest.CreateRecord(ctx, db, actor, key, "POST /api/v1/media", input, func(tx pgx.Tx, id pgtype.UUID) error {
+	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/media", input, func(tx pgx.Tx, id pgtype.UUID) error {
 		_, err := tx.Exec(ctx, `INSERT INTO media
 			(id,content,content_type,original_filename,source,source_reference)
 			VALUES ($1,$2,$3,$4,$5,$6)`,
@@ -106,7 +107,7 @@ func attach(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, a Att
 	if err := a.Validate(); err != nil {
 		return pgtype.UUID{}, err
 	}
-	return dbtest.CreateRecord(ctx, db, actor, key, "POST /api/v1/media-attachments", a, func(tx pgx.Tx, id pgtype.UUID) error {
+	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/media-attachments", a, func(tx pgx.Tx, id pgtype.UUID) error {
 		_, err := tx.Exec(ctx, `INSERT INTO media_attachments
 			(id,media_id,vehicle_id,fuel_fill_id,odometer_reading_id,work_record_id,squawk_id,tire_id,
 			 tire_mounting_id,registration_id,service_schedule_id,measurement_id,event_id,expense_id,

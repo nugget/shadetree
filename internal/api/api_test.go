@@ -48,7 +48,7 @@ func TestFleetAccess(t *testing.T) {
 		{"scheme case", "GET", path, []string{"bearer  " + secret}, "", 200},
 		{"unsupported filter", "GET", path + "?all=true", []string{auth}, "", 400},
 		{"body", "GET", path, []string{auth}, "untrusted body", 400},
-		{"write", "POST", path, []string{auth}, "", 405},
+		{"write", "POST", path, []string{auth}, "", 403},
 		{"credentials", "GET", "/api/v1/api_tokens", []string{auth}, "", 404},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

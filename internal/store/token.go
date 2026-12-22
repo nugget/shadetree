@@ -11,6 +11,8 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/nugget/shadetree/internal/database"
 )
 
 // Actor is the local account behind a request. Permissions belong to the
@@ -71,6 +73,9 @@ func IssueToken(ctx context.Context, db *pgxpool.Pool, username, name string, ex
 	digest := sha256.Sum256([]byte(secret))
 	var id pgtype.UUID
 	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		if err := database.SetLocalOwner(ctx, tx); err != nil {
+			return err
+		}
 		return tx.QueryRow(ctx, `INSERT INTO public.api_tokens(user_id,name,token_hash,expires)
 			SELECT id,$2,$3,$4::timestamptz FROM public.users
 			WHERE username=$1 AND disabled IS NULL AND ($4 IS NULL OR $4 > statement_timestamp())
@@ -90,6 +95,9 @@ func IssueToken(ctx context.Context, db *pgxpool.Pool, username, name string, ex
 // preserves the first revocation timestamp.
 func RevokeToken(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) error {
 	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		if err := database.SetLocalOwner(ctx, tx); err != nil {
+			return err
+		}
 		tag, err := tx.Exec(ctx, `UPDATE public.api_tokens SET revoked=statement_timestamp()
 			WHERE id=$1 AND revoked IS NULL`, id)
 		if err != nil {

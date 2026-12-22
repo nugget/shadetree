@@ -1,4 +1,5 @@
-// Package database opens PostgreSQL pools and applies embedded SQL migrations.
+// Package database opens PostgreSQL pools, applies embedded SQL migrations
+// and runs attributed transactions with [Write] and [CreateRecord].
 //
 // Use [Migrate] with an owner connection to initialize an empty database.
 // Each numbered file runs once in its own transaction. Use [RequireCurrent]

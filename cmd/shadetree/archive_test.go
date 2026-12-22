@@ -20,12 +20,12 @@ func TestConfiguration(t *testing.T) {
 		key   string
 		value string
 	}{
-		{"missing reader", []string{"serve"}, adminURL, "private"},
-		{"missing owner", []string{"migrate"}, readerURL, "private"},
-		{"missing host", []string{"serve"}, readerURL, "postgres://user:private@/db"},
-		{"missing user", []string{"serve"}, readerURL, "postgres://host/private"},
-		{"missing database", []string{"serve"}, readerURL, "postgres://user:private@host/"},
-		{"invalid URL", []string{"migrate"}, adminURL, "postgres://user:private%xx@host/db"},
+		{"missing application login", []string{"start"}, "", ""},
+		{"missing migration login", []string{"migrate"}, "", ""},
+		{"missing host", []string{"serve"}, databaseURL, "postgres://user:private@/db"},
+		{"missing user", []string{"serve"}, databaseURL, "postgres://host/private"},
+		{"missing database", []string{"serve"}, databaseURL, "postgres://user:private@host/"},
+		{"invalid URL", []string{"migrate"}, databaseURL, "postgres://user:private%xx@host/db"},
 		{"public IPv4", []string{"serve"}, "SHADETREE_LISTEN", "0.0.0.0:8080"},
 		{"public IPv6", []string{"serve"}, "SHADETREE_LISTEN", "[::]:8080"},
 		{"missing name", []string{"token", "issue", "private"}, "", ""},
@@ -49,15 +49,10 @@ func TestArchiveBoundary(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	raw := dbtest.NewDatabase(t)
-	admin := setting(adminURL, raw)
+	a := dbtest.NewArchive(t)
+	admin := setting(databaseURL, a.AppURL)
 	for _, args := range [][]string{{"serve"}, {"token", "issue", "tech", "test"}} {
-		err := runme(ctx, io.Discard, io.Discard, args, func(key string) string {
-			if key == adminURL || key == readerURL {
-				return raw
-			}
-			return ""
-		})
+		err := runme(ctx, io.Discard, io.Discard, args, admin)
 		if !errors.Is(err, database.ErrSchemaBehind) {
 			t.Fatalf("expected missing schema, got %v", err)
 		}
@@ -65,10 +60,10 @@ func TestArchiveBoundary(t *testing.T) {
 	if err := runme(ctx, io.Discard, io.Discard, []string{"migrate"}, admin); err != nil {
 		t.Fatal(err)
 	}
-	if err := runme(ctx, io.Discard, io.Discard, []string{"serve"}, setting(readerURL, raw)); err == nil || !strings.Contains(err.Error(), "ownership") {
+	if err := runme(ctx, io.Discard, io.Discard, []string{"serve"}, setting(databaseURL, a.OwnerURL)); err == nil || !strings.Contains(err.Error(), "ownership") {
 		t.Fatalf("expected refusal to serve as owner, got %v", err)
 	}
-	db := dbtest.OpenPool(t, raw)
+	db := dbtest.OpenPool(t, a.OwnerURL)
 	if _, err := db.Exec(ctx, `INSERT INTO users(username) VALUES ('tech')`); err != nil {
 		t.Fatal(err)
 	}
@@ -82,4 +77,49 @@ func TestArchiveBoundary(t *testing.T) {
 	if err == nil || !strings.Contains(diagnostics.String(), id) || strings.Contains(diagnostics.String(), "private") {
 		t.Fatal("output failure needs a revocation ID without the writer error")
 	}
+}
+
+func TestStartupGuards(t *testing.T) {
+	t.Parallel()
+	a := dbtest.NewArchive(t)
+	control := dbtest.OpenPool(t, a.AdminURL)
+	owner := dbtest.OpenPool(t, a.OwnerURL)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := control.Exec(t.Context(), sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	refuse := func(command, raw, reason string) {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		var logs bytes.Buffer
+		err := runme(ctx, io.Discard, &logs, []string{command}, setting(databaseURL, raw))
+		if err == nil || !strings.Contains(err.Error(), reason) || strings.Contains(logs.String(), "listening") {
+			t.Fatalf("%s should refuse startup (%s), got %v", command, reason, err)
+		}
+	}
+	refuse("start", a.AdminURL, "ownership")
+	refuse("migrate", a.AdminURL, "ownership")
+	exec("GRANT " + a.Owner + " TO " + a.Login + " WITH INHERIT TRUE")
+	refuse("start", a.AppURL, "ownership")
+	exec("GRANT " + a.Owner + " TO " + a.Login + " WITH INHERIT FALSE, SET FALSE")
+	refuse("start", a.AppURL, "assume database owner")
+	if err := database.RequireCurrent(t.Context(), owner); !errors.Is(err, database.ErrSchemaBehind) {
+		t.Fatalf("failed startup changed the archive: %v", err)
+	}
+	exec("GRANT " + a.Owner + " TO " + a.Login + " WITH INHERIT FALSE, SET TRUE")
+	if err := runme(t.Context(), io.Discard, io.Discard, []string{"migrate"}, setting(databaseURL, a.AppURL)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(t.Context(), "REVOKE UPDATE (display_name) ON public.vehicles FROM "+a.Login); err != nil {
+		t.Fatal(err)
+	}
+	refuse("serve", a.AppURL, "vehicle and retry receipt grants")
+	refuse("start", a.AppURL, "vehicle and retry receipt grants")
+	if _, err := owner.Exec(t.Context(), "INSERT INTO public.schema_migrations(version,name) VALUES (9999,'9999_future.sql')"); err != nil {
+		t.Fatal(err)
+	}
+	refuse("start", a.AppURL, "newer than this binary")
 }

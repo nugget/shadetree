@@ -35,8 +35,10 @@ The [initial migration](../internal/database/migrations/0001_archive.sql)
 is the source of truth for storage. It includes the column definitions,
 comments, relationships, reporting views, a blank site settings row and
 three editable starter services. It contains no accounts or vehicles.
-The migration runner checks the file names as well as their sequence.
-The earlier application's first file has a different name.
+The [access migration](../internal/database/migrations/0002_api_access.sql)
+grants the login only the operations the API needs. Both migrations run
+before the default server starts. The runner checks file names and their
+sequence. The earlier application's first file has a different name.
 
 - **Vehicle history.** Separate the vehicle's identity from dated odometer
   readings. Retirement preserves history. A logbook entry can stand alone.
@@ -62,7 +64,7 @@ The earlier application's first file has a different name.
 - **Accountability.** The writer sets `shadetree.user_id` locally in a
   transaction. The trigger maintains creator and latest editor. A client
   retry key belongs to the acting user and must identify the same request
-  to return the original result. The API still needs to implement this flow.
+  to return the original result. Vehicle creation uses this flow.
 
 The [type audit](../internal/database/testdata/type-audit.sql) and
 [field audit](../internal/database/testdata/field-audit.sql) read only the
@@ -71,6 +73,21 @@ same queries against each fresh migration.
 
 The [catalog test](../internal/database/records_test.go) checks writable
 Go fields against PostgreSQL column names, types and nullability.
+
+## Database privileges
+
+One PostgreSQL login handles all API requests. The default setup lets it
+assume the database owner with `SET LOCAL ROLE` inside a migration or token
+administration transaction. The owner has no login. The server discovers
+it from PostgreSQL and rejects a login that already inherits ownership.
+Each migration grants access to `SESSION_USER`, the original login, even
+when `CURRENT_USER` is the owner. A commit or rollback restores the login's
+ordinary privileges before the connection returns to the pool.
+
+This keeps accidental owner writes out of the API. A process with the
+default credential can deliberately assume the owner role. For stronger
+isolation, [run migrations separately](install.md#separate-migrations)
+and keep that credential out of the server.
 
 ## Fleet API
 
@@ -91,6 +108,38 @@ the account's current permissions. The account has access until the first
 of expiry, revocation or disablement. Re-enabling an account restores
 access through its unexpired, unrevoked tokens. A token carries its user's
 authority, with no separate scopes. The server has no user or token routes.
+
+### Vehicle profiles
+
+Only administrators can use the profile routes. Check the authenticated
+account before reading a profile or processing a write. Profiles include
+private identifiers and notes. Keep them out of logs.
+
+- `POST /api/v1/vehicles` creates a profile. Supply a new nonzero UUID in
+  `Idempotency-Key` for each logical creation. A display name is sufficient,
+  for example `{"display_name":"Example trailer"}`. A successful request
+  returns 201, the new `id` in JSON and the profile URL in `Location`.
+- `GET /api/v1/vehicles/{id}` returns the [writable profile](../internal/vehicle/vehicle.go)
+  and its `ETag`. Retired vehicles remain accessible by ID. Withdrawn and
+  unknown vehicles return 404.
+- `PUT /api/v1/vehicles/{id}` replaces the **entire** profile. Edit the
+  full GET result and send its quoted `ETag` in `If-Match`. Omitted
+  optional fields clear their values. A missing tag returns 428. If the
+  profile has changed, the server returns 412. Read it again and reconcile
+  the edits. Success returns 204. Read again for a fresh tag.
+
+Send one `application/json` object of at most 64 KiB with POST and PUT.
+Use the exact field names. Unknown fields, duplicate names and trailing
+JSON are invalid. Omit identity and attribution fields. A new vehicle
+cannot reference existing odometer readings. An edit can link readings
+that already belong to the vehicle. Invalid profiles return 422.
+
+If a create response is lost, repeat the request with the same account,
+key and profile. The [write transaction](../internal/database/write.go)
+stores a receipt alongside the vehicle. The same typed input returns the
+original ID, even after token rotation, an edit or withdrawal. Different
+input for a claimed key returns 409. A failed transaction leaves the key
+available. An uncertain PUT can be checked by reading the profile again.
 
 ## Vehicle and odometer records
 
@@ -125,7 +174,7 @@ Record card presence only when known, independently of the payment wallet.
 
 The tests save a fill, an optional odometer reading and a link to an
 uploaded receipt in one transaction. They use the same retry handling
-as the measurement tests. The fuel API and fuel economy calculations remain
+as vehicle creation. The fuel API and fuel economy calculations remain
 unimplemented.
 
 ## Measurement records
@@ -138,8 +187,8 @@ explicit false. An unchecked rotor has no result.
 
 The measurement tests save a whole set in a single transaction. They use
 the pgx text wire format for numeric results so a zero retains its original
-decimal scale. The Go value remains a number. The storage and retry code
-is test-only until the API defines the full write contract.
+decimal scale. The Go value remains a number. Measurement storage remains
+a test fixture and uses the shared create transaction.
 
 ## Media and attachments
 

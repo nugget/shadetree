@@ -18,20 +18,15 @@ import (
 	"github.com/nugget/shadetree/internal/store"
 )
 
-const adminURL = "SHADETREE_ADMIN_DATABASE_URL"
-const readerURL = "SHADETREE_DATABASE_URL"
+const databaseURL = "SHADETREE_DATABASE_URL"
 
 // An empty or partial connection string can silently select a different
 // database through the local PostgreSQL environment.
-func openArchive(ctx context.Context, key string, getenv func(string) string) (*pgxpool.Pool, error) {
-	raw := getenv(key)
+func openArchive(ctx context.Context, raw string) (*pgxpool.Pool, error) {
 	u, err := url.Parse(raw)
 	if err != nil || (!strings.HasPrefix(raw, "postgres://") && !strings.HasPrefix(raw, "postgresql://")) ||
 		u.User.Username() == "" || u.Hostname() == "" || len(u.Path) < 2 || u.Fragment != "" {
-		return nil, fmt.Errorf("%s requires a PostgreSQL URL with username, host and database", key)
-	}
-	if key == readerURL {
-		return database.OpenReadOnly(ctx, raw)
+		return nil, fmt.Errorf("%s requires a PostgreSQL URL with username, host and database", databaseURL)
 	}
 	return database.Open(ctx, raw)
 }
@@ -39,11 +34,16 @@ func openArchive(ctx context.Context, key string, getenv func(string) string) (*
 func migrate(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	db, err := openArchive(ctx, adminURL, getenv)
+	db, err := openArchive(ctx, getenv(databaseURL))
 	if err != nil {
 		return err
 	}
 	defer db.Close()
+	// Migrations grant access to SESSION_USER. Never record grants against
+	// a bootstrap superuser or a connection that assumes another role.
+	if err := database.CheckLogin(ctx, db); err != nil {
+		return err
+	}
 	return database.Migrate(ctx, db, logger)
 }
 
@@ -69,7 +69,7 @@ func token(ctx context.Context, args []string, output io.Writer, getenv func(str
 
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	db, err := openArchive(ctx, adminURL, getenv)
+	db, err := openArchive(ctx, getenv(databaseURL))
 	if err != nil {
 		return err
 	}

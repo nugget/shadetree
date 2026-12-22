@@ -10,12 +10,10 @@
 # image names no forge of its own. A plain docker build leaves them empty,
 # and the binary then reports the version "dev".
 
-FROM --platform=$BUILDPLATFORM golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 ENV CGO_ENABLED=0 GOFLAGS=-mod=readonly GOTOOLCHAIN=local
-# The final image's /data, made here because that image has no shell.
-RUN mkdir -p /out/rootfs/data && chmod 0750 /out/rootfs/data
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -57,10 +55,6 @@ LABEL org.opencontainers.image.title="Shadetree" \
       org.opencontainers.image.base.name="$BASE_NAME" \
       org.opencontainers.image.base.digest="$BASE_DIGEST"
 COPY --from=build /out/shadetree /shadetree
-# The file store's mount point, owned by nonroot. An empty named volume
-# mounted here takes this owner and mode when the first container is
-# created with it.
-COPY --from=build --chown=65532:65532 /out/rootfs/ /
 USER nonroot:nonroot
 ENTRYPOINT ["/shadetree"]
-CMD ["serve"]
+CMD ["version"]

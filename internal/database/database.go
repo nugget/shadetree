@@ -1,22 +1,7 @@
-// Package database opens Shadetree's PostgreSQL connection pools and applies
-// the schema migrations embedded in the binary.
+// Package database opens PostgreSQL pools and protects connection secrets.
 //
-// A command opens the Shadetree database with [Open], applies pending
-// migrations with [Migrate], and then hands the pool to the packages that read
-// and write it. An importer opens its source database with [OpenReadOnly] and
-// can compare [Identity] values to refuse a source that is the Shadetree
-// database itself.
-//
-// # Migrations
-//
-// Migrations are the files migrations/NNNN_name.sql, numbered from 0001 without
-// gaps and embedded at build time. [Migrate] runs each file inside a
-// transaction, so a file must not begin or end transactions itself or use
-// statements PostgreSQL refuses in one, such as CREATE INDEX CONCURRENTLY.
-// Migrations only run forward: the database records each applied file in its
-// schema_migrations table, and [Migrate] refuses a database whose history the
-// binary does not recognize, including one migrated by a newer binary
-// ([ErrSchemaTooNew]).
+// Use [Open] for a writable database or [OpenReadOnly] for a read-only source.
+// Compare [Identity] values to detect two connections to the same database.
 //
 // # Connection errors
 //
@@ -26,7 +11,7 @@
 // the connection string. A connection failure that happens later, when a pool
 // opens a new connection, surfaces through whatever query triggered it, so
 // callers should pass query errors through [Redact] before wrapping them.
-// [Migrate] and [Identity] redact their own errors this way.
+// [Identity] redacts its own errors this way.
 package database
 
 import (

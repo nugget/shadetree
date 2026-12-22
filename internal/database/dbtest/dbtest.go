@@ -2,23 +2,19 @@
 // the server started by `just db-up`, or on the server that [URLEnv] names.
 // Tests fail, rather than skip, when that server is unreachable.
 //
-// [NewPool] is the usual entry point: it returns a pool to a freshly migrated
-// database. [NewDatabase] returns the URL of an empty database instead, for
-// tests that build their own schema, such as an import source, or that open it
-// through [database.Open] or [database.OpenReadOnly] themselves. [OpenPool] and
-// [WithSetting] open and adjust those URLs.
+// [NewDatabase] returns the URL of a fresh database. Use [OpenPool] to
+// connect and [WithSetting] to adjust a connection setting.
 //
 // The helpers report failure with t.Fatal, and those that open or create
 // something register its cleanup with t.Cleanup, so they must be called from
 // the test's own goroutine. Parallel tests may use them freely: each
-// [NewDatabase] or [NewPool] call creates a separate, randomly named database.
+// [NewDatabase] call creates a separate, randomly named database.
 package dbtest
 
 import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"log/slog"
 	"net/url"
 	"os"
 	"strings"
@@ -105,18 +101,6 @@ func testDatabaseURL(admin *url.URL, name string) string {
 	}
 	target.RawQuery = strings.Join(kept, "&")
 	return target.String()
-}
-
-// NewPool creates a database for the test, applies [database.Migrate] to it,
-// and returns a pool as [OpenPool] does. The pool is closed before the
-// database is dropped.
-func NewPool(t testing.TB) *pgxpool.Pool {
-	t.Helper()
-	pool := OpenPool(t, NewDatabase(t))
-	if err := database.Migrate(t.Context(), pool, slog.New(slog.DiscardHandler)); err != nil {
-		t.Fatalf("migrate test database: %v", err)
-	}
-	return pool
 }
 
 // OpenPool opens a pool to url with [database.Open] and closes it when the

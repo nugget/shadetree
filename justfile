@@ -182,7 +182,7 @@ image-check:
     fi
     docker buildx build --platform linux/amd64 --output type=cacheonly .
 
-# The example stack must stay valid Compose once its required variables are
+# The legacy stack must stay valid Compose once its required variables are
 # set, and run the PostgreSQL that the tests run against, for the database
 # and the backup service alike.
 compose-check:
@@ -200,7 +200,7 @@ compose-check:
         SHADETREE_BACKUP_DIR=/srv/shadetree/backups > "$env_file"
     docker compose --project-name compose-check --file deploy/compose.yaml --env-file "$env_file" config --quiet
 
-# Restore a backup that the example stack wrote into a throwaway PostgreSQL
+# Restore a legacy backup that the example stack wrote into a throwaway PostgreSQL
 # container, as docs/install.md's restore does, then print each table's row
 # count and the row and table totals that the backup service logged for it.
 # Last, check each stored file that the backup names in the files/sha256/

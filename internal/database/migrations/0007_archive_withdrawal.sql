@@ -11,6 +11,8 @@ CREATE UNIQUE INDEX media_attachments_media_target_key
         work_record_id, squawk_id, tire_id, tire_mounting_id, registration_id, service_schedule_id,
         measurement_id, event_id, expense_id, service_guide_id, logbook_entry_id, measurement_set_id)
     NULLS NOT DISTINCT WHERE deleted IS NULL;
+COMMENT ON TABLE public.media_attachments IS
+    'One use of an original. Reattaching after withdrawal creates a new link and preserves the old one.';
 
 -- Check all uses of an odometer value without granting the application
 -- access to unrelated columns. Evidence follows the visibility of its target.

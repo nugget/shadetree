@@ -1855,7 +1855,7 @@
         }
       },
       "InvalidHistory": {
-        "description": "Check dates, precision, units and links. PUT must retain the vehicle. Use PATCH to change it. A fill can use one reading from that vehicle. Each reading can belong to only one fill.",
+        "description": "Check dates, precision, units and links. PUT must retain the vehicle. Use PATCH to change it. A fill can use one reading from that vehicle. Each reading can belong to only one active fill.",
         "content": {
           "application/json": {
             "schema": {
@@ -1909,7 +1909,7 @@
         }
       },
       "InvalidAttachment": {
-        "description": "Supply one original ID and one target. Each pair can appear once. Only the caption may change.",
+        "description": "Supply one original ID and one target. Each pair can have one active link. Only the caption may change.",
         "content": {
           "application/json": {
             "schema": {
@@ -1946,6 +1946,20 @@
             "example": {
               "error": "Unprocessable Entity",
               "detail": "supply odometer_reading_etag to move the reading too, or unlink it first with PUT"
+            }
+          }
+        }
+      },
+      "ReadingInUse": {
+        "description": "Correct or withdraw the active records using this reading first.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "another active record still uses this odometer reading"
             }
           }
         }
@@ -2762,7 +2776,7 @@
             "$ref": "#/components/responses/PreconditionFailed"
           },
           "422": {
-            "$ref": "#/components/responses/InvalidHistory"
+            "$ref": "#/components/responses/ReadingInUse"
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"
@@ -3362,7 +3376,7 @@
           "Media"
         ],
         "summary": "Upload an original",
-        "description": "Select one file up to 16 MiB. The file part supplies the name and MIME type unless you override them. If unspecified, the type defaults to application/octet-stream. Keep the returned ID for attachment. Retrying requires the same key, bytes and metadata.\n\nMinimum role is **member**.",
+        "description": "Select one file up to 16 MiB. The server allows two minutes to transfer the file and checks access again before saving it. The file part supplies the name and MIME type unless you override them. If unspecified, the type defaults to application/octet-stream. Keep the returned ID for attachment. Retrying requires the same key, bytes and metadata.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {

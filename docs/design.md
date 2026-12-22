@@ -19,8 +19,10 @@ archive that a person can maintain through the API.
   Display preferences never change the evidence. When an instant is known,
   keep the source time zone or offset too. Leave an unknown time absent.
 - Retain original documents independently of interpretation. Associate
-  evidence with the records it supports. Corrections update the record.
-  Withdrawals preserve the row and its relationships.
+  evidence with the records it supports. Corrections replace the previous
+  values in place. The archive keeps the creator and latest editor without
+  retaining earlier field values. Withdrawals preserve the row and its
+  relationships.
 - Require authenticated API writes. Resolve the user, set the transaction's
   actor and let PostgreSQL stamp attribution. Reserve the owner role for
   migrations and administration. The service must authenticate the actor
@@ -44,6 +46,9 @@ give the login the operations the API needs.
 preserve existing access as the site adds read-only accounts.
 [History reassignment](../internal/database/migrations/0006_history_reassignment.sql)
 grants the login permission to correct the vehicle on fills and readings.
+[Withdrawal](../internal/database/migrations/0007_archive_withdrawal.sql)
+limits uniqueness to active fills and attachments. The application can
+check for records using a reading through `active_reading_references`.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -91,9 +96,9 @@ The [binding generator](../internal/store/bindgen/generate_test.go) uses
 the Go fields and their JSON names to write [static SQL and pgx arguments](../internal/store/bindings_gen.go),
 scan destinations and required grants. Register new records explicitly.
 Mark fields fixed when they belong in an insert but must stay unchanged
-on replacement. The generator also includes the two `vehicle_id` grants
-needed for reassignment. Keep validation, transactions, visibility, locking and
-derived data in the domain and store code.
+on replacement. The generator also includes `vehicle_id` grants for
+reassignment and `deleted` grants for withdrawal. Keep validation,
+transactions, visibility, locking and derived data in the domain and store code.
 
 The [catalog test](../internal/database/records_test.go) checks names,
 types and nullability. The [grant test](../internal/store/grants_test.go)
@@ -103,8 +108,8 @@ Exercise new fields through both the API and a direct read by column name.
 Preserve the order and JSON encoding of existing Go fields. Retry receipts
 and ETags depend on the encoded values, including field order. Reordering
 keys in a client request is safe because the API decodes it first.
-The [compatibility test](../internal/api/roundtrip_test.go) exercises a
-previously issued receipt and ETag.
+The [compatibility tests](../internal/api/roundtrip_test.go) replay saved
+receipts and compare ETags from earlier builds for each kind of record.
 
 ## Database privileges
 
@@ -155,10 +160,10 @@ describes who performed work and carries no additional permissions.
 | --- | --- |
 | `viewer` | Read the shared archive, including private fields and downloads. |
 | `member` | Also create and correct records, upload files and attach them. |
-| `admin` | Member access, plus any future destructive archive operations. |
+| `admin` | Member access, plus listing uploads and withdrawing records. |
 
-There are no destructive API routes yet. Account administration stays
-on the CLI and requires a database login that can assume the owner role.
+Account administration stays on the CLI and requires a database login
+that can assume the owner role.
 `user add` defaults to member, even for the first account. Specify
 `--viewer` or `--admin` to choose a different role. `user set-role` requires
 an explicit role. Disabled accounts keep their names and remain disabled
@@ -215,7 +220,7 @@ browser before shipping an update.
 ### Vehicle profiles
 
 All roles can read profiles. Members and administrators can create and
-replace them. Profiles include private identifiers and notes. Keep them out of logs. There is no deletion route.
+replace them. Profiles include private identifiers and notes. Keep them out of logs. Vehicle profiles have no DELETE route.
 
 - `POST /api/v1/vehicles` creates a profile. Supply a new nonzero UUID in
   `Idempotency-Key` for each logical creation. A display name is sufficient,
@@ -268,6 +273,29 @@ returns just the writable fields and a quoted `ETag`. PUT the complete
 record with that tag in `If-Match`. Retain the vehicle ID. A correction
 to a reading applies wherever that observation is linked.
 
+### Withdrawing records
+
+An administrator can withdraw a mistake from the shared archive. GET the
+individual record, then send DELETE to the same URL with the quoted `ETag`
+in `If-Match` and no request body. Each URL starts with `/api/v1`.
+
+| Record | Effect |
+| --- | --- |
+| `/fuel-fills/{id}` | Hides the purchase and its attachments. The reading stays available for another fill on that vehicle. |
+| `/odometer-readings/{id}` | Hides the reading and its attachments. An active fill, vehicle checkpoint or other record using the value blocks withdrawal with 422. Correct that record first. |
+| `/media-attachments/{id}` | Hides one link. The original remains downloadable and can be attached again. |
+| `/media/{id}` | Hides the original and every use of it. Subsequent downloads return 404. |
+
+A successful withdrawal returns 204. A missing tag returns 428 and a stale
+tag returns 412. An unknown or already withdrawn record returns 404.
+A retry of the original POST still returns the same ID. Use a fresh
+`Idempotency-Key` to create a replacement.
+
+The database retains the row, links, original bytes and the identity of the
+administrator who withdrew it. There is no restore or permanent erasure
+route. Withdrawal cannot recall existing downloads or remove backup copies.
+Vehicles still use retirement to leave the active fleet.
+
 ### Correcting the vehicle
 
 If a record was filed under the wrong vehicle, PATCH its individual URL
@@ -289,7 +317,9 @@ with the illustrative tag `"abc"` would use this body.
 ```
 
 Both move together or neither moves. Another link to the original vehicle,
-such as an acquisition checkpoint, blocks the move with 422. If the
+such as an acquisition checkpoint, blocks the move with 422. A withdrawn
+fill also keeps its link to the original vehicle. Its reading can serve a
+new fill there, but moving the reading would break that earlier link. If the
 reading belongs where it is, first PUT the fill with `odometer_reading_id`
 cleared. GET the fill again and PATCH it alone.
 
@@ -360,8 +390,9 @@ One transaction saves both records and the retry receipt.
 
 The receipt identifies the fill. GET that fill to find its
 `odometer_reading_id`. You can also supply an existing reading ID on POST
-or leave both fields out. Each reading can serve only one fill on the same
-vehicle. PUT can change or clear the link while preserving the observation.
+or leave both fields out. Each reading can serve only one active fill on
+the same vehicle. PUT can change or clear the link while preserving the
+observation.
 Each record keeps its own date and time. Correcting one leaves the other alone.
 
 To correct both in one request, GET the fill and its linked reading. Edit
@@ -393,9 +424,11 @@ a test fixture and uses the shared create transaction.
 
 Members and administrators can upload a file once and attach it to each
 record it supports. All three roles can retrieve an original by ID,
-even before the first attachment. Keep the upload ID until the file is
-linked. The API lists attachments by vehicle and has no inbox for
-unlinked files.
+even before the first attachment. Administrators can find a lost ID with
+`GET /api/v1/media`. The `media` array includes each active upload once,
+newest first, with its ID, upload time (`added`) and `original` metadata.
+It includes unattached files and omits file contents. Follow `next_offset`
+as for vehicle history.
 
 1. Send `POST /api/v1/media` with a fresh `Idempotency-Key` and a
    `multipart/form-data` body. Put the original bytes in the `file` part
@@ -418,8 +451,8 @@ unlinked files.
 
    The same file can support an odometer observation or a vehicle directly.
    Use `odometer_reading_id` or `vehicle_id` on a separate link. The caption
-   is optional and belongs only to that link. A second link for an existing
-   pair returns 422.
+   is optional and belongs only to that link. A second active link for
+   the same pair returns 422.
 3. Read `GET /api/v1/vehicles/{id}/media-attachments` for all three kinds
    of attachment, newest link first. Each page contains up to 50 entries
    in `attachments` with the link ID, target, caption when set and
@@ -439,9 +472,9 @@ and PUT the complete editable fields to the same URL with the quoted
 metadata edit. It affects every use of the file. A caption edit must keep
 both IDs. Omit the caption to clear it. Original bytes cannot be replaced.
 
-Withdrawing a link, its target or the vehicle hides that use. Withdrawing
-the original hides every use. The schema preserves withdrawn link identities.
-There are no withdrawal or restore routes yet.
+For a file attached to the wrong record, [withdraw the link](#withdrawing-records)
+and create a new one on the correct record. If the file itself was uploaded
+by mistake, withdraw the original to block downloads everywhere.
 
 ## Development and CI
 

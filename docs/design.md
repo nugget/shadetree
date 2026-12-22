@@ -363,7 +363,7 @@ when the odometer uses a different measurement system. Cost and currency
 can each be unknown. The `fuel_fill_prices` view derives unit price from
 the total and volume in their original units.
 
-The [currency list](../internal/fuel/currency.go) includes current and
+The [currency list](../internal/validation/currency.go) includes current and
 historical codes from [SIX's ISO 4217 lists](https://www.six-group.com/en/products-services/financial-information/data-standards.html).
 Refresh it when codes change. Keep the currency absent when unknown.
 

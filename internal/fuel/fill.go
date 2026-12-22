@@ -1,0 +1,127 @@
+// Package fuel describes fuel purchases in the units and currency of the
+// original transaction. A vehicle's odometer unit is independent of the pump.
+package fuel
+
+import (
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// Fill holds the writable fields of a fuel purchase. FilledOn is the local
+// calendar day. Keep FilledAt nil for date-only evidence. TimeZone records
+// the source IANA name or UTC offset when known.
+//
+// VolumeUnit is L, gal_us or gal_imperial. Cost is the total in major units
+// of Currency. Leave cost or currency nil when unknown. Unit price is derived
+// on read. Volume and cost accept up to four fractional digits.
+//
+// Supply latitude and longitude together in WGS 84 degrees. The accuracy
+// radius and elevation use meters. Temperature uses degrees Celsius.
+//
+// A fill is full by default. Partial means the tank was left partly full.
+// FuelEconomyReset discards the previous baseline before this fill, even
+// if this fill is partial. Neither flag implies the other.
+//
+// Station and Brand describe the visit. A payment wallet does not establish
+// card presence. Leave CardPresent nil when unknown or inapplicable.
+type Fill struct {
+	VehicleID         pgtype.UUID     `json:"vehicle_id"`
+	OdometerReadingID *pgtype.UUID    `json:"odometer_reading_id,omitempty"`
+	FilledOn          pgtype.Date     `json:"filled_on"`
+	FilledAt          *time.Time      `json:"filled_at,omitempty"`
+	TimeZone          *string         `json:"time_zone,omitempty"`
+	Volume            pgtype.Numeric  `json:"volume"`
+	VolumeUnit        string          `json:"volume_unit"`
+	Cost              *pgtype.Numeric `json:"cost,omitempty"`
+	Currency          *string         `json:"currency,omitempty"`
+	Partial           bool            `json:"partial"`
+	FuelEconomyReset  bool            `json:"fuel_economy_reset"`
+	FuelGrade         *string         `json:"fuel_grade,omitempty"`
+	Station           *string         `json:"station,omitempty"`
+	Brand             *string         `json:"brand,omitempty"`
+	Latitude          *pgtype.Numeric `json:"latitude,omitempty"`
+	Longitude         *pgtype.Numeric `json:"longitude,omitempty"`
+	LocationAccuracyM *pgtype.Numeric `json:"location_accuracy_m,omitempty"`
+	LocationSource    *string         `json:"location_source,omitempty"`
+	TemperatureC      *pgtype.Numeric `json:"temperature_c,omitempty"`
+	ElevationM        *pgtype.Numeric `json:"elevation_m,omitempty"`
+	PaymentSource     *string         `json:"payment_source,omitempty"`
+	PaymentWallet     *string         `json:"payment_wallet,omitempty"`
+	CardPresent       *bool           `json:"card_present,omitempty"`
+	Notes             string          `json:"notes,omitempty"`
+}
+
+// Validate requires a vehicle, a local day and a positive volume. It rejects
+// values that would lose precision, unrecognized ISO 4217 codes and incomplete
+// coordinate pairs. PostgreSQL checks ownership and reuse of the reading.
+func (f Fill) Validate() error {
+	if !f.VehicleID.Valid || !f.FilledOn.Valid || f.FilledOn.InfinityModifier != pgtype.Finite {
+		return errors.New("fuel fill needs a vehicle and local day")
+	}
+	if f.OdometerReadingID != nil && !f.OdometerReadingID.Valid {
+		return errors.New("invalid odometer reading ID")
+	}
+	if f.FilledAt != nil && f.FilledAt.Nanosecond()%1000 != 0 {
+		return errors.New("fill time exceeds microsecond precision")
+	}
+	if f.VolumeUnit != "L" && f.VolumeUnit != "gal_us" && f.VolumeUnit != "gal_imperial" {
+		return errors.New("volume unit must be L, gal_us or gal_imperial")
+	}
+	if !fits(f.Volume, 9, 4) || f.Volume.Int.Sign() <= 0 {
+		return errors.New("volume must be positive and fit numeric(9,4)")
+	}
+	if f.Cost != nil && (!fits(*f.Cost, 14, 4) || f.Cost.Int.Sign() < 0) {
+		return errors.New("cost must be nonnegative and fit numeric(14,4)")
+	}
+	if f.Currency != nil && !knownCurrency(*f.Currency) {
+		return errors.New("expected a current or historical ISO 4217 currency code")
+	}
+	if f.TemperatureC != nil && !fits(*f.TemperatureC, 5, 2) {
+		return errors.New("temperature must fit numeric(5,2)")
+	}
+	if f.ElevationM != nil && !fits(*f.ElevationM, 8, 2) {
+		return errors.New("elevation must fit numeric(8,2)")
+	}
+	return f.validateLocation()
+}
+
+func (f Fill) validateLocation() error {
+	if f.Latitude == nil && f.Longitude == nil && f.LocationAccuracyM == nil && f.LocationSource == nil {
+		return nil
+	}
+	if f.Latitude == nil || f.Longitude == nil {
+		return errors.New("fill location needs both latitude and longitude")
+	}
+	if !coordinate(*f.Latitude, 90) || !coordinate(*f.Longitude, 180) {
+		return errors.New("invalid fill coordinates or more than six decimal places")
+	}
+	if a := f.LocationAccuracyM; a != nil && (!fits(*a, 8, 2) || a.Int.Sign() < 0) {
+		return errors.New("location accuracy must be nonnegative and fit numeric(8,2)")
+	}
+	return nil
+}
+
+// Check the decimal coefficient and exponent before PostgreSQL can round a
+// value to the column's scale. The sign takes no space in the precision.
+func fits(n pgtype.Numeric, precision, scale int64) bool {
+	if !n.Valid || n.NaN || n.InfinityModifier != pgtype.Finite || n.Int == nil {
+		return false
+	}
+	digits := len(strings.TrimPrefix(n.Int.String(), "-"))
+	return int64(n.Exp) >= -scale && int64(digits)+int64(n.Exp) <= precision-scale
+}
+
+func coordinate(n pgtype.Numeric, limit int64) bool {
+	if !fits(n, 9, 6) {
+		return false
+	}
+	// At most nine digits, including the six fractional places.
+	microdegrees := n.Int.Int64()
+	for exp := n.Exp; exp > -6; exp-- {
+		microdegrees *= 10
+	}
+	return microdegrees >= -limit*1_000_000 && microdegrees <= limit*1_000_000
+}

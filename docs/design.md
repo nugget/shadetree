@@ -87,6 +87,27 @@ links to another vehicle's readings. Later observations leave the
 checkpoints intact. Retirement preserves history. Withdrawing the vehicle
 hides it and its readings until the vehicle is restored.
 
+## Fuel fills
+
+Record the pump unit on each fill. Use `L`, `gal_us` or `gal_imperial` even
+when the odometer uses a different measurement system. Cost and currency
+can each be unknown. The `fuel_fill_prices` view derives unit price from
+the total and volume in their original units.
+
+The [currency list](../internal/fuel/currency.go) includes current and
+historical codes from [SIX's ISO 4217 lists](https://www.six-group.com/en/products-services/financial-information/data-standards.html).
+Refresh it when codes change. Keep the currency absent when unknown.
+
+A fill defaults to a full tank with no break in fuel economy history.
+`partial` and `fuel_economy_reset` can be set independently. Keep each
+visit's station name, brand and optional location even after a rebrand.
+Record card presence only when known, independently of the payment wallet.
+
+The tests save a fill, an optional odometer reading and a link to an
+uploaded receipt in one transaction. They use the same retry handling
+as the measurement tests. The API and fuel economy calculations remain
+unimplemented.
+
 ## Measurement records
 
 A set owns the context shared by one or more readings. For example, a pad

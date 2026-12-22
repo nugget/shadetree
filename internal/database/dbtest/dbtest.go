@@ -8,10 +8,11 @@
 // through [database.Open] or [database.OpenReadOnly] themselves. [OpenPool] and
 // [WithSetting] open and adjust those URLs.
 //
-// The helpers report failure with t.Fatal, and those that open or create
-// something register its cleanup with t.Cleanup, so they must be called from
-// the test's own goroutine. Parallel tests may use them freely: each
-// [NewDatabase] or [NewPool] call creates a separate, randomly named database.
+// Setup helpers report failures with t.Fatal and register cleanup with
+// t.Cleanup. Call them from the test's own goroutine. Each [NewDatabase] or
+// [NewPool] call creates a separate, randomly named database. [CreateRecord]
+// returns write errors to the caller so tests can assert rollback and retry
+// behavior.
 package dbtest
 
 import (

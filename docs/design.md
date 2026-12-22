@@ -92,9 +92,10 @@ build and the legacy Compose configuration. The Go version in `go.mod`
 must match the pinned Docker builder. Lint and vulnerability tooling live in
 separate modules under `tools/`.
 
-Use focused branches and signed commits. Review rewrite work against
-`rewrite` or its preceding draft until the API and recovery path are ready
-for review against `main`. Keep the legacy application out of the build.
+Use focused branches and signed commits. Once `just ci` passes locally,
+open PRs ready for review against `rewrite`. Base dependent PRs on the
+preceding branch. Review the rewrite against `main` once the API and
+recovery path are ready. Keep the legacy application out of the build.
 Consult its tests and parsers in Git history when checking assumptions.
 
 ## Release boundary

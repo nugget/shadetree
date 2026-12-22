@@ -7,14 +7,30 @@ import (
 	"errors"
 	"io"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/nugget/shadetree/internal/buildinfo"
-	"github.com/nugget/shadetree/internal/config"
 )
 
+func TestClearPostgresEnv(t *testing.T) {
+	t.Parallel()
+	env := []string{"SHADETREE_DATABASE_URL=keep", "PGPORT=55432", "PGPASSWORD=private=value", "PGSERVICE=", "HOME=keep"}
+	var cleared []string
+	err := clearPostgresEnv(env, func(name string) error {
+		cleared = append(cleared, name)
+		return nil
+	})
+	if err != nil || !slices.Equal(cleared, []string{"PGPORT", "PGPASSWORD", "PGSERVICE"}) {
+		t.Fatal("expected only PostgreSQL settings to be cleared by name")
+	}
+	err = clearPostgresEnv(env, func(string) error { return errors.New("private failure") })
+	if err == nil || err.Error() != "cannot clear inherited PostgreSQL settings" {
+		t.Fatal("failure must stop startup without disclosing environment details")
+	}
+}
+
 func TestRunme(t *testing.T) {
-	missingDatabaseURL := config.DatabaseURLEnv + " is required"
 	tests := []struct {
 		name string
 		args []string
@@ -25,11 +41,14 @@ func TestRunme(t *testing.T) {
 		{name: "missing command", wantErr: usage},
 		{name: "unknown command", args: []string{"frobnicate"}, wantErr: usage},
 		{name: "extra argument", args: []string{"version", "extra"}, wantErr: usage},
-		{name: "import without source", args: []string{"import"}, wantErr: usage},
-		{name: "unknown import source", args: []string{"import", "other"}, wantErr: usage},
-		{name: "import roadtrip without arguments", args: []string{"import", "roadtrip"}, wantErr: usage},
-		{name: "serve without configuration", args: []string{"serve"}, wantErr: missingDatabaseURL},
-		{name: "import lubelogger without configuration", args: []string{"import", "lubelogger"}, wantErr: missingDatabaseURL},
+		{name: "extra server argument", args: []string{"serve", "extra"}, wantErr: usage},
+		{name: "legacy importer", args: []string{"import", "roadtrip"}, wantErr: usage},
+		{name: "missing username", args: []string{"user", "add"}, wantErr: usage},
+		{name: "only flag", args: []string{"user", "add", "--admin"}, wantErr: usage},
+		{name: "misplaced flag", args: []string{"user", "add", "--admin", "tech"}, wantErr: usage},
+		{name: "unknown flag", args: []string{"user", "add", "tech", "--root"}, wantErr: usage},
+		{name: "extra flag", args: []string{"user", "add", "tech", "--admin", "--admin"}, wantErr: usage},
+		{name: "invalid token ID", args: []string{"token", "revoke", "private"}, wantErr: usage},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -112,7 +131,7 @@ func assertCommandError(t *testing.T, diagnostics *bytes.Buffer, wantError strin
 	}
 }
 
-func noEnv(string) string { return "" }
+func noEnv(string) string { panic("unexpected environment lookup") }
 
 type failingWriter struct{ err error }
 

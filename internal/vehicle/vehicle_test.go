@@ -1,131 +1,93 @@
-package vehicle_test
+package vehicle
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/nugget/shadetree/internal/check"
-	"github.com/nugget/shadetree/internal/civil"
-	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func ptr[T any](v T) *T { return &v }
+func decode[T any](t *testing.T, body string) T {
+	t.Helper()
+	var v T
+	d := json.NewDecoder(strings.NewReader(body))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
 
-func TestNormalize(t *testing.T) {
-	t.Parallel()
-	base := func() vehicle.Fields {
-		return vehicle.Fields{Name: "Example", DistanceUnit: vehicle.Miles, VolumeUnit: vehicle.USGallons}
-	}
-	day := func(text string) *civil.Date { return ptr(civil.MustParse(text)) }
-	tests := []struct {
+func TestVehicleValidation(t *testing.T) {
+	for _, tt := range []struct {
 		name  string
-		edit  func(*vehicle.Fields)
-		field string // empty when the fields are valid
+		input string
+		valid bool
 	}{
-		{name: "valid with only what is required", edit: func(*vehicle.Fields) {}},
-		{name: "metric units", edit: func(f *vehicle.Fields) { f.DistanceUnit, f.VolumeUnit = vehicle.Kilometers, vehicle.Liters }},
-		{name: "a short VIN from before 1981", edit: func(f *vehicle.Fields) { f.VIN = "HAN5L12345" }},
-		{name: "model years at the limits", edit: func(f *vehicle.Fields) { f.ModelYear = ptr(1900) }},
-		{name: "a vehicle on order", edit: func(f *vehicle.Fields) { f.ModelYear = ptr(2100) }},
-		{name: "retired the day it arrived", edit: func(f *vehicle.Fields) {
-			f.AcquiredOn, f.RetiredOn = day("2024-01-01"), day("2024-01-01")
-		}},
-		{name: "details null", edit: func(f *vehicle.Fields) { f.Details = json.RawMessage(`null`) }},
-		{name: "no name", edit: func(f *vehicle.Fields) { f.Name = "" }, field: "name"},
-		{name: "a blank name", edit: func(f *vehicle.Fields) { f.Name = " \t " }, field: "name"},
-		{name: "a control character", edit: func(f *vehicle.Fields) { f.Model = "bell\a" }, field: "model"},
-		{name: "a long plate", edit: func(f *vehicle.Fields) { f.Plate = strings.Repeat("X", 501) }, field: "plate"},
-		{name: "model year 1899", edit: func(f *vehicle.Fields) { f.ModelYear = ptr(1899) }, field: "model_year"},
-		{name: "a mistyped model year", edit: func(f *vehicle.Fields) { f.ModelYear = ptr(20224) }, field: "model_year"},
-		{name: "a VIN too long", edit: func(f *vehicle.Fields) { f.VIN = strings.Repeat("A", 18) }, field: "vin"},
-		{name: "a VIN with a space", edit: func(f *vehicle.Fields) { f.VIN = "ABC 123" }, field: "vin"},
-		{name: "a VIN with a dash", edit: func(f *vehicle.Fields) { f.VIN = "ABC-123" }, field: "vin"},
-		{name: "no distance unit", edit: func(f *vehicle.Fields) { f.DistanceUnit = "" }, field: "distance_unit"},
-		{name: "an unknown distance unit", edit: func(f *vehicle.Fields) { f.DistanceUnit = "miles" }, field: "distance_unit"},
-		{name: "an unknown volume unit", edit: func(f *vehicle.Fields) { f.VolumeUnit = "gal" }, field: "volume_unit"},
-		{name: "the zero Date", edit: func(f *vehicle.Fields) { f.InServiceOn = &civil.Date{} }, field: "in_service_on"},
-		{name: "a date before 1900", edit: func(f *vehicle.Fields) { f.AcquiredOn = day("1899-12-31") }, field: "acquired_on"},
-		{name: "retired before it arrived", edit: func(f *vehicle.Fields) {
-			f.AcquiredOn, f.RetiredOn = day("2024-01-02"), day("2024-01-01")
-		}, field: "retired_on"},
-		{name: "a negative odometer", edit: func(f *vehicle.Fields) { f.AcquiredOdometer = ptr(int64(-1)) }, field: "acquired_odometer"},
-		{name: "an odometer too large", edit: func(f *vehicle.Fields) { f.AcquiredOdometer = ptr(int64(1) << 31) }, field: "acquired_odometer"},
-		{name: "NUL in notes", edit: func(f *vehicle.Fields) { f.Notes = "a\x00b" }, field: "notes"},
-		{name: "details not an object", edit: func(f *vehicle.Fields) { f.Details = json.RawMessage(`[]`) }, field: "details"},
-	}
-	for _, tt := range tests {
+		{"name alone", `{"display_name":"Trailer"}`, true},
+		{"missing name", `{}`, false},
+		{"blank name", `{"display_name":" "}`, false},
+		{"unknown unit", `{"display_name":"Car","odometer_unit":null}`, true},
+		{"unsupported unit", `{"display_name":"Car","odometer_unit":"mph"}`, false},
+		{"unknown acquisition", `{"display_name":"Car","retired_on":"2025-08-01"}`, true},
+		{"same day", `{"display_name":"Car","acquired_on":"2025-08-01","retired_on":"2025-08-01"}`, true},
+		{"reversed dates", `{"display_name":"Car","acquired_on":"2025-08-02","retired_on":"2025-08-01"}`, false},
+		{"infinite date", `{"display_name":"Car","first_in_service_on":"infinity"}`, false},
+	} {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			f := base()
-			tt.edit(&f)
-			err := f.Normalize()
-			var invalid *check.Error
-			switch {
-			case tt.field == "" && err != nil:
-				t.Fatalf("Normalize() error = %v, want none", err)
-			case tt.field != "" && (!errors.As(err, &invalid) || invalid.Field != tt.field):
-				t.Fatalf("Normalize() error = %v, want a check.Error for %s", err, tt.field)
-			case tt.field != "" && strings.Contains(invalid.Error(), "\a"):
-				t.Fatalf("check.Error %q repeats the input", invalid.Error())
+			v := decode[Vehicle](t, tt.input)
+			if err := v.Validate(); (err == nil) != tt.valid {
+				t.Fatalf("Validate() = %v, want valid %t", err, tt.valid)
 			}
 		})
 	}
-}
-
-// TestNormalizeCanonicalForm checks what Normalize changes, not just what it
-// refuses.
-func TestNormalizeCanonicalForm(t *testing.T) {
-	t.Parallel()
-	f := vehicle.Fields{Name: " Example Coupe ", VIN: " examplevin0000001 ", Plate: "exm 123",
-		DistanceUnit: vehicle.Miles, VolumeUnit: vehicle.USGallons}
-	if err := f.Normalize(); err != nil {
-		t.Fatalf("Normalize() error = %v", err)
-	}
-	if f.Name != "Example Coupe" || f.VIN != "EXAMPLEVIN0000001" || f.Plate != "EXM 123" || string(f.Details) != "{}" {
-		t.Fatalf("Normalize() left %+v", f)
+	v := Vehicle{DisplayName: "Car", OdometerInID: &pgtype.UUID{}}
+	if v.Validate() == nil {
+		t.Fatal("accepted invalid acquisition reading ID")
 	}
 }
 
-func TestUnits(t *testing.T) {
-	t.Parallel()
-	for _, u := range vehicle.DistanceUnits() {
-		if !u.Valid() {
-			t.Errorf("%q is listed but not Valid", u)
+func TestOdometerValidation(t *testing.T) {
+	base := decode[OdometerReading](t, `{
+		"vehicle_id":"00000000-0000-0000-0000-000000000001",
+		"observed_on":"2026-01-01","reading":0,"unit":"mi"
+	}`)
+	for _, tt := range []struct {
+		name  string
+		input string
+		valid bool
+	}{
+		{"zero", "0", true},
+		{"whole", "12000", true},
+		{"fraction", "0.0001", true},
+		{"maximum", "9999999999.9999", true},
+		{"overflow", "10000000000", false},
+		{"exponent overflow", "1e10", false},
+		{"would round", "0.00001", false},
+		{"negative", "-1", false},
+		{"missing", "null", false},
+		{"not a number", `"NaN"`, false},
+		{"infinite", `"Infinity"`, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := base
+			r.Reading = decode[pgtype.Numeric](t, tt.input)
+			if err := r.Validate(); (err == nil) != tt.valid {
+				t.Fatalf("Validate() = %v, want valid %t", err, tt.valid)
+			}
+		})
+	}
+	for _, input := range []string{
+		`{"vehicle_id":null}`, `{"observed_on":null}`, `{"observed_on":"-infinity"}`,
+		`{"unit":""}`, `{"unit":"m"}`, `{"observed_at":"2026-01-01T00:00:00.0000001Z"}`,
+	} {
+		r := base
+		if err := json.Unmarshal([]byte(input), &r); err != nil {
+			t.Fatal(err)
+		}
+		if r.Validate() == nil {
+			t.Errorf("accepted invalid observation with %s", input)
 		}
 	}
-	for _, u := range vehicle.VolumeUnits() {
-		if !u.Valid() {
-			t.Errorf("%q is listed but not Valid", u)
-		}
-	}
-	if vehicle.DistanceUnit("MI").Valid() || vehicle.VolumeUnit("").Valid() {
-		t.Error("an unlisted unit is Valid")
-	}
-	// The lists are the caller's to change.
-	vehicle.DistanceUnits()[0] = "furlongs"
-	if !vehicle.Miles.Valid() {
-		t.Error("changing a returned list changed the units")
-	}
-}
-
-// ExampleVehicle shows a stored vehicle's JSON, which is what the API sends
-// and what change events record.
-func ExampleVehicle() {
-	v := vehicle.Vehicle{
-		ID: 3,
-		Fields: vehicle.Fields{Name: "Example Coupe", ModelYear: ptr(2006), Make: "Example", Model: "Coupe",
-			VIN: "EXAMPLEVIN0000001", DistanceUnit: vehicle.Miles, VolumeUnit: vehicle.USGallons,
-			AcquiredOn: ptr(civil.MustParse("2022-11-14")), AcquiredOdometer: ptr(int64(61234)),
-			Details: json.RawMessage(`{"paint":"red"}`)},
-		CreatedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-		UpdatedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-	}
-	out, err := json.Marshal(v)
-	fmt.Println(string(out), err)
-	// Output:
-	// {"id":3,"name":"Example Coupe","model_year":2006,"make":"Example","model":"Coupe","vin":"EXAMPLEVIN0000001","plate":"","distance_unit":"mi","volume_unit":"us_gal","in_service_on":null,"acquired_on":"2022-11-14","acquired_odometer":61234,"retired_on":null,"details":{"paint":"red"},"notes":"","import_source":null,"created_at":"2026-01-02T03:04:05Z","updated_at":"2026-01-02T03:04:05Z"} <nil>
 }

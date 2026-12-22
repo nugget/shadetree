@@ -14,8 +14,6 @@ FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6d
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 ENV CGO_ENABLED=0 GOFLAGS=-mod=readonly GOTOOLCHAIN=local
-# The final image's /data, made here because that image has no shell.
-RUN mkdir -p /out/rootfs/data && chmod 0750 /out/rootfs/data
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -57,10 +55,6 @@ LABEL org.opencontainers.image.title="Shadetree" \
       org.opencontainers.image.base.name="$BASE_NAME" \
       org.opencontainers.image.base.digest="$BASE_DIGEST"
 COPY --from=build /out/shadetree /shadetree
-# The file store's mount point, owned by nonroot. An empty named volume
-# mounted here takes this owner and mode when the first container is
-# created with it.
-COPY --from=build --chown=65532:65532 /out/rootfs/ /
 USER nonroot:nonroot
 ENTRYPOINT ["/shadetree"]
-CMD ["serve"]
+CMD ["start"]

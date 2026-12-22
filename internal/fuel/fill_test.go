@@ -1,101 +1,107 @@
-package fuel_test
+package fuel
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
+	"strings"
 	"testing"
-	"time"
 
-	"github.com/nugget/shadetree/internal/check"
-	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
-func ptr[T any](v T) *T { return &v }
+func decode[T any](t *testing.T, input string) T {
+	t.Helper()
+	var v T
+	dec := json.NewDecoder(strings.NewReader(input))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
 
-// TestDecimalsJSON checks that a volume and a unit price read only JSON
-// numbers with at most four places that aren't zero, and write their
-// shortest exact form.
-func TestDecimalsJSON(t *testing.T) {
-	t.Parallel()
-	for raw, want := range map[string]int64{
-		`10.125`: 101250, `10.1250`: 101250, `10.12500`: 101250, `0.0001`: 1, `3`: 30000, `0`: 0,
-		`99999.9999`: 999999999,
+func encode(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+const minimal = `{"vehicle_id":"00000000-0000-0000-0000-000000000002","filled_on":"2026-01-01","volume":12.0000,"volume_unit":"L"}`
+
+func TestFillDefaults(t *testing.T) {
+	f := decode[Fill](t, minimal)
+	if err := f.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	want := strings.TrimSuffix(minimal, "}") + `,"partial":false,"fuel_economy_reset":false}`
+	if encode(t, f) != want {
+		t.Fatal("omitted fields gained values or the default flags disappeared")
+	}
+	dec := json.NewDecoder(strings.NewReader(`{"unit_price":1.00}`))
+	dec.DisallowUnknownFields()
+	if dec.Decode(&f) == nil {
+		t.Fatal("accepted a writable unit price")
+	}
+}
+
+func TestFillValidation(t *testing.T) {
+	base := decode[Fill](t, minimal)
+	for _, tt := range []struct {
+		name  string
+		input string
+		valid bool
+	}{
+		{"unknown vehicle", `{"vehicle_id":null}`, false},
+		{"missing day", `{"filled_on":null}`, false},
+		{"infinite day", `{"filled_on":"infinity"}`, false},
+		{"submicrosecond", `{"filled_at":"2026-01-01T00:00:00.0000001Z"}`, false},
+		{"US gallons", `{"volume_unit":"gal_us","currency":"USD"}`, true},
+		{"imperial gallons", `{"volume_unit":"gal_imperial","currency":"GBP"}`, true},
+		{"ambiguous gallon", `{"volume_unit":"gal"}`, false},
+		{"missing volume", `{"volume":null}`, false},
+		{"zero volume", `{"volume":0}`, false},
+		{"negative volume", `{"volume":-1}`, false},
+		{"not a number", `{"volume":"NaN"}`, false},
+		{"fractional overflow", `{"volume":1.00001}`, false},
+		{"whole overflow", `{"volume":1e5}`, false},
+		{"maximums", `{"volume":99999.9999,"cost":9999999999.9999}`, true},
+		{"nonfinite cost", `{"cost":"Infinity"}`, false},
+		{"cost overflow", `{"cost":10000000000}`, false},
+		{"negative cost", `{"cost":-1}`, false},
+		{"unknown currency", `{"cost":0}`, true},
+		{"historical currency", `{"currency":"DEM"}`, true},
+		{"unassigned currency", `{"currency":"ZZZ"}`, false},
+		{"no currency marker", `{"currency":"XXX"}`, false},
+		{"test code", `{"currency":"XTS"}`, false},
+		{"lowercase currency", `{"currency":"usd"}`, false},
+		{"currency symbol", `{"currency":"$"}`, false},
+		{"incomplete coordinates", `{"longitude":0}`, false},
+		{"accuracy without position", `{"location_accuracy_m":1.25}`, false},
+		{"source without position", `{"location_source":"device"}`, false},
+		{"bounds", `{"latitude":-90,"longitude":180.000000}`, true},
+		{"opposite bounds", `{"latitude":90,"longitude":-1.8e2}`, true},
+		{"latitude out of range", `{"latitude":-90.000001,"longitude":0}`, false},
+		{"longitude out of range", `{"latitude":0,"longitude":180.000001}`, false},
+		{"excess precision", `{"latitude":1.2345678,"longitude":0}`, false},
+		{"negative radius", `{"latitude":0,"longitude":0,"location_accuracy_m":-1}`, false},
+		{"below sea level", `{"elevation_m":-1.25,"temperature_c":-5.75}`, true},
+		{"elevation overflow", `{"elevation_m":-1000000}`, false},
+		{"temperature overflow", `{"temperature_c":-1000}`, false},
 	} {
-		var v fuel.Volume
-		var p fuel.UnitPrice
-		if err := json.Unmarshal([]byte(raw), &v); err != nil || int64(v) != want {
-			t.Errorf("Unmarshal(%s) into a Volume = %d, %v; want %d", raw, v, err, want)
-		}
-		if err := json.Unmarshal([]byte(raw), &p); err != nil || int64(p) != want {
-			t.Errorf("Unmarshal(%s) into a UnitPrice = %d, %v; want %d", raw, p, err, want)
-		}
-	}
-	for _, raw := range []string{`"3"`, `true`, `1e3`, `1.23456`, `99999999999999999999`, `{}`} {
-		var v fuel.Volume
-		var p fuel.UnitPrice
-		for _, dst := range []any{&v, &p} {
-			err := json.Unmarshal([]byte(raw), dst)
-			var invalid *check.Error
-			if !errors.As(err, &invalid) || invalid.Problem != "must be a number with at most 4 decimal places" {
-				t.Errorf("Unmarshal(%s) into a %T error = %v, want the decimal problem", raw, dst, err)
+		t.Run(tt.name, func(t *testing.T) {
+			f := base
+			if err := json.Unmarshal([]byte(tt.input), &f); err != nil {
+				t.Fatal(err)
 			}
-		}
+			if err := f.Validate(); (err == nil) != tt.valid {
+				t.Fatalf("Validate() = %v, want valid %t", err, tt.valid)
+			}
+		})
 	}
-	var p *fuel.UnitPrice
-	if err := json.Unmarshal([]byte(`null`), &p); err != nil || p != nil {
-		t.Errorf("Unmarshal(null into *UnitPrice) = %v, %v; want nil", p, err)
+	base.OdometerReadingID = &pgtype.UUID{}
+	if base.Validate() == nil {
+		t.Fatal("accepted empty reading ID")
 	}
-	for v, want := range map[fuel.Volume]string{101250: "10.125", 30000: "3", 1: "0.0001", fuel.MaxVolume: "99999.9999"} {
-		if got, err := json.Marshal(v); err != nil || string(got) != want {
-			t.Errorf("Marshal(Volume %d) = %s, %v; want %s", v, got, err, want)
-		}
-	}
-	if got, err := json.Marshal(fuel.UnitPrice(34590)); err != nil || string(got) != "3.459" {
-		t.Errorf("Marshal(UnitPrice 34590) = %s, %v; want 3.459", got, err)
-	}
-}
-
-// TestDecimalsSQL checks the text each type writes for its numeric column
-// and what it accepts back.
-func TestDecimalsSQL(t *testing.T) {
-	t.Parallel()
-	for src, want := range map[string]int64{"10.1250": 101250, "0.0001": 1, "99999.9999": 999999999, "3": 30000} {
-		var v fuel.Volume
-		var p fuel.UnitPrice
-		if err := v.Scan(src); err != nil || int64(v) != want {
-			t.Errorf("Volume.Scan(%q) = %d, %v; want %d", src, v, err, want)
-		}
-		if err := p.Scan([]byte(src)); err != nil || int64(p) != want {
-			t.Errorf("UnitPrice.Scan(%q) = %d, %v; want %d", src, p, err, want)
-		}
-	}
-	for _, src := range []any{"NaN", "1.23456", nil, 1.5, int64(3)} {
-		var v fuel.Volume
-		if err := v.Scan(src); err == nil {
-			t.Errorf("Volume.Scan(%v) succeeded, want an error", src)
-		}
-	}
-	if got, err := fuel.Volume(101250).Value(); err != nil || got != "10.1250" {
-		t.Errorf("Volume.Value() = %v, %v; want 10.1250", got, err)
-	}
-	if got, err := fuel.UnitPrice(34590).Value(); err != nil || got != "3.4590" {
-		t.Errorf("UnitPrice.Value() = %v, %v; want 3.4590", got, err)
-	}
-}
-
-// ExampleFill shows a stored fill's JSON, with its volume and unit price as
-// exact numbers.
-func ExampleFill() {
-	f := fuel.Fill{
-		ID: 7,
-		Fields: fuel.Fields{VehicleID: 3, FilledAt: time.Date(2024, 2, 13, 17, 30, 0, 0, time.UTC), Odometer: 22549,
-			Volume: 101250, UnitPrice: ptr(fuel.UnitPrice(34590)), CostCents: ptr(int64(3502)), FuelGrade: "93"},
-		CreatedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-		UpdatedAt: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
-	}
-	out, err := json.Marshal(f)
-	fmt.Println(string(out), err)
-	// Output:
-	// {"id":7,"vehicle_id":3,"filled_at":"2024-02-13T17:30:00Z","odometer":22549,"volume":10.125,"unit_price":3.459,"cost_cents":3502,"partial":false,"follows_missed_fill":false,"fuel_grade":"93","station":"","notes":"","import_source":null,"created_at":"2026-01-02T03:04:05Z","updated_at":"2026-01-02T03:04:05Z"} <nil>
 }

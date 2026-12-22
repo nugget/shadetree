@@ -90,41 +90,43 @@ commit messages, pull requests, issues, and release notes.
 - PostgreSQL is the only database. Keep parameterized SQL in storage and
   migration code, and use transactions for changes that span rows. Do not add
   an ORM or SQLite compatibility.
-- Keep the prototype schema simple and easy to change: foreign keys to parent
-  rows, `NOT NULL` on what every row needs, `UNIQUE` where imports, tokens,
-  pairings, and documents need it, and JSONB for shapes still settling.
-  Validate values in Go. Do not add `CHECK` constraints, triggers, or
-  database-enforced business rules while the schema is a prototype.
-- Give every value its true type in Go and in the schema: dates as dates,
-  exact decimals as scaled integer types that implement their own SQL and
-  JSON methods, and money as integer cents. Never hold a date or a number in
-  a string.
-- Each kind of record has its own package, which the store imports and never
-  the reverse. API bodies are that package's types as JSON, with no
-  per-endpoint structs. A record's Fields and stored types get no encoding,
-  scanning, String, or LogValue methods: Fields is embedded, so its methods
-  would be promoted. `TestRecordTypes` checks this, and
-  `TestRecordsMatchSchema` checks each type against its table.
-- Never pass a record, or a map holding one, as a SQL argument. pgx describes
-  an argument it can't encode with `%#v`, which would put a VIN in a logged
-  error; marshal the record and pass the text.
-- Follow the data and import rules in docs/design.md: integer cents, explicit
-  units, `import_source` on rows an importer replaces, soft deletes for user
-  deletions, nullable `created_by`/`updated_by`, and writers that set
-  `updated_at`. Intake records where a document came from in its own
-  columns, such as `paperless_id`, never in `import_source`.
-- Migrations are forward-only and preserve existing data; reverting a container
-  image does not undo one. Until the first deployment, `0001` may be edited in
-  place.
-- Fail closed on missing or invalid configuration and secrets. No default
-  credentials and no public signup.
-- Accounts and API tokens are local only, as described in docs/design.md.
-  Every API route requires a valid token, and admin actions check the admin
-  flag. Any valid token has full access for now. An opaque ID is not an
-  authorization check. Every page but sign-in, sign-out, the password form,
-  the stylesheets, the logo, and the health check needs a signed-in
-  browser; the web package's gate denies by default, so a new page needs no
-  opt-in. The API's own listener never serves pages.
+- The rewrite starts with a fresh database. Keep the legacy application in
+  Git history. Do not run the rewrite against an existing installation.
+- Use PostgreSQL for identity, relationships, uniqueness, attribution and
+  atomic changes. Keep workflow and entry validation in Go. Exercise both
+  with real database tests and synthetic fixtures.
+- Give dates, UUIDs and exact numeric values their proper types in Go, JSON
+  and PostgreSQL. Preserve original units, decimal scale and explicit false
+  and zero values. Keep unknown values distinct.
+- Use domain types for the API. Check their writable fields against the
+  database catalog and test representative JSON round trips. Keep domain
+  packages independent of the store.
+- Never pass a record or a map containing one as a SQL argument. Driver
+  errors can include an argument's full value.
+- Start a transaction for each write. Authenticate the account before setting
+  the transaction-local actor. Keep credentials out of ordinary record APIs.
+  An opaque ID never substitutes for authorization.
+- Migrations run forward and preserve data. During development the first
+  migration may change in place. After deployment use a new migration.
+- Fail closed on invalid configuration and missing credentials. No default
+  credentials or public signup.
+- Default to loopback. Only opt in to a wildcard listener inside an
+  isolated container. Keep the host port on loopback or use an HTTPS
+  reverse proxy without publishing the HTTP port. Keep `/healthz` local
+  to the server. Use one application pool for
+  authentication, summaries and admin-only vehicle profiles. Use only
+  `SHADETREE_DATABASE_URL` for each invocation. Clear inherited `PG*` settings
+  once at the process boundary before pgx runs. The image runs `start` to
+  migrate before serving. Keep `serve` free of migrations.
+- Keep account creation and token issuance separate and CLI-only. Require
+  explicit `--admin` even for the first account. Use `database.SetLocalOwner`
+  only in migration and administration transactions.
+- Keep normal API writes under the login's own grants.
+  Update grants to `SESSION_USER` in numbered migrations and check them
+  with a real restricted login when changing queries.
+- Use `database.CreateRecord` for retryable creates and `database.Write`
+  for attributed edits. A full vehicle replacement requires the current
+  profile version. Never build a replacement from the fleet summary.
 - Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
   headers only from configured proxies.
 - Keep secrets, session tokens, connection strings, VINs, plates, locations,
@@ -132,16 +134,16 @@ commit messages, pull requests, issues, and release notes.
 - Never commit real LubeLogger or Road Trip exports, receipts, photos, VINs,
   plates, location data, or documents' text, titles, or file names. Test
   fixtures are synthetic.
-- `deploy/compose.yaml` is the example production stack. Operators deploy it
-  from this repository or from a copy in their own, which changes only when
-  they copy a change into it. It holds no site-specific values: image
-  digests, passwords, hostnames, host paths, and other site settings are
-  Portainer stack environment variables, and real ones are never committed.
+- Keep `deploy/compose.yaml` and `just backup-check` for legacy releases.
+  Use `deploy/compose.rewrite.yaml` for fresh development installs. Keep
+  real deployment settings out of Git. Do not deploy this branch.
 
 ## Checks and tests
 
 - Use the recipes in `justfile`. `just ci` is the full local gate and must pass
   before every push. Do not rely on GitHub CI to find what can be caught locally.
+- Run `just install-check` for changes to first boot, the rewrite stack or
+  recovery. It creates and removes two disposable Compose projects.
 - Keep the local and GitHub gates equivalent. Pin Go and tool versions in module
   manifests, and keep tool dependencies out of the application module.
 - `just lint` enforces GoDoc and error, context, resource, security, and structured
@@ -154,23 +156,24 @@ commit messages, pull requests, issues, and release notes.
 - Write meaningful, preferably table-driven tests for changed behavior. Run tests
   with the race detector through the recipes.
 - As layers arrive, cover real PostgreSQL migrations and constraints, importer
-  and scanner results on synthetic fixtures (a second run or pass gives the
-  same result), anonymous and non-admin denial, expired or revoked tokens and
-  sessions, and CSRF.
+  repeatability on synthetic fixtures, anonymous and non-admin denial,
+  expired or revoked tokens, and transaction rollback on failure.
 - Keep action references pinned to commit SHAs, workflow permissions minimal, and
   secrets out of untrusted pull request runs.
 
 ## Change workflow
 
 - Inspect the working tree and live branch/PR state first. Preserve unrelated
-  user work. Use feature branches and focused PRs; never push directly to `main`.
+  user work. Target `rewrite` with focused PRs while the rewrite is in progress.
+  Stack dependent PRs on their predecessor. Never push directly to `main`.
 - Make signed conventional commits (`feat:`, `fix:`, `docs:`, `refactor:`,
   `test:`, `chore:`) using your agent identity from global git configuration.
   Never set a repository-local git identity. Do not add co-author trailers.
 - Never create or push `v*` tags, run `just release`, or deploy. Releases and
   deploys are the maintainer's, from their own checkout with their own keys.
-- After green local validation, push and open a draft PR unless the user asks
-  otherwise. Report actual validation and material limitations.
+- After `just ci` passes locally, push the branch and open a PR ready for
+  review unless the user requests a draft. Report what you tested and any
+  material limitations.
 - Keep changes scoped. Do not reformat unrelated code, leave TODO comments, or
   disable checks to make a change pass. Fix issues or file a concrete issue.
 - Update the README roadmap and affected docs when scope, behavior, or operator

@@ -1,142 +1,141 @@
-// Package api serves Shadetree's JSON API under /api/v1/. Scripts and curl
-// use it today, and the web UI and phone clients will be built on it, so
-// every record the garage keeps becomes reachable here before it gets a
-// page.
-//
-// This package is the server: it authenticates each request, bounds it,
-// logs it, and hands it to a resource package's routes, such as
-// [github.com/nugget/shadetree/internal/api/vehicles]. What every route
-// shares, from strict request bodies to error codes, is in
-// [github.com/nugget/shadetree/internal/api/httpjson]. Two routes live here
-// because they describe the server rather than a record: whoami names the
-// token's user, and version the running build.
-//
-// # Authentication
-//
-// Every request needs a bearer token, even one for a path that doesn't
-// exist, so a client without one learns nothing about the API's shape. A
-// refusal never says why; the log does, naming at most the token's public
-// ID. For now, any valid token may use every route.
-//
-// # Limits
-//
-// A request's database work, authentication included, gets 10 seconds, so
-// it ends well inside the server's write timeout and a stalled database
-// still gets the client an answer. Bodies are capped at 1 MiB, far beyond
-// any record a person enters, except an upload's, which is a whole file of
-// up to [attachment.MaxBytes]. An upload or a download gets minutes to move
-// its bytes, which the server's own timeouts would cut off.
-//
-// # Responses and logs
-//
-// Responses are never cached and can't run as content in a browser, since
-// they hold the garage's records. Each request is logged once, with its
-// user and token's public ID once authenticated, but never the
-// Authorization header or a body: bodies carry VINs, plates, and notes.
+// Package api serves Shadetree's authenticated HTTP routes and a local
+// health probe. Every request for archive data resolves its own account.
 package api
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
-	"maps"
 	"net/http"
+	"net/netip"
+	"strings"
 	"time"
 
-	"github.com/nugget/shadetree/internal/api/attachments"
-	"github.com/nugget/shadetree/internal/api/httpjson"
-	"github.com/nugget/shadetree/internal/api/readings"
-	"github.com/nugget/shadetree/internal/api/registrations"
-	"github.com/nugget/shadetree/internal/api/vehicles"
-	"github.com/nugget/shadetree/internal/api/workrecords"
-	"github.com/nugget/shadetree/internal/attachment"
-	"github.com/nugget/shadetree/internal/buildinfo"
-	"github.com/nugget/shadetree/internal/files"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
-// Store is the record access the routes need, which
-// [github.com/nugget/shadetree/internal/store.Store] provides. Each resource
-// package declares the part it uses.
-type Store interface {
-	vehicles.Store
-	workrecords.Store
-	registrations.Store
-	attachments.Store
-	readings.Store
+type server struct {
+	db  *pgxpool.Pool
+	log *slog.Logger
 }
 
-// Options describes the running server: what GET /api/v1/version reports,
-// and where it keeps files.
-type Options struct {
-	// Build is the running binary's identity, usually [buildinfo.Read].
-	Build buildinfo.Info
-	// StartedAt is when the server started. It is reported in UTC to the
-	// second, and left out when zero.
-	StartedAt time.Time
-	// Files is the file store that uploads go into and downloads come
-	// from, or nil when the server keeps no files, as when serve runs
-	// without SHADETREE_DATA_DIR.
-	Files *files.Store
-}
-
-// handler holds what the routes share. It is not modified after New
-// returns, so concurrent requests need no locking.
-type handler struct {
-	auth    Authenticator
-	store   Store
-	files   *files.Store
-	out     httpjson.Responder
-	logger  *slog.Logger
-	release versionResponse
-}
-
-// New returns the handler for the whole API, to be mounted at /api/, with
-// opts describing the running server. It returns an error when auth, s, or
-// logger is nil; a non-nil interface holding a nil pointer is not detected.
-// The handler is safe for concurrent requests when auth and s are.
-func New(auth Authenticator, s Store, opts Options, logger *slog.Logger) (http.Handler, error) {
-	switch {
-	case auth == nil:
-		return nil, errors.New("nil Authenticator")
-	case s == nil:
-		return nil, errors.New("nil Store")
-	case logger == nil:
-		return nil, errors.New("nil logger")
-	}
-	h := &handler{auth: auth, store: s, files: opts.Files, out: httpjson.NewResponder(logger), logger: logger,
-		release: versionResponse{Info: opts.Build, StartedAt: opts.StartedAt.UTC().Truncate(time.Second)}}
+// New returns a concurrent handler for the v1 API and GET /healthz. Supply
+// the application pool checked by [store.CheckAccess] and a non-nil logger.
+// The caller owns the pool and sets socket deadlines. Each API request has
+// five seconds for database work. Only administrators can access full
+// vehicle profiles. The probe accepts only loopback peers and returns 204
+// if the pool can reach PostgreSQL or 503 if it cannot.
+func New(db *pgxpool.Pool, logger *slog.Logger) http.Handler {
+	s := server{db: db, log: logger}
 	mux := http.NewServeMux()
-	for pattern, route := range h.routes() {
-		mux.Handle(pattern, http.MaxBytesHandler(route, bodyLimit(pattern)))
-	}
-
-	var next http.Handler = mux
-	next = h.authenticate(next)
-	next = withDeadline(next, requestTimeout)
-	next = securityHeaders(next)
-	return h.logRequests(next), nil
+	mux.HandleFunc("GET /healthz", s.health)
+	mux.HandleFunc("GET /api/v1/vehicles", s.authenticated(s.vehicles))
+	mux.HandleFunc("POST /api/v1/vehicles", s.admin(s.createVehicle))
+	mux.HandleFunc("GET /api/v1/vehicles/{id}", s.admin(s.vehicleProfile))
+	mux.HandleFunc("PUT /api/v1/vehicles/{id}", s.admin(s.replaceVehicle))
+	return mux
 }
 
-// bodyLimit is the most bytes a request to the route at pattern may send:
-// a whole file to the upload route, and maxRequestBody to every other.
-func bodyLimit(pattern string) int64 {
-	if pattern == attachments.UploadRoute {
-		return attachment.MaxBytes
+func (s server) health(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	peer, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil || !peer.Addr().IsLoopback() {
+		w.WriteHeader(http.StatusNotFound)
+		return
 	}
-	return maxRequestBody
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if err := s.db.Ping(ctx); err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
-// routes returns every route by its [http.ServeMux] pattern: this package's
-// own and each resource package's. New registers exactly these, and the
-// tests send each one without a token.
-func (h *handler) routes() map[string]http.HandlerFunc {
-	routes := map[string]http.HandlerFunc{
-		"GET /api/v1/whoami":  h.whoami,
-		"GET /api/v1/version": h.version,
+func (s server) admin(next func(http.ResponseWriter, *http.Request, store.Actor)) http.HandlerFunc {
+	return s.authenticated(func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
+		if !actor.IsAdmin {
+			s.fail(r.Context(), w, http.StatusForbidden)
+			return
+		}
+		next(w, r, actor)
+	})
+}
+
+func (s server) authenticated(next func(http.ResponseWriter, *http.Request, store.Actor)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+		defer cancel()
+
+		actor, err := store.Authenticate(ctx, s.db, bearer(r.Header.Values("Authorization")))
+		if errors.Is(err, store.ErrUnauthorized) {
+			w.Header().Set("WWW-Authenticate", `Bearer realm="shadetree"`)
+			s.fail(ctx, w, http.StatusUnauthorized)
+			return
+		}
+		if err != nil {
+			s.databaseError(ctx, w, err)
+			return
+		}
+		next(w, r.WithContext(ctx), actor)
 	}
-	maps.Copy(routes, vehicles.Routes(h.store, h.out))
-	maps.Copy(routes, workrecords.Routes(h.store, h.out))
-	maps.Copy(routes, registrations.Routes(h.store, h.out))
-	maps.Copy(routes, attachments.Routes(h.store, h.files, h.out))
-	maps.Copy(routes, readings.Routes(h.store, h.files, h.out))
-	return routes
+}
+
+// Accept exactly one credential. Reject combined header values too.
+func bearer(values []string) string {
+	if len(values) != 1 {
+		return ""
+	}
+	scheme, token, ok := strings.Cut(values[0], " ")
+	token = strings.TrimLeft(token, " ")
+	if !ok || !strings.EqualFold(scheme, "Bearer") || strings.ContainsAny(token, " \t\r\n,") {
+		return ""
+	}
+	return token
+}
+
+func (s server) vehicles(w http.ResponseWriter, r *http.Request, _ store.Actor) {
+	if r.ContentLength != 0 || len(r.TransferEncoding) != 0 || r.URL.RawQuery != "" {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return
+	}
+	list, err := store.ActiveFleet(r.Context(), s.db)
+	if err != nil {
+		s.databaseError(r.Context(), w, err)
+		return
+	}
+	s.write(r.Context(), w, http.StatusOK, struct {
+		Vehicles []vehicle.Summary `json:"vehicles"`
+	}{list})
+}
+
+func (s server) databaseError(ctx context.Context, w http.ResponseWriter, err error) {
+	status := http.StatusInternalServerError
+	if database.Unavailable(err) {
+		status = http.StatusServiceUnavailable
+	}
+	// Driver diagnostics can contain parameter values or connection details.
+	s.log.ErrorContext(ctx, "database request failed", "status", status)
+	s.fail(ctx, w, status)
+}
+
+func (s server) fail(ctx context.Context, w http.ResponseWriter, status int) {
+	s.write(ctx, w, status, struct {
+		Error string `json:"error"`
+	}{http.StatusText(status)})
+}
+
+func (s server) write(ctx context.Context, w http.ResponseWriter, status int, body any) {
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(body); err != nil {
+		s.log.ErrorContext(ctx, "write response failed", "status", status)
+	}
 }

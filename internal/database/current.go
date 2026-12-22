@@ -30,10 +30,7 @@ const undefinedTable = "42P01"
 // db. A recorded history that does not match the embedded files, or a failed
 // query, is another error; query failures pass through [Redact].
 //
-// Commands that change records but must never migrate call it instead of
-// [Migrate]. An administrative command run from a newer checkout against a
-// deployed database would otherwise migrate it ahead of the server that uses
-// it.
+// A writer can use this check without the migration owner's privileges.
 func RequireCurrent(ctx context.Context, db rowsQuerier) error {
 	migrations, err := loadMigrations(embeddedMigrations)
 	if err != nil {
@@ -43,7 +40,7 @@ func RequireCurrent(ctx context.Context, db rowsQuerier) error {
 	if err != nil {
 		var pgErr *pgconn.PgError
 		if errors.As(err, &pgErr) && pgErr.Code == undefinedTable {
-			return fmt.Errorf("%w: the database has no migrations; start serve once to apply them", ErrSchemaBehind)
+			return fmt.Errorf("%w: the database has no migrations", ErrSchemaBehind)
 		}
 		return fmt.Errorf("read schema_migrations: %w", Redact(err))
 	}
@@ -51,7 +48,7 @@ func RequireCurrent(ctx context.Context, db rowsQuerier) error {
 		return err
 	}
 	if len(recorded) < len(migrations) {
-		return fmt.Errorf("%w: the database is at version %d and this binary expects %d; deploy this version so serve migrates it first",
+		return fmt.Errorf("%w: the database is at version %d and this binary expects %d",
 			ErrSchemaBehind, len(recorded), len(migrations))
 	}
 	return nil
@@ -60,7 +57,7 @@ func RequireCurrent(ctx context.Context, db rowsQuerier) error {
 // readRecorded returns the recorded migrations in version order, without
 // their SQL, and without creating schema_migrations if it is missing.
 func readRecorded(ctx context.Context, db rowsQuerier) ([]migration, error) {
-	rows, err := db.Query(ctx, `SELECT version, name FROM schema_migrations ORDER BY version`)
+	rows, err := db.Query(ctx, `SELECT version, name FROM public.schema_migrations ORDER BY version`)
 	if err != nil {
 		return nil, err
 	}

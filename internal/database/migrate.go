@@ -54,12 +54,13 @@ type beginner interface {
 }
 
 // Migrate applies the embedded migrations that db has not yet recorded, in
-// version order, and returns nil once none is pending; a call on an
-// up-to-date database applies nothing. db may be a *pgxpool.Pool or a
-// *pgx.Conn. Every call runs CREATE TABLE IF NOT EXISTS schema_migrations, so
+// version order. Each step uses [SetLocalOwner]. Access grants in the SQL
+// target the original login. Reuse that login for every upgrade. An up-to-date
+// database applies nothing. db may be a *pgxpool.Pool or a *pgx.Conn.
+// Every call runs CREATE TABLE IF NOT EXISTS schema_migrations, so
 // even an up-to-date database fails on a read-only connection, such as one
-// from [OpenReadOnly]. Pointed at any other writable database, Migrate creates
-// Shadetree's schema there.
+// from [OpenReadOnly]. The first migration requires a fresh public
+// schema. Legacy databases have a different first migration and are refused.
 //
 // Each file runs in its own READ COMMITTED transaction together with its
 // schema_migrations row, under a transaction-level advisory lock, so
@@ -146,6 +147,9 @@ func migrate(ctx context.Context, db beginner, migrations []migration, logger *s
 func applyNext(ctx context.Context, db beginner, migrations []migration) (*migration, error) {
 	var applied *migration
 	err := inLockedTx(ctx, db, func(tx pgx.Tx) error {
+		if err := SetLocalOwner(ctx, tx); err != nil {
+			return err
+		}
 		recorded, err := readHistory(ctx, tx)
 		if err != nil {
 			return err
@@ -162,7 +166,7 @@ func applyNext(ctx context.Context, db beginner, migrations []migration) (*migra
 		if _, err := tx.Exec(ctx, next.sql); err != nil {
 			return fmt.Errorf("apply migration %s: %w", next.name, Redact(err))
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO schema_migrations (version, name) VALUES ($1, $2)`, next.version, next.name); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO public.schema_migrations (version, name) VALUES ($1, $2)`, next.version, next.name); err != nil {
 			return fmt.Errorf("record migration %s: %w", next.name, Redact(err))
 		}
 		applied = &next
@@ -176,14 +180,14 @@ func applyNext(ctx context.Context, db beginner, migrations []migration) (*migra
 // lock because concurrent CREATE TABLE IF NOT EXISTS statements can still
 // collide in PostgreSQL's catalogs.
 func readHistory(ctx context.Context, tx pgx.Tx) ([]migration, error) {
-	if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
+	if _, err := tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS public.schema_migrations (
 		version integer PRIMARY KEY CHECK (version > 0),
 		name text NOT NULL,
 		applied_at timestamptz NOT NULL DEFAULT now()
 	)`); err != nil {
 		return nil, fmt.Errorf("create schema_migrations: %w", Redact(err))
 	}
-	rows, err := tx.Query(ctx, `SELECT version, name FROM schema_migrations ORDER BY version`)
+	rows, err := tx.Query(ctx, `SELECT version, name FROM public.schema_migrations ORDER BY version`)
 	if err != nil {
 		return nil, fmt.Errorf("read schema_migrations: %w", Redact(err))
 	}

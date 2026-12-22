@@ -1,0 +1,113 @@
+package database_test
+
+import (
+	"maps"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/measurement"
+	"github.com/nugget/shadetree/internal/media"
+	"github.com/nugget/shadetree/internal/vehicle"
+)
+
+// Check writable fields against the migrated catalog. Identity, generated
+// columns and audit fields belong to the server. A nested reading gets its
+// ID link from the set.
+func TestWritableShape(t *testing.T) {
+	ctx := t.Context()
+	db := dbtest.NewPool(t)
+	type shape struct {
+		kind     string
+		nullable bool
+	}
+	types := map[reflect.Type]string{
+		reflect.TypeFor[pgtype.UUID](): "uuid",
+		reflect.TypeFor[pgtype.Date](): "date",
+		reflect.TypeFor[time.Time]():   "timestamp with time zone",
+		reflect.TypeFor[int16]():       "smallint",
+		reflect.TypeFor[bool]():        "boolean",
+		reflect.TypeFor[string]():      "text",
+		reflect.TypeFor[[]byte]():      "bytea",
+	}
+	// pgtype.Numeric carries the value but does not declare column precision.
+	numerics := map[string]string{
+		"reading": "numeric(14,4)", "value": "numeric",
+		"volume": "numeric(9,4)", "cost": "numeric(14,4)",
+		"latitude": "numeric(9,6)", "longitude": "numeric(9,6)",
+		"location_accuracy_m": "numeric(8,2)", "elevation_m": "numeric(8,2)",
+		"temperature_c": "numeric(5,2)",
+	}
+	for _, tt := range []struct {
+		table string
+		typ   reflect.Type
+	}{
+		{"vehicles", reflect.TypeFor[vehicle.Vehicle]()},
+		{"odometer_readings", reflect.TypeFor[vehicle.OdometerReading]()},
+		{"fuel_fills", reflect.TypeFor[fuel.Fill]()},
+		{"metrics", reflect.TypeFor[measurement.Metric]()},
+		{"measurement_sets", reflect.TypeFor[measurement.Set]()},
+		{"measurements", reflect.TypeFor[measurement.Reading]()},
+		{"media", reflect.TypeFor[media.Upload]()},
+		{"media_attachments", reflect.TypeFor[media.Attachment]()},
+	} {
+		t.Run(tt.table, func(t *testing.T) {
+			fields, columns := map[string]shape{}, map[string]shape{}
+			for i := 0; i < tt.typ.NumField(); i++ {
+				f := tt.typ.Field(i)
+				name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+				// The original travels separately from the JSON metadata.
+				if tt.table == "media" && f.Name == "Content" && name == "-" {
+					name = "content"
+				}
+				if tt.table == "measurement_sets" && name == "readings" && f.Type == reflect.TypeFor[[]measurement.Reading]() {
+					continue
+				}
+				base := f.Type
+				ptr := base.Kind() == reflect.Pointer
+				if ptr {
+					base = base.Elem()
+				}
+				kind := types[base]
+				if base == reflect.TypeFor[pgtype.Numeric]() {
+					kind = numerics[name]
+				}
+				if name == "" || kind == "" {
+					t.Fatalf("unexpected field %s", f.Name)
+				}
+				if _, dup := fields[name]; dup {
+					t.Fatalf("duplicate JSON name %s", name)
+				}
+				fields[name] = shape{kind, ptr}
+			}
+			rows, err := db.Query(ctx, `SELECT attname,format_type(atttypid,atttypmod),NOT attnotnull
+   FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped
+   AND attgenerated = ''
+   AND attname NOT IN ('id','added','changed','deleted','added_by','changed_by')
+   AND NOT ($2::boolean AND attname='measurement_set_id')`, "public."+tt.table, tt.table == "measurements")
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer rows.Close()
+			for rows.Next() {
+				var name string
+				var s shape
+				if err := rows.Scan(&name, &s.kind, &s.nullable); err != nil {
+					t.Fatal(err)
+				}
+				columns[name] = s
+			}
+			if err := rows.Err(); err != nil {
+				t.Fatal(err)
+			}
+			if !maps.Equal(columns, fields) {
+				t.Fatalf("schema %v versus writable fields %v", columns, fields)
+			}
+		})
+	}
+}

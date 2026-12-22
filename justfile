@@ -13,7 +13,7 @@ golangci := "go tool -modfile=tools/golangci-lint/go.mod golangci-lint"
 # opens with the major version that wrote it; a new major starts empty.
 db_container := "shadetree-postgres"
 db_volume := "shadetree-postgres19-data"
-# Dependabot updates both PostgreSQL images in Compose. Check the major
+# Dependabot updates the PostgreSQL images in Compose. Check the major
 # and digest before using the image in shell commands or touching a volume.
 postgres := `awk '$1 == "image:" && $2 ~ /^postgres:/ { print $2; exit }' deploy/compose.yaml`
 db_image := if postgres =~ '^postgres:19[.][0-9]+-alpine@sha256:[0-9a-f]{64}$' { postgres } else { error("Expected a pinned PostgreSQL 19 Alpine image in deploy/compose.yaml") }
@@ -185,9 +185,7 @@ image-check:
     fi
     docker buildx build --platform linux/amd64 --output type=cacheonly .
 
-# The example stack must stay valid Compose once its required variables are
-# set, and run the PostgreSQL that the tests run against, for the database
-# and the backup service alike.
+# Both stacks must use the PostgreSQL image that the tests run against.
 compose-check:
     #!/bin/sh
     set -eu
@@ -202,8 +200,16 @@ compose-check:
         TRAEFIK_CERTRESOLVER=compose-check SHADETREE_EDGE_NETWORK=compose-check \
         SHADETREE_BACKUP_DIR=/srv/shadetree/backups > "$env_file"
     docker compose --project-name compose-check --file deploy/compose.yaml --env-file "$env_file" config --quiet
+    grep -Fqx '    image: {{db_image}}' deploy/compose.rewrite.yaml
+    echo SHADETREE_DB_PASSWORD=archive-check >> "$env_file"
+    docker compose --project-name archive-check --file deploy/compose.rewrite.yaml --env-file "$env_file" config --quiet
+    sh -n scripts/check-install
 
-# Restore a backup that the example stack wrote into a throwaway PostgreSQL
+# Exercise first boot, authenticated writes and disaster recovery locally.
+install-check: compose-check image
+    scripts/check-install
+
+# Restore a legacy backup that the example stack wrote into a throwaway PostgreSQL
 # container, as docs/install.md's restore does, then print each table's row
 # count and the row and table totals that the backup service logged for it.
 # Last, check each stored file that the backup names in the files/sha256/

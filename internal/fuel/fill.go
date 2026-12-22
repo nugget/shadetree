@@ -1,156 +1,127 @@
+// Package fuel describes fuel purchases in the units and currency of the
+// original transaction. A vehicle's odometer unit is independent of the pump.
 package fuel
 
 import (
-	"database/sql/driver"
-	"fmt"
+	"errors"
+	"strings"
 	"time"
 
-	"github.com/nugget/shadetree/internal/check"
-	"github.com/nugget/shadetree/internal/decimal"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// VolumeScale and UnitPriceScale are the decimal places that a [Volume] and
-// a [UnitPrice] keep, those of the fuel_logs.volume and fuel_logs.unit_price
-// columns, numeric(9, 4) and numeric(7, 4). Road Trip records some volumes
-// to four places.
-const (
-	VolumeScale    = 4
-	UnitPriceScale = 4
-)
-
-// MaxVolume and MaxUnitPrice are the largest values their columns hold,
-// 99999.9999 and 999.9999.
-const (
-	MaxVolume    Volume    = 999_999_999
-	MaxUnitPrice UnitPrice = 9_999_999
-)
-
-// Volume is an exact amount of fuel in ten-thousandths of the vehicle's
-// volume unit, so 10.125 gallons is 101250. Like [UnitPrice], it is an
-// integer rather than a float so that it is never rounded on its way to or
-// from the database, and it carries its scale through its own JSON and SQL
-// methods, which a bare int64 could not.
-type Volume int64
-
-// UnitPrice is an exact price per volume unit in ten-thousandths of the
-// currency, so 3.459 a gallon is 34590.
-type UnitPrice int64
-
-// String writes v as its shortest exact decimal, such as 10.125.
-func (v Volume) String() string { return decimal.FormatShortest(int64(v), VolumeScale) }
-
-// MarshalJSON writes v as a JSON number, such as 10.125.
-func (v Volume) MarshalJSON() ([]byte, error) { return []byte(v.String()), nil }
-
-// UnmarshalJSON reads a JSON number with at most four decimal places that
-// aren't zero. A JSON null leaves v unchanged. A string and an exponent are
-// refused with a *[check.Error] that names no field, so the decoder can name
-// it.
-func (v *Volume) UnmarshalJSON(b []byte) error { return unmarshal(v, b, VolumeScale) }
-
-// Value writes v as decimal text, which PostgreSQL stores in the numeric
-// column exactly.
-func (v Volume) Value() (driver.Value, error) {
-	return decimal.FormatScaled(int64(v), VolumeScale), nil
+// Fill holds the writable fields of a fuel purchase. FilledOn is the local
+// calendar day. Keep FilledAt nil for date-only evidence. TimeZone records
+// the source IANA name or UTC offset when known.
+//
+// VolumeUnit is L, gal_us or gal_imperial. Cost is the total in major units
+// of Currency. Leave cost or currency nil when unknown. Unit price is derived
+// on read. Volume and cost accept up to four fractional digits.
+//
+// Supply latitude and longitude together in WGS 84 degrees. The accuracy
+// radius and elevation use meters. Temperature uses degrees Celsius.
+//
+// A fill is full by default. Partial means the tank was left partly full.
+// FuelEconomyReset discards the previous baseline before this fill, even
+// if this fill is partial. Neither flag implies the other.
+//
+// Station and Brand describe the visit. A payment wallet does not establish
+// card presence. Leave CardPresent nil when unknown or inapplicable.
+type Fill struct {
+	VehicleID         pgtype.UUID     `json:"vehicle_id"`
+	OdometerReadingID *pgtype.UUID    `json:"odometer_reading_id,omitempty"`
+	FilledOn          pgtype.Date     `json:"filled_on"`
+	FilledAt          *time.Time      `json:"filled_at,omitempty"`
+	TimeZone          *string         `json:"time_zone,omitempty"`
+	Volume            pgtype.Numeric  `json:"volume"`
+	VolumeUnit        string          `json:"volume_unit"`
+	Cost              *pgtype.Numeric `json:"cost,omitempty"`
+	Currency          *string         `json:"currency,omitempty"`
+	Partial           bool            `json:"partial"`
+	FuelEconomyReset  bool            `json:"fuel_economy_reset"`
+	FuelGrade         *string         `json:"fuel_grade,omitempty"`
+	Station           *string         `json:"station,omitempty"`
+	Brand             *string         `json:"brand,omitempty"`
+	Latitude          *pgtype.Numeric `json:"latitude,omitempty"`
+	Longitude         *pgtype.Numeric `json:"longitude,omitempty"`
+	LocationAccuracyM *pgtype.Numeric `json:"location_accuracy_m,omitempty"`
+	LocationSource    *string         `json:"location_source,omitempty"`
+	TemperatureC      *pgtype.Numeric `json:"temperature_c,omitempty"`
+	ElevationM        *pgtype.Numeric `json:"elevation_m,omitempty"`
+	PaymentSource     *string         `json:"payment_source,omitempty"`
+	PaymentWallet     *string         `json:"payment_wallet,omitempty"`
+	CardPresent       *bool           `json:"card_present,omitempty"`
+	Notes             string          `json:"notes,omitempty"`
 }
 
-// Scan reads the numeric column, which the driver hands over as text. NaN
-// and anything beyond four decimal places are refused rather than rounded.
-func (v *Volume) Scan(src any) error { return scan(v, src, VolumeScale) }
-
-// String writes p as its shortest exact decimal, such as 3.459.
-func (p UnitPrice) String() string { return decimal.FormatShortest(int64(p), UnitPriceScale) }
-
-// MarshalJSON writes p as a JSON number, such as 3.459.
-func (p UnitPrice) MarshalJSON() ([]byte, error) { return []byte(p.String()), nil }
-
-// UnmarshalJSON reads p as [Volume.UnmarshalJSON] reads a volume.
-func (p *UnitPrice) UnmarshalJSON(b []byte) error { return unmarshal(p, b, UnitPriceScale) }
-
-// Value writes p as decimal text, which PostgreSQL stores in the numeric
-// column exactly.
-func (p UnitPrice) Value() (driver.Value, error) {
-	return decimal.FormatScaled(int64(p), UnitPriceScale), nil
+// Validate requires a vehicle, a local day and a positive volume. It rejects
+// values that would lose precision, unrecognized ISO 4217 codes and incomplete
+// coordinate pairs. PostgreSQL checks ownership and reuse of the reading.
+func (f Fill) Validate() error {
+	if !f.VehicleID.Valid || !f.FilledOn.Valid || f.FilledOn.InfinityModifier != pgtype.Finite {
+		return errors.New("fuel fill needs a vehicle and local day")
+	}
+	if f.OdometerReadingID != nil && !f.OdometerReadingID.Valid {
+		return errors.New("invalid odometer reading ID")
+	}
+	if f.FilledAt != nil && f.FilledAt.Nanosecond()%1000 != 0 {
+		return errors.New("fill time exceeds microsecond precision")
+	}
+	if f.VolumeUnit != "L" && f.VolumeUnit != "gal_us" && f.VolumeUnit != "gal_imperial" {
+		return errors.New("volume unit must be L, gal_us or gal_imperial")
+	}
+	if !fits(f.Volume, 9, 4) || f.Volume.Int.Sign() <= 0 {
+		return errors.New("volume must be positive and fit numeric(9,4)")
+	}
+	if f.Cost != nil && (!fits(*f.Cost, 14, 4) || f.Cost.Int.Sign() < 0) {
+		return errors.New("cost must be nonnegative and fit numeric(14,4)")
+	}
+	if f.Currency != nil && !knownCurrency(*f.Currency) {
+		return errors.New("expected a current or historical ISO 4217 currency code")
+	}
+	if f.TemperatureC != nil && !fits(*f.TemperatureC, 5, 2) {
+		return errors.New("temperature must fit numeric(5,2)")
+	}
+	if f.ElevationM != nil && !fits(*f.ElevationM, 8, 2) {
+		return errors.New("elevation must fit numeric(8,2)")
+	}
+	return f.validateLocation()
 }
 
-// Scan reads the numeric column as [Volume.Scan] does; a NULL unit price
-// scans into a *UnitPrice as nil.
-func (p *UnitPrice) Scan(src any) error { return scan(p, src, UnitPriceScale) }
-
-// unmarshal reads a JSON number at scale into dst, as the UnmarshalJSON
-// methods document. Its error never repeats the input.
-func unmarshal[T ~int64](dst *T, b []byte, scale int) error {
-	if string(b) == "null" {
+func (f Fill) validateLocation() error {
+	if f.Latitude == nil && f.Longitude == nil && f.LocationAccuracyM == nil && f.LocationSource == nil {
 		return nil
 	}
-	value, err := decimal.ParseExact(string(b), scale)
-	if err != nil {
-		return &check.Error{Problem: fmt.Sprintf("must be a number with at most %d decimal places", scale)}
+	if f.Latitude == nil || f.Longitude == nil {
+		return errors.New("fill location needs both latitude and longitude")
 	}
-	*dst = T(value)
+	if !coordinate(*f.Latitude, 90) || !coordinate(*f.Longitude, 180) {
+		return errors.New("invalid fill coordinates or more than six decimal places")
+	}
+	if a := f.LocationAccuracyM; a != nil && (!fits(*a, 8, 2) || a.Int.Sign() < 0) {
+		return errors.New("location accuracy must be nonnegative and fit numeric(8,2)")
+	}
 	return nil
 }
 
-// scan reads a numeric column at scale into dst, as the Scan methods
-// document.
-func scan[T ~int64](dst *T, src any, scale int) error {
-	var text string
-	switch v := src.(type) {
-	case string:
-		text = v
-	case []byte:
-		text = string(v)
-	default:
-		return fmt.Errorf("fuel: can't scan a %T into a %T; scan a nullable column into a pointer", src, *dst)
+// Check the decimal coefficient and exponent before PostgreSQL can round a
+// value to the column's scale. The sign takes no space in the precision.
+func fits(n pgtype.Numeric, precision, scale int64) bool {
+	if !n.Valid || n.NaN || n.InfinityModifier != pgtype.Finite || n.Int == nil {
+		return false
 	}
-	value, err := decimal.ParseExact(text, scale)
-	if err != nil {
-		return fmt.Errorf("fuel: the database holds a %T that is not an exact decimal at scale %d", *dst, scale)
-	}
-	*dst = T(value)
-	return nil
+	digits := len(strings.TrimPrefix(n.Int.String(), "-"))
+	return int64(n.Exp) >= -scale && int64(digits)+int64(n.Exp) <= precision-scale
 }
 
-// Fields is a fill as a person or an importer records it. A nil pointer is
-// unrecorded, and so is an empty string. Fields must never get encoding,
-// scanning, String, or LogValue methods: Fill embeds it, so such a method
-// would be promoted and replace Fill's own. Its rules arrive with fuel
-// writes; until then the importers are its only writers.
-type Fields struct {
-	VehicleID int64 `json:"vehicle_id"`
-	// FilledAt is the instant of the fill. Its location carries no meaning;
-	// convert it to the garage timezone before showing it.
-	FilledAt time.Time `json:"filled_at"`
-	// Odometer is the reading in whole units of the vehicle's distance unit.
-	Odometer int64 `json:"odometer"`
-	// Volume is the fuel added, in the vehicle's volume unit, and positive.
-	Volume    Volume     `json:"volume"`
-	UnitPrice *UnitPrice `json:"unit_price"`
-	// CostCents is the fill's total cost.
-	CostCents *int64 `json:"cost_cents"`
-	// Partial is true when the tank was not filled to full, so the fill's
-	// volume carries forward to the next full fill.
-	Partial bool `json:"partial"`
-	// FollowsMissedFill is true when at least one fill between the previous
-	// recorded fill and this one went unrecorded, so the fuel burned since
-	// the previous recorded fill is unknown.
-	FollowsMissedFill bool   `json:"follows_missed_fill"`
-	FuelGrade         string `json:"fuel_grade"`
-	Station           string `json:"station"`
-	Notes             string `json:"notes"`
-}
-
-// Fill is a fuel log as stored: its Fields and what the server adds. It is
-// the single definition of a fill: package store reads these, the pages
-// show them, and [Compute] measures them.
-type Fill struct {
-	ID int64 `json:"id"`
-	Fields
-	// ImportSource names the importer and source row of an imported fill,
-	// as in "roadtrip:fuel:...". It is nil for a fill entered in Shadetree.
-	ImportSource *string `json:"import_source"`
-	// CreatedAt and UpdatedAt are when the fill was stored and last
-	// changed, in UTC.
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+func coordinate(n pgtype.Numeric, limit int64) bool {
+	if !fits(n, 9, 6) {
+		return false
+	}
+	// At most nine digits, including the six fractional places.
+	microdegrees := n.Int.Int64()
+	for exp := n.Exp; exp > -6; exp-- {
+		microdegrees *= 10
+	}
+	return microdegrees >= -limit*1_000_000 && microdegrees <= limit*1_000_000
 }

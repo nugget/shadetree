@@ -134,7 +134,7 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"GET /api/v1/vehicles/{id}/measurement-sets":                 {store.Viewer, listHistory(s, store.MeasurementHistory, measurementPage)},
 		"POST /api/v1/measurement-sets":                              {store.Member, createRecord(s, store.CreateMeasurementSet)},
 		"GET /api/v1/measurement-sets/{id}":                          {store.Viewer, readRecord(s, store.MeasurementSet)},
-		"PUT /api/v1/measurement-sets/{id}":                          {store.Member, editRecord(s, store.ReplaceMeasurementSet)},
+		replaceSetPattern:                                            {store.Member, editRecord(s, store.ReplaceMeasurementSet)},
 		"PATCH /api/v1/measurement-sets/{id}":                        {store.Member, editRecord(s, store.ReassignMeasurementSet)},
 		"DELETE /api/v1/measurement-sets/{id}":                       {store.Admin, withdrawRecord(s, store.WithdrawMeasurementSet)},
 		"DELETE /api/v1/measurement-sets/{id}/readings/{reading_id}": {store.Admin, s.withdrawMeasurement},

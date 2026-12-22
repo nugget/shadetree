@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -13,6 +15,10 @@ import (
 	"github.com/nugget/shadetree/internal/validation"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
+
+// MaxMeasurementSetBytes bounds a full replacement, including all reading IDs.
+// Every saved set must fit so a client can PUT the individual GET response.
+const MaxMeasurementSetBytes = 128 << 10
 
 // MeasurementEntry identifies a complete observation in vehicle history.
 type MeasurementEntry struct {
@@ -31,6 +37,8 @@ const setColumns = observationColumns + `,
         SELECT m.id,` + resultColumns + ` FROM public.measurements m
         WHERE m.measurement_set_id=s.id AND m.deleted IS NULL
     ) r)`
+
+const setByID = "SELECT " + setColumns + visibleSets + " AND s.id=$1"
 
 func setDest(s *measurement.Set) []any {
 	return append(observationDest(&s.Observation), &s.Readings)
@@ -55,7 +63,7 @@ func MeasurementSet(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (meas
 }
 
 func observation(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (measurement.Set, string, error) {
-	query := "SELECT " + setColumns + visibleSets + " AND s.id=$1"
+	query := setByID
 	if lock {
 		// Wait for any earlier edit before taking the snapshot of its readings.
 		var found int
@@ -142,7 +150,27 @@ func saveSet(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, s measurement.
 	if _, err := tx.Exec(ctx, query, observationArgs(id, s.Observation)...); err != nil {
 		return recordError(err)
 	}
-	return saveResults(ctx, tx, id, old.Readings, s.Readings)
+	if err := saveResults(ctx, tx, id, old.Readings, s.Readings); err != nil {
+		return err
+	}
+	return checkSetSize(ctx, tx, id)
+}
+
+// Measure the same projection as GET before committing. Generated IDs,
+// source offsets and JSON escaping can expand even a small request.
+func checkSetSize(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
+	var saved measurement.Set
+	if err := tx.QueryRow(ctx, setByID, id).Scan(setDest(&saved)...); err != nil {
+		return recordError(err)
+	}
+	data, err := json.Marshal(saved)
+	if err != nil {
+		return fmt.Errorf("encode saved measurement set: %w", err)
+	}
+	if len(data)+1 > MaxMeasurementSetBytes { // GET includes the encoder's final newline.
+		return validation.Error("the complete measurement set including reading IDs must fit in 128 KiB")
+	}
+	return nil
 }
 
 func saveResults(ctx context.Context, tx pgx.Tx, setID pgtype.UUID, old, next []measurement.Reading) error {

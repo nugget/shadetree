@@ -4393,6 +4393,19 @@
           }
         }
       },
+      "MeasurementReplacementTooLarge": {
+        "description": "The measurement set replacement exceeds 128 KiB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Request Entity Too Large"
+            }
+          }
+        }
+      },
       "UnsupportedMediaType": {
         "description": "Send application/json without a Content-Encoding header.",
         "content": {
@@ -4710,7 +4723,7 @@
         }
       },
       "InvalidMeasurement": {
-        "description": "Check the observation day, links and readings against the chosen metric kinds. Include existing reading IDs on PUT.",
+        "description": "Check the observation day, links and readings against the chosen metric kinds. Include existing reading IDs on PUT. The saved set with all assigned IDs must fit in 128 KiB.",
         "content": {
           "application/json": {
             "schema": {
@@ -10089,7 +10102,7 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "Complete replacement up to 64 KiB.",
+          "description": "Complete replacement up to 128 KiB, including reading IDs.",
           "content": {
             "application/json": {
               "schema": {
@@ -10153,7 +10166,7 @@
             "$ref": "#/components/responses/PreconditionFailed"
           },
           "413": {
-            "$ref": "#/components/responses/TooLarge"
+            "$ref": "#/components/responses/MeasurementReplacementTooLarge"
           },
           "415": {
             "$ref": "#/components/responses/UnsupportedMediaType"

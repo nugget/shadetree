@@ -299,7 +299,8 @@ Migration `0010` grants the application login access to metrics, observations,
 readings and both measurement attachment targets. It allows reference checks
 on event and tire IDs. It leaves existing records and tokens unchanged.
 Allow PATCH and DELETE on the measurement routes through the HTTPS proxy.
-No new settings are required.
+Allow up to 128 KiB for measurement set replacements so clients can send
+all reading IDs. No new application settings are required.
 
 Migration `0009` grants the application login access to workshop history
 and adds the technician directory. It leaves existing data unchanged.

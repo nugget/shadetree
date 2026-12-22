@@ -650,6 +650,12 @@ once. Keep IDs with their readings when reordering. Omit the ID to add
 a missed reading. The ETag covers all results. Only administrators can
 [withdraw](#withdrawing-records) one reading or the entire set.
 
+POST accepts up to 64 KiB. PUT accepts up to 128 KiB to make room for
+reading IDs. A larger request returns 413. Before saving either request,
+Shadetree checks that the individual GET response fits in 128 KiB. If it
+would exceed that limit, the API returns 422 and saves nothing. Shorten
+notes or split a large panel into smaller sets.
+
 ## Media and attachments
 
 Members and administrators can upload a file once and attach it to each

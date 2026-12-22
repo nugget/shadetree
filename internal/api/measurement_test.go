@@ -315,3 +315,65 @@ func TestMeasurementHistory(t *testing.T) {
 	}
 	request(t, h, 404, "GET", strings.Replace(setList, carID, metric, 1), member, "", "")
 }
+
+func TestLargeMeasurementCorrection(t *testing.T) {
+	t.Parallel()
+	h, _, member, editor := historyFixture(t)
+	metric := createdID(t, h, metricsPath, member, testKey, finding)
+	visit := createdID(t, h, workPath, member, nextKey, simpleVisit+"}")
+	result := `{"metric_id":"` + metric + `","boolean_value":false}`
+	body := sampleDay + `"work_record_id":"` + visit + `","readings":[` + strings.Repeat(result+",", 599) + result + "]}"
+	path := setsPath + "/" + createdID(t, h, setsPath, member, fillKey, body)
+	get := request(t, h, 200, "GET", path, editor, "", "")
+	if get.Body.Len() <= 64<<10 {
+		t.Fatal("expected assigned IDs to exceed the creation limit")
+	}
+	edit := strings.Replace(get.Body.String(), `"work_record_id":"`+visit+`",`, "", 1)
+	edit = strings.Replace(edit, "false", "true", 1)
+	request(t, h, 204, "PUT", path, editor, get.Header().Get("ETag"), edit)
+	saved, _ := readSet(t, h, path, member)
+	if saved.WorkRecordID != nil || len(saved.Readings) != 600 || saved.Readings[0].BooleanValue == nil || !*saved.Readings[0].BooleanValue {
+		t.Fatal("large panel correction lost")
+	}
+}
+
+func TestMeasurementSizeLimits(t *testing.T) {
+	t.Parallel()
+	h, _, member, editor := historyFixture(t)
+	metric := createdID(t, h, metricsPath, member, testKey, finding)
+	result := `{"metric_id":"` + metric + `","boolean_value":false}`
+	body := sampleDay + `"readings":[` + result + `]}`
+	request(t, h, 413, "POST", setsPath, member, fillKey, strings.Repeat(" ", 64<<10)+body)
+	// Escaping the notes on GET would exceed the replacement limit. The
+	// rejected write must leave its retry key available for the valid set.
+	wide := sampleDay + `"notes":"` + strings.Repeat("<", 22_000) + `","readings":[` + result + `]}`
+	request(t, h, 422, "POST", setsPath, member, fillKey, wide)
+	path := setsPath + "/" + createdID(t, h, setsPath, member, fillKey, body)
+	saved, tag := readSet(t, h, path, member)
+	// A compact append fits the request budget but would exceed it on
+	// readback once the additional result receives its ID.
+	saved.Readings = append(saved.Readings, measurement.Reading{Result: saved.Readings[0].Result})
+	saved.Notes = "a" // Include the optional key when calculating the padding.
+	saved.Notes = strings.Repeat("a", (128<<10)-len(setJSON(t, saved)))
+	appendBody := setJSON(t, saved)
+	request(t, h, 413, "PUT", path, editor, tag, appendBody+"  ")
+	request(t, h, 422, "PUT", path, editor, tag, appendBody)
+	if workTag(t, h, path, member) != tag {
+		t.Fatal("oversized append changed the set")
+	}
+	// Append successfully, then round-trip a GET at the exact PUT limit.
+	saved.Notes = ""
+	request(t, h, 204, "PUT", path, editor, tag, setJSON(t, saved))
+	saved, tag = readSet(t, h, path, member)
+	if len(saved.Readings) != 2 {
+		t.Fatal("missing appended result")
+	}
+	saved.Notes = "a"
+	saved.Notes = strings.Repeat("a", (128<<10)-len(setJSON(t, saved)))
+	request(t, h, 204, "PUT", path, editor, tag, setJSON(t, saved))
+	reread := request(t, h, 200, "GET", path, member, "", "")
+	if reread.Body.Len() != 128<<10 {
+		t.Fatalf("expected a 128 KiB response, got %d bytes", reread.Body.Len())
+	}
+	request(t, h, 204, "PUT", path, member, reread.Header().Get("ETag"), reread.Body.String())
+}

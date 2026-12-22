@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
@@ -24,13 +25,20 @@ func TestWritableShape(t *testing.T) {
 		nullable bool
 	}
 	types := map[reflect.Type]string{
-		reflect.TypeFor[pgtype.UUID]():    "uuid",
-		reflect.TypeFor[pgtype.Date]():    "date",
-		reflect.TypeFor[time.Time]():      "timestamp with time zone",
-		reflect.TypeFor[pgtype.Numeric](): "numeric",
-		reflect.TypeFor[int16]():          "smallint",
-		reflect.TypeFor[bool]():           "boolean",
-		reflect.TypeFor[string]():         "text",
+		reflect.TypeFor[pgtype.UUID](): "uuid",
+		reflect.TypeFor[pgtype.Date](): "date",
+		reflect.TypeFor[time.Time]():   "timestamp with time zone",
+		reflect.TypeFor[int16]():       "smallint",
+		reflect.TypeFor[bool]():        "boolean",
+		reflect.TypeFor[string]():      "text",
+	}
+	// pgtype.Numeric carries the value but does not declare column precision.
+	numerics := map[string]string{
+		"reading": "numeric(14,4)", "value": "numeric",
+		"volume": "numeric(9,4)", "cost": "numeric(14,4)",
+		"latitude": "numeric(9,6)", "longitude": "numeric(9,6)",
+		"location_accuracy_m": "numeric(8,2)", "elevation_m": "numeric(8,2)",
+		"temperature_c": "numeric(5,2)",
 	}
 	for _, tt := range []struct {
 		table string
@@ -38,6 +46,7 @@ func TestWritableShape(t *testing.T) {
 	}{
 		{"vehicles", reflect.TypeFor[vehicle.Vehicle]()},
 		{"odometer_readings", reflect.TypeFor[vehicle.OdometerReading]()},
+		{"fuel_fills", reflect.TypeFor[fuel.Fill]()},
 		{"metrics", reflect.TypeFor[measurement.Metric]()},
 		{"measurement_sets", reflect.TypeFor[measurement.Set]()},
 		{"measurements", reflect.TypeFor[measurement.Reading]()},
@@ -55,15 +64,15 @@ func TestWritableShape(t *testing.T) {
 				if ptr {
 					base = base.Elem()
 				}
-				if name == "" || types[base] == "" {
+				kind := types[base]
+				if base == reflect.TypeFor[pgtype.Numeric]() {
+					kind = numerics[name]
+				}
+				if name == "" || kind == "" {
 					t.Fatalf("unexpected field %s", f.Name)
 				}
 				if _, dup := fields[name]; dup {
 					t.Fatalf("duplicate JSON name %s", name)
-				}
-				kind := types[base]
-				if tt.table == "odometer_readings" && name == "reading" && kind == "numeric" {
-					kind = "numeric(14,4)"
 				}
 				fields[name] = shape{kind, ptr}
 			}

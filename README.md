@@ -11,7 +11,8 @@ This branch is a clean rewrite. The command currently supports
 the earlier application. Integration tests install the
 [archive schema](internal/database/migrations/0001_archive.sql) in fresh
 databases. Go records cover
-[vehicles and odometer readings](internal/vehicle/vehicle.go) and
+[vehicles and odometer readings](internal/vehicle/vehicle.go),
+[fuel fills](internal/fuel/fill.go) and
 [measurements](internal/measurement/measurement.go). Their write and read
 paths are test fixtures.
 Keep existing installations on their published release and follow its

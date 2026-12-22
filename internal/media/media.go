@@ -51,7 +51,8 @@ func (m Metadata) Validate() error {
 }
 
 // HistoryAttachment describes one use of an original on a vehicle, fuel
-// fill, odometer reading, registration, work record or squawk. Each use has its own caption.
+// fill, odometer reading, registration, work record, squawk, measurement set
+// or individual result. Each use has its own caption.
 type HistoryAttachment struct {
 	MediaID           pgtype.UUID  `json:"media_id"`
 	VehicleID         *pgtype.UUID `json:"vehicle_id,omitempty"`
@@ -60,6 +61,8 @@ type HistoryAttachment struct {
 	RegistrationID    *pgtype.UUID `json:"registration_id,omitempty"`
 	WorkRecordID      *pgtype.UUID `json:"work_record_id,omitempty"`
 	SquawkID          *pgtype.UUID `json:"squawk_id,omitempty"`
+	MeasurementID     *pgtype.UUID `json:"measurement_id,omitempty"`
+	MeasurementSetID  *pgtype.UUID `json:"measurement_set_id,omitempty"`
 	Caption           string       `json:"caption,omitempty"`
 }
 
@@ -76,12 +79,10 @@ type Attachment struct {
 	TireID            *pgtype.UUID `json:"tire_id,omitempty"`
 	TireMountingID    *pgtype.UUID `json:"tire_mounting_id,omitempty"`
 	ServiceScheduleID *pgtype.UUID `json:"service_schedule_id,omitempty"`
-	MeasurementID     *pgtype.UUID `json:"measurement_id,omitempty"`
 	EventID           *pgtype.UUID `json:"event_id,omitempty"`
 	ExpenseID         *pgtype.UUID `json:"expense_id,omitempty"`
 	ServiceGuideID    *pgtype.UUID `json:"service_guide_id,omitempty"`
 	LogbookEntryID    *pgtype.UUID `json:"logbook_entry_id,omitempty"`
-	MeasurementSetID  *pgtype.UUID `json:"measurement_set_id,omitempty"`
 }
 
 // Validate checks the upload ID and target selection. PostgreSQL checks

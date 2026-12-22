@@ -194,7 +194,8 @@ func moveWorkshopRecord(ctx context.Context, tx pgx.Tx, id, from, to pgtype.UUID
 }
 
 // WithdrawWorkRecord hides a visit and its service credits at the version
-// from [WorkRecord]. Readings, squawks and original files remain independent.
+// from [WorkRecord]. Correct or withdraw linked observations first. Original files remain independent.
 func WithdrawWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string) error {
-	return withdraw(ctx, db, actor, id, version, visit, "UPDATE public.work_records SET deleted=now() WHERE id=$1")
+	return withdraw(ctx, db, actor, id, version, visit, `UPDATE public.work_records SET deleted=now() WHERE id=$1
+        AND NOT EXISTS (SELECT FROM public.measurement_sets WHERE work_record_id=$1 AND deleted IS NULL)`)
 }

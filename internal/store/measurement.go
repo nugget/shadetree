@@ -1,0 +1,244 @@
+package store
+
+import (
+	"context"
+	"errors"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/measurement"
+	"github.com/nugget/shadetree/internal/validation"
+	"github.com/nugget/shadetree/internal/vehicle"
+)
+
+// MeasurementEntry identifies a complete observation in vehicle history.
+type MeasurementEntry struct {
+	ID pgtype.UUID `json:"id"`
+	measurement.Set
+}
+
+const visibleSets = ` FROM public.measurement_sets s JOIN public.vehicles v ON v.id=s.vehicle_id
+    WHERE s.deleted IS NULL AND v.deleted IS NULL`
+
+// Read the entire observation from one snapshot. Aggregating the generated
+// projection as JSON preserves decimal scale (including zero) and avoids
+// projecting audit columns. UUID order keeps versions stable across edits.
+const setColumns = observationColumns + `,
+    (SELECT json_agg(r ORDER BY r.id) FROM (
+        SELECT m.id,` + resultColumns + ` FROM public.measurements m
+        WHERE m.measurement_set_id=s.id AND m.deleted IS NULL
+    ) r)`
+
+func setDest(s *measurement.Set) []any {
+	return append(observationDest(&s.Observation), &s.Readings)
+}
+
+// MeasurementHistory lists up to [HistoryPageSize] observations in descending
+// local day, instant and ID order. A nil next offset marks the last page.
+func MeasurementHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]MeasurementEntry, *int, error) {
+	const query = "SELECT s.id," + setColumns + visibleSets + ` AND s.vehicle_id=$1
+        ORDER BY s.observed_on DESC,s.observed_at DESC NULLS LAST,s.id DESC LIMIT $2 OFFSET $3`
+	return historyPage(ctx, db, vehicleID, offset, query, func(row pgx.CollectableRow) (MeasurementEntry, error) {
+		var entry MeasurementEntry
+		err := row.Scan(append([]any{&entry.ID}, setDest(&entry.Set)...)...)
+		return entry, err
+	})
+}
+
+// MeasurementSet returns an observation with stable result IDs and a version
+// covering its context and all visible readings.
+func MeasurementSet(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (measurement.Set, string, error) {
+	return observation(ctx, db, id, false)
+}
+
+func observation(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (measurement.Set, string, error) {
+	query := "SELECT " + setColumns + visibleSets + " AND s.id=$1"
+	if lock {
+		// Wait for any earlier edit before taking the snapshot of its readings.
+		var found int
+		if err := db.QueryRow(ctx, "SELECT 1 FROM public.measurement_sets WHERE id=$1 AND deleted IS NULL FOR NO KEY UPDATE", id).Scan(&found); err != nil {
+			return measurement.Set{}, "", recordError(err)
+		}
+		query += " FOR SHARE OF v"
+	}
+	var s measurement.Set
+	if err := db.QueryRow(ctx, query, id).Scan(setDest(&s)...); err != nil {
+		return measurement.Set{}, "", recordError(err)
+	}
+	version, err := recordVersion(id, s)
+	return s, version, err
+}
+
+// CreateMeasurementSet records the context and all readings with one retry
+// receipt. The server assigns reading IDs. Only active metrics accept new uses.
+func CreateMeasurementSet(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, s measurement.Set) (pgtype.UUID, error) {
+	if err := s.Validate(); err != nil {
+		return pgtype.UUID{}, err
+	}
+	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/measurement-sets", s, func(tx pgx.Tx, id pgtype.UUID) error {
+		if err := lockVehicle(ctx, tx, s.VehicleID); err != nil {
+			return err
+		}
+		return saveSet(ctx, tx, id, measurement.Set{}, s, observationInsert)
+	})
+}
+
+// ReplaceMeasurementSet corrects an observation at the version from [MeasurementSet].
+// Include each visible reading ID once. Omit the ID only to append a result.
+// Removing a reading requires [WithdrawMeasurement].
+func ReplaceMeasurementSet(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, s measurement.Set) error {
+	if err := s.Validate(); err != nil {
+		return err
+	}
+	return changeSet(ctx, db, actor, id, version, func(tx pgx.Tx, old measurement.Set) error {
+		if s.VehicleID != old.VehicleID {
+			return validation.Error("use PATCH to change vehicle_id")
+		}
+		return saveSet(ctx, tx, id, old, s, observationUpdate)
+	})
+}
+
+func changeSet(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, change func(pgx.Tx, measurement.Set) error) error {
+	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
+		old, current, err := observation(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if current != version {
+			return ErrStaleRecord
+		}
+		return change(tx, old)
+	})
+}
+
+func saveSet(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, s measurement.Set, query string) error {
+	if err := checkReadingLink(ctx, tx, s.VehicleID, old.OdometerReadingID, s.OdometerReadingID); err != nil {
+		return err
+	}
+	for _, link := range []struct {
+		before, after *pgtype.UUID
+		query         string
+	}{
+		{old.EventID, s.EventID, "SELECT 1 FROM public.events WHERE id=$1 AND vehicle_id=$2 AND deleted IS NULL"},
+		{old.WorkRecordID, s.WorkRecordID, "SELECT 1 FROM public.work_records WHERE id=$1 AND vehicle_id=$2 AND deleted IS NULL FOR SHARE"},
+		{old.SquawkID, s.SquawkID, "SELECT 1 FROM public.squawks WHERE id=$1 AND vehicle_id=$2 AND deleted IS NULL FOR SHARE"},
+	} {
+		if link.after == nil || sameID(link.before, link.after) {
+			continue
+		}
+		var found int
+		err := tx.QueryRow(ctx, link.query, link.after, s.VehicleID).Scan(&found)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return validation.Error("link only visible events, work records and squawks on this vehicle")
+		}
+		if err != nil {
+			return recordError(err)
+		}
+	}
+	s.TimeZone = sourceZone(s.ObservedAt, s.TimeZone)
+	if _, err := tx.Exec(ctx, query, observationArgs(id, s.Observation)...); err != nil {
+		return recordError(err)
+	}
+	return saveResults(ctx, tx, id, old.Readings, s.Readings)
+}
+
+func saveResults(ctx context.Context, tx pgx.Tx, setID pgtype.UUID, old, next []measurement.Reading) error {
+	remaining := make(map[pgtype.UUID]measurement.Result, len(old))
+	for _, r := range old {
+		remaining[*r.ID] = r.Result
+	}
+	type definition struct {
+		kind     string
+		inactive bool
+	}
+	metrics := make(map[pgtype.UUID]definition)
+	for _, r := range next {
+		var previous measurement.Result
+		query, key := resultInsert, setID
+		if r.ID != nil {
+			var ok bool
+			previous, ok = remaining[*r.ID]
+			if !ok {
+				return validation.Error("use each existing reading ID once and omit IDs for new readings")
+			}
+			delete(remaining, *r.ID)
+			query, key = resultUpdate, *r.ID
+		}
+		def, ok := metrics[r.MetricID]
+		if !ok {
+			err := tx.QueryRow(ctx, "SELECT result_kind,deleted IS NOT NULL FROM public.metrics WHERE id=$1 FOR SHARE", r.MetricID).Scan(&def.kind, &def.inactive)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return validation.Error("unknown metric_id")
+			}
+			if err != nil {
+				return recordError(err)
+			}
+			metrics[r.MetricID] = def
+		}
+		if def.inactive && previous.MetricID != r.MetricID {
+			return validation.Error("use an active metric for a new result")
+		}
+		if err := r.ValidateResult(def.kind); err != nil {
+			return err
+		}
+		if r.TireID != nil && !sameID(previous.TireID, r.TireID) {
+			var found int
+			err := tx.QueryRow(ctx, "SELECT 1 FROM public.tires WHERE id=$1 AND deleted IS NULL", r.TireID).Scan(&found)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return validation.Error("link an existing tire")
+			}
+			if err != nil {
+				return recordError(err)
+			}
+		}
+		if _, err := tx.Exec(ctx, query, resultArgs(key, r.Result)...); err != nil {
+			return recordError(err)
+		}
+	}
+	if len(remaining) != 0 {
+		return validation.Error("include every existing reading with its ID or withdraw the unwanted result first")
+	}
+	return nil
+}
+
+// ReassignMeasurementSet moves a standalone observation and its evidence
+// to a different vehicle. Unlink vehicle-specific context before moving it.
+func ReassignMeasurementSet(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, move vehicle.Reassignment) error {
+	return changeSet(ctx, db, actor, id, version, func(tx pgx.Tx, old measurement.Set) error {
+		if old.OdometerReadingID != nil || old.SquawkID != nil || old.WorkRecordID != nil || old.EventID != nil {
+			return validation.Error("unlink the odometer reading, event, visit and squawk before changing vehicles")
+		}
+		if err := lockDestination(ctx, tx, old.VehicleID, move.VehicleID); err != nil {
+			return err
+		}
+		tag, err := tx.Exec(ctx, "UPDATE public.measurement_sets SET vehicle_id=$1 WHERE id=$2", move.VehicleID, id)
+		return moveResult(tag, err)
+	})
+}
+
+// WithdrawMeasurementSet hides a whole observation, its readings and the
+// associated uses of originals at the version from [MeasurementSet].
+func WithdrawMeasurementSet(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string) error {
+	return withdraw(ctx, db, actor, id, version, observation, "UPDATE public.measurement_sets SET deleted=now() WHERE id=$1")
+}
+
+// WithdrawMeasurement hides one result at its set's current version.
+// To remove the last result, withdraw the whole observation instead.
+func WithdrawMeasurement(ctx context.Context, db *pgxpool.Pool, actor, id, readingID pgtype.UUID, version string) error {
+	return changeSet(ctx, db, actor, id, version, func(tx pgx.Tx, old measurement.Set) error {
+		tag, err := tx.Exec(ctx, "UPDATE public.measurements SET deleted=now() WHERE id=$1 AND measurement_set_id=$2 AND deleted IS NULL", readingID, id)
+		if err != nil {
+			return recordError(err)
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrRecordNotFound
+		}
+		if len(old.Readings) == 1 {
+			return validation.Error("withdraw the whole observation to remove its last reading")
+		}
+		return nil
+	})
+}

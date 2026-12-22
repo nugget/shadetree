@@ -15,7 +15,9 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 	err := db.QueryRow(ctx, `SELECT bool_or(pg_has_role(relowner, 'USAGE'))
 		FROM pg_catalog.pg_class WHERE oid IN ('public.api_tokens'::regclass,
 		'public.users'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
-		'public.services'::regclass,'public.workshops'::regclass,'public.technicians'::regclass,
+		'public.metrics'::regclass,'public.measurement_sets'::regclass,'public.measurements'::regclass,
+        'public.events'::regclass,'public.tires'::regclass,
+        'public.services'::regclass,'public.workshops'::regclass,'public.technicians'::regclass,
         'public.work_records'::regclass,'public.work_record_services'::regclass,'public.work_record_technicians'::regclass,
         'public.work_record_squawks'::regclass,'public.squawks'::regclass,'public.squawk_updates'::regclass,
         'public.vehicle_restrictions'::regclass,'public.registrations'::regclass, 'public.registration_renewals'::regclass,
@@ -47,6 +49,11 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 	var ok bool
 	err := db.QueryRow(ctx, `SELECT NOT current_setting('transaction_read_only')::boolean
         AND has_table_privilege('public.api_writes','SELECT')
+        AND has_column_privilege('public.events','id','SELECT')
+        AND has_column_privilege('public.events','vehicle_id','SELECT')
+        AND has_column_privilege('public.events','deleted','SELECT')
+        AND has_column_privilege('public.tires','id','SELECT')
+        AND has_column_privilege('public.tires','deleted','SELECT')
         AND has_table_privilege('public.technicians','SELECT')
         AND has_table_privilege('public.vehicle_restrictions','SELECT')
         AND has_table_privilege('public.registration_renewals','SELECT')

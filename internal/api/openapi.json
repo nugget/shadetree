@@ -63,6 +63,26 @@
             "required": [
               "squawk_id"
             ]
+          },
+          {
+            "properties": {
+              "measurement_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "measurement_id"
+            ]
+          },
+          {
+            "properties": {
+              "measurement_set_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "measurement_set_id"
+            ]
           }
         ],
         "properties": {
@@ -70,6 +90,14 @@
             "type": "string"
           },
           "fuel_fill_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "measurement_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "measurement_set_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -165,6 +193,26 @@
             "required": [
               "squawk_id"
             ]
+          },
+          {
+            "properties": {
+              "measurement_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "measurement_id"
+            ]
+          },
+          {
+            "properties": {
+              "measurement_set_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "measurement_set_id"
+            ]
           }
         ],
         "properties": {
@@ -176,6 +224,14 @@
             "type": "string"
           },
           "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "measurement_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "measurement_set_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -296,6 +352,26 @@
             "required": [
               "squawk_id"
             ]
+          },
+          {
+            "properties": {
+              "measurement_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "measurement_id"
+            ]
+          },
+          {
+            "properties": {
+              "measurement_set_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "measurement_set_id"
+            ]
           }
         ],
         "properties": {
@@ -303,6 +379,20 @@
             "type": "string"
           },
           "fuel_fill_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "measurement_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "measurement_set_id": {
             "format": "uuid",
             "type": [
               "string",
@@ -3719,7 +3809,7 @@
             },
             "example": {
               "error": "Unprocessable Entity",
-              "detail": "another active record still uses this odometer reading"
+              "detail": "another active record still references this entry"
             }
           }
         }
@@ -3823,7 +3913,7 @@
         }
       },
       "SquawkInUse": {
-        "description": "An outstanding restriction or an active visit link prevents withdrawal.",
+        "description": "An outstanding restriction, visit or measurement link prevents withdrawal.",
         "content": {
           "application/json": {
             "schema": {
@@ -3832,6 +3922,20 @@
             "example": {
               "error": "Unprocessable Entity",
               "detail": "release the restriction before withdrawing the squawk"
+            }
+          }
+        }
+      },
+      "VisitInUse": {
+        "description": "Correct or withdraw measurements linked to this visit first.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "another active record still references this entry"
             }
           }
         }
@@ -3886,7 +3990,7 @@
     },
     {
       "name": "Media",
-      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading, registration, work record or squawk it supports. Use a separate creation key for each request."
+      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading, registration, work record, squawk, measurement set or result it supports. Use a separate creation key for each request."
     }
   ],
   "paths": {
@@ -6966,7 +7070,7 @@
           "Squawks"
         ],
         "summary": "Withdraw a mistaken report",
-        "description": "Release any restriction and correct active visit links first. Use the current quoted ETag and send no body. Original files remain downloadable.\n\nMinimum role is **admin**.",
+        "description": "Release any restriction and correct active visit and measurement links first. Use the current quoted ETag and send no body. Original files remain downloadable.\n\nMinimum role is **admin**.",
         "x-shadetree-minimum-role": "admin",
         "parameters": [
           {
@@ -7562,7 +7666,7 @@
           "Work records"
         ],
         "summary": "Withdraw a work record",
-        "description": "Hide this visit, its service credits and its attachments. Squawks, readings and original files remain. Use the quoted ETag and send no body.\n\nMinimum role is **admin**.",
+        "description": "Correct linked measurement sets first. Hide this visit, its service credits and its attachments. Squawks, readings and original files remain. Use the quoted ETag and send no body.\n\nMinimum role is **admin**.",
         "x-shadetree-minimum-role": "admin",
         "parameters": [
           {
@@ -7605,6 +7709,9 @@
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/VisitInUse"
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"
@@ -8067,7 +8174,7 @@
           "Media"
         ],
         "summary": "Attach a file to a record",
-        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id, registration_id, work_record_id or squawk_id. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
+        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id, registration_id, work_record_id, squawk_id, measurement_set_id or measurement_id. Use measurement_set_id for a lab report or measurement_id for a single result. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -8378,7 +8485,7 @@
           "Media"
         ],
         "summary": "List a vehicle’s attachments",
-        "description": "Includes links to the vehicle, its fills, readings, registrations, work records and squawks. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
+        "description": "Includes links to the vehicle, its fills, readings, registrations, work records, squawks, measurement sets and individual results. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {

@@ -11,21 +11,41 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/nugget/shadetree/internal/validation"
 )
 
 // Metric defines the site quantity or condition expected for a [Reading].
 // ResultKind is numeric or boolean. Use a new metric when the meaning changes.
 type Metric struct {
 	Name        string `json:"name"`
-	Description string `json:"description"`
+	Description string `json:"description,omitempty"`
 	ResultKind  string `json:"result_kind"`
 }
 
+// Validate requires a visible label and one of the two supported result kinds.
+func (m Metric) Validate() error {
+	if strings.TrimSpace(m.Name) == "" {
+		return validation.Error("supply a nonblank metric name")
+	}
+	if m.ResultKind != "numeric" && m.ResultKind != "boolean" {
+		return validation.Error("result_kind must be numeric or boolean")
+	}
+	return nil
+}
+
 // Set describes one observation, from a single spot reading to a complete lab panel.
+// Existing readings carry their server IDs on correction. New readings omit them.
+type Set struct {
+	Observation
+	Readings []Reading `json:"readings"`
+}
+
+// Observation is the shared context of a [Set].
 // ObservedOn is the local observation or sample day, independent of the event dates.
 // Leave ObservedAt nil for date-only observations. TimeZone records the source
 // zone or offset when known.
-type Set struct {
+type Observation struct {
 	VehicleID         pgtype.UUID  `json:"vehicle_id"`
 	ObservedOn        pgtype.Date  `json:"observed_on"`
 	ObservedAt        *time.Time   `json:"observed_at,omitempty"`
@@ -35,12 +55,35 @@ type Set struct {
 	WorkRecordID      *pgtype.UUID `json:"work_record_id,omitempty"`
 	SquawkID          *pgtype.UUID `json:"squawk_id,omitempty"`
 	Notes             string       `json:"notes,omitempty"`
-	Readings          []Reading    `json:"readings"`
 }
 
-// Reading is one measured quantity or yes/no finding. Omit unperformed checks.
-// A measured zero and a negative finding both survive JSON serialization.
+// Validate checks shared context before any metric lookups. Result validation
+// also requires the stored metric kind. See [Result.ValidateResult].
+func (s Set) Validate() error {
+	if !s.VehicleID.Valid || !s.ObservedOn.Valid || s.ObservedOn.InfinityModifier != pgtype.Finite {
+		return validation.Error("supply a vehicle and observation day")
+	}
+	if len(s.Readings) == 0 {
+		return validation.Error("include at least one reading")
+	}
+	for _, r := range s.Readings {
+		if !r.MetricID.Valid {
+			return validation.Error("each reading needs a metric_id")
+		}
+	}
+	return validation.ObservationTime(s.ObservedOn, s.ObservedAt, s.TimeZone)
+}
+
+// Reading keeps one result and its stable identity within a set. A nil ID
+// adds a result. A non-nil ID identifies an existing result in that set.
 type Reading struct {
+	ID *pgtype.UUID `json:"id,omitempty"`
+	Result
+}
+
+// Result is one measured quantity or yes/no finding. Omit unperformed checks.
+// A measured zero and a negative finding both survive JSON serialization.
+type Result struct {
 	MetricID     pgtype.UUID     `json:"metric_id"`
 	Position     *string         `json:"position,omitempty"`
 	Point        *string         `json:"point,omitempty"`
@@ -55,19 +98,20 @@ type Reading struct {
 // ValidateResult checks the result against the metric's declared kind.
 // Numeric readings require a finite value and a unit. Boolean findings
 // have no unit or qualifier. Unknown kinds return an error.
-func (r Reading) ValidateResult(kind string) error {
+func (r Result) ValidateResult(kind string) error {
 	switch kind {
 	case "numeric":
-		if r.Value == nil || !r.Value.Valid || r.Value.NaN || r.Value.InfinityModifier != pgtype.Finite || r.Value.Int == nil ||
+		// Unconstrained PostgreSQL numeric permits 131072 whole and 16383 fractional digits.
+		if r.Value == nil || !validation.FitsDecimal(*r.Value, 131072+16383, 16383) ||
 			r.BooleanValue != nil || r.Unit == nil || strings.TrimSpace(*r.Unit) == "" {
-			return fmt.Errorf("need one finite numeric reading and a unit")
+			return validation.Error("need one finite numeric reading and a unit")
 		}
 	case "boolean":
 		if r.BooleanValue == nil || r.Value != nil || r.Unit != nil || r.Qualifier != nil {
-			return fmt.Errorf("need one boolean with no unit or qualifier")
+			return validation.Error("need one boolean with no unit or qualifier")
 		}
 	default:
-		return fmt.Errorf("unsupported result kind")
+		return validation.Error("unsupported result kind")
 	}
 	return nil
 }
@@ -86,7 +130,7 @@ type Pads struct {
 // missing corner or nonfinite depth returns an error and no readings.
 func (p Pads) Readings(metric pgtype.UUID, unit string) ([]Reading, error) {
 	if !metric.Valid {
-		return nil, fmt.Errorf("missing pad metric")
+		return nil, validation.Error("missing pad metric")
 	}
 	out := make([]Reading, 0, 4)
 	for _, corner := range []struct {
@@ -95,7 +139,7 @@ func (p Pads) Readings(metric pgtype.UUID, unit string) ([]Reading, error) {
 	}{
 		{"left_front", p.LF}, {"right_front", p.RF}, {"left_rear", p.LR}, {"right_rear", p.RR},
 	} {
-		r := Reading{MetricID: metric, Position: &corner.pos, Value: corner.v, Unit: &unit}
+		r := Reading{Result: Result{MetricID: metric, Position: &corner.pos, Value: corner.v, Unit: &unit}}
 		if err := r.ValidateResult("numeric"); err != nil {
 			return nil, fmt.Errorf("%s: %w", corner.pos, err)
 		}

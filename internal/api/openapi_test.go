@@ -208,7 +208,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"PATCH " + squawkPath + "/{id}":              edit("SquawkDecision"),
 		"DELETE " + servicesPath + "/{id}":           withdraw,
 		"DELETE " + shopsPath + "/{id}":              withdraw,
-		"DELETE " + workPath + "/{id}":               withdraw,
+		"DELETE " + workPath + "/{id}":               {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
 		"DELETE " + squawkPath + "/{id}":             {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
 		"GET " + renewalPath:                         {success: "200", output: "RegistrationRenewals"},
 		"GET " + fleetPath + "/{id}/registrations":   {success: "200", output: "RegistrationHistory", errors: []int{404}},

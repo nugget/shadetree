@@ -157,7 +157,7 @@ func TestMediaUpgrade(t *testing.T) {
 		"UPDATE media_attachments SET vehicle_id=NULL WHERE false",
 		"UPDATE media_attachments SET odometer_reading_id=NULL WHERE false",
 		"INSERT INTO media_attachments(deleted) SELECT now() WHERE false",
-		"INSERT INTO media_attachments(measurement_id) SELECT NULL::uuid WHERE false",
+		"INSERT INTO media_attachments(expense_id) SELECT NULL::uuid WHERE false",
 		"DELETE FROM media_attachments WHERE false",
 		"DELETE FROM media WHERE false",
 	} {
@@ -305,6 +305,53 @@ func TestWorkshopUpgrade(t *testing.T) {
 		var pe *pgconn.PgError
 		if !errors.As(err, &pe) || pe.Code != "42501" {
 			t.Errorf("expected insufficient privileges for %s, got %v", query, err)
+		}
+	}
+}
+
+func TestMeasurementUpgrade(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	app := dbtest.OpenPool(t, a.AppURL)
+	owner := dbtest.OpenPool(t, a.OwnerURL)
+	versions, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.RunMigrations(ctx, app, versions[:9], discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, `WITH car AS (INSERT INTO vehicles(display_name) VALUES('Example') RETURNING id),
+        metric AS (INSERT INTO metrics(name) VALUES('Depth') RETURNING id),
+        sample AS (INSERT INTO measurement_sets(vehicle_id,observed_on) SELECT id,CURRENT_DATE FROM car RETURNING id)
+        INSERT INTO measurements(measurement_set_id,metric_id,value,unit) SELECT sample.id,metric.id,0.00,'mm' FROM sample,metric`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, app, discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CheckAccess(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err := app.QueryRow(ctx, `SELECT count(*)=1 FROM measurements m JOIN metrics k ON k.id=m.metric_id
+        JOIN measurement_sets s ON s.id=m.measurement_set_id WHERE m.value::text='0.00' AND k.name='Depth'`).Scan(&ok); err != nil || !ok {
+		t.Fatalf("pre-upgrade measurement lost: %v", err)
+	}
+	for _, q := range []string{
+		"UPDATE metrics SET result_kind='boolean' WHERE false",
+		"UPDATE measurements SET measurement_set_id=NULL WHERE false",
+		"UPDATE media_attachments SET measurement_id=NULL WHERE false",
+		"UPDATE media_attachments SET measurement_set_id=NULL WHERE false",
+		"UPDATE measurement_sets SET added_by=NULL WHERE false",
+		"SELECT notes FROM events", "SELECT name FROM tires",
+		"DELETE FROM measurements WHERE false",
+	} {
+		_, err := app.Exec(ctx, q)
+		var pe *pgconn.PgError
+		if !errors.As(err, &pe) || pe.Code != "42501" {
+			t.Errorf("expected insufficient privileges for %s, got %v", q, err)
 		}
 	}
 }

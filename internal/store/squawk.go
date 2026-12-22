@@ -219,8 +219,15 @@ func WithdrawSquawk(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID
 		if len(d.WorkRecordIDs) != 0 {
 			return validation.Error("correct linked visits before withdrawing the squawk")
 		}
-		_, err := tx.Exec(ctx, "UPDATE public.squawks SET deleted=now() WHERE id=$1", id)
-		return recordError(err)
+		tag, err := tx.Exec(ctx, `UPDATE public.squawks SET deleted=now() WHERE id=$1
+            AND NOT EXISTS (SELECT FROM public.measurement_sets WHERE squawk_id=$1 AND deleted IS NULL)`, id)
+		if err != nil {
+			return recordError(err)
+		}
+		if tag.RowsAffected() == 0 {
+			return validation.Error("correct linked measurements before withdrawing the squawk")
+		}
+		return nil
 	})
 }
 

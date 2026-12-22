@@ -1,32 +1,47 @@
 # Shadetree
 
-Shadetree is a self-hosted archive for the vehicles in a home garage or
-small shop. It should answer what happened, what it cost, what needs
-attention next, and which records support each answer.
+[![CI on main](https://github.com/nugget/shadetree/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/nugget/shadetree/actions/workflows/ci.yml?query=branch%3Amain)
+[![Latest release](https://img.shields.io/github/v/release/nugget/shadetree?sort=semver)](https://github.com/nugget/shadetree/releases/latest)
+[![Go Reference](https://pkg.go.dev/badge/github.com/nugget/shadetree/cmd/shadetree.svg)](https://pkg.go.dev/github.com/nugget/shadetree/cmd/shadetree)
+[![Go version](https://img.shields.io/github/go-mod/go-version/nugget/shadetree)](go.mod)
+[![Apache 2.0 license](https://img.shields.io/github/license/nugget/shadetree)](LICENSE)
+
+Shadetree is a self-hosted vehicle archive for home garages and small shops.
+The goal is to keep service history, costs and receipts together so you can
+trace the last oil change back to the invoice and see when the next one is due.
+
+[Installation](docs/install.md#fresh-compose-install) · [Fleet API](docs/design.md#fleet-api) · [Archive design](docs/design.md#archive-schema) · [Roadmap](#roadmap)
 
 ## Status
 
-The rewrite runs an API with one PostgreSQL login. Database commands use
-`SHADETREE_DATABASE_URL` and ignore inherited `PG*` variables. The API listens
-on loopback by default. [Try a fresh Compose install](docs/install.md#fresh-compose-install)
-with a local image and an empty volume.
-[`shadetree start`](docs/install.md#local-fleet-api) applies pending
-migrations before it listens. Use `shadetree user add` to create an
-account and `shadetree token issue` to grant a client access. Any active
-account can list the fleet. Administrators can also create, read and
-replace vehicle profiles.
-Use a fresh PostgreSQL 19 database. There is no importer or upgrade path
-from earlier releases.
+Shadetree currently runs as an HTTP API and a command-line tool. Any active
+account with a token can list the fleet. Administrators can also
+[create, read and replace vehicle profiles](docs/design.md#vehicle-profiles).
 
-Go records cover
-[vehicles and odometer readings](internal/vehicle/vehicle.go),
-[fuel fills](internal/fuel/fill.go),
-[measurements](internal/measurement/measurement.go) and
-[media and attachments](internal/media/media.go). Only vehicle profiles
-have API writes so far.
+The Go data model also covers [odometer readings](internal/vehicle/vehicle.go),
+[fuel fills](internal/fuel/fill.go), [measurements](internal/measurement/measurement.go)
+and [media attachments](internal/media/media.go). Those records don't have
+API endpoints yet.
 
-Keep existing installations on their published release and follow its
-[operator instructions](docs/install.md).
+## Getting started
+
+To try Shadetree locally, you'll need Git, [just](https://just.systems/),
+curl, OpenSSL and Docker with Compose, Buildx and support for amd64 images.
+
+```sh
+git clone https://github.com/nugget/shadetree.git
+cd shadetree
+just install-check
+```
+
+The check creates a test vehicle through the API, restores a backup into a
+second database and retries the same request to check for duplicates. It
+removes both stacks and their volumes when it finishes.
+
+For a persistent development setup, [start a local archive](docs/install.md#fresh-compose-install)
+with a fresh PostgreSQL 19 database. The [local API guide](docs/install.md#local-fleet-api)
+covers `SHADETREE_DATABASE_URL`, accounts and tokens. There is no importer or
+in-place upgrade from the [legacy application](docs/install.md#existing-installations).
 
 ## Scope
 

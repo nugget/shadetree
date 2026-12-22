@@ -21,7 +21,7 @@ func TestConcurrentVehicleWrites(t *testing.T) {
 	ctx := t.Context()
 	db := dbtest.NewPool(t)
 	var actor, key pgtype.UUID
-	if err := db.QueryRow(ctx, "INSERT INTO users(username,is_admin) VALUES ('editor',true) RETURNING id,uuidv7()").Scan(&actor, &key); err != nil {
+	if err := db.QueryRow(ctx, "INSERT INTO users(username,role) VALUES ('editor','admin') RETURNING id,uuidv7()").Scan(&actor, &key); err != nil {
 		t.Fatal(err)
 	}
 	var ids [4]pgtype.UUID

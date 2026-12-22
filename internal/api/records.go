@@ -23,12 +23,12 @@ type recordReceipt struct {
 
 type creator[T any] func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, T) (pgtype.UUID, error)
 
-func createRecord[T any](s server, create creator[T]) http.HandlerFunc {
+func createRecord[T any](s server, create creator[T]) archiveHandler {
 	return createWith(s, create, func(w http.ResponseWriter, r *http.Request, v *T) bool { return s.readJSON(w, r, v) })
 }
 
-func createWith[T any](s server, create creator[T], read func(http.ResponseWriter, *http.Request, *T) bool) http.HandlerFunc {
-	return s.authenticated(func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
+func createWith[T any](s server, create creator[T], read func(http.ResponseWriter, *http.Request, *T) bool) archiveHandler {
+	return func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
 		keys := r.Header.Values("Idempotency-Key")
 		var key pgtype.UUID
 		if len(keys) != 1 || !parseID(keys[0], &key) || key.Bytes == [16]byte{} {
@@ -46,15 +46,15 @@ func createWith[T any](s server, create creator[T], read func(http.ResponseWrite
 		}
 		w.Header().Set("Location", r.URL.Path+"/"+id.String())
 		s.write(r.Context(), w, http.StatusCreated, recordReceipt{id})
-	})
+	}
 }
 
 func readID(r *http.Request, id *pgtype.UUID) bool {
 	return parseID(r.PathValue("id"), id) && r.ContentLength == 0 && len(r.TransferEncoding) == 0 && r.URL.RawQuery == ""
 }
 
-func readRecord[T any](s server, read func(context.Context, *pgxpool.Pool, pgtype.UUID) (T, string, error)) http.HandlerFunc {
-	return s.authenticated(func(w http.ResponseWriter, r *http.Request, _ store.Actor) {
+func readRecord[T any](s server, read func(context.Context, *pgxpool.Pool, pgtype.UUID) (T, string, error)) archiveHandler {
+	return func(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 		var id pgtype.UUID
 		if !readID(r, &id) {
 			s.fail(r.Context(), w, http.StatusBadRequest)
@@ -67,11 +67,11 @@ func readRecord[T any](s server, read func(context.Context, *pgxpool.Pool, pgtyp
 		}
 		w.Header().Set("ETag", `"`+version+`"`)
 		s.write(r.Context(), w, http.StatusOK, v)
-	})
+	}
 }
 
-func replaceRecord[T any](s server, replace func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, string, T) error) http.HandlerFunc {
-	return s.authenticated(func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
+func replaceRecord[T any](s server, replace func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, string, T) error) archiveHandler {
+	return func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
 		var id pgtype.UUID
 		if !parseID(r.PathValue("id"), &id) {
 			s.fail(r.Context(), w, http.StatusBadRequest)
@@ -98,7 +98,7 @@ func replaceRecord[T any](s server, replace func(context.Context, *pgxpool.Pool,
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
-	})
+	}
 }
 
 // pgtype accepts undashed IDs and skips over separator bytes. Keep a single

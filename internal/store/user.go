@@ -14,11 +14,38 @@ import (
 	"github.com/nugget/shadetree/internal/database"
 )
 
+// Role is an account's site-wide archive permission. The zero value grants no access.
+type Role string
+
+const (
+	// Viewer can read the entire fleet, including original files.
+	Viewer Role = "viewer"
+	// Member can also create and correct records throughout the fleet.
+	Member Role = "member"
+	// Admin includes Member access and is required for destructive operations.
+	Admin Role = "admin"
+)
+
+// Allows reports whether r satisfies the operation's minimum role.
+// Unknown roles on either side always deny access.
+func (r Role) Allows(minimum Role) bool {
+	switch minimum {
+	case Viewer:
+		return r == Viewer || r == Member || r == Admin
+	case Member:
+		return r == Member || r == Admin
+	case Admin:
+		return r == Admin
+	default:
+		return false
+	}
+}
+
 // Actor is the local account behind a request. Permissions belong to the
 // account and must be resolved again on each request.
 type Actor struct {
-	ID      pgtype.UUID
-	IsAdmin bool
+	ID   pgtype.UUID
+	Role Role
 }
 
 // A pgx error can include a username or token digest. Preserve the cause
@@ -41,26 +68,37 @@ func administer(ctx context.Context, db *pgxpool.Pool, action func(pgx.Tx) error
 	})
 }
 
-// AddUser creates an enabled account without credentials using the database
-// owner's authority. The username must be nonempty UTF-8 without control
-// characters or surrounding whitespace. Existing names, including disabled
-// accounts, return an error and leave the account unchanged. Use [IssueToken]
-// separately to grant a client access.
-func AddUser(ctx context.Context, db *pgxpool.Pool, username string, isAdmin bool) (Actor, error) {
-	if username == "" || !utf8.ValidString(username) || strings.TrimSpace(username) != username ||
-		strings.IndexFunc(username, unicode.IsControl) >= 0 {
+// AddUser creates an enabled account without credentials. Supply a [Viewer],
+// [Member] or [Admin] and a nonempty UTF-8 name without control characters
+// or surrounding whitespace. Existing names, including disabled accounts,
+// return an error. Use [IssueToken] separately to grant a client access.
+func AddUser(ctx context.Context, db *pgxpool.Pool, username string, role Role) (Actor, error) {
+	return writeUser(ctx, db, username, role, `INSERT INTO public.users(username,role) VALUES ($1,$2)
+            ON CONFLICT (username) DO NOTHING RETURNING id,role`, "username already exists")
+}
+
+// SetRole changes an existing account's site-wide role. Its tokens inherit
+// the new role on their next request. Disabled accounts remain disabled.
+func SetRole(ctx context.Context, db *pgxpool.Pool, username string, role Role) (Actor, error) {
+	return writeUser(ctx, db, username, role, `UPDATE public.users SET role=$2 WHERE username=$1 RETURNING id,role`, "unknown username")
+}
+
+func writeUser(ctx context.Context, db *pgxpool.Pool, username string, role Role, query, missing string) (Actor, error) {
+	if !role.Allows(Viewer) {
+		return Actor{}, errors.New("unknown account role")
+	}
+	if username == "" || !utf8.ValidString(username) || strings.TrimSpace(username) != username || strings.IndexFunc(username, unicode.IsControl) >= 0 {
 		return Actor{}, errors.New("expected a nonempty UTF-8 username without control characters or surrounding whitespace")
 	}
 	var user Actor
 	err := administer(ctx, db, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `INSERT INTO public.users(username,is_admin) VALUES ($1,$2)
-			ON CONFLICT (username) DO NOTHING RETURNING id,is_admin`, username, isAdmin).Scan(&user.ID, &user.IsAdmin)
+		return tx.QueryRow(ctx, query, username, role).Scan(&user.ID, &user.Role)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return Actor{}, errors.New("username already exists")
+		return Actor{}, errors.New(missing)
 	}
 	if err != nil {
-		return Actor{}, &accountError{"add user", err}
+		return Actor{}, &accountError{"save user", err}
 	}
 	return user, nil
 }

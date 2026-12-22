@@ -17,7 +17,7 @@ import (
 // accounts. Callers must not disclose which condition failed.
 var ErrUnauthorized = errors.New("invalid credential")
 
-const actorQuery = `SELECT u.id,u.is_admin FROM public.api_tokens t
+const actorQuery = `SELECT u.id,u.role FROM public.api_tokens t
 	JOIN public.users u ON u.id=t.user_id
 	WHERE t.token_hash=$1 AND u.disabled IS NULL AND t.revoked IS NULL
 	AND (t.expires IS NULL OR t.expires > statement_timestamp())`
@@ -32,7 +32,7 @@ func Authenticate(ctx context.Context, db *pgxpool.Pool, secret string) (Actor, 
 	}
 	digest := sha256.Sum256([]byte(secret))
 	var actor Actor
-	err := db.QueryRow(ctx, actorQuery, digest[:]).Scan(&actor.ID, &actor.IsAdmin)
+	err := db.QueryRow(ctx, actorQuery, digest[:]).Scan(&actor.ID, &actor.Role)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Actor{}, ErrUnauthorized
 	}

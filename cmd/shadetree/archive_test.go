@@ -121,16 +121,16 @@ func TestStartupGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 	exec("REVOKE UPDATE (caption) ON public.media_attachments FROM " + a.Login)
-	refuse("serve", a.AppURL, "media and attachment grants")
+	refuse("serve", a.AppURL, "public.media_attachments grants")
 	if _, err := owner.Exec(t.Context(), "REVOKE UPDATE (reading) ON public.odometer_readings FROM "+a.Login); err != nil {
 		t.Fatal(err)
 	}
-	refuse("serve", a.AppURL, "odometer and fuel grants")
+	refuse("serve", a.AppURL, "public.odometer_readings grants")
 	if _, err := owner.Exec(t.Context(), "REVOKE UPDATE (display_name) ON public.vehicles FROM "+a.Login); err != nil {
 		t.Fatal(err)
 	}
-	refuse("serve", a.AppURL, "vehicle and retry receipt grants")
-	refuse("start", a.AppURL, "vehicle and retry receipt grants")
+	refuse("serve", a.AppURL, "public.vehicles grants")
+	refuse("start", a.AppURL, "public.vehicles grants")
 	if _, err := owner.Exec(t.Context(), "INSERT INTO public.schema_migrations(version,name) VALUES (9999,'9999_future.sql')"); err != nil {
 		t.Fatal(err)
 	}

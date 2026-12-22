@@ -42,64 +42,47 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 	}
 	var ok bool
 	err := db.QueryRow(ctx, `SELECT NOT current_setting('transaction_read_only')::boolean
-		AND has_table_privilege('public.api_writes','SELECT')
-		AND has_table_privilege('public.vehicles','SELECT')
-		AND has_column_privilege('public.vehicles','id','INSERT')
-		AND (SELECT bool_and(has_column_privilege('public.api_writes',col,'INSERT'))
-			FROM unnest(ARRAY['user_id','request_key','request_hash']) AS col)
-		AND (SELECT bool_and(has_column_privilege('public.vehicles',col,'INSERT')
-			AND has_column_privilege('public.vehicles',col,'UPDATE'))
-			FROM unnest(ARRAY['display_name','vehicle_type','make','model','trim','model_year',
-				'vin','manufacturer_serial','first_in_service_on','notes','acquired_on',
-				'odometer_in_id','retired_on','odometer_out_id','plate','odometer_unit']) AS col)`).Scan(&ok)
+        AND has_table_privilege('public.api_writes','SELECT')
+        AND has_table_privilege('public.fuel_fill_prices','SELECT')
+        AND has_column_privilege('public.media_attachments','added','SELECT')
+        AND (SELECT bool_and(has_column_privilege('public.api_writes',col,'INSERT'))
+             FROM unnest(ARRAY['user_id','request_key','request_hash']) AS col)`).Scan(&ok)
 	if err != nil {
 		return fmt.Errorf("check application grants: %w", database.Redact(err))
 	}
 	if !ok {
-		return errors.New("application login requires vehicle and retry receipt grants")
+		return errors.New("application login requires writable archive access, receipt grants and history views")
 	}
-	if err := checkHistoryAccess(ctx, db); err != nil {
-		return err
-	}
-	return checkMediaAccess(ctx, db)
-}
 
-// The catalog test keeps these two tables' writable columns in sync with
-// their Go types. The login can set identity and ownership only at creation.
-func checkHistoryAccess(ctx context.Context, db *pgxpool.Pool) error {
-	var ok bool
-	err := db.QueryRow(ctx, `SELECT has_table_privilege('public.fuel_fill_prices','SELECT')
-		AND bool_and(has_table_privilege(attrelid,'SELECT')
-		    AND has_column_privilege(attrelid,attnum,'INSERT')
-		    AND (attname IN ('id','vehicle_id') OR has_column_privilege(attrelid,attnum,'UPDATE')))
-		FROM pg_catalog.pg_attribute
-		WHERE attrelid IN ('public.odometer_readings'::regclass,'public.fuel_fills'::regclass)
-		AND attnum > 0 AND NOT attisdropped AND attgenerated=''
-		AND attname NOT IN ('added','changed','deleted','added_by','changed_by')`).Scan(&ok)
-	if err != nil {
-		return fmt.Errorf("check history grants: %w", database.Redact(err))
-	}
-	if !ok {
-		return errors.New("application login requires odometer and fuel grants")
+	for _, g := range archiveGrants() {
+		if err := g.check(ctx, db); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
-func checkMediaAccess(ctx context.Context, db *pgxpool.Pool) error {
+// The generator supplies the columns for each operation. Attachments have
+// column-level read grants because some targets are outside the API.
+type writeGrants struct {
+	table          string
+	insert, update []string
+}
+
+func (g writeGrants) check(ctx context.Context, db *pgxpool.Pool) error {
 	var ok bool
-	err := db.QueryRow(ctx, `SELECT has_table_privilege('public.media','SELECT')
-        AND (SELECT bool_and(has_column_privilege('public.media',col,'INSERT')
-             AND (col IN ('id','content') OR has_column_privilege('public.media',col,'UPDATE')))
-             FROM unnest(ARRAY['id','content','content_type','original_filename','source','source_reference']) AS col)
-        AND has_column_privilege('public.media_attachments','caption','UPDATE')
-        AND (SELECT bool_and(has_column_privilege('public.media_attachments',col,'SELECT')
-             AND (col IN ('added','deleted') OR has_column_privilege('public.media_attachments',col,'INSERT')))
-             FROM unnest(ARRAY['id','media_id','vehicle_id','fuel_fill_id','odometer_reading_id','caption','added','deleted']) AS col)`).Scan(&ok)
+	err := db.QueryRow(ctx, `SELECT
+        (has_table_privilege($1,'SELECT') OR $1::text='public.media_attachments')
+        AND has_column_privilege($1,'deleted','SELECT')
+        AND (SELECT bool_and(has_column_privilege($1,col,'SELECT') AND has_column_privilege($1,col,'INSERT'))
+            FROM unnest($2::text[]) AS col)
+        AND (SELECT bool_and(has_column_privilege($1,col,'UPDATE'))
+            FROM unnest($3::text[]) AS col)`, g.table, g.insert, g.update).Scan(&ok)
 	if err != nil {
-		return fmt.Errorf("check media grants: %w", database.Redact(err))
+		return fmt.Errorf("check %s grants: %w", g.table, database.Redact(err))
 	}
 	if !ok {
-		return errors.New("application login requires media and attachment grants")
+		return fmt.Errorf("application login requires %s grants", g.table)
 	}
 	return nil
 }

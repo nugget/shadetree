@@ -75,9 +75,9 @@ conventions AS (
              WHEN column_name IN ('added','changed','deleted','disabled','expires','revoked','released','closed','observed')
                OR right(column_name,3) = '_at' THEN 'timestamp with time zone'
              WHEN right(column_name,3) = '_on' OR column_name IN ('scheduled_for','renew_by') THEN 'date'
-             WHEN column_name IN ('expected','card_present','partial','fuel_economy_reset','enabled','is_admin','boolean_value') THEN 'boolean'
+             WHEN column_name IN ('expected','card_present','partial','fuel_economy_reset','enabled','boolean_value') THEN 'boolean'
              WHEN column_name IN ('token_hash','request_hash') THEN 'bytea'
-             WHEN column_name IN ('unit','currency','time_zone','payment_wallet','payment_source','result_kind')
+             WHEN column_name IN ('unit','currency','time_zone','role','payment_wallet','payment_source','result_kind')
                OR right(column_name,5) = '_unit' THEN 'text'
            END AS expected_type
     FROM inventory

@@ -64,13 +64,14 @@ or a production server for these tests.
 ### Fresh Compose install
 
 Run `just install-check` to try first boot and recovery with disposable
-data. It builds the local amd64 image, issues an ordinary user token and
+data. It builds the local amd64 image, issues a member token and
 creates a vehicle, a fill with a reading and an attached file over HTTP.
-It restores a dump into a second project with fresh database passwords,
-retries the writes with the original token and keys, compares the histories
-and checks the downloaded bytes against the original. It removes
-both projects and their volumes on exit. This checks the
-rewrite only. It leaves the legacy stack and its files alone.
+It changes the account to viewer, restores a dump into a second project
+with fresh database passwords and verifies that the token can read but
+cannot repeat a write. It restores member access, retries the writes with
+the original token and keys, compares the histories and checks the file
+byte for byte. It removes both projects and their volumes on exit.
+It leaves the legacy stack and its files alone.
 
 For a persistent development archive, use the
 [rewrite stack](../deploy/compose.rewrite.yaml) on a local Docker Engine
@@ -145,7 +146,7 @@ scripts and document on the same origin. The proxy rule above covers all
 of them.
 
 1. [Issue a token](#local-fleet-api) and enter just the token under
-   **Authentication**. Use an ordinary account to explore the fleet.
+   **Authentication**. Use a viewer account for read-only exploration.
 2. Open **List the active fleet**, select **Test Request** and send it.
    The response includes the ID to use for a profile request.
 3. Reload the page to clear the token. Keep copied requests private.
@@ -205,18 +206,24 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
    development listener speaks plain HTTP. In a container, loopback
    is private to its network namespace.
 3. In another private terminal with the same database URL, create the
-   accounts you need. The first account has ordinary access unless you
-   include `--admin`.
+   accounts you need. Choose a [site-wide role](design.md#account-roles).
+   The default is member, including for the first account.
 
    ```sh
    dist/shadetree user add operator
+   dist/shadetree user add reader --viewer
    dist/shadetree user add editor --admin
    ```
 
    Choose a nonempty username without a leading dash, control characters
-   or surrounding whitespace. The command returns `id` and `is_admin` as
-   JSON. Reusing a name leaves the existing account unchanged and returns
-   an error, even if the account is disabled.
+   or surrounding whitespace. Reusing a name leaves the existing account
+   unchanged and returns an error, even if the account is disabled.
+
+   To change an existing account, use `dist/shadetree user set-role reader --member`.
+   Choose exactly one of `--viewer`, `--member` or `--admin`. All existing tokens
+   use the new role on their next request. Changing the role leaves disabled
+   accounts disabled. Both commands return `id`, `role` and the compatibility
+   field `is_admin` as JSON.
 
    In a development container named `shadetree`, use
    `docker exec shadetree /shadetree user add operator` for the first example.
@@ -228,10 +235,10 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
    use the ID from the diagnostic to revoke the credential.
 5. Request `GET http://127.0.0.1:8080/api/v1/vehicles` with one
    `Authorization: Bearer <token>` header. Keep the token out of URLs.
-   Every enabled account can read the [fleet summary](design.md#fleet-api)
-   and create, read and replace [full profiles](design.md#vehicle-profiles),
-   odometer readings and fuel fills. It can also upload and download
-   originals, create attachments and correct descriptions and captions.
+   Viewers can read the [fleet summary](design.md#fleet-api),
+   [full profiles](design.md#vehicle-profiles), history and original files.
+   Members and administrators can also create and edit records and upload
+   originals. A valid token with insufficient access receives HTTP 403.
    Use `dist/shadetree token revoke ID` to withdraw a credential.
 
 ### Upgrading a rewrite database
@@ -241,6 +248,12 @@ download original files, including receipt details and embedded photo
 locations. Tokens also grant access to full profiles, odometer readings,
 fuel fills and their attachments. Revoke tokens whose holders should
 have less access. There is no summary-only token scope.
+
+Migration `0005` converts regular accounts to members and keeps
+administrators as administrators. Existing tokens remain valid under
+the same expiry, revocation and account rules. No one becomes a viewer
+automatically. Use `user set-role USER --viewer` to remove write access.
+Tools that read `users.is_admin` directly must switch to `users.role`.
 
 Migration `0003` grants access to fuel and odometer history. Migration
 `0004` grants access to originals and links. Both preserve existing rows.

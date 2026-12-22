@@ -4,7 +4,8 @@
 // start to migrate and serve with one application login. Use migrate and
 // serve separately to control the upgrade or withhold owner access at runtime.
 // Use health to probe the local server and its database connection.
-// Use user add to provision an account. Only token issue prints a secret.
+// Use user add to provision an account and user set-role to change its access.
+// Only token issue prints a secret.
 // Keep its output private.
 package main
 
@@ -67,7 +68,7 @@ func runme(ctx context.Context, stdout, stderr io.Writer, args []string, getenv 
 	return nil
 }
 
-const usage = "usage: shadetree version | start | health | migrate | user add USER [--admin] | token issue USER NAME [EXPIRY] | token revoke ID | serve"
+const usage = "usage: shadetree version | start | health | migrate | user add USER [--viewer|--member|--admin] | user set-role USER (--viewer|--member|--admin) | token issue USER NAME [EXPIRY] | token revoke ID | serve"
 
 func runCommand(ctx context.Context, args []string, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
 	if err := ctx.Err(); err != nil {
@@ -85,8 +86,8 @@ func runCommand(ctx context.Context, args []string, output io.Writer, logger *sl
 		return health(ctx, getenv)
 	case len(args) == 1 && args[0] == "migrate":
 		return migrate(ctx, logger, getenv)
-	case len(args) >= 2 && args[0] == "user" && args[1] == "add":
-		return addUser(ctx, args[2:], output, getenv)
+	case len(args) >= 2 && args[0] == "user" && (args[1] == "add" || args[1] == "set-role"):
+		return saveUser(ctx, args[1:], output, getenv)
 	case len(args) >= 2 && args[0] == "token":
 		return token(ctx, args[1:], output, getenv)
 	default:

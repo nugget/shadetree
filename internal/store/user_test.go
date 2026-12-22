@@ -19,8 +19,8 @@ func TestAddUser(t *testing.T) {
 	}
 	owner := dbtest.OpenPool(t, a.OwnerURL)
 	const name = "Équipe d'essai"
-	user, err := AddUser(ctx, db, name, false)
-	if err != nil || !user.ID.Valid || user.IsAdmin {
+	user, err := AddUser(ctx, db, name, Member)
+	if err != nil || !user.ID.Valid || user.Role != Member {
 		t.Fatalf("expected an ordinary first account: %v", err)
 	}
 	if err := database.CheckLogin(ctx, db); err != nil {
@@ -32,7 +32,7 @@ func TestAddUser(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		got, err := AddUser(ctx, db, name, true)
+		got, err := AddUser(ctx, db, name, Admin)
 		if err == nil || err.Error() != "username already exists" || got != (Actor{}) {
 			t.Fatal("expected a duplicate error without account details")
 		}
@@ -40,7 +40,7 @@ func TestAddUser(t *testing.T) {
 			t.Fatal(err)
 		}
 		var unchanged bool
-		err = owner.QueryRow(ctx, `SELECT username=$2 AND NOT is_admin AND (disabled IS NOT NULL)=$3
+		err = owner.QueryRow(ctx, `SELECT username=$2 AND role='member' AND (disabled IS NOT NULL)=$3
 			AND NOT EXISTS (SELECT FROM api_tokens) FROM users WHERE id=$1`, user.ID, name, disabled).Scan(&unchanged)
 		if err != nil || !unchanged {
 			t.Fatalf("unexpected account state or credential: %v", err)
@@ -51,8 +51,29 @@ func TestAddUser(t *testing.T) {
 func TestInvalidUsername(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{"", " ", " leading", "trailing\u00a0", "in\nside", "a\x00b", "\xff"} {
-		if got, err := AddUser(t.Context(), nil, name, true); err == nil || got != (Actor{}) {
+		if got, err := AddUser(t.Context(), nil, name, Admin); err == nil || got != (Actor{}) {
 			t.Fatal("expected invalid username to fail before database access")
+		}
+	}
+}
+
+func TestRoleAccess(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		role               Role
+		read, write, admin bool
+	}{
+		{Viewer, true, false, false}, {Member, true, true, false}, {Admin, true, true, true},
+		{"", false, false, false}, {"unknown", false, false, false},
+	} {
+		if tc.role.Allows(Viewer) != tc.read || tc.role.Allows(Member) != tc.write || tc.role.Allows(Admin) != tc.admin ||
+			tc.role.Allows("") || tc.role.Allows("unknown") {
+			t.Errorf("unexpected permissions for %q", tc.role)
+		}
+	}
+	for _, role := range []Role{"", "unknown"} {
+		if _, err := AddUser(t.Context(), nil, "operator", role); err == nil {
+			t.Fatal("accepted unknown role")
 		}
 	}
 }

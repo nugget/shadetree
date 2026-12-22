@@ -35,9 +35,9 @@ type errorResponse struct {
 // New returns a concurrent handler for the v1 API and GET /healthz. Supply
 // the application pool checked by [store.CheckAccess] and a non-nil logger.
 // The caller owns the pool and sets socket deadlines. Each API request has
-// five seconds for database work. Any enabled account with a token can read
-// and edit vehicle records, upload and retrieve originals, and attach
-// them to vehicles, odometer readings and fuel fills. The reference and
+// five seconds for database work. Every enabled account with a token can read
+// the archive and download originals. Only members and administrators can
+// create or edit records and upload files. The reference and
 // OpenAPI document contain only static examples and require no token.
 // The probe accepts only loopback peers
 // and returns 204 if the pool can reach PostgreSQL or 503 if it cannot.
@@ -46,39 +46,46 @@ func New(db *pgxpool.Pool, logger *slog.Logger) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
 	s.reference(mux)
-	for pattern, handler := range s.archiveRoutes() {
-		mux.HandleFunc(pattern, handler)
+	for pattern, route := range s.archiveRoutes() {
+		mux.HandleFunc(pattern, s.authenticated(route))
 	}
 	return mux
 }
 
+type archiveHandler func(http.ResponseWriter, *http.Request, store.Actor)
+
+type archiveRoute struct {
+	minimum store.Role
+	handle  archiveHandler
+}
+
 // Keep the patterns enumerable so tests can compare both directions with OpenAPI.
-func (s server) archiveRoutes() map[string]http.HandlerFunc {
-	return map[string]http.HandlerFunc{
-		"GET /api/v1/vehicles":      s.authenticated(s.vehicles),
-		"POST /api/v1/vehicles":     createRecord(s, store.CreateVehicle),
-		"GET /api/v1/vehicles/{id}": readRecord(s, store.VehicleProfile),
-		"PUT /api/v1/vehicles/{id}": replaceRecord(s, store.ReplaceVehicle),
+func (s server) archiveRoutes() map[string]archiveRoute {
+	return map[string]archiveRoute{
+		"GET /api/v1/vehicles":      {store.Viewer, s.vehicles},
+		"POST /api/v1/vehicles":     {store.Member, createRecord(s, store.CreateVehicle)},
+		"GET /api/v1/vehicles/{id}": {store.Viewer, readRecord(s, store.VehicleProfile)},
+		"PUT /api/v1/vehicles/{id}": {store.Member, replaceRecord(s, store.ReplaceVehicle)},
 
-		"GET /api/v1/vehicles/{id}/odometer-readings": s.authenticated(s.readings),
-		"POST /api/v1/odometer-readings":              createRecord(s, store.CreateReading),
-		"GET /api/v1/odometer-readings/{id}":          readRecord(s, store.OdometerReading),
-		"PUT /api/v1/odometer-readings/{id}":          replaceRecord(s, store.ReplaceReading),
+		"GET /api/v1/vehicles/{id}/odometer-readings": {store.Viewer, s.readings},
+		"POST /api/v1/odometer-readings":              {store.Member, createRecord(s, store.CreateReading)},
+		"GET /api/v1/odometer-readings/{id}":          {store.Viewer, readRecord(s, store.OdometerReading)},
+		"PUT /api/v1/odometer-readings/{id}":          {store.Member, replaceRecord(s, store.ReplaceReading)},
 
-		"GET /api/v1/vehicles/{id}/fuel-fills": s.authenticated(s.fills),
-		"POST /api/v1/fuel-fills":              createRecord(s, store.CreateFill),
-		"GET /api/v1/fuel-fills/{id}":          readRecord(s, store.FuelFill),
-		"PUT /api/v1/fuel-fills/{id}":          replaceRecord(s, store.ReplaceFill),
+		"GET /api/v1/vehicles/{id}/fuel-fills": {store.Viewer, s.fills},
+		"POST /api/v1/fuel-fills":              {store.Member, createRecord(s, store.CreateFill)},
+		"GET /api/v1/fuel-fills/{id}":          {store.Viewer, readRecord(s, store.FuelFill)},
+		"PUT /api/v1/fuel-fills/{id}":          {store.Member, replaceRecord(s, store.ReplaceFill)},
 
-		"POST /api/v1/media":             createWith(s, store.CreateMedia, s.readUpload),
-		"GET /api/v1/media/{id}":         readRecord(s, store.Media),
-		"PUT /api/v1/media/{id}":         replaceRecord(s, store.ReplaceMetadata),
-		"GET /api/v1/media/{id}/content": s.authenticated(s.download),
+		"POST /api/v1/media":             {store.Member, createWith(s, store.CreateMedia, s.readUpload)},
+		"GET /api/v1/media/{id}":         {store.Viewer, readRecord(s, store.Media)},
+		"PUT /api/v1/media/{id}":         {store.Member, replaceRecord(s, store.ReplaceMetadata)},
+		"GET /api/v1/media/{id}/content": {store.Viewer, s.download},
 
-		"GET /api/v1/vehicles/{id}/media-attachments": s.authenticated(s.attachments),
-		"POST /api/v1/media-attachments":              createRecord(s, store.CreateAttachment),
-		"GET /api/v1/media-attachments/{id}":          readRecord(s, store.Attachment),
-		"PUT /api/v1/media-attachments/{id}":          replaceRecord(s, store.ReplaceAttachment),
+		"GET /api/v1/vehicles/{id}/media-attachments": {store.Viewer, s.attachments},
+		"POST /api/v1/media-attachments":              {store.Member, createRecord(s, store.CreateAttachment)},
+		"GET /api/v1/media-attachments/{id}":          {store.Viewer, readRecord(s, store.Attachment)},
+		"PUT /api/v1/media-attachments/{id}":          {store.Member, replaceRecord(s, store.ReplaceAttachment)},
 	}
 }
 
@@ -98,7 +105,7 @@ func (s server) health(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s server) authenticated(next func(http.ResponseWriter, *http.Request, store.Actor)) http.HandlerFunc {
+func (s server) authenticated(route archiveRoute) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
@@ -116,7 +123,11 @@ func (s server) authenticated(next func(http.ResponseWriter, *http.Request, stor
 			s.databaseError(ctx, w, err)
 			return
 		}
-		next(w, r.WithContext(ctx), actor)
+		if !actor.Role.Allows(route.minimum) {
+			s.fail(ctx, w, http.StatusForbidden)
+			return
+		}
+		route.handle(w, r.WithContext(ctx), actor)
 	}
 }
 

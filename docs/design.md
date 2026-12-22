@@ -31,16 +31,19 @@ archive that a person can maintain through the API.
 
 ## Archive schema
 
-The [initial migration](../internal/database/migrations/0001_archive.sql)
-is the source of truth for storage. It includes the column definitions,
-comments, relationships, reporting views, a blank site settings row and
+Numbered PostgreSQL migrations define storage. The
+[initial migration](../internal/database/migrations/0001_archive.sql)
+includes column definitions, comments, relationships, reporting views,
+a blank site settings row and
 three editable starter services. It contains no accounts or vehicles.
 The [initial grants](../internal/database/migrations/0002_api_access.sql),
 [history grants](../internal/database/migrations/0003_fuel_history_access.sql)
 and [media grants](../internal/database/migrations/0004_media_access.sql)
-give the login the operations the API needs. Migration runs before the
-default server starts. The runner checks file names and their
-sequence. The earlier application's first file has a different name.
+give the login the operations the API needs.
+[Account roles](../internal/database/migrations/0005_account_roles.sql)
+preserve existing access as the site adds read-only accounts.
+The server migrates before startup by default. The runner checks file
+names and their sequence. The earlier application's first file has a different name.
 
 - **Vehicle history.** Separate the vehicle's identity from dated odometer
   readings. Retirement preserves history. A logbook entry can stand alone.
@@ -73,14 +76,38 @@ The [type audit](../internal/database/testdata/type-audit.sql) and
 catalog. Run them in a SQL client to inspect the design. The tests run the
 same queries against each fresh migration.
 
-The [catalog test](../internal/database/records_test.go) checks writable
-Go fields against PostgreSQL column names, types and nullability.
+### Record bindings
+
+Each public record has an explicit Go type. For example, [fuel.Fill](../internal/fuel/fill.go)
+defines the fields a client can replace. The create request can also
+include a new odometer observation. Only the history response adds the
+derived unit price. A database column alone never adds an API field.
+
+For a new writable field, add a forward migration with the column and
+grants, update the domain type and run `just bindings` and `just openapi`.
+The [binding generator](../internal/store/bindgen/generate_test.go) uses
+the Go fields and their JSON names to write [static SQL and pgx arguments](../internal/store/bindings_gen.go),
+scan destinations and required grants. Register new records explicitly.
+Mark fields fixed when they belong in an insert but must stay unchanged
+on replacement. Keep validation, transactions, visibility, locking and
+derived data in the domain and store code.
+
+The [catalog test](../internal/database/records_test.go) checks names,
+types and nullability. The [grant test](../internal/store/grants_test.go)
+compares actual insert and update permissions with the generated lists.
+Exercise new fields through both the API and a direct read by column name.
+
+Preserve the order and JSON encoding of existing Go fields. Retry receipts
+and ETags depend on the encoded values, including field order. Reordering
+keys in a client request is safe because the API decodes it first.
+The [compatibility test](../internal/api/roundtrip_test.go) exercises a
+previously issued receipt and ETag.
 
 ## Database privileges
 
 One PostgreSQL login handles all API requests. The default setup lets it
-assume the database owner with `SET LOCAL ROLE` during migrations, account
-creation and token administration. The owner has no login. The server discovers
+assume the database owner with `SET LOCAL ROLE` for migrations, account
+changes and token administration. The owner has no login. The server discovers
 it from PostgreSQL and rejects a login that already inherits ownership.
 Each migration grants access to `SESSION_USER`, the original login, even
 when `CURRENT_USER` is the owner. A commit or rollback restores the login's
@@ -111,9 +138,28 @@ name. It adds the vehicle type, make, model, trim, model year and odometer
 unit when known. The query leaves VINs, plates, serial numbers, notes and
 ownership details in the archive.
 
-`user add` creates an enabled account without credentials. Only an
-explicit `--admin` grants administrator access. Usernames stay reserved
-when accounts are disabled.
+### Account roles
+
+One account has one role across the installation. All three roles can
+read full profiles, history and original files. Technician participation
+describes who performed work and carries no additional permissions.
+
+| Role | Access |
+| --- | --- |
+| `viewer` | Read the shared archive, including private fields and downloads. |
+| `member` | Also create and correct records, upload files and attach them. |
+| `admin` | Member access, plus any future destructive archive operations. |
+
+There are no destructive API routes yet. Account administration stays
+on the CLI and requires a database login that can assume the owner role.
+`user add` defaults to member, even for the first account. Specify
+`--viewer` or `--admin` to choose a different role. `user set-role` requires
+an explicit role. Disabled accounts keep their names and remain disabled
+after a role change.
+
+The API authenticates and checks the minimum role before parsing a body
+or looking up a record or retry receipt. Invalid credentials return 401.
+An authenticated user with insufficient permissions receives 403.
 
 `token issue` creates a random bearer token for an enabled user. PostgreSQL
 stores its SHA-256 digest. Each request checks the credential and reads
@@ -127,7 +173,9 @@ authority, with no separate scopes. The server has no user or token routes.
 Register archive routes in [`server.archiveRoutes`](../internal/api/api.go).
 Describe their operations, headers, responses and synthetic examples in
 the [OpenAPI 3.1 document](../internal/api/openapi.json). Run
-`just openapi` to regenerate `components.schemas` from the Go JSON types.
+`just openapi` to refresh `components.schemas` from the Go JSON types.
+The route's minimum role supplies the human-readable description,
+`x-shadetree-minimum-role` and the 403 response where applicable.
 The [schema generator](../internal/api/schemas_test.go) maps dates and
 UUIDs and decimal measurements to their wire formats. A vehicle creation
 request excludes odometer links. JSON requests allow explicit `null` for
@@ -150,9 +198,8 @@ browser before shipping an update.
 
 ### Vehicle profiles
 
-Every enabled account can create, read and replace profiles. Authenticate
-before reading the profile or processing a write. Profiles include private
-identifiers and notes. Keep them out of logs. There is no deletion route.
+All roles can read profiles. Members and administrators can create and
+replace them. Profiles include private identifiers and notes. Keep them out of logs. There is no deletion route.
 
 - `POST /api/v1/vehicles` creates a profile. Supply a new nonzero UUID in
   `Idempotency-Key` for each logical creation. A display name is sufficient,
@@ -182,9 +229,10 @@ available. An uncertain PUT can be checked by reading the profile again.
 
 ### Vehicle history API
 
-Every enabled account can read or correct history, including records for
-retired vehicles. A withdrawn vehicle or record returns 404. Use the same
-JSON, authentication, retry and version rules as for profiles.
+All roles can read history, including records for retired vehicles.
+Members and administrators can add or correct entries. A withdrawn
+vehicle or record returns 404. Use the same JSON, authentication,
+retry and version rules as for profiles.
 
 | Action | Odometer | Fuel |
 | --- | --- | --- |
@@ -274,10 +322,11 @@ a test fixture and uses the shared create transaction.
 
 ## Media and attachments
 
-Upload a file once, then attach it to each record it supports. Every enabled
-account with a token can retrieve an original by ID, even before the first
-attachment. Keep the upload ID until the file is linked. The API lists
-attachments by vehicle and has no inbox for unlinked files.
+Members and administrators can upload a file once and attach it to each
+record it supports. All three roles can retrieve an original by ID,
+even before the first attachment. Keep the upload ID until the file is
+linked. The API lists attachments by vehicle and has no inbox for
+unlinked files.
 
 1. Send `POST /api/v1/media` with a fresh `Idempotency-Key` and a
    `multipart/form-data` body. Put the original bytes in the `file` part

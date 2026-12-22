@@ -94,8 +94,10 @@ func provision(t *testing.T, raw, username string, isAdmin bool) (pgtype.UUID, t
 	t.Helper()
 	admin := setting(databaseURL, raw)
 	args := []string{"user", "add", username}
+	role := "member"
 	if isAdmin {
 		args = append(args, "--admin")
+		role = "admin"
 	}
 	var output, diagnostics bytes.Buffer
 	if err := runme(t.Context(), &output, &diagnostics, args, admin); err != nil {
@@ -104,12 +106,13 @@ func provision(t *testing.T, raw, username string, isAdmin bool) (pgtype.UUID, t
 	var user struct {
 		ID      pgtype.UUID `json:"id"`
 		IsAdmin *bool       `json:"is_admin"`
+		Role    string      `json:"role"`
 	}
 	decoder := json.NewDecoder(&output)
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&user); err != nil || !user.ID.Valid || user.IsAdmin == nil || *user.IsAdmin != isAdmin ||
+	if err := decoder.Decode(&user); err != nil || !user.ID.Valid || user.IsAdmin == nil || *user.IsAdmin != isAdmin || user.Role != role ||
 		!errors.Is(decoder.Decode(new(any)), io.EOF) || diagnostics.Len() != 0 {
-		t.Fatal("expected only the user ID and explicit admin status on stdout")
+		t.Fatal("expected user ID, role and explicit admin status on stdout")
 	}
 	output.Reset()
 	if err := runme(t.Context(), &output, &diagnostics, []string{"token", "issue", username, "test"}, admin); err != nil {
@@ -146,6 +149,7 @@ func TestFleetCommand(t *testing.T) {
 	}
 	for _, args := range [][]string{
 		{"user", "add", "other", "--admin"},
+		{"user", "set-role", "operator", "--admin"},
 		{"token", "issue", "operator", "other"},
 		{"token", "revoke", issued.ID.String()},
 	} {
@@ -246,5 +250,37 @@ func TestHealthCommand(t *testing.T) {
 				t.Fatal("expected failed probe without response details")
 			}
 		})
+	}
+}
+
+func TestUserRoleCommand(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	env := setting(databaseURL, a.AppURL)
+	if err := runme(ctx, io.Discard, io.Discard, []string{"migrate"}, env); err != nil {
+		t.Fatal(err)
+	}
+	var id pgtype.UUID
+	for _, tc := range []struct{ verb, role string }{
+		{"add", "viewer"}, {"set-role", "admin"}, {"set-role", "member"}, {"set-role", "viewer"},
+	} {
+		var output bytes.Buffer
+		if err := runme(ctx, &output, io.Discard, []string{"user", tc.verb, "operator", "--" + tc.role}, env); err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			ID      pgtype.UUID `json:"id"`
+			Role    string      `json:"role"`
+			IsAdmin *bool       `json:"is_admin"`
+		}
+		if err := json.Unmarshal(output.Bytes(), &got); err != nil || !got.ID.Valid || got.Role != tc.role ||
+			got.IsAdmin == nil || *got.IsAdmin != (tc.role == "admin") || (id.Valid && id != got.ID) {
+			t.Fatalf("unexpected account for %v: %v", tc, err)
+		}
+		id = got.ID
+	}
+	if err := runme(ctx, io.Discard, io.Discard, []string{"user", "set-role", "absent", "--member"}, env); err == nil {
+		t.Fatal("role change created an account")
 	}
 }

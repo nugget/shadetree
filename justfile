@@ -122,7 +122,11 @@ db-destroy: db-down
 test: db-up
     go test -race -count=1 -p 4 -parallel 4 -timeout=5m -coverprofile=coverage.out ./...
 
-# Regenerate the embedded document's schemas from the API's Go types.
+# Regenerate typed SQL bindings without compiling the store.
+bindings:
+    go test ./internal/store/bindgen -run '^TestBindings$' -args -update-bindings
+
+# Refresh the embedded reference from Go types and route permissions.
 openapi:
     go test ./internal/api -run '^TestOpenAPISchemas$' -args -update-openapi
 

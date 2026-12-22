@@ -21,6 +21,7 @@ import (
 	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/work"
 )
 
 var updateOpenAPI = flag.Bool("update-openapi", false, "refresh schemas and permissions in openapi.json")
@@ -84,6 +85,7 @@ func TestOpenAPISchemas(t *testing.T) {
 		// A new vehicle has no odometer observations to link.
 		"NewVehicle": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle](), "odometer_in_id", "odometer_out_id"),
 	}
+	addWorkSchemas(t, schemas)
 	want, err := json.Marshal(schemas, json.Deterministic(true))
 	if err != nil {
 		t.Fatal(err)
@@ -210,6 +212,8 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		// The purchase and history entries embed the same writable fields.
 		if field.Anonymous && field.Tag.Get("json") == "" {
 			switch field.Type {
+			case reflect.TypeFor[work.Report](), reflect.TypeFor[work.Request](), reflect.TypeFor[work.Squawk](), reflect.TypeFor[work.Record](), reflect.TypeFor[work.Visit]():
+				continue
 			case reflect.TypeFor[vehicle.Registration](), reflect.TypeFor[fuel.Fill](), reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[media.Metadata](), reflect.TypeFor[media.HistoryAttachment]():
 				continue
 			}
@@ -227,9 +231,10 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 			required = append(required, name)
 		}
 		prop := propertySchema(t, name, field.Type)
+		describeWorkshopField(typ, name, prop, direction)
 		if name == "odometer_reading_id" && typ == reflect.TypeFor[fuel.Replacement]() {
 			prop["description"] = "Keep the existing ID for a paired edit. Otherwise supply a reading on this vehicle or omit to unlink."
-		} else if name == "odometer_reading_id" && typ != reflect.TypeFor[media.HistoryAttachment]() && typ != reflect.TypeFor[store.AttachmentEntry]() {
+		} else if name == "odometer_reading_id" && (typ == reflect.TypeFor[fuel.Fill]() || typ == reflect.TypeFor[fuel.Purchase]() || typ == reflect.TypeFor[store.FillEntry]()) {
 			prop["description"] = "Reading on this vehicle with no other active fill. Omit when recording a new reading at the pump."
 		}
 		// A write can explicitly clear a pointer. Reads omit nil fields.
@@ -298,7 +303,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case reflect.TypeFor[[]vehicle.Summary]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/VehicleSummary"}}
 	default:
-		t.Fatalf("define the JSON representation for %s (%s)", name, typ)
+		prop = workListSchema(t, typ)
 	}
 	switch name {
 	case "coverage_status":
@@ -377,7 +382,7 @@ func decimalSchema(t *testing.T, name string) map[string]any {
 	switch name {
 	case "volume":
 		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 100000
-	case "reading", "cost":
+	case "reading", "cost", "review_odometer":
 		prop["minimum"], prop["exclusiveMaximum"] = 0, 10000000000
 		if name == "cost" {
 			prop["description"] = "Total paid in major units of the recorded currency."

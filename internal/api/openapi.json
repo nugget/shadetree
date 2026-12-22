@@ -354,6 +354,98 @@
         ],
         "type": "object"
       },
+      "Attempt": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "type": "string"
+          },
+          "squawk_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "squawk_id"
+        ],
+        "type": "object"
+      },
+      "AttemptInput": {
+        "additionalProperties": false,
+        "properties": {
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "squawk_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "squawk_id"
+        ],
+        "type": "object"
+      },
+      "CreditHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "credits": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceCredit"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "credits"
+        ],
+        "type": "object"
+      },
+      "Directory": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/DirectoryEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      },
+      "DirectoryEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "inactive": {
+            "type": "boolean"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "inactive"
+        ],
+        "type": "object"
+      },
       "Error": {
         "additionalProperties": false,
         "properties": {
@@ -1243,6 +1335,136 @@
         ],
         "type": "object"
       },
+      "NewSquawk": {
+        "additionalProperties": false,
+        "properties": {
+          "assigned_to": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_on": {
+            "description": "Last day by which work should be complete, independent of the appointment and review.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "impact": {
+            "default": "advisory",
+            "enum": [
+              "advisory",
+              "restricted",
+              "grounded"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "observed_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "default": "operator",
+            "enum": [
+              "operator",
+              "vehicle",
+              "maintenance",
+              "schedule"
+            ],
+            "type": "string"
+          },
+          "restriction": {
+            "type": "string"
+          },
+          "review_odometer": {
+            "description": "Absolute meter target. Include review_unit.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "review_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_unit": {
+            "enum": [
+              "mi",
+              "km",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scheduled_for": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "workshop_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "summary"
+        ],
+        "type": "object"
+      },
       "NewVehicle": {
         "additionalProperties": false,
         "properties": {
@@ -1417,6 +1639,22 @@
           "content_type",
           "byte_size",
           "sha256"
+        ],
+        "type": "object"
+      },
+      "Performed": {
+        "additionalProperties": false,
+        "properties": {
+          "notes": {
+            "type": "string"
+          },
+          "service_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id"
         ],
         "type": "object"
       },
@@ -1921,6 +2159,607 @@
         ],
         "type": "object"
       },
+      "Service": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "ServiceCredit": {
+        "additionalProperties": false,
+        "properties": {
+          "completed_on": {
+            "description": "Last day of the visit. Omit while open. Only completed work earns credit.",
+            "format": "date",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "service_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_record_id",
+          "service_id",
+          "completed_on"
+        ],
+        "type": "object"
+      },
+      "SquawkCorrection": {
+        "additionalProperties": false,
+        "properties": {
+          "assigned_to": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "due_on": {
+            "description": "Last day by which work should be complete, independent of the appointment and review.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "observed_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "default": "operator",
+            "enum": [
+              "operator",
+              "vehicle",
+              "maintenance",
+              "schedule"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "review_odometer": {
+            "description": "Absolute meter target. Include review_unit.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "review_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "review_unit": {
+            "enum": [
+              "mi",
+              "km",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scheduled_for": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "workshop_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "summary",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "SquawkDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "disposition": {
+            "type": "string"
+          },
+          "impact": {
+            "enum": [
+              "restricted",
+              "grounded"
+            ],
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "observation",
+              "finding",
+              "progress",
+              "restriction",
+              "release",
+              "closure",
+              "reopening",
+              "reassignment"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "restriction": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "accepted",
+              "scheduled",
+              "in_progress",
+              "deferred",
+              "monitoring"
+            ],
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "notes"
+        ],
+        "type": "object"
+      },
+      "SquawkDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "description": "Server filing time.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "assigned_to": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "closed": {
+            "description": "Server time of the explicit decision.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "closed_by": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "disposition": {
+            "type": "string"
+          },
+          "due_on": {
+            "description": "Last day by which work should be complete, independent of the appointment and review.",
+            "format": "date",
+            "type": "string"
+          },
+          "impact": {
+            "default": "advisory",
+            "enum": [
+              "advisory",
+              "restricted",
+              "grounded"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "observed_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "origin": {
+            "default": "operator",
+            "enum": [
+              "operator",
+              "vehicle",
+              "maintenance",
+              "schedule"
+            ],
+            "type": "string"
+          },
+          "released": {
+            "description": "Server time of the explicit decision.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "released_by": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reported_by": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "restriction": {
+            "type": "string"
+          },
+          "review_odometer": {
+            "description": "Absolute meter target. Include review_unit.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "review_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "review_unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
+          "scheduled_for": {
+            "format": "date",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "reported",
+              "accepted",
+              "scheduled",
+              "in_progress",
+              "deferred",
+              "monitoring",
+              "closed"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": "string"
+          },
+          "updates": {
+            "items": {
+              "$ref": "#/components/schemas/SquawkUpdate"
+            },
+            "type": "array"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "workshop_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "summary",
+          "reported_by",
+          "status",
+          "added"
+        ],
+        "type": "object"
+      },
+      "SquawkEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "description": "Server filing time.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "assigned_to": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "closed": {
+            "description": "Server time of the explicit decision.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "closed_by": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "disposition": {
+            "type": "string"
+          },
+          "due_on": {
+            "description": "Last day by which work should be complete, independent of the appointment and review.",
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "impact": {
+            "default": "advisory",
+            "enum": [
+              "advisory",
+              "restricted",
+              "grounded"
+            ],
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "observed_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "origin": {
+            "default": "operator",
+            "enum": [
+              "operator",
+              "vehicle",
+              "maintenance",
+              "schedule"
+            ],
+            "type": "string"
+          },
+          "released": {
+            "description": "Server time of the explicit decision.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "released_by": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reported_by": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "restriction": {
+            "type": "string"
+          },
+          "review_odometer": {
+            "description": "Absolute meter target. Include review_unit.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "review_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "review_unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
+          "scheduled_for": {
+            "format": "date",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "reported",
+              "accepted",
+              "scheduled",
+              "in_progress",
+              "deferred",
+              "monitoring",
+              "closed"
+            ],
+            "type": "string"
+          },
+          "summary": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "vehicle_impact": {
+            "description": "Strongest unreleased restriction on this vehicle, possibly from another report.",
+            "enum": [
+              "restricted",
+              "grounded"
+            ],
+            "type": "string"
+          },
+          "workshop_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "added",
+          "vehicle_id",
+          "summary",
+          "reported_by",
+          "status"
+        ],
+        "type": "object"
+      },
+      "SquawkHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "squawks": {
+            "items": {
+              "$ref": "#/components/schemas/SquawkEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "squawks"
+        ],
+        "type": "object"
+      },
+      "SquawkQueue": {
+        "additionalProperties": false,
+        "properties": {
+          "squawks": {
+            "items": {
+              "$ref": "#/components/schemas/SquawkEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "squawks"
+        ],
+        "type": "object"
+      },
+      "SquawkUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "description": "Server filing time.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "user_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "added",
+          "user_id",
+          "kind",
+          "notes"
+        ],
+        "type": "object"
+      },
       "Vehicle": {
         "additionalProperties": false,
         "properties": {
@@ -2168,6 +3007,433 @@
         "required": [
           "id",
           "display_name"
+        ],
+        "type": "object"
+      },
+      "WorkEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "card_present": {
+            "type": "boolean"
+          },
+          "completed_on": {
+            "description": "Last day of the visit. Omit while open. Only completed work earns credit.",
+            "format": "date",
+            "type": "string"
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "expected": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "invoice_number": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_in_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "odometer_out_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "payment_source": {
+            "description": "Label such as cash or a card nickname. Omit account numbers.",
+            "type": "string"
+          },
+          "payment_wallet": {
+            "type": "string"
+          },
+          "provider_kind": {
+            "enum": [
+              "in_house",
+              "external",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/Performed"
+            },
+            "type": "array"
+          },
+          "squawks": {
+            "items": {
+              "$ref": "#/components/schemas/Attempt"
+            },
+            "type": "array"
+          },
+          "started_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "summary": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "technicians": {
+            "description": "Participant account IDs for in-house work. The editor gets no automatic credit.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_kind": {
+            "enum": [
+              "maintenance",
+              "repair",
+              "modification",
+              "mixed"
+            ],
+            "type": "string"
+          },
+          "workshop_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "provider_kind",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "WorkHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "work_records": {
+            "items": {
+              "$ref": "#/components/schemas/WorkEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "work_records"
+        ],
+        "type": "object"
+      },
+      "WorkInput": {
+        "additionalProperties": false,
+        "properties": {
+          "card_present": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "completed_on": {
+            "description": "Last day of the visit. Omit while open. Only completed work earns credit.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "invoice_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_in_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "odometer_out_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_source": {
+            "description": "Label such as cash or a card nickname. Omit account numbers.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_wallet": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "provider_kind": {
+            "enum": [
+              "in_house",
+              "external",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/Performed"
+            },
+            "type": "array"
+          },
+          "squawks": {
+            "items": {
+              "$ref": "#/components/schemas/AttemptInput"
+            },
+            "type": "array"
+          },
+          "started_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "technicians": {
+            "description": "Participant account IDs for in-house work. The editor gets no automatic credit.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_kind": {
+            "enum": [
+              "maintenance",
+              "repair",
+              "modification",
+              "mixed",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workshop_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "provider_kind",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "WorkReassignment": {
+        "additionalProperties": false,
+        "properties": {
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id"
+        ],
+        "type": "object"
+      },
+      "WorkRecord": {
+        "additionalProperties": false,
+        "properties": {
+          "card_present": {
+            "type": "boolean"
+          },
+          "completed_on": {
+            "description": "Last day of the visit. Omit while open. Only completed work earns credit.",
+            "format": "date",
+            "type": "string"
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "expected": {
+            "type": "boolean"
+          },
+          "invoice_number": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_in_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "odometer_out_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "payment_source": {
+            "description": "Label such as cash or a card nickname. Omit account numbers.",
+            "type": "string"
+          },
+          "payment_wallet": {
+            "type": "string"
+          },
+          "provider_kind": {
+            "enum": [
+              "in_house",
+              "external",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/Performed"
+            },
+            "type": "array"
+          },
+          "squawks": {
+            "items": {
+              "$ref": "#/components/schemas/Attempt"
+            },
+            "type": "array"
+          },
+          "started_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "summary": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "technicians": {
+            "description": "Participant account IDs for in-house work. The editor gets no automatic credit.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_kind": {
+            "enum": [
+              "maintenance",
+              "repair",
+              "modification",
+              "mixed"
+            ],
+            "type": "string"
+          },
+          "workshop_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "provider_kind",
+          "summary"
+        ],
+        "type": "object"
+      },
+      "Workshop": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
         ],
         "type": "object"
       }
@@ -2484,6 +3750,90 @@
             }
           }
         }
+      },
+      "InvalidDefinition": {
+        "description": "Provide a nonblank name.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "supply a nonblank name"
+            }
+          }
+        }
+      },
+      "InvalidVisit": {
+        "description": "Check the provider, dates, payment and link targets. Keep the same vehicle on PUT.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "only in-house work can credit technicians"
+            }
+          }
+        }
+      },
+      "InvalidWorkMove": {
+        "description": "Clear checkpoints and check existing links. Retained history can prevent a move.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "linked history still belongs to the original vehicle"
+            }
+          }
+        }
+      },
+      "InvalidSquawk": {
+        "description": "Check the observation day, meter, origin, impact and planning fields.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "observed_at requires observed_on"
+            }
+          }
+        }
+      },
+      "InvalidDecision": {
+        "description": "Check the current state and use only fields specific to this decision.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "closure needs an open squawk and disposition"
+            }
+          }
+        }
+      },
+      "SquawkInUse": {
+        "description": "An outstanding restriction or an active visit link prevents withdrawal.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "release the restriction before withdrawing the squawk"
+            }
+          }
+        }
       }
     }
   },
@@ -2520,6 +3870,18 @@
     {
       "name": "Registrations",
       "description": "Record one term per confirmed registration. Attach notices to the expiring term and receipts to the new term. Use the renewal list to check sticker deadlines across the active fleet."
+    },
+    {
+      "name": "Workshop",
+      "description": "Find service, external workshop and technician IDs. Inactive names remain available for history. Only active entries accept new links."
+    },
+    {
+      "name": "Squawks",
+      "description": "Report a concern, plan work and record decisions. Closing the request, lifting an operational restriction and crediting a service are independent actions."
+    },
+    {
+      "name": "Work records",
+      "description": "Record in-house jobs and third-party visits, including their actual services, participants and outcomes. Attach invoices and photos using work_record_id."
     },
     {
       "name": "Media",
@@ -4339,6 +5701,1879 @@
               "format": "uuid"
             },
             "example": "01947b6a-cb00-7000-8000-000000000011"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/services": {
+      "get": {
+        "operationId": "listServices",
+        "tags": [
+          "Workshop"
+        ],
+        "summary": "List services",
+        "description": "Sorted by name and ID. Inactive entries identify earlier work. Read an active entry by ID for its details.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "List services.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Directory"
+                },
+                "example": {
+                  "entries": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000020",
+                      "name": "Oil change",
+                      "inactive": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createService",
+        "tags": [
+          "Workshop"
+        ],
+        "summary": "Add a service",
+        "description": "Create a named entry shared across the fleet. Save its ID for work records.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000120"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Service"
+              },
+              "example": {
+                "name": "Oil change",
+                "description": "Replace oil and filter"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/services/01947b6a-cb00-7000-8000-000000000020"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000020"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidDefinition"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/services/{id}": {
+      "get": {
+        "operationId": "getService",
+        "tags": [
+          "Workshop"
+        ],
+        "summary": "Read a service",
+        "description": "Read an active definition and its quoted ETag before changing it.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000020"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a service.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Service"
+                },
+                "example": {
+                  "name": "Oil change",
+                  "description": "Replace oil and filter"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceService",
+        "tags": [
+          "Workshop"
+        ],
+        "summary": "Correct a service",
+        "description": "Replace the complete definition using its quoted ETag. A rename applies to existing uses.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000020"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Service"
+              },
+              "example": {
+                "name": "Engine oil change",
+                "description": "Replace oil and filter"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidDefinition"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "retireService",
+        "tags": [
+          "Workshop"
+        ],
+        "summary": "Retire a service",
+        "description": "Prevent new uses. Existing records keep their links and the directory retains the label. Use the current quoted ETag and send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000020"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/workshops": {
+      "get": {
+        "operationId": "listWorkshops",
+        "tags": [
+          "Workshop"
+        ],
+        "summary": "List workshops",
+        "description": "Sorted by name and ID. Inactive entries identify earlier work. Read an active entry by ID for its details.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "List workshops.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Directory"
+                },
+                "example": {
+                  "entries": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000021",
+                      "name": "Example Garage",
+                      "inactive": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createWorkshop",
+        "tags": [
+          "Workshop"
+        ],
+        "summary": "Add a workshop",
+        "description": "Create a named entry shared across the fleet. Save its ID for work records.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000121"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Workshop"
+              },
+              "example": {
+                "name": "Example Garage",
+                "notes": "Independent shop"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/workshops/01947b6a-cb00-7000-8000-000000000021"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000021"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidDefinition"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/workshops/{id}": {
+      "get": {
+        "operationId": "getWorkshop",
+        "tags": [
+          "Workshop"
+        ],
+        "summary": "Read a workshop",
+        "description": "Read an active definition and its quoted ETag before changing it.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000021"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a workshop.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workshop"
+                },
+                "example": {
+                  "name": "Example Garage",
+                  "notes": "Independent shop"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceWorkshop",
+        "tags": [
+          "Workshop"
+        ],
+        "summary": "Correct a workshop",
+        "description": "Replace the complete definition using its quoted ETag. A rename applies to existing uses.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000021"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Workshop"
+              },
+              "example": {
+                "name": "Example Garage",
+                "notes": "Independent service center"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidDefinition"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "retireWorkshop",
+        "tags": [
+          "Workshop"
+        ],
+        "summary": "Retire a workshop",
+        "description": "Prevent new uses. Existing records keep their links and the directory retains the label. Use the current quoted ETag and send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000021"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/technicians": {
+      "get": {
+        "operationId": "listTechnicians",
+        "tags": [
+          "Workshop"
+        ],
+        "summary": "List technicians",
+        "description": "Sorted by name and ID. Inactive entries identify earlier work. The name falls back to the username. Manage accounts separately using the CLI.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "List technicians.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Directory"
+                },
+                "example": {
+                  "entries": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000022",
+                      "name": "Example technician",
+                      "inactive": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/squawks": {
+      "get": {
+        "operationId": "listSquawkQueue",
+        "tags": [
+          "Squawks"
+        ],
+        "summary": "List outstanding squawks",
+        "description": "Open reports and closed reports with unreleased restrictions. Groundings precede restrictions and advisories. Within a group the earliest deadline comes first, then the oldest report.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "List outstanding squawks.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquawkQueue"
+                },
+                "example": {
+                  "squawks": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000023",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "summary": "Oil service reminder",
+                      "origin": "vehicle",
+                      "observed_on": "2026-04-01",
+                      "due_on": "2026-04-30",
+                      "reported_by": "01947b6a-cb00-7000-8000-000000000022",
+                      "status": "reported",
+                      "impact": "advisory",
+                      "added": "2026-04-01T18:00:00Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createSquawk",
+        "tags": [
+          "Squawks"
+        ],
+        "summary": "Report a concern",
+        "description": "The authenticated user is the reporter. Default origin is operator and impact is advisory. Include restriction for restricted or grounded. The review target is an absolute reading with its unit.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000123"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewSquawk"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "summary": "Oil service reminder",
+                "origin": "vehicle",
+                "observed_on": "2026-04-01",
+                "due_on": "2026-04-30"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/squawks/01947b6a-cb00-7000-8000-000000000023"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000023"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidSquawk"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/squawks": {
+      "get": {
+        "operationId": "listSquawks",
+        "tags": [
+          "Squawks"
+        ],
+        "summary": "List a vehicle’s squawk history",
+        "description": "Includes closed requests. Up to 50 reports, newest filing first. Continue with next_offset.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List a vehicle’s squawk history.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquawkHistory"
+                },
+                "example": {
+                  "squawks": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000023",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "summary": "Oil service reminder",
+                      "origin": "vehicle",
+                      "observed_on": "2026-04-01",
+                      "due_on": "2026-04-30",
+                      "reported_by": "01947b6a-cb00-7000-8000-000000000022",
+                      "status": "reported",
+                      "impact": "advisory",
+                      "added": "2026-04-01T18:00:00Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/squawks/{id}": {
+      "get": {
+        "operationId": "getSquawk",
+        "tags": [
+          "Squawks"
+        ],
+        "summary": "Read a squawk and its timeline",
+        "description": "Includes ordered updates and linked visit IDs when present. Use the quoted ETag to correct the report, append a decision or withdraw the record.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000023"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a squawk and its timeline.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquawkDetail"
+                },
+                "example": {
+                  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                  "summary": "Oil service reminder",
+                  "origin": "vehicle",
+                  "observed_on": "2026-04-01",
+                  "due_on": "2026-04-30",
+                  "reported_by": "01947b6a-cb00-7000-8000-000000000022",
+                  "status": "reported",
+                  "impact": "advisory",
+                  "added": "2026-04-01T18:00:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceSquawk",
+        "tags": [
+          "Squawks"
+        ],
+        "summary": "Correct a report or revise its plan",
+        "description": "Replace the report and plan with a reason for the timeline. Omitted optional fields clear. Leave out impact, restriction, state, attribution, timestamps and timeline entries from the detail response. Use PATCH for decisions.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000023"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete report and plan plus the reason for correction, up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SquawkCorrection"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "summary": "Oil service reminder",
+                "origin": "vehicle",
+                "observed_on": "2026-04-01",
+                "due_on": "2026-04-30",
+                "workshop_id": "01947b6a-cb00-7000-8000-000000000021",
+                "scheduled_for": "2026-04-15",
+                "reason": "Booked appointment"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidSquawk"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateSquawk",
+        "tags": [
+          "Squawks"
+        ],
+        "summary": "Add a finding or record a decision",
+        "description": "Supply kind and notes with the current ETag. Use observation or finding for notes only. Use progress with status, closure with disposition, reopening to return to reported, restriction with impact and restriction, release to lift a hold, or reassignment with vehicle_id to move an unlinked report. Closure alone leaves a restriction in place. Read the new ETag after every change.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000023"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One decision up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SquawkDecision"
+              },
+              "example": {
+                "kind": "closure",
+                "disposition": "service_performed",
+                "notes": "Confirmed oil change on the invoice"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidDecision"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawSquawk",
+        "tags": [
+          "Squawks"
+        ],
+        "summary": "Withdraw a mistaken report",
+        "description": "Release any restriction and correct active visit links first. Use the current quoted ETag and send no body. Original files remain downloadable.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000023"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/SquawkInUse"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/work-records": {
+      "get": {
+        "operationId": "listWorkRecords",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "List a vehicle’s work history",
+        "description": "Up to 50 visits by completion date, falling back to start date. Newest first and undated last. Use next_offset to continue.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List a vehicle’s work history.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkHistory"
+                },
+                "example": {
+                  "work_records": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000024",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "provider_kind": "external",
+                      "workshop_id": "01947b6a-cb00-7000-8000-000000000021",
+                      "summary": "Oil and filter service",
+                      "started_on": "2026-04-15",
+                      "invoice_number": "00042-A",
+                      "work_kind": "maintenance",
+                      "expected": true,
+                      "completed_on": "2026-04-16",
+                      "cost": 85.25,
+                      "currency": "USD",
+                      "services": [
+                        {
+                          "service_id": "01947b6a-cb00-7000-8000-000000000020",
+                          "notes": "Filter replaced"
+                        }
+                      ],
+                      "squawks": [
+                        {
+                          "squawk_id": "01947b6a-cb00-7000-8000-000000000023",
+                          "outcome": "Service completed"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/service-credits": {
+      "get": {
+        "operationId": "listServiceCredits",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "List completed services",
+        "description": "Up to 50 performances, newest completion first. The reading is the outgoing checkpoint if available, otherwise intake. Retired services retain credit. Use next_offset to continue.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List completed services.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditHistory"
+                },
+                "example": {
+                  "credits": [
+                    {
+                      "work_record_id": "01947b6a-cb00-7000-8000-000000000024",
+                      "completed_on": "2026-04-16",
+                      "service_id": "01947b6a-cb00-7000-8000-000000000020",
+                      "notes": "Filter replaced"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/work-records": {
+      "post": {
+        "operationId": "createWorkRecord",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "Record a job or shop visit",
+        "description": "Choose in_house with optional technician IDs, external with an optional workshop ID, or unknown. List each performed service and attempted squawk once. Link existing readings on the vehicle for intake and return. Include completed_on for a finished visit.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000124"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "provider_kind": "external",
+                "workshop_id": "01947b6a-cb00-7000-8000-000000000021",
+                "summary": "Oil and filter service",
+                "started_on": "2026-04-15",
+                "invoice_number": "00042-A",
+                "work_kind": "maintenance",
+                "expected": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/work-records/01947b6a-cb00-7000-8000-000000000024"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000024"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidVisit"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/work-records/{id}": {
+      "get": {
+        "operationId": "getWorkRecord",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "Read a work record",
+        "description": "Save the complete visit and its quoted ETag. The version covers services, technicians and squawk outcomes.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000024"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a work record.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkRecord"
+                },
+                "example": {
+                  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                  "provider_kind": "external",
+                  "workshop_id": "01947b6a-cb00-7000-8000-000000000021",
+                  "summary": "Oil and filter service",
+                  "started_on": "2026-04-15",
+                  "invoice_number": "00042-A",
+                  "work_kind": "maintenance",
+                  "expected": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceWorkRecord",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "Correct or complete a visit",
+        "description": "Use the individual GET and quoted ETag. Keep the vehicle ID. Replace all fields together. Repeat existing lists or send [] to clear them. A completed visit earns credit for listed services. It leaves squawk closure and release to separate decisions.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000024"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "provider_kind": "external",
+                "workshop_id": "01947b6a-cb00-7000-8000-000000000021",
+                "summary": "Oil and filter service",
+                "started_on": "2026-04-15",
+                "invoice_number": "00042-A",
+                "work_kind": "maintenance",
+                "expected": true,
+                "completed_on": "2026-04-16",
+                "cost": 85.25,
+                "currency": "USD",
+                "services": [
+                  {
+                    "service_id": "01947b6a-cb00-7000-8000-000000000020",
+                    "notes": "Filter replaced"
+                  }
+                ],
+                "squawks": [
+                  {
+                    "squawk_id": "01947b6a-cb00-7000-8000-000000000023",
+                    "outcome": "Service completed"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidVisit"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "reassignWorkRecord",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "Move a visit to another vehicle",
+        "description": "Use the quoted ETag and new vehicle ID. Checkpoints and existing vehicle-specific links can prevent a move. Evidence and service credit follow the visit.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000024"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Vehicle correction up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkReassignment"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000009"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidWorkMove"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawWorkRecord",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "Withdraw a work record",
+        "description": "Hide this visit, its service credits and its attachments. Squawks, readings and original files remain. Use the quoted ETag and send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000024"
           },
           {
             "in": "header",

@@ -105,6 +105,9 @@ commit messages, pull requests, issues, and release notes.
   `internal/api/openapi.json` with synthetic examples in the same PR. Run
   `just openapi` after changing wire types. Keep the public Scalar reference
   self-hosted, same-origin and free of saved credentials.
+- Keep original bytes separate from metadata. Serve downloads as binary
+  attachments. Keep client-supplied names and types out of response headers.
+  Preserve original bytes and attachment destinations on correction.
 - Never pass a record or a map containing one as a SQL argument. Driver
   errors can include an argument's full value.
 - Start a transaction for each write. Authenticate the account before setting

@@ -25,29 +25,34 @@ type recordReceipt struct {
 type creator[T any] func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, T) (pgtype.UUID, error)
 
 func createRecord[T any](s server, create creator[T]) archiveHandler {
-	return createWith(s, create, func(w http.ResponseWriter, r *http.Request, v *T) bool { return s.readJSON(w, r, v) })
+	return func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
+		key, ok := s.requestKey(w, r)
+		var v T
+		if !ok || !s.readJSON(w, r, &v) {
+			return
+		}
+		saveRecord(s, w, r, actor, key, v, create)
+	}
 }
 
-func createWith[T any](s server, create creator[T], read func(http.ResponseWriter, *http.Request, *T) bool) archiveHandler {
-	return func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
-		keys := r.Header.Values("Idempotency-Key")
-		var key pgtype.UUID
-		if len(keys) != 1 || !parseID(keys[0], &key) || key.Bytes == [16]byte{} {
-			s.fail(r.Context(), w, http.StatusBadRequest)
-			return
-		}
-		var v T
-		if !read(w, r, &v) {
-			return
-		}
-		id, err := create(r.Context(), s.db, actor.ID, key, v)
-		if err != nil {
-			s.recordError(w, r, "create", err)
-			return
-		}
-		w.Header().Set("Location", r.URL.Path+"/"+id.String())
-		s.write(r.Context(), w, http.StatusCreated, recordReceipt{id})
+func (s server) requestKey(w http.ResponseWriter, r *http.Request) (pgtype.UUID, bool) {
+	keys := r.Header.Values("Idempotency-Key")
+	var key pgtype.UUID
+	if len(keys) != 1 || !parseID(keys[0], &key) || key.Bytes == [16]byte{} {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return pgtype.UUID{}, false
 	}
+	return key, true
+}
+
+func saveRecord[T any](s server, w http.ResponseWriter, r *http.Request, actor store.Actor, key pgtype.UUID, v T, create creator[T]) {
+	id, err := create(r.Context(), s.db, actor.ID, key, v)
+	if err != nil {
+		s.recordError(w, r, "create", err)
+		return
+	}
+	w.Header().Set("Location", r.URL.Path+"/"+id.String())
+	s.write(r.Context(), w, http.StatusCreated, recordReceipt{id})
 }
 
 func readID(r *http.Request, id *pgtype.UUID) bool {

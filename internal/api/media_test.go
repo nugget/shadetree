@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nugget/shadetree/internal/store"
 )
@@ -277,5 +278,70 @@ func TestMultipartEnvelope(t *testing.T) {
 				t.Fatalf("status = %d, want %d", rec.Code, tc.status)
 			}
 		})
+	}
+}
+
+type beforeRead struct {
+	io.ReadCloser
+	before func()
+}
+
+func (b *beforeRead) Read(p []byte) (int, error) {
+	if b.before != nil {
+		b.before()
+		b.before = nil
+	}
+	return b.ReadCloser.Read(p)
+}
+
+func TestSlowUpload(t *testing.T) {
+	t.Parallel()
+	h, _, member, _ := historyFixture(t)
+	// Make both socket deadlines shorter than the database budget. The
+	// client waits for the server to accept the upload before sending bytes.
+	srv := httptest.NewUnstartedServer(h)
+	srv.Config.ReadTimeout = 3 * time.Second
+	srv.Config.WriteTimeout = 3 * time.Second
+	srv.Start()
+	defer srv.Close()
+	body := "--example\r\nContent-Disposition: form-data; name=\"file\"\r\n\r\n" + strings.Repeat("x", 600) + "\r\n--example--\r\n"
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+mediaPath, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Header.Set("Expect", "100-continue")
+	r.Header.Set("Content-Type", "multipart/form-data; boundary=example")
+	r.Header.Set("Authorization", "Bearer "+member)
+	r.Header.Set("Idempotency-Key", testKey)
+	r.Body = &beforeRead{r.Body, func() { time.Sleep(databaseTimeout + time.Second) }}
+	client := srv.Client()
+	client.Timeout = 15 * time.Second
+	resp, err := client.Do(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := resp.Body.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("slow upload returned %d", resp.StatusCode)
+	}
+}
+
+func TestUploadRoleChanged(t *testing.T) {
+	t.Parallel()
+	h, db, member, _ := historyFixture(t)
+	handler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		r.Body = &beforeRead{r.Body, func() {
+			if _, err := db.Exec(t.Context(), "UPDATE users SET role='viewer' WHERE username='tech'"); err != nil {
+				t.Fatal(err)
+			}
+		}}
+		h.ServeHTTP(w, r)
+	})
+	sendFile(t, handler, 403, member, testKey, "file", "example")
+	var empty bool
+	if err := db.QueryRow(t.Context(), "SELECT NOT EXISTS(SELECT FROM media) AND NOT EXISTS(SELECT FROM api_writes)").Scan(&empty); err != nil || !empty {
+		t.Fatalf("lost access while uploading but stored a file or receipt: %v", err)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strconv"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -17,10 +18,52 @@ import (
 )
 
 const (
-	maxFile   = 16 << 20
-	maxFields = 64 << 10
-	maxUpload = maxFile + maxFields + (64 << 10)
+	uploadPattern = "POST /api/v1/media"
+	uploadRole    = store.Member
+	uploadTimeout = 2 * time.Minute
+	maxFile       = 16 << 20
+	maxFields     = 64 << 10
+	maxUpload     = maxFile + maxFields + (64 << 10)
 )
+
+func (s server) upload(w http.ResponseWriter, r *http.Request, _ store.Actor) {
+	key, ok := s.requestKey(w, r)
+	if !ok {
+		return
+	}
+	var u media.Upload
+	if !s.readUpload(w, r, &u) {
+		return
+	}
+
+	// Access may have changed while the file was in transit. Recheck it
+	// before claiming a retry key or writing bytes.
+	ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
+	defer cancel()
+	r = r.WithContext(ctx)
+	actor, ok := s.authorize(w, r, uploadRole)
+	if !ok {
+		return
+	}
+	saveRecord(s, w, r, actor, key, u, store.CreateMedia)
+}
+
+// net/http starts both socket deadlines before the body arrives. Only an
+// authenticated upload can extend them. In-process handlers may have no socket.
+func uploadDeadlines(w http.ResponseWriter, r *http.Request) error {
+	end := time.Now().Add(uploadTimeout)
+	if deadline, ok := r.Context().Deadline(); ok && deadline.Before(end) {
+		end = deadline
+	}
+	controller := http.NewResponseController(w)
+	if err := controller.SetReadDeadline(end); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	if err := controller.SetWriteDeadline(end.Add(10 * time.Second)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return err
+	}
+	return nil
+}
 
 func (s server) readUpload(w http.ResponseWriter, r *http.Request, u *media.Upload) bool {
 	if r.URL.RawQuery != "" {
@@ -34,6 +77,11 @@ func (s server) readUpload(w http.ResponseWriter, r *http.Request, u *media.Uplo
 	}
 	if params["boundary"] == "" {
 		s.fail(r.Context(), w, http.StatusBadRequest)
+		return false
+	}
+	if err := uploadDeadlines(w, r); err != nil {
+		s.log.ErrorContext(r.Context(), "set upload deadlines failed", "status", http.StatusInternalServerError)
+		s.fail(r.Context(), w, http.StatusInternalServerError)
 		return false
 	}
 	body := http.MaxBytesReader(w, r.Body, maxUpload)

@@ -160,3 +160,74 @@ func TestArchiveReplacements(t *testing.T) {
 		})
 	}
 }
+
+// The receipt hashes and ETags were captured with the v1 API at 802315e.
+// Replay them without regenerating either value from today's structs.
+func TestPreviousRecordContracts(t *testing.T) {
+	t.Parallel()
+	h, db, tech, _ := historyFixture(t)
+	ctx := t.Context()
+	const (
+		car   = "00000000-0000-0000-0000-000000000010"
+		meter = "00000000-0000-0000-0000-000000000011"
+		file  = "00000000-0000-0000-0000-000000000012"
+		link  = "00000000-0000-0000-0000-000000000013"
+	)
+	upload := []string{"file", "archive", "content_type", "text/plain", "original_filename", "receipt.txt", "source", "scanner", "source_reference", "item-1"}
+	_, err := db.Exec(ctx, `INSERT INTO vehicles(id,display_name,vehicle_type,make,model,trim,model_year,vin,
+		manufacturer_serial,first_in_service_on,notes,acquired_on,retired_on,plate,odometer_unit)
+		VALUES ($1,'Example','car','Demo','Sample','Sport',2021,'synthetic','demo','2021-04-01','test',
+			'2022-01-01','2026-05-31','sample','mi')`, car)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(ctx, `INSERT INTO odometer_readings(id,vehicle_id,observed_on,reading,unit,observed_at,time_zone)
+		VALUES ($1,$2,'2026-01-01',12.34,'mi','2026-01-01 18:00:00Z','UTC')`, meter, car)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(ctx, `INSERT INTO media(id,content,content_type,original_filename,source,source_reference)
+		VALUES ($1,'archive','text/plain','receipt.txt','scanner','item-1')`, file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(ctx, `INSERT INTO media_attachments(id,media_id,odometer_reading_id,caption)
+		VALUES ($1,$2,$3,'Meter')`, link, file, meter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ route, id, input, hash, etag string }{
+		{fleetPath, car, `{"display_name":"Example","vehicle_type":"car","model":"Sample","make":"Demo",
+			"trim":"Sport","model_year":2021,"vin":"synthetic","manufacturer_serial":"demo","first_in_service_on":"2021-04-01",
+			"notes":"test","acquired_on":"2022-01-01","retired_on":"2026-05-31","plate":"sample","odometer_unit":"mi"}`,
+			"19245167915b4515085c77f3e8b6b5b54aa5ae0a64cf8e909ca114534d16061a",
+			`"30e6835f14f6e73a9d069d76e53f7fa85dc304b27584f7fbd71fabba33fef7c4"`},
+		{readingPath, meter, `{"observed_on":"2026-01-01","vehicle_id":"` + car + `","reading":12.3400,"unit":"mi","observed_at":"2026-01-01T18:00:00Z","time_zone":"UTC"}`,
+			"a1c034058bcd2ecf86a77b06a8fc648436a41acf56401342e9e8e405099a8027",
+			`"e2dea081a68b1b6d0aace1dc52e6db579ff90125e73fb68e7d8e8362b3be8938"`},
+		{mediaPath, file, "",
+			"047fde20f841c2659f73722d0db3cc826c0d7c6b5a7132ace7db9369294217f7",
+			`"32b51ff52c29b06b56360c3c4464cb4c8a95b5baa4832cbb8cfa45cacf301e77"`},
+		{attachmentPath, link, `{"caption":"Meter","media_id":"` + file + `","odometer_reading_id":"` + meter + `"}`,
+			"26e2505113f649c6cc3e8d0e1a50ee8db11da3ef66a031b04ad7f629c8f241a0",
+			`"7daf80b41348be4659a4cf91da248be22b5ef1b013556df18f2fb0b1e25aa0e0"`},
+	} {
+		if _, err := db.Exec(ctx, `INSERT INTO api_writes(user_id,request_key,request_hash,result_id)
+			SELECT id,$1,decode($2,'hex'),$1 FROM users WHERE username='tech'`, tc.id, tc.hash); err != nil {
+			t.Fatal(err)
+		}
+		var got string
+		if tc.route == mediaPath {
+			got = sendFile(t, h, 201, tech, tc.id, upload...)
+		} else {
+			got = createdID(t, h, tc.route, tech, tc.id, tc.input)
+		}
+		if got != tc.id {
+			t.Fatalf("%s lost its receipt", tc.route)
+		}
+		read := request(t, h, 200, "GET", tc.route+"/"+tc.id, tech, "", "")
+		if read.Header().Get("ETag") != tc.etag {
+			t.Errorf("%s lost its previous ETag", tc.route)
+		}
+	}
+}

@@ -1,6 +1,5 @@
 // Package vehicle describes a vehicle's profile and the odometer observations
-// in its history. The records contain writable fields. PostgreSQL assigns IDs
-// and maintains attribution separately.
+// in its history. PostgreSQL assigns IDs and maintains attribution separately.
 package vehicle
 
 import (
@@ -11,8 +10,22 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// Vehicle describes one physical vehicle. Only DisplayName is required.
-// Nil fields are unknown. FirstInServiceOn can predate the garage's ownership.
+// Summary identifies a vehicle in the fleet list. It deliberately omits
+// private identifiers, ownership details and free-form notes. Nil fields
+// are unknown. Use ID to distinguish vehicles with the same display name.
+type Summary struct {
+	ID           pgtype.UUID `json:"id"`
+	DisplayName  string      `json:"display_name"`
+	VehicleType  *string     `json:"vehicle_type,omitempty"`
+	Make         *string     `json:"make,omitempty"`
+	Model        *string     `json:"model,omitempty"`
+	Trim         *string     `json:"trim,omitempty"`
+	ModelYear    *int16      `json:"model_year,omitempty"`
+	OdometerUnit *string     `json:"odometer_unit,omitempty"`
+}
+
+// Vehicle holds the writable profile of a physical vehicle. Only DisplayName
+// is required. Nil fields are unknown. FirstInServiceOn can predate ownership.
 // RetiredOn ends active fleet membership while preserving the vehicle's history.
 //
 // OdometerInID and OdometerOutID identify specific [OdometerReading] records

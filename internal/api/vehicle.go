@@ -26,7 +26,7 @@ func (s server) createVehicle(w http.ResponseWriter, r *http.Request, actor stor
 	if !ok {
 		return
 	}
-	id, err := store.CreateVehicle(r.Context(), s.writer, actor.ID, key, v)
+	id, err := store.CreateVehicle(r.Context(), s.db, actor.ID, key, v)
 	if err != nil {
 		s.vehicleError(w, r, err)
 		return
@@ -43,7 +43,7 @@ func (s server) vehicleProfile(w http.ResponseWriter, r *http.Request, _ store.A
 		s.fail(r.Context(), w, http.StatusBadRequest)
 		return
 	}
-	v, version, err := store.VehicleProfile(r.Context(), s.writer, id)
+	v, version, err := store.VehicleProfile(r.Context(), s.db, id)
 	if err != nil {
 		s.vehicleError(w, r, err)
 		return
@@ -74,7 +74,7 @@ func (s server) replaceVehicle(w http.ResponseWriter, r *http.Request, actor sto
 		return
 	}
 	version := tags[0][1 : len(tags[0])-1]
-	if err := store.ReplaceVehicle(r.Context(), s.writer, actor.ID, id, version, v); err != nil {
+	if err := store.ReplaceVehicle(r.Context(), s.db, actor.ID, id, version, v); err != nil {
 		s.vehicleError(w, r, err)
 		return
 	}

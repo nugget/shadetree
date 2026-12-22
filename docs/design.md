@@ -35,8 +35,10 @@ The [initial migration](../internal/database/migrations/0001_archive.sql)
 is the source of truth for storage. It includes the column definitions,
 comments, relationships, reporting views, a blank site settings row and
 three editable starter services. It contains no accounts or vehicles.
-The migration runner checks the file names as well as their sequence.
-The earlier application's first file has a different name.
+The [access migration](../internal/database/migrations/0002_api_access.sql)
+grants the login only the operations the API needs. Both migrations run
+before the default server starts. The runner checks file names and their
+sequence. The earlier application's first file has a different name.
 
 - **Vehicle history.** Separate the vehicle's identity from dated odometer
   readings. Retirement preserves history. A logbook entry can stand alone.
@@ -72,6 +74,21 @@ same queries against each fresh migration.
 The [catalog test](../internal/database/records_test.go) checks writable
 Go fields against PostgreSQL column names, types and nullability.
 
+## Database privileges
+
+One PostgreSQL login handles all API requests. The default setup lets it
+assume the database owner with `SET LOCAL ROLE` inside a migration or token
+administration transaction. The owner has no login. The server discovers
+it from PostgreSQL and rejects a login that already inherits ownership.
+Each migration grants access to `SESSION_USER`, the original login, even
+when `CURRENT_USER` is the owner. A commit or rollback restores the login's
+ordinary privileges before the connection returns to the pool.
+
+This keeps accidental owner writes out of the API. A process with the
+default credential can deliberately assume the owner role. For stronger
+isolation, [run migrations separately](install.md#separate-migrations)
+and keep that credential out of the server.
+
 ## Fleet API
 
 `GET /api/v1/vehicles` returns a `vehicles` array for any enabled account.
@@ -94,10 +111,9 @@ authority, with no separate scopes. The server has no user or token routes.
 
 ### Vehicle profiles
 
-Only administrators can use the profile routes. They require the
-[writer login](install.md#vehicle-profile-writes). The existing reader still
-handles authentication and the active fleet list. Profiles include private
-identifiers and notes. Keep them out of logs.
+Only administrators can use the profile routes. Check the authenticated
+account before reading a profile or processing a write. Profiles include
+private identifiers and notes. Keep them out of logs.
 
 - `POST /api/v1/vehicles` creates a profile. Supply a new nonzero UUID in
   `Idempotency-Key` for each logical creation. A display name is sufficient,

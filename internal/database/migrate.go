@@ -54,9 +54,10 @@ type beginner interface {
 }
 
 // Migrate applies the embedded migrations that db has not yet recorded, in
-// version order, and returns nil once none is pending; a call on an
-// up-to-date database applies nothing. db may be a *pgxpool.Pool or a
-// *pgx.Conn. Every call runs CREATE TABLE IF NOT EXISTS schema_migrations, so
+// version order. Each step uses [SetLocalOwner]. Access grants in the SQL
+// target the original login. Reuse that login for every upgrade. An up-to-date
+// database applies nothing. db may be a *pgxpool.Pool or a *pgx.Conn.
+// Every call runs CREATE TABLE IF NOT EXISTS schema_migrations, so
 // even an up-to-date database fails on a read-only connection, such as one
 // from [OpenReadOnly]. The first migration requires a fresh public
 // schema. Legacy databases have a different first migration and are refused.
@@ -146,6 +147,9 @@ func migrate(ctx context.Context, db beginner, migrations []migration, logger *s
 func applyNext(ctx context.Context, db beginner, migrations []migration) (*migration, error) {
 	var applied *migration
 	err := inLockedTx(ctx, db, func(tx pgx.Tx) error {
+		if err := SetLocalOwner(ctx, tx); err != nil {
+			return err
+		}
 		recorded, err := readHistory(ctx, tx)
 		if err != nil {
 			return err

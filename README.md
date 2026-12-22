@@ -6,13 +6,12 @@ attention next, and which records support each answer.
 
 ## Status
 
-The rewrite serves an authenticated fleet API on loopback.
-`GET /api/v1/vehicles` lists the active fleet. With an
-[optional writer login](docs/install.md#vehicle-profile-writes),
-administrators can create, read and replace vehicle profiles. The
-[development setup](docs/install.md#local-fleet-api) requires a fresh
-PostgreSQL database. There is no importer or upgrade path from earlier
-releases.
+The rewrite runs a loopback API with one PostgreSQL login.
+[`shadetree start`](docs/install.md#local-fleet-api) applies pending
+migrations before it listens. Any active account can list the fleet.
+Administrators can also create, read and replace vehicle profiles.
+Use a fresh PostgreSQL 19 database. There is no importer or upgrade path
+from earlier releases.
 
 Go records cover
 [vehicles and odometer readings](internal/vehicle/vehicle.go),
@@ -43,8 +42,9 @@ retry an uncertain submission and find the evidence again.
 4. **API.** Token authentication, fleet summaries and attributed vehicle
    writes work locally. Extend the same transaction and retry handling to
    odometer readings and the records that build a vehicle history.
-5. **Operation.** Rehearse backup, restore and data transfer on a separate
-   installation before considering a cutover.
+5. **Operation.** Automatic schema upgrades work locally. Rehearse backup,
+   restore and data transfer on a separate installation before considering
+   a cutover.
 
 See [design decisions](docs/design.md) for the working model. The schema
 can describe a record before any command or endpoint supports it.

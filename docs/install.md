@@ -1,8 +1,9 @@
 # Running Shadetree
 
-The rewrite has a loopback-only fleet API for development. The image still
-prints the build identity and exits by default. Do not deploy this branch
-or point it at an existing installation.
+The rewrite image defaults to `start`. It applies pending migrations and
+serves the development API on loopback. Do not deploy this branch or point
+it at an existing installation. Use `version` to inspect the build without
+opening a database.
 
 ## Existing installations
 
@@ -38,83 +39,91 @@ or a production server for these tests.
 
 ### Local fleet API
 
-Use a fresh PostgreSQL 19 development database and synthetic records.
-Run `just build` to create `dist/shadetree`. Supply connection settings as
-private `postgres://` or `postgresql://` URLs with an explicit username,
-host and database. Keep credentials out of shell history and logs.
+Use a fresh PostgreSQL 19 database and synthetic records. The image and
+all database commands take one `SHADETREE_DATABASE_URL`. The login can
+assume the database owner for migrations and token administration. It
+never needs to be a PostgreSQL superuser.
 
-1. Set `SHADETREE_ADMIN_DATABASE_URL` for the archive owner. Run
-   `dist/shadetree migrate`. This installs the
-   [archive schema](../internal/database/migrations/0001_archive.sql)
-   without creating accounts or sample vehicles.
-2. Create a separate PostgreSQL login named `fleet_reader` with no owner
-   privileges. Configure its password privately. In the new database, run
-   the following as the owner to grant access and add a synthetic local
-   account and vehicle.
+For a new, dedicated PostgreSQL container, mount
+[`deploy/init-archive.sh`](../deploy/init-archive.sh) at
+`/docker-entrypoint-initdb.d/10-shadetree.sh` read-only. Keep the image's
+default `postgres` user and database. Supply separate private values for
+`POSTGRES_PASSWORD` and the single-line `SHADETREE_DB_PASSWORD`. The script
+uses the latter for the `shadetree` login. It runs only on an empty volume.
+Changing a variable later does not rotate a password.
 
-   ```sql
-   GRANT USAGE ON SCHEMA public TO fleet_reader;
-   GRANT SELECT (version, name) ON public.schema_migrations TO fleet_reader;
-   GRANT SELECT (id, is_admin, disabled) ON public.users TO fleet_reader;
-   GRANT SELECT (token_hash, user_id, revoked, expires)
-       ON public.api_tokens TO fleet_reader;
-   GRANT SELECT (id, display_name, vehicle_type, make, model, "trim",
-                 model_year, odometer_unit, deleted, retired_on)
-       ON public.vehicles TO fleet_reader;
-   INSERT INTO public.users (username) VALUES ('operator');
-   INSERT INTO public.vehicles (display_name) VALUES ('Example');
-   ```
-
-3. Run `dist/shadetree token issue operator workshop` in a private terminal.
-   The JSON result includes `id` for revocation and `token` for the client.
-   This is the only time the secret is shown. Save both privately. Supply
-   an optional final RFC 3339 expiration instant for temporary access.
-   Omit it for no scheduled expiration. If output fails after issuance,
-   use the ID from the diagnostic to revoke the credential.
-4. Unset `SHADETREE_ADMIN_DATABASE_URL` for the server. Set
-   `SHADETREE_DATABASE_URL` for `fleet_reader` and run `dist/shadetree serve`.
-   It checks the migration history and read permissions before listening
-   on `127.0.0.1:8080`. To change that address, set `SHADETREE_LISTEN` to a
-   loopback IP and port. The service speaks plain HTTP for local testing.
-5. Request `GET http://127.0.0.1:8080/api/v1/vehicles` with one
-   `Authorization: Bearer <token>` header. Keep the token out of URLs.
-   See the [fleet response](design.md#fleet-api). Use Ctrl-C to stop.
-
-To withdraw access, run `dist/shadetree token revoke ID` with the owner
-URL in the administration environment. Use the credential's UUID. Revoked
-tokens remain in the archive. Issue a new one to restore access.
-
-### Vehicle profile writes
-
-Leave `SHADETREE_WRITER_DATABASE_URL` unset to keep the summary-only API.
-To enable [vehicle profiles](design.md#vehicle-profiles), create a separate
-PostgreSQL login named `fleet_writer` without owner privileges. Configure
-its password privately. Use the same fresh database as the reader.
-
-Run the following as the owner. This creates a separate Shadetree admin
-account for testing. The ordinary `operator` account keeps summary access.
+Alternatively, run this once in `psql` as the PostgreSQL administrator,
+connected to the maintenance database. Choose unused names on a shared
+server. The archive and login names can differ.
 
 ```sql
-GRANT USAGE ON SCHEMA public TO fleet_writer;
-GRANT SELECT (version, name) ON public.schema_migrations TO fleet_writer;
-GRANT SELECT (id, disabled) ON public.users TO fleet_writer;
-GRANT SELECT, INSERT (user_id, request_key, request_hash)
-    ON public.api_writes TO fleet_writer;
-GRANT SELECT, INSERT (id, display_name, vehicle_type, make, model, "trim",
-    model_year, vin, manufacturer_serial, first_in_service_on, notes, acquired_on,
-    odometer_in_id, retired_on, odometer_out_id, plate, odometer_unit),
-    UPDATE (display_name, vehicle_type, make, model, "trim", model_year, vin,
-    manufacturer_serial, first_in_service_on, notes, acquired_on,
-    odometer_in_id, retired_on, odometer_out_id, plate, odometer_unit)
-    ON public.vehicles TO fleet_writer;
-INSERT INTO public.users (username, is_admin) VALUES ('editor', true);
+CREATE ROLE shadetree_owner NOLOGIN;
+CREATE ROLE shadetree LOGIN;
+\password shadetree
+GRANT shadetree_owner TO shadetree WITH INHERIT FALSE, SET TRUE;
+CREATE DATABASE shadetree OWNER shadetree_owner;
 ```
 
-Issue the admin token with `dist/shadetree token issue editor local-test`
-in the private administration environment. All tokens for this account can
-read and replace full profiles. Keep the summary client on its own account.
+1. Run `just build`. Set `SHADETREE_DATABASE_URL` privately to a
+   `postgres://` or `postgresql://` URL with the application username,
+   host and database. Percent-encode reserved characters in credentials.
+   Keep connection strings and tokens out of shell history and logs.
+2. Run `dist/shadetree start`. It migrates the database, checks its
+   history and grants, then listens on `127.0.0.1:8080`. Set
+   `SHADETREE_LISTEN` to another loopback IP and port if needed. The
+   development listener speaks plain HTTP. In a container, loopback
+   is private to its network namespace.
+3. The first migration creates no accounts. Connect to the new database
+   with the application login in a private SQL session. Substitute the
+   owner role chosen above if needed.
 
-Start `dist/shadetree serve` with `SHADETREE_DATABASE_URL` for the reader
-and `SHADETREE_WRITER_DATABASE_URL` for the writer. Keep the owner URL out
-of the server environment. The server checks database identity, migration
-history, role separation and required grants before listening.
+   ```sql
+   BEGIN;
+   SET LOCAL ROLE shadetree_owner;
+   INSERT INTO public.users (username, is_admin)
+       VALUES ('operator', false), ('editor', true);
+   COMMIT;
+   ```
+
+4. In another private terminal with the same database URL, run
+   `dist/shadetree token issue operator workshop`. The JSON result
+   includes the revocation `id` and the client `token`. This is the
+   only time the secret is shown. Store both privately. An optional
+   final RFC 3339 instant limits the token lifetime. If output fails,
+   use the ID from the diagnostic to revoke the credential.
+5. Request `GET http://127.0.0.1:8080/api/v1/vehicles` with one
+   `Authorization: Bearer <token>` header. Keep the token out of URLs.
+   The operator can read the [fleet summary](design.md#fleet-api). Issue
+   a separate token to the editor for [full profiles](design.md#vehicle-profiles).
+   Use `dist/shadetree token revoke ID` to withdraw a credential.
+
+### Upgrading a rewrite database
+
+Keep the same database and application login. Back up the archive and
+stop the old server before starting the new image. The default `start`
+command applies all pending files under a database lock, one transaction
+per file. A failure rolls back that file and prevents startup. Earlier
+files remain committed. Fix the cause and retry. A newer or incompatible
+history stops startup too. Returning to an older schema requires restoring
+a compatible backup. This process cannot upgrade a legacy installation.
+
+### Separate migrations
+
+The default login can deliberately assume ownership. To keep this power
+out of the running server, run `dist/shadetree migrate` with the original
+application login before each upgrade. Use the same login for token
+commands. Migrations grant privileges to the login that runs them.
+
+Provision another login for `dist/shadetree serve` and give it the
+application privileges without permission to switch roles. Run this once as the
+PostgreSQL administrator in `psql`.
+
+```sql
+CREATE ROLE shadetree_api LOGIN;
+\password shadetree_api
+GRANT shadetree TO shadetree_api WITH INHERIT TRUE, SET FALSE;
+```
+
+Set `SHADETREE_DATABASE_URL` for each invocation. The server checks
+the schema and permissions without running migrations. It still requires
+a Shadetree administrator account for full profile routes.

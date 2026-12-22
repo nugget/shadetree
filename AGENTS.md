@@ -110,10 +110,14 @@ commit messages, pull requests, issues, and release notes.
   migration may change in place. After deployment use a new migration.
 - Fail closed on invalid configuration and missing credentials. No default
   credentials or public signup.
-- Keep the development API on loopback. Use the reader for authentication
-  and fleet summaries. Require an admin account and the optional writer
-  role for full vehicle profiles. Reserve the owner for explicit
-  administration commands. Check grants when changing queries.
+- Keep the development API on loopback. Use one application pool for
+  authentication, summaries and admin-only vehicle profiles. Use only
+  `SHADETREE_DATABASE_URL` for each invocation. The image runs `start` to
+  migrate before serving. Keep `serve` free of migrations.
+- Use `database.SetLocalOwner` only in migration and administration
+  transactions. Keep normal API writes under the login's own grants.
+  Update grants to `SESSION_USER` in numbered migrations and check them
+  with a real restricted login when changing queries.
 - Use `database.CreateRecord` for retryable creates and `database.Write`
   for attributed edits. A full vehicle replacement requires the current
   profile version. Never build a replacement from the fleet summary.

@@ -1,0 +1,66 @@
+package database_test
+
+import (
+	"errors"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/database/dbtest"
+)
+
+func TestUpgradeAsLocalOwner(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	app := dbtest.OpenPool(t, dbtest.WithSetting(t, a.AppURL, "pool_max_conns", "1"))
+	owner := dbtest.OpenPool(t, a.OwnerURL)
+	versions, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.RunMigrations(ctx, app, versions[:1], discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, "INSERT INTO public.vehicles(display_name) VALUES ('Existing')"); err != nil {
+		t.Fatal(err)
+	}
+	checkLogin := func() {
+		t.Helper()
+		var ok bool
+		if err := app.QueryRow(ctx, `SELECT current_user = session_user
+			AND NOT pg_has_role($1::name,'USAGE') AND pg_has_role($1::name,'SET')`, a.Owner).Scan(&ok); err != nil || !ok {
+			t.Fatalf("owner privileges escaped the migration transaction: %v", err)
+		}
+	}
+	checkLogin()
+	// Fail after changing grants. Both the grant and the role switch must roll back.
+	broken := []database.Migration{versions[0], database.NewMigration(2, "0002_broken.sql",
+		"GRANT DELETE ON public.vehicles TO SESSION_USER; SELECT 1/0")}
+	if err := database.RunMigrations(ctx, app, broken, discardLogger()); err == nil {
+		t.Fatal("expected migration failure")
+	}
+	checkLogin()
+	if err := database.Migrate(ctx, app, discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	checkLogin()
+	var ok bool
+	if err := app.QueryRow(ctx, `SELECT
+		(SELECT bool_and(relowner = $1::regrole) FROM pg_class
+		 WHERE oid IN ('public.schema_migrations'::regclass, 'public.vehicles'::regclass))
+		AND (SELECT count(*)=1 FROM public.vehicles WHERE display_name='Existing')
+		AND has_column_privilege('public.vehicles','display_name','INSERT')
+		AND NOT has_table_privilege('public.vehicles','DELETE')
+		AND NOT has_column_privilege('public.vehicles','added_by','UPDATE')
+		AND NOT has_any_column_privilege('public.api_tokens','INSERT')
+		AND NOT has_any_column_privilege('public.schema_migrations','UPDATE')`, a.Owner).Scan(&ok); err != nil || !ok {
+		t.Fatalf("upgrade changed ownership, privileges or archive contents: %v", err)
+	}
+	_, err = app.Exec(ctx, "INSERT INTO public.vehicles(display_name) VALUES ('Missing actor')")
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "42501" || pgErr.Message != "An authenticated Shadetree user is required for this write" {
+		t.Fatalf("expected attribution trigger rejection, got %v", err)
+	}
+}

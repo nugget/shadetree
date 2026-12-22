@@ -61,7 +61,7 @@ func TestVehicleAPI(t *testing.T) {
 	}
 	creator, rotated, editor, reader := issue("creator"), issue("creator"), issue("editor"), issue("reader")
 	var logs bytes.Buffer
-	h := New(db, db, slog.New(slog.NewJSONHandler(&logs, nil)))
+	h := New(db, slog.New(slog.NewJSONHandler(&logs, nil)))
 	const original = `{"display_name":"Example","model_year":2021,"vin":"private","notes":"private notes","odometer_unit":"mi"}`
 	created := request(t, h, 201, "POST", fleetPath, creator, testKey, original)
 	var result struct {
@@ -169,7 +169,7 @@ func TestVehicleInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	var logs bytes.Buffer
-	h := New(db, db, slog.New(slog.NewJSONHandler(&logs, nil)))
+	h := New(db, slog.New(slog.NewJSONHandler(&logs, nil)))
 	const valid = `{"display_name":"Example"}`
 	for _, tc := range []struct {
 		name   string

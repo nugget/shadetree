@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -100,4 +101,19 @@ func ReplaceReading(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID
 		_, err = tx.Exec(ctx, readingUpdate, readingArgs(id, r)...)
 		return recordError(err)
 	})
+}
+
+// The composite key enforces vehicle identity, but a withdrawn reading
+// still has a key. Prevent new links while preserving earlier evidence.
+func checkReadingLink(ctx context.Context, tx pgx.Tx, vehicleID pgtype.UUID, old, next *pgtype.UUID) error {
+	if next == nil || sameID(old, next) {
+		return nil
+	}
+	var found int
+	err := tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings
+		WHERE vehicle_id=$1 AND id=$2 AND deleted IS NULL FOR SHARE`, vehicleID, next).Scan(&found)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return validation.Error("link an existing, non-withdrawn odometer reading on this vehicle")
+	}
+	return database.Redact(err)
 }

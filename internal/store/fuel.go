@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -43,27 +42,12 @@ func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p
 				return err
 			}
 			f.OdometerReadingID = &meter
-		} else if err := checkFillLink(ctx, tx, f); err != nil {
+		} else if err := checkReadingLink(ctx, tx, f.VehicleID, nil, f.OdometerReadingID); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, fillInsert, fillArgs(id, f)...)
 		return recordError(err)
 	})
-}
-
-// The composite key enforces vehicle identity, but a withdrawn reading
-// still has a key. Prevent new links while preserving earlier evidence.
-func checkFillLink(ctx context.Context, tx pgx.Tx, f fuel.Fill) error {
-	if f.OdometerReadingID == nil {
-		return nil
-	}
-	var found int
-	err := tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings
-		WHERE vehicle_id=$1 AND id=$2 AND deleted IS NULL FOR SHARE`, f.VehicleID, f.OdometerReadingID).Scan(&found)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return validation.Error("odometer_reading_id must identify a current reading on this vehicle")
-	}
-	return database.Redact(err)
 }
 
 // FillEntry identifies a fill in a vehicle's history. UnitPrice is the cost
@@ -130,10 +114,8 @@ func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, v
 		if old.VehicleID != f.VehicleID {
 			return validation.Error("vehicle_id cannot change through PUT")
 		}
-		if f.OdometerReadingID != nil && (old.OdometerReadingID == nil || *old.OdometerReadingID != *f.OdometerReadingID) {
-			if err := checkFillLink(ctx, tx, f); err != nil {
-				return err
-			}
+		if err := checkReadingLink(ctx, tx, f.VehicleID, old.OdometerReadingID, f.OdometerReadingID); err != nil {
+			return err
 		}
 		_, err = tx.Exec(ctx, fillUpdate, fillArgs(id, f)...)
 		return recordError(err)

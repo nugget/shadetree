@@ -226,8 +226,9 @@ replace them. Profiles include private identifiers and notes. Keep them out of l
 For profiles, send one `application/json` object of at most 64 KiB with POST and PUT.
 Use the exact field names. Unknown fields, duplicate names and trailing
 JSON are invalid. Omit identity and attribution fields. A new vehicle
-cannot reference existing odometer readings. An edit can link readings
-that already belong to the vehicle. Invalid profiles return 422.
+cannot reference existing odometer readings. New checkpoint and fill links
+require an existing reading on the same vehicle. Withdrawal prevents new
+links. An edit can keep or clear an earlier link. Invalid profiles return 422.
 
 If a create response is lost, repeat the request with the same account,
 key and profile. The [write transaction](../internal/database/write.go)

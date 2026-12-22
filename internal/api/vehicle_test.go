@@ -210,3 +210,27 @@ func TestVehicleInputs(t *testing.T) {
 		t.Fatal("logged sensitive input")
 	}
 }
+
+func TestWithdrawnCheckpoint(t *testing.T) {
+	t.Parallel()
+	h, db, token, _ := historyFixture(t)
+	id := createdID(t, h, readingPath, token, testKey, standalone)
+	path := fleetPath + "/" + carID
+	tag := func() string {
+		return request(t, h, 200, "GET", path, token, "", "").Header().Get("ETag")
+	}
+	profile := `{"display_name":"Car","odometer_in_id":"` + id + `"}`
+	request(t, h, 204, "PUT", path, token, tag(), profile)
+	if _, err := db.Exec(t.Context(), "UPDATE odometer_readings SET deleted=now() WHERE id=$1", id); err != nil {
+		t.Fatal(err)
+	}
+	request(t, h, 204, "PUT", path, token, tag(), strings.Replace(profile, "Car", "Updated", 1))
+	request(t, h, 204, "PUT", path, token, tag(), `{"display_name":"Updated"}`)
+	current := tag()
+	for _, body := range []string{profile, strings.Replace(profile, "odometer_in_id", "odometer_out_id", 1)} {
+		request(t, h, 422, "PUT", path, token, current, body)
+	}
+	if tag() != current {
+		t.Fatal("rejected link changed profile")
+	}
+}

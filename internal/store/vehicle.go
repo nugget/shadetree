@@ -61,12 +61,18 @@ func ReplaceVehicle(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID
 		return err
 	}
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
-		_, current, err := profile(ctx, tx, id, true)
+		old, current, err := profile(ctx, tx, id, true)
 		if err != nil {
 			return err
 		}
 		if current != version {
 			return ErrStaleRecord
+		}
+		if err := checkReadingLink(ctx, tx, id, old.OdometerInID, v.OdometerInID); err != nil {
+			return err
+		}
+		if err := checkReadingLink(ctx, tx, id, old.OdometerOutID, v.OdometerOutID); err != nil {
+			return err
 		}
 		return saveProfile(ctx, tx, id, v)
 	})

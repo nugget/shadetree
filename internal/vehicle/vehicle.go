@@ -1,0 +1,106 @@
+// Package vehicle describes a vehicle's profile and the odometer observations
+// in its history. The records contain writable fields. PostgreSQL assigns IDs
+// and maintains attribution separately.
+package vehicle
+
+import (
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// Vehicle describes one physical vehicle. Only DisplayName is required.
+// Nil fields are unknown. FirstInServiceOn can predate the garage's ownership.
+// RetiredOn ends active fleet membership while preserving the vehicle's history.
+//
+// OdometerInID and OdometerOutID identify specific [OdometerReading] records
+// at acquisition and retirement. Neither is inferred from the reading dates.
+// OdometerUnit suggests mi or km for future entries.
+type Vehicle struct {
+	DisplayName        string       `json:"display_name"`
+	VehicleType        *string      `json:"vehicle_type,omitempty"`
+	Make               *string      `json:"make,omitempty"`
+	Model              *string      `json:"model,omitempty"`
+	Trim               *string      `json:"trim,omitempty"`
+	ModelYear          *int16       `json:"model_year,omitempty"`
+	VIN                *string      `json:"vin,omitempty"`
+	ManufacturerSerial *string      `json:"manufacturer_serial,omitempty"`
+	FirstInServiceOn   *pgtype.Date `json:"first_in_service_on,omitempty"`
+	Notes              string       `json:"notes,omitempty"`
+	AcquiredOn         *pgtype.Date `json:"acquired_on,omitempty"`
+	OdometerInID       *pgtype.UUID `json:"odometer_in_id,omitempty"`
+	RetiredOn          *pgtype.Date `json:"retired_on,omitempty"`
+	OdometerOutID      *pgtype.UUID `json:"odometer_out_id,omitempty"`
+	Plate              *string      `json:"plate,omitempty"`
+	OdometerUnit       *string      `json:"odometer_unit,omitempty"`
+}
+
+// Validate checks the name, optional dates, checkpoint IDs and expected unit.
+// PostgreSQL checks that both checkpoints belong to this vehicle.
+func (v Vehicle) Validate() error {
+	if strings.TrimSpace(v.DisplayName) == "" {
+		return errors.New("vehicle needs a display name")
+	}
+	if v.OdometerUnit != nil && !validUnit(*v.OdometerUnit) {
+		return errors.New("expected odometer unit must be mi or km")
+	}
+	for _, d := range []*pgtype.Date{v.FirstInServiceOn, v.AcquiredOn, v.RetiredOn} {
+		if d != nil && !validDate(*d) {
+			return errors.New("vehicle dates must be finite calendar dates")
+		}
+	}
+	if v.AcquiredOn != nil && v.RetiredOn != nil &&
+		v.RetiredOn.Time.Format(time.DateOnly) < v.AcquiredOn.Time.Format(time.DateOnly) {
+		return errors.New("retirement precedes acquisition")
+	}
+	if (v.OdometerInID != nil && !v.OdometerInID.Valid) || (v.OdometerOutID != nil && !v.OdometerOutID.Valid) {
+		return errors.New("invalid odometer checkpoint ID")
+	}
+	return nil
+}
+
+// OdometerReading records one observation in the unit displayed by the meter.
+// ObservedOn is the local calendar day. Leave ObservedAt nil if the instant
+// is unknown. TimeZone preserves the source IANA name or UTC offset when known.
+// Two observations may have the same day, value and unit.
+type OdometerReading struct {
+	VehicleID  pgtype.UUID    `json:"vehicle_id"`
+	ObservedOn pgtype.Date    `json:"observed_on"`
+	Reading    pgtype.Numeric `json:"reading"`
+	Unit       string         `json:"unit"`
+	ObservedAt *time.Time     `json:"observed_at,omitempty"`
+	TimeZone   *string        `json:"time_zone,omitempty"`
+}
+
+// Validate requires a vehicle, local day and nonnegative reading in mi or km.
+// Zero is a reading. Reject precision PostgreSQL would round or truncate.
+func (r OdometerReading) Validate() error {
+	if !r.VehicleID.Valid || !validDate(r.ObservedOn) {
+		return errors.New("odometer reading needs a vehicle and observation day")
+	}
+	if !validUnit(r.Unit) {
+		return errors.New("odometer reading unit must be mi or km")
+	}
+	n := r.Reading
+	if !n.Valid || n.NaN || n.InfinityModifier != pgtype.Finite || n.Int == nil || n.Int.Sign() < 0 {
+		return errors.New("odometer reading must be finite and nonnegative")
+	}
+	// numeric(14,4) has ten whole digits. Count them without converting to float.
+	if n.Exp < -4 || int64(len(n.Int.String()))+int64(n.Exp) > 10 {
+		return errors.New("odometer reading exceeds ten whole or four fractional digits")
+	}
+	if r.ObservedAt != nil && r.ObservedAt.Nanosecond()%1000 != 0 {
+		return errors.New("observation time exceeds microsecond precision")
+	}
+	return nil
+}
+
+func validUnit(unit string) bool {
+	return unit == "mi" || unit == "km"
+}
+
+func validDate(d pgtype.Date) bool {
+	return d.Valid && d.InfinityModifier == pgtype.Finite
+}

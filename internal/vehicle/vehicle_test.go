@@ -1,0 +1,102 @@
+package vehicle
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+func decode[T any](t *testing.T, body string) T {
+	t.Helper()
+	var v T
+	d := json.NewDecoder(strings.NewReader(body))
+	d.DisallowUnknownFields()
+	if err := d.Decode(&v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func encode(t *testing.T, v any) string {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestVehicleValidation(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		input string
+		valid bool
+	}{
+		{"name alone", `{"display_name":"Trailer"}`, true},
+		{"missing name", `{}`, false},
+		{"blank name", `{"display_name":" "}`, false},
+		{"unknown unit", `{"display_name":"Car","odometer_unit":null}`, true},
+		{"unsupported unit", `{"display_name":"Car","odometer_unit":"mph"}`, false},
+		{"unknown acquisition", `{"display_name":"Car","retired_on":"2025-08-01"}`, true},
+		{"same day", `{"display_name":"Car","acquired_on":"2025-08-01","retired_on":"2025-08-01"}`, true},
+		{"reversed dates", `{"display_name":"Car","acquired_on":"2025-08-02","retired_on":"2025-08-01"}`, false},
+		{"infinite date", `{"display_name":"Car","first_in_service_on":"infinity"}`, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			v := decode[Vehicle](t, tt.input)
+			if err := v.Validate(); (err == nil) != tt.valid {
+				t.Fatalf("Validate() = %v, want valid %t", err, tt.valid)
+			}
+		})
+	}
+	v := Vehicle{DisplayName: "Car", OdometerInID: &pgtype.UUID{}}
+	if v.Validate() == nil {
+		t.Fatal("accepted invalid acquisition reading ID")
+	}
+}
+
+func TestOdometerValidation(t *testing.T) {
+	base := decode[OdometerReading](t, `{
+		"vehicle_id":"00000000-0000-0000-0000-000000000001",
+		"observed_on":"2026-01-01","reading":0,"unit":"mi"
+	}`)
+	for _, tt := range []struct {
+		name  string
+		input string
+		valid bool
+	}{
+		{"zero", "0", true},
+		{"whole", "12000", true},
+		{"fraction", "0.0001", true},
+		{"maximum", "9999999999.9999", true},
+		{"overflow", "10000000000", false},
+		{"exponent overflow", "1e10", false},
+		{"would round", "0.00001", false},
+		{"negative", "-1", false},
+		{"missing", "null", false},
+		{"not a number", `"NaN"`, false},
+		{"infinite", `"Infinity"`, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := base
+			r.Reading = decode[pgtype.Numeric](t, tt.input)
+			if err := r.Validate(); (err == nil) != tt.valid {
+				t.Fatalf("Validate() = %v, want valid %t", err, tt.valid)
+			}
+		})
+	}
+	for _, input := range []string{
+		`{"vehicle_id":null}`, `{"observed_on":null}`, `{"observed_on":"-infinity"}`,
+		`{"unit":""}`, `{"unit":"m"}`, `{"observed_at":"2026-01-01T00:00:00.0000001Z"}`,
+	} {
+		r := base
+		if err := json.Unmarshal([]byte(input), &r); err != nil {
+			t.Fatal(err)
+		}
+		if r.Validate() == nil {
+			t.Errorf("accepted invalid observation with %s", input)
+		}
+	}
+}

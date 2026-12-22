@@ -69,6 +69,24 @@ The [type audit](../internal/database/testdata/type-audit.sql) and
 catalog. Run them in a SQL client to inspect the design. The tests run the
 same queries against each fresh migration.
 
+The [catalog test](../internal/database/records_test.go) checks writable
+Go fields against PostgreSQL column names, types and nullability.
+
+## Vehicle and odometer records
+
+A display name is enough to record a vehicle, including a trailer with
+no meter. The vehicle's expected unit helps with new entries. Each
+observation keeps its own unit, local day and optional instant and zone.
+PostgreSQL stores four decimal places. Go rejects readings that would
+overflow or lose precision. An observed zero is distinct from no reading.
+
+Acquisition and retirement use explicit reading IDs. To record a vehicle
+with its initial reading, the test creates the vehicle, records the
+observation and links it back in one transaction. The database rejects
+links to another vehicle's readings. Later observations leave the
+checkpoints intact. Retirement preserves history. Withdrawing the vehicle
+hides it and its readings until the vehicle is restored.
+
 ## Measurement records
 
 A set owns the context shared by one or more readings. For example, a pad
@@ -77,11 +95,10 @@ keep its actual observation day. A spot reading uses the same representation.
 Four-corner pad entry is an optional helper. A negative rotor finding is
 explicit false. An unchecked rotor has no result.
 
-The measurement tests compare writable Go fields to the catalog and save
-a whole set in a single transaction. They read numeric results with the
-pgx text wire format so a zero retains its original decimal scale. The Go
-value remains a number. The storage and retry code is test-only until the
-API defines the full write contract.
+The measurement tests save a whole set in a single transaction. They use
+the pgx text wire format for numeric results so a zero retains its original
+decimal scale. The Go value remains a number. The storage and retry code
+is test-only until the API defines the full write contract.
 
 ## Development and CI
 

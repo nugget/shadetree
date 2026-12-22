@@ -297,6 +297,20 @@ A successful PATCH returns 204. IDs, attached evidence and original POST
 receipts survive the correction. Each moved record gets a new ETag. A
 stale version returns 412. Read both records again before retrying.
 
+### Local dates and times
+
+Use the local day on the receipt or observation. If the clock time is
+unknown, omit `filled_at` or `observed_at`. An explicit midnight is a real
+instant. A supplied `time_zone` must be an IANA name such as
+`America/Vancouver` or a signed UTC offset such as `-08:00`.
+
+For a known instant, the calendar day in that zone must match `filled_on`
+or `observed_on` on the same record. Without a separate zone, the timestamp
+offset determines the day. The API saves a nonzero offset in `time_zone`
+because PostgreSQL returns the instant in UTC. For example,
+`2026-01-01T23:45:00-08:00` comes back as `2026-01-02T07:45:00Z` with
+`time_zone` set to `-08:00` and the original January 1 date.
+
 ## Vehicle and odometer records
 
 A display name is enough to record a vehicle, including a trailer with

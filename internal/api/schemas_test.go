@@ -255,7 +255,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case reflect.TypeFor[pgtype.Date]():
 		prop = map[string]any{"type": "string", "format": "date"}
 	case reflect.TypeFor[time.Time]():
-		prop = map[string]any{"type": "string", "format": "date-time", "description": "Exact instant with up to six fractional digits. Omit for a date-only record."}
+		prop = map[string]any{"type": "string", "format": "date-time", "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record."}
 	case reflect.TypeFor[pgtype.Numeric]():
 		prop = decimalSchema(t, name)
 	case reflect.TypeFor[bool]():
@@ -303,7 +303,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case "filled_on", "observed_on":
 		prop["description"] = "Local calendar day at the vehicle."
 	case "time_zone":
-		prop["description"] = "Source IANA name or UTC offset such as -08:00."
+		prop["description"] = "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here."
 	case "partial":
 		prop["default"] = false
 		prop["description"] = "The tank was left partly full."

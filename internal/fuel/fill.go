@@ -13,7 +13,8 @@ import (
 
 // Fill holds the writable fields of a fuel purchase. FilledOn is the local
 // calendar day. Keep FilledAt nil for date-only evidence. TimeZone records
-// the source IANA name or UTC offset when known.
+// the source IANA name or UTC offset when known. If omitted, the timestamp
+// offset determines the local day.
 //
 // VolumeUnit is L, gal_us or gal_imperial. Cost is the total in major units
 // of Currency. Leave cost or currency nil when unknown. Unit price is derived
@@ -57,16 +58,24 @@ type Fill struct {
 
 // Validate requires a vehicle, a local day and a positive volume. It rejects
 // values that would lose precision, unrecognized ISO 4217 codes and incomplete
-// coordinate pairs. PostgreSQL checks ownership and reuse of the reading.
+// coordinate pairs. An instant must agree with the local day in the source
+// zone. PostgreSQL checks ownership and reuse of the reading.
 func (f Fill) Validate() error {
+	if err := f.ValidateFields(); err != nil {
+		return err
+	}
+	return validation.ObservationTime(f.FilledOn, f.FilledAt, f.TimeZone)
+}
+
+// ValidateFields checks all fields except the optional clock and source
+// zone. Check numeric bounds before encoding a retry receipt. Use [Fill.Validate]
+// for a full check when no previous receipt can apply.
+func (f Fill) ValidateFields() error {
 	if !f.VehicleID.Valid || !f.FilledOn.Valid || f.FilledOn.InfinityModifier != pgtype.Finite {
 		return validation.Error("fuel fill needs a vehicle and local day")
 	}
 	if f.OdometerReadingID != nil && !f.OdometerReadingID.Valid {
 		return validation.Error("invalid odometer reading ID")
-	}
-	if f.FilledAt != nil && f.FilledAt.Nanosecond()%1000 != 0 {
-		return validation.Error("fill time exceeds microsecond precision")
 	}
 	if f.VolumeUnit != "L" && f.VolumeUnit != "gal_us" && f.VolumeUnit != "gal_imperial" {
 		return validation.Error("volume unit must be L, gal_us or gal_imperial")

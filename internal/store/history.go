@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -70,6 +71,21 @@ func lockVehicle(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
 	var found int
 	return recordError(tx.QueryRow(ctx,
 		"SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL FOR SHARE", id).Scan(&found))
+}
+
+// PostgreSQL normalizes the instant, losing the submitted offset. Keep
+// a nonzero offset when no explicit source was supplied. The original
+// request used for retry receipts must remain unchanged.
+func sourceZone(at *time.Time, zone *string) *string {
+	if zone != nil || at == nil {
+		return zone
+	}
+	_, seconds := at.Zone()
+	if seconds == 0 {
+		return nil
+	}
+	offset := at.Format("-07:00")
+	return &offset
 }
 
 // Request numeric text so even a zero keeps the column's decimal scale.

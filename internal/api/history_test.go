@@ -236,3 +236,43 @@ func TestHistoryInputs(t *testing.T) {
 	}
 	createdID(t, h, fillPath, token, fillKey, minimalFill+`,"card_present":null,"odometer":null,"odometer_reading_id":null,"filled_at":null}`)
 }
+
+func TestHistoryLocalTime(t *testing.T) {
+	t.Parallel()
+	h, _, tech, editor := historyFixture(t)
+	for _, tc := range []struct{ path, body, at string }{
+		{fillPath, minimalFill, "filled_at"},
+		{readingPath, strings.TrimSuffix(standalone, "}"), "observed_at"},
+	} {
+		t.Run(tc.at, func(t *testing.T) {
+			key := fillKey
+			if tc.path == readingPath {
+				key = nextKey
+			}
+			base := tc.body + `,"` + tc.at + `":"`
+			for _, suffix := range []string{
+				`1999-01-01T00:00:00Z"}`, `2026-01-01T02:00:00Z","time_zone":"-08:00"}`,
+				`2026-01-01T12:00:00Z","time_zone":"private"}`,
+			} {
+				request(t, h, 422, "POST", tc.path, tech, key, base+suffix)
+			}
+			body := base + `2026-01-01T23:45:00-08:00"}`
+			id := createdID(t, h, tc.path, tech, key, body)
+			path := tc.path + "/" + id
+			got := request(t, h, 200, "GET", path, editor, "", "")
+			if !strings.Contains(got.Body.String(), `"time_zone":"-08:00"`) || !strings.Contains(got.Body.String(), `"2026-01-02T07:45:00Z"`) {
+				t.Fatal("lost the source offset across the UTC day boundary")
+			}
+			tag := got.Header().Get("ETag")
+			request(t, h, 422, "PUT", path, editor, tag, strings.Replace(got.Body.String(), "-08:00", "UTC", 1))
+			request(t, h, 204, "PUT", path, editor, tag, strings.Replace(got.Body.String(), "-08:00", "America/Vancouver", 1))
+			if createdID(t, h, tc.path, tech, key, body) != id {
+				t.Fatal("retry after a zone correction returned another ID")
+			}
+			after := request(t, h, 200, "GET", path, tech, "", "")
+			if !strings.Contains(after.Body.String(), `"time_zone":"America/Vancouver"`) {
+				t.Fatal("the retry changed the stored source zone")
+			}
+		})
+	}
+}

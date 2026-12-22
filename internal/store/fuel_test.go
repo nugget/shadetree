@@ -4,11 +4,14 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/validation"
 )
 
 // Exercise the constraints independently of the API's earlier link checks.
@@ -96,5 +99,35 @@ func TestFillHistory(t *testing.T) {
 		ids[0], ids[1], ids[2]).Scan(&ok)
 	if err != nil || !ok {
 		t.Fatalf("unknown, zero or fractional price changed: %v", err)
+	}
+}
+
+// A previous version accepted this bad date. A retry recovers the original
+// receipt without writing another row or applying today's entry rules.
+func TestReplayBeforeTimeValidation(t *testing.T) {
+	t.Parallel()
+	db := dbtest.NewPool(t)
+	ctx := t.Context()
+	var actor, car, key, next pgtype.UUID
+	err := db.QueryRow(ctx, `WITH tech AS (INSERT INTO users(username) VALUES ('operator') RETURNING id)
+		INSERT INTO vehicles(display_name) VALUES ('Example') RETURNING (SELECT id FROM tech), id, uuidv7(), uuidv7()`).Scan(&actor, &car, &key, &next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := decode[fuel.Purchase](t, `{"filled_on":"2026-01-01","filled_at":"1999-01-01T12:00:00Z","volume":25,"volume_unit":"L"}`)
+	p.VehicleID = car
+	id, err := database.CreateRecord(ctx, db, actor, key, "POST /api/v1/fuel-fills", p, func(tx pgx.Tx, id pgtype.UUID) error {
+		_, err := tx.Exec(ctx, fillInsert, fillArgs(id, p.Fill)...)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if replay, err := CreateFill(ctx, db, actor, key, p); err != nil || replay != id {
+		t.Fatalf("lost previous receipt: %v", err)
+	}
+	var detail validation.Error
+	if _, err := CreateFill(ctx, db, actor, next, p); !errors.As(err, &detail) {
+		t.Fatalf("expected a new purchase to fail date validation: %v", err)
 	}
 }

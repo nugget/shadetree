@@ -256,6 +256,11 @@ locations. Tokens also grant access to full profiles, odometer readings,
 fuel fills and their attachments. Revoke tokens whose holders should
 have less access. There is no summary-only token scope.
 
+New and replacement fills and readings must have [consistent local dates
+and times](design.md#local-dates-and-times). Existing rows stay unchanged.
+If a replacement returns 422, check the original date and source zone.
+An exact retry of a previous creation still returns its original receipt.
+
 Migration `0006` grants the application login permission to update
 `vehicle_id` on fuel fills and odometer readings. It leaves existing rows
 unchanged. Members and administrators can [correct the vehicle](design.md#correcting-the-vehicle)

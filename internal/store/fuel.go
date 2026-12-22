@@ -18,7 +18,8 @@ import (
 // original fill ID. Read [FuelFill] to obtain the linked observation ID.
 func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p fuel.Purchase) (pgtype.UUID, error) {
 	f := p.Fill
-	if err := f.Validate(); err != nil {
+	f.TimeZone = sourceZone(f.FilledAt, f.TimeZone)
+	if err := f.ValidateFields(); err != nil {
 		return pgtype.UUID{}, err
 	}
 	var reading vehicle.OdometerReading
@@ -28,11 +29,16 @@ func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p
 		if f.OdometerReadingID != nil {
 			return pgtype.UUID{}, validation.Error("supply either odometer or odometer_reading_id")
 		}
-		if err := reading.Validate(); err != nil {
+		if err := reading.ValidateFields(); err != nil {
 			return pgtype.UUID{}, err
 		}
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/fuel-fills", p, func(tx pgx.Tx, id pgtype.UUID) error {
+		// Existing receipts predate the clock checks. Validate the shared
+		// instant only for a new write, keeping the original request intact.
+		if err := validation.ObservationTime(f.FilledOn, f.FilledAt, f.TimeZone); err != nil {
+			return err
+		}
 		if err := lockVehicle(ctx, tx, f.VehicleID); err != nil {
 			return err
 		}
@@ -100,6 +106,7 @@ func fill(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (fuel.Fi
 // ReplaceFill replaces the purchase on the original vehicle at the version
 // from [FuelFill]. Relinking or clearing the odometer leaves readings intact.
 func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, f fuel.Fill) error {
+	f.TimeZone = sourceZone(f.FilledAt, f.TimeZone)
 	if err := f.Validate(); err != nil {
 		return err
 	}

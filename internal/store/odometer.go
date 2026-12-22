@@ -17,10 +17,14 @@ import (
 // The same key and input replay the original ID. Repeating a value with a new
 // key records another observation, even on the same day.
 func CreateReading(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, r vehicle.OdometerReading) (pgtype.UUID, error) {
-	if err := r.Validate(); err != nil {
+	if err := r.ValidateFields(); err != nil {
 		return pgtype.UUID{}, err
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/odometer-readings", r, func(tx pgx.Tx, id pgtype.UUID) error {
+		r.TimeZone = sourceZone(r.ObservedAt, r.TimeZone)
+		if err := validation.ObservationTime(r.ObservedOn, r.ObservedAt, r.TimeZone); err != nil {
+			return err
+		}
 		if err := lockVehicle(ctx, tx, r.VehicleID); err != nil {
 			return err
 		}
@@ -99,6 +103,7 @@ func reading(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehi
 // ReplaceReading corrects an observation in place for all records that link
 // to it. The vehicle must stay the same. Pass the version from [OdometerReading].
 func ReplaceReading(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, r vehicle.OdometerReading) error {
+	r.TimeZone = sourceZone(r.ObservedAt, r.TimeZone)
 	if err := r.Validate(); err != nil {
 		return err
 	}

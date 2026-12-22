@@ -78,6 +78,7 @@ func (v Vehicle) Validate() error {
 // OdometerReading records one observation in the unit displayed by the meter.
 // ObservedOn is the local calendar day. Leave ObservedAt nil if the instant
 // is unknown. TimeZone preserves the source IANA name or UTC offset when known.
+// Use the timestamp offset for the local day when TimeZone is nil.
 // Two observations may have the same day, value and unit.
 type OdometerReading struct {
 	VehicleID  pgtype.UUID    `json:"vehicle_id"`
@@ -91,6 +92,15 @@ type OdometerReading struct {
 // Validate requires a vehicle, local day and nonnegative reading in mi or km.
 // Zero is a reading. Reject precision PostgreSQL would round or truncate.
 func (r OdometerReading) Validate() error {
+	if err := r.ValidateFields(); err != nil {
+		return err
+	}
+	return validation.ObservationTime(r.ObservedOn, r.ObservedAt, r.TimeZone)
+}
+
+// ValidateFields checks the vehicle, day, reading and unit before encoding
+// a retry receipt. Use [OdometerReading.Validate] to check the clock too.
+func (r OdometerReading) ValidateFields() error {
 	if !r.VehicleID.Valid || !validDate(r.ObservedOn) {
 		return validation.Error("odometer reading needs a vehicle and observation day")
 	}
@@ -104,9 +114,6 @@ func (r OdometerReading) Validate() error {
 	// numeric(14,4) has ten whole digits. Count them without converting to float.
 	if n.Exp < -4 || int64(len(n.Int.String()))+int64(n.Exp) > 10 {
 		return validation.Error("odometer reading exceeds ten whole or four fractional digits")
-	}
-	if r.ObservedAt != nil && r.ObservedAt.Nanosecond()%1000 != 0 {
-		return validation.Error("observation time exceeds microsecond precision")
 	}
 	return nil
 }

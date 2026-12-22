@@ -15,7 +15,7 @@ trace the last oil change back to the invoice and see when the next one is due.
 ## Status
 
 Shadetree currently runs as an HTTP API and a command-line tool. Any active
-account with a token can list the fleet. Administrators can also
+account with a token can list the fleet and
 [create, read and replace vehicle profiles](docs/design.md#vehicle-profiles).
 Explore these operations in the [interactive reference](docs/install.md#interactive-api-reference)
 or use the [OpenAPI 3.1 document](internal/api/openapi.json) in your own client.

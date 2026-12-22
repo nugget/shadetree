@@ -148,9 +148,9 @@ browser before shipping an update.
 
 ### Vehicle profiles
 
-Only administrators can use the profile routes. Check the authenticated
-account before reading a profile or processing a write. Profiles include
-private identifiers and notes. Keep them out of logs.
+Every enabled account can create, read and replace profiles. Authenticate
+before reading the profile or processing a write. Profiles include private
+identifiers and notes. Keep them out of logs. There is no deletion route.
 
 - `POST /api/v1/vehicles` creates a profile. Supply a new nonzero UUID in
   `Idempotency-Key` for each logical creation. A display name is sufficient,

@@ -425,19 +425,6 @@
           }
         }
       },
-      "Forbidden": {
-        "description": "This operation requires an administrator.",
-        "content": {
-          "application/json": {
-            "schema": {
-              "$ref": "#/components/schemas/Error"
-            },
-            "example": {
-              "error": "Forbidden"
-            }
-          }
-        }
-      },
       "NotFound": {
         "description": "The vehicle is unknown or withdrawn.",
         "content": {
@@ -561,7 +548,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** Sending a create or replacement request changes real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List the active fleet**. Only administrators can read or change full profiles. Reload the page to clear the token from the explorer."
+    "description": "**Requests run against this archive.** Sending a create or replacement request changes real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List the active fleet**. Every enabled account can read and change full profiles. Reload the page to clear the token from the explorer."
   },
   "servers": [
     {
@@ -630,7 +617,7 @@
           "Vehicles"
         ],
         "summary": "Create a vehicle",
-        "description": "**Administrator only.** Start with a display name. A new vehicle cannot link existing odometer readings.\n\nGenerate a fresh nonzero UUID for each new vehicle. If the response is lost, retry with the same account, key and profile to recover the original ID.",
+        "description": "Start with a display name. A new vehicle cannot link existing odometer readings.\n\nGenerate a fresh nonzero UUID for each new vehicle. If the response is lost, retry with the same account, key and profile to recover the original ID.",
         "parameters": [
           {
             "in": "header",
@@ -693,9 +680,6 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -724,7 +708,7 @@
           "Vehicles"
         ],
         "summary": "Read the full profile",
-        "description": "**Administrator only.** Includes private fields when present. Retired vehicles remain available by ID. Save the full JSON response and its quoted `ETag` before editing.",
+        "description": "Includes private fields when present. Retired vehicles remain available by ID. Save the full JSON response and its quoted `ETag` before editing.",
         "parameters": [
           {
             "name": "id",
@@ -772,9 +756,6 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -792,7 +773,7 @@
           "Vehicles"
         ],
         "summary": "Replace the entire profile",
-        "description": "**Administrator only. Omitted optional fields are cleared.** Edit the full response from **Read the full profile**. Never submit a fleet summary. Copy its current quoted `ETag` into `If-Match`.\n\nYou can also clear nullable fields explicitly. For example, setting `odometer_in_id` to `null` removes the link and keeps the reading.\n\nRead the profile again after a successful or uncertain write. On 412, reconcile your changes before retrying.",
+        "description": "**Omitted optional fields are cleared.** Edit the full response from **Read the full profile**. Never submit a fleet summary. Copy its current quoted `ETag` into `If-Match`.\n\nYou can also clear nullable fields explicitly. For example, setting `odometer_in_id` to `null` removes the link and keeps the reading.\n\nRead the profile again after a successful or uncertain write. On 412, reconcile your changes before retrying.",
         "parameters": [
           {
             "name": "id",
@@ -843,9 +824,6 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"

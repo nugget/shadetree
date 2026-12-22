@@ -27,7 +27,7 @@ var ErrStaleProfile = errors.New("vehicle profile has changed")
 var ErrVehicleNotFound = errors.New("vehicle not found")
 
 // CreateVehicle saves a validated profile on behalf of an authenticated
-// administrator. Retries use [database.CreateRecord] and return the original
+// user. Retries use [database.CreateRecord] and return the original
 // ID even after subsequent edits. A new vehicle has no existing readings.
 func CreateVehicle(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, v vehicle.Vehicle) (pgtype.UUID, error) {
 	if v.Validate() != nil || v.OdometerInID != nil || v.OdometerOutID != nil {
@@ -43,8 +43,7 @@ func CreateVehicle(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID
 }
 
 // VehicleProfile returns the full writable profile and an opaque version for
-// [ReplaceVehicle]. Only an administrator may read it. Retired vehicles
-// remain accessible. Withdrawn vehicles return [ErrVehicleNotFound].
+// [ReplaceVehicle]. Retired vehicles remain accessible. Withdrawn vehicles return [ErrVehicleNotFound].
 func VehicleProfile(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (vehicle.Vehicle, string, error) {
 	return profile(ctx, db, id, false)
 }
@@ -81,7 +80,7 @@ func profile(ctx context.Context, db profileReader, id pgtype.UUID, lock bool) (
 }
 
 // ReplaceVehicle replaces all writable fields for an authenticated
-// administrator. Pass the version returned by [VehicleProfile]. A mismatch
+// user. Pass the version returned by [VehicleProfile]. A mismatch
 // returns [ErrStaleProfile] without overwriting the current record.
 func ReplaceVehicle(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, v vehicle.Vehicle) error {
 	if v.Validate() != nil {

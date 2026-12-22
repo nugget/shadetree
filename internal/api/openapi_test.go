@@ -155,15 +155,15 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"POST " + fleetPath: {
 			input: "NewVehicle", requestHeader: "Idempotency-Key",
 			success: "201", output: "VehicleReceipt", responseHeader: "Location",
-			errors: []int{403, 409, 413, 415, 422},
+			errors: []int{409, 413, 415, 422},
 		},
 		"GET " + fleetPath + "/{id}": {
 			success: "200", output: "Vehicle", responseHeader: "ETag",
-			errors: []int{403, 404},
+			errors: []int{404},
 		},
 		"PUT " + fleetPath + "/{id}": {
 			input: "VehicleReplacement", requestHeader: "If-Match", success: "204",
-			errors: []int{403, 404, 412, 413, 415, 422, 428},
+			errors: []int{404, 412, 413, 415, 422, 428},
 		},
 	}[pattern]
 	if !ok {
@@ -226,7 +226,7 @@ func matchesSchema(content map[string]mediaType, name string) bool {
 func TestOpenAPIExamples(t *testing.T) {
 	t.Parallel()
 	db := dbtest.NewPool(t)
-	if _, err := db.Exec(t.Context(), "INSERT INTO users(username,is_admin) VALUES ('editor',true)"); err != nil {
+	if _, err := db.Exec(t.Context(), "INSERT INTO users(username) VALUES ('editor')"); err != nil {
 		t.Fatal(err)
 	}
 	_, token, err := store.IssueToken(t.Context(), db, "editor", "test", nil)

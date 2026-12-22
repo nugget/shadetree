@@ -147,8 +147,7 @@ of them.
 3. Reload the page to clear the token. Keep copied requests private.
    They can include the authorization header.
 
-**Writes change the running archive.** To create a vehicle as an
-administrator, replace the sample `Idempotency-Key` with a fresh UUID.
+**Writes change the running archive.** To create a vehicle, replace the sample `Idempotency-Key` with a fresh UUID.
 To edit one, start with **Read the full profile**. Copy the response
 body into **Replace the entire profile** and its quoted `ETag` into
 `If-Match`. Edit that body before sending it. Omitted fields are cleared.
@@ -216,11 +215,16 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
    use the ID from the diagnostic to revoke the credential.
 5. Request `GET http://127.0.0.1:8080/api/v1/vehicles` with one
    `Authorization: Bearer <token>` header. Keep the token out of URLs.
-   The operator can read the [fleet summary](design.md#fleet-api). Issue
-   a separate token to the editor for [full profiles](design.md#vehicle-profiles).
+   Every enabled account can read the [fleet summary](design.md#fleet-api)
+   and create, read and replace [full profiles](design.md#vehicle-profiles).
    Use `dist/shadetree token revoke ID` to withdraw a credential.
 
 ### Upgrading a rewrite database
+
+**Review existing tokens before upgrading.** Ordinary accounts gain read
+and write access to full vehicle profiles, including VINs, plates and notes.
+Existing tokens inherit this access. Revoke any token whose holder should
+only see fleet summaries. There is no summary-only token scope.
 
 Keep the same database and application login. Back up the archive and
 stop the old server before starting the new image. The default `start`
@@ -249,5 +253,5 @@ GRANT shadetree TO shadetree_api WITH INHERIT TRUE, SET FALSE;
 ```
 
 Set `SHADETREE_DATABASE_URL` for each invocation. The server checks
-the schema and permissions without running migrations. It still requires
-a Shadetree administrator account for full profile routes.
+the schema and permissions without running migrations. All record routes
+still require a valid token.

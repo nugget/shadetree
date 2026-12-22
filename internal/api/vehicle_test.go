@@ -48,7 +48,7 @@ func TestVehicleAPI(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := dbtest.NewPool(t)
-	if _, err := db.Exec(ctx, `INSERT INTO users(username,is_admin) VALUES ('creator',true),('editor',true),('reader',false)`); err != nil {
+	if _, err := db.Exec(ctx, `INSERT INTO users(username,is_admin) VALUES ('creator',false),('editor',false),('reader',false)`); err != nil {
 		t.Fatal(err)
 	}
 	issue := func(name string) string {
@@ -80,7 +80,6 @@ func TestVehicleAPI(t *testing.T) {
 			url = fleetPath
 		}
 		request(t, h, 401, method, url, "", "", "")
-		request(t, h, 403, method, url, reader, "", "")
 	}
 	if strings.Contains(request(t, h, 200, "GET", fleetPath, reader, "", "").Body.String(), "private") {
 		t.Fatal("summary disclosed profile details")
@@ -149,10 +148,11 @@ func TestVehicleAPI(t *testing.T) {
 	if request(t, h, 201, "POST", fleetPath, editor, testKey, original).Body.String() == created.Body.String() {
 		t.Fatal("different actor shared a receipt")
 	}
-	if _, err := db.Exec(ctx, "UPDATE users SET is_admin=false WHERE username='creator'"); err != nil {
+	if _, err := db.Exec(ctx, "UPDATE users SET disabled=now() WHERE username='creator'"); err != nil {
 		t.Fatal(err)
 	}
-	request(t, h, 403, "POST", fleetPath, creator, testKey, original)
+	request(t, h, 401, "POST", fleetPath, creator, testKey, original)
+	request(t, h, 405, "DELETE", path, reader, "", "")
 	if logs.Len() != 0 {
 		t.Fatal("unexpected diagnostics for normal requests")
 	}

@@ -126,10 +126,79 @@ func TestDatabaseFailure(t *testing.T) {
 		if rec.Code != tc.status || rec.Header().Get("WWW-Authenticate") != "" {
 			t.Fatalf("got status %d, want %d", rec.Code, tc.status)
 		}
+		if !strings.Contains(logs.String(), `"operation":"authenticate"`) || !strings.Contains(logs.String(), `"route":"GET /api/v1/vehicles"`) {
+			t.Fatal("missing authentication diagnostics")
+		}
 		for _, s := range []string{"api_tokens", secret, "SQLSTATE"} {
 			if strings.Contains(rec.Body.String(), s) || strings.Contains(logs.String(), s) {
 				t.Fatal("database diagnostics or credentials exposed")
 			}
 		}
+		logs.Reset()
+	}
+}
+
+func TestHistoryDiagnostics(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := dbtest.NewPool(t)
+	if _, err := db.Exec(ctx, `INSERT INTO users(username) VALUES ('reader');
+		DROP VIEW public.fuel_fill_prices`); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := store.IssueToken(ctx, db, "reader", "test", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	h := New(db, slog.New(slog.NewJSONHandler(&logs, nil)))
+	resp := request(t, h, 500, "GET", fillList+"?offset=4567", token, "", "")
+	if resp.Body.String() != "{\"error\":\"Internal Server Error\"}\n" {
+		t.Fatal("database error exposed diagnostics")
+	}
+	for _, field := range []string{`"route":"GET /api/v1/vehicles/{id}/fuel-fills"`, `"operation":"list"`, `"status":500`, `"sqlstate":"42P01"`} {
+		if !strings.Contains(logs.String(), field) {
+			t.Errorf("missing log field %s", field)
+		}
+	}
+	for _, value := range []string{carID, "offset", token, "fuel_fill_prices", "does not exist"} {
+		if strings.Contains(logs.String(), value) {
+			t.Fatal("database log exposed request or driver detail")
+		}
+	}
+
+	logs.Reset()
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	req := httptest.NewRequestWithContext(canceled, "GET", fillList, nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code >= 500 || rec.Body.Len() != 0 || logs.Len() != 0 {
+		t.Fatal("client cancellation reported a server failure")
+	}
+}
+
+func TestValidationDetail(t *testing.T) {
+	t.Parallel()
+	h, _, tech, _ := historyFixture(t)
+	for _, tc := range []struct{ path, body, detail string }{
+		{fleetPath, `{"vin":"private"}`, "vehicle needs a display name"},
+		{readingPath, strings.Replace(standalone, `"mi"`, `"private"`, 1), "odometer reading unit must be mi or km"},
+		{fillPath, strings.Replace(minimalFill, "25,", "0,", 1) + `,"station":"private"}`, "volume must be positive and fit numeric(9,4)"},
+		{fillPath, minimalFill + `,"odometer":{"reading":-1,"unit":"mi"}}`, "odometer reading must be finite and nonnegative"},
+		{fillPath, minimalFill + `,"notes":"private\u0000"}`, "text fields cannot contain a zero byte"},
+	} {
+		resp := request(t, h, 422, "POST", tc.path, tech, testKey, tc.body)
+		if strings.TrimSpace(resp.Body.String()) != `{"error":"Unprocessable Entity","detail":"`+tc.detail+`"}` {
+			t.Errorf("wrong validation response for %s", tc.detail)
+		}
+	}
+	id := createdID(t, h, readingPath, tech, testKey, standalone)
+	body := minimalFill + `,"odometer_reading_id":"` + id + `"}`
+	createdID(t, h, fillPath, tech, fillKey, body)
+	resp := request(t, h, 422, "POST", fillPath, tech, nextKey, body)
+	if strings.TrimSpace(resp.Body.String()) != `{"error":"Unprocessable Entity","detail":"this odometer reading already belongs to a fill"}` {
+		t.Fatal("expected a safe duplicate link explanation")
 	}
 }

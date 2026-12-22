@@ -222,6 +222,9 @@
       "Error": {
         "additionalProperties": false,
         "properties": {
+          "detail": {
+            "type": "string"
+          },
           "error": {
             "type": "string"
           }
@@ -1670,7 +1673,8 @@
               "$ref": "#/components/schemas/Error"
             },
             "example": {
-              "error": "Unprocessable Entity"
+              "error": "Unprocessable Entity",
+              "detail": "vehicle needs a display name"
             }
           }
         }
@@ -1722,7 +1726,8 @@
               "$ref": "#/components/schemas/Error"
             },
             "example": {
-              "error": "Unprocessable Entity"
+              "error": "Unprocessable Entity",
+              "detail": "volume must be positive and fit numeric(9,4)"
             }
           }
         }
@@ -1761,7 +1766,8 @@
               "$ref": "#/components/schemas/Error"
             },
             "example": {
-              "error": "Unprocessable Entity"
+              "error": "Unprocessable Entity",
+              "detail": "expected a concrete media type"
             }
           }
         }
@@ -1774,7 +1780,8 @@
               "$ref": "#/components/schemas/Error"
             },
             "example": {
-              "error": "Unprocessable Entity"
+              "error": "Unprocessable Entity",
+              "detail": "attachment needs exactly one target"
             }
           }
         }

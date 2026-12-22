@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database"
@@ -29,7 +30,8 @@ type fleetResponse struct {
 }
 
 type errorResponse struct {
-	Error string `json:"error"`
+	Error  string `json:"error"`
+	Detail string `json:"detail,omitempty"`
 }
 
 // New returns a concurrent handler for the v1 API and GET /healthz. Supply
@@ -120,7 +122,7 @@ func (s server) authenticated(route archiveRoute) http.HandlerFunc {
 			return
 		}
 		if err != nil {
-			s.databaseError(ctx, w, err)
+			s.databaseError(w, r.WithContext(ctx), "authenticate", err)
 			return
 		}
 		if !actor.Role.Allows(route.minimum) {
@@ -151,29 +153,52 @@ func (s server) vehicles(w http.ResponseWriter, r *http.Request, _ store.Actor) 
 	}
 	list, err := store.ActiveFleet(r.Context(), s.db)
 	if err != nil {
-		s.databaseError(r.Context(), w, err)
+		s.databaseError(w, r, "list", err)
 		return
 	}
 	s.write(r.Context(), w, http.StatusOK, fleetResponse{list})
 }
 
-func (s server) databaseError(ctx context.Context, w http.ResponseWriter, err error) {
+func (s server) databaseError(w http.ResponseWriter, r *http.Request, operation string, err error) {
+	ctx := r.Context()
+	if errors.Is(ctx.Err(), context.Canceled) {
+		// The client has gone away. Our own deadline still reports a 503.
+		return
+	}
 	status := http.StatusInternalServerError
-	if database.Unavailable(err) {
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) || database.Unavailable(err) {
 		status = http.StatusServiceUnavailable
 	}
-	// Driver diagnostics can contain parameter values or connection details.
-	s.log.ErrorContext(ctx, "database request failed", "status", status)
+	// Log only the registered pattern and fixed labels. Paths include IDs
+	// and driver messages may include submitted values or credentials.
+	attrs := []slog.Attr{slog.String("route", r.Pattern), slog.String("operation", operation), slog.Int("status", status)}
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) && validSQLState(pe.Code) {
+		attrs = append(attrs, slog.String("sqlstate", pe.Code))
+	}
+	s.log.LogAttrs(ctx, slog.LevelError, "database request failed", attrs...)
 	s.fail(ctx, w, status)
 }
 
+func validSQLState(code string) bool {
+	if len(code) != 5 {
+		return false
+	}
+	for _, c := range code {
+		if (c < '0' || c > '9') && (c < 'A' || c > 'Z') {
+			return false
+		}
+	}
+	return true
+}
+
 func (s server) fail(ctx context.Context, w http.ResponseWriter, status int) {
-	s.write(ctx, w, status, errorResponse{http.StatusText(status)})
+	s.write(ctx, w, status, errorResponse{Error: http.StatusText(status)})
 }
 
 func (s server) write(ctx context.Context, w http.ResponseWriter, status int, body any) {
 	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(body); err != nil {
+	if err := json.NewEncoder(w).Encode(body); err != nil && !errors.Is(ctx.Err(), context.Canceled) {
 		s.log.ErrorContext(ctx, "write response failed", "status", status)
 	}
 }

@@ -3,11 +3,12 @@
 package fuel
 
 import (
-	"errors"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/nugget/shadetree/internal/validation"
 )
 
 // Fill holds the writable fields of a fuel purchase. FilledOn is the local
@@ -59,31 +60,31 @@ type Fill struct {
 // coordinate pairs. PostgreSQL checks ownership and reuse of the reading.
 func (f Fill) Validate() error {
 	if !f.VehicleID.Valid || !f.FilledOn.Valid || f.FilledOn.InfinityModifier != pgtype.Finite {
-		return errors.New("fuel fill needs a vehicle and local day")
+		return validation.Error("fuel fill needs a vehicle and local day")
 	}
 	if f.OdometerReadingID != nil && !f.OdometerReadingID.Valid {
-		return errors.New("invalid odometer reading ID")
+		return validation.Error("invalid odometer reading ID")
 	}
 	if f.FilledAt != nil && f.FilledAt.Nanosecond()%1000 != 0 {
-		return errors.New("fill time exceeds microsecond precision")
+		return validation.Error("fill time exceeds microsecond precision")
 	}
 	if f.VolumeUnit != "L" && f.VolumeUnit != "gal_us" && f.VolumeUnit != "gal_imperial" {
-		return errors.New("volume unit must be L, gal_us or gal_imperial")
+		return validation.Error("volume unit must be L, gal_us or gal_imperial")
 	}
 	if !fits(f.Volume, 9, 4) || f.Volume.Int.Sign() <= 0 {
-		return errors.New("volume must be positive and fit numeric(9,4)")
+		return validation.Error("volume must be positive and fit numeric(9,4)")
 	}
 	if f.Cost != nil && (!fits(*f.Cost, 14, 4) || f.Cost.Int.Sign() < 0) {
-		return errors.New("cost must be nonnegative and fit numeric(14,4)")
+		return validation.Error("cost must be nonnegative and fit numeric(14,4)")
 	}
 	if f.Currency != nil && !knownCurrency(*f.Currency) {
-		return errors.New("expected a current or historical ISO 4217 currency code")
+		return validation.Error("expected a current or historical ISO 4217 currency code")
 	}
 	if f.TemperatureC != nil && !fits(*f.TemperatureC, 5, 2) {
-		return errors.New("temperature must fit numeric(5,2)")
+		return validation.Error("temperature must fit numeric(5,2)")
 	}
 	if f.ElevationM != nil && !fits(*f.ElevationM, 8, 2) {
-		return errors.New("elevation must fit numeric(8,2)")
+		return validation.Error("elevation must fit numeric(8,2)")
 	}
 	return f.validateLocation()
 }
@@ -93,13 +94,13 @@ func (f Fill) validateLocation() error {
 		return nil
 	}
 	if f.Latitude == nil || f.Longitude == nil {
-		return errors.New("fill location needs both latitude and longitude")
+		return validation.Error("fill location needs both latitude and longitude")
 	}
 	if !coordinate(*f.Latitude, 90) || !coordinate(*f.Longitude, 180) {
-		return errors.New("invalid fill coordinates or more than six decimal places")
+		return validation.Error("invalid fill coordinates or more than six decimal places")
 	}
 	if a := f.LocationAccuracyM; a != nil && (!fits(*a, 8, 2) || a.Int.Sign() < 0) {
-		return errors.New("location accuracy must be nonnegative and fit numeric(8,2)")
+		return validation.Error("location accuracy must be nonnegative and fit numeric(8,2)")
 	}
 	return nil
 }

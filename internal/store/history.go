@@ -13,10 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/validation"
 )
-
-// ErrInvalidRecord reports invalid fields or an incompatible link.
-var ErrInvalidRecord = errors.New("invalid archive record")
 
 // ErrStaleRecord means another edit changed the record since it was read.
 var ErrStaleRecord = errors.New("archive record has changed")
@@ -38,25 +36,39 @@ func recordVersion(id pgtype.UUID, record any) (string, error) {
 	return fmt.Sprintf("%x", sha256.Sum256(append(id.Bytes[:], data...))), nil
 }
 
-func historyError(err error) error {
+func recordError(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrRecordNotFound
 	}
 	var pe *pgconn.PgError
-	if errors.As(err, &pe) && (pe.Code == "22021" ||
-		pe.ConstraintName == "fuel_fills_vehicle_reading_fkey" ||
-		pe.ConstraintName == "fuel_fills_odometer_reading_id_key" ||
-		pe.ConstraintName == "media_attachments_media_target_key") {
-		return ErrInvalidRecord
+	if !errors.As(err, &pe) {
+		return database.Redact(err)
 	}
-	return database.Redact(err)
+	// Only describe violations with known remedies. PostgreSQL's message
+	// and detail may contain private values, even for a simple uniqueness error.
+	var detail validation.Error
+	switch {
+	case pe.Code == "22021":
+		detail = "text fields cannot contain a zero byte"
+	case pe.ConstraintName == "fuel_fills_vehicle_reading_fkey":
+		detail = "the fill and its odometer reading must belong to the same vehicle"
+	case pe.ConstraintName == "fuel_fills_odometer_reading_id_key":
+		detail = "this odometer reading already belongs to a fill"
+	case pe.ConstraintName == "media_attachments_media_target_key":
+		detail = "this file has already been attached to that record"
+	case pe.ConstraintName == "vehicles_odometer_in_fkey", pe.ConstraintName == "vehicles_odometer_out_fkey":
+		detail = "odometer checkpoints must belong to the vehicle"
+	default:
+		return database.Redact(err)
+	}
+	return fmt.Errorf("%w: %w", detail, err)
 }
 
 // A foreign key alone would allow a concurrent withdrawal while adding
 // history. Hold the vehicle until the write commits. Retirement is allowed.
 func lockVehicle(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
 	var found int
-	return historyError(tx.QueryRow(ctx,
+	return recordError(tx.QueryRow(ctx,
 		"SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL FOR SHARE", id).Scan(&found))
 }
 
@@ -83,7 +95,7 @@ func historyPage[T any](ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.
 		// Empty history and a withdrawn vehicle have different HTTP responses.
 		var found int
 		if err := db.QueryRow(ctx, "SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL", vehicleID).Scan(&found); err != nil {
-			return nil, nil, historyError(err)
+			return nil, nil, recordError(err)
 		}
 	}
 	if len(entries) > HistoryPageSize {

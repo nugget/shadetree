@@ -168,6 +168,15 @@ of expiry, revocation or disablement. Re-enabling an account restores
 access through its unexpired, unrevoked tokens. A token carries its user's
 authority, with no separate scopes. The server has no user or token routes.
 
+### Error responses
+
+JSON errors carry the HTTP reason in `error`. A 422 response includes a
+`detail` that explains how to correct the entry. For example, an unknown
+odometer unit returns `{"error":"Unprocessable Entity","detail":"odometer reading unit must be mi or km"}`.
+Use the status code for control flow. The wording can change. Only
+[validation errors](../internal/validation/error.go) supply public details.
+Driver diagnostics and submitted values stay out of the response.
+
 ### API reference
 
 Register archive routes in [`server.archiveRoutes`](../internal/api/api.go).

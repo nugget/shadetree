@@ -136,6 +136,12 @@ network access. The API ignores forwarded identity headers. The local
 `/shadetree health` command probes `GET /healthz` over loopback. It succeeds
 only when the running server can reach PostgreSQL.
 
+For a database failure, check the application log for `route`, `operation`,
+`status` and, when available, PostgreSQL's `sqlstate`. The route uses a
+template such as `GET /api/v1/vehicles/{id}/fuel-fills`. A failure during
+`authenticate` happens before the archive query runs. A database deadline
+returns 503. Client cancellations do not generate database error reports.
+
 ### Interactive API reference
 
 Open `/api/v1/docs/` on the archive's HTTPS hostname or use

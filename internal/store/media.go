@@ -17,7 +17,7 @@ import (
 // A fresh key preserves an independent submission of an identical file.
 func CreateMedia(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, u media.Upload) (pgtype.UUID, error) {
 	if err := u.Validate(); err != nil {
-		return pgtype.UUID{}, ErrInvalidRecord
+		return pgtype.UUID{}, err
 	}
 	// JSON omits the original. Include a server-computed digest in the retry
 	// comparison so two files with identical metadata remain distinguishable.
@@ -28,7 +28,7 @@ func CreateMedia(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, 
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/media", input, func(tx pgx.Tx, id pgtype.UUID) error {
 		args := append(metadataArgs(id, u.Metadata), u.Content)
 		_, err := tx.Exec(ctx, metadataInsert, args...)
-		return historyError(err)
+		return recordError(err)
 	})
 }
 
@@ -60,7 +60,7 @@ func original(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (Ori
 	var m Original
 	err := db.QueryRow(ctx, query, id).Scan(originalDest(&m)...)
 	if err != nil {
-		return Original{}, "", historyError(err)
+		return Original{}, "", recordError(err)
 	}
 	version, err := recordVersion(id, m)
 	return m, version, err
@@ -71,14 +71,14 @@ func original(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (Ori
 func Content(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) ([]byte, error) {
 	var data []byte
 	err := db.QueryRow(ctx, `SELECT content FROM public.media WHERE id=$1 AND deleted IS NULL`, id).Scan(&data)
-	return data, historyError(err)
+	return data, recordError(err)
 }
 
 // ReplaceMetadata corrects an original's description at the version from
 // [Media]. The original bytes and all attachments stay in place.
 func ReplaceMetadata(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, m media.Metadata) error {
-	if m.Validate() != nil {
-		return ErrInvalidRecord
+	if err := m.Validate(); err != nil {
+		return err
 	}
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
 		_, current, err := original(ctx, tx, id, true)
@@ -89,6 +89,6 @@ func ReplaceMetadata(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUI
 			return ErrStaleRecord
 		}
 		_, err = tx.Exec(ctx, metadataUpdate, metadataArgs(id, m)...)
-		return historyError(err)
+		return recordError(err)
 	})
 }

@@ -44,7 +44,7 @@ func (s server) readings(w http.ResponseWriter, r *http.Request, _ store.Actor) 
 	}
 	list, next, err := store.ReadingHistory(r.Context(), s.db, id, offset)
 	if err != nil {
-		s.recordError(w, r, err)
+		s.recordError(w, r, "list", err)
 		return
 	}
 	s.write(r.Context(), w, http.StatusOK, readingsResponse{list, next})
@@ -58,7 +58,7 @@ func (s server) fills(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 	}
 	list, next, err := store.FillHistory(r.Context(), s.db, id, offset)
 	if err != nil {
-		s.recordError(w, r, err)
+		s.recordError(w, r, "list", err)
 		return
 	}
 	s.write(r.Context(), w, http.StatusOK, fillsResponse{list, next})

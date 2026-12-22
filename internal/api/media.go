@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"io"
 	"mime"
@@ -146,7 +147,7 @@ func (s server) download(w http.ResponseWriter, r *http.Request, _ store.Actor) 
 	}
 	data, err := store.Content(r.Context(), s.db, id)
 	if err != nil {
-		s.recordError(w, r, err)
+		s.recordError(w, r, "download", err)
 		return
 	}
 	// A submitted type or name must never direct the browser to render
@@ -154,7 +155,7 @@ func (s server) download(w http.ResponseWriter, r *http.Request, _ store.Actor) 
 	w.Header().Set("Content-Disposition", "attachment")
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
-	if _, err := w.Write(data); err != nil {
+	if _, err := w.Write(data); err != nil && !errors.Is(r.Context().Err(), context.Canceled) {
 		s.log.ErrorContext(r.Context(), "write download failed", "status", http.StatusOK)
 	}
 }
@@ -172,7 +173,7 @@ func (s server) attachments(w http.ResponseWriter, r *http.Request, _ store.Acto
 	}
 	list, next, err := store.AttachmentHistory(r.Context(), s.db, id, offset)
 	if err != nil {
-		s.recordError(w, r, err)
+		s.recordError(w, r, "list", err)
 		return
 	}
 	s.write(r.Context(), w, http.StatusOK, attachmentsResponse{list, next})

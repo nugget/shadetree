@@ -3,11 +3,12 @@
 package vehicle
 
 import (
-	"errors"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/nugget/shadetree/internal/validation"
 )
 
 // Summary identifies a vehicle in the fleet list. It deliberately omits
@@ -54,22 +55,22 @@ type Vehicle struct {
 // PostgreSQL checks that both checkpoints belong to this vehicle.
 func (v Vehicle) Validate() error {
 	if strings.TrimSpace(v.DisplayName) == "" {
-		return errors.New("vehicle needs a display name")
+		return validation.Error("vehicle needs a display name")
 	}
 	if v.OdometerUnit != nil && !validUnit(*v.OdometerUnit) {
-		return errors.New("expected odometer unit must be mi or km")
+		return validation.Error("expected odometer unit must be mi or km")
 	}
 	for _, d := range []*pgtype.Date{v.FirstInServiceOn, v.AcquiredOn, v.RetiredOn} {
 		if d != nil && !validDate(*d) {
-			return errors.New("vehicle dates must be finite calendar dates")
+			return validation.Error("vehicle dates must be finite calendar dates")
 		}
 	}
 	if v.AcquiredOn != nil && v.RetiredOn != nil &&
 		v.RetiredOn.Time.Format(time.DateOnly) < v.AcquiredOn.Time.Format(time.DateOnly) {
-		return errors.New("retirement precedes acquisition")
+		return validation.Error("retirement precedes acquisition")
 	}
 	if (v.OdometerInID != nil && !v.OdometerInID.Valid) || (v.OdometerOutID != nil && !v.OdometerOutID.Valid) {
-		return errors.New("invalid odometer checkpoint ID")
+		return validation.Error("invalid odometer checkpoint ID")
 	}
 	return nil
 }
@@ -91,21 +92,21 @@ type OdometerReading struct {
 // Zero is a reading. Reject precision PostgreSQL would round or truncate.
 func (r OdometerReading) Validate() error {
 	if !r.VehicleID.Valid || !validDate(r.ObservedOn) {
-		return errors.New("odometer reading needs a vehicle and observation day")
+		return validation.Error("odometer reading needs a vehicle and observation day")
 	}
 	if !validUnit(r.Unit) {
-		return errors.New("odometer reading unit must be mi or km")
+		return validation.Error("odometer reading unit must be mi or km")
 	}
 	n := r.Reading
 	if !n.Valid || n.NaN || n.InfinityModifier != pgtype.Finite || n.Int == nil || n.Int.Sign() < 0 {
-		return errors.New("odometer reading must be finite and nonnegative")
+		return validation.Error("odometer reading must be finite and nonnegative")
 	}
 	// numeric(14,4) has ten whole digits. Count them without converting to float.
 	if n.Exp < -4 || int64(len(n.Int.String()))+int64(n.Exp) > 10 {
-		return errors.New("odometer reading exceeds ten whole or four fractional digits")
+		return validation.Error("odometer reading exceeds ten whole or four fractional digits")
 	}
 	if r.ObservedAt != nil && r.ObservedAt.Nanosecond()%1000 != 0 {
-		return errors.New("observation time exceeds microsecond precision")
+		return validation.Error("observation time exceeds microsecond precision")
 	}
 	return nil
 }

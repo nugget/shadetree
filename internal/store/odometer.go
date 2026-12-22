@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/validation"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
@@ -15,8 +16,8 @@ import (
 // The same key and input replay the original ID. Repeating a value with a new
 // key records another observation, even on the same day.
 func CreateReading(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, r vehicle.OdometerReading) (pgtype.UUID, error) {
-	if r.Validate() != nil {
-		return pgtype.UUID{}, ErrInvalidRecord
+	if err := r.Validate(); err != nil {
+		return pgtype.UUID{}, err
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/odometer-readings", r, func(tx pgx.Tx, id pgtype.UUID) error {
 		if err := lockVehicle(ctx, tx, r.VehicleID); err != nil {
@@ -32,7 +33,7 @@ func CreateReading(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID
 func insertReading(ctx context.Context, tx pgx.Tx, id pgtype.UUID, r vehicle.OdometerReading) (pgtype.UUID, error) {
 	var result pgtype.UUID
 	err := tx.QueryRow(ctx, readingInsert+" RETURNING id", readingArgs(id, r)...).Scan(&result)
-	return result, historyError(err)
+	return result, recordError(err)
 }
 
 // ReadingEntry identifies a reading in a vehicle's history.
@@ -73,7 +74,7 @@ func reading(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehi
 	}
 	entry, err := scanReading(db.QueryRow(ctx, query, numericText(), id))
 	if err != nil {
-		return vehicle.OdometerReading{}, "", historyError(err)
+		return vehicle.OdometerReading{}, "", recordError(err)
 	}
 	version, err := recordVersion(id, entry.OdometerReading)
 	return entry.OdometerReading, version, err
@@ -82,8 +83,8 @@ func reading(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehi
 // ReplaceReading corrects an observation in place for all records that link
 // to it. The vehicle must stay the same. Pass the version from [OdometerReading].
 func ReplaceReading(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, r vehicle.OdometerReading) error {
-	if r.Validate() != nil {
-		return ErrInvalidRecord
+	if err := r.Validate(); err != nil {
+		return err
 	}
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
 		old, current, err := reading(ctx, tx, id, true)
@@ -94,9 +95,9 @@ func ReplaceReading(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID
 			return ErrStaleRecord
 		}
 		if old.VehicleID != r.VehicleID {
-			return ErrInvalidRecord
+			return validation.Error("vehicle_id cannot change through PUT")
 		}
 		_, err = tx.Exec(ctx, readingUpdate, readingArgs(id, r)...)
-		return historyError(err)
+		return recordError(err)
 	})
 }

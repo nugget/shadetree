@@ -6,11 +6,11 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/validation"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
@@ -18,12 +18,15 @@ import (
 // user. Retries use [database.CreateRecord] and return the original
 // ID even after subsequent edits. A new vehicle has no existing readings.
 func CreateVehicle(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, v vehicle.Vehicle) (pgtype.UUID, error) {
-	if v.Validate() != nil || v.OdometerInID != nil || v.OdometerOutID != nil {
-		return pgtype.UUID{}, ErrInvalidRecord
+	if err := v.Validate(); err != nil {
+		return pgtype.UUID{}, err
+	}
+	if v.OdometerInID != nil || v.OdometerOutID != nil {
+		return pgtype.UUID{}, validation.Error("create the vehicle before linking odometer checkpoints")
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/vehicles", v, func(tx pgx.Tx, id pgtype.UUID) error {
 		_, err := tx.Exec(ctx, profileInsert, profileArgs(id, v)...)
-		return profileError(err)
+		return recordError(err)
 	})
 }
 
@@ -54,8 +57,8 @@ func profile(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehi
 // user. Pass the version returned by [VehicleProfile]. A mismatch
 // returns [ErrStaleRecord] without overwriting the current record.
 func ReplaceVehicle(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, v vehicle.Vehicle) error {
-	if v.Validate() != nil {
-		return ErrInvalidRecord
+	if err := v.Validate(); err != nil {
+		return err
 	}
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
 		_, current, err := profile(ctx, tx, id, true)
@@ -72,19 +75,10 @@ func ReplaceVehicle(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID
 func saveProfile(ctx context.Context, tx pgx.Tx, id pgtype.UUID, v vehicle.Vehicle) error {
 	tag, err := tx.Exec(ctx, profileUpdate, profileArgs(id, v)...)
 	if err != nil {
-		return profileError(err)
+		return recordError(err)
 	}
 	if tag.RowsAffected() != 1 {
 		return ErrRecordNotFound
 	}
 	return nil
-}
-
-func profileError(err error) error {
-	var pe *pgconn.PgError
-	if errors.As(err, &pe) && (pe.Code == "22021" || pe.ConstraintName == "vehicles_odometer_in_fkey" ||
-		pe.ConstraintName == "vehicles_odometer_out_fkey") {
-		return fmt.Errorf("%w: %w", ErrInvalidRecord, err)
-	}
-	return err
 }

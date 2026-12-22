@@ -10,6 +10,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/validation"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
@@ -18,15 +19,18 @@ import (
 // original fill ID. Read [FuelFill] to obtain the linked observation ID.
 func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p fuel.Purchase) (pgtype.UUID, error) {
 	f := p.Fill
-	if f.Validate() != nil {
-		return pgtype.UUID{}, ErrInvalidRecord
+	if err := f.Validate(); err != nil {
+		return pgtype.UUID{}, err
 	}
 	var reading vehicle.OdometerReading
 	if m := p.Odometer; m != nil {
 		reading = vehicle.OdometerReading{VehicleID: f.VehicleID, ObservedOn: f.FilledOn, ObservedAt: f.FilledAt,
 			TimeZone: f.TimeZone, Reading: m.Reading, Unit: m.Unit}
-		if f.OdometerReadingID != nil || reading.Validate() != nil {
-			return pgtype.UUID{}, ErrInvalidRecord
+		if f.OdometerReadingID != nil {
+			return pgtype.UUID{}, validation.Error("supply either odometer or odometer_reading_id")
+		}
+		if err := reading.Validate(); err != nil {
+			return pgtype.UUID{}, err
 		}
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/fuel-fills", p, func(tx pgx.Tx, id pgtype.UUID) error {
@@ -43,7 +47,7 @@ func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p
 			return err
 		}
 		_, err := tx.Exec(ctx, fillInsert, fillArgs(id, f)...)
-		return historyError(err)
+		return recordError(err)
 	})
 }
 
@@ -57,7 +61,7 @@ func checkFillLink(ctx context.Context, tx pgx.Tx, f fuel.Fill) error {
 	err := tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings
 		WHERE vehicle_id=$1 AND id=$2 AND deleted IS NULL FOR SHARE`, f.VehicleID, f.OdometerReadingID).Scan(&found)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrInvalidRecord
+		return validation.Error("odometer_reading_id must identify a current reading on this vehicle")
 	}
 	return database.Redact(err)
 }
@@ -103,7 +107,7 @@ func fill(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (fuel.Fi
 	var f fuel.Fill
 	err := db.QueryRow(ctx, query, numericText(), id).Scan(fillDest(&f)...)
 	if err != nil {
-		return fuel.Fill{}, "", historyError(err)
+		return fuel.Fill{}, "", recordError(err)
 	}
 	version, err := recordVersion(id, f)
 	return f, version, err
@@ -112,8 +116,8 @@ func fill(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (fuel.Fi
 // ReplaceFill replaces the purchase on the original vehicle at the version
 // from [FuelFill]. Relinking or clearing the odometer leaves readings intact.
 func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, f fuel.Fill) error {
-	if f.Validate() != nil {
-		return ErrInvalidRecord
+	if err := f.Validate(); err != nil {
+		return err
 	}
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
 		old, current, err := fill(ctx, tx, id, true)
@@ -124,7 +128,7 @@ func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, v
 			return ErrStaleRecord
 		}
 		if old.VehicleID != f.VehicleID {
-			return ErrInvalidRecord
+			return validation.Error("vehicle_id cannot change through PUT")
 		}
 		if f.OdometerReadingID != nil && (old.OdometerReadingID == nil || *old.OdometerReadingID != *f.OdometerReadingID) {
 			if err := checkFillLink(ctx, tx, f); err != nil {
@@ -132,6 +136,6 @@ func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, v
 			}
 		}
 		_, err = tx.Exec(ctx, fillUpdate, fillArgs(id, f)...)
-		return historyError(err)
+		return recordError(err)
 	})
 }

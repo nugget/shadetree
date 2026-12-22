@@ -89,6 +89,15 @@ func TestHistoryUpgrade(t *testing.T) {
 	SELECT vehicle_id,id,'2026-01-01',12.25,'L' FROM meter`); err != nil {
 		t.Fatal(err)
 	}
+	if err := database.RunMigrations(ctx, app, versions[:5], discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"public.odometer_readings", "public.fuel_fills"} {
+		var allowed bool
+		if err := app.QueryRow(ctx, `SELECT has_column_privilege($1,'vehicle_id','UPDATE')`, table).Scan(&allowed); err != nil || allowed {
+			t.Fatalf("unexpected reassignment access before migration for %s: %v", table, err)
+		}
+	}
 	if err := database.Migrate(ctx, app, discardLogger()); err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +110,7 @@ func TestHistoryUpgrade(t *testing.T) {
 	}
 	for _, table := range []string{"public.odometer_readings", "public.fuel_fills"} {
 		err := app.QueryRow(ctx, `SELECT NOT has_table_privilege($1,'DELETE')
-			AND NOT has_column_privilege($1,'vehicle_id','UPDATE')
+			AND has_column_privilege($1,'vehicle_id','UPDATE')
 			AND NOT has_column_privilege($1,'id','UPDATE')
 			AND (SELECT bool_and(NOT has_column_privilege($1,col,'UPDATE')
 				AND NOT has_column_privilege($1,col,'INSERT'))

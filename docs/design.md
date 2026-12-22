@@ -42,6 +42,8 @@ and [media grants](../internal/database/migrations/0004_media_access.sql)
 give the login the operations the API needs.
 [Account roles](../internal/database/migrations/0005_account_roles.sql)
 preserve existing access as the site adds read-only accounts.
+[History reassignment](../internal/database/migrations/0006_history_reassignment.sql)
+grants the login permission to correct the vehicle on fills and readings.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -89,7 +91,8 @@ The [binding generator](../internal/store/bindgen/generate_test.go) uses
 the Go fields and their JSON names to write [static SQL and pgx arguments](../internal/store/bindings_gen.go),
 scan destinations and required grants. Register new records explicitly.
 Mark fields fixed when they belong in an insert but must stay unchanged
-on replacement. Keep validation, transactions, visibility, locking and
+on replacement. The generator also includes the two `vehicle_id` grants
+needed for reassignment. Keep validation, transactions, visibility, locking and
 derived data in the domain and store code.
 
 The [catalog test](../internal/database/records_test.go) checks names,
@@ -168,6 +171,15 @@ of expiry, revocation or disablement. Re-enabling an account restores
 access through its unexpired, unrevoked tokens. A token carries its user's
 authority, with no separate scopes. The server has no user or token routes.
 
+### Error responses
+
+JSON errors carry the HTTP reason in `error`. A 422 response includes a
+`detail` that explains how to correct the entry. For example, an unknown
+odometer unit returns `{"error":"Unprocessable Entity","detail":"odometer reading unit must be mi or km"}`.
+Use the status code for control flow. The wording can change. Only
+[validation errors](../internal/validation/error.go) supply public details.
+Driver diagnostics and submitted values stay out of the response.
+
 ### API reference
 
 Register archive routes in [`server.archiveRoutes`](../internal/api/api.go).
@@ -217,8 +229,9 @@ replace them. Profiles include private identifiers and notes. Keep them out of l
 For profiles, send one `application/json` object of at most 64 KiB with POST and PUT.
 Use the exact field names. Unknown fields, duplicate names and trailing
 JSON are invalid. Omit identity and attribution fields. A new vehicle
-cannot reference existing odometer readings. An edit can link readings
-that already belong to the vehicle. Invalid profiles return 422.
+cannot reference existing odometer readings. New checkpoint and fill links
+require an existing reading on the same vehicle. Withdrawal prevents new
+links. An edit can keep or clear an earlier link. Invalid profiles return 422.
 
 If a create response is lost, repeat the request with the same account,
 key and profile. The [write transaction](../internal/database/write.go)
@@ -237,7 +250,7 @@ retry and version rules as for profiles.
 | Action | Odometer | Fuel |
 | --- | --- | --- |
 | POST a new record | `/api/v1/odometer-readings` | `/api/v1/fuel-fills` |
-| GET or PUT a single record | `/api/v1/odometer-readings/{id}` | `/api/v1/fuel-fills/{id}` |
+| GET, PUT or PATCH a single record | `/api/v1/odometer-readings/{id}` | `/api/v1/fuel-fills/{id}` |
 | GET a vehicle’s history | `/api/v1/vehicles/{id}/odometer-readings` | `/api/v1/vehicles/{id}/fuel-fills` |
 
 Each history page holds up to 50 entries in `readings` or `fills`. Newer
@@ -250,6 +263,35 @@ Use an entry's `id` to GET the individual record before editing. This
 returns just the writable fields and a quoted `ETag`. PUT the complete
 record with that tag in `If-Match`. Retain the vehicle ID. A correction
 to a reading applies wherever that observation is linked.
+
+### Correcting the vehicle
+
+If a record was filed under the wrong vehicle, PATCH its individual URL
+with `Content-Type: application/json` and its current quoted ETag in
+`If-Match`. Members and administrators can make this correction. Send only
+`{"vehicle_id":"01947b6a-cb00-7000-8000-000000000009"}` for an independent
+reading or a fill without a reading.
+
+For a linked pair, GET the fill and its `odometer_reading_id` record.
+PATCH the **fill** using the fill’s ETag in the header. Include the
+reading’s ETag in the body, preserving its quotes. For example, a reading
+with the illustrative tag `"abc"` would use this body.
+
+```json
+{
+  "vehicle_id": "01947b6a-cb00-7000-8000-000000000009",
+  "odometer_reading_etag": "\"abc\""
+}
+```
+
+Both move together or neither moves. Another link to the original vehicle,
+such as an acquisition checkpoint, blocks the move with 422. If the
+reading belongs where it is, first PUT the fill with `odometer_reading_id`
+cleared. GET the fill again and PATCH it alone.
+
+A successful PATCH returns 204. IDs, attached evidence and original POST
+receipts survive the correction. Each moved record gets a new ETag. A
+stale version returns 412. Read both records again before retrying.
 
 ## Vehicle and odometer records
 

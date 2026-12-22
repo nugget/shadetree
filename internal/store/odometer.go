@@ -2,12 +2,14 @@ package store
 
 import (
 	"context"
+	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/validation"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
@@ -15,8 +17,8 @@ import (
 // The same key and input replay the original ID. Repeating a value with a new
 // key records another observation, even on the same day.
 func CreateReading(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, r vehicle.OdometerReading) (pgtype.UUID, error) {
-	if r.Validate() != nil {
-		return pgtype.UUID{}, ErrInvalidRecord
+	if err := r.Validate(); err != nil {
+		return pgtype.UUID{}, err
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/odometer-readings", r, func(tx pgx.Tx, id pgtype.UUID) error {
 		if err := lockVehicle(ctx, tx, r.VehicleID); err != nil {
@@ -32,7 +34,7 @@ func CreateReading(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID
 func insertReading(ctx context.Context, tx pgx.Tx, id pgtype.UUID, r vehicle.OdometerReading) (pgtype.UUID, error) {
 	var result pgtype.UUID
 	err := tx.QueryRow(ctx, readingInsert+" RETURNING id", readingArgs(id, r)...).Scan(&result)
-	return result, historyError(err)
+	return result, recordError(err)
 }
 
 // ReadingEntry identifies a reading in a vehicle's history.
@@ -41,9 +43,11 @@ type ReadingEntry struct {
 	vehicle.OdometerReading
 }
 
-const readingQuery = "SELECT r.id," + readingColumns + `
+const visibleReadings = `
     FROM public.odometer_readings r JOIN public.vehicles v ON v.id=r.vehicle_id
 	WHERE r.deleted IS NULL AND v.deleted IS NULL`
+
+const readingQuery = "SELECT r.id," + readingColumns + visibleReadings
 
 func scanReading(row pgx.Row) (ReadingEntry, error) {
 	var r ReadingEntry
@@ -67,13 +71,26 @@ func OdometerReading(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (veh
 }
 
 func reading(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehicle.OdometerReading, string, error) {
-	query := readingQuery + " AND r.id=$1"
+	const byID = " AND r.id=$1"
+	query := readingQuery + byID
+	var lockedVehicle pgtype.UUID
 	if lock {
-		query += " FOR NO KEY UPDATE OF r FOR SHARE OF v"
+		// A checkpoint edit locks the vehicle before the reading. Lock
+		// just the vehicle first here too, independently of join order.
+		const parent = "SELECT v.id" + visibleReadings + byID + " FOR SHARE OF v"
+		if err := db.QueryRow(ctx, parent, id).Scan(&lockedVehicle); err != nil {
+			return vehicle.OdometerReading{}, "", recordError(err)
+		}
+		query += " FOR NO KEY UPDATE OF r"
 	}
 	entry, err := scanReading(db.QueryRow(ctx, query, numericText(), id))
 	if err != nil {
-		return vehicle.OdometerReading{}, "", historyError(err)
+		return vehicle.OdometerReading{}, "", recordError(err)
+	}
+	// A reassignment can commit between the two reads. Never edit a
+	// reading under a lock on its former vehicle.
+	if lock && entry.VehicleID != lockedVehicle {
+		return vehicle.OdometerReading{}, "", ErrStaleRecord
 	}
 	version, err := recordVersion(id, entry.OdometerReading)
 	return entry.OdometerReading, version, err
@@ -82,8 +99,8 @@ func reading(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehi
 // ReplaceReading corrects an observation in place for all records that link
 // to it. The vehicle must stay the same. Pass the version from [OdometerReading].
 func ReplaceReading(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, r vehicle.OdometerReading) error {
-	if r.Validate() != nil {
-		return ErrInvalidRecord
+	if err := r.Validate(); err != nil {
+		return err
 	}
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
 		old, current, err := reading(ctx, tx, id, true)
@@ -94,9 +111,24 @@ func ReplaceReading(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID
 			return ErrStaleRecord
 		}
 		if old.VehicleID != r.VehicleID {
-			return ErrInvalidRecord
+			return validation.Error("use PATCH to change vehicle_id")
 		}
 		_, err = tx.Exec(ctx, readingUpdate, readingArgs(id, r)...)
-		return historyError(err)
+		return recordError(err)
 	})
+}
+
+// The composite key enforces vehicle identity, but a withdrawn reading
+// still has a key. Prevent new links while preserving earlier evidence.
+func checkReadingLink(ctx context.Context, tx pgx.Tx, vehicleID pgtype.UUID, old, next *pgtype.UUID) error {
+	if next == nil || sameID(old, next) {
+		return nil
+	}
+	var found int
+	err := tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings
+		WHERE vehicle_id=$1 AND id=$2 AND deleted IS NULL FOR SHARE`, vehicleID, next).Scan(&found)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return validation.Error("link an existing, non-withdrawn odometer reading on this vehicle")
+	}
+	return database.Redact(err)
 }

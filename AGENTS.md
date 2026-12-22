@@ -139,8 +139,13 @@ commit messages, pull requests, issues, and release notes.
 - Use `database.CreateRecord` for retryable creates and `database.Write`
   for attributed edits. A full vehicle replacement requires the current
   profile version. Never build a replacement from the fleet summary.
+  Keep the vehicle fixed on PUT. Use PATCH for history reassignment and
+  check both versions before moving a fill with its reading.
 - Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
   headers only from configured proxies.
+- Return only fixed `validation.Error` messages in 422 details. Log the
+  registered route pattern, operation, status and SQLSTATE for database
+  failures. Never log a raw driver error or request URL.
 - Keep secrets, session tokens, connection strings, VINs, plates, locations,
   request bodies, and documents' text, titles, and file names out of logs.
 - Never commit real LubeLogger or Road Trip exports, receipts, photos, VINs,

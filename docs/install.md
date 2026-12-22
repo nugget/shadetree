@@ -136,6 +136,12 @@ network access. The API ignores forwarded identity headers. The local
 `/shadetree health` command probes `GET /healthz` over loopback. It succeeds
 only when the running server can reach PostgreSQL.
 
+For a database failure, check the application log for `route`, `operation`,
+`status` and, when available, PostgreSQL's `sqlstate`. The route uses a
+template such as `GET /api/v1/vehicles/{id}/fuel-fills`. A failure during
+`authenticate` happens before the archive query runs. A database deadline
+returns 503. Client cancellations do not generate database error reports.
+
 ### Interactive API reference
 
 Open `/api/v1/docs/` on the archive's HTTPS hostname or use
@@ -248,6 +254,12 @@ download original files, including receipt details and embedded photo
 locations. Tokens also grant access to full profiles, odometer readings,
 fuel fills and their attachments. Revoke tokens whose holders should
 have less access. There is no summary-only token scope.
+
+Migration `0006` grants the application login permission to update
+`vehicle_id` on fuel fills and odometer readings. It leaves existing rows
+unchanged. Members and administrators can [correct the vehicle](design.md#correcting-the-vehicle)
+through PATCH. Allow PATCH through the reverse proxy alongside GET, POST
+and PUT.
 
 Migration `0005` converts regular accounts to members and keeps
 administrators as administrators. Existing tokens remain valid under

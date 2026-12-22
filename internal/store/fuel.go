@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/validation"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
@@ -18,15 +18,18 @@ import (
 // original fill ID. Read [FuelFill] to obtain the linked observation ID.
 func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p fuel.Purchase) (pgtype.UUID, error) {
 	f := p.Fill
-	if f.Validate() != nil {
-		return pgtype.UUID{}, ErrInvalidRecord
+	if err := f.Validate(); err != nil {
+		return pgtype.UUID{}, err
 	}
 	var reading vehicle.OdometerReading
 	if m := p.Odometer; m != nil {
 		reading = vehicle.OdometerReading{VehicleID: f.VehicleID, ObservedOn: f.FilledOn, ObservedAt: f.FilledAt,
 			TimeZone: f.TimeZone, Reading: m.Reading, Unit: m.Unit}
-		if f.OdometerReadingID != nil || reading.Validate() != nil {
-			return pgtype.UUID{}, ErrInvalidRecord
+		if f.OdometerReadingID != nil {
+			return pgtype.UUID{}, validation.Error("supply either odometer or odometer_reading_id")
+		}
+		if err := reading.Validate(); err != nil {
+			return pgtype.UUID{}, err
 		}
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/fuel-fills", p, func(tx pgx.Tx, id pgtype.UUID) error {
@@ -39,27 +42,12 @@ func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p
 				return err
 			}
 			f.OdometerReadingID = &meter
-		} else if err := checkFillLink(ctx, tx, f); err != nil {
+		} else if err := checkReadingLink(ctx, tx, f.VehicleID, nil, f.OdometerReadingID); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, fillInsert, fillArgs(id, f)...)
-		return historyError(err)
+		return recordError(err)
 	})
-}
-
-// The composite key enforces vehicle identity, but a withdrawn reading
-// still has a key. Prevent new links while preserving earlier evidence.
-func checkFillLink(ctx context.Context, tx pgx.Tx, f fuel.Fill) error {
-	if f.OdometerReadingID == nil {
-		return nil
-	}
-	var found int
-	err := tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings
-		WHERE vehicle_id=$1 AND id=$2 AND deleted IS NULL FOR SHARE`, f.VehicleID, f.OdometerReadingID).Scan(&found)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrInvalidRecord
-	}
-	return database.Redact(err)
 }
 
 // FillEntry identifies a fill in a vehicle's history. UnitPrice is the cost
@@ -103,7 +91,7 @@ func fill(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (fuel.Fi
 	var f fuel.Fill
 	err := db.QueryRow(ctx, query, numericText(), id).Scan(fillDest(&f)...)
 	if err != nil {
-		return fuel.Fill{}, "", historyError(err)
+		return fuel.Fill{}, "", recordError(err)
 	}
 	version, err := recordVersion(id, f)
 	return f, version, err
@@ -112,8 +100,8 @@ func fill(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (fuel.Fi
 // ReplaceFill replaces the purchase on the original vehicle at the version
 // from [FuelFill]. Relinking or clearing the odometer leaves readings intact.
 func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, f fuel.Fill) error {
-	if f.Validate() != nil {
-		return ErrInvalidRecord
+	if err := f.Validate(); err != nil {
+		return err
 	}
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
 		old, current, err := fill(ctx, tx, id, true)
@@ -124,14 +112,12 @@ func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, v
 			return ErrStaleRecord
 		}
 		if old.VehicleID != f.VehicleID {
-			return ErrInvalidRecord
+			return validation.Error("use PATCH to change vehicle_id")
 		}
-		if f.OdometerReadingID != nil && (old.OdometerReadingID == nil || *old.OdometerReadingID != *f.OdometerReadingID) {
-			if err := checkFillLink(ctx, tx, f); err != nil {
-				return err
-			}
+		if err := checkReadingLink(ctx, tx, f.VehicleID, old.OdometerReadingID, f.OdometerReadingID); err != nil {
+			return err
 		}
 		_, err = tx.Exec(ctx, fillUpdate, fillArgs(id, f)...)
-		return historyError(err)
+		return recordError(err)
 	})
 }

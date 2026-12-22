@@ -4,11 +4,12 @@
 package media
 
 import (
-	"errors"
 	"mime"
 	"strings"
 
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/nugget/shadetree/internal/validation"
 )
 
 // Upload holds the writable fields of an original. JSON carries only the
@@ -34,7 +35,7 @@ type Metadata struct {
 // file is valid. The declared type does not establish what the bytes contain.
 func (u Upload) Validate() error {
 	if u.Content == nil {
-		return errors.New("missing original content")
+		return validation.Error("missing original content")
 	}
 	return u.Metadata.Validate()
 }
@@ -44,7 +45,7 @@ func (m Metadata) Validate() error {
 	typ, _, err := mime.ParseMediaType(m.ContentType)
 	if err != nil || !strings.Contains(typ, "/") || strings.Contains(typ, "*") ||
 		strings.ContainsAny(m.ContentType, "\r\n") {
-		return errors.New("expected a concrete media type")
+		return validation.Error("expected a concrete media type")
 	}
 	return nil
 }
@@ -87,7 +88,7 @@ type Attachment struct {
 // that both records exist and the pair is unique, even after withdrawal.
 func (a Attachment) Validate() error {
 	if !a.MediaID.Valid {
-		return errors.New("attachment needs a media ID")
+		return validation.Error("attachment needs a media ID")
 	}
 	count := 0
 	for _, id := range []*pgtype.UUID{
@@ -99,12 +100,12 @@ func (a Attachment) Validate() error {
 			continue
 		}
 		if !id.Valid {
-			return errors.New("invalid attachment target ID")
+			return validation.Error("invalid attachment target ID")
 		}
 		count++
 	}
 	if count != 1 {
-		return errors.New("attachment needs exactly one target")
+		return validation.Error("attachment needs exactly one target")
 	}
 	return nil
 }

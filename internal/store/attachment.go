@@ -9,21 +9,22 @@ import (
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/media"
+	"github.com/nugget/shadetree/internal/validation"
 )
 
 // CreateAttachment links one existing original to a visible history record.
 // A retry returns the original link ID. A new key for the same pair returns
-// [ErrInvalidRecord], even when the earlier link was withdrawn.
+// a [validation.Error], even when the earlier link was withdrawn.
 func CreateAttachment(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, a media.HistoryAttachment) (pgtype.UUID, error) {
-	if a.Validate() != nil {
-		return pgtype.UUID{}, ErrInvalidRecord
+	if err := a.Validate(); err != nil {
+		return pgtype.UUID{}, err
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/media-attachments", a, func(tx pgx.Tx, id pgtype.UUID) error {
 		if err := lockEndpoints(ctx, tx, a); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, attachmentInsert, attachmentArgs(id, a)...)
-		return historyError(err)
+		return recordError(err)
 	})
 }
 
@@ -32,15 +33,15 @@ func CreateAttachment(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.U
 func lockEndpoints(ctx context.Context, tx pgx.Tx, a media.HistoryAttachment) error {
 	var found int
 	if err := tx.QueryRow(ctx, `SELECT 1 FROM public.media WHERE id=$1 AND deleted IS NULL FOR SHARE`, a.MediaID).Scan(&found); err != nil {
-		return historyError(err)
+		return recordError(err)
 	}
 	switch {
 	case a.FuelFillID != nil:
-		return historyError(tx.QueryRow(ctx, `SELECT 1 FROM public.fuel_fills f
+		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.fuel_fills f
             JOIN public.vehicles v ON v.id=f.vehicle_id
             WHERE f.id=$1 AND f.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.FuelFillID).Scan(&found))
 	case a.OdometerReadingID != nil:
-		return historyError(tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings r
+		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings r
             JOIN public.vehicles v ON v.id=r.vehicle_id
             WHERE r.id=$1 AND r.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.OdometerReadingID).Scan(&found))
 	default:
@@ -90,7 +91,7 @@ func attachment(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (m
 	var a media.HistoryAttachment
 	err := db.QueryRow(ctx, query, id).Scan(attachmentDest(&a)...)
 	if err != nil {
-		return media.HistoryAttachment{}, "", historyError(err)
+		return media.HistoryAttachment{}, "", recordError(err)
 	}
 	version, err := recordVersion(id, a)
 	return a, version, err
@@ -99,8 +100,8 @@ func attachment(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (m
 // ReplaceAttachment corrects a caption at the version from [Attachment].
 // The original and target IDs must match. Omit the caption to clear it.
 func ReplaceAttachment(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, a media.HistoryAttachment) error {
-	if a.Validate() != nil {
-		return ErrInvalidRecord
+	if err := a.Validate(); err != nil {
+		return err
 	}
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
 		old, current, err := attachment(ctx, tx, id, true)
@@ -111,13 +112,13 @@ func ReplaceAttachment(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.U
 			return ErrStaleRecord
 		}
 		if old.MediaID != a.MediaID || !sameID(old.VehicleID, a.VehicleID) || !sameID(old.OdometerReadingID, a.OdometerReadingID) || !sameID(old.FuelFillID, a.FuelFillID) {
-			return ErrInvalidRecord
+			return validation.Error("attachment media and target cannot change")
 		}
 		if err := lockEndpoints(ctx, tx, a); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, attachmentUpdate, attachmentArgs(id, a)...)
-		return historyError(err)
+		return recordError(err)
 	})
 }
 

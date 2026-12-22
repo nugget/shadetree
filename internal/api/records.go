@@ -15,6 +15,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/validation"
 )
 
 type recordReceipt struct {
@@ -41,7 +42,7 @@ func createWith[T any](s server, create creator[T], read func(http.ResponseWrite
 		}
 		id, err := create(r.Context(), s.db, actor.ID, key, v)
 		if err != nil {
-			s.recordError(w, r, err)
+			s.recordError(w, r, "create", err)
 			return
 		}
 		w.Header().Set("Location", r.URL.Path+"/"+id.String())
@@ -62,7 +63,7 @@ func readRecord[T any](s server, read func(context.Context, *pgxpool.Pool, pgtyp
 		}
 		v, version, err := read(r.Context(), s.db, id)
 		if err != nil {
-			s.recordError(w, r, err)
+			s.recordError(w, r, "read", err)
 			return
 		}
 		w.Header().Set("ETag", `"`+version+`"`)
@@ -70,7 +71,7 @@ func readRecord[T any](s server, read func(context.Context, *pgxpool.Pool, pgtyp
 	}
 }
 
-func replaceRecord[T any](s server, replace func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, string, T) error) archiveHandler {
+func editRecord[T any](s server, edit func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, string, T) error) archiveHandler {
 	return func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
 		var id pgtype.UUID
 		if !parseID(r.PathValue("id"), &id) {
@@ -93,8 +94,8 @@ func replaceRecord[T any](s server, replace func(context.Context, *pgxpool.Pool,
 			return
 		}
 		version := tags[0][1 : len(tags[0])-1]
-		if err := replace(r.Context(), s.db, actor.ID, id, version, v); err != nil {
-			s.recordError(w, r, err)
+		if err := edit(r.Context(), s.db, actor.ID, id, version, v); err != nil {
+			s.recordError(w, r, "edit", err)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -167,7 +168,8 @@ func (s server) readJSON(w http.ResponseWriter, r *http.Request, target any) boo
 	return true
 }
 
-func (s server) recordError(w http.ResponseWriter, r *http.Request, err error) {
+func (s server) recordError(w http.ResponseWriter, r *http.Request, operation string, err error) {
+	var detail validation.Error
 	switch {
 	case errors.Is(err, database.ErrKeyConflict):
 		s.fail(r.Context(), w, http.StatusConflict)
@@ -175,9 +177,10 @@ func (s server) recordError(w http.ResponseWriter, r *http.Request, err error) {
 		s.fail(r.Context(), w, http.StatusPreconditionFailed)
 	case errors.Is(err, store.ErrRecordNotFound):
 		s.fail(r.Context(), w, http.StatusNotFound)
-	case errors.Is(err, store.ErrInvalidRecord):
-		s.fail(r.Context(), w, http.StatusUnprocessableEntity)
+	case errors.As(err, &detail):
+		const status = http.StatusUnprocessableEntity
+		s.write(r.Context(), w, status, errorResponse{Error: http.StatusText(status), Detail: detail.Error()})
 	default:
-		s.databaseError(r.Context(), w, err)
+		s.databaseError(w, r, operation, err)
 	}
 }

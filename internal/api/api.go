@@ -35,9 +35,10 @@ type errorResponse struct {
 // New returns a concurrent handler for the v1 API and GET /healthz. Supply
 // the application pool checked by [store.CheckAccess] and a non-nil logger.
 // The caller owns the pool and sets socket deadlines. Each API request has
-// five seconds for database work. Only administrators can access full
-// vehicle profiles. The reference and OpenAPI document contain only static
-// examples and require no token. The probe accepts only loopback peers
+// five seconds for database work. Any enabled account with a token can read
+// and edit profiles, odometer readings and fuel fills. The reference and
+// OpenAPI document contain only static examples and require no token.
+// The probe accepts only loopback peers
 // and returns 204 if the pool can reach PostgreSQL or 503 if it cannot.
 func New(db *pgxpool.Pool, logger *slog.Logger) http.Handler {
 	s := server{db: db, log: logger}
@@ -54,9 +55,19 @@ func New(db *pgxpool.Pool, logger *slog.Logger) http.Handler {
 func (s server) archiveRoutes() map[string]http.HandlerFunc {
 	return map[string]http.HandlerFunc{
 		"GET /api/v1/vehicles":      s.authenticated(s.vehicles),
-		"POST /api/v1/vehicles":     s.admin(s.createVehicle),
-		"GET /api/v1/vehicles/{id}": s.admin(s.vehicleProfile),
-		"PUT /api/v1/vehicles/{id}": s.admin(s.replaceVehicle),
+		"POST /api/v1/vehicles":     createRecord(s, store.CreateVehicle),
+		"GET /api/v1/vehicles/{id}": readRecord(s, store.VehicleProfile),
+		"PUT /api/v1/vehicles/{id}": replaceRecord(s, store.ReplaceVehicle),
+
+		"GET /api/v1/vehicles/{id}/odometer-readings": s.authenticated(s.readings),
+		"POST /api/v1/odometer-readings":              createRecord(s, store.CreateReading),
+		"GET /api/v1/odometer-readings/{id}":          readRecord(s, store.OdometerReading),
+		"PUT /api/v1/odometer-readings/{id}":          replaceRecord(s, store.ReplaceReading),
+
+		"GET /api/v1/vehicles/{id}/fuel-fills": s.authenticated(s.fills),
+		"POST /api/v1/fuel-fills":              createRecord(s, store.CreateFill),
+		"GET /api/v1/fuel-fills/{id}":          readRecord(s, store.FuelFill),
+		"PUT /api/v1/fuel-fills/{id}":          replaceRecord(s, store.ReplaceFill),
 	}
 }
 
@@ -74,16 +85,6 @@ func (s server) health(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s server) admin(next func(http.ResponseWriter, *http.Request, store.Actor)) http.HandlerFunc {
-	return s.authenticated(func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
-		if !actor.IsAdmin {
-			s.fail(r.Context(), w, http.StatusForbidden)
-			return
-		}
-		next(w, r, actor)
-	})
 }
 
 func (s server) authenticated(next func(http.ResponseWriter, *http.Request, store.Actor)) http.HandlerFunc {

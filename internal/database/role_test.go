@@ -64,3 +64,49 @@ func TestUpgradeAsLocalOwner(t *testing.T) {
 		t.Fatalf("expected attribution trigger rejection, got %v", err)
 	}
 }
+
+func TestHistoryUpgrade(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	app := dbtest.OpenPool(t, a.AppURL)
+	owner := dbtest.OpenPool(t, a.OwnerURL)
+	versions, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.RunMigrations(ctx, app, versions[:2], discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, `WITH car AS (
+		INSERT INTO vehicles(display_name) VALUES ('Existing') RETURNING id
+	), meter AS (
+		INSERT INTO odometer_readings(vehicle_id,observed_on,reading,unit)
+		SELECT id,'2026-01-01',0,'mi' FROM car RETURNING vehicle_id,id
+	)
+	INSERT INTO fuel_fills(vehicle_id,odometer_reading_id,filled_on,volume,volume_unit)
+	SELECT vehicle_id,id,'2026-01-01',12.25,'L' FROM meter`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, app, discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	err = app.QueryRow(ctx, `SELECT count(*)=1 FROM fuel_fills f
+		JOIN odometer_readings r ON r.id=f.odometer_reading_id AND r.vehicle_id=f.vehicle_id
+		WHERE r.reading=0 AND f.volume=12.25 AND f.volume_unit='L'`).Scan(&ok)
+	if err != nil || !ok {
+		t.Fatalf("lost existing purchase: %v", err)
+	}
+	for _, table := range []string{"public.odometer_readings", "public.fuel_fills"} {
+		err := app.QueryRow(ctx, `SELECT NOT has_table_privilege($1,'DELETE')
+			AND NOT has_column_privilege($1,'vehicle_id','UPDATE')
+			AND NOT has_column_privilege($1,'id','UPDATE')
+			AND (SELECT bool_and(NOT has_column_privilege($1,col,'UPDATE')
+				AND NOT has_column_privilege($1,col,'INSERT'))
+				FROM unnest(ARRAY['added','changed','deleted','added_by','changed_by']) AS col)`, table).Scan(&ok)
+		if err != nil || !ok {
+			t.Fatalf("unexpected grants for %s: %v", table, err)
+		}
+	}
+}

@@ -14,7 +14,9 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 	var owner bool
 	err := db.QueryRow(ctx, `SELECT bool_or(pg_has_role(relowner, 'USAGE'))
 		FROM pg_catalog.pg_class WHERE oid IN ('public.api_tokens'::regclass,
-		'public.users'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass)`).Scan(&owner)
+		'public.users'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
+		'public.odometer_readings'::regclass, 'public.fuel_fills'::regclass,
+		'public.fuel_fill_prices'::regclass)`).Scan(&owner)
 	if err != nil {
 		return fmt.Errorf("check archive role: %w", database.Redact(err))
 	}
@@ -25,7 +27,7 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 }
 
 // CheckAccess verifies the application pool has the required privileges
-// for authentication, fleet summaries, profiles and retry receipts. Call it
+// for authentication, fleet summaries, profiles, history and retry receipts. Call it
 // after [database.CheckLogin] and [database.RequireCurrent] before serving.
 func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 	if err := checkNonOwner(ctx, db); err != nil {
@@ -55,6 +57,27 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 	}
 	if !ok {
 		return errors.New("application login requires vehicle and retry receipt grants")
+	}
+	return checkHistoryAccess(ctx, db)
+}
+
+// The catalog test keeps these two tables' writable columns in sync with
+// their Go types. The login can set identity and ownership only at creation.
+func checkHistoryAccess(ctx context.Context, db *pgxpool.Pool) error {
+	var ok bool
+	err := db.QueryRow(ctx, `SELECT has_table_privilege('public.fuel_fill_prices','SELECT')
+		AND bool_and(has_table_privilege(attrelid,'SELECT')
+		    AND has_column_privilege(attrelid,attnum,'INSERT')
+		    AND (attname IN ('id','vehicle_id') OR has_column_privilege(attrelid,attnum,'UPDATE')))
+		FROM pg_catalog.pg_attribute
+		WHERE attrelid IN ('public.odometer_readings'::regclass,'public.fuel_fills'::regclass)
+		AND attnum > 0 AND NOT attisdropped AND attgenerated=''
+		AND attname NOT IN ('added','changed','deleted','added_by','changed_by')`).Scan(&ok)
+	if err != nil {
+		return fmt.Errorf("check history grants: %w", database.Redact(err))
+	}
+	if !ok {
+		return errors.New("application login requires odometer and fuel grants")
 	}
 	return nil
 }

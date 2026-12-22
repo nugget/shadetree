@@ -125,3 +125,18 @@ func coordinate(n pgtype.Numeric, limit int64) bool {
 	}
 	return microdegrees >= -limit*1_000_000 && microdegrees <= limit*1_000_000
 }
+
+// Purchase creates a [Fill] and optionally records the meter at the pump.
+// Supply either Odometer or the fill's existing OdometerReadingID, or omit
+// both. Readings taken at a different time should be recorded independently.
+type Purchase struct {
+	Fill
+	Odometer *Meter `json:"odometer,omitempty"`
+}
+
+// Meter is a new reading in mi or km. It shares the vehicle, local day,
+// optional instant and source zone of the purchase.
+type Meter struct {
+	Reading pgtype.Numeric `json:"reading"`
+	Unit    string         `json:"unit"`
+}

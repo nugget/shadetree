@@ -1,0 +1,238 @@
+package api
+
+import (
+	"bytes"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/store"
+)
+
+const (
+	readingPath = "/api/v1/odometer-readings"
+	fillPath    = "/api/v1/fuel-fills"
+	fillKey     = "00000000-0000-0000-0000-000000000002"
+	nextKey     = "00000000-0000-0000-0000-000000000003"
+	carID       = "00000000-0000-0000-0000-000000000004"
+	otherID     = "00000000-0000-0000-0000-000000000005"
+	readingList = fleetPath + "/" + carID + "/odometer-readings"
+	fillList    = fleetPath + "/" + carID + "/fuel-fills"
+	minimalFill = `{"vehicle_id":"` + carID + `","filled_on":"2026-01-01","volume":25,"volume_unit":"L"`
+	standalone  = `{"vehicle_id":"` + carID + `","observed_on":"2026-01-01","reading":0,"unit":"mi"}`
+)
+
+// Exercise ordinary user tokens with a login that cannot become the owner.
+func historyFixture(t *testing.T) (http.Handler, *pgxpool.Pool, string, string) {
+	t.Helper()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	db := dbtest.OpenPool(t, a.AppURL)
+	logger := slog.New(slog.DiscardHandler)
+	if err := database.Migrate(ctx, db, logger); err != nil {
+		t.Fatal(err)
+	}
+	owner := dbtest.OpenPool(t, a.OwnerURL)
+	if _, err := owner.Exec(ctx, `INSERT INTO users(username) VALUES ('tech'),('editor');
+		INSERT INTO vehicles(id,display_name,retired_on) VALUES ('`+carID+`','Car','2026-02-01'),('`+otherID+`','Other',NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	issue := func(name string) string {
+		_, token, err := store.IssueToken(ctx, db, name, "test", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	tech, editor := issue("tech"), issue("editor")
+	control := dbtest.OpenPool(t, a.AdminURL)
+	if _, err := control.Exec(ctx, "REVOKE "+a.Owner+" FROM "+a.Login); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CheckAccess(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	return New(db, logger), owner, tech, editor
+}
+
+func createdID(t *testing.T, h http.Handler, collection, token, key, body string) string {
+	t.Helper()
+	resp := request(t, h, 201, "POST", collection, token, key, body)
+	var receipt recordReceipt
+	if err := json.Unmarshal(resp.Body.Bytes(), &receipt); err != nil || !receipt.ID.Valid ||
+		resp.Header().Get("Location") != collection+"/"+receipt.ID.String() {
+		t.Fatal("incorrect creation receipt")
+	}
+	return receipt.ID.String()
+}
+
+func TestHistoryPurchase(t *testing.T) {
+	t.Parallel()
+	h, db, tech, editor := historyFixture(t)
+	for url, empty := range map[string]string{readingList: `{"readings":[]}`, fillList: `{"fills":[]}`} {
+		if strings.TrimSpace(request(t, h, 200, "GET", url, tech, "", "").Body.String()) != empty {
+			t.Fatal("expected empty history")
+		}
+	}
+	const purchase = minimalFill + `,"filled_at":"2026-01-01T23:01:02.123456-08:00","time_zone":"-08:00",
+		"cost":42.50,"currency":"CAD","card_present":false,"temperature_c":0,
+		"odometer":{"reading":0,"unit":"mi"}}`
+	// The observation is inserted first. A text value PostgreSQL cannot
+	// store must roll back both the reading and the retry receipt.
+	bad := strings.Replace(purchase, `"cost"`, `"notes":"private\u0000","cost"`, 1)
+	request(t, h, 422, "POST", fillPath, tech, fillKey, bad)
+	assertCounts := func(n int) {
+		t.Helper()
+		var ok bool
+		err := db.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM fuel_fills)=$1
+			AND (SELECT count(*) FROM odometer_readings)=$1 AND (SELECT count(*) FROM api_writes)=$1`, n).Scan(&ok)
+		if err != nil || !ok {
+			t.Fatalf("unexpected row count, want %d of each: %v", n, err)
+		}
+	}
+	assertCounts(0)
+	id := createdID(t, h, fillPath, tech, fillKey, purchase)
+	if again := createdID(t, h, fillPath, tech, fillKey, purchase); again != id {
+		t.Fatal("retry returned another ID")
+	}
+	request(t, h, 409, "POST", fillPath, tech, fillKey, strings.Replace(purchase, `"reading":0`, `"reading":1`, 1))
+	request(t, h, 409, "POST", readingPath, tech, fillKey, standalone)
+	assertCounts(1)
+	url := fillPath + "/" + id
+	get := request(t, h, 200, "GET", url, editor, "", "")
+	var saved fuel.Fill
+	if err := json.Unmarshal(get.Body.Bytes(), &saved); err != nil || saved.OdometerReadingID == nil ||
+		saved.CardPresent == nil || *saved.CardPresent || saved.Partial || saved.FuelEconomyReset ||
+		!bytes.Contains(get.Body.Bytes(), []byte(`"cost":42.5000`)) || !bytes.Contains(get.Body.Bytes(), []byte(`"temperature_c":0.00`)) {
+		t.Fatalf("lost original purchase details: %v", err)
+	}
+	meter := readingPath + "/" + saved.OdometerReadingID.String()
+	r := request(t, h, 200, "GET", meter, editor, "", "")
+	if strings.TrimSpace(r.Body.String()) != `{"vehicle_id":"`+carID+`","observed_on":"2026-01-01","reading":0.0000,"unit":"mi","observed_at":"2026-01-02T07:01:02.123456Z","time_zone":"-08:00"}` {
+		t.Fatal("inline reading lost local date, original unit, exact instant, source offset or zero")
+	}
+	list := request(t, h, 200, "GET", fillList+"?offset=0", tech, "", "")
+	if !strings.Contains(list.Body.String(), `"unit_price":1.7000`) || strings.Contains(get.Body.String(), "unit_price") {
+		t.Fatal("unit price belongs in history only")
+	}
+	for _, target := range []string{url, meter} {
+		resp := request(t, h, 200, "GET", target, editor, "", "")
+		body := resp.Body.String()
+		tag := resp.Header().Get("ETag")
+		request(t, h, 428, "PUT", target, editor, "", body)
+		request(t, h, 422, "PUT", target, editor, tag, strings.Replace(body, carID, otherID, 1))
+		edit := strings.Replace(body, "42.5000", "43.00", 1)
+		if target == meter {
+			edit = strings.Replace(body, "0.0000", "123.45", 1)
+		}
+		request(t, h, 204, "PUT", target, editor, tag, edit)
+		request(t, h, 412, "PUT", target, tech, tag, body)
+	}
+	if again := createdID(t, h, fillPath, tech, fillKey, purchase); again != id {
+		t.Fatal("edits lost the original receipt")
+	}
+	assertCounts(1)
+	var ok bool
+	err := db.QueryRow(t.Context(), `SELECT r.reading=123.45 AND f.cost=43 AND
+		r.added_by=tech.id AND f.added_by=tech.id AND r.changed_by=editor.id AND f.changed_by=editor.id
+		FROM fuel_fills f JOIN odometer_readings r ON r.id=f.odometer_reading_id
+		JOIN users tech ON tech.username='tech' JOIN users editor ON editor.username='editor'
+		WHERE f.id=$1`, id).Scan(&ok)
+	if err != nil || !ok {
+		t.Fatalf("incorrect attribution or replay overwrote an edit: %v", err)
+	}
+}
+
+func TestHistoryLinks(t *testing.T) {
+	t.Parallel()
+	h, db, tech, _ := historyFixture(t)
+	meterID := createdID(t, h, readingPath, tech, testKey, standalone)
+	link := minimalFill + `,"odometer_reading_id":"` + meterID + `"}`
+	request(t, h, 422, "POST", fillPath, tech, fillKey, strings.Replace(link, carID, otherID, 1))
+	request(t, h, 422, "POST", fillPath, tech, fillKey, strings.Replace(link, `"odometer_reading_id"`, `"odometer":{"reading":0,"unit":"mi"},"odometer_reading_id"`, 1))
+	id := createdID(t, h, fillPath, tech, fillKey, link)
+	request(t, h, 422, "POST", fillPath, tech, nextKey, link)
+	second := createdID(t, h, fillPath, tech, nextKey, minimalFill+"}")
+	edit := func(id string, want int, body string) {
+		t.Helper()
+		url := fillPath + "/" + id
+		resp := request(t, h, 200, "GET", url, tech, "", "")
+		request(t, h, want, "PUT", url, tech, resp.Header().Get("ETag"), body)
+	}
+	edit(second, 422, link)
+	edit(id, 204, minimalFill+"}")
+	edit(second, 204, link)
+	request(t, h, 200, "GET", readingPath+"/"+meterID, tech, "", "")
+	if _, err := db.Exec(t.Context(), "UPDATE odometer_readings SET deleted=now() WHERE id=$1", meterID); err != nil {
+		t.Fatal(err)
+	}
+	request(t, h, 404, "GET", readingPath+"/"+meterID, tech, "", "")
+	edit(second, 204, minimalFill+"}")
+	edit(id, 422, link)
+	if _, err := db.Exec(t.Context(), "UPDATE vehicles SET deleted=now() WHERE id=$1", carID); err != nil {
+		t.Fatal(err)
+	}
+	for _, url := range []string{fillList, readingList, fillPath + "/" + id} {
+		request(t, h, 404, "GET", url, tech, "", "")
+	}
+	request(t, h, 404, "POST", fillPath, tech, carID, minimalFill+"}")
+	request(t, h, 404, "POST", readingPath, tech, carID, standalone)
+	if again := createdID(t, h, fillPath, tech, fillKey, link); again != id {
+		t.Fatal("withdrawal lost receipt")
+	}
+}
+
+func TestHistoryInputs(t *testing.T) {
+	t.Parallel()
+	h, db, token, _ := historyFixture(t)
+	for _, collection := range []string{readingPath, fillPath} {
+		request(t, h, 401, "POST", collection, "", "", "")
+		request(t, h, 401, "GET", collection+"/"+testKey, "", "", "")
+		request(t, h, 401, "PUT", collection+"/"+testKey, "", "", "")
+		request(t, h, 405, "DELETE", collection+"/"+testKey, token, "", "")
+		request(t, h, 404, "GET", collection+"/"+testKey, token, "", "")
+		request(t, h, 400, "POST", collection, token, "", "{}")
+		request(t, h, 413, "POST", collection, token, testKey, strings.Repeat(" ", 64<<10)+"{}")
+	}
+	for _, list := range []string{readingList, fillList} {
+		request(t, h, 401, "GET", list, "", "", "")
+		request(t, h, 400, "GET", list, token, "", "{}")
+		for _, params := range []string{"?id=x", "?offset=1&offset=2", "?offset=1&extra=2", "?offset=-1", "?offset=2147483648", "?offset=1.2"} {
+			request(t, h, 400, "GET", list+params, token, "", "")
+		}
+	}
+	for _, tc := range []struct {
+		name   string
+		extra  string
+		status int
+	}{
+		{"two readings", `"odometer":{"unit":"mi","reading":0,"reading":1}`, 400},
+		{"invalid meter", `"odometer":{"unit":"mph","reading":0}`, 422},
+		{"missing reading", `"odometer":{"unit":"km"}`, 422},
+		{"duplicate context", `"odometer":{"vehicle_id":"` + otherID + `","unit":"mi","reading":0}`, 400},
+		{"unit price", `"unit_price":1`, 400},
+		{"invalid currency", `"currency":"XYZ"`, 422},
+		{"too precise", `"cost":1.23456`, 422},
+		{"incomplete coordinates", `"latitude":0`, 422},
+		{"null flag", `"partial":null`, 400},
+		{"instant precision", `"filled_at":"2026-01-01T00:00:00.0000000001Z"`, 400},
+		{"invalid UUID", `"odometer_reading_id":"00000000_0000_0000_0000_000000000001"`, 400},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			request(t, h, tc.status, "POST", fillPath, token, fillKey, minimalFill+","+tc.extra+"}")
+		})
+	}
+	request(t, h, 422, "POST", readingPath, token, testKey, strings.Replace(standalone, `"reading":0`, `"reading":-1`, 1))
+	var empty bool
+	if err := db.QueryRow(t.Context(), "SELECT NOT EXISTS(SELECT FROM api_writes)").Scan(&empty); err != nil || !empty {
+		t.Fatalf("invalid inputs claimed keys: %v", err)
+	}
+	createdID(t, h, fillPath, token, fillKey, minimalFill+`,"card_present":null,"odometer":null,"odometer_reading_id":null,"filled_at":null}`)
+}

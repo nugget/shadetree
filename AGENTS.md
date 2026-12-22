@@ -118,7 +118,9 @@ commit messages, pull requests, issues, and release notes.
   isolated container. Keep the host port on loopback or use an HTTPS
   reverse proxy without publishing the HTTP port. Keep `/healthz` local
   to the server. Use one application pool for
-  authentication, summaries and admin-only vehicle profiles. Use only
+  authentication and archive operations. Allow any enabled account with a
+  valid token to create, read and edit profiles and history. Reserve
+  destructive actions for administrators. Use only
   `SHADETREE_DATABASE_URL` for each invocation. Clear inherited `PG*` settings
   once at the process boundary before pgx runs. The image runs `start` to
   migrate before serving. Keep `serve` free of migrations.
@@ -160,7 +162,7 @@ commit messages, pull requests, issues, and release notes.
 - Write meaningful, preferably table-driven tests for changed behavior. Run tests
   with the race detector through the recipes.
 - As layers arrive, cover real PostgreSQL migrations and constraints, importer
-  repeatability on synthetic fixtures, anonymous and non-admin denial,
+  repeatability on synthetic fixtures, anonymous denial, ordinary account access,
   expired or revoked tokens, and transaction rollback on failure.
 - Keep action references pinned to commit SHAs, workflow permissions minimal, and
   secrets out of untrusted pull request runs.
@@ -168,7 +170,8 @@ commit messages, pull requests, issues, and release notes.
 ## Change workflow
 
 - Inspect the working tree and live branch/PR state first. Preserve unrelated
-  user work. Target `main` with focused PRs.
+  user work. Group related tables and their API operations into one PR
+  against `main` per workflow. Use focused commits within that PR.
   Stack dependent PRs on their predecessor. Never push directly to `main`.
 - Make signed conventional commits (`feat:`, `fix:`, `docs:`, `refactor:`,
   `test:`, `chore:`) using your agent identity from global git configuration.

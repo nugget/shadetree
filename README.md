@@ -14,14 +14,15 @@ trace the last oil change back to the invoice and see when the next one is due.
 
 ## Status
 
-Shadetree currently runs as an HTTP API and a command-line tool. Any active
-account with a token can list the fleet. Administrators can also
-[create, read and replace vehicle profiles](docs/design.md#vehicle-profiles).
+Any enabled account with a token can list the fleet and create, read and
+edit [vehicle profiles](docs/design.md#vehicle-profiles),
+[odometer readings and fuel fills](docs/design.md#vehicle-history-api).
+Log a fill and its odometer reading in one request, even when the pump
+uses litres and the vehicle counts miles.
 Explore these operations in the [interactive reference](docs/install.md#interactive-api-reference)
 or use the [OpenAPI 3.1 document](internal/api/openapi.json) in your own client.
 
-The Go data model also covers [odometer readings](internal/vehicle/vehicle.go),
-[fuel fills](internal/fuel/fill.go), [measurements](internal/measurement/measurement.go)
+The Go data model also covers [measurements](internal/measurement/measurement.go)
 and [media attachments](internal/media/media.go). Those records don't have
 API endpoints yet.
 
@@ -36,8 +37,8 @@ cd shadetree
 just install-check
 ```
 
-The check creates a test vehicle through the API, restores a backup into a
-second database and retries the same request to check for duplicates. It
+The check creates a test vehicle and a fill with a reading through the API,
+restores a backup into a second database and retries both requests. It
 removes both stacks and their volumes when it finishes.
 
 For a persistent development setup, [start a local archive](docs/install.md#fresh-compose-install)
@@ -61,9 +62,9 @@ retry an uncertain submission and find the evidence again.
    relationships, attribution and reporting queries with synthetic records.
 3. **Go records.** Check types against the schema and round-trip real use
    cases through JSON and PostgreSQL.
-4. **API.** The interactive reference covers fleet summaries and attributed
-   vehicle writes. Extend the same transaction and retry handling to
-   odometer readings and the records that build a vehicle history.
+4. **API.** The interactive reference covers the fleet, profiles, odometer
+   readings and fuel fills. Extend the same transaction and retry handling
+   to more of the records that build a vehicle history.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.

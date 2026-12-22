@@ -1,0 +1,173 @@
+package api
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"io"
+	"mime"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/store"
+)
+
+type recordReceipt struct {
+	ID pgtype.UUID `json:"id"`
+}
+
+func createRecord[T any](s server, create func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, T) (pgtype.UUID, error)) http.HandlerFunc {
+	return s.authenticated(func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
+		keys := r.Header.Values("Idempotency-Key")
+		var key pgtype.UUID
+		if len(keys) != 1 || !parseID(keys[0], &key) || key.Bytes == [16]byte{} {
+			s.fail(r.Context(), w, http.StatusBadRequest)
+			return
+		}
+		var v T
+		if !s.readJSON(w, r, &v) {
+			return
+		}
+		id, err := create(r.Context(), s.db, actor.ID, key, v)
+		if err != nil {
+			s.recordError(w, r, err)
+			return
+		}
+		w.Header().Set("Location", r.URL.Path+"/"+id.String())
+		s.write(r.Context(), w, http.StatusCreated, recordReceipt{id})
+	})
+}
+
+func readRecord[T any](s server, read func(context.Context, *pgxpool.Pool, pgtype.UUID) (T, string, error)) http.HandlerFunc {
+	return s.authenticated(func(w http.ResponseWriter, r *http.Request, _ store.Actor) {
+		var id pgtype.UUID
+		if !parseID(r.PathValue("id"), &id) || r.ContentLength != 0 || len(r.TransferEncoding) != 0 || r.URL.RawQuery != "" {
+			s.fail(r.Context(), w, http.StatusBadRequest)
+			return
+		}
+		v, version, err := read(r.Context(), s.db, id)
+		if err != nil {
+			s.recordError(w, r, err)
+			return
+		}
+		w.Header().Set("ETag", `"`+version+`"`)
+		s.write(r.Context(), w, http.StatusOK, v)
+	})
+}
+
+func replaceRecord[T any](s server, replace func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, string, T) error) http.HandlerFunc {
+	return s.authenticated(func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
+		var id pgtype.UUID
+		if !parseID(r.PathValue("id"), &id) {
+			s.fail(r.Context(), w, http.StatusBadRequest)
+			return
+		}
+		tags := r.Header.Values("If-Match")
+		if len(tags) == 0 {
+			s.fail(r.Context(), w, http.StatusPreconditionRequired)
+			return
+		}
+		// Require one strong tag from the record read. A wildcard would
+		// allow an editor to overwrite a different version.
+		if len(tags) != 1 || len(tags[0]) < 3 || tags[0][0] != '"' || tags[0][len(tags[0])-1] != '"' {
+			s.fail(r.Context(), w, http.StatusBadRequest)
+			return
+		}
+		var v T
+		if !s.readJSON(w, r, &v) {
+			return
+		}
+		version := tags[0][1 : len(tags[0])-1]
+		if err := replace(r.Context(), s.db, actor.ID, id, version, v); err != nil {
+			s.recordError(w, r, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+}
+
+// pgtype accepts undashed IDs and skips over separator bytes. Keep a single
+// UUID spelling on the wire, allowing either case for hexadecimal digits.
+func parseID(value string, id *pgtype.UUID) bool {
+	return id.Scan(value) == nil && id.Valid && strings.EqualFold(id.String(), value)
+}
+
+func decodeID(data []byte, id *pgtype.UUID) error {
+	var value string
+	if err := json.Unmarshal(data, &value); err != nil || !parseID(value, id) {
+		return errors.New("invalid UUID")
+	}
+	return nil
+}
+
+// An omitted fill flag defaults to false. Explicit null is only meaningful
+// on optional pointers such as card_present, which the decoder clears first.
+func decodeFlag(data []byte, value *bool) error {
+	if string(data) == "null" {
+		return errors.New("expected a boolean")
+	}
+	return json.Unmarshal(data, value)
+}
+
+// time.Time silently drops digits beyond nanoseconds. Check the source
+// precision before the conversion so an observation cannot be rounded.
+func decodeInstant(data []byte, instant *time.Time) error {
+	var text string
+	if err := json.Unmarshal(data, &text); err != nil {
+		return err
+	}
+	if _, fraction, ok := strings.Cut(text, "."); ok && strings.IndexAny(fraction, "Z+-") > 6 {
+		return errors.New("instant exceeds microsecond precision")
+	}
+	if err := json.Unmarshal(data, instant); err != nil {
+		return err
+	}
+	if year := instant.UTC().Year(); year < 0 || year > 9999 {
+		return errors.New("instant is outside the JSON date range in UTC")
+	}
+	return nil
+}
+
+func (s server) readJSON(w http.ResponseWriter, r *http.Request, target any) bool {
+	if r.URL.RawQuery != "" {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return false
+	}
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != "application/json" || len(r.Header.Values("Content-Type")) != 1 || r.Header.Get("Content-Encoding") != "" {
+		s.fail(r.Context(), w, http.StatusUnsupportedMediaType)
+		return false
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
+	var large *http.MaxBytesError
+	if errors.As(err, &large) {
+		s.fail(r.Context(), w, http.StatusRequestEntityTooLarge)
+		return false
+	}
+	decoders := json.JoinUnmarshalers(json.UnmarshalFunc(decodeID), json.UnmarshalFunc(decodeFlag), json.UnmarshalFunc(decodeInstant))
+	if err != nil || json.Unmarshal(body, target, json.RejectUnknownMembers(true), json.WithUnmarshalers(decoders)) != nil {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return false
+	}
+	return true
+}
+
+func (s server) recordError(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, database.ErrKeyConflict):
+		s.fail(r.Context(), w, http.StatusConflict)
+	case errors.Is(err, store.ErrStaleRecord):
+		s.fail(r.Context(), w, http.StatusPreconditionFailed)
+	case errors.Is(err, store.ErrRecordNotFound):
+		s.fail(r.Context(), w, http.StatusNotFound)
+	case errors.Is(err, store.ErrInvalidRecord):
+		s.fail(r.Context(), w, http.StatusUnprocessableEntity)
+	default:
+		s.databaseError(r.Context(), w, err)
+	}
+}

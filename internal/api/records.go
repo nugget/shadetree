@@ -21,7 +21,13 @@ type recordReceipt struct {
 	ID pgtype.UUID `json:"id"`
 }
 
-func createRecord[T any](s server, create func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, T) (pgtype.UUID, error)) http.HandlerFunc {
+type creator[T any] func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, T) (pgtype.UUID, error)
+
+func createRecord[T any](s server, create creator[T]) http.HandlerFunc {
+	return createWith(s, create, func(w http.ResponseWriter, r *http.Request, v *T) bool { return s.readJSON(w, r, v) })
+}
+
+func createWith[T any](s server, create creator[T], read func(http.ResponseWriter, *http.Request, *T) bool) http.HandlerFunc {
 	return s.authenticated(func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
 		keys := r.Header.Values("Idempotency-Key")
 		var key pgtype.UUID
@@ -30,7 +36,7 @@ func createRecord[T any](s server, create func(context.Context, *pgxpool.Pool, p
 			return
 		}
 		var v T
-		if !s.readJSON(w, r, &v) {
+		if !read(w, r, &v) {
 			return
 		}
 		id, err := create(r.Context(), s.db, actor.ID, key, v)
@@ -43,10 +49,14 @@ func createRecord[T any](s server, create func(context.Context, *pgxpool.Pool, p
 	})
 }
 
+func readID(r *http.Request, id *pgtype.UUID) bool {
+	return parseID(r.PathValue("id"), id) && r.ContentLength == 0 && len(r.TransferEncoding) == 0 && r.URL.RawQuery == ""
+}
+
 func readRecord[T any](s server, read func(context.Context, *pgxpool.Pool, pgtype.UUID) (T, string, error)) http.HandlerFunc {
 	return s.authenticated(func(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 		var id pgtype.UUID
-		if !parseID(r.PathValue("id"), &id) || r.ContentLength != 0 || len(r.TransferEncoding) != 0 || r.URL.RawQuery != "" {
+		if !readID(r, &id) {
 			s.fail(r.Context(), w, http.StatusBadRequest)
 			return
 		}

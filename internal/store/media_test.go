@@ -1,4 +1,4 @@
-package media
+package store
 
 import (
 	"bytes"
@@ -16,29 +16,8 @@ import (
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/media"
 )
-
-func upload(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, u Upload) (pgtype.UUID, error) {
-	if err := u.Validate(); err != nil {
-		return pgtype.UUID{}, err
-	}
-	// JSON omits the original. Include a server-computed digest in the retry
-	// comparison so two files with identical metadata remain distinguishable.
-	input := struct {
-		Metadata Upload            `json:"metadata"`
-		Digest   [sha256.Size]byte `json:"digest"`
-	}{u, sha256.Sum256(u.Content)}
-	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/media", input, func(tx pgx.Tx, id pgtype.UUID) error {
-		_, err := tx.Exec(ctx, `INSERT INTO media
-			(id,content,content_type,original_filename,source,source_reference)
-			VALUES ($1,$2,$3,$4,$5,$6)`,
-			id, u.Content, u.ContentType, u.OriginalFilename, u.Source, u.SourceReference)
-		if err != nil {
-			return fmt.Errorf("save original: %w", err)
-		}
-		return nil
-	})
-}
 
 func TestOriginals(t *testing.T) {
 	t.Parallel()
@@ -51,25 +30,25 @@ func TestOriginals(t *testing.T) {
 		t.Fatal(err)
 	}
 	const metadata = `{"content_type":"application/octet-stream","original_filename":"example.bin","source":"logger","source_reference":"test-1"}`
-	u := decode[Upload](t, metadata)
+	u := decode[media.Upload](t, metadata)
 	u.Content = []byte{0, 1, 0xff, '\n', 0}
-	id, err := upload(ctx, db, actor, key, u)
+	id, err := CreateMedia(ctx, db, actor, key, u)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if retry, err := upload(ctx, db, actor, key, u); err != nil || retry != id {
+	if retry, err := CreateMedia(ctx, db, actor, key, u); err != nil || retry != id {
 		t.Fatalf("retry failed to return original ID: %v", err)
 	}
 	changed := u
 	changed.Content = []byte{0, 2, 0xff, '\n', 0}
-	if _, err := upload(ctx, db, actor, key, changed); err == nil {
+	if _, err := CreateMedia(ctx, db, actor, key, changed); err == nil {
 		t.Fatal("accepted different bytes under the same key")
 	}
-	independent := Upload{Content: u.Content, ContentType: u.ContentType}
-	if _, err := upload(ctx, db, actor, key, independent); err == nil {
+	independent := media.Upload{Content: u.Content, Metadata: media.Metadata{ContentType: u.ContentType}}
+	if _, err := CreateMedia(ctx, db, actor, key, independent); err == nil {
 		t.Fatal("accepted different provenance under the same key")
 	}
-	second, err := upload(ctx, db, actor, other, independent)
+	second, err := CreateMedia(ctx, db, actor, other, independent)
 	if err != nil || second == id {
 		t.Fatalf("independent upload lost its identity: %v", err)
 	}
@@ -81,7 +60,7 @@ func TestOriginals(t *testing.T) {
 		{id, metadata},
 		{second, `{"content_type":"application/octet-stream"}`},
 	} {
-		var got Upload
+		var got media.Upload
 		var creator pgtype.UUID
 		var digest []byte
 		var size int32
@@ -91,7 +70,9 @@ func TestOriginals(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		checkJSON(t, got, tt.metadata)
+		if encode(t, got) != tt.metadata {
+			t.Fatal("unexpected metadata")
+		}
 		want := sha256.Sum256(u.Content)
 		if creator != actor || !bytes.Equal(digest, want[:]) || int(size) != len(u.Content) {
 			t.Fatal("wrong attribution, digest or byte size")
@@ -103,7 +84,8 @@ func TestOriginals(t *testing.T) {
 	}
 }
 
-func attach(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, a Attachment) (pgtype.UUID, error) {
+// Exercise the entire prototype schema, including targets outside the history API.
+func attach(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, a media.Attachment) (pgtype.UUID, error) {
 	if err := a.Validate(); err != nil {
 		return pgtype.UUID{}, err
 	}
@@ -143,8 +125,10 @@ func TestAttachmentTargets(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			input := fmt.Sprintf(`{"media_id":"%s","%s":"00000000-0000-0000-0000-000000000002"}`, original.String(), name)
-			a := decode[Attachment](t, input)
-			checkJSON(t, a, input)
+			a := decode[media.Attachment](t, input)
+			if encode(t, a) != input {
+				t.Fatal("unexpected attachment")
+			}
 			_, err := attach(t.Context(), db, actor, key, a)
 			var pe *pgconn.PgError
 			if !errors.As(err, &pe) || pe.ConstraintName != "media_attachments_"+name+"_fkey" {
@@ -154,9 +138,9 @@ func TestAttachmentTargets(t *testing.T) {
 	}
 }
 
-func checkLink(t *testing.T, db *pgxpool.Pool, id, actor pgtype.UUID, want *Attachment) {
+func checkLink(t *testing.T, db *pgxpool.Pool, id, actor pgtype.UUID, want *media.Attachment) {
 	t.Helper()
-	var a Attachment
+	var a media.Attachment
 	var creator pgtype.UUID
 	err := db.QueryRow(t.Context(), `SELECT a.media_id,a.vehicle_id,a.fuel_fill_id,a.odometer_reading_id,
 		a.work_record_id,a.squawk_id,a.tire_id,a.tire_mounting_id,a.registration_id,a.service_schedule_id,
@@ -191,12 +175,12 @@ func TestSharedPhoto(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	photo, err := upload(ctx, db, actor, uploadKey, Upload{ContentType: "image/jpeg", Content: []byte("synthetic")})
+	photo, err := CreateMedia(ctx, db, actor, uploadKey, media.Upload{Metadata: media.Metadata{ContentType: "image/jpeg"}, Content: []byte("synthetic")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	visit := Attachment{MediaID: photo, WorkRecordID: &job, Caption: "Before removal"}
-	reference := Attachment{MediaID: photo, ServiceGuideID: &guide, Caption: "Undertray fastener locations"}
+	visit := media.Attachment{HistoryAttachment: media.HistoryAttachment{MediaID: photo, Caption: "Before removal"}, WorkRecordID: &job}
+	reference := media.Attachment{HistoryAttachment: media.HistoryAttachment{MediaID: photo, Caption: "Undertray fastener locations"}, ServiceGuideID: &guide}
 	jobLink, err := attach(ctx, db, actor, jobKey, visit)
 	if err != nil {
 		t.Fatal(err)

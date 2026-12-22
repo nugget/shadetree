@@ -110,3 +110,49 @@ func TestHistoryUpgrade(t *testing.T) {
 		}
 	}
 }
+
+func TestMediaUpgrade(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	app := dbtest.OpenPool(t, a.AppURL)
+	owner := dbtest.OpenPool(t, a.OwnerURL)
+	versions, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.RunMigrations(ctx, app, versions[:3], discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, `WITH car AS (INSERT INTO vehicles(display_name) VALUES ('Existing') RETURNING id),
+        receipt AS (INSERT INTO media(content,content_type) VALUES ('synthetic','text/plain') RETURNING id)
+        INSERT INTO media_attachments(vehicle_id,media_id,caption) SELECT car.id,receipt.id,'Example' FROM car,receipt`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, app, discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err := app.QueryRow(ctx, `SELECT count(*)=1 FROM media_attachments a JOIN media m ON m.id=a.media_id
+        WHERE a.caption='Example' AND m.content='synthetic' AND m.byte_size=9`).Scan(&ok); err != nil || !ok {
+		t.Fatalf("lost pre-upgrade original or link: %v", err)
+	}
+	for _, query := range []string{
+		"UPDATE media SET content='changed' WHERE false",
+		"UPDATE media SET deleted=now() WHERE false",
+		"UPDATE media_attachments SET media_id=NULL WHERE false",
+		"UPDATE media_attachments SET fuel_fill_id=NULL WHERE false",
+		"UPDATE media_attachments SET vehicle_id=NULL WHERE false",
+		"UPDATE media_attachments SET odometer_reading_id=NULL WHERE false",
+		"UPDATE media_attachments SET deleted=now() WHERE false",
+		"INSERT INTO media_attachments(work_record_id) SELECT NULL::uuid WHERE false",
+		"DELETE FROM media_attachments WHERE false",
+		"DELETE FROM media WHERE false",
+	} {
+		_, err := app.Exec(ctx, query)
+		var pe *pgconn.PgError
+		if !errors.As(err, &pe) || pe.Code != "42501" {
+			t.Errorf("expected insufficient privileges for %s, got %v", query, err)
+		}
+	}
+}

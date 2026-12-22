@@ -45,7 +45,8 @@ func historyError(err error) error {
 	var pe *pgconn.PgError
 	if errors.As(err, &pe) && (pe.Code == "22021" ||
 		pe.ConstraintName == "fuel_fills_vehicle_reading_fkey" ||
-		pe.ConstraintName == "fuel_fills_odometer_reading_id_key") {
+		pe.ConstraintName == "fuel_fills_odometer_reading_id_key" ||
+		pe.ConstraintName == "media_attachments_media_target_key") {
 		return ErrInvalidRecord
 	}
 	return database.Redact(err)

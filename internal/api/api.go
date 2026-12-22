@@ -36,7 +36,8 @@ type errorResponse struct {
 // the application pool checked by [store.CheckAccess] and a non-nil logger.
 // The caller owns the pool and sets socket deadlines. Each API request has
 // five seconds for database work. Any enabled account with a token can read
-// and edit profiles, odometer readings and fuel fills. The reference and
+// and edit vehicle records, upload and retrieve originals, and attach
+// them to vehicles, odometer readings and fuel fills. The reference and
 // OpenAPI document contain only static examples and require no token.
 // The probe accepts only loopback peers
 // and returns 204 if the pool can reach PostgreSQL or 503 if it cannot.
@@ -68,6 +69,16 @@ func (s server) archiveRoutes() map[string]http.HandlerFunc {
 		"POST /api/v1/fuel-fills":              createRecord(s, store.CreateFill),
 		"GET /api/v1/fuel-fills/{id}":          readRecord(s, store.FuelFill),
 		"PUT /api/v1/fuel-fills/{id}":          replaceRecord(s, store.ReplaceFill),
+
+		"POST /api/v1/media":             createWith(s, store.CreateMedia, s.readUpload),
+		"GET /api/v1/media/{id}":         readRecord(s, store.Media),
+		"PUT /api/v1/media/{id}":         replaceRecord(s, store.ReplaceMetadata),
+		"GET /api/v1/media/{id}/content": s.authenticated(s.download),
+
+		"GET /api/v1/vehicles/{id}/media-attachments": s.authenticated(s.attachments),
+		"POST /api/v1/media-attachments":              createRecord(s, store.CreateAttachment),
+		"GET /api/v1/media-attachments/{id}":          readRecord(s, store.Attachment),
+		"PUT /api/v1/media-attachments/{id}":          replaceRecord(s, store.ReplaceAttachment),
 	}
 }
 

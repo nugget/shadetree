@@ -65,9 +65,10 @@ or a production server for these tests.
 
 Run `just install-check` to try first boot and recovery with disposable
 data. It builds the local amd64 image, issues an ordinary user token and
-creates a vehicle and a fill with a reading over HTTP. It restores a dump
-into a second project with fresh database passwords, retries both writes
-with the original token and keys, and compares both histories. It removes
+creates a vehicle, a fill with a reading and an attached file over HTTP.
+It restores a dump into a second project with fresh database passwords,
+retries the writes with the original token and keys, compares the histories
+and checks the downloaded bytes against the original. It removes
 both projects and their volumes on exit. This checks the
 rewrite only. It leaves the legacy stack and its files alone.
 
@@ -127,6 +128,8 @@ Never publish the plain HTTP port to the internet.
 
 Forward only `/api/v1/` on the HTTPS hostname. Preserve the Authorization
 header and exclude it, query strings and request bodies from proxy logs.
+To accept the largest upload, allow a multipart body of 16 MiB plus
+128 KiB. The five-second API deadline includes reading the request body.
 Clients need the public HTTPS URL and a token. They need no private
 network access. The API ignores forwarded identity headers. The local
 `/shadetree health` command probes `GET /healthz` over loopback. It succeeds
@@ -153,9 +156,14 @@ with a fresh UUID for each new record. In **Record a fuel fill**, replace
 the sample vehicle ID with one from the fleet. Include `odometer` to save
 the reading in the same request. See [vehicle history](design.md#vehicle-history-api).
 
+For a pump receipt, use **Upload an original**, then **Attach a file to
+a record** with the returned media ID, the fill ID and a new key. See
+[media and attachments](design.md#media-and-attachments).
+
 To correct a record, read it individually. Copy the full response body
 into the replacement request and its quoted `ETag` into `If-Match`.
-Edit that body before sending it. Omitted optional fields are cleared.
+Edit that body before sending it. For file metadata, remove the computed
+`byte_size` and `sha256`. Omitted optional fields are cleared.
 
 ### Local fleet API
 
@@ -222,20 +230,22 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
    `Authorization: Bearer <token>` header. Keep the token out of URLs.
    Every enabled account can read the [fleet summary](design.md#fleet-api)
    and create, read and replace [full profiles](design.md#vehicle-profiles),
-   odometer readings and fuel fills.
+   odometer readings and fuel fills. It can also upload and download
+   originals, create attachments and correct descriptions and captions.
    Use `dist/shadetree token revoke ID` to withdraw a credential.
 
 ### Upgrading a rewrite database
 
-**Review existing tokens before upgrading.** Ordinary accounts gain read
-and write access to full vehicle profiles, odometer readings and fuel
-fills. These can include VINs, plates, locations, payment labels and notes.
-Existing tokens inherit this access. Revoke any token whose holder should
-only see fleet summaries. There is no summary-only token scope.
+**Review existing tokens before upgrading.** Every enabled account can
+download original files, including receipt details and embedded photo
+locations. Tokens also grant access to full profiles, odometer readings,
+fuel fills and their attachments. Revoke tokens whose holders should
+have less access. There is no summary-only token scope.
 
-Migration `0003` grants the application login access to fuel and odometer
-history. It leaves existing rows intact. The previous binary refuses the
-newer migration history. Keep a pre-upgrade backup for rollback.
+Migration `0003` grants access to fuel and odometer history. Migration
+`0004` grants access to originals and links. Both preserve existing rows.
+Original files increase database and backup size. The previous binary
+refuses the newer migration history. Keep a pre-upgrade backup for rollback.
 
 Keep the same database and application login. Back up the archive and
 stop the old server before starting the new image. The default `start`

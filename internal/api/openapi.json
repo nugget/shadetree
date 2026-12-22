@@ -1,6 +1,224 @@
 {
   "components": {
     "schemas": {
+      "Attachment": {
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "vehicle_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "vehicle_id"
+            ]
+          },
+          {
+            "properties": {
+              "odometer_reading_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "odometer_reading_id"
+            ]
+          },
+          {
+            "properties": {
+              "fuel_fill_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "fuel_fill_id"
+            ]
+          }
+        ],
+        "properties": {
+          "caption": {
+            "type": "string"
+          },
+          "fuel_fill_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "media_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "type": "object"
+      },
+      "AttachmentEntry": {
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "vehicle_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "vehicle_id"
+            ]
+          },
+          {
+            "properties": {
+              "odometer_reading_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "odometer_reading_id"
+            ]
+          },
+          {
+            "properties": {
+              "fuel_fill_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "fuel_fill_id"
+            ]
+          }
+        ],
+        "properties": {
+          "caption": {
+            "type": "string"
+          },
+          "fuel_fill_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "media_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "original": {
+            "$ref": "#/components/schemas/Original"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "media_id",
+          "original"
+        ],
+        "type": "object"
+      },
+      "AttachmentHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "attachments": {
+            "items": {
+              "$ref": "#/components/schemas/AttachmentEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attachments"
+        ],
+        "type": "object"
+      },
+      "AttachmentInput": {
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "properties": {
+              "vehicle_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "vehicle_id"
+            ]
+          },
+          {
+            "properties": {
+              "odometer_reading_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "odometer_reading_id"
+            ]
+          },
+          {
+            "properties": {
+              "fuel_fill_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "fuel_fill_id"
+            ]
+          }
+        ],
+        "properties": {
+          "caption": {
+            "type": "string"
+          },
+          "fuel_fill_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "media_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "media_id"
+        ],
+        "type": "object"
+      },
       "Error": {
         "additionalProperties": false,
         "properties": {
@@ -12,6 +230,10 @@
           "error"
         ],
         "type": "object"
+      },
+      "FileContent": {
+        "format": "binary",
+        "type": "string"
       },
       "FillEntry": {
         "additionalProperties": false,
@@ -497,6 +719,63 @@
         ],
         "type": "object"
       },
+      "MediaMetadata": {
+        "additionalProperties": false,
+        "properties": {
+          "content_type": {
+            "description": "Declared MIME type, such as image/jpeg.",
+            "type": "string"
+          },
+          "original_filename": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source_reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "content_type"
+        ],
+        "type": "object"
+      },
+      "MediaUpload": {
+        "additionalProperties": false,
+        "properties": {
+          "content_type": {
+            "description": "Declared MIME type, such as image/jpeg.",
+            "type": "string"
+          },
+          "file": {
+            "format": "binary",
+            "type": "string"
+          },
+          "original_filename": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_reference": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
       "NewFill": {
         "additionalProperties": false,
         "properties": {
@@ -845,6 +1124,38 @@
           "observed_on",
           "reading",
           "unit"
+        ],
+        "type": "object"
+      },
+      "Original": {
+        "additionalProperties": false,
+        "properties": {
+          "byte_size": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "content_type": {
+            "description": "Declared MIME type, such as image/jpeg.",
+            "type": "string"
+          },
+          "original_filename": {
+            "type": "string"
+          },
+          "sha256": {
+            "pattern": "^[a-f0-9]{64}$",
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "source_reference": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "content_type",
+          "byte_size",
+          "sha256"
         ],
         "type": "object"
       },
@@ -1238,7 +1549,7 @@
     },
     "responses": {
       "BadRequest": {
-        "description": "The request has an invalid ID, header, query, body or JSON field. Reads accept no body. Only the two history lists accept an offset.",
+        "description": "The request has an invalid ID, header, query, body or JSON field. Reads accept no body. Only history lists accept an offset.",
         "content": {
           "application/json": {
             "schema": {
@@ -1274,7 +1585,7 @@
         }
       },
       "NotFound": {
-        "description": "The record or its vehicle is missing or withdrawn.",
+        "description": "The record, original, target or vehicle is missing or withdrawn.",
         "content": {
           "application/json": {
             "schema": {
@@ -1402,6 +1713,58 @@
             }
           }
         }
+      },
+      "UploadTooLarge": {
+        "description": "The file exceeds 16 MiB, text fields exceed 64 KiB in total or the multipart body exceeds 16 MiB plus 128 KiB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Request Entity Too Large"
+            }
+          }
+        }
+      },
+      "ExpectedMultipart": {
+        "description": "Send multipart/form-data without Content-Encoding.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unsupported Media Type"
+            }
+          }
+        }
+      },
+      "InvalidMedia": {
+        "description": "Supply a concrete MIME type and valid text metadata.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity"
+            }
+          }
+        }
+      },
+      "InvalidAttachment": {
+        "description": "Supply one original ID and one target. Each pair can appear once. Only the caption may change.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity"
+            }
+          }
+        }
       }
     }
   },
@@ -1409,7 +1772,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** Sending a create or replacement request changes real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List the active fleet**. Every enabled account can read and change full profiles, readings and fills. Reload the page to clear the token from the explorer."
+    "description": "**Requests run against this archive.** Sending a create or replacement request changes real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List the active fleet**. Every enabled account can read and change full profiles, readings, fills and file descriptions. Every enabled account can upload and download originals. Reload the page to clear the token from the explorer."
   },
   "servers": [
     {
@@ -1434,6 +1797,10 @@
     {
       "name": "Fuel",
       "description": "Use the pump unit. Omit the odometer, link an existing reading with `odometer_reading_id`, or include `odometer` to record the meter at this fill in the same transaction. Read the saved fill for the linked ID."
+    },
+    {
+      "name": "Media",
+      "description": "Upload an original once. Attach its ID to each vehicle, fill or reading it supports. Use a separate creation key for each request."
     }
   ],
   "paths": {
@@ -2385,6 +2752,632 @@
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/media": {
+      "post": {
+        "operationId": "createMedia",
+        "tags": [
+          "Media"
+        ],
+        "summary": "Upload an original",
+        "description": "Select one file up to 16 MiB. The file part supplies the name and MIME type unless you override them. If unspecified, the type defaults to application/octet-stream. Keep the returned ID for attachment. Retrying requires the same key, bytes and metadata.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "58278f23-3212-4389-9d02-d3fb966ec982"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One file and up to 64 KiB of optional UTF-8 text fields. Send each field once. The whole request can use up to 16 MiB plus 128 KiB.",
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaUpload"
+              },
+              "example": {
+                "file": "synthetic",
+                "content_type": "text/plain",
+                "original_filename": "example.txt",
+                "source": "scanner",
+                "source_reference": "example-1"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/media/01947b6a-cb00-7000-8000-000000000005"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000005"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/UploadTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/ExpectedMultipart"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidMedia"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/media/{id}": {
+      "get": {
+        "operationId": "getMedia",
+        "tags": [
+          "Media"
+        ],
+        "summary": "Read original file metadata",
+        "description": "Returns the description, size in bytes and SHA-256 digest. Use the content route for the file itself.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000005"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read original file metadata.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Original"
+                },
+                "example": {
+                  "content_type": "text/plain",
+                  "original_filename": "example.txt",
+                  "source": "scanner",
+                  "source_reference": "example-1",
+                  "byte_size": 9,
+                  "sha256": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceMetadata",
+        "tags": [
+          "Media"
+        ],
+        "summary": "Correct file metadata",
+        "description": "Use the quoted ETag. Omit byte_size and sha256. Supply the complete description. Omitted optional fields are cleared on every use of this file. The bytes stay intact.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000005"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MediaMetadata"
+              },
+              "example": {
+                "content_type": "text/plain",
+                "original_filename": "example.txt",
+                "source": "scanner",
+                "source_reference": "example-2"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidMedia"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/media/{id}/content": {
+      "get": {
+        "operationId": "downloadMedia",
+        "tags": [
+          "Media"
+        ],
+        "summary": "Download the original file",
+        "description": "Returns the exact stored bytes as an attachment. Read the name and declared MIME type separately from the metadata.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000005"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Unmodified original, including any embedded metadata.",
+            "headers": {
+              "Content-Disposition": {
+                "required": true,
+                "schema": {
+                  "type": "string",
+                  "const": "attachment"
+                },
+                "example": "attachment"
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContent"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/media-attachments": {
+      "post": {
+        "operationId": "createAttachment",
+        "tags": [
+          "Media"
+        ],
+        "summary": "Attach a file to a record",
+        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id or fuel_fill_id. A file can have a different caption on each record.",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "175c0f0b-7977-495e-975e-5552266e0a83"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentInput"
+              },
+              "example": {
+                "media_id": "01947b6a-cb00-7000-8000-000000000005",
+                "fuel_fill_id": "01947b6a-cb00-7000-8000-000000000003",
+                "caption": "Fuel receipt"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/media-attachments/01947b6a-cb00-7000-8000-000000000006"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000006"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidAttachment"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/media-attachments/{id}": {
+      "get": {
+        "operationId": "getAttachment",
+        "tags": [
+          "Media"
+        ],
+        "summary": "Read an attachment",
+        "description": "Copy the response and its quoted ETag before changing the caption.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000006"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read an attachment.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Attachment"
+                },
+                "example": {
+                  "media_id": "01947b6a-cb00-7000-8000-000000000005",
+                  "fuel_fill_id": "01947b6a-cb00-7000-8000-000000000003",
+                  "caption": "Fuel receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceAttachment",
+        "tags": [
+          "Media"
+        ],
+        "summary": "Correct an attachment caption",
+        "description": "Keep the media and target IDs from the individual GET. Omitting caption clears it on this link. Use the quoted ETag.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000006"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AttachmentInput"
+              },
+              "example": {
+                "media_id": "01947b6a-cb00-7000-8000-000000000005",
+                "fuel_fill_id": "01947b6a-cb00-7000-8000-000000000003",
+                "caption": "Pump receipt"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidAttachment"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/media-attachments": {
+      "get": {
+        "operationId": "listAttachments",
+        "tags": [
+          "Media"
+        ],
+        "summary": "List a vehicle’s attachments",
+        "description": "Includes links to the vehicle, its fills and its readings. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle history, including retired vehicles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentHistory"
+                },
+                "example": {
+                  "attachments": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000006",
+                      "media_id": "01947b6a-cb00-7000-8000-000000000005",
+                      "fuel_fill_id": "01947b6a-cb00-7000-8000-000000000003",
+                      "caption": "Fuel receipt",
+                      "original": {
+                        "content_type": "text/plain",
+                        "original_filename": "example.txt",
+                        "source": "scanner",
+                        "source_reference": "example-1",
+                        "byte_size": 9,
+                        "sha256": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"

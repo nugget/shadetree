@@ -70,7 +70,10 @@ case "$fleet" in
     *'"display_name":"Test vehicle"'*) ;;
     *) echo 'vehicle missing after creation' >&2; exit 1 ;;
 esac
-vehicle=$(printf '%s\n' "$receipt" | sed -n 's/^{"id":"\([0-9a-f-]*\)"}$/\1/p')
+record_id() {
+    printf '%s\n' "$1" | sed -n 's/^{"id":"\([0-9a-f-]*\)"}$/\1/p'
+}
+vehicle=$(record_id "$receipt")
 test -n "$vehicle"
 purchase() {
     request fuel-fills -H 'Content-Type: application/json' \
@@ -84,6 +87,29 @@ case "$fills:$readings" in
     *'"unit_price":1.7000'*:*'"reading":123.0000'*) ;;
     *) echo 'missing fuel history after creation' >&2; exit 1 ;;
 esac
+fill=$(record_id "$purchase_receipt")
+test -n "$fill"
+openssl rand -out "$work/example.bin" 65536
+upload() {
+    request media -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000003' \
+        --form "file=@$work/example.bin" --form-string source=scanner
+}
+upload_receipt=$(upload)
+media=$(record_id "$upload_receipt")
+test -n "$media"
+attach() {
+    request media-attachments -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000004' \
+        --data '{"media_id":"'"$media"'","fuel_fill_id":"'"$fill"'","caption":"Test receipt"}'
+}
+link_receipt=$(attach)
+link=$(record_id "$link_receipt")
+test -n "$link"
+attachments=$(request "vehicles/$vehicle/media-attachments")
+case "$attachments" in
+    *"$link"*"$media"*"$fill"*) ;;
+    *) echo "missing attachment in vehicle history" >&2; exit 1 ;;
+esac
 compose fresh exec -T postgres pg_dump -U postgres -Fc shadetree > "$work/archive.dump"
 compose fresh down
 
@@ -96,13 +122,19 @@ compose restore exec -T postgres pg_restore -U postgres --exit-on-error \
 start restore
 replay=$(create)
 replayed_purchase=$(purchase)
+replayed_upload=$(upload)
+replayed_link=$(attach)
+restored_attachments=$(request "vehicles/$vehicle/media-attachments")
+request "media/$media/content" > "$work/restored.bin"
+cmp "$work/example.bin" "$work/restored.bin"
 restored=$(request vehicles)
 restored_fills=$(request "vehicles/$vehicle/fuel-fills")
 restored_readings=$(request "vehicles/$vehicle/odometer-readings")
 if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
    [ "$replayed_purchase" != "$purchase_receipt" ] || [ "$restored_fills" != "$fills" ] ||
-   [ "$restored_readings" != "$readings" ]; then
-    echo "restored vehicle, history or retry receipts differ" >&2
+   [ "$replayed_upload" != "$upload_receipt" ] || [ "$replayed_link" != "$link_receipt" ] ||
+   [ "$restored_attachments" != "$attachments" ] || [ "$restored_readings" != "$readings" ]; then
+    echo "restored vehicle, history, attachment or retry receipts differ" >&2
     exit 1
 fi
-echo "Fresh install and restore preserved the token, vehicle, linked fuel history and retry receipts."
+echo "Fresh install and restore preserved the token, vehicle, linked fuel history, original file, attachment and retry receipts."

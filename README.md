@@ -18,13 +18,15 @@ Any enabled account with a token can list the fleet and create, read and
 edit [vehicle profiles](docs/design.md#vehicle-profiles),
 [odometer readings and fuel fills](docs/design.md#vehicle-history-api).
 Log a fill and its odometer reading in one request, even when the pump
-uses litres and the vehicle counts miles.
+uses litres and the vehicle counts miles. [Upload a receipt or photo](docs/design.md#media-and-attachments)
+once and attach it to each record it supports. Download the original
+from the vehicle’s attachment history.
+
 Explore these operations in the [interactive reference](docs/install.md#interactive-api-reference)
 or use the [OpenAPI 3.1 document](internal/api/openapi.json) in your own client.
 
-The Go data model also covers [measurements](internal/measurement/measurement.go)
-and [media attachments](internal/media/media.go). Those records don't have
-API endpoints yet.
+The Go data model also covers [measurements](internal/measurement/measurement.go).
+Those records don't have API endpoints yet.
 
 ## Getting started
 
@@ -37,9 +39,10 @@ cd shadetree
 just install-check
 ```
 
-The check creates a test vehicle and a fill with a reading through the API,
-restores a backup into a second database and retries both requests. It
-removes both stacks and their volumes when it finishes.
+The check creates a test vehicle, a fuel fill with a reading and an
+attached file. It restores a backup into a second database, retries the
+writes and compares the downloaded file byte for byte. It removes both
+stacks and their volumes when it finishes.
 
 For a persistent development setup, [start a local archive](docs/install.md#fresh-compose-install)
 with a fresh PostgreSQL 19 database. The [local API guide](docs/install.md#local-fleet-api)
@@ -63,8 +66,8 @@ retry an uncertain submission and find the evidence again.
 3. **Go records.** Check types against the schema and round-trip real use
    cases through JSON and PostgreSQL.
 4. **API.** The interactive reference covers the fleet, profiles, odometer
-   readings and fuel fills. Extend the same transaction and retry handling
-   to more of the records that build a vehicle history.
+   readings, fuel fills and attachments. Extend the same transaction and
+   retry handling to more of the records that build a vehicle history.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.

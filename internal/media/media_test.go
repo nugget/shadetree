@@ -65,7 +65,7 @@ func TestContentType(t *testing.T) {
 		{"text/plain; charset", false},
 		{"image/png\r\n", false},
 	} {
-		u := Upload{Content: []byte{}, ContentType: tt.typ}
+		u := Upload{Content: []byte{}, Metadata: Metadata{ContentType: tt.typ}}
 		if err := u.Validate(); (err == nil) != tt.valid {
 			t.Errorf("type %q, valid = %t, got %v", tt.typ, tt.valid, err)
 		}
@@ -75,10 +75,10 @@ func TestContentType(t *testing.T) {
 func TestInvalidAttachment(t *testing.T) {
 	id := pgtype.UUID{Valid: true}
 	for name, a := range map[string]Attachment{
-		"missing media":  {VehicleID: &id},
-		"missing target": {MediaID: id},
-		"invalid target": {MediaID: id, TireID: &pgtype.UUID{}},
-		"two targets":    {MediaID: id, MeasurementID: &id, MeasurementSetID: &id},
+		"missing media":  {HistoryAttachment: HistoryAttachment{VehicleID: &id}},
+		"missing target": {HistoryAttachment: HistoryAttachment{MediaID: id}},
+		"invalid target": {HistoryAttachment: HistoryAttachment{MediaID: id}, TireID: &pgtype.UUID{}},
+		"two targets":    {HistoryAttachment: HistoryAttachment{MediaID: id}, MeasurementID: &id, MeasurementSetID: &id},
 	} {
 		if a.Validate() == nil {
 			t.Errorf("accepted %s", name)

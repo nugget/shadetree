@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
@@ -57,6 +58,14 @@ func TestOpenAPISchemas(t *testing.T) {
 		"FuelFill":           objectSchema(t, responseSchema, reflect.TypeFor[fuel.Fill]()),
 		"FillEntry":          objectSchema(t, responseSchema, reflect.TypeFor[store.FillEntry]()),
 		"FillHistory":        objectSchema(t, responseSchema, reflect.TypeFor[fillsResponse]()),
+		"MediaUpload":        uploadSchema(t),
+		"FileContent":        fileSchema(),
+		"MediaMetadata":      objectSchema(t, requestSchema, reflect.TypeFor[media.Metadata]()),
+		"Original":           objectSchema(t, responseSchema, reflect.TypeFor[store.Original]()),
+		"AttachmentInput":    objectSchema(t, requestSchema, reflect.TypeFor[media.HistoryAttachment]()),
+		"Attachment":         objectSchema(t, responseSchema, reflect.TypeFor[media.HistoryAttachment]()),
+		"AttachmentEntry":    objectSchema(t, responseSchema, reflect.TypeFor[store.AttachmentEntry]()),
+		"AttachmentHistory":  objectSchema(t, responseSchema, reflect.TypeFor[attachmentsResponse]()),
 		"Vehicle":            objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Vehicle]()),
 		"VehicleReplacement": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle]()),
 		// A new vehicle has no odometer observations to link.
@@ -86,14 +95,35 @@ func TestOpenAPISchemas(t *testing.T) {
 	}
 }
 
+func fileSchema() map[string]any {
+	return map[string]any{"type": "string", "format": "binary"}
+}
+
+// Multipart has text fields and a separate binary part. The file part
+// can supply the name and MIME type, so every text field is optional.
+func uploadSchema(t *testing.T) map[string]any {
+	t.Helper()
+	form := objectSchema(t, responseSchema, reflect.TypeFor[media.Metadata]())
+	props, ok := form["properties"].(map[string]any)
+	if !ok {
+		t.Fatal("missing upload fields")
+	}
+	props["file"] = fileSchema()
+	form["required"] = []string{"file"}
+	return form
+}
+
 func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omit ...string) map[string]any {
 	t.Helper()
 	properties := make(map[string]any)
 	var required []string
 	for _, field := range reflect.VisibleFields(typ) {
 		// The purchase and history entries embed the same writable fields.
-		if field.Anonymous && field.Tag.Get("json") == "" && (field.Type == reflect.TypeFor[fuel.Fill]() || field.Type == reflect.TypeFor[vehicle.OdometerReading]()) {
-			continue
+		if field.Anonymous && field.Tag.Get("json") == "" {
+			switch field.Type {
+			case reflect.TypeFor[fuel.Fill](), reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[media.Metadata](), reflect.TypeFor[media.HistoryAttachment]():
+				continue
+			}
 		}
 		name, option, _ := strings.Cut(field.Tag.Get("json"), ",")
 		if name == "" || name == "-" || !field.IsExported() || field.Anonymous ||
@@ -108,6 +138,9 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 			required = append(required, name)
 		}
 		prop := propertySchema(t, name, field.Type)
+		if name == "odometer_reading_id" && typ != reflect.TypeFor[media.HistoryAttachment]() && typ != reflect.TypeFor[store.AttachmentEntry]() {
+			prop["description"] = "Unused reading for this vehicle. Omit when recording a new reading at the pump."
+		}
 		// A write can explicitly clear a pointer. Reads omit nil fields.
 		if direction == requestSchema && field.Type.Kind() == reflect.Pointer {
 			prop["type"] = []any{prop["type"], "null"}
@@ -117,7 +150,15 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		}
 		properties[name] = prop
 	}
-	return map[string]any{"type": "object", "additionalProperties": false, "required": required, "properties": properties}
+	schema := map[string]any{"type": "object", "additionalProperties": false, "required": required, "properties": properties}
+	if typ == reflect.TypeFor[media.HistoryAttachment]() || typ == reflect.TypeFor[store.AttachmentEntry]() {
+		var targets []any
+		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id"} {
+			targets = append(targets, map[string]any{"required": []string{name}, "properties": map[string]any{name: map[string]string{"type": "string"}}})
+		}
+		schema["oneOf"] = targets
+	}
+	return schema
 }
 
 // Describe the JSON representation of each supported type explicitly.
@@ -145,6 +186,10 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		prop = objectSchema(t, requestSchema, typ)
 	case reflect.TypeFor[[]store.ReadingEntry]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/ReadingEntry"}, "maxItems": store.HistoryPageSize}
+	case reflect.TypeFor[store.Original]():
+		prop = map[string]any{"$ref": "#/components/schemas/Original"}
+	case reflect.TypeFor[[]store.AttachmentEntry]():
+		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/AttachmentEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]store.FillEntry]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/FillEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[int16]():
@@ -162,8 +207,10 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		prop["description"] = "Include at least one non-space character."
 	case "odometer":
 		prop["description"] = "New observation at the pump. Uses the fill’s vehicle, date, time and zone. Omit when supplying odometer_reading_id."
-	case "odometer_reading_id":
-		prop["description"] = "Unused reading for this vehicle. Omit when recording a new reading at the pump."
+	case "content_type":
+		prop["description"] = "Declared MIME type, such as image/jpeg."
+	case "sha256":
+		prop["pattern"] = "^[a-f0-9]{64}$"
 	case "unit":
 		prop["enum"] = []any{"mi", "km"}
 	case "volume_unit":

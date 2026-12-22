@@ -184,8 +184,20 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 			input: "NewFill", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt",
 			responseHeader: "Location", errors: []int{404, 409, 413, 415, 422},
 		},
-		"GET " + readingPath + "/{id}": {success: "200", output: "OdometerReading", responseHeader: "ETag", errors: []int{404}},
-		"GET " + fillPath + "/{id}":    {success: "200", output: "FuelFill", responseHeader: "ETag", errors: []int{404}},
+		"POST " + mediaPath: {
+			input: "MediaUpload", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt", responseHeader: "Location", errors: []int{409, 413, 415, 422},
+		},
+		"GET " + mediaPath + "/{id}":                   {success: "200", output: "Original", responseHeader: "ETag", errors: []int{404}},
+		"PUT " + mediaPath + "/{id}":                   {input: "MediaMetadata", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428}},
+		"GET " + mediaPath + "/{id}/content":           {success: "200", output: "FileContent", responseHeader: "Content-Disposition", errors: []int{404}},
+		"GET " + fleetPath + "/{id}/media-attachments": {success: "200", output: "AttachmentHistory", errors: []int{404}},
+		"POST " + attachmentPath: {
+			input: "AttachmentInput", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt", responseHeader: "Location", errors: []int{404, 409, 413, 415, 422},
+		},
+		"GET " + attachmentPath + "/{id}": {success: "200", output: "Attachment", responseHeader: "ETag", errors: []int{404}},
+		"PUT " + attachmentPath + "/{id}": {input: "AttachmentInput", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428}},
+		"GET " + readingPath + "/{id}":    {success: "200", output: "OdometerReading", responseHeader: "ETag", errors: []int{404}},
+		"GET " + fillPath + "/{id}":       {success: "200", output: "FuelFill", responseHeader: "ETag", errors: []int{404}},
 		"PUT " + readingPath + "/{id}": {
 			input: "ReadingInput", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428},
 		},
@@ -251,7 +263,14 @@ func matchesSchema(content map[string]mediaType, name string) bool {
 	if name == "" {
 		return content == nil
 	}
-	return content["application/json"].Schema.Ref == "#/components/schemas/"+name
+	typ := "application/json"
+	switch name {
+	case "MediaUpload":
+		typ = "multipart/form-data"
+	case "FileContent":
+		typ = "application/octet-stream"
+	}
+	return len(content) == 1 && content[typ].Schema.Ref == "#/components/schemas/"+name
 }
 
 // Submit the explorer's examples to the real handlers, carrying the receipt
@@ -307,4 +326,42 @@ func TestOpenAPIExamples(t *testing.T) {
 		request(t, h, 412, "PUT", resource, token, version, edit)
 		request(t, h, 200, "GET", path+collection, token, "", "")
 	}
+}
+
+func TestMediaExamples(t *testing.T) {
+	t.Parallel()
+	h, _, token, _ := historyFixture(t)
+	paths := readReference(t).Paths
+	upload := paths["/media"]["post"]
+	var fields map[string]string
+	if err := json.Unmarshal(upload.RequestBody.Content["multipart/form-data"].Example, &fields); err != nil {
+		t.Fatal(err)
+	}
+	var form []string
+	for k, v := range fields {
+		form = append(form, k, v)
+	}
+	id := sendFile(t, h, 201, token, upload.example("header", "Idempotency-Key"), form...)
+	path := mediaPath + "/" + id
+	read := request(t, h, 200, "GET", path, token, "", "")
+	example := paths["/media/{id}"]["get"].Responses["200"].Content["application/json"].Example
+	var want, got store.Original
+	if json.Unmarshal(example, &want) != nil || json.Unmarshal(read.Body.Bytes(), &got) != nil || !reflect.DeepEqual(got, want) {
+		t.Fatal("upload metadata or digest differs from the example")
+	}
+	if request(t, h, 200, "GET", path+"/content", token, "", "").Body.String() != fields["file"] {
+		t.Fatal("file differs from example")
+	}
+	edit := paths["/media/{id}"]["put"].RequestBody.Content["application/json"].Example.String()
+	request(t, h, 204, "PUT", path, token, read.Header().Get("ETag"), edit)
+	fill := createdID(t, h, fillPath, token, testKey, minimalFill+"}")
+	ids := strings.NewReplacer(paths["/media/{id}"]["get"].example("path", "id"), id, paths["/fuel-fills/{id}"]["get"].example("path", "id"), fill)
+	attach := paths["/media-attachments"]["post"]
+	body := ids.Replace(attach.RequestBody.Content["application/json"].Example.String())
+	link := createdID(t, h, attachmentPath, token, attach.example("header", "Idempotency-Key"), body)
+	path = attachmentPath + "/" + link
+	read = request(t, h, 200, "GET", path, token, "", "")
+	edit = ids.Replace(paths["/media-attachments/{id}"]["put"].RequestBody.Content["application/json"].Example.String())
+	request(t, h, 204, "PUT", path, token, read.Header().Get("ETag"), edit)
+	request(t, h, 200, "GET", attachmentList, token, "", "")
 }

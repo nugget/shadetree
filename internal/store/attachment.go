@@ -1,0 +1,130 @@
+package store
+
+import (
+	"context"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/media"
+)
+
+// CreateAttachment links one existing original to a visible history record.
+// A retry returns the original link ID. A new key for the same pair returns
+// [ErrInvalidRecord], even when the earlier link was withdrawn.
+func CreateAttachment(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, a media.HistoryAttachment) (pgtype.UUID, error) {
+	if a.Validate() != nil {
+		return pgtype.UUID{}, ErrInvalidRecord
+	}
+	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/media-attachments", a, func(tx pgx.Tx, id pgtype.UUID) error {
+		if err := lockEndpoints(ctx, tx, a); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `INSERT INTO public.media_attachments
+            (id,media_id,vehicle_id,fuel_fill_id,odometer_reading_id,caption)
+            VALUES ($1,$2,$3,$4,$5,$6)`, id, a.MediaID, a.VehicleID, a.FuelFillID, a.OdometerReadingID, a.Caption)
+		return historyError(err)
+	})
+}
+
+// Foreign keys survive withdrawal. Hold both endpoints and the vehicle
+// through commit so an edit cannot reach a newly hidden record.
+func lockEndpoints(ctx context.Context, tx pgx.Tx, a media.HistoryAttachment) error {
+	var found int
+	if err := tx.QueryRow(ctx, `SELECT 1 FROM public.media WHERE id=$1 AND deleted IS NULL FOR SHARE`, a.MediaID).Scan(&found); err != nil {
+		return historyError(err)
+	}
+	switch {
+	case a.FuelFillID != nil:
+		return historyError(tx.QueryRow(ctx, `SELECT 1 FROM public.fuel_fills f
+            JOIN public.vehicles v ON v.id=f.vehicle_id
+            WHERE f.id=$1 AND f.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.FuelFillID).Scan(&found))
+	case a.OdometerReadingID != nil:
+		return historyError(tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings r
+            JOIN public.vehicles v ON v.id=r.vehicle_id
+            WHERE r.id=$1 AND r.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.OdometerReadingID).Scan(&found))
+	default:
+		return lockVehicle(ctx, tx, *a.VehicleID)
+	}
+}
+
+// AttachmentEntry identifies one use of an original in vehicle history.
+// The same original may appear several times with different captions.
+type AttachmentEntry struct {
+	ID pgtype.UUID `json:"id"`
+	media.HistoryAttachment
+	Original Original `json:"original"`
+}
+
+const visibleAttachments = `
+    FROM public.media_attachments a
+    JOIN public.media m ON m.id=a.media_id
+    LEFT JOIN public.fuel_fills f ON f.id=a.fuel_fill_id AND f.deleted IS NULL
+    LEFT JOIN public.odometer_readings r ON r.id=a.odometer_reading_id AND r.deleted IS NULL
+    JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id)
+    WHERE v.deleted IS NULL AND a.deleted IS NULL AND m.deleted IS NULL`
+
+// AttachmentHistory lists direct attachments and those on a vehicle's fills
+// and readings, most recently attached first. Supply a nonnegative offset.
+// A nil next offset marks the last page of up to [HistoryPageSize] entries.
+func AttachmentHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]AttachmentEntry, *int, error) {
+	return historyPage(ctx, db, vehicleID, offset, `SELECT a.id,a.media_id,a.vehicle_id,a.fuel_fill_id,a.odometer_reading_id,a.caption,
+        m.content_type,m.original_filename,m.source,m.source_reference,m.byte_size,encode(m.sha256,'hex')`+visibleAttachments+
+		` AND v.id=$1 ORDER BY a.added DESC,a.id DESC LIMIT $2 OFFSET $3`, func(row pgx.CollectableRow) (AttachmentEntry, error) {
+		var entry AttachmentEntry
+		m := &entry.Original
+		err := row.Scan(&entry.ID, &entry.MediaID, &entry.VehicleID, &entry.FuelFillID, &entry.OdometerReadingID, &entry.Caption,
+			&m.ContentType, &m.OriginalFilename, &m.Source, &m.SourceReference, &m.ByteSize, &m.SHA256)
+		return entry, err
+	})
+}
+
+// Attachment returns a visible link and its version for [ReplaceAttachment].
+func Attachment(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (media.HistoryAttachment, string, error) {
+	return attachment(ctx, db, id, false)
+}
+
+func attachment(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (media.HistoryAttachment, string, error) {
+	query := `SELECT a.media_id,a.vehicle_id,a.fuel_fill_id,a.odometer_reading_id,a.caption` + visibleAttachments + " AND a.id=$1"
+	if lock {
+		query += " FOR NO KEY UPDATE OF a"
+	}
+	var a media.HistoryAttachment
+	err := db.QueryRow(ctx, query, id).Scan(&a.MediaID, &a.VehicleID, &a.FuelFillID, &a.OdometerReadingID, &a.Caption)
+	if err != nil {
+		return media.HistoryAttachment{}, "", historyError(err)
+	}
+	version, err := recordVersion(id, a)
+	return a, version, err
+}
+
+// ReplaceAttachment corrects a caption at the version from [Attachment].
+// The original and target IDs must match. Omit the caption to clear it.
+func ReplaceAttachment(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, a media.HistoryAttachment) error {
+	if a.Validate() != nil {
+		return ErrInvalidRecord
+	}
+	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
+		old, current, err := attachment(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if current != version {
+			return ErrStaleRecord
+		}
+		if old.MediaID != a.MediaID || !sameID(old.VehicleID, a.VehicleID) || !sameID(old.OdometerReadingID, a.OdometerReadingID) || !sameID(old.FuelFillID, a.FuelFillID) {
+			return ErrInvalidRecord
+		}
+		if err := lockEndpoints(ctx, tx, a); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, "UPDATE public.media_attachments SET caption=$2 WHERE id=$1", id, a.Caption)
+		return historyError(err)
+	})
+}
+
+func sameID(first, second *pgtype.UUID) bool {
+	return first == second || (first != nil && second != nil && *first == *second)
+}

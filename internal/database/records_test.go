@@ -58,8 +58,10 @@ func TestWritableShape(t *testing.T) {
 	} {
 		t.Run(tt.table, func(t *testing.T) {
 			fields, columns := map[string]shape{}, map[string]shape{}
-			for i := 0; i < tt.typ.NumField(); i++ {
-				f := tt.typ.Field(i)
+			for _, f := range reflect.VisibleFields(tt.typ) {
+				if f.Anonymous && (f.Type == reflect.TypeFor[media.Metadata]() || f.Type == reflect.TypeFor[media.HistoryAttachment]()) {
+					continue
+				}
 				name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
 				// The original travels separately from the JSON metadata.
 				if tt.table == "media" && f.Name == "Content" && name == "-" {

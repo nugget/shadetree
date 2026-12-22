@@ -35,8 +35,9 @@ The [initial migration](../internal/database/migrations/0001_archive.sql)
 is the source of truth for storage. It includes the column definitions,
 comments, relationships, reporting views, a blank site settings row and
 three editable starter services. It contains no accounts or vehicles.
-The [initial grants](../internal/database/migrations/0002_api_access.sql)
-and [history grants](../internal/database/migrations/0003_fuel_history_access.sql)
+The [initial grants](../internal/database/migrations/0002_api_access.sql),
+[history grants](../internal/database/migrations/0003_fuel_history_access.sql)
+and [media grants](../internal/database/migrations/0004_media_access.sql)
 give the login the operations the API needs. Migration runs before the
 default server starts. The runner checks file names and their
 sequence. The earlier application's first file has a different name.
@@ -129,7 +130,7 @@ the [OpenAPI 3.1 document](../internal/api/openapi.json). Run
 `just openapi` to regenerate `components.schemas` from the Go JSON types.
 The [schema generator](../internal/api/schemas_test.go) maps dates and
 UUIDs and decimal measurements to their wire formats. A vehicle creation
-request excludes odometer links. Request schemas allow explicit `null` for
+request excludes odometer links. JSON requests allow explicit `null` for
 pointer fields. Responses omit those fields when their values are unknown.
 `just test` compares the documented operations with the registered routes
 and submits the write examples to the handlers against PostgreSQL.
@@ -166,7 +167,7 @@ identifiers and notes. Keep them out of logs. There is no deletion route.
   profile has changed, the server returns 412. Read it again and reconcile
   the edits. Success returns 204. Read again for a fresh tag.
 
-Send one `application/json` object of at most 64 KiB with POST and PUT.
+For profiles, send one `application/json` object of at most 64 KiB with POST and PUT.
 Use the exact field names. Unknown fields, duplicate names and trailing
 JSON are invalid. Omit identity and attribution fields. A new vehicle
 cannot reference existing odometer readings. An edit can link readings
@@ -254,8 +255,9 @@ The receipt identifies the fill. GET that fill to find its
 or leave both fields out. Each reading can serve only one fill on the same
 vehicle. PUT can change or clear the link while preserving the observation.
 Each fill history entry includes the derived `unit_price` rounded to four
-decimal places when cost is known. Receipt uploads and fuel economy
-calculations remain outside this API.
+decimal places when cost is known. Use the fill ID to [attach a pump
+receipt](#media-and-attachments). Fuel economy calculations remain outside
+this API.
 
 ## Measurement records
 
@@ -272,17 +274,56 @@ a test fixture and uses the shared create transaction.
 
 ## Media and attachments
 
-An original can arrive before anyone enters the records it supports. Keep
-its bytes separate from the JSON metadata. PostgreSQL derives the byte
-count and SHA-256 digest. The upload tests compare both metadata and a
-digest of the submitted bytes on retry. Independent submissions can retain
-different sources even when the files are identical.
+Upload a file once, then attach it to each record it supports. Every enabled
+account with a token can retrieve an original by ID, even before the first
+attachment. Keep the upload ID until the file is linked. The API lists
+attachments by vehicle and has no inbox for unlinked files.
 
-Each attachment names one target. An undertray photo can document a job
-and show fastener locations in a service guide. Withdrawing the guide link
-leaves the job photo in place. Withdrawing the original hides both uses.
-Restoring it brings back only the links that were still active. Restore a
-withdrawn link in place to keep its identity and caption.
+1. Send `POST /api/v1/media` with a fresh `Idempotency-Key` and a
+   `multipart/form-data` body. Put the original bytes in the `file` part
+   (up to 16 MiB). Optional text fields are `original_filename`,
+   `content_type`, `source` and `source_reference`. Send each field once.
+   The file part supplies the name and MIME type unless overridden.
+   The default type is `application/octet-stream`. Allow up to 64 KiB of
+   UTF-8 metadata and 16 MiB plus 128 KiB for the entire request.
+2. Send `POST /api/v1/media-attachments` with another fresh key and a
+   JSON object. Use the returned upload ID as `media_id` and supply
+   exactly one target ID. For example, use this shape for a pump receipt.
+
+   ```json
+   {
+     "media_id": "01947b6a-cb00-7000-8000-000000000005",
+     "fuel_fill_id": "01947b6a-cb00-7000-8000-000000000003",
+     "caption": "Pump receipt"
+   }
+   ```
+
+   The same file can support an odometer observation or a vehicle directly.
+   Use `odometer_reading_id` or `vehicle_id` on a separate link. The caption
+   is optional and belongs only to that link. A second link for an existing
+   pair returns 422.
+3. Read `GET /api/v1/vehicles/{id}/media-attachments` for all three kinds
+   of attachment, newest link first. Each page contains up to 50 entries
+   in `attachments` with the link ID, target, caption when set and
+   original metadata. Use `next_offset` as in [vehicle history](#vehicle-history-api).
+   Download the bytes with `GET /api/v1/media/{media_id}/content`. The
+   server sends a binary attachment without reflecting the submitted name
+   or MIME type in the headers.
+
+Retry a POST with the original account, key and input. Uploads compare
+the metadata and a digest of the file bytes. A changed multipart boundary
+doesn't affect the comparison. A new key creates an independent original,
+even when the file is identical.
+
+For corrections, read `GET /api/v1/media/{id}` or `GET /api/v1/media-attachments/{id}`
+and PUT the complete editable fields to the same URL with the quoted
+`ETag` in `If-Match`. Omit the computed `byte_size` and `sha256` from a
+metadata edit. It affects every use of the file. A caption edit must keep
+both IDs. Omit the caption to clear it. Original bytes cannot be replaced.
+
+Withdrawing a link, its target or the vehicle hides that use. Withdrawing
+the original hides every use. The schema preserves withdrawn link identities.
+There are no withdrawal or restore routes yet.
 
 ## Development and CI
 

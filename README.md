@@ -12,8 +12,9 @@ the earlier application. Integration tests install the
 [archive schema](internal/database/migrations/0001_archive.sql) in fresh
 databases. Go records cover
 [vehicles and odometer readings](internal/vehicle/vehicle.go),
-[fuel fills](internal/fuel/fill.go) and
-[measurements](internal/measurement/measurement.go). Their write and read
+[fuel fills](internal/fuel/fill.go),
+[measurements](internal/measurement/measurement.go) and
+[media and attachments](internal/media/media.go). Their write and read
 paths are test fixtures.
 Keep existing installations on their published release and follow its
 [operator instructions](docs/install.md).

@@ -1,0 +1,87 @@
+package media
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+func decode[T any](t *testing.T, input string) T {
+	t.Helper()
+	var v T
+	dec := json.NewDecoder(strings.NewReader(input))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func checkJSON(t *testing.T, v any, want string) {
+	t.Helper()
+	b, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != want {
+		t.Fatal("unexpected JSON representation")
+	}
+}
+
+func TestUploadMetadata(t *testing.T) {
+	const metadata = `{"content_type":"text/plain; charset=UTF-8","original_filename":"example.txt","source":"scanner","source_reference":"abc"}`
+	u := decode[Upload](t, metadata)
+	if u.Validate() == nil {
+		t.Fatal("accepted metadata without the original")
+	}
+	u.Content = []byte("synthetic")
+	if err := u.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	checkJSON(t, u, metadata)
+	for _, field := range []string{"content", "byte_size", "sha256"} {
+		dec := json.NewDecoder(strings.NewReader(`{"` + field + `":null}`))
+		dec.DisallowUnknownFields()
+		if dec.Decode(&Upload{}) == nil {
+			t.Errorf("accepted %s in upload metadata", field)
+		}
+	}
+}
+
+func TestContentType(t *testing.T) {
+	for _, tt := range []struct {
+		typ   string
+		valid bool
+	}{
+		{"application/octet-stream", true},
+		{"image/heic", true},
+		{"application/gpx+xml", true},
+		{"", false},
+		{"image", false},
+		{"image/*", false},
+		{"*/png", false},
+		{"text/plain; charset", false},
+		{"image/png\r\n", false},
+	} {
+		u := Upload{Content: []byte{}, ContentType: tt.typ}
+		if err := u.Validate(); (err == nil) != tt.valid {
+			t.Errorf("type %q, valid = %t, got %v", tt.typ, tt.valid, err)
+		}
+	}
+}
+
+func TestInvalidAttachment(t *testing.T) {
+	id := pgtype.UUID{Valid: true}
+	for name, a := range map[string]Attachment{
+		"missing media":  {VehicleID: &id},
+		"missing target": {MediaID: id},
+		"invalid target": {MediaID: id, TireID: &pgtype.UUID{}},
+		"two targets":    {MediaID: id, MeasurementID: &id, MeasurementSetID: &id},
+	} {
+		if a.Validate() == nil {
+			t.Errorf("accepted %s", name)
+		}
+	}
+}

@@ -18,7 +18,12 @@ import (
 // OriginalFilename is descriptive, never a storage path. Independent uploads
 // can have identical content and different sources.
 type Upload struct {
-	Content          []byte  `json:"-"`
+	Content []byte `json:"-"`
+	Metadata
+}
+
+// Metadata describes an original. Corrections leave the bytes intact.
+type Metadata struct {
 	ContentType      string  `json:"content_type"`
 	OriginalFilename *string `json:"original_filename,omitempty"`
 	Source           *string `json:"source,omitempty"`
@@ -31,22 +36,39 @@ func (u Upload) Validate() error {
 	if u.Content == nil {
 		return errors.New("missing original content")
 	}
-	typ, _, err := mime.ParseMediaType(u.ContentType)
+	return u.Metadata.Validate()
+}
+
+// Validate accepts concrete MIME types, including parameters.
+func (m Metadata) Validate() error {
+	typ, _, err := mime.ParseMediaType(m.ContentType)
 	if err != nil || !strings.Contains(typ, "/") || strings.Contains(typ, "*") ||
-		strings.ContainsAny(u.ContentType, "\r\n") {
+		strings.ContainsAny(m.ContentType, "\r\n") {
 		return errors.New("expected a concrete media type")
 	}
 	return nil
+}
+
+// HistoryAttachment describes one use of an original on a vehicle, fuel
+// fill or odometer reading. The caption belongs to this use alone.
+type HistoryAttachment struct {
+	MediaID           pgtype.UUID  `json:"media_id"`
+	VehicleID         *pgtype.UUID `json:"vehicle_id,omitempty"`
+	FuelFillID        *pgtype.UUID `json:"fuel_fill_id,omitempty"`
+	OdometerReadingID *pgtype.UUID `json:"odometer_reading_id,omitempty"`
+	Caption           string       `json:"caption,omitempty"`
+}
+
+// Validate requires an original and exactly one history record.
+func (a HistoryAttachment) Validate() error {
+	return Attachment{HistoryAttachment: a}.Validate()
 }
 
 // Attachment links an upload to exactly one record. Caption describes the
 // evidence in that record's context. Use MeasurementSetID for a whole report
 // and MeasurementID for evidence specific to one result.
 type Attachment struct {
-	MediaID           pgtype.UUID  `json:"media_id"`
-	VehicleID         *pgtype.UUID `json:"vehicle_id,omitempty"`
-	FuelFillID        *pgtype.UUID `json:"fuel_fill_id,omitempty"`
-	OdometerReadingID *pgtype.UUID `json:"odometer_reading_id,omitempty"`
+	HistoryAttachment
 	WorkRecordID      *pgtype.UUID `json:"work_record_id,omitempty"`
 	SquawkID          *pgtype.UUID `json:"squawk_id,omitempty"`
 	TireID            *pgtype.UUID `json:"tire_id,omitempty"`
@@ -59,7 +81,6 @@ type Attachment struct {
 	ServiceGuideID    *pgtype.UUID `json:"service_guide_id,omitempty"`
 	LogbookEntryID    *pgtype.UUID `json:"logbook_entry_id,omitempty"`
 	MeasurementSetID  *pgtype.UUID `json:"measurement_set_id,omitempty"`
-	Caption           string       `json:"caption,omitempty"`
 }
 
 // Validate checks the upload ID and target selection. PostgreSQL checks

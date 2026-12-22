@@ -16,7 +16,7 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 		FROM pg_catalog.pg_class WHERE oid IN ('public.api_tokens'::regclass,
 		'public.users'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
 		'public.odometer_readings'::regclass, 'public.fuel_fills'::regclass,
-		'public.fuel_fill_prices'::regclass)`).Scan(&owner)
+		'public.fuel_fill_prices'::regclass, 'public.media'::regclass, 'public.media_attachments'::regclass)`).Scan(&owner)
 	if err != nil {
 		return fmt.Errorf("check archive role: %w", database.Redact(err))
 	}
@@ -27,7 +27,7 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 }
 
 // CheckAccess verifies the application pool has the required privileges
-// for authentication, fleet summaries, profiles, history and retry receipts. Call it
+// for authentication, fleet summaries, profiles, history, media and retry receipts. Call it
 // after [database.CheckLogin] and [database.RequireCurrent] before serving.
 func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 	if err := checkNonOwner(ctx, db); err != nil {
@@ -58,7 +58,10 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 	if !ok {
 		return errors.New("application login requires vehicle and retry receipt grants")
 	}
-	return checkHistoryAccess(ctx, db)
+	if err := checkHistoryAccess(ctx, db); err != nil {
+		return err
+	}
+	return checkMediaAccess(ctx, db)
 }
 
 // The catalog test keeps these two tables' writable columns in sync with
@@ -78,6 +81,25 @@ func checkHistoryAccess(ctx context.Context, db *pgxpool.Pool) error {
 	}
 	if !ok {
 		return errors.New("application login requires odometer and fuel grants")
+	}
+	return nil
+}
+
+func checkMediaAccess(ctx context.Context, db *pgxpool.Pool) error {
+	var ok bool
+	err := db.QueryRow(ctx, `SELECT has_table_privilege('public.media','SELECT')
+        AND (SELECT bool_and(has_column_privilege('public.media',col,'INSERT')
+             AND (col IN ('id','content') OR has_column_privilege('public.media',col,'UPDATE')))
+             FROM unnest(ARRAY['id','content','content_type','original_filename','source','source_reference']) AS col)
+        AND has_column_privilege('public.media_attachments','caption','UPDATE')
+        AND (SELECT bool_and(has_column_privilege('public.media_attachments',col,'SELECT')
+             AND (col IN ('added','deleted') OR has_column_privilege('public.media_attachments',col,'INSERT')))
+             FROM unnest(ARRAY['id','media_id','vehicle_id','fuel_fill_id','odometer_reading_id','caption','added','deleted']) AS col)`).Scan(&ok)
+	if err != nil {
+		return fmt.Errorf("check media grants: %w", database.Redact(err))
+	}
+	if !ok {
+		return errors.New("application login requires media and attachment grants")
 	}
 	return nil
 }

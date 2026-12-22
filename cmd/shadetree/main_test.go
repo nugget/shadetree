@@ -7,10 +7,28 @@ import (
 	"errors"
 	"io"
 	"runtime"
+	"slices"
 	"testing"
 
 	"github.com/nugget/shadetree/internal/buildinfo"
 )
+
+func TestClearPostgresEnv(t *testing.T) {
+	t.Parallel()
+	env := []string{"SHADETREE_DATABASE_URL=keep", "PGPORT=55432", "PGPASSWORD=private=value", "PGSERVICE=", "HOME=keep"}
+	var cleared []string
+	err := clearPostgresEnv(env, func(name string) error {
+		cleared = append(cleared, name)
+		return nil
+	})
+	if err != nil || !slices.Equal(cleared, []string{"PGPORT", "PGPASSWORD", "PGSERVICE"}) {
+		t.Fatal("expected only PostgreSQL settings to be cleared by name")
+	}
+	err = clearPostgresEnv(env, func(string) error { return errors.New("private failure") })
+	if err == nil || err.Error() != "cannot clear inherited PostgreSQL settings" {
+		t.Fatal("failure must stop startup without disclosing environment details")
+	}
+}
 
 func TestRunme(t *testing.T) {
 	tests := []struct {

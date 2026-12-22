@@ -136,7 +136,10 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
 
 1. Run `just build`. Set `SHADETREE_DATABASE_URL` privately to a
    `postgres://` or `postgresql://` URL with the application username,
-   host and database. Percent-encode reserved characters in credentials.
+   host and database. The CLI ignores inherited `PG*` variables, including
+   `PGPORT`, `PGPASSWORD`, `PGSERVICE` and `PGSSLMODE`. An omitted port
+   defaults to 5432. Put any nondefault connection settings in the URL.
+   Percent-encode reserved characters in credentials.
    Keep connection strings and tokens out of shell history and logs.
 2. Run `dist/shadetree start`. It migrates the database, checks its
    history and grants, then listens on `127.0.0.1:8080`. Set

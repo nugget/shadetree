@@ -17,22 +17,40 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 
 	"github.com/nugget/shadetree/internal/buildinfo"
 )
 
 // main binds process inputs and confines process exit to the OS boundary.
-// An interrupt or SIGTERM cancels the command's context. It exits with status
-// 1 after runme has logged a failure; stop runs first because os.Exit skips
-// deferred calls.
+// An interrupt or SIGTERM cancels the command's context.
 func main() {
+	if err := clearPostgresEnv(os.Environ(), os.Unsetenv); err != nil {
+		slog.New(slog.NewJSONHandler(os.Stderr, nil)).Error("command failed", "error", err)
+		os.Exit(1)
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := runme(ctx, os.Stdout, os.Stderr, os.Args[1:], os.Getenv)
 	stop()
 	if err != nil {
 		os.Exit(1)
 	}
+}
+
+// pgx reads PG* directly from the process, bypassing runme's getenv.
+// Drop these defaults once at startup, before any command can open a pool.
+func clearPostgresEnv(env []string, unset func(string) error) error {
+	for _, entry := range env {
+		if !strings.HasPrefix(entry, "PG") {
+			continue
+		}
+		name, _, _ := strings.Cut(entry, "=")
+		if err := unset(name); err != nil {
+			return errors.New("cannot clear inherited PostgreSQL settings")
+		}
+	}
+	return nil
 }
 
 // runme drives the command with injected arguments, streams, environment, and

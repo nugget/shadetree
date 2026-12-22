@@ -20,8 +20,8 @@ import (
 
 const databaseURL = "SHADETREE_DATABASE_URL"
 
-// An empty or partial connection string can silently select a different
-// database through the local PostgreSQL environment.
+// main removes inherited PG* settings. Require the archive identity here
+// so pgx cannot supply a local host, user or database by default.
 func openArchive(ctx context.Context, raw string) (*pgxpool.Pool, error) {
 	u, err := url.Parse(raw)
 	if err != nil || (!strings.HasPrefix(raw, "postgres://") && !strings.HasPrefix(raw, "postgresql://")) ||

@@ -6,8 +6,9 @@ attention next, and which records support each answer.
 
 ## Status
 
-The rewrite runs an API with one PostgreSQL login. It listens on
-loopback by default. [Try a fresh Compose install](docs/install.md#fresh-compose-install)
+The rewrite runs an API with one PostgreSQL login. Database commands use
+`SHADETREE_DATABASE_URL` and ignore inherited `PG*` variables. The API listens
+on loopback by default. [Try a fresh Compose install](docs/install.md#fresh-compose-install)
 with a local image and an empty volume.
 [`shadetree start`](docs/install.md#local-fleet-api) applies pending
 migrations before it listens. Use `shadetree user add` to create an

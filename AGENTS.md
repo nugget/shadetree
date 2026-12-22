@@ -115,7 +115,8 @@ commit messages, pull requests, issues, and release notes.
   reverse proxy without publishing the HTTP port. Keep `/healthz` local
   to the server. Use one application pool for
   authentication, summaries and admin-only vehicle profiles. Use only
-  `SHADETREE_DATABASE_URL` for each invocation. The image runs `start` to
+  `SHADETREE_DATABASE_URL` for each invocation. Clear inherited `PG*` settings
+  once at the process boundary before pgx runs. The image runs `start` to
   migrate before serving. Keep `serve` free of migrations.
 - Keep account creation and token issuance separate and CLI-only. Require
   explicit `--admin` even for the first account. Use `database.SetLocalOwner`

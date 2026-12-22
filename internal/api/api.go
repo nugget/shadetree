@@ -1,5 +1,5 @@
-// Package api serves Shadetree's authenticated HTTP routes and a local
-// health probe. Every request for archive data resolves its own account.
+// Package api serves Shadetree's authenticated archive, public API reference
+// and local health probe. Each request for archive data resolves its own account.
 package api
 
 import (
@@ -24,21 +24,40 @@ type server struct {
 	log *slog.Logger
 }
 
+type fleetResponse struct {
+	Vehicles []vehicle.Summary `json:"vehicles"`
+}
+
+type errorResponse struct {
+	Error string `json:"error"`
+}
+
 // New returns a concurrent handler for the v1 API and GET /healthz. Supply
 // the application pool checked by [store.CheckAccess] and a non-nil logger.
 // The caller owns the pool and sets socket deadlines. Each API request has
 // five seconds for database work. Only administrators can access full
-// vehicle profiles. The probe accepts only loopback peers and returns 204
-// if the pool can reach PostgreSQL or 503 if it cannot.
+// vehicle profiles. The reference and OpenAPI document contain only static
+// examples and require no token. The probe accepts only loopback peers
+// and returns 204 if the pool can reach PostgreSQL or 503 if it cannot.
 func New(db *pgxpool.Pool, logger *slog.Logger) http.Handler {
 	s := server{db: db, log: logger}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
-	mux.HandleFunc("GET /api/v1/vehicles", s.authenticated(s.vehicles))
-	mux.HandleFunc("POST /api/v1/vehicles", s.admin(s.createVehicle))
-	mux.HandleFunc("GET /api/v1/vehicles/{id}", s.admin(s.vehicleProfile))
-	mux.HandleFunc("PUT /api/v1/vehicles/{id}", s.admin(s.replaceVehicle))
+	s.reference(mux)
+	for pattern, handler := range s.archiveRoutes() {
+		mux.HandleFunc(pattern, handler)
+	}
 	return mux
+}
+
+// Keep the patterns enumerable so tests can compare both directions with OpenAPI.
+func (s server) archiveRoutes() map[string]http.HandlerFunc {
+	return map[string]http.HandlerFunc{
+		"GET /api/v1/vehicles":      s.authenticated(s.vehicles),
+		"POST /api/v1/vehicles":     s.admin(s.createVehicle),
+		"GET /api/v1/vehicles/{id}": s.admin(s.vehicleProfile),
+		"PUT /api/v1/vehicles/{id}": s.admin(s.replaceVehicle),
+	}
 }
 
 func (s server) health(w http.ResponseWriter, r *http.Request) {
@@ -112,9 +131,7 @@ func (s server) vehicles(w http.ResponseWriter, r *http.Request, _ store.Actor) 
 		s.databaseError(r.Context(), w, err)
 		return
 	}
-	s.write(r.Context(), w, http.StatusOK, struct {
-		Vehicles []vehicle.Summary `json:"vehicles"`
-	}{list})
+	s.write(r.Context(), w, http.StatusOK, fleetResponse{list})
 }
 
 func (s server) databaseError(ctx context.Context, w http.ResponseWriter, err error) {
@@ -128,9 +145,7 @@ func (s server) databaseError(ctx context.Context, w http.ResponseWriter, err er
 }
 
 func (s server) fail(ctx context.Context, w http.ResponseWriter, status int) {
-	s.write(ctx, w, status, struct {
-		Error string `json:"error"`
-	}{http.StatusText(status)})
+	s.write(ctx, w, status, errorResponse{http.StatusText(status)})
 }
 
 func (s server) write(ctx context.Context, w http.ResponseWriter, status int, body any) {

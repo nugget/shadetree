@@ -15,6 +15,10 @@ import (
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
+type vehicleReceipt struct {
+	ID pgtype.UUID `json:"id"`
+}
+
 func (s server) createVehicle(w http.ResponseWriter, r *http.Request, actor store.Actor) {
 	keys := r.Header.Values("Idempotency-Key")
 	var key pgtype.UUID
@@ -32,9 +36,7 @@ func (s server) createVehicle(w http.ResponseWriter, r *http.Request, actor stor
 		return
 	}
 	w.Header().Set("Location", "/api/v1/vehicles/"+id.String())
-	s.write(r.Context(), w, http.StatusCreated, struct {
-		ID pgtype.UUID `json:"id"`
-	}{id})
+	s.write(r.Context(), w, http.StatusCreated, vehicleReceipt{id})
 }
 
 func (s server) vehicleProfile(w http.ResponseWriter, r *http.Request, _ store.Actor) {

@@ -17,6 +17,8 @@ trace the last oil change back to the invoice and see when the next one is due.
 Shadetree currently runs as an HTTP API and a command-line tool. Any active
 account with a token can list the fleet. Administrators can also
 [create, read and replace vehicle profiles](docs/design.md#vehicle-profiles).
+Explore these operations in the [interactive reference](docs/install.md#interactive-api-reference)
+or use the [OpenAPI 3.1 document](internal/api/openapi.json) in your own client.
 
 The Go data model also covers [odometer readings](internal/vehicle/vehicle.go),
 [fuel fills](internal/fuel/fill.go), [measurements](internal/measurement/measurement.go)
@@ -59,8 +61,8 @@ retry an uncertain submission and find the evidence again.
    relationships, attribution and reporting queries with synthetic records.
 3. **Go records.** Check types against the schema and round-trip real use
    cases through JSON and PostgreSQL.
-4. **API.** Token authentication, fleet summaries and attributed vehicle
-   writes work locally. Extend the same transaction and retry handling to
+4. **API.** The interactive reference covers fleet summaries and attributed
+   vehicle writes. Extend the same transaction and retry handling to
    odometer readings and the records that build a vehicle history.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
@@ -83,6 +85,7 @@ selection and a C compiler for the race detector.
 
 - `just version` builds the command and prints its identity as JSON.
 - `just test` starts PostgreSQL and runs the race-enabled tests.
+- `just openapi` refreshes the [API schemas](docs/design.md#api-reference) from Go.
 - `just ci` runs the full local and GitHub Actions gate.
 - `just install-check` builds the image and exercises a disposable Compose
   install and restore. It also requires curl and OpenSSL.
@@ -104,3 +107,4 @@ installation. The build and release commands never upgrade host software.
 
 Copyright 2026 Nugget McNett and Shadetree contributors.
 Licensed under the [Apache License, Version 2.0](LICENSE).
+The bundled Scalar API Reference uses the [MIT license](internal/api/scalar/LICENSE).

@@ -120,6 +120,30 @@ of expiry, revocation or disablement. Re-enabling an account restores
 access through its unexpired, unrevoked tokens. A token carries its user's
 authority, with no separate scopes. The server has no user or token routes.
 
+### API reference
+
+Register archive routes in [`server.archiveRoutes`](../internal/api/api.go).
+Describe their operations, headers, responses and synthetic examples in
+the [OpenAPI 3.1 document](../internal/api/openapi.json). Run
+`just openapi` to regenerate `components.schemas` from the Go JSON types.
+The [schema generator](../internal/api/schemas_test.go) maps dates and
+UUIDs to their wire formats and excludes odometer links on creation.
+`just test` compares the documented operations with the registered routes
+and submits the write examples to the handlers against PostgreSQL.
+
+The binary embeds the document and [Scalar explorer](install.md#interactive-api-reference).
+Requests use the current origin. The page disables credential persistence
+and limits scripts and connections to that origin. No Node build or
+separate documentation service is required.
+
+To refresh Scalar, verify the [npm tarball](https://www.npmjs.com/package/@scalar/api-reference)
+against its published `dist.integrity` before extraction. Copy its
+`LICENSE` into [`internal/api/scalar`](../internal/api/scalar) and compress
+`dist/browser/standalone.js` with `gzip -n -9` as `standalone.js.gz`.
+Update the version and SHA-384 integrity value in [the page](../internal/api/scalar/index.html)
+using the uncompressed script. Check a request and token clearing in a
+browser before shipping an update.
+
 ### Vehicle profiles
 
 Only administrators can use the profile routes. Check the authenticated

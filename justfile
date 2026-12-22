@@ -122,6 +122,10 @@ db-destroy: db-down
 test: db-up
     go test -race -count=1 -p 4 -parallel 4 -timeout=5m -coverprofile=coverage.out ./...
 
+# Regenerate the embedded document's schemas from the API's Go types.
+openapi:
+    go test ./internal/api -run '^TestOpenAPISchemas$' -args -update-openapi
+
 # Build the scanner for the host before selecting source-analysis targets.
 _vuln-tool:
     mkdir -p dist/tools

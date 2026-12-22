@@ -114,6 +114,10 @@ func historyPage[T any](ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.
 			return nil, nil, recordError(err)
 		}
 	}
+	return page(entries, offset)
+}
+
+func page[T any](entries []T, offset int) ([]T, *int, error) {
 	if len(entries) > HistoryPageSize {
 		next := offset + HistoryPageSize
 		return entries[:HistoryPageSize], &next, nil

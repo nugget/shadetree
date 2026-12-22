@@ -22,18 +22,26 @@ type fillsResponse struct {
 
 func historyParams(r *http.Request) (pgtype.UUID, int, bool) {
 	var id pgtype.UUID
-	if !parseID(r.PathValue("id"), &id) || r.ContentLength != 0 || len(r.TransferEncoding) != 0 {
+	if !parseID(r.PathValue("id"), &id) {
 		return id, 0, false
 	}
+	offset, ok := pageOffset(r)
+	return id, offset, ok
+}
+
+func pageOffset(r *http.Request) (int, bool) {
+	if r.ContentLength != 0 || len(r.TransferEncoding) != 0 {
+		return 0, false
+	}
 	if r.URL.RawQuery == "" {
-		return id, 0, true
+		return 0, true
 	}
 	query, err := url.ParseQuery(r.URL.RawQuery)
 	if err != nil || len(query) != 1 || len(query["offset"]) != 1 {
-		return id, 0, false
+		return 0, false
 	}
 	offset, err := strconv.ParseUint(query.Get("offset"), 10, 31)
-	return id, int(offset), err == nil
+	return int(offset), err == nil
 }
 
 func (s server) readings(w http.ResponseWriter, r *http.Request, _ store.Actor) {

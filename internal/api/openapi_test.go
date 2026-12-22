@@ -166,7 +166,13 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		success, output, responseHeader string
 		errors                          []int
 	}
+	withdraw := contract{requestHeader: "If-Match", success: "204", errors: []int{404, 412, 428}}
 	want, ok := map[string]contract{
+		"GET " + mediaPath:                   {success: "200", output: "MediaList"},
+		"DELETE " + readingPath + "/{id}":    {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
+		"DELETE " + fillPath + "/{id}":       withdraw,
+		"DELETE " + mediaPath + "/{id}":      withdraw,
+		"DELETE " + attachmentPath + "/{id}": withdraw,
 		"GET " + fleetPath: {
 			success: "200", output: "Fleet",
 		},
@@ -238,7 +244,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 			t.Errorf("%s needs a required %s with an example", pattern, p.Name)
 		}
 	}
-	if hasStatus != (want.output == "Fleet") || hasOffset != strings.HasSuffix(want.output, "History") || strings.Contains(pattern, "{id}") != (op.example("path", "id") != "") ||
+	if hasStatus != (want.output == "Fleet") || hasOffset != (strings.HasSuffix(want.output, "History") || want.output == "MediaList") || strings.Contains(pattern, "{id}") != (op.example("path", "id") != "") ||
 		(want.requestHeader != "" && op.example("header", want.requestHeader) == "") {
 		t.Errorf("%s has incorrect path or header parameters", pattern)
 	}
@@ -254,8 +260,12 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	statuses := append([]int{400, 401, 500, 503}, want.errors...)
 	minimum := store.Viewer
-	if want.input != "" {
+	if strings.HasPrefix(pattern, "DELETE ") || pattern == "GET "+mediaPath {
+		minimum = store.Admin
+	} else if want.input != "" {
 		minimum = store.Member
+	}
+	if minimum != store.Viewer {
 		statuses = append(statuses, http.StatusForbidden)
 	}
 	if op.Minimum != minimum {

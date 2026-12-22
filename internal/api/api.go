@@ -40,7 +40,8 @@ type errorResponse struct {
 // The caller owns the pool and sets socket deadlines. Each API request has
 // five seconds for database work. Every enabled account with a token can read
 // the archive and download originals. Only members and administrators can
-// create or edit records and upload files. The reference and
+// create or edit records and upload files. Only administrators can list
+// uploads or withdraw records. The reference and
 // OpenAPI document contain only static examples and require no token.
 // The probe accepts only loopback peers
 // and returns 204 if the pool can reach PostgreSQL or 503 if it cannot.
@@ -74,23 +75,28 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"POST /api/v1/odometer-readings":              {store.Member, createRecord(s, store.CreateReading)},
 		"GET /api/v1/odometer-readings/{id}":          {store.Viewer, readRecord(s, store.OdometerReading)},
 		"PUT /api/v1/odometer-readings/{id}":          {store.Member, editRecord(s, store.ReplaceReading)},
+		"DELETE /api/v1/odometer-readings/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawReading)},
 		"PATCH /api/v1/odometer-readings/{id}":        {store.Member, editRecord(s, store.ReassignReading)},
 
 		"GET /api/v1/vehicles/{id}/fuel-fills": {store.Viewer, s.fills},
 		"POST /api/v1/fuel-fills":              {store.Member, createRecord(s, store.CreateFill)},
 		"GET /api/v1/fuel-fills/{id}":          {store.Viewer, readRecord(s, store.FuelFill)},
 		"PUT /api/v1/fuel-fills/{id}":          {store.Member, editRecord(s, store.ReplaceFill)},
+		"DELETE /api/v1/fuel-fills/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawFill)},
 		"PATCH /api/v1/fuel-fills/{id}":        {store.Member, editRecord(s, store.ReassignFill)},
 
+		"GET /api/v1/media":              {store.Admin, s.uploads},
 		"POST /api/v1/media":             {store.Member, createWith(s, store.CreateMedia, s.readUpload)},
 		"GET /api/v1/media/{id}":         {store.Viewer, readRecord(s, store.Media)},
 		"PUT /api/v1/media/{id}":         {store.Member, editRecord(s, store.ReplaceMetadata)},
+		"DELETE /api/v1/media/{id}":      {store.Admin, withdrawRecord(s, store.WithdrawMedia)},
 		"GET /api/v1/media/{id}/content": {store.Viewer, s.download},
 
 		"GET /api/v1/vehicles/{id}/media-attachments": {store.Viewer, s.attachments},
 		"POST /api/v1/media-attachments":              {store.Member, createRecord(s, store.CreateAttachment)},
 		"GET /api/v1/media-attachments/{id}":          {store.Viewer, readRecord(s, store.Attachment)},
 		"PUT /api/v1/media-attachments/{id}":          {store.Member, editRecord(s, store.ReplaceAttachment)},
+		"DELETE /api/v1/media-attachments/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawAttachment)},
 	}
 }
 

@@ -62,6 +62,8 @@ func TestOpenAPISchemas(t *testing.T) {
 		"FuelFill":            objectSchema(t, responseSchema, reflect.TypeFor[fuel.Fill]()),
 		"FillEntry":           objectSchema(t, responseSchema, reflect.TypeFor[store.FillEntry]()),
 		"FillHistory":         objectSchema(t, responseSchema, reflect.TypeFor[fillsResponse]()),
+		"MediaEntry":          objectSchema(t, responseSchema, reflect.TypeFor[store.MediaEntry]()),
+		"MediaList":           objectSchema(t, responseSchema, reflect.TypeFor[mediaResponse]()),
 		"MediaUpload":         uploadSchema(t),
 		"FileContent":         fileSchema(),
 		"MediaMetadata":       objectSchema(t, requestSchema, reflect.TypeFor[media.Metadata]()),
@@ -221,7 +223,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		if name == "odometer_reading_id" && typ == reflect.TypeFor[fuel.Replacement]() {
 			prop["description"] = "Keep the existing ID for a paired edit. Otherwise supply a reading on this vehicle or omit to unlink."
 		} else if name == "odometer_reading_id" && typ != reflect.TypeFor[media.HistoryAttachment]() && typ != reflect.TypeFor[store.AttachmentEntry]() {
-			prop["description"] = "Unused reading for this vehicle. Omit when recording a new reading at the pump."
+			prop["description"] = "Reading on this vehicle with no other active fill. Omit when recording a new reading at the pump."
 		}
 		// A write can explicitly clear a pointer. Reads omit nil fields.
 		if direction == requestSchema && field.Type.Kind() == reflect.Pointer {
@@ -270,6 +272,8 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/ReadingEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[store.Original]():
 		prop = map[string]any{"$ref": "#/components/schemas/Original"}
+	case reflect.TypeFor[[]store.MediaEntry]():
+		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/MediaEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]store.AttachmentEntry]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/AttachmentEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]store.FillEntry]():
@@ -284,6 +288,8 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		t.Fatalf("define the JSON representation for %s (%s)", name, typ)
 	}
 	switch name {
+	case "added":
+		prop["description"] = "Time the original was uploaded."
 	case "display_name":
 		prop["minLength"] = 1
 		prop["description"] = "Include at least one non-space character."

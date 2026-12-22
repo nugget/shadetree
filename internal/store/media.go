@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"crypto/sha256"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -91,4 +92,34 @@ func ReplaceMetadata(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUI
 		_, err = tx.Exec(ctx, metadataUpdate, metadataArgs(id, m)...)
 		return recordError(err)
 	})
+}
+
+// MediaEntry identifies one upload, including an original without links.
+// Added is its upload time, independent of the dates on supported records.
+type MediaEntry struct {
+	ID       pgtype.UUID `json:"id"`
+	Added    time.Time   `json:"added"`
+	Original Original    `json:"original"`
+}
+
+// ListMedia returns up to [HistoryPageSize] active uploads, newest first,
+// without fetching bytes. Supply a nonnegative offset. A nil next offset
+// indicates the last page.
+func ListMedia(ctx context.Context, db *pgxpool.Pool, offset int) ([]MediaEntry, *int, error) {
+	const query = "SELECT m.id,m.added," + originalColumns + ` FROM public.media m
+		WHERE m.deleted IS NULL ORDER BY m.added DESC,m.id DESC LIMIT $1 OFFSET $2`
+	rows, err := db.Query(ctx, query, HistoryPageSize+1, offset)
+	if err != nil {
+		return nil, nil, recordError(err)
+	}
+	entries, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (MediaEntry, error) {
+		var entry MediaEntry
+		dest := append([]any{&entry.ID, &entry.Added}, originalDest(&entry.Original)...)
+		err := row.Scan(dest...)
+		return entry, err
+	})
+	if err != nil {
+		return nil, nil, recordError(err)
+	}
+	return page(entries, offset)
 }

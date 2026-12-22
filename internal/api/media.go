@@ -178,3 +178,22 @@ func (s server) attachments(w http.ResponseWriter, r *http.Request, _ store.Acto
 	}
 	s.write(r.Context(), w, http.StatusOK, attachmentsResponse{list, next})
 }
+
+type mediaResponse struct {
+	Media      []store.MediaEntry `json:"media"`
+	NextOffset *int               `json:"next_offset,omitempty"`
+}
+
+func (s server) uploads(w http.ResponseWriter, r *http.Request, _ store.Actor) {
+	offset, ok := pageOffset(r)
+	if !ok {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return
+	}
+	list, next, err := store.ListMedia(r.Context(), s.db, offset)
+	if err != nil {
+		s.recordError(w, r, "list", err)
+		return
+	}
+	s.write(r.Context(), w, http.StatusOK, mediaResponse{list, next})
+}

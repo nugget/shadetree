@@ -1,0 +1,107 @@
+package store
+
+import (
+	"context"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/vehicle"
+)
+
+// CreateReading records one independent observation for an authenticated user.
+// The same key and input replay the original ID. Repeating a value with a new
+// key records another observation, even on the same day.
+func CreateReading(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, r vehicle.OdometerReading) (pgtype.UUID, error) {
+	if r.Validate() != nil {
+		return pgtype.UUID{}, ErrInvalidRecord
+	}
+	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/odometer-readings", r, func(tx pgx.Tx, id pgtype.UUID) error {
+		if err := lockVehicle(ctx, tx, r.VehicleID); err != nil {
+			return err
+		}
+		_, err := insertReading(ctx, tx, id, r)
+		return err
+	})
+}
+
+// A standalone reading uses its retry receipt ID. A reading created inside
+// a purchase needs its own ID since the receipt identifies the fill.
+func insertReading(ctx context.Context, tx pgx.Tx, id pgtype.UUID, r vehicle.OdometerReading) (pgtype.UUID, error) {
+	var result pgtype.UUID
+	err := tx.QueryRow(ctx, `INSERT INTO public.odometer_readings
+		(id,vehicle_id,observed_on,reading,unit,observed_at,time_zone)
+		VALUES (COALESCE($1,uuidv7()),$2,$3,$4,$5,$6,$7) RETURNING id`,
+		id, r.VehicleID, r.ObservedOn, r.Reading, r.Unit, r.ObservedAt, r.TimeZone).Scan(&result)
+	return result, historyError(err)
+}
+
+// ReadingEntry identifies a reading in a vehicle's history.
+type ReadingEntry struct {
+	ID pgtype.UUID `json:"id"`
+	vehicle.OdometerReading
+}
+
+const readingQuery = `SELECT r.id,r.vehicle_id,r.observed_on,r.reading,r.unit,r.observed_at,r.time_zone
+	FROM public.odometer_readings r JOIN public.vehicles v ON v.id=r.vehicle_id
+	WHERE r.deleted IS NULL AND v.deleted IS NULL`
+
+func scanReading(row pgx.Row) (ReadingEntry, error) {
+	var r ReadingEntry
+	err := row.Scan(&r.ID, &r.VehicleID, &r.ObservedOn, &r.Reading, &r.Unit, &r.ObservedAt, &r.TimeZone)
+	return r, err
+}
+
+// ReadingHistory returns up to [HistoryPageSize] observations starting at a
+// nonnegative offset. Newest local days come first, with timed readings before
+// untimed ones. A nil next offset indicates the last page.
+func ReadingHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]ReadingEntry, *int, error) {
+	return historyPage(ctx, db, vehicleID, offset, readingQuery+`
+		AND r.vehicle_id=$1 ORDER BY r.observed_on DESC,r.observed_at DESC NULLS LAST,r.id DESC
+		LIMIT $2 OFFSET $3`, func(row pgx.CollectableRow) (ReadingEntry, error) { return scanReading(row) })
+}
+
+// OdometerReading returns the editable observation and the version required by
+// [ReplaceReading]. Retirement leaves the observation accessible.
+func OdometerReading(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (vehicle.OdometerReading, string, error) {
+	return reading(ctx, db, id, false)
+}
+
+func reading(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehicle.OdometerReading, string, error) {
+	query := readingQuery + " AND r.id=$1"
+	if lock {
+		query += " FOR NO KEY UPDATE OF r FOR SHARE OF v"
+	}
+	entry, err := scanReading(db.QueryRow(ctx, query, numericText(), id))
+	if err != nil {
+		return vehicle.OdometerReading{}, "", historyError(err)
+	}
+	version, err := recordVersion(id, entry.OdometerReading)
+	return entry.OdometerReading, version, err
+}
+
+// ReplaceReading corrects an observation in place for all records that link
+// to it. The vehicle must stay the same. Pass the version from [OdometerReading].
+func ReplaceReading(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, r vehicle.OdometerReading) error {
+	if r.Validate() != nil {
+		return ErrInvalidRecord
+	}
+	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
+		old, current, err := reading(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if current != version {
+			return ErrStaleRecord
+		}
+		if old.VehicleID != r.VehicleID {
+			return ErrInvalidRecord
+		}
+		_, err = tx.Exec(ctx, `UPDATE public.odometer_readings SET
+			observed_on=$2,reading=$3,unit=$4,observed_at=$5,time_zone=$6
+			WHERE id=$1`, id, r.ObservedOn, r.Reading, r.Unit, r.ObservedAt, r.TimeZone)
+		return historyError(err)
+	})
+}

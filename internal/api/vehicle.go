@@ -125,11 +125,11 @@ func (s server) vehicleError(w http.ResponseWriter, r *http.Request, err error) 
 	switch {
 	case errors.Is(err, database.ErrKeyConflict):
 		s.fail(r.Context(), w, http.StatusConflict)
-	case errors.Is(err, store.ErrStaleProfile):
+	case errors.Is(err, store.ErrStaleRecord):
 		s.fail(r.Context(), w, http.StatusPreconditionFailed)
-	case errors.Is(err, store.ErrVehicleNotFound):
+	case errors.Is(err, store.ErrRecordNotFound):
 		s.fail(r.Context(), w, http.StatusNotFound)
-	case errors.Is(err, store.ErrInvalidVehicle):
+	case errors.Is(err, store.ErrInvalidRecord):
 		s.fail(r.Context(), w, http.StatusUnprocessableEntity)
 	default:
 		s.databaseError(r.Context(), w, err)

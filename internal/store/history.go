@@ -1,0 +1,93 @@
+package store
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/nugget/shadetree/internal/database"
+)
+
+// ErrInvalidRecord reports invalid fields or an incompatible link.
+var ErrInvalidRecord = errors.New("invalid archive record")
+
+// ErrStaleRecord means another edit changed the record since it was read.
+var ErrStaleRecord = errors.New("archive record has changed")
+
+// ErrRecordNotFound covers missing records and withdrawn records or vehicles.
+var ErrRecordNotFound = errors.New("archive record not found")
+
+type rowReader interface {
+	QueryRow(context.Context, string, ...any) pgx.Row
+}
+
+// Bind the version to the ID and the exact fields the editor read.
+// Two edits can share a transaction timestamp.
+func recordVersion(id pgtype.UUID, record any) (string, error) {
+	data, err := json.Marshal(record)
+	if err != nil {
+		return "", fmt.Errorf("encode archive record: %w", err)
+	}
+	return fmt.Sprintf("%x", sha256.Sum256(append(id.Bytes[:], data...))), nil
+}
+
+func historyError(err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrRecordNotFound
+	}
+	var pe *pgconn.PgError
+	if errors.As(err, &pe) && (pe.Code == "22021" ||
+		pe.ConstraintName == "fuel_fills_vehicle_reading_fkey" ||
+		pe.ConstraintName == "fuel_fills_odometer_reading_id_key") {
+		return ErrInvalidRecord
+	}
+	return database.Redact(err)
+}
+
+// A foreign key alone would allow a concurrent withdrawal while adding
+// history. Hold the vehicle until the write commits. Retirement is allowed.
+func lockVehicle(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
+	var found int
+	return historyError(tx.QueryRow(ctx,
+		"SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL FOR SHARE", id).Scan(&found))
+}
+
+// Request numeric text so even a zero keeps the column's decimal scale.
+func numericText() pgx.QueryResultFormatsByOID {
+	return pgx.QueryResultFormatsByOID{pgtype.NumericOID: pgx.TextFormatCode}
+}
+
+// HistoryPageSize limits how many records a vehicle history request returns.
+const HistoryPageSize = 50
+
+// Read one extra row to distinguish the last full page from a continuation.
+func historyPage[T any](ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int,
+	query string, scan func(pgx.CollectableRow) (T, error)) ([]T, *int, error) {
+	rows, err := db.Query(ctx, query, numericText(), vehicleID, HistoryPageSize+1, offset)
+	if err != nil {
+		return nil, nil, fmt.Errorf("query history: %w", database.Redact(err))
+	}
+	entries, err := pgx.CollectRows(rows, scan)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read history: %w", database.Redact(err))
+	}
+	if len(entries) == 0 {
+		// Empty history and a withdrawn vehicle have different HTTP responses.
+		var found int
+		if err := db.QueryRow(ctx, "SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL", vehicleID).Scan(&found); err != nil {
+			return nil, nil, historyError(err)
+		}
+	}
+	if len(entries) > HistoryPageSize {
+		next := offset + HistoryPageSize
+		return entries[:HistoryPageSize], &next, nil
+	}
+	return entries, nil, nil
+}

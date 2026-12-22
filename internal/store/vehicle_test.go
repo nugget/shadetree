@@ -1,7 +1,6 @@
 package store
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -11,7 +10,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
@@ -65,7 +63,7 @@ func TestConcurrentVehicleWrites(t *testing.T) {
 	if results[0] != nil {
 		winner = 1
 	}
-	if results[winner] != nil || !errors.Is(results[1-winner], ErrStaleProfile) {
+	if results[winner] != nil || !errors.Is(results[1-winner], ErrStaleRecord) {
 		t.Fatalf("expected one successful update and one conflict, got %v and %v", results[0], results[1])
 	}
 	got, _, err := VehicleProfile(ctx, db, ids[0])
@@ -94,32 +92,6 @@ func encode(t *testing.T, v any) string {
 	return string(b)
 }
 
-func insertReading(ctx context.Context, tx pgx.Tx, r vehicle.OdometerReading) (pgtype.UUID, error) {
-	var id pgtype.UUID
-	if err := r.Validate(); err != nil {
-		return id, err
-	}
-	err := tx.QueryRow(ctx, `INSERT INTO odometer_readings
-		(vehicle_id, observed_on, reading, unit, observed_at, time_zone)
-		VALUES ($1,$2,$3,$4,$5,$6) RETURNING id`,
-		r.VehicleID, r.ObservedOn, r.Reading, r.Unit, r.ObservedAt, r.TimeZone).Scan(&id)
-	return id, err
-}
-
-func loadReading(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (vehicle.OdometerReading, error) {
-	var r vehicle.OdometerReading
-	// The binary decoder loses the scale of zero. Read the fixed four places.
-	formats := pgx.QueryResultFormatsByOID{pgtype.NumericOID: pgx.TextFormatCode}
-	err := db.QueryRow(ctx, `SELECT r.vehicle_id, r.observed_on, r.reading, r.unit, r.observed_at, r.time_zone
-		FROM odometer_readings r JOIN vehicles v ON v.id=r.vehicle_id
-		WHERE r.id=$1 AND r.deleted IS NULL AND v.deleted IS NULL`, formats, id).Scan(
-		&r.VehicleID, &r.ObservedOn, &r.Reading, &r.Unit, &r.ObservedAt, &r.TimeZone)
-	if r.ObservedAt != nil {
-		*r.ObservedAt = r.ObservedAt.UTC()
-	}
-	return r, err
-}
-
 func TestVehicleHistory(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -146,7 +118,7 @@ func TestVehicleHistory(t *testing.T) {
 			return err
 		}
 		start.VehicleID = car
-		id, err := insertReading(ctx, tx, start)
+		id, err := insertReading(ctx, tx, pgtype.UUID{}, start)
 		if err != nil {
 			return err
 		}
@@ -175,7 +147,7 @@ func TestVehicleHistory(t *testing.T) {
 	v.RetiredOn = &finish.ObservedOn
 	v.OdometerUnit = &finish.Unit
 	err = database.Write(ctx, db, actor, func(tx pgx.Tx) error {
-		id, err := insertReading(ctx, tx, finish)
+		id, err := insertReading(ctx, tx, pgtype.UUID{}, finish)
 		if err != nil {
 			return err
 		}
@@ -193,7 +165,7 @@ func TestVehicleHistory(t *testing.T) {
 	var later pgtype.UUID
 	err = database.Write(ctx, db, actor, func(tx pgx.Tx) error {
 		var err error
-		later, err = insertReading(ctx, tx, other)
+		later, err = insertReading(ctx, tx, pgtype.UUID{}, other)
 		return err
 	})
 	if err != nil || later == *v.OdometerOutID {
@@ -209,7 +181,7 @@ func TestVehicleHistory(t *testing.T) {
 		{"retirement", *v.OdometerOutID, finish},
 		{"independent", later, other},
 	} {
-		got, err := loadReading(ctx, db, checkpoint.id)
+		got, _, err := OdometerReading(ctx, db, checkpoint.id)
 		if err != nil || encode(t, got) != encode(t, checkpoint.want) {
 			t.Fatalf("%s reading changed on round trip: %v", checkpoint.name, err)
 		}
@@ -228,7 +200,7 @@ func TestVehicleHistory(t *testing.T) {
 		for _, constraint := range []string{"vehicles_odometer_in_fkey", "vehicles_odometer_out_fkey"} {
 			bad := minimal
 			err := database.Write(t.Context(), db, actor, func(tx pgx.Tx) error {
-				id, err := insertReading(t.Context(), tx, other)
+				id, err := insertReading(t.Context(), tx, pgtype.UUID{}, other)
 				if err != nil {
 					return err
 				}
@@ -256,10 +228,10 @@ func TestVehicleHistory(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := VehicleProfile(ctx, db, car); !errors.Is(err, ErrVehicleNotFound) {
+	if _, _, err := VehicleProfile(ctx, db, car); !errors.Is(err, ErrRecordNotFound) {
 		t.Fatalf("withdrawn profile: %v", err)
 	}
-	if _, err := loadReading(ctx, db, *v.OdometerInID); !errors.Is(err, pgx.ErrNoRows) {
+	if _, _, err := OdometerReading(ctx, db, *v.OdometerInID); !errors.Is(err, ErrRecordNotFound) {
 		t.Fatalf("withdrawn vehicle's history: %v", err)
 	}
 	if err := database.Write(ctx, db, actor, func(tx pgx.Tx) error {
@@ -269,7 +241,7 @@ func TestVehicleHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkProfile()
-	if restored, err := loadReading(ctx, db, *v.OdometerInID); err != nil || encode(t, restored) != encode(t, start) {
+	if restored, _, err := OdometerReading(ctx, db, *v.OdometerInID); err != nil || encode(t, restored) != encode(t, start) {
 		t.Fatalf("restored vehicle lost its acquisition reading: %v", err)
 	}
 }

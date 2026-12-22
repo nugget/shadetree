@@ -69,6 +69,20 @@ The [type audit](../internal/database/testdata/type-audit.sql) and
 catalog. Run them in a SQL client to inspect the design. The tests run the
 same queries against each fresh migration.
 
+## Measurement records
+
+A set owns the context shared by one or more readings. For example, a pad
+inspection after unloading a trailer can name the track event and still
+keep its actual observation day. A spot reading uses the same representation.
+Four-corner pad entry is an optional helper. A negative rotor finding is
+explicit false. An unchecked rotor has no result.
+
+The measurement tests compare writable Go fields to the catalog and save
+a whole set in a single transaction. They read numeric results with the
+pgx text wire format so a zero retains its original decimal scale. The Go
+value remains a number. The storage and retry code is test-only until the
+API defines the full write contract.
+
 ## Development and CI
 
 `just ci` runs locally and in GitHub Actions. The gate checks formatting,

@@ -14,6 +14,7 @@ import (
 	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/work"
 )
 
 // Check writable fields against the migrated catalog. Identity, generated
@@ -37,7 +38,7 @@ func TestWritableShape(t *testing.T) {
 	}
 	// pgtype.Numeric carries the value but does not declare column precision.
 	numerics := map[string]string{
-		"reading": "numeric(14,4)", "value": "numeric",
+		"review_odometer": "numeric(14,4)", "reading": "numeric(14,4)", "value": "numeric",
 		"volume": "numeric(9,4)", "cost": "numeric(14,4)",
 		"latitude": "numeric(9,6)", "longitude": "numeric(9,6)",
 		"location_accuracy_m": "numeric(8,2)", "elevation_m": "numeric(8,2)",
@@ -47,6 +48,10 @@ func TestWritableShape(t *testing.T) {
 		table string
 		typ   reflect.Type
 	}{
+		{"services", reflect.TypeFor[work.Service]()},
+		{"workshops", reflect.TypeFor[work.Workshop]()},
+		{"work_records", reflect.TypeFor[work.Visit]()},
+		{"squawks", reflect.TypeFor[work.Squawk]()},
 		{"vehicles", reflect.TypeFor[vehicle.Vehicle]()},
 		{"registrations", reflect.TypeFor[vehicle.Registration]()},
 		{"odometer_readings", reflect.TypeFor[vehicle.OdometerReading]()},
@@ -60,7 +65,7 @@ func TestWritableShape(t *testing.T) {
 		t.Run(tt.table, func(t *testing.T) {
 			fields, columns := map[string]shape{}, map[string]shape{}
 			for _, f := range reflect.VisibleFields(tt.typ) {
-				if f.Anonymous && (f.Type == reflect.TypeFor[media.Metadata]() || f.Type == reflect.TypeFor[media.HistoryAttachment]()) {
+				if f.Anonymous && (f.Type == reflect.TypeFor[work.Request]() || f.Type == reflect.TypeFor[work.Report]() || f.Type == reflect.TypeFor[media.Metadata]() || f.Type == reflect.TypeFor[media.HistoryAttachment]()) {
 					continue
 				}
 				name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
@@ -92,7 +97,8 @@ func TestWritableShape(t *testing.T) {
    FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped
    AND attgenerated = ''
    AND attname NOT IN ('id','added','changed','deleted','added_by','changed_by')
-   AND NOT ($2::boolean AND attname='measurement_set_id')`, "public."+tt.table, tt.table == "measurements")
+   AND NOT ($2::boolean AND attname='measurement_set_id')
+   AND NOT ($1::regclass='public.squawks'::regclass AND attname IN ('event_id','event_phase'))`, "public."+tt.table, tt.table == "measurements")
 			if err != nil {
 				t.Fatal(err)
 			}

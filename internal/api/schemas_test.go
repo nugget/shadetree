@@ -244,7 +244,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 	schema := map[string]any{"type": "object", "additionalProperties": false, "required": required, "properties": properties}
 	if typ == reflect.TypeFor[media.HistoryAttachment]() || typ == reflect.TypeFor[store.AttachmentEntry]() {
 		var targets []any
-		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id", "registration_id"} {
+		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id", "registration_id", "work_record_id", "squawk_id"} {
 			targets = append(targets, map[string]any{"required": []string{name}, "properties": map[string]any{name: map[string]string{"type": "string"}}})
 		}
 		schema["oneOf"] = targets

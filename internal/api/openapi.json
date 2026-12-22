@@ -43,6 +43,26 @@
             "required": [
               "registration_id"
             ]
+          },
+          {
+            "properties": {
+              "work_record_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "work_record_id"
+            ]
+          },
+          {
+            "properties": {
+              "squawk_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "squawk_id"
+            ]
           }
         ],
         "properties": {
@@ -65,7 +85,15 @@
             "format": "uuid",
             "type": "string"
           },
+          "squawk_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_id": {
             "format": "uuid",
             "type": "string"
           }
@@ -117,6 +145,26 @@
             "required": [
               "registration_id"
             ]
+          },
+          {
+            "properties": {
+              "work_record_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "work_record_id"
+            ]
+          },
+          {
+            "properties": {
+              "squawk_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "squawk_id"
+            ]
           }
         ],
         "properties": {
@@ -146,7 +194,15 @@
             "format": "uuid",
             "type": "string"
           },
+          "squawk_id": {
+            "format": "uuid",
+            "type": "string"
+          },
           "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_id": {
             "format": "uuid",
             "type": "string"
           }
@@ -220,6 +276,26 @@
             "required": [
               "registration_id"
             ]
+          },
+          {
+            "properties": {
+              "work_record_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "work_record_id"
+            ]
+          },
+          {
+            "properties": {
+              "squawk_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "squawk_id"
+            ]
           }
         ],
         "properties": {
@@ -251,7 +327,21 @@
               "null"
             ]
           },
+          "squawk_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "vehicle_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "work_record_id": {
             "format": "uuid",
             "type": [
               "string",
@@ -2433,7 +2523,7 @@
     },
     {
       "name": "Media",
-      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading or registration it supports. Use a separate creation key for each request."
+      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading, registration, work record or squawk it supports. Use a separate creation key for each request."
     }
   ],
   "paths": {
@@ -4741,7 +4831,7 @@
           "Media"
         ],
         "summary": "Attach a file to a record",
-        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id or registration_id. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
+        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id, registration_id, work_record_id or squawk_id. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -5052,7 +5142,7 @@
           "Media"
         ],
         "summary": "List a vehicle’s attachments",
-        "description": "Includes links to the vehicle, its fills, readings and registrations. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
+        "description": "Includes links to the vehicle, its fills, readings, registrations, work records and squawks. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {

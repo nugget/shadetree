@@ -8,6 +8,7 @@ import (
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/work"
 )
 
 const summaryColumns = `v."id", v."display_name", v."vehicle_type", v."make", v."model", v."trim", v."model_year", v."odometer_unit"`
@@ -75,6 +76,7 @@ func metadataDest(v *media.Metadata) []any {
 
 const metadataInsert = `INSERT INTO public.media (id, "content_type", "original_filename", "source", "source_reference", content)
     VALUES ($1, $2, $3, $4, $5, $6)`
+const metadataInsertCount = 6
 const metadataUpdate = `UPDATE public.media SET "content_type"=$2, "original_filename"=$3, "source"=$4, "source_reference"=$5
     WHERE id=$1 AND deleted IS NULL`
 
@@ -82,19 +84,80 @@ func metadataArgs(id pgtype.UUID, v media.Metadata) []any {
 	return []any{id, v.ContentType, v.OriginalFilename, v.Source, v.SourceReference}
 }
 
-const attachmentColumns = `a."media_id", a."vehicle_id", a."fuel_fill_id", a."odometer_reading_id", a."registration_id", a."caption"`
+const attachmentColumns = `a."media_id", a."vehicle_id", a."fuel_fill_id", a."odometer_reading_id", a."registration_id", a."work_record_id", a."squawk_id", a."caption"`
 
 func attachmentDest(v *media.HistoryAttachment) []any {
-	return []any{&v.MediaID, &v.VehicleID, &v.FuelFillID, &v.OdometerReadingID, &v.RegistrationID, &v.Caption}
+	return []any{&v.MediaID, &v.VehicleID, &v.FuelFillID, &v.OdometerReadingID, &v.RegistrationID, &v.WorkRecordID, &v.SquawkID, &v.Caption}
 }
 
-const attachmentInsert = `INSERT INTO public.media_attachments (id, "media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "caption")
-    VALUES ($1, $2, $3, $4, $5, $6, $7)`
-const attachmentUpdate = `UPDATE public.media_attachments SET "caption"=$7
-    WHERE id=$1 AND deleted IS NULL AND "media_id" IS NOT DISTINCT FROM $2 AND "vehicle_id" IS NOT DISTINCT FROM $3 AND "fuel_fill_id" IS NOT DISTINCT FROM $4 AND "odometer_reading_id" IS NOT DISTINCT FROM $5 AND "registration_id" IS NOT DISTINCT FROM $6`
+const attachmentInsert = `INSERT INTO public.media_attachments (id, "media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "caption")
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`
+const attachmentUpdate = `UPDATE public.media_attachments SET "caption"=$9
+    WHERE id=$1 AND deleted IS NULL AND "media_id" IS NOT DISTINCT FROM $2 AND "vehicle_id" IS NOT DISTINCT FROM $3 AND "fuel_fill_id" IS NOT DISTINCT FROM $4 AND "odometer_reading_id" IS NOT DISTINCT FROM $5 AND "registration_id" IS NOT DISTINCT FROM $6 AND "work_record_id" IS NOT DISTINCT FROM $7 AND "squawk_id" IS NOT DISTINCT FROM $8`
 
 func attachmentArgs(id pgtype.UUID, v media.HistoryAttachment) []any {
-	return []any{id, v.MediaID, v.VehicleID, v.FuelFillID, v.OdometerReadingID, v.RegistrationID, v.Caption}
+	return []any{id, v.MediaID, v.VehicleID, v.FuelFillID, v.OdometerReadingID, v.RegistrationID, v.WorkRecordID, v.SquawkID, v.Caption}
+}
+
+const serviceColumns = `s."name", s."description"`
+
+func serviceDest(v *work.Service) []any {
+	return []any{&v.Name, &v.Description}
+}
+
+const serviceInsert = `INSERT INTO public.services (id, "name", "description")
+    VALUES ($1, $2, $3)`
+const serviceUpdate = `UPDATE public.services SET "name"=$2, "description"=$3
+    WHERE id=$1 AND deleted IS NULL`
+
+func serviceArgs(id pgtype.UUID, v work.Service) []any {
+	return []any{id, v.Name, v.Description}
+}
+
+const workshopColumns = `w."name", w."notes"`
+
+func workshopDest(v *work.Workshop) []any {
+	return []any{&v.Name, &v.Notes}
+}
+
+const workshopInsert = `INSERT INTO public.workshops (id, "name", "notes")
+    VALUES ($1, $2, $3)`
+const workshopUpdate = `UPDATE public.workshops SET "name"=$2, "notes"=$3
+    WHERE id=$1 AND deleted IS NULL`
+
+func workshopArgs(id pgtype.UUID, v work.Workshop) []any {
+	return []any{id, v.Name, v.Notes}
+}
+
+const visitColumns = `w."vehicle_id", w."provider_kind", w."workshop_id", w."summary", w."notes", w."started_on", w."completed_on", w."odometer_in_id", w."odometer_out_id", w."invoice_number", w."cost", w."currency", w."payment_source", w."payment_wallet", w."card_present", w."work_kind", w."expected"`
+
+func visitDest(v *work.Visit) []any {
+	return []any{&v.VehicleID, &v.ProviderKind, &v.WorkshopID, &v.Summary, &v.Notes, &v.StartedOn, &v.CompletedOn, &v.OdometerInID, &v.OdometerOutID, &v.InvoiceNumber, &v.Cost, &v.Currency, &v.PaymentSource, &v.PaymentWallet, &v.CardPresent, &v.WorkKind, &v.Expected}
+}
+
+const visitInsert = `INSERT INTO public.work_records (id, "vehicle_id", "provider_kind", "workshop_id", "summary", "notes", "started_on", "completed_on", "odometer_in_id", "odometer_out_id", "invoice_number", "cost", "currency", "payment_source", "payment_wallet", "card_present", "work_kind", "expected")
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`
+const visitUpdate = `UPDATE public.work_records SET "provider_kind"=$3, "workshop_id"=$4, "summary"=$5, "notes"=$6, "started_on"=$7, "completed_on"=$8, "odometer_in_id"=$9, "odometer_out_id"=$10, "invoice_number"=$11, "cost"=$12, "currency"=$13, "payment_source"=$14, "payment_wallet"=$15, "card_present"=$16, "work_kind"=$17, "expected"=$18
+    WHERE id=$1 AND deleted IS NULL AND "vehicle_id" IS NOT DISTINCT FROM $2`
+
+func visitArgs(id pgtype.UUID, v work.Visit) []any {
+	return []any{id, v.VehicleID, v.ProviderKind, v.WorkshopID, v.Summary, v.Notes, v.StartedOn, v.CompletedOn, v.OdometerInID, v.OdometerOutID, v.InvoiceNumber, v.Cost, v.Currency, v.PaymentSource, v.PaymentWallet, v.CardPresent, v.WorkKind, v.Expected}
+}
+
+const squawkColumns = `q."vehicle_id", q."summary", q."origin", q."notes", q."observed_on", q."observed_at", q."time_zone", q."odometer_reading_id", q."assigned_to", q."workshop_id", q."scheduled_for", q."due_on", q."review_on", q."review_odometer", q."review_unit", q."impact", q."restriction", q."reported_by", q."status", q."disposition", q."closed", q."closed_by", q."released", q."released_by"`
+
+func squawkDest(v *work.Squawk) []any {
+	return []any{&v.VehicleID, &v.Summary, &v.Origin, &v.Notes, &v.ObservedOn, &v.ObservedAt, &v.TimeZone, &v.OdometerReadingID, &v.AssignedTo, &v.WorkshopID, &v.ScheduledFor, &v.DueOn, &v.ReviewOn, &v.ReviewOdometer, &v.ReviewUnit, &v.Impact, &v.Restriction, &v.ReportedBy, &v.Status, &v.Disposition, &v.Closed, &v.ClosedBy, &v.Released, &v.ReleasedBy}
+}
+
+const squawkInsert = `INSERT INTO public.squawks (id, "vehicle_id", "summary", "origin", "notes", "observed_on", "observed_at", "time_zone", "odometer_reading_id", "assigned_to", "workshop_id", "scheduled_for", "due_on", "review_on", "review_odometer", "review_unit", "impact", "restriction", "reported_by", "status")
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`
+const squawkInsertCount = 20
+const squawkUpdate = `UPDATE public.squawks SET "summary"=$3, "origin"=$4, "notes"=$5, "observed_on"=$6, "observed_at"=$7, "time_zone"=$8, "odometer_reading_id"=$9, "assigned_to"=$10, "workshop_id"=$11, "scheduled_for"=$12, "due_on"=$13, "review_on"=$14, "review_odometer"=$15, "review_unit"=$16, "impact"=$17, "restriction"=$18, "status"=$20, "disposition"=$21, "closed"=$22, "closed_by"=$23, "released"=$24, "released_by"=$25
+    WHERE id=$1 AND deleted IS NULL AND "vehicle_id" IS NOT DISTINCT FROM $2 AND "reported_by" IS NOT DISTINCT FROM $19`
+
+func squawkArgs(id pgtype.UUID, v work.Squawk) []any {
+	return []any{id, v.VehicleID, v.Summary, v.Origin, v.Notes, v.ObservedOn, v.ObservedAt, v.TimeZone, v.OdometerReadingID, v.AssignedTo, v.WorkshopID, v.ScheduledFor, v.DueOn, v.ReviewOn, v.ReviewOdometer, v.ReviewUnit, v.Impact, v.Restriction, v.ReportedBy, v.Status, v.Disposition, v.Closed, v.ClosedBy, v.Released, v.ReleasedBy}
 }
 
 const fillColumns = `f."vehicle_id", f."odometer_reading_id", f."filled_on", f."filled_at", f."time_zone", f."volume", f."volume_unit", f."cost", f."currency", f."partial", f."fuel_economy_reset", f."fuel_grade", f."station", f."brand", f."latitude", f."longitude", f."location_accuracy_m", f."location_source", f."temperature_c", f."elevation_m", f."payment_source", f."payment_wallet", f."card_present", f."notes"`
@@ -118,7 +181,15 @@ func archiveGrants() []writeGrants {
 		{"public.odometer_readings", []string{"id", "vehicle_id", "observed_on", "reading", "unit", "observed_at", "time_zone"}, []string{"observed_on", "reading", "unit", "observed_at", "time_zone", "vehicle_id", "deleted"}},
 		{"public.registrations", []string{"id", "vehicle_id", "jurisdiction", "registration_class", "plate", "issued_on", "starts_on", "expires_on", "remind_on", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes"}, []string{"jurisdiction", "registration_class", "plate", "issued_on", "starts_on", "expires_on", "remind_on", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes", "vehicle_id", "deleted"}},
 		{"public.media", []string{"id", "content_type", "original_filename", "source", "source_reference", "content"}, []string{"content_type", "original_filename", "source", "source_reference", "deleted"}},
-		{"public.media_attachments", []string{"id", "media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "caption"}, []string{"caption", "deleted"}},
+		{"public.media_attachments", []string{"id", "media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "caption"}, []string{"caption", "deleted"}},
+		{"public.services", []string{"id", "name", "description"}, []string{"name", "description", "deleted"}},
+		{"public.workshops", []string{"id", "name", "notes"}, []string{"name", "notes", "deleted"}},
+		{"public.work_records", []string{"id", "vehicle_id", "provider_kind", "workshop_id", "summary", "notes", "started_on", "completed_on", "odometer_in_id", "odometer_out_id", "invoice_number", "cost", "currency", "payment_source", "payment_wallet", "card_present", "work_kind", "expected"}, []string{"provider_kind", "workshop_id", "summary", "notes", "started_on", "completed_on", "odometer_in_id", "odometer_out_id", "invoice_number", "cost", "currency", "payment_source", "payment_wallet", "card_present", "work_kind", "expected", "vehicle_id", "deleted"}},
+		{"public.squawks", []string{"id", "vehicle_id", "summary", "origin", "notes", "observed_on", "observed_at", "time_zone", "odometer_reading_id", "assigned_to", "workshop_id", "scheduled_for", "due_on", "review_on", "review_odometer", "review_unit", "impact", "restriction", "reported_by", "status"}, []string{"summary", "origin", "notes", "observed_on", "observed_at", "time_zone", "odometer_reading_id", "assigned_to", "workshop_id", "scheduled_for", "due_on", "review_on", "review_odometer", "review_unit", "impact", "restriction", "status", "disposition", "closed", "closed_by", "released", "released_by", "vehicle_id", "deleted"}},
 		{"public.fuel_fills", []string{"id", "vehicle_id", "odometer_reading_id", "filled_on", "filled_at", "time_zone", "volume", "volume_unit", "cost", "currency", "partial", "fuel_economy_reset", "fuel_grade", "station", "brand", "latitude", "longitude", "location_accuracy_m", "location_source", "temperature_c", "elevation_m", "payment_source", "payment_wallet", "card_present", "notes"}, []string{"odometer_reading_id", "filled_on", "filled_at", "time_zone", "volume", "volume_unit", "cost", "currency", "partial", "fuel_economy_reset", "fuel_grade", "station", "brand", "latitude", "longitude", "location_accuracy_m", "location_source", "temperature_c", "elevation_m", "payment_source", "payment_wallet", "card_present", "notes", "vehicle_id", "deleted"}},
-	}
+
+		{"public.work_record_services", []string{"work_record_id", "service_id", "notes"}, []string{"notes", "deleted"}},
+		{"public.work_record_squawks", []string{"work_record_id", "vehicle_id", "squawk_id", "outcome"}, []string{"outcome", "deleted"}},
+		{"public.work_record_technicians", []string{"work_record_id", "user_id"}, []string{"deleted"}},
+		{"public.squawk_updates", []string{"squawk_id", "user_id", "kind", "notes"}, nil}}
 }

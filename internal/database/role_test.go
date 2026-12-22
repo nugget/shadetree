@@ -157,7 +157,7 @@ func TestMediaUpgrade(t *testing.T) {
 		"UPDATE media_attachments SET vehicle_id=NULL WHERE false",
 		"UPDATE media_attachments SET odometer_reading_id=NULL WHERE false",
 		"INSERT INTO media_attachments(deleted) SELECT now() WHERE false",
-		"INSERT INTO media_attachments(work_record_id) SELECT NULL::uuid WHERE false",
+		"INSERT INTO media_attachments(measurement_id) SELECT NULL::uuid WHERE false",
 		"DELETE FROM media_attachments WHERE false",
 		"DELETE FROM media WHERE false",
 	} {
@@ -256,6 +256,52 @@ func TestRegistrationUpgrade(t *testing.T) {
 		"DELETE FROM registrations WHERE false",
 	} {
 		_, err := app.Exec(ctx, query)
+		var pe *pgconn.PgError
+		if !errors.As(err, &pe) || pe.Code != "42501" {
+			t.Errorf("expected insufficient privileges for %s, got %v", query, err)
+		}
+	}
+}
+
+func TestWorkshopUpgrade(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	db := dbtest.OpenPool(t, a.AppURL)
+	owner := dbtest.OpenPool(t, a.OwnerURL)
+	versions, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.RunMigrations(ctx, db, versions[:8], discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, `WITH tech AS (INSERT INTO users(username,display_name,disabled)
+            VALUES ('old','Historical name',now()) RETURNING id),
+        car AS (INSERT INTO vehicles(display_name) VALUES ('Car') RETURNING id),
+        job AS (INSERT INTO work_records(vehicle_id,summary,provider_kind,completed_on)
+            SELECT id,'Earlier service','in_house',CURRENT_DATE FROM car RETURNING id)
+        INSERT INTO work_record_technicians(work_record_id,user_id) SELECT job.id,tech.id FROM job,tech`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, db, discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CheckAccess(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err := db.QueryRow(ctx, `SELECT count(*)=1 FROM work_records w JOIN work_record_technicians l ON l.work_record_id=w.id
+        JOIN technicians t ON t.id=l.user_id WHERE t.name='Historical name' AND t.inactive AND w.summary='Earlier service'`).Scan(&ok); err != nil || !ok {
+		t.Fatalf("missing existing job or attribution: %v", err)
+	}
+	for _, query := range []string{
+		"SELECT preferences FROM users", "SELECT username FROM users",
+		"UPDATE squawks SET reported_by=NULL WHERE false", "UPDATE squawk_updates SET notes='' WHERE false",
+		"UPDATE media_attachments SET work_record_id=NULL WHERE false", "UPDATE media_attachments SET squawk_id=NULL WHERE false",
+		"UPDATE work_record_technicians SET user_id=NULL WHERE false", "DELETE FROM work_records WHERE false",
+	} {
+		_, err := db.Exec(ctx, query)
 		var pe *pgconn.PgError
 		if !errors.As(err, &pe) || pe.Code != "42501" {
 			t.Errorf("expected insufficient privileges for %s, got %v", query, err)

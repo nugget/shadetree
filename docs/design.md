@@ -72,6 +72,26 @@ same queries against each fresh migration.
 The [catalog test](../internal/database/records_test.go) checks writable
 Go fields against PostgreSQL column names, types and nullability.
 
+## Fleet API
+
+`GET /api/v1/vehicles` returns a `vehicles` array for any enabled account.
+An empty fleet returns `{"vehicles":[]}`. The list omits withdrawn vehicles
+and those with a retirement date. It sorts by display name in PostgreSQL's
+`C` collation, then by ID. Clients should keep the ID even when a name
+looks unique. The endpoint accepts no filters or request body.
+
+Each [summary](../internal/vehicle/vehicle.go) includes the ID and display
+name. It adds the vehicle type, make, model, trim, model year and odometer
+unit when known. The query leaves VINs, plates, serial numbers, notes and
+ownership details in the archive.
+
+The owner issues a random bearer token for an existing user. PostgreSQL
+stores its SHA-256 digest. Each request checks the credential and reads
+the account's current permissions. The account has access until the first
+of expiry, revocation or disablement. Re-enabling an account restores
+access through its unexpired, unrevoked tokens. A token carries its user's
+authority, with no separate scopes. The server has no user or token routes.
+
 ## Vehicle and odometer records
 
 A display name is enough to record a vehicle, including a trailer with
@@ -105,7 +125,7 @@ Record card presence only when known, independently of the payment wallet.
 
 The tests save a fill, an optional odometer reading and a link to an
 uploaded receipt in one transaction. They use the same retry handling
-as the measurement tests. The API and fuel economy calculations remain
+as the measurement tests. The fuel API and fuel economy calculations remain
 unimplemented.
 
 ## Measurement records

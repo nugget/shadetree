@@ -1,0 +1,95 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/store"
+)
+
+const adminURL = "SHADETREE_ADMIN_DATABASE_URL"
+const readerURL = "SHADETREE_DATABASE_URL"
+
+// An empty or partial connection string can silently select a different
+// database through the local PostgreSQL environment.
+func openArchive(ctx context.Context, key string, getenv func(string) string) (*pgxpool.Pool, error) {
+	raw := getenv(key)
+	u, err := url.Parse(raw)
+	if err != nil || (!strings.HasPrefix(raw, "postgres://") && !strings.HasPrefix(raw, "postgresql://")) ||
+		u.User.Username() == "" || u.Hostname() == "" || len(u.Path) < 2 || u.Fragment != "" {
+		return nil, fmt.Errorf("%s requires a PostgreSQL URL with username, host and database", key)
+	}
+	if key == readerURL {
+		return database.OpenReadOnly(ctx, raw)
+	}
+	return database.Open(ctx, raw)
+}
+
+func migrate(ctx context.Context, logger *slog.Logger, getenv func(string) string) error {
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	db, err := openArchive(ctx, adminURL, getenv)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	return database.Migrate(ctx, db, logger)
+}
+
+func token(ctx context.Context, args []string, output io.Writer, getenv func(string) string) error {
+	var id pgtype.UUID
+	var expiry *time.Time
+	switch {
+	case args[0] == "revoke" && len(args) == 2:
+		if err := id.Scan(args[1]); err != nil || !id.Valid || !strings.EqualFold(id.String(), args[1]) {
+			return errors.New(usage)
+		}
+	case args[0] == "issue" && (len(args) == 3 || len(args) == 4):
+		if len(args) == 4 {
+			when, err := time.Parse(time.RFC3339, args[3])
+			if err != nil || when.Nanosecond()%1000 != 0 {
+				return errors.New("expiry requires an RFC 3339 instant with at most microsecond precision")
+			}
+			expiry = &when
+		}
+	default:
+		return errors.New(usage)
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	db, err := openArchive(ctx, adminURL, getenv)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	if err := database.RequireCurrent(ctx, db); err != nil {
+		return err
+	}
+	if args[0] == "revoke" {
+		return store.RevokeToken(ctx, db, id)
+	}
+	id, secret, err := store.IssueToken(ctx, db, args[1], args[2], expiry)
+	if err != nil {
+		return err
+	}
+	if err := json.NewEncoder(output).Encode(struct {
+		ID    pgtype.UUID `json:"id"`
+		Token string      `json:"token"`
+	}{id, secret}); err != nil {
+		// The write may be partial. Never echo the writer's error or secret.
+		return fmt.Errorf("token issued but output failed, revoke ID %s", id.String())
+	}
+	return nil
+}

@@ -6,16 +6,19 @@ attention next, and which records support each answer.
 
 ## Status
 
-This branch is a clean rewrite. The command currently supports
-`shadetree version` only. It has no server, importer or upgrade path from
-the earlier application. Integration tests install the
-[archive schema](internal/database/migrations/0001_archive.sql) in fresh
-databases. Go records cover
+The rewrite serves one authenticated read on loopback.
+`GET /api/v1/vehicles` lists the active fleet. The
+[development setup](docs/install.md#local-fleet-api) uses a fresh PostgreSQL
+database, a separate reader role and a token issued on the command line.
+There are no API writes, importer or upgrade path from earlier releases.
+
+Go records cover
 [vehicles and odometer readings](internal/vehicle/vehicle.go),
 [fuel fills](internal/fuel/fill.go),
 [measurements](internal/measurement/measurement.go) and
-[media and attachments](internal/media/media.go). Their write and read
-paths are test fixtures.
+[media and attachments](internal/media/media.go). Writes to these records
+are still test fixtures.
+
 Keep existing installations on their published release and follow its
 [operator instructions](docs/install.md).
 
@@ -35,8 +38,9 @@ retry an uncertain submission and find the evidence again.
    relationships, attribution and reporting queries with synthetic records.
 3. **Go records.** Check types against the schema and round-trip real use
    cases through JSON and PostgreSQL.
-4. **API.** Authenticate local users by token. Write each operation in one
-   transaction. Build a vehicle history from documents through the API.
+4. **API.** Token authentication and the active fleet list work locally.
+   Next, write each operation in one transaction and build a vehicle
+   history from documents through the API.
 5. **Operation.** Rehearse backup, restore and data transfer on a separate
    installation before considering a cutover.
 

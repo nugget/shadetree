@@ -1,7 +1,8 @@
-// Command shadetree reports the build identity of the rewrite.
+// Command shadetree serves the local fleet API and administers a fresh archive.
 //
-// Run shadetree version to write one JSON object to standard output.
-// This command reads no configuration and never opens a database.
+// Run shadetree version for the build identity without configuration. Use
+// migrate and token with the owner database URL and serve with a separate
+// reader URL. Only token issue prints a secret. Keep its output private.
 package main
 
 import (
@@ -13,7 +14,6 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	"slices"
 	"syscall"
 
 	"github.com/nugget/shadetree/internal/buildinfo"
@@ -37,26 +37,34 @@ func main() {
 // excludes the program name. The command's result goes to stdout and JSON
 // slog events to stderr. On failure it logs exactly one "command failed" event
 // and returns that same error; it never exits the process.
-func runme(ctx context.Context, stdout, stderr io.Writer, args []string, _ func(string) string) error {
+func runme(ctx context.Context, stdout, stderr io.Writer, args []string, getenv func(string) string) error {
 	logger := slog.New(slog.NewJSONHandler(stderr, nil))
-	if err := runCommand(ctx, args, stdout); err != nil {
+	if err := runCommand(ctx, args, stdout, logger, getenv); err != nil {
 		logger.ErrorContext(ctx, "command failed", "error", err)
 		return err
 	}
 	return nil
 }
 
-const usage = "usage: shadetree version"
+const usage = "usage: shadetree version | migrate | token issue USER NAME [EXPIRY] | token revoke ID | serve"
 
-func runCommand(ctx context.Context, args []string, output io.Writer) error {
+func runCommand(ctx context.Context, args []string, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
 	if err := ctx.Err(); err != nil {
 		return fmt.Errorf("command canceled: %w", err)
 	}
-	if !slices.Equal(args, []string{"version"}) {
+	switch {
+	case len(args) == 1 && args[0] == "version":
+		if err := json.NewEncoder(output).Encode(buildinfo.Read()); err != nil {
+			return fmt.Errorf("write build identity: %w", err)
+		}
+		return nil
+	case len(args) == 1 && args[0] == "serve":
+		return serve(ctx, logger, getenv)
+	case len(args) == 1 && args[0] == "migrate":
+		return migrate(ctx, logger, getenv)
+	case len(args) >= 2 && args[0] == "token":
+		return token(ctx, args[1:], output, getenv)
+	default:
 		return errors.New(usage)
 	}
-	if err := json.NewEncoder(output).Encode(buildinfo.Read()); err != nil {
-		return fmt.Errorf("write build identity: %w", err)
-	}
-	return nil
 }

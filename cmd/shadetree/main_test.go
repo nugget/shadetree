@@ -23,9 +23,9 @@ func TestRunme(t *testing.T) {
 		{name: "missing command", wantErr: usage},
 		{name: "unknown command", args: []string{"frobnicate"}, wantErr: usage},
 		{name: "extra argument", args: []string{"version", "extra"}, wantErr: usage},
-		{name: "legacy server", args: []string{"serve"}, wantErr: usage},
+		{name: "extra server argument", args: []string{"serve", "extra"}, wantErr: usage},
 		{name: "legacy importer", args: []string{"import", "roadtrip"}, wantErr: usage},
-		{name: "legacy token", args: []string{"token", "revoke", "private"}, wantErr: usage},
+		{name: "invalid token ID", args: []string{"token", "revoke", "private"}, wantErr: usage},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

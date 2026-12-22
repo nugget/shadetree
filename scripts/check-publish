@@ -9,7 +9,7 @@ done
 stubdir=$(mktemp -d)
 trap 'rm -rf "$stubdir"' EXIT
 export stubdir
-unset branch dirty tip ci weekly result observed
+unset branch dirty tip ci weekly result observed login owner
 export GITHUB_SHA=0123456789abcdef0123456789abcdef01234567
 export GITHUB_REPOSITORY=owner/archive GITHUB_REPOSITORY_OWNER=owner
 export GITHUB_ACTOR=owner GITHUB_TRIGGERING_ACTOR=owner GITHUB_REF=refs/heads/main
@@ -33,6 +33,8 @@ cat > "$stubdir/gh" <<'EOF'
 #!/bin/sh
 set -eu
 case "$*" in
+    'api user --jq .login // empty') echo "${login-$GITHUB_ACTOR}" ;;
+    'api repos/{owner}/{repo} --jq .owner.login // empty') echo "${owner-$GITHUB_REPOSITORY_OWNER}" ;;
     "run list --workflow ci.yml --branch main --commit $GITHUB_SHA "*) echo "${ci-10 completed/success}" ;;
     "run list --workflow weekly.yml --branch main --commit $GITHUB_SHA "*) echo "${weekly-}" ;;
     "api repos/$GITHUB_REPOSITORY/git/ref/heads/main "*) echo "${tip-$GITHUB_SHA}" ;;
@@ -74,6 +76,17 @@ reject() {
         exit 1
     fi
 }
+
+# An account with write access can dispatch a run that GitHub will skip.
+# Both command modes should explain the mismatch before waiting for CI.
+reject env login=editor ci='10 in_progress/' scripts/latest
+grep -Fq 'authenticated as editor' "$stubdir/unexpected"
+grep -Fq 'requires owner' "$stubdir/unexpected"
+reject env login=editor scripts/latest --dry-run
+grep -Fq 'authenticated as editor' "$stubdir/unexpected"
+reject env login='' scripts/latest
+reject env owner='' scripts/latest --dry-run
+test ! -e "$stubdir/calls"
 
 # Latest binds the dispatch to the checked commit and watches that run.
 reject scripts/latest v1.0.0

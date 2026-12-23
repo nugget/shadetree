@@ -61,6 +61,8 @@ cover vehicle rules, service milestone credits and handbook attachments.
 cover both records, their attachments and event links on squawks.
 [Wheel and tire grants](../internal/database/migrations/0013_wheels_tires.sql)
 cover equipment, mountings, changes, installations, mileage and receipts.
+[Installation bounds](../internal/database/migrations/0014_wheel_distance_bounds.sql)
+exclude readings outside a wheel's time on the vehicle from tire mileage.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -805,6 +807,11 @@ succeed or fail together. Include the current mounting when one exists.
 Omit the reading when unknown. A supplied `wheel_set_id` must contain
 every incoming wheel. Later regrouping leaves history intact.
 
+A wheel can move to another vehicle at the instant it comes off the first.
+The two periods cannot overlap. Shadetree compares exact times when both
+are known and uses local dates otherwise. A date-only handoff can happen
+on the same day.
+
 To remove a wheel for storage, use `{"position":"left_front","remove":true}`.
 To replace the tire on that rim, first record the removal, PUT the old
 mounting with `dismounted_on`, then create a new tire and mounting and
@@ -821,7 +828,10 @@ GET `/vehicles/{id}/wheel-changes` for the vehicle's latest changes first.
 GET `/wheel-changes/{id}` and use its ETag to correct dates, meter links,
 notes or service links with PUT. Keep the same vehicle and preserve order.
 Only the latest change can have its positions corrected or be withdrawn.
-Withdrawal restores previous positions if those assemblies remain available.
+You can correct the incoming wheel even if the outgoing wheel is now
+on another vehicle. Omit a position to restore its previous assembly.
+Withdrawal restores all previous positions. Both operations fail if
+an assembly they need to restore is unavailable.
 
 ### Read tire mileage and evidence
 
@@ -829,7 +839,10 @@ Withdrawal restores previous positions if those assemblies remain available.
   by history. Follow `next_offset` here and on the changes list.
   `from_reading_id` and `through_reading_id` identify the evidence for
   `distance_km`. An open period uses the latest unambiguous later reading.
-  Missing, ambiguous or reversed readings leave distance unknown.
+  Both readings must fall within the installation period, including its
+  endpoints. Missing, ambiguous, reversed or out-of-period evidence leaves
+  distance unknown. Reading IDs stay visible for corrections. Editing a
+  reading or a checkpoint recalculates the distance.
 - GET `/tire-mileage` for each tire's `known_miles` and `known_km`, rounded
   once after summing measured periods. Check `incomplete` before quoting a
   total. No measured periods means both totals are absent. A measured zero

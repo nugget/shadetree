@@ -168,8 +168,10 @@ commit messages, pull requests, issues, and release notes.
 - A mounting pairs a tire and wheel through storage. Only installations
   earn mileage. Save all positions of one change together, closing outgoing
   periods first. Enter changes oldest first. Only the latest change on a
-  vehicle can be undone or have its positions corrected. Keep missing
-  distances unknown and round only the summed tire mileage.
+  vehicle can be undone or have its positions corrected. Keep outgoing
+  periods closed at positions still affected by a correction. Compare
+  known instants, otherwise local dates. Readings outside an installation
+  leave distance unknown. Round only the summed tire mileage.
 - Save an observation and its readings in one transaction. Use stable
   reading IDs and the set ETag for corrections and withdrawals. Preserve
   decimal scale, comparisons, trace findings, explicit false and zero.

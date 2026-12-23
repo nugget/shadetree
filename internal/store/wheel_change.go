@@ -75,7 +75,9 @@ func change(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (wheel
 
 // CreateWheelChange appends a checkpoint in chronological order. A failure
 // at any position rolls back the entire swap. An exact retry returns the
-// original ID even after later changes or withdrawal.
+// original ID even after later changes or withdrawal. A wheel can move
+// between vehicles at the same instant. If either time is unknown, the
+// transfer can occur on the same local day.
 func CreateWheelChange(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, c wheel.Change) (pgtype.UUID, error) {
 	if err := c.Validate(); err != nil {
 		return pgtype.UUID{}, err
@@ -137,7 +139,8 @@ func requireLatest(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
 
 // ReplaceWheelChange corrects the checkpoint on its original vehicle at
 // the version from [WheelChange]. Only the latest change may revise
-// positions. Older readings, dates and service links remain editable.
+// positions. Omitted positions revert to their previous assemblies if
+// available. Older readings, dates and service links remain editable.
 func ReplaceWheelChange(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, c wheel.Change) error {
 	if err := c.Validate(); err != nil {
 		return err
@@ -150,7 +153,7 @@ func ReplaceWheelChange(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.
 			return err
 		}
 		if !samePositions(old.Positions, c.Positions) {
-			if err := undoPositions(ctx, tx, id); err != nil {
+			if err := resetPositions(ctx, tx, id, c.Positions); err != nil {
 				return err
 			}
 			return fitPositions(ctx, tx, id, c)
@@ -190,7 +193,7 @@ func samePositions(a, b []wheel.Fitment) bool {
 // [WheelChange]. It cannot restore an unavailable wheel or pairing.
 func WithdrawWheelChange(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string) error {
 	return editHistory(ctx, db, actor, id, version, change, func(tx pgx.Tx, old wheel.Change) error {
-		if err := undoPositions(ctx, tx, id); err != nil {
+		if err := resetPositions(ctx, tx, id, nil); err != nil {
 			return err
 		}
 		if err := checkPeriods(ctx, tx, old.VehicleID); err != nil {
@@ -201,23 +204,33 @@ func WithdrawWheelChange(ctx context.Context, db *pgxpool.Pool, actor, id pgtype
 	})
 }
 
-func undoPositions(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
+// Reopen only the outgoing positions omitted from the replacement.
+// A wheel still removed at this checkpoint may now be on another car.
+// Withdrawal supplies no positions, so it restores every outgoing wheel.
+func resetPositions(ctx context.Context, tx pgx.Tx, id pgtype.UUID, replacement []wheel.Fitment) error {
 	if err := requireLatest(ctx, tx, id); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, "UPDATE public.wheel_installations SET deleted=now() WHERE installed_change_id=$1 AND deleted IS NULL", id); err != nil {
 		return recordError(err)
 	}
-	_, err := tx.Exec(ctx, `UPDATE public.wheel_installations SET removed_change_id=NULL WHERE removed_change_id=$1 AND deleted IS NULL`, id)
+	keep := make([]string, len(replacement))
+	for i, p := range replacement {
+		keep[i] = p.Position
+	}
+	_, err := tx.Exec(ctx, `UPDATE public.wheel_installations SET removed_change_id=NULL
+        WHERE removed_change_id=$1 AND deleted IS NULL AND position<>ALL($2::text[])`, id, keep)
 	return recordError(err)
 }
 
 func fitPositions(ctx context.Context, tx pgx.Tx, id pgtype.UUID, c wheel.Change) error {
 	// Close every outgoing period before opening any. A rotation can
 	// then reuse wheels that were installed at different positions.
+	// A correction may already have closed a position at this checkpoint.
 	for _, p := range c.Positions {
 		tag, err := tx.Exec(ctx, `UPDATE public.wheel_installations SET removed_change_id=$1
-            WHERE vehicle_id=$2 AND position=$3 AND removed_change_id IS NULL AND deleted IS NULL`, id, c.VehicleID, p.Position)
+            WHERE vehicle_id=$2 AND position=$3 AND deleted IS NULL
+            AND (removed_change_id IS NULL OR removed_change_id=$1)`, id, c.VehicleID, p.Position)
 		if err != nil {
 			return recordError(err)
 		}
@@ -266,6 +279,7 @@ func checkPeriods(ctx context.Context, tx pgx.Tx, vehicleID pgtype.UUID) error {
              JOIN public.wheel_changes x ON x.id=j.installed_change_id
              LEFT JOIN public.wheel_changes y ON y.id=j.removed_change_id
              WHERE j.wheel_id=i.wheel_id AND j.vehicle_id<>i.vehicle_id AND j.deleted IS NULL
-             AND coalesce(y.performed_on,'infinity')>a.performed_on AND coalesce(b.performed_on,'infinity')>x.performed_on)))`,
+             AND (y.id IS NULL OR coalesce(y.performed_at>a.performed_at, y.performed_on>a.performed_on))
+             AND (b.id IS NULL OR coalesce(b.performed_at>x.performed_at, b.performed_on>x.performed_on)))))`,
 		"installation conflicts with mounting dates, retirement or another vehicle", vehicleID)
 }

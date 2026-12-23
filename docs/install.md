@@ -313,6 +313,10 @@ and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
 
+Migration `0014` updates the wheel distance view. A tire can show fewer
+known miles or an incomplete total if a reading falls outside an installation.
+The original readings and links remain available for correction.
+
 Migration `0013` grants access to wheels, tires, mounting and installation
 history, mileage and tire attachments. Service credits now include
 `work_record_service_id`. Existing records and tokens stay unchanged.

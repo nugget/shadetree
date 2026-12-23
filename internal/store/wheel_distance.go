@@ -11,8 +11,9 @@ import (
 )
 
 // InstallationEntry shows one installation period and its distance
-// evidence. A nil DistanceKM means the endpoint readings cannot establish
-// a distance. A nil TireID leaves the tire unknown.
+// evidence. Readings outside the installation period retain their IDs
+// but leave DistanceKM nil, as do missing or reversed readings. A nil
+// TireID leaves the tire unknown.
 type InstallationEntry struct {
 	ID pgtype.UUID `json:"id"`
 	wheel.Installation

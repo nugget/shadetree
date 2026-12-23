@@ -429,7 +429,7 @@ func decimalSchema(t *testing.T, name string) map[string]any {
 		prop["minimum"] = 0
 	case "distance_km":
 		prop["minimum"], prop["multipleOf"] = 0, 0.0000000001
-		prop["description"] = "Distance between usable readings. Omitted when unknown."
+		prop["description"] = "Distance between ordered readings within the installation period. Omitted when unknown."
 	case "volume":
 		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 100000
 	case "first_distance", "interval_distance":

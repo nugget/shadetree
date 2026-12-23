@@ -45,8 +45,9 @@ unloading can still point to the track day.
 
 [Track wheels and tires](docs/design.md#wheels-and-tires) across street,
 rain and track sets. Record a rotation or swap at one odometer reading.
-Tire mileage excludes time in storage and flags incomplete totals.
-Keep replacement receipts and wear measurements with each tire.
+Shadetree calculates mileage from readings taken while each tire was
+on the vehicle and flags incomplete totals. Keep replacement receipts
+and wear measurements with each tire.
 
 Record a [measurement](docs/design.md#measurement-records) at any time.
 Save one tread depth, all four pad thicknesses or a whole oil analysis

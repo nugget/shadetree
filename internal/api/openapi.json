@@ -1691,7 +1691,7 @@
         "additionalProperties": false,
         "properties": {
           "distance_km": {
-            "description": "Distance between usable readings. Omitted when unknown.",
+            "description": "Distance between ordered readings within the installation period. Omitted when unknown.",
             "minimum": 0,
             "multipleOf": 1e-10,
             "type": "number"
@@ -10010,7 +10010,7 @@
           "Wheels and tires"
         ],
         "summary": "Create a wheel change",
-        "description": "Enter changes oldest first. Include all affected positions with a shared odometer_reading_id when available. A selected wheel_set_id must contain all incoming wheels. Use remove set to true to leave a position empty. Include the current tire_mounting_id when known. Supply work_record_id and service_id together to link performed work on the vehicle.\n\nMinimum role is **member**.",
+        "description": "Enter changes oldest first. Include all affected positions with a shared odometer_reading_id when available. A selected wheel_set_id must contain all incoming wheels. A transfer cannot overlap use on another vehicle. Compare instants when both are known, otherwise local dates. Use remove set to true to leave a position empty. Include the current tire_mounting_id when known. Supply work_record_id and service_id together to link performed work on the vehicle.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -10186,7 +10186,7 @@
           "Wheels and tires"
         ],
         "summary": "Replace a wheel change",
-        "description": "Keep vehicle_id and include all positions. Only the latest change allows different positions. Correct dates in order. Changing the reading recalculates mileage. Supply the current quoted ETag in If-Match. Omitted fields clear.\n\nMinimum role is **member**.",
+        "description": "Keep vehicle_id and list all positions still affected. Only the latest change allows different positions. Omitting a position restores its prior assembly if available. Correct dates in order. Changing the reading recalculates mileage. Supply the current quoted ETag in If-Match. Omitted fields clear.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -10346,7 +10346,7 @@
           "Wheels and tires"
         ],
         "summary": "List wheel installations",
-        "description": "Current positions first, followed by earlier periods. Missing distance means unknown. Check from_reading_id and through_reading_id for the evidence. Follow next_offset for more.\n\nMinimum role is **viewer**.",
+        "description": "Current positions first, followed by earlier periods. Readings before installation or after removal leave the distance unknown. Check from_reading_id and through_reading_id for the evidence. Follow next_offset for more.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {

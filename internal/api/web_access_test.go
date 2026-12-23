@@ -131,23 +131,45 @@ func TestWebAccessScope(t *testing.T) {
 	other.call(t, 404, "DELETE", keysPath+"/"+id, nil)
 	other.call(t, 404, "PATCH", keysPath+"/"+id, keyLabel{"Not mine"})
 	b.call(t, 200, "GET", "/me", nil)
-	for _, tc := range []struct{ change, path string }{
-		{`UPDATE sessions SET added=now()-interval '6 minutes' WHERE id=$1`, enroll + "begin"},
-		{`UPDATE sessions SET last_active_at=now()-interval '16 minutes' WHERE id=$1`, "/me"},
-		{`UPDATE sessions SET last_active_at=now()-interval '31 days' WHERE id=$1`, "/me"},
-		{`UPDATE sessions SET added=now()-interval '100 days',expires=now()-interval '1 day' WHERE id=$1`, "/me"},
+	for _, change := range []string{
+		`UPDATE sessions SET last_active_at=now()-interval '16 minutes' WHERE id=$1`,
+		`UPDATE sessions SET last_active_at=now()-interval '31 days' WHERE id=$1`,
+		`UPDATE sessions SET added=now()-interval '100 days',expires=now()-interval '1 day' WHERE id=$1`,
 	} {
-		if _, err := owner.Exec(ctx, tc.change, b.session); err != nil {
+		if _, err := owner.Exec(ctx, change, b.session); err != nil {
 			t.Fatal(err)
 		}
-		if tc.path == "/me" {
-			b.call(t, 401, "GET", tc.path, nil)
-			b.login(t, key)
-		} else {
-			b.call(t, 401, "POST", tc.path, nil)
-			b.call(t, 401, "DELETE", keysPath+"/"+id, nil)
-		}
+		b.call(t, 401, "GET", "/me", nil)
+		b.login(t, key)
 	}
+}
+
+func TestPasskeyVerificationIsLocalToSession(t *testing.T) {
+	t.Parallel()
+	b, owner, link := webFixture(t)
+	key := b.register(t, link)
+	var id string
+	if err := owner.QueryRow(t.Context(), `SELECT passkey_id::text FROM sessions WHERE id=$1`, b.session).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	other := &browser{h: b.h}
+	for _, change := range []string{
+		`UPDATE sessions SET passkey_verified_at=now()-interval '6 minutes' WHERE id=$1`,
+		`UPDATE sessions SET passkey_verified_at=NULL WHERE id=$1`,
+	} {
+		pending := b.begin(t, enroll, "")
+		if _, err := owner.Exec(t.Context(), change, b.session); err != nil {
+			t.Fatal(err)
+		}
+		// A new sign-in with the same synced key must not renew this browser's proof.
+		other.login(t, key)
+		b.call(t, 200, "GET", "/me", nil)
+		b.finish(t, enroll, pending, generatePasskey(t), 401)
+		b.call(t, 401, "POST", enroll+"begin", nil)
+		b.call(t, 401, "DELETE", keysPath+"/"+id, nil)
+		b.login(t, key)
+	}
+	b.register(t, "")
 }
 
 func TestLinkRace(t *testing.T) {

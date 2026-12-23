@@ -23,22 +23,23 @@ type Passkey struct {
 }
 
 // Session describes a signed-in browser, including its absolute expiry.
-// The idle timeout or a revocation can end access earlier.
+// The idle timeout or a revocation can end access earlier. PasskeyID
+// identifies the signing credential when present. Use ID to sign out.
 type Session struct {
-	ID         pgtype.UUID `json:"id"`
-	PasskeyID  pgtype.UUID `json:"passkey_id"`
-	Name       string      `json:"name"`
-	Personal   bool        `json:"personal"`
-	Added      time.Time   `json:"added"`
-	LastActive time.Time   `json:"last_active_at"`
-	Expires    time.Time   `json:"expires"`
-	Current    bool        `json:"current"`
+	ID         pgtype.UUID  `json:"id"`
+	PasskeyID  *pgtype.UUID `json:"passkey_id,omitempty"`
+	Name       string       `json:"name"`
+	Personal   bool         `json:"personal"`
+	Added      time.Time    `json:"added"`
+	LastActive time.Time    `json:"last_active_at"`
+	Expires    time.Time    `json:"expires"`
+	Current    bool         `json:"current"`
 }
 
 // Passkeys lists the authenticated account's active keys, newest first.
 func Passkeys(ctx context.Context, db *pgxpool.Pool, l Login) ([]Passkey, error) {
-	rows, err := db.Query(ctx, `SELECT id,name,added,last_used_at,id=$2 FROM public.passkeys
-        WHERE user_id=$1 AND revoked IS NULL ORDER BY added DESC,id`, l.Actor.ID, l.Key)
+	rows, err := db.Query(ctx, `SELECT id,name,added,last_used_at,id IS NOT DISTINCT FROM $2 FROM public.passkeys
+        WHERE user_id=$1 AND revoked IS NULL ORDER BY added DESC,id`, l.Actor.ID, l.PasskeyID)
 	if err != nil {
 		return nil, webError("query passkeys", err)
 	}
@@ -48,9 +49,8 @@ func Passkeys(ctx context.Context, db *pgxpool.Pool, l Login) ([]Passkey, error)
 
 // Sessions lists the authenticated account's active sessions by most recent use.
 func Sessions(ctx context.Context, db *pgxpool.Pool, l Login) ([]Session, error) {
-	rows, err := db.Query(ctx, `SELECT s.id,k.id,s.name,s.personal,s.added,s.last_active_at,s.expires,s.id=$2
-        FROM public.sessions s JOIN public.passkeys k ON k.id=s.passkey_id
-        WHERE k.user_id=$1 AND `+activeSession+` ORDER BY s.last_active_at DESC,s.id`, l.Actor.ID, l.ID)
+	rows, err := db.Query(ctx, `SELECT s.id,s.passkey_id,s.name,s.personal,s.added,s.last_active_at,s.expires,s.id=$2
+        FROM public.sessions s WHERE s.user_id=$1 AND `+activeSession+` ORDER BY s.last_active_at DESC,s.id`, l.Actor.ID, l.ID)
 	if err != nil {
 		return nil, webError("query sessions", err)
 	}
@@ -58,15 +58,14 @@ func Sessions(ctx context.Context, db *pgxpool.Pool, l Login) ([]Session, error)
 	return list, webError("read sessions", err)
 }
 
-func changeAccess(ctx context.Context, db *pgxpool.Pool, l Login, fresh bool, change func(pgx.Tx) error) error {
+func changeAccess(ctx context.Context, db *pgxpool.Pool, l Login, requireRecentPasskey bool, change func(pgx.Tx) error) error {
 	err := database.Write(ctx, db, l.Actor.ID, func(tx pgx.Tx) error {
 		if err := lockAccount(ctx, tx, l.Actor.ID); err != nil {
 			return err
 		}
-		query := `SELECT FROM public.sessions s JOIN public.passkeys k ON k.id=s.passkey_id
-            WHERE k.user_id=$1 AND s.id=$2 AND ` + activeSession
-		if fresh {
-			query = recentSession
+		query := ownedSession
+		if requireRecentPasskey {
+			query = recentPasskeySession
 		}
 		var ok bool
 		if err := tx.QueryRow(ctx, "SELECT EXISTS ("+query+")", l.Actor.ID, l.ID).Scan(&ok); err != nil {
@@ -85,7 +84,7 @@ func changeAccess(ctx context.Context, db *pgxpool.Pool, l Login, fresh bool, ch
 func SignOut(ctx context.Context, db *pgxpool.Pool, l Login, target pgtype.UUID) error {
 	return changeAccess(ctx, db, l, false, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `UPDATE public.sessions s SET revoked=statement_timestamp()
-            FROM public.passkeys k WHERE s.passkey_id=k.id AND k.user_id=$1 AND s.revoked IS NULL
+            WHERE s.user_id=$1 AND s.revoked IS NULL
             AND (s.id=$2 OR ($2::uuid IS NULL AND s.id<>$3))`, l.Actor.ID, target, l.ID)
 		if err == nil && target.Valid && tag.RowsAffected() == 0 {
 			return ErrRecordNotFound
@@ -109,7 +108,8 @@ func RenamePasskey(ctx context.Context, db *pgxpool.Pool, l Login, key pgtype.UU
 var ErrLastPasskey = errors.New("cannot revoke the last passkey")
 
 // RevokePasskey disables a credential and all its sessions atomically.
-// Require a recent sign-in. Return [ErrLastPasskey] if it is the only key.
+// Require passkey verification on this session within five minutes.
+// Return [ErrLastPasskey] if it is the only key.
 func RevokePasskey(ctx context.Context, db *pgxpool.Pool, l Login, key pgtype.UUID) error {
 	if !key.Valid {
 		return ErrRecordNotFound
@@ -139,8 +139,7 @@ func revokeKeys(ctx context.Context, tx pgx.Tx, user, key pgtype.UUID) error {
 	if key.Valid && tag.RowsAffected() == 0 {
 		return ErrRecordNotFound
 	}
-	_, err = tx.Exec(ctx, `UPDATE public.sessions s SET revoked=statement_timestamp()
-        FROM public.passkeys k WHERE s.passkey_id=k.id AND k.user_id=$1
-        AND ($2::uuid IS NULL OR k.id=$2) AND s.revoked IS NULL`, user, key)
+	_, err = tx.Exec(ctx, `UPDATE public.sessions SET revoked=statement_timestamp()
+        WHERE user_id=$1 AND ($2::uuid IS NULL OR passkey_id=$2) AND revoked IS NULL`, user, key)
 	return err
 }

@@ -15,8 +15,9 @@ trace the last oil change back to the invoice and see when the next one is due.
 ## Status
 
 People can [sign in with a passkey](docs/install.md#browser-sign-in) over HTTPS.
-The API lists each signed-in browser as a device. A synced passkey can sign
-in on a new browser. Integrations can keep using bearer tokens.
+The API lists each signed-in browser as a device on your account. A synced
+passkey can sign in on a new browser. Sign out one browser or revoke the
+passkey to sign out every browser using it. Integrations can keep using bearer tokens.
 
 Everyone signed in can read the shared fleet and download original files.
 The [fleet list](docs/design.md#fleet-api) shows active vehicles by

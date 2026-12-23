@@ -216,6 +216,11 @@ func TestWebPasskeys(t *testing.T) {
 	if err := json.Unmarshal(b.call(t, 200, "GET", keysPath, nil), &keys); err != nil || len(keys.Passkeys) != 1 || keys.Passkeys[0].LastUsed == nil {
 		t.Fatal("expected one key with login")
 	}
+	for _, session := range sessions.Sessions {
+		if session.PasskeyID == nil || *session.PasskeyID != keys.Passkeys[0].ID {
+			t.Fatal("browser session lost its signing passkey")
+		}
+	}
 	path := keysPath + "/" + keys.Passkeys[0].ID.String()
 	b.call(t, 204, "PATCH", path, keyLabel{"Backup"})
 	b.call(t, 409, "DELETE", path, nil)
@@ -246,6 +251,14 @@ func TestWebPasskeys(t *testing.T) {
 		t.Fatal("logout retained a cookie")
 	}
 	third.call(t, 401, "GET", "/me", nil)
+}
+
+func TestSessionWithoutPasskeyID(t *testing.T) {
+	t.Parallel()
+	raw, err := json.Marshal(store.Session{})
+	if err != nil || bytes.Contains(raw, []byte("passkey_id")) {
+		t.Fatalf("absent credential should be omitted from the session representation: %v", err)
+	}
 }
 
 func TestEnrollmentVerification(t *testing.T) {

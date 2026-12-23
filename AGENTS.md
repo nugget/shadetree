@@ -145,8 +145,11 @@ commit messages, pull requests, issues, and release notes.
 - Apply `auth.Middleware` before reading protected bodies. Keep browser
   access opt-in under one configured HTTPS origin. Require a session cookie
   and explicit session ID on archive requests using browser authentication.
-  A device is one revocable browser session. Bearer tokens cannot manage
-  passkeys or sessions. Issue enrollment and recovery links only on the CLI.
+  A device is one revocable browser session owned by a local user. Enforce
+  ownership of its signing credential in PostgreSQL. Use the session ID
+  for device actions. Require recent passkey verification on that session
+  to add or revoke keys. Bearer tokens cannot manage passkeys or sessions.
+  Issue enrollment and recovery links only on the CLI.
   Consume a link in the same transaction that registers its key.
 - Scope `/me` to the authenticated actor. All roles can edit their own
   preferences. Preserve omitted and unrelated keys on PATCH and reset

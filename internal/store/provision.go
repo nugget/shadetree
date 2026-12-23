@@ -67,7 +67,7 @@ func RevokeLink(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) error {
 }
 
 // Enrollment binds one challenge to an enabled account and either a link
-// or a recently authenticated session. Keep the entire value server-side.
+// or a session with recent passkey verification. Keep the entire value server-side.
 type Enrollment struct {
 	Handle              []byte
 	Name                string
@@ -78,33 +78,31 @@ type Enrollment struct {
 
 const liveLink = ` revoked IS NULL AND consumed_at IS NULL AND expires > statement_timestamp()`
 
-// LinkEnrollment validates a secret without consuming it. A link grants
-// permission to enroll only, with no archive access.
-func LinkEnrollment(ctx context.Context, db *pgxpool.Pool, site *passkey.Site, secret string) (Enrollment, error) {
+// LinkEnrollment validates a secret for the configured HTTPS origin without
+// consuming it. A link grants permission to enroll only, with no archive access.
+func LinkEnrollment(ctx context.Context, db *pgxpool.Pool, origin, secret string) (Enrollment, error) {
+	if origin == "" || secret == "" {
+		return Enrollment{}, ErrUnauthorized
+	}
 	var e Enrollment
 	digest := sha256.Sum256([]byte(secret))
 	err := db.QueryRow(ctx, `SELECT u.id,u.passkey_handle,t.name,p.id,p.recovery
         FROM (SELECT * FROM public.provisioning_tokens WHERE token_hash=$1 AND origin=$2 AND `+liveLink+`) p
         JOIN public.users u ON u.id=p.user_id JOIN public.technicians t ON t.id=u.id
-        WHERE u.disabled IS NULL`, digest[:], site.Origin()).Scan(&e.user, &e.Handle, &e.Name, &e.link, &e.recovery)
+        WHERE u.disabled IS NULL`, digest[:], origin).Scan(&e.user, &e.Handle, &e.Name, &e.link, &e.recovery)
 	return e, webError("validate enrollment link", err)
 }
 
-// AdditionalEnrollment authorizes another passkey for a recently verified
-// session. Supply only the identity returned by [AuthenticateSession].
+// AdditionalEnrollment requires passkey verification on this session within
+// five minutes. Supply only the identity returned by [AuthenticateSession].
 func AdditionalEnrollment(ctx context.Context, db *pgxpool.Pool, login Login) (Enrollment, error) {
 	e := Enrollment{user: login.Actor.ID, session: login.ID}
 	err := db.QueryRow(ctx, `SELECT u.passkey_handle,t.name,
         ARRAY(SELECT credential_key FROM public.passkeys WHERE user_id=u.id AND revoked IS NULL)
         FROM public.users u JOIN public.technicians t USING (id)
-        WHERE u.id=$1 AND u.disabled IS NULL AND EXISTS (`+recentSession+`)`, e.user, e.session).Scan(&e.Handle, &e.Name, &e.Exclude)
+        WHERE u.id=$1 AND u.disabled IS NULL AND EXISTS (`+recentPasskeySession+`)`, e.user, e.session).Scan(&e.Handle, &e.Name, &e.Exclude)
 	return e, webError("authorize passkey enrollment", err)
 }
-
-// A recently verified session is required for changes that could give
-// permanent access or lock out another authenticator.
-const recentSession = `SELECT FROM public.sessions s JOIN public.passkeys k ON k.id=s.passkey_id
-    WHERE k.user_id=$1 AND s.id=$2 AND s.added>statement_timestamp()-interval '5 minutes' AND ` + activeSession
 
 // Serialize changes for one account while allowing foreign key references
 // from unrelated archive writes. Recheck all grants after acquiring this lock.
@@ -118,7 +116,7 @@ func (e Enrollment) consume(ctx context.Context, tx pgx.Tx, origin string, curre
 		if current != e.session {
 			return ErrUnauthorized
 		}
-		return tx.QueryRow(ctx, `SELECT 1 WHERE EXISTS (`+recentSession+`)`, e.user, current).Scan(new(int))
+		return tx.QueryRow(ctx, `SELECT 1 WHERE EXISTS (`+recentPasskeySession+`)`, e.user, current).Scan(new(int))
 	}
 	if !e.link.Valid {
 		return ErrUnauthorized

@@ -17,12 +17,13 @@ import (
 	"github.com/nugget/shadetree/internal/passkey"
 )
 
-// Login is the public identity of one authenticated session. Its ID
-// distinguishes browser sessions but never grants access by itself.
+// Login identifies the local actor behind a request. ID distinguishes
+// browser sessions and PasskeyID identifies the signing credential. Both
+// are invalid for bearer requests. Neither ID grants access by itself.
 type Login struct {
-	Actor Actor
-	ID    pgtype.UUID
-	Key   pgtype.UUID
+	Actor     Actor
+	ID        pgtype.UUID
+	PasskeyID pgtype.UUID
 }
 
 // Device describes one browser sign-in. Its name is only a label.
@@ -49,9 +50,18 @@ func webError(action string, err error) error {
 	}
 }
 
-// activeSession is also used by the device list and fresh sign-in checks.
-const activeSession = `k.revoked IS NULL AND s.revoked IS NULL AND s.expires>statement_timestamp()
-    AND s.last_active_at>statement_timestamp()-CASE WHEN s.personal THEN interval '720 hours' ELSE interval '15 minutes' END`
+// The composite foreign key already guarantees ownership. Check the
+// credential's current status even if its session has not been revoked.
+const activeSession = `s.revoked IS NULL AND s.expires>statement_timestamp()
+    AND s.last_active_at>statement_timestamp()-CASE WHEN s.personal THEN interval '720 hours' ELSE interval '15 minutes' END
+    AND EXISTS (SELECT FROM public.passkeys k WHERE k.id=s.passkey_id AND k.revoked IS NULL)`
+
+const ownedSession = `SELECT FROM public.sessions s WHERE s.user_id=$1 AND s.id=$2 AND ` + activeSession
+
+// Activity and sign-ins on other browsers never refresh this proof.
+const recentPasskeySession = ownedSession + ` AND s.passkey_id IS NOT NULL
+    AND s.passkey_verified_at > statement_timestamp()-interval '5 minutes'
+    AND s.passkey_verified_at <= statement_timestamp()`
 
 // AuthenticateSession resolves one cookie under the configured origin.
 // The zero expected ID is reserved for discovering the current session.
@@ -65,10 +75,10 @@ func AuthenticateSession(ctx context.Context, db *pgxpool.Pool, origin, secret s
 	var l Login
 	err := pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
 		return tx.QueryRow(ctx, `UPDATE public.sessions s SET last_active_at=statement_timestamp()
-            FROM public.passkeys k JOIN public.users u ON u.id=k.user_id
-            WHERE s.passkey_id=k.id AND s.token_hash=$1 AND s.origin=$2 AND ($3::uuid IS NULL OR s.id=$3)
-              AND u.disabled IS NULL AND `+activeSession+` RETURNING u.id,u.role,s.id,k.id`,
-			digest[:], origin, expected).Scan(&l.Actor.ID, &l.Actor.Role, &l.ID, &l.Key)
+            FROM public.users u
+            WHERE s.user_id=u.id AND s.token_hash=$1 AND s.origin=$2 AND ($3::uuid IS NULL OR s.id=$3)
+              AND u.disabled IS NULL AND `+activeSession+` RETURNING s.user_id,u.role,s.id,s.passkey_id`,
+			digest[:], origin, expected).Scan(&l.Actor.ID, &l.Actor.Role, &l.ID, &l.PasskeyID)
 	})
 	return l, webError("authenticate session", err)
 }
@@ -81,7 +91,7 @@ type SignedIn struct {
 	Expires time.Time
 }
 
-func issueSession(ctx context.Context, tx pgx.Tx, origin string, key pgtype.UUID, d Device, previous string) (SignedIn, error) {
+func issuePasskeySession(ctx context.Context, tx pgx.Tx, origin string, user, key pgtype.UUID, d Device, previous string) (SignedIn, error) {
 	if previous != "" {
 		hash := sha256.Sum256([]byte(previous))
 		if _, err := tx.Exec(ctx, `UPDATE public.sessions SET revoked=statement_timestamp()
@@ -91,9 +101,9 @@ func issueSession(ctx context.Context, tx pgx.Tx, origin string, key pgtype.UUID
 	}
 	result := SignedIn{Secret: rand.Text()}
 	digest := sha256.Sum256([]byte(result.Secret))
-	err := tx.QueryRow(ctx, `INSERT INTO public.sessions(passkey_id,token_hash,origin,name,personal,expires)
-        VALUES ($1,$2,$3,$4,$5,statement_timestamp()+CASE WHEN $5 THEN interval '2160 hours' ELSE interval '12 hours' END)
-        RETURNING id,expires`, key, digest[:], origin, d.Name, d.Personal).Scan(&result.ID, &result.Expires)
+	err := tx.QueryRow(ctx, `INSERT INTO public.sessions(user_id,passkey_id,passkey_verified_at,token_hash,origin,name,personal,expires)
+        VALUES ($1,$2,statement_timestamp(),$3,$4,$5,$6,statement_timestamp()+CASE WHEN $6 THEN interval '2160 hours' ELSE interval '12 hours' END)
+        RETURNING id,expires`, user, key, digest[:], origin, d.Name, d.Personal).Scan(&result.ID, &result.Expires)
 	return result, err
 }
 
@@ -128,7 +138,7 @@ func SignIn(ctx context.Context, db *pgxpool.Pool, site *passkey.Site, assertion
             WHERE id=$1`, id, next.Counter, next.Flags); err != nil {
 			return err
 		}
-		result, err = issueSession(ctx, tx, site.Origin(), id, d, previous)
+		result, err = issuePasskeySession(ctx, tx, site.Origin(), user, id, d, previous)
 		return err
 	})
 	if err != nil {
@@ -157,7 +167,7 @@ func (e Enrollment) Register(ctx context.Context, db *pgxpool.Pool, site *passke
 		if err != nil || e.session.Valid {
 			return err
 		}
-		result, err = issueSession(ctx, tx, site.Origin(), id, d, previous)
+		result, err = issuePasskeySession(ctx, tx, site.Origin(), e.user, id, d, previous)
 		return err
 	})
 	if err != nil {

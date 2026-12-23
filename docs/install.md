@@ -382,6 +382,12 @@ and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
 
+Migration `0019` links sessions directly to their local accounts. It preserves
+existing sessions, revocations and the original passkey verification times.
+Clients should identify a browser by its session `id` and treat `passkey_id`
+as optional. To add or revoke a key through an existing session, verify
+a passkey on that browser within the previous five minutes.
+
 Migration `0018` assigns a random passkey handle to every account and
 adds passkeys, sessions and enrollment links. Existing tokens and roles
 stay valid. Set `SHADETREE_WEB_ORIGIN` only when ready to enable

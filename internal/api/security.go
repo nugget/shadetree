@@ -118,7 +118,7 @@ func (s server) revokePasskey(w http.ResponseWriter, r *http.Request) {
 		s.recordError(w, r, "revoke_passkey", err)
 		return
 	}
-	if id == l.Key {
+	if id == l.PasskeyID {
 		setBrowserCookie(w, auth.SessionCookie, "", time.Time{})
 	}
 	w.WriteHeader(http.StatusNoContent)

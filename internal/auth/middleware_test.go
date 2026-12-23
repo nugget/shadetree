@@ -65,7 +65,7 @@ func TestRequire(t *testing.T) {
 				r.Header.Set(k, v)
 			}
 			var denied error
-			m := New(db, site, 5*time.Second, func(_ http.ResponseWriter, _ *http.Request, err error) { denied = err })
+			m := New(db, origin, 5*time.Second, func(_ http.ResponseWriter, _ *http.Request, err error) { denied = err })
 			called := false
 			next := http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
 				called = true

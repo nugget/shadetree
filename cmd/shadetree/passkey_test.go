@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/database/dbtest"
-	"github.com/nugget/shadetree/internal/passkey"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -20,10 +19,6 @@ func TestEnrollmentCommands(t *testing.T) {
 	ctx := t.Context()
 	a := dbtest.NewArchive(t)
 	const origin = "https://garage.example:8443"
-	site, err := passkey.New(origin)
-	if err != nil {
-		t.Fatal(err)
-	}
 	env := func(name string) string {
 		switch name {
 		case databaseURL:
@@ -69,7 +64,10 @@ func TestEnrollmentCommands(t *testing.T) {
 		if u.String() != origin+"/api/v1/auth/" {
 			t.Fatal("expected the configured sign-in page without a secret in the request")
 		}
-		if _, err := store.LinkEnrollment(ctx, app, site, secret); err != nil {
+		if _, err := store.LinkEnrollment(ctx, app, "https://garage.example", secret); !errors.Is(err, store.ErrUnauthorized) {
+			t.Fatal("link accepted at a different origin")
+		}
+		if _, err := store.LinkEnrollment(ctx, app, origin, secret); err != nil {
 			t.Fatal(err)
 		}
 		if expire {
@@ -80,11 +78,11 @@ func TestEnrollmentCommands(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := store.LinkEnrollment(ctx, app, site, secret); !errors.Is(err, store.ErrUnauthorized) {
+		if _, err := store.LinkEnrollment(ctx, app, origin, secret); !errors.Is(err, store.ErrUnauthorized) {
 			t.Fatal("inactive link still accepted")
 		}
 	}
-	err = runme(ctx, failingWriter{err: errors.New("private writer details")}, &diagnostics, invite, env)
+	err := runme(ctx, failingWriter{err: errors.New("private writer details")}, &diagnostics, invite, env)
 	if err == nil || strings.Contains(err.Error(), "private") || !strings.Contains(err.Error(), "revoke ID ") {
 		t.Fatal("output failure must report the revocation ID without writer details")
 	}

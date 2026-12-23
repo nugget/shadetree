@@ -36,6 +36,9 @@ func addWebSchemas(t *testing.T, schemas map[string]any) {
 		if _, ok := properties["name"]; ok {
 			properties["name"] = map[string]any{"type": "string", "minLength": 1, "maxLength": 100, "description": "Display label without control characters or surrounding whitespace."}
 		}
+		if name == "BrowserSession" {
+			properties["passkey_id"] = map[string]string{"type": "string", "format": "uuid", "description": "Signing passkey, when present. Use the session id for sign-out."}
+		}
 		schemas[name] = schema
 	}
 	// The browser and WebAuthn library own the nested options and credential JSON.

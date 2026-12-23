@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/nugget/shadetree/internal/passkey"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -29,7 +28,7 @@ const (
 	Discover
 	// Ceremony checks the origin before an unauthenticated WebAuthn exchange.
 	Ceremony
-	// Enrollment verifies an outstanding link or a recently established session.
+	// Enrollment requires an outstanding link or recent passkey verification.
 	Enrollment
 )
 
@@ -49,17 +48,18 @@ var ErrForbidden = errors.New("forbidden")
 type Middleware struct {
 	db      *pgxpool.Pool
 	timeout time.Duration
-	site    *passkey.Site
+	origin  string
 	csrf    *http.CrossOriginProtection
 	deny    func(http.ResponseWriter, *http.Request, error)
 }
 
-// New constructs middleware for a server. A nil site permits bearer access
-// only. The timeout bounds authentication without shortening file transfers.
+// New constructs middleware for the server's configured HTTPS origin. An
+// empty origin permits bearer access only. Never derive it from a request.
+// The timeout bounds authentication without shortening file transfers.
 // The non-nil deny handler must write a safe response without logging
 // raw errors, which may contain credential material.
-func New(db *pgxpool.Pool, site *passkey.Site, timeout time.Duration, deny func(http.ResponseWriter, *http.Request, error)) *Middleware {
-	return &Middleware{db: db, site: site, timeout: timeout, deny: deny, csrf: http.NewCrossOriginProtection()}
+func New(db *pgxpool.Pool, origin string, timeout time.Duration, deny func(http.ResponseWriter, *http.Request, error)) *Middleware {
+	return &Middleware{db: db, origin: origin, timeout: timeout, deny: deny, csrf: http.NewCrossOriginProtection()}
 }
 
 type loginKey struct{}
@@ -93,7 +93,7 @@ func (m *Middleware) Require(mode Mode, minimum store.Role, next http.Handler) h
 			if login.ID.Valid {
 				grant, err = store.AdditionalEnrollment(ctx, m.db, login)
 			} else {
-				grant, err = store.LinkEnrollment(ctx, m.db, m.site, r.Header.Get("X-Shadetree-Provision"))
+				grant, err = store.LinkEnrollment(ctx, m.db, m.origin, r.Header.Get("X-Shadetree-Provision"))
 			}
 			r = r.WithContext(context.WithValue(r.Context(), grantKey{}, grant))
 		}
@@ -143,7 +143,7 @@ func (m *Middleware) authenticate(r *http.Request, mode Mode, minimum store.Role
 		if !ok {
 			return l, store.ErrUnauthorized
 		}
-		l, err = store.AuthenticateSession(r.Context(), m.db, m.site.Origin(), Cookie(r, SessionCookie), id)
+		l, err = store.AuthenticateSession(r.Context(), m.db, m.origin, Cookie(r, SessionCookie), id)
 	}
 	if err != nil {
 		return store.Login{}, err
@@ -173,14 +173,14 @@ func requestedSession(mode Mode, headers []string) (pgtype.UUID, bool) {
 // CrossOriginProtection also permits nonbrowser clients without Origin.
 // State-changing browser requests must explicitly match the configured HTTPS site.
 func (m *Middleware) sameOrigin(r *http.Request) bool {
-	if m.site == nil || "https://"+r.Host != m.site.Origin() || m.csrf.Check(r) != nil {
+	if m.origin == "" || "https://"+r.Host != m.origin || m.csrf.Check(r) != nil {
 		return false
 	}
 	origins := r.Header.Values("Origin")
 	if len(origins) == 0 {
 		return r.Method == http.MethodGet || r.Method == http.MethodHead
 	}
-	return len(origins) == 1 && origins[0] == m.site.Origin()
+	return len(origins) == 1 && origins[0] == m.origin
 }
 
 // Cookie rejects missing or ambiguous credentials.

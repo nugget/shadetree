@@ -60,15 +60,19 @@ func New(db *pgxpool.Pool, logger *slog.Logger) http.Handler {
 // Each server owns its pending challenges. Use one process per installation.
 func NewWithSite(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site) http.Handler {
 	s := server{db: db, log: logger}
-	s.access = auth.New(db, site, databaseTimeout, s.deny)
+	var origin string
+	if site != nil {
+		origin = site.Origin()
+		s.web = newWebAuth(site)
+	}
+	s.access = auth.New(db, origin, databaseTimeout, s.deny)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
 	s.reference(mux)
 	for pattern, route := range s.archiveRoutes() {
 		mux.Handle(pattern, s.protect(pattern, auth.Archive, route.minimum, route.handle))
 	}
-	if site != nil {
-		s.web = newWebAuth(site)
+	if s.web != nil {
 		s.signInPage(mux)
 		for pattern, route := range s.webRoutes() {
 			mux.Handle(pattern, s.protect(pattern, route.mode, route.minimum, route.handle))

@@ -72,6 +72,9 @@ adds a display color and restricts the thumbnail to a direct attachment on that 
 give the application login read and update access to `users.preferences`.
 [Browser access](../internal/database/migrations/0018_web_auth.sql)
 adds a stable random account handle, passkeys, enrollment links and sessions.
+[Session ownership](../internal/database/migrations/0019_session_ownership.sql)
+links every session directly to its account and records when that browser
+verified a passkey.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -212,6 +215,12 @@ on several devices and sign out one without affecting the others. A device
 name is a display label. Clearing cookies loses access in that browser.
 Its session can remain in the list until it expires or the user revokes it.
 
+The local user owns both sessions and credentials. Resolve the role and
+account status through `sessions.user_id`. A composite foreign key ensures
+that the signing passkey belongs to the same user. Every browser session
+currently requires a passkey. The API treats `passkey_id` as optional
+credential information. Use the session's `id` for all device actions.
+
 The [sign-in page](install.md#browser-sign-in) and browser API share the
 configured HTTPS origin. The hostname is the WebAuthn relying party ID.
 [The verifier](../internal/passkey/passkey.go) requires discoverable credentials
@@ -224,7 +233,8 @@ JSON methods as in [the sign-in page script](../internal/api/signin/auth.js).
 
 1. Send an empty POST to `/auth/login/begin`. For registration use
    `/auth/enroll/begin` with either the link secret in `X-Shadetree-Provision`
-   or an authenticated session established in the last five minutes.
+   or a session that verified a passkey within the last five minutes.
+   The server checks that verification again when registration finishes.
 2. Pass the returned `publicKey` options to the browser. POST the
    credential JSON and `device` to the matching `/finish` endpoint.
    Enrollment also requires a passkey `name`. Send no authorization headers
@@ -251,8 +261,9 @@ GET `/me/sessions` lists active devices. DELETE `/me/sessions/{id}` to
 sign one out or `/me/sessions/others` to keep only this one. POST
 `/auth/logout` to end the current session. GET `/me/passkeys` lists active
 keys. PATCH `/me/passkeys/{id}` to rename one. DELETE on that path requires
-a sign-in within five minutes and revokes every session started with that
-key. The last key requires operator-assisted recovery.
+passkey verification within five minutes on this session and revokes every
+session started with that key. Activity and sign-ins on another browser
+never renew that verification. The last key requires operator-assisted recovery.
 
 ### Personal preferences
 

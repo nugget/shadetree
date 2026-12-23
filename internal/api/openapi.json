@@ -821,6 +821,7 @@
             "type": "string"
           },
           "passkey_id": {
+            "description": "Signing passkey, when present. Use the session id for sign-out.",
             "format": "uuid",
             "type": "string"
           },
@@ -830,7 +831,6 @@
         },
         "required": [
           "id",
-          "passkey_id",
           "name",
           "personal",
           "added",
@@ -8121,7 +8121,7 @@
           "Browser access"
         ],
         "summary": "Start passkey registration",
-        "description": "Send an empty POST with the provisioning header or a session established in the past five minutes. Use navigator.credentials.create. Beginning registration does not consume the link.\n\nMinimum role is **viewer**.",
+        "description": "Send an empty POST with the provisioning header or a session with passkey verification in the past five minutes. Use navigator.credentials.create. Beginning registration does not consume the link.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "responses": {
           "200": {
@@ -8589,7 +8589,7 @@
           "Browser access"
         ],
         "summary": "Revoke a passkey",
-        "description": "Sign in within five minutes before revoking a key. Ends all sessions using it. Keep at least one active key.\n\nMinimum role is **viewer**.",
+        "description": "Revoking a key requires passkey verification on this session within the past five minutes. Ends all sessions using it. Keep at least one active key.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -8644,7 +8644,7 @@
           "Browser access"
         ],
         "summary": "List signed-in devices",
-        "description": "Active sessions sorted by most recent use. Device names are user-supplied labels.\n\nMinimum role is **viewer**.",
+        "description": "Your active browser sessions sorted by most recent use. Device names are user-supplied labels. Use id for sign-out even if passkey_id is absent.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "responses": {
           "200": {

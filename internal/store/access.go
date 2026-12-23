@@ -64,7 +64,7 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
         AND (SELECT bool_and(has_column_privilege('public.passkeys',col,'UPDATE'))
              FROM unnest(ARRAY['name','sign_count','flags','last_used_at','revoked']) AS col)
         AND (SELECT bool_and(has_column_privilege('public.sessions',col,'INSERT'))
-             FROM unnest(ARRAY['passkey_id','token_hash','origin','name','personal','expires']) AS col)
+             FROM unnest(ARRAY['user_id','passkey_id','passkey_verified_at','token_hash','origin','name','personal','expires']) AS col)
         AND (SELECT bool_and(has_column_privilege('public.sessions',col,'UPDATE'))
              FROM unnest(ARRAY['last_active_at','revoked']) AS col)
         AND has_column_privilege('public.users','preferences','SELECT')

@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
@@ -133,7 +134,6 @@ func TestUploadValidation(t *testing.T) {
 	sendFile(t, h, 422, tech, testKey, "file", "", "content_type", "image/*")
 	sendFile(t, h, 422, tech, testKey, "file", "", "source", "private\x00")
 	sendFile(t, h, 413, tech, testKey, "source", "x", "original_filename", strings.Repeat("x", maxFields), "file", "")
-	sendFile(t, h, 413, tech, testKey, "file", strings.Repeat("x", maxFile+1))
 	var empty bool
 	if err := db.QueryRow(t.Context(), `SELECT NOT EXISTS(SELECT FROM media) AND NOT EXISTS(SELECT FROM api_writes)`).Scan(&empty); err != nil || !empty {
 		t.Fatalf("failed upload left data: %v", err)
@@ -264,7 +264,6 @@ func TestMultipartEnvelope(t *testing.T) {
 		{"missing boundary", "multipart/form-data", file + end, 400},
 		{"incomplete", typ, file + "\r\nprivate", 400},
 		{"encoded", typ, file + "Content-Transfer-Encoding: quoted-printable\r\n" + end, 400},
-		{"epilogue", typ, file + end + strings.Repeat("x", maxUpload), 413},
 		{"no file headers", typ, file + end, 201},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -278,6 +277,100 @@ func TestMultipartEnvelope(t *testing.T) {
 				t.Fatalf("status = %d, want %d", rec.Code, tc.status)
 			}
 		})
+	}
+}
+
+// Generate the large parts on demand so the test client holds no file copy.
+type zeroReader struct{}
+
+func (zeroReader) Read(p []byte) (int, error) {
+	clear(p)
+	return len(p), nil
+}
+
+func TestMediaSize(t *testing.T) {
+	// Keep the largest allocations out of parallel tests.
+	h, db, member, _ := historyFixture(t)
+	const limit = 128 << 20
+	const prefix = "--sample\r\nContent-Disposition: form-data; name=\"file\"\r\n\r\n"
+	const suffix = "\r\n--sample--\r\n"
+	t.Run("oversized content length", func(t *testing.T) {
+		r := httptest.NewRequestWithContext(t.Context(), "POST", mediaPath, nil)
+		r.ContentLength = maxUpload + 1
+		r.Body = &beforeRead{r.Body, func() { t.Fatal("read a known oversized request") }}
+		r.Header.Set("Authorization", "Bearer "+member)
+		r.Header.Set("Idempotency-Key", testKey)
+		r.Header.Set("Content-Type", "multipart/form-data; boundary=sample")
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, r)
+		if rec.Code != http.StatusRequestEntityTooLarge {
+			t.Fatalf("status = %d, want 413", rec.Code)
+		}
+	})
+	for _, tc := range []struct {
+		name           string
+		file, epilogue int64
+		status         int
+	}{
+		{"oversized epilogue", 0, maxUpload, 413},
+		{"one byte over", limit + 1, 0, 413},
+		{"at limit", limit, 0, 201},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			body := io.MultiReader(strings.NewReader(prefix), io.LimitReader(zeroReader{}, tc.file),
+				strings.NewReader(suffix), io.LimitReader(zeroReader{}, tc.epilogue))
+			r := httptest.NewRequestWithContext(t.Context(), "POST", mediaPath, body)
+			r.Header.Set("Authorization", "Bearer "+member)
+			r.Header.Set("Idempotency-Key", testKey)
+			r.Header.Set("Content-Type", "multipart/form-data; boundary=sample")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, r)
+			if rec.Code != tc.status {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.status)
+			}
+		})
+	}
+	var ok bool
+	err := db.QueryRow(t.Context(), `SELECT count(*)=1 AND min(byte_size)=$1
+        AND (SELECT count(*) FROM api_writes)=1 FROM media`, limit).Scan(&ok)
+	if err != nil || !ok {
+		t.Fatalf("expected one full-size original and one receipt: %v", err)
+	}
+}
+
+type downloadRecorder struct {
+	*httptest.ResponseRecorder
+	deadline time.Time
+}
+
+func (w *downloadRecorder) SetWriteDeadline(deadline time.Time) error {
+	w.deadline = deadline
+	return nil
+}
+
+func TestDownloadDeadline(t *testing.T) {
+	t.Parallel()
+	h, _, member, _ := historyFixture(t)
+	id := sendFile(t, h, 201, member, testKey, "file", "example")
+	get := func(ctx context.Context) time.Time {
+		t.Helper()
+		r := httptest.NewRequestWithContext(ctx, "GET", mediaPath+"/"+id+"/content", nil)
+		r.Header.Set("Authorization", "Bearer "+member)
+		w := &downloadRecorder{ResponseRecorder: httptest.NewRecorder()}
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusOK || w.Body.String() != "example" {
+			t.Fatal("could not retrieve original")
+		}
+		return w.deadline
+	}
+	start := time.Now()
+	if end := get(t.Context()); end.Before(start.Add(transferTimeout)) || end.After(time.Now().Add(transferTimeout)) {
+		t.Fatal("download did not get the file transfer budget")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	if deadline, _ := ctx.Deadline(); !get(ctx).Equal(deadline) {
+		t.Fatal("download ignored the caller's deadline")
 	}
 }
 

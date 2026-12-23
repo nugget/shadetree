@@ -61,9 +61,11 @@ together. Attach a photo to one reading or a lab report to the set.
 Log a fill and its odometer reading in one request, even when the pump
 uses litres and the vehicle counts miles. If you picked the wrong vehicle,
 [move the fill and reading together](docs/design.md#correcting-the-vehicle)
-without losing the receipt. [Upload a receipt or photo](docs/design.md#media-and-attachments)
-once and attach it to each record it supports. Download the original
-from the vehicle’s attachment history.
+without losing the receipt.
+
+[Upload receipts and photos](docs/design.md#media-and-attachments) up to
+128 MiB each. Attach one original to every record it supports and download
+it from the vehicle’s attachment history.
 
 Administrators can [find unattached uploads](docs/design.md#media-and-attachments)
 and [withdraw mistakes](docs/design.md#withdrawing-records). Withdrawing an

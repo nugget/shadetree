@@ -7106,7 +7106,7 @@
         }
       },
       "UploadTooLarge": {
-        "description": "The file exceeds 16 MiB, text fields exceed 64 KiB in total or the multipart body exceeds 16 MiB plus 128 KiB.",
+        "description": "The file exceeds 128 MiB, text fields exceed 64 KiB in total or the multipart body exceeds 128 MiB plus 128 KiB.",
         "content": {
           "application/json": {
             "schema": {
@@ -15113,7 +15113,7 @@
           "Media"
         ],
         "summary": "Upload an original",
-        "description": "Select one file up to 16 MiB. The server allows two minutes to transfer the file and checks access again before saving it. The file part supplies the name and MIME type unless you override them. If unspecified, the type defaults to application/octet-stream. Keep the returned ID for attachment. Retrying requires the same key, bytes and metadata.\n\nMinimum role is **member**.",
+        "description": "Select one file up to 128 MiB. The server allows five minutes to transfer the file and checks access again before saving it. The file part supplies the name and MIME type unless you override them. If unspecified, the type defaults to application/octet-stream. Keep the returned ID for attachment. Retrying requires the same key, bytes and metadata.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -15133,7 +15133,7 @@
         ],
         "requestBody": {
           "required": true,
-          "description": "One file and up to 64 KiB of optional UTF-8 text fields. Send each field once. The whole request can use up to 16 MiB plus 128 KiB.",
+          "description": "One file and up to 64 KiB of optional UTF-8 text fields. Send each field once. The whole request can use up to 128 MiB plus 128 KiB.",
           "content": {
             "multipart/form-data": {
               "schema": {
@@ -15427,7 +15427,7 @@
           "Media"
         ],
         "summary": "Download the original file",
-        "description": "Returns the exact stored bytes as an attachment. Read the name and declared MIME type separately from the metadata.\n\nMinimum role is **viewer**.",
+        "description": "Returns the exact stored bytes as an attachment. The server allows five minutes for the transfer. Read the name and declared MIME type separately from the metadata.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {

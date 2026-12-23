@@ -134,11 +134,18 @@ Never publish the plain HTTP port to the internet.
 
 Forward only `/api/v1/` on the HTTPS hostname. Preserve the Authorization
 header and exclude it, query strings and request bodies from proxy logs.
-To accept the largest upload, allow a multipart body of 16 MiB plus
-128 KiB. Allow two minutes for authenticated upload bodies at the proxy
-and additional time for the response. Shadetree checks access before
-reading the file, then gives the second access check and write a fresh
-five seconds. Ordinary JSON requests retain the five-second deadline.
+To accept a 128 MiB original, allow a multipart body of 128 MiB plus
+128 KiB at the proxy. Allow five minutes for an upload or download
+and additional time for the database work. Shadetree checks access
+before reading an upload. It allows five seconds to recheck access and
+save the file, or five seconds to fetch an original before a download.
+Ordinary JSON requests retain the five-second deadline.
+
+Shadetree buffers the entire original in memory. Allow room for the file
+and additional copies made while reading the request or communicating
+with PostgreSQL. Concurrent transfers multiply that memory use. Each full
+database backup includes the originals.
+
 Clients need the public HTTPS URL and a token. They need no private
 network access. The API ignores forwarded identity headers. The local
 `/shadetree health` command probes `GET /healthz` over loopback. It succeeds

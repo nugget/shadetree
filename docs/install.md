@@ -66,10 +66,10 @@ or a production server for these tests.
 Run `just install-check` to try first boot and recovery with disposable
 data. It builds the local amd64 image, issues a member token and
 creates a vehicle, a registration, a track day, a logbook entry, a pad
-check, a scheduled inspection, a fill with a reading and an attached file
-over HTTP. It compares event links and matching fills, the sticker deadline,
-next service milestone, reading IDs and exact measurements before and
-after recovery.
+check, a scheduled inspection, a mounted tire, a fill with a reading and
+an attached file over HTTP. It compares event links and matching fills,
+the sticker deadline, next service milestone, installed wheel, tire mileage,
+reading IDs and exact measurements before and after recovery.
 It changes the account to viewer, restores a dump into a second project
 with fresh database passwords and verifies that the token can read but
 cannot repeat a write. It restores member access, retries the writes with
@@ -180,6 +180,11 @@ Use **Plan or record an event** to save a trip or track day. Copy the ID
 into `event_id` on a squawk, measurement set or logbook entry. Use
 **Find fills during an event** after saving both actual dates.
 See [events and logbook](design.md#events-and-logbook).
+
+For [wheels and tires](design.md#wheels-and-tires), create a wheel and
+a tire, then use **Create a tire mounting** with their IDs. Use **Create
+a wheel change** to install the assembly. **List tire mileage** shows
+the measured distance once you have readings at installation and later.
 
 To try the [workshop workflow](design.md#workshop-history), use **Report
 a concern** and keep the returned ID. **Record a job or shop visit** can
@@ -299,7 +304,7 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
 download original files, including receipt details and embedded photo
 locations. Tokens also grant access to full profiles, odometer readings,
 fuel fills, registrations, events, logbook entries, workshop history,
-schedules, measurements and attachments.
+schedules, measurements, wheels, tires and attachments.
 Revoke tokens whose holders should have less access. There is no
 summary-only token scope.
 
@@ -307,6 +312,11 @@ New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0013` grants access to wheels, tires, mounting and installation
+history, mileage and tire attachments. Service credits now include
+`work_record_service_id`. Existing records and tokens stay unchanged.
+Allow the new routes through the proxy. No new settings are required.
 
 Migration `0012` grants access to events, logbook entries, their attachments
 and event links on squawks. It adds a view for checking references during

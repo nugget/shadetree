@@ -93,13 +93,42 @@
             "required": [
               "service_schedule_id"
             ]
+          },
+          {
+            "properties": {
+              "event_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "event_id"
+            ]
+          },
+          {
+            "properties": {
+              "logbook_entry_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "logbook_entry_id"
+            ]
           }
         ],
         "properties": {
           "caption": {
             "type": "string"
           },
+          "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": "string"
+          },
           "fuel_fill_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "logbook_entry_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -237,10 +266,35 @@
             "required": [
               "service_schedule_id"
             ]
+          },
+          {
+            "properties": {
+              "event_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "event_id"
+            ]
+          },
+          {
+            "properties": {
+              "logbook_entry_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "logbook_entry_id"
+            ]
           }
         ],
         "properties": {
           "caption": {
+            "type": "string"
+          },
+          "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
             "type": "string"
           },
           "fuel_fill_id": {
@@ -248,6 +302,10 @@
             "type": "string"
           },
           "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "logbook_entry_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -410,13 +468,48 @@
             "required": [
               "service_schedule_id"
             ]
+          },
+          {
+            "properties": {
+              "event_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "event_id"
+            ]
+          },
+          {
+            "properties": {
+              "logbook_entry_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "logbook_entry_id"
+            ]
           }
         ],
         "properties": {
           "caption": {
             "type": "string"
           },
+          "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "fuel_fill_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "logbook_entry_id": {
             "format": "uuid",
             "type": [
               "string",
@@ -593,6 +686,217 @@
         },
         "required": [
           "error"
+        ],
+        "type": "object"
+      },
+      "Event": {
+        "additionalProperties": false,
+        "properties": {
+          "finished_on": {
+            "description": "Actual last local day, inclusive.",
+            "format": "date",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Site label such as road_trip or track_day.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_in_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "odometer_out_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "planned_finish_on": {
+            "description": "Planned local date. Retain when recording actual dates.",
+            "format": "date",
+            "type": "string"
+          },
+          "planned_start_on": {
+            "description": "Planned local date. Retain when recording actual dates.",
+            "format": "date",
+            "type": "string"
+          },
+          "started_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "EventEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "finished_on": {
+            "description": "Actual last local day, inclusive.",
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Site label such as road_trip or track_day.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_in_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "odometer_out_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "planned_finish_on": {
+            "description": "Planned local date. Retain when recording actual dates.",
+            "format": "date",
+            "type": "string"
+          },
+          "planned_start_on": {
+            "description": "Planned local date. Retain when recording actual dates.",
+            "format": "date",
+            "type": "string"
+          },
+          "started_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "EventHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "events"
+        ],
+        "type": "object"
+      },
+      "EventInput": {
+        "additionalProperties": false,
+        "properties": {
+          "finished_on": {
+            "description": "Actual last local day, inclusive.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "Site label such as road_trip or track_day.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_in_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "odometer_out_id": {
+            "description": "ID of an existing odometer reading for this vehicle.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "planned_finish_on": {
+            "description": "Planned local date. Retain when recording actual dates.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "planned_start_on": {
+            "description": "Planned local date. Retain when recording actual dates.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "kind",
+          "name"
         ],
         "type": "object"
       },
@@ -1164,6 +1468,209 @@
         ],
         "type": "object"
       },
+      "HistoryReassignment": {
+        "additionalProperties": false,
+        "properties": {
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id"
+        ],
+        "type": "object"
+      },
+      "LogbookEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "author_id": {
+            "description": "Optional contributor from the technician directory. The authenticated editor is recorded separately.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "body": {
+            "description": "Markdown. A photo entry may omit the text.",
+            "type": "string"
+          },
+          "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "occurred_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "occurred_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "occurred_on"
+        ],
+        "type": "object"
+      },
+      "LogbookHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "logbook_entries": {
+            "items": {
+              "$ref": "#/components/schemas/LogbookItem"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "logbook_entries"
+        ],
+        "type": "object"
+      },
+      "LogbookInput": {
+        "additionalProperties": false,
+        "properties": {
+          "author_id": {
+            "description": "Optional contributor from the technician directory. The authenticated editor is recorded separately.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "body": {
+            "description": "Markdown. A photo entry may omit the text.",
+            "type": "string"
+          },
+          "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurred_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurred_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "occurred_on"
+        ],
+        "type": "object"
+      },
+      "LogbookItem": {
+        "additionalProperties": false,
+        "properties": {
+          "author_id": {
+            "description": "Optional contributor from the technician directory. The authenticated editor is recorded separately.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "body": {
+            "description": "Markdown. A photo entry may omit the text.",
+            "type": "string"
+          },
+          "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "occurred_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "occurred_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "occurred_on"
+        ],
+        "type": "object"
+      },
       "Measurement": {
         "additionalProperties": false,
         "oneOf": [
@@ -1284,6 +1791,7 @@
         "additionalProperties": false,
         "properties": {
           "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
             "format": "uuid",
             "type": "string"
           },
@@ -1516,6 +2024,7 @@
         "additionalProperties": false,
         "properties": {
           "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
             "format": "uuid",
             "type": [
               "string",
@@ -1589,6 +2098,7 @@
         "additionalProperties": false,
         "properties": {
           "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
             "format": "uuid",
             "type": "string"
           },
@@ -2156,6 +2666,7 @@
         "additionalProperties": false,
         "properties": {
           "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
             "format": "uuid",
             "type": [
               "string",
@@ -2238,6 +2749,26 @@
           "due_on": {
             "description": "Last day by which work should be complete, independent of the appointment and review.",
             "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event_phase": {
+            "description": "Preparation or follow-up. Requires event_id. Omit for an unphased request.",
+            "enum": [
+              "pre",
+              "post",
+              null
+            ],
             "type": [
               "string",
               "null"
@@ -3573,6 +4104,26 @@
               "null"
             ]
           },
+          "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "event_phase": {
+            "description": "Preparation or follow-up. Requires event_id. Omit for an unphased request.",
+            "enum": [
+              "pre",
+              "post",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "notes": {
             "type": "string"
           },
@@ -3763,6 +4314,19 @@
             "format": "date",
             "type": "string"
           },
+          "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "event_phase": {
+            "description": "Preparation or follow-up. Requires event_id. Omit for an unphased request.",
+            "enum": [
+              "pre",
+              "post"
+            ],
+            "type": "string"
+          },
           "impact": {
             "default": "advisory",
             "enum": [
@@ -3916,6 +4480,19 @@
           "due_on": {
             "description": "Last day by which work should be complete, independent of the appointment and review.",
             "format": "date",
+            "type": "string"
+          },
+          "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "event_phase": {
+            "description": "Preparation or follow-up. Requires event_id. Omit for an unphased request.",
+            "enum": [
+              "pre",
+              "post"
+            ],
             "type": "string"
           },
           "id": {
@@ -5086,6 +5663,62 @@
           }
         }
       },
+      "InvalidEvent": {
+        "description": "Use a nonblank kind and name. Check both date ranges and odometer links.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "event finish precedes its start"
+            }
+          }
+        }
+      },
+      "InvalidLogbook": {
+        "description": "Supply a local date. Check the optional time, time zone and links.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "logbook entry needs a vehicle and a finite local date"
+            }
+          }
+        }
+      },
+      "InvalidHistoryMove": {
+        "description": "Specify a different vehicle. Clear vehicle-specific links before moving a record.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "supply a different vehicle_id"
+            }
+          }
+        }
+      },
+      "EventInUse": {
+        "description": "Correct or withdraw records that still link to the event.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "another active record still references this entry"
+            }
+          }
+        }
+      },
       "InvalidRegistration": {
         "description": "Check the term dates, cost and currency. Use PATCH to change vehicles.",
         "content": {
@@ -5329,6 +5962,14 @@
       "description": "Use the pump unit. Omit the odometer, link an existing reading with `odometer_reading_id`, or include `odometer` to record the meter at this fill in the same transaction. Read the saved fill for the linked ID."
     },
     {
+      "name": "Events",
+      "description": "Plan a trip or track day. Link preparation and follow-up squawks with event_id and event_phase. Link measurement sets explicitly, even when taken days later."
+    },
+    {
+      "name": "Logbook",
+      "description": "Keep dated notes and photographs with a vehicle. An entry can stand alone or link to an event."
+    },
+    {
       "name": "Registrations",
       "description": "Record one term per confirmed registration. Attach notices to the expiring term and receipts to the new term. Use the renewal list to check sticker deadlines across the active fleet."
     },
@@ -5354,7 +5995,7 @@
     },
     {
       "name": "Media",
-      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading, registration, work record, squawk, service schedule, measurement set or result it supports. Use a separate creation key for each request."
+      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading, registration, work record, squawk, service schedule, event, logbook entry, measurement set or result it supports. Use a separate creation key for each request."
     }
   ],
   "paths": {
@@ -6709,6 +7350,1046 @@
         }
       }
     },
+    "/vehicles/{id}/events": {
+      "get": {
+        "operationId": "listEvents",
+        "tags": [
+          "Events"
+        ],
+        "summary": "List vehicle events",
+        "description": "Latest first by actual start or finish, then planned dates when actual dates are missing. Undated events appear last. Use next_offset after a full page.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle history, including retired vehicles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EventHistory"
+                },
+                "example": {
+                  "events": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000071",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "kind": "road_trip",
+                      "name": "Winter tour",
+                      "planned_start_on": "2026-01-01",
+                      "planned_finish_on": "2026-01-03"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/events": {
+      "post": {
+        "operationId": "createEvent",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Plan or record an event",
+        "description": "Supply the vehicle, kind and name. Plans, actual local dates and odometer readings are optional. Filing an event creates no work requests.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "dc476371-8179-4f67-a3c4-fb5827882971"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "kind": "road_trip",
+                "name": "Winter tour",
+                "planned_start_on": "2026-01-01",
+                "planned_finish_on": "2026-01-03"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/events/01947b6a-cb00-7000-8000-000000000071"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000071"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidEvent"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/events/{id}": {
+      "get": {
+        "operationId": "getEvent",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Read an event",
+        "description": "Save the full response and quoted ETag. Use event_id to link squawks, measurements, logbook entries and attachments.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000071"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Editable fields of this record.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                },
+                "example": {
+                  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                  "kind": "road_trip",
+                  "name": "Winter tour",
+                  "planned_start_on": "2026-01-01",
+                  "planned_finish_on": "2026-01-03"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceEvent",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Update an event",
+        "description": "Keep the original plan when recording actual dates. Omitted fields clear. Changing dates updates which fuel fills appear in the date range. Squawk deadlines stay unchanged. Supply the current quoted ETag in If-Match.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000071"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EventInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "kind": "road_trip",
+                "name": "Winter tour",
+                "planned_start_on": "2026-01-01",
+                "planned_finish_on": "2026-01-03",
+                "started_on": "2026-01-02",
+                "finished_on": "2026-01-04"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidEvent"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "reassignEvent",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Move an event to another vehicle",
+        "description": "Unlink odometer checkpoints first. Linked history can prevent a move. The event keeps its attachments. Supply the current quoted ETag in If-Match.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000071"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Vehicle correction up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryReassignment"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000009"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidHistoryMove"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawEvent",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Withdraw an event",
+        "description": "Correct or withdraw linked entries, squawks and measurements first. Attachments disappear from history. Fills, readings and original files remain. Supply the current quoted ETag in If-Match. Send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000071"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/EventInUse"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/events/{id}/fuel-fills": {
+      "get": {
+        "operationId": "listEventFills",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Find fills during an event",
+        "description": "Uses the vehicle and actual local start and finish dates, inclusive. Missing either date returns an empty list. A fill can appear in overlapping events. No links are saved. Newest first, up to 50 per page.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Event ID from the event list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000071"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching purchases at the time of the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FillHistory"
+                },
+                "example": {
+                  "fills": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000003",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "filled_on": "2026-01-03",
+                      "filled_at": "2026-01-04T06:10:00Z",
+                      "time_zone": "-08:00",
+                      "volume": 25,
+                      "volume_unit": "L",
+                      "cost": 42.5,
+                      "currency": "CAD",
+                      "station": "Example Stop",
+                      "card_present": false,
+                      "partial": false,
+                      "fuel_economy_reset": false,
+                      "odometer_reading_id": "01947b6a-cb00-7000-8000-000000000004",
+                      "unit_price": 1.7
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/logbook-entries": {
+      "get": {
+        "operationId": "listLogbookEntries",
+        "tags": [
+          "Logbook"
+        ],
+        "summary": "List logbook entries",
+        "description": "Newest local day first. Timed entries precede date-only entries on that day. Use next_offset for the next page.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle history, including retired vehicles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogbookHistory"
+                },
+                "example": {
+                  "logbook_entries": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000072",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "occurred_on": "2026-01-04",
+                      "title": "First road trip",
+                      "body": "Saved the route and photographs."
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/logbook-entries": {
+      "post": {
+        "operationId": "createLogbookEntry",
+        "tags": [
+          "Logbook"
+        ],
+        "summary": "Add a logbook entry",
+        "description": "Supply vehicle_id and occurred_on. Add Markdown or leave body empty and attach photos using logbook_entry_id. An event link is optional even on a trip.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "dc476371-8179-4f67-a3c4-fb5827882972"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogbookInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "occurred_on": "2026-01-04",
+                "title": "First road trip",
+                "body": "Saved the route and photographs."
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/logbook-entries/01947b6a-cb00-7000-8000-000000000072"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000072"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidLogbook"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/logbook-entries/{id}": {
+      "get": {
+        "operationId": "getLogbookEntry",
+        "tags": [
+          "Logbook"
+        ],
+        "summary": "Read a logbook entry",
+        "description": "Use the quoted ETag for corrections. Find photos in the vehicle attachment list by logbook_entry_id.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000072"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Editable fields of this record.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogbookEntry"
+                },
+                "example": {
+                  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                  "occurred_on": "2026-01-04",
+                  "title": "First road trip",
+                  "body": "Saved the route and photographs."
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceLogbookEntry",
+        "tags": [
+          "Logbook"
+        ],
+        "summary": "Correct a logbook entry",
+        "description": "Keep the original vehicle ID. Omitted fields clear, including author, event and reading links. Supply the current quoted ETag in If-Match.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000072"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogbookInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "occurred_on": "2026-01-04",
+                "title": "First road trip",
+                "body": "Saved the route, photographs and trip notes."
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidLogbook"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "reassignLogbookEntry",
+        "tags": [
+          "Logbook"
+        ],
+        "summary": "Move a logbook entry to another vehicle",
+        "description": "Clear event and odometer links first. Its attachments and author credit follow the entry. Supply the current quoted ETag in If-Match.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000072"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Vehicle correction up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryReassignment"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000009"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidHistoryMove"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawLogbookEntry",
+        "tags": [
+          "Logbook"
+        ],
+        "summary": "Withdraw a logbook entry",
+        "description": "Hide this entry and its attachments. The event, reading and original files remain. Supply the current quoted ETag in If-Match. Send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000072"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/vehicles/{id}/registrations": {
       "get": {
         "operationId": "listRegistrations",
@@ -8007,7 +9688,7 @@
           "Squawks"
         ],
         "summary": "Report a concern",
-        "description": "The authenticated user is the reporter. Default origin is operator and impact is advisory. Include restriction for restricted or grounded. The review target is an absolute reading with its unit.\n\nMinimum role is **member**.",
+        "description": "The authenticated user is the reporter. Default origin is operator and impact is advisory. Include restriction for restricted or grounded. The review target is an absolute reading with its unit. Supply event_id for an event on this vehicle, optionally with event_phase set to pre or post.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -8257,7 +9938,7 @@
           "Squawks"
         ],
         "summary": "Correct a report or revise its plan",
-        "description": "Replace the report and plan with a reason for the timeline. Omitted optional fields clear. Leave out impact, restriction, state, attribution, timestamps and timeline entries from the detail response. Use PATCH for decisions.\n\nMinimum role is **member**.",
+        "description": "Replace the report and plan with a reason for the timeline. Omitted optional fields clear. Leave out impact, restriction, state, attribution, timestamps and timeline entries from the detail response. Retain event_id and event_phase to keep the existing event link. Use PATCH for decisions.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -9542,7 +11223,7 @@
           "Media"
         ],
         "summary": "Attach a file to a record",
-        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id, registration_id, work_record_id, squawk_id, service_schedule_id, measurement_set_id or measurement_id. Use measurement_set_id for a lab report or measurement_id for a single result. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
+        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id, registration_id, work_record_id, squawk_id, service_schedule_id, event_id, logbook_entry_id, measurement_set_id or measurement_id. Use measurement_set_id for a lab report or measurement_id for a single result. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -9853,7 +11534,7 @@
           "Media"
         ],
         "summary": "List a vehicle’s attachments",
-        "description": "Includes links to the vehicle, its fills, readings, registrations, work records, squawks, measurement sets and individual results. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
+        "description": "Includes links to the vehicle, its fills, readings, registrations, work records, squawks, service schedules, events, logbook entries, measurement sets and individual results. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -10397,7 +12078,7 @@
           "Measurements"
         ],
         "summary": "Record a measurement set",
-        "description": "Use the sample day, even when filing later. Enter one spot reading, a full pad check or a panel together. Omit reading IDs. Include value and unit for quantities, or boolean_value for findings. For a trace result supply unit and qualifier TR without value. Omit unchecked items. Supply IDs only for confirmed links. No service credit is created.\n\nMinimum role is **member**.",
+        "description": "Use the sample day, even when filing later. Enter one spot reading, a full pad check or a panel together. Omit reading IDs. Include value and unit for quantities, or boolean_value for findings. For a trace result supply unit and qualifier TR without value. Omit unchecked items. Supply IDs only for confirmed links. Use event_id even when the check takes place days after the event. No service credit is created.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {

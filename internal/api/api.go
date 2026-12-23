@@ -81,12 +81,27 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"DELETE /api/v1/odometer-readings/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawReading)},
 		"PATCH /api/v1/odometer-readings/{id}":        {store.Member, editRecord(s, store.ReassignReading)},
 
-		"GET /api/v1/vehicles/{id}/fuel-fills": {store.Viewer, s.fills},
+		"GET /api/v1/vehicles/{id}/fuel-fills": {store.Viewer, listHistory(s, store.FillHistory, fillPage)},
 		"POST /api/v1/fuel-fills":              {store.Member, createRecord(s, store.CreateFill)},
 		"GET /api/v1/fuel-fills/{id}":          {store.Viewer, readRecord(s, store.FuelFill)},
 		"PUT /api/v1/fuel-fills/{id}":          {store.Member, editRecord(s, store.ReplaceFill)},
 		"DELETE /api/v1/fuel-fills/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawFill)},
 		"PATCH /api/v1/fuel-fills/{id}":        {store.Member, editRecord(s, store.ReassignFill)},
+
+		"GET /api/v1/vehicles/{id}/events":   {store.Viewer, listHistory(s, store.EventHistory, eventPage)},
+		"POST /api/v1/events":                {store.Member, createRecord(s, store.CreateEvent)},
+		"GET /api/v1/events/{id}":            {store.Viewer, readRecord(s, store.Event)},
+		"PUT /api/v1/events/{id}":            {store.Member, editRecord(s, store.ReplaceEvent)},
+		"PATCH /api/v1/events/{id}":          {store.Member, editRecord(s, store.ReassignEvent)},
+		"DELETE /api/v1/events/{id}":         {store.Admin, withdrawRecord(s, store.WithdrawEvent)},
+		"GET /api/v1/events/{id}/fuel-fills": {store.Viewer, listHistory(s, store.EventFills, fillPage)},
+
+		"GET /api/v1/vehicles/{id}/logbook-entries": {store.Viewer, listHistory(s, store.LogbookHistory, logbookPage)},
+		"POST /api/v1/logbook-entries":              {store.Member, createRecord(s, store.CreateLogbookEntry)},
+		"GET /api/v1/logbook-entries/{id}":          {store.Viewer, readRecord(s, store.LogbookEntry)},
+		"PUT /api/v1/logbook-entries/{id}":          {store.Member, editRecord(s, store.ReplaceLogbookEntry)},
+		"PATCH /api/v1/logbook-entries/{id}":        {store.Member, editRecord(s, store.ReassignLogbookEntry)},
+		"DELETE /api/v1/logbook-entries/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawLogbookEntry)},
 
 		"GET /api/v1/registration-renewals":       {store.Viewer, s.registrationRenewals},
 		"GET /api/v1/vehicles/{id}/registrations": {store.Viewer, s.registrations},

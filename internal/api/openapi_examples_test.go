@@ -42,7 +42,7 @@ func TestOpenAPIExamples(t *testing.T) {
 		t.Fatal(err)
 	}
 	exampleID := doc.Paths["/vehicles/{id}"]["get"].example("path", "id")
-	for _, collection := range []string{"/odometer-readings", "/fuel-fills", "/registrations"} {
+	for _, collection := range []string{"/odometer-readings", "/fuel-fills", "/registrations", "/events", "/logbook-entries"} {
 		post := doc.Paths[collection]["post"]
 		put := doc.Paths[collection+"/{id}"]["put"]
 		input := func(op operation) string {

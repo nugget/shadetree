@@ -88,6 +88,11 @@ func TestOpenAPINullability(t *testing.T) {
 		{"Registration", "expires_on", "string", "date", nil},
 		{"RegistrationRenewal", "days_until_renewal", "integer", "int32", nil},
 		{"AttachmentInput", "registration_id", textOrNull, "uuid", nil},
+		{"EventInput", "planned_start_on", textOrNull, "date", nil},
+		{"LogbookInput", "occurred_at", textOrNull, "date-time", nil},
+		{"NewSquawk", "event_phase", textOrNull, "", []any{"pre", "post", nil}},
+		{"AttachmentInput", "logbook_entry_id", textOrNull, "uuid", nil},
+		{"AttachmentInput", "event_id", textOrNull, "uuid", nil},
 		{"ReadingInput", "observed_at", textOrNull, "date-time", nil},
 		{"ReadingInput", "unit", "string", "", []any{"mi", "km"}},
 		{"NewFill", "card_present", []any{"boolean", "null"}, "", nil},
@@ -188,6 +193,20 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	withdraw := contract{requestHeader: "If-Match", success: "204", errors: []int{404, 412, 428}}
 	want, ok := map[string]contract{
+		"GET " + fleetPath + "/{id}/events":          {success: "200", output: "EventHistory", errors: []int{404}},
+		"POST " + eventsPath:                         post("EventInput", true),
+		"GET " + eventsPath + "/{id}":                get("Event"),
+		"PUT " + eventsPath + "/{id}":                edit("EventInput"),
+		"PATCH " + eventsPath + "/{id}":              edit("HistoryReassignment"),
+		"DELETE " + eventsPath + "/{id}":             {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
+		"GET " + eventsPath + "/{id}/fuel-fills":     {success: "200", output: "FillHistory", errors: []int{404}},
+		"GET " + fleetPath + "/{id}/logbook-entries": {success: "200", output: "LogbookHistory", errors: []int{404}},
+		"POST " + logbookPath:                        post("LogbookInput", true),
+		"GET " + logbookPath + "/{id}":               get("LogbookEntry"),
+		"PUT " + logbookPath + "/{id}":               edit("LogbookInput"),
+		"PATCH " + logbookPath + "/{id}":             edit("HistoryReassignment"),
+		"DELETE " + logbookPath + "/{id}":            withdraw,
+
 		"GET " + metricsPath:                                 {success: "200", output: "MetricDirectory"},
 		"GET " + metricsPath + "/{id}":                       get("Metric"),
 		"POST " + metricsPath:                                post("Metric", false),

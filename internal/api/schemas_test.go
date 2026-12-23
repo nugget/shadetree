@@ -59,6 +59,15 @@ func TestOpenAPISchemas(t *testing.T) {
 		"OdometerReading":          objectSchema(t, responseSchema, reflect.TypeFor[vehicle.OdometerReading]()),
 		"ReadingEntry":             objectSchema(t, responseSchema, reflect.TypeFor[store.ReadingEntry]()),
 		"ReadingHistory":           objectSchema(t, responseSchema, reflect.TypeFor[readingsResponse]()),
+		"EventInput":               objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Event]()),
+		"Event":                    objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Event]()),
+		"EventEntry":               objectSchema(t, responseSchema, reflect.TypeFor[store.EventEntry]()),
+		"EventHistory":             objectSchema(t, responseSchema, reflect.TypeFor[eventsResponse]()),
+		"HistoryReassignment":      objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Reassignment]()),
+		"LogbookInput":             objectSchema(t, requestSchema, reflect.TypeFor[vehicle.LogbookEntry]()),
+		"LogbookEntry":             objectSchema(t, responseSchema, reflect.TypeFor[vehicle.LogbookEntry]()),
+		"LogbookItem":              objectSchema(t, responseSchema, reflect.TypeFor[store.LogbookItem]()),
+		"LogbookHistory":           objectSchema(t, responseSchema, reflect.TypeFor[logbookResponse]()),
 		"RegistrationInput":        objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Registration]()),
 		"Registration":             objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Registration]()),
 		"RegistrationReassignment": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Reassignment]()),
@@ -218,6 +227,8 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 				continue
 			case reflect.TypeFor[work.Schedule](), reflect.TypeFor[work.Deadline](), reflect.TypeFor[work.Report](), reflect.TypeFor[work.Request](), reflect.TypeFor[work.Squawk](), reflect.TypeFor[work.Record](), reflect.TypeFor[work.Visit]():
 				continue
+			case reflect.TypeFor[vehicle.Event](), reflect.TypeFor[vehicle.LogbookEntry]():
+				continue
 			case reflect.TypeFor[vehicle.Registration](), reflect.TypeFor[fuel.Fill](), reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[media.Metadata](), reflect.TypeFor[media.HistoryAttachment]():
 				continue
 			}
@@ -236,6 +247,10 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		}
 		prop := propertySchema(t, name, field.Type)
 		describeWorkshopField(typ, name, prop, direction)
+		if name == "kind" && (typ == reflect.TypeFor[vehicle.Event]() || typ == reflect.TypeFor[store.EventEntry]()) {
+			prop["minLength"] = 1
+			prop["description"] = "Site label such as road_trip or track_day."
+		}
 		if name == "unit" && (typ == reflect.TypeFor[measurement.Result]() || typ == reflect.TypeFor[measurement.Reading]()) {
 			delete(prop, "enum")
 			prop["description"] = "Original unit for a numeric result, such as mm, ppm or Shore A."
@@ -258,7 +273,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 	schema := map[string]any{"type": "object", "additionalProperties": false, "required": required, "properties": properties}
 	if typ == reflect.TypeFor[media.HistoryAttachment]() || typ == reflect.TypeFor[store.AttachmentEntry]() {
 		var targets []any
-		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id"} {
+		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id", "event_id", "logbook_entry_id"} {
 			targets = append(targets, map[string]any{"required": []string{name}, "properties": map[string]any{name: map[string]string{"type": "string"}}})
 		}
 		schema["oneOf"] = targets
@@ -299,6 +314,10 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/MeasurementEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]store.MetricEntry]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/MetricEntry"}}
+	case reflect.TypeFor[[]store.EventEntry]():
+		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/EventEntry"}, "maxItems": store.HistoryPageSize}
+	case reflect.TypeFor[[]store.LogbookItem]():
+		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/LogbookItem"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]store.RegistrationEntry]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/RegistrationEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]vehicle.RegistrationRenewal]():
@@ -371,7 +390,20 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case "currency":
 		prop["pattern"] = "^[A-Z]{3}$"
 		prop["description"] = "Original ISO 4217 code, including historical currencies."
-	case "filled_on", "observed_on":
+	case "author_id":
+		prop["description"] = "Optional contributor from the technician directory. The authenticated editor is recorded separately."
+	case "event_phase":
+		prop["enum"] = []any{"pre", "post"}
+		prop["description"] = "Preparation or follow-up. Requires event_id. Omit for an unphased request."
+	case "event_id":
+		prop["description"] = "Explicit link to an event on the same vehicle. Dates need not overlap."
+	case "body":
+		prop["description"] = "Markdown. A photo entry may omit the text."
+	case "planned_start_on", "planned_finish_on":
+		prop["description"] = "Planned local date. Retain when recording actual dates."
+	case "finished_on":
+		prop["description"] = "Actual last local day, inclusive."
+	case "filled_on", "observed_on", "occurred_on":
 		prop["description"] = "Local calendar day at the vehicle."
 	case "time_zone":
 		prop["description"] = "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here."

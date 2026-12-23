@@ -59,20 +59,6 @@ func (s server) readings(w http.ResponseWriter, r *http.Request, _ store.Actor) 
 	s.write(r.Context(), w, http.StatusOK, readingsResponse{list, next})
 }
 
-func (s server) fills(w http.ResponseWriter, r *http.Request, _ store.Actor) {
-	id, offset, ok := historyParams(r)
-	if !ok {
-		s.fail(r.Context(), w, http.StatusBadRequest)
-		return
-	}
-	list, next, err := store.FillHistory(r.Context(), s.db, id, offset)
-	if err != nil {
-		s.recordError(w, r, "list", err)
-		return
-	}
-	s.write(r.Context(), w, http.StatusOK, fillsResponse{list, next})
-}
-
 type registrationsResponse struct {
 	Registrations []store.RegistrationEntry `json:"registrations"`
 	NextOffset    *int                      `json:"next_offset,omitempty"`
@@ -108,3 +94,19 @@ func (s server) registrationRenewals(w http.ResponseWriter, r *http.Request, _ s
 	}
 	s.write(r.Context(), w, http.StatusOK, registrationRenewalsResponse{list})
 }
+
+type eventsResponse struct {
+	Events     []store.EventEntry `json:"events"`
+	NextOffset *int               `json:"next_offset,omitempty"`
+}
+
+type logbookResponse struct {
+	Entries    []store.LogbookItem `json:"logbook_entries"`
+	NextOffset *int                `json:"next_offset,omitempty"`
+}
+
+func eventPage(rows []store.EventEntry, next *int) eventsResponse { return eventsResponse{rows, next} }
+func logbookPage(rows []store.LogbookItem, next *int) logbookResponse {
+	return logbookResponse{rows, next}
+}
+func fillPage(rows []store.FillEntry, next *int) fillsResponse { return fillsResponse{rows, next} }

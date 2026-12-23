@@ -17,7 +17,9 @@ trace the last oil change back to the invoice and see when the next one is due.
 Everyone with a valid token can read the shared fleet and download original
 files. The [fleet list](docs/design.md#fleet-api) shows active vehicles by
 default. Use `?status=retired` to find a former vehicle and its history.
-[Viewers](docs/design.md#account-roles) have read-only access.
+[Viewers](docs/design.md#account-roles) have read-only access to the archive.
+Everyone can save their own [appearance and vehicle picker preferences](docs/design.md#personal-preferences)
+across clients.
 Members and administrators can also create and edit
 [vehicle profiles](docs/design.md#vehicle-profiles),
 [odometer readings](docs/design.md#vehicle-history-api),
@@ -91,8 +93,8 @@ The check creates a test vehicle with an icon and color, a registration,
 a track day, a logbook entry, a pad check, a scheduled service with a split
 bill, a warranty expense, a mounted tire, a fill with an odometer reading
 and an attached file. It restores a backup into a second database,
-checks read-only access, retries the writes as a member and
-compares both downloaded files byte for byte.
+checks the viewer's preferences and read-only fleet access, retries the
+archive writes as a member and compares both downloaded files byte for byte.
 It removes both stacks and their volumes when it finishes.
 
 For a persistent development setup, [start a local archive](docs/install.md#fresh-compose-install)
@@ -119,7 +121,8 @@ retry an uncertain submission and find the evidence again.
 4. **API.** The interactive reference covers the fleet, fuel, odometer,
    registrations, events, logbook entries, workshop history, squawks,
    measurements, wheels, tires, expenses, work costs and attachments.
-   It shows the required role for each operation. Fleet summaries include
+   It shows the required role for each operation. Clients can identify the
+   current account and save its display preferences. Fleet summaries include
    the vehicle's selected thumbnail IDs and chart color. Service schedules use
    completed work to calculate the next deadlines across the fleet.
 5. **Operation.** Rehearse first boot, account creation and recovery with

@@ -17,19 +17,35 @@ var browserFiles embed.FS
 // A page navigation carries no session ID. Render only public identity here.
 // Each page loads its data through the same protected API as other clients.
 func (s server) browserPages(mux *http.ServeMux) {
-	mux.HandleFunc("GET /{$}", s.browserPage("app/layout.html", "app/fleet.html", "signin/form.html"))
+	mux.HandleFunc("GET /{$}", s.appPage("app/fleet.html"))
 	mux.HandleFunc("GET /api/v1/auth/{$}", s.browserPage("signin/index.html", "signin/form.html"))
-	for path, name := range map[string]string{
-		"vehicle/{id}": "vehicle", "preferences": "preferences", "accounts": "accounts", "settings": "settings",
-	} {
-		mux.HandleFunc("GET /app/"+path, s.browserPage("app/layout.html", "app/"+name+".html"))
+	mux.HandleFunc("GET /app/vehicle/{id}", s.appPage("app/vehicle.html"))
+
+	appearance := s.appPage("app/personal.html", "app/appearance.html")
+	mux.HandleFunc("GET /app/preferences", appearance)
+	mux.HandleFunc("GET /app/preferences/appearance", appearance)
+	mux.HandleFunc("GET /app/preferences/security", s.appPage("app/personal.html", "app/security.html"))
+	identity := s.appPage("app/site.html", "app/settings.html", "app/identity.html")
+	mux.HandleFunc("GET /app/settings", identity)
+	mux.HandleFunc("GET /app/settings/identity", identity)
+	for _, section := range []string{"contact", "defaults"} {
+		mux.HandleFunc("GET /app/settings/"+section, s.appPage("app/site.html", "app/settings.html", "app/"+section+".html"))
 	}
+	mux.HandleFunc("GET /app/settings/accounts", s.appPage("app/site.html", "app/accounts.html"))
+	mux.HandleFunc("GET /app/accounts", s.public(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/app/settings/accounts", http.StatusPermanentRedirect)
+	}))
+
 	mux.HandleFunc("GET /api/v1/auth/auth.js", browserAsset("signin/auth.js", "text/javascript"))
 	mux.HandleFunc("GET /app/styles.css", browserAsset("app/styles.css", "text/css"))
-	for _, name := range []string{"session", "shell", "fleet", "vehicle", "preferences", "accounts", "settings"} {
+	for _, name := range []string{"session", "shell", "vehicles", "fleet", "vehicle", "appearance", "preferences", "accounts", "settings"} {
 		path := "app/" + name + ".js"
 		mux.HandleFunc("GET /"+path, browserAsset(path, "text/javascript"))
 	}
+}
+
+func (s server) appPage(files ...string) http.HandlerFunc {
+	return s.browserPage(append([]string{"app/layout.html", "signin/form.html"}, files...)...)
 }
 
 func browserAsset(path, contentType string) http.HandlerFunc {

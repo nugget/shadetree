@@ -1,0 +1,14 @@
+{{define "title"}}Personal settings{{end}}
+{{define "content"}}
+<div class="stack settings">
+  <h1>{{template "title"}}</h1>
+  <a class="settings-home" href="/app/preferences"><span aria-hidden="true">‹</span> {{template "title"}}</a>
+  <div class="settings-layout">
+    <nav class="sections" aria-label="Personal settings">
+      <a href="/app/preferences/appearance">Appearance</a>
+      <a href="/app/preferences/security">Sign-in and security</a>
+    </nav>
+    <div class="detail">{{template "section" .}}</div>
+  </div>
+</div>
+{{end}}

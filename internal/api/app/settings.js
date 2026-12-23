@@ -23,7 +23,9 @@ function imageEditor(key) {
       const image = row.querySelector('img');
       image.onload = image.onerror = () => URL.revokeObjectURL(url);
       image.src = url;
-      if (key === 'logo') $('.brand img').src = url;
+      if (key === 'logomark') {
+        for (const mark of document.querySelectorAll('.mark')) mark.src = url;
+      }
       row.querySelectorAll('button').forEach(button => { button.disabled = false; });
     } catch (error) {
       row.querySelectorAll('button').forEach(button => { button.disabled = true; });
@@ -68,7 +70,11 @@ start(async () => {
     form.reset();
   }
   populate();
-  for (const zone of Intl.supportedValuesOf?.('timeZone') || []) $('#zones').append(new Option(zone));
+  const zones = $('#zones');
+  if (zones) {
+    for (const zone of Intl.supportedValuesOf?.('timeZone') || []) zones.append(new Option(zone));
+  }
+  form.oninput = form.onreset = () => { message.textContent = ''; };
   form.onsubmit = async event => {
     event.preventDefault();
     const patch = {};
@@ -99,6 +105,15 @@ start(async () => {
       $('main').inert = false;
     }
   };
-  editors.push(...Object.keys(assets).map(imageEditor));
-  await Promise.all(editors.map(refresh => refresh()));
+  if (!$('#art')) return;
+  // The phone index lists sections only. Avoid downloading every public
+  // image until the workshop identity panel is actually on screen.
+  const observer = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    observer.disconnect();
+    if (!form.isConnected) return;
+    editors.push(...Object.keys(assets).map(imageEditor));
+    for (const refresh of editors) refresh();
+  });
+  observer.observe($('#art').parentElement);
 }, true);

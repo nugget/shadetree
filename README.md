@@ -16,8 +16,9 @@ trace the last oil change back to the invoice and see when the next one is due.
 
 With [browser access](docs/install.md#browser-sign-in) enabled, open the
 workshop's HTTPS address, such as `https://garage.example/`, to sign in
-with a passkey and browse the fleet. Select a vehicle to read its logbook
-and download original files. Members and administrators can add dated
+with a passkey and browse the fleet. Switch vehicles in the header or
+select the workshop name to return to the fleet. Each vehicle has a logbook
+and downloadable originals. Members and administrators can add dated
 notes and attach photos, scans and exports.
 Uploading an export preserves the file. It does not create fuel or service records.
 
@@ -26,16 +27,17 @@ publish a logo and app icons, and choose an accent color in **Site settings**. T
 and new passkey registrations use the workshop name. Signed-in clients
 can read the workshop address and contact details for work receipts.
 
-Sign in without typing a username or naming a browser. In **Preferences**,
-rename your current browser session or a passkey and sign out other browsers
-individually. A synced passkey can sign in on a new browser. Revoking the
-passkey through the API signs out every browser using it. Integrations can
-keep using bearer tokens.
+Sign in without typing a username or naming a browser. Open the profile
+menu for **Personal settings**. Choose your color scheme under **Appearance**.
+Under **Sign-in and security**, rename your current browser or a passkey
+and sign out other browsers individually. A synced passkey can sign in on a
+new browser. Revoking the passkey through the API signs out every browser
+using it. Integrations can keep using bearer tokens.
 
 After [first-admin setup](docs/install.md#fresh-compose-install), administrators
 can [manage accounts](docs/install.md#managing-users) and issue passkey invitations
-through **Accounts** or the API. Recovering another user's passkeys requires a recent passkey
-sign-in on the administrator's browser.
+through **Site settings → Accounts** or the API. Recovery requires a recent
+passkey sign-in on the administrator's browser.
 
 Everyone signed in can read the shared fleet and download original files.
 The [fleet list](docs/design.md#fleet-api) shows active vehicles by
@@ -157,9 +159,10 @@ retry an uncertain submission and find the evidence again.
    Clients can load public workshop branding before sign-in and fetch
    [contact details and defaults](docs/design.md#workshop-identity) afterward.
 5. **Browser.** The [dashboard](docs/install.md#workshop-dashboard) supports
-   enrollment, sign-in, sign-out, browser and passkey labels, fleet browsing,
-   original files and notes.
-   Administrators can manage accounts, workshop settings and public artwork.
+   enrollment, sign-in, sign-out, vehicle switching, original files and
+   notes. The profile menu groups appearance, signed-in browsers and passkeys
+   under personal settings. Administrators can also manage accounts,
+   workshop settings and public artwork under site settings.
 6. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.

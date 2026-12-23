@@ -2,6 +2,7 @@ import {discover, options} from './session.js';
 
 export const $ = selector => document.querySelector(selector);
 const status = $('#status');
+const publicTitle = document.title;
 const lifetime = new AbortController();
 let sessionID;
 let role;
@@ -26,8 +27,11 @@ function lock(message) {
   if (lifetime.signal.aborted) return;
   lifetime.abort();
   $('main').replaceChildren();
-  $('#person').textContent = $('#role').textContent = '';
-  $('#identity').hidden = $('nav').hidden = true;
+  document.title = publicTitle;
+  for (const group of [$('#workspace'), $('#identity')]) {
+    group.replaceChildren();
+    group.hidden = true;
+  }
   status.textContent = message;
   $('#continue').hidden = false;
 }
@@ -87,46 +91,88 @@ export function creator(path) {
 }
 
 async function signOut() {
-  $('#logout').disabled = true;
+  const button = $('#logout');
+  button.disabled = true;
+  $('#user-menu').hidePopover();
   try {
     await request('auth/logout', {method: 'POST'});
     lock('Signed out.');
     location.replace('/');
   } catch {
     report(new Notice('Could not confirm sign-out. Try again before leaving this browser.'));
-    $('#logout').disabled = false;
+    button.disabled = false;
   }
 }
 
-function appearance(preferences) {
-  const menu = $('#appearance');
-  function apply(value) {
-    menu.value = value;
-    document.documentElement.style.colorScheme = value === 'system' ? 'light dark' : value;
+export function applyAppearance(value) {
+  document.documentElement.style.colorScheme = value === 'system' ? 'light dark' : value;
+}
+
+export function setPerson(name) {
+  if (lifetime.signal.aborted) return;
+  $('#person').textContent = name;
+  $('#avatar').textContent = [...name.trim()][0]?.toLocaleUpperCase() || '?';
+}
+
+// Prefer this tab's context. A new tab can use the last vehicle for the
+// same account on this device. An empty value explicitly selects the fleet.
+export function rememberContext(user, id) {
+  const key = 'shadetree.context.' + user.id;
+  try {
+    sessionStorage.setItem(key, id);
+    localStorage.setItem(key, id);
+  } catch {
+    // Navigation still works when browser storage is disabled.
   }
-  apply(preferences.data.appearance);
-  menu.onchange = async () => {
-    menu.disabled = true;
-    try {
-      await request('me/preferences', {
-        method: 'PATCH', version: preferences.version, value: {appearance: menu.value}
-      });
-      preferences = await read('me/preferences');
-      apply(preferences.data.appearance);
-    } catch (error) {
-      apply(preferences.data.appearance);
-      report(error);
-    } finally {
-      menu.disabled = false;
-    }
-  };
+}
+
+async function returnLink(user) {
+  const back = $('#return');
+  back.hidden = false;
+  const key = 'shadetree.context.' + user.id;
+  let id;
+  try {
+    id = sessionStorage.getItem(key) ?? localStorage.getItem(key);
+  } catch {
+    return;
+  }
+  if (!/^[a-f0-9-]{36}$/.test(id)) return;
+  try {
+    const {data} = await read('vehicles/' + id);
+    back.href = '/app/vehicle/' + id;
+    back.querySelector('.mark').hidden = true;
+    back.querySelector('span').textContent = data.display_name;
+  } catch {
+    // Leave the fleet link intact if the previous vehicle is unavailable.
+  }
+}
+
+function navigation(user) {
+  if (location.pathname === '/') rememberContext(user, '');
+  const settings = $('.settings');
+  if (!settings) return;
+  returnLink(user);
+  const section = [...document.querySelectorAll('.sections a')].find(a => a.pathname === location.pathname);
+  if (section) {
+    section.setAttribute('aria-current', 'page');
+    document.title = section.textContent + ' · ' + publicTitle;
+  } else {
+    settings.classList.add('index');
+    const narrow = matchMedia('(max-width: 42rem)');
+    const first = $('.sections a');
+    const update = () => {
+      if (narrow.matches) first.removeAttribute('aria-current');
+      else first.setAttribute('aria-current', 'page');
+    };
+    update();
+    narrow.addEventListener('change', update, {signal: lifetime.signal});
+  }
 }
 
 export async function start(show, admin = false) {
   try {
     const session = await discover();
     if (!session) {
-      if (location.pathname !== '/') return location.replace('/');
       await import('/api/v1/auth/auth.js');
       return;
     }
@@ -135,19 +181,16 @@ export async function start(show, admin = false) {
     role = user.role;
     $('#role').textContent = {viewer: 'Viewer', member: 'Member', admin: 'Administrator'}[user.role];
     $('#logout').onclick = signOut;
-    $('#identity').hidden = $('nav').hidden = false;
-    for (const link of document.querySelectorAll('nav a')) {
-      if (user.role === 'admin') link.hidden = false;
-      if (link.pathname === location.pathname || (link.pathname === '/' && location.pathname.startsWith('/app/vehicle/'))) {
-        link.setAttribute('aria-current', 'page');
-      }
-    }
+    $('#site-link').hidden = role !== 'admin';
+    $('#workspace').hidden = $('#identity').hidden = false;
+    navigation(user);
     status.textContent = '';
     const [preferences, directory] = await Promise.all([read('me/preferences'), read('technicians')]);
-    $('#person').textContent = directory.data.entries.find(entry => entry.id === user.id)?.name;
-    appearance(preferences);
+    if (lifetime.signal.aborted) return;
+    setPerson(directory.data.entries.find(entry => entry.id === user.id)?.name || 'User');
+    applyAppearance(preferences.data.appearance);
     if (admin && user.role !== 'admin') throw new Notice('Only administrators can open this page.');
-    await show(user, preferences.data);
+    await show(user, preferences);
     if (!lifetime.signal.aborted) $('main').hidden = false;
   } catch (error) {
     report(error);

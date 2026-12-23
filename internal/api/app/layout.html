@@ -18,28 +18,52 @@
   {{template "module"}}
 </head>
 <body>
+  <template id="signin">{{template "form.html" .}}</template>
   <header class="masthead">
-    <div class="wrap row">
-      <a class="brand" href="/"><img src="{{.LogoURL}}" alt=""><strong>{{.Name}}</strong></a>
-      <div id="identity" class="row" hidden>
-        <span><strong id="person"></strong><small id="role"></small></span>
-        <label class="appearance">
-          <span class="sr-only">Appearance</span>
-          <select id="appearance">
-            <option value="system">System</option>
-            <option value="light">Light</option>
-            <option value="dark">Dark</option>
-          </select>
-        </label>
-        <button id="logout">Sign out</button>
+    <div class="toolbar">
+      <div id="workspace" hidden>
+        <button id="switcher" popovertarget="picker" hidden>
+          <span class="sr-only">Switch vehicle, current view </span>
+          <img class="mark" src="{{.LogomarkURL}}" alt="">
+          <span id="context">Fleet</span>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+        <nav id="picker" popover aria-label="Switch vehicle">
+          <a href="/"><img class="mark" src="{{.LogomarkURL}}" alt="">All vehicles</a>
+          <div id="choices"></div>
+        </nav>
+        <a id="return" href="/" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+          <img class="mark" src="{{.LogomarkURL}}" alt=""><span>Fleet</span>
+        </a>
+      </div>
+      <a class="brand" href="/" aria-label="{{.Name}} home">
+        <strong>{{.Name}}</strong><span>{{.ShortName}}</span>
+      </a>
+      <div id="identity" hidden>
+        <span class="notifications" role="img" aria-label="Notifications unavailable" title="Notifications aren’t available yet">
+          <svg viewBox="0 0 32 24" aria-hidden="true"><path d="M10 3h10M15 3v4M2 10v8M2 14h4M6 10h3l3-3h9l3 3v2h2l2-3h2v11h-2l-2-3h-2v2l-2 2h-9l-4-4H6z"/></svg>
+        </span>
+        <button id="avatar" popovertarget="user-menu" aria-label="Profile and settings">…</button>
+        <nav id="user-menu" popover aria-label="Profile">
+          <div><strong id="person"></strong><small id="role"></small></div>
+          <hr>
+          <a href="/app/preferences">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2"/></svg>
+            Personal settings
+          </a>
+          <a id="site-link" href="/app/settings" hidden>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>
+            Site settings
+          </a>
+          <hr>
+          <button id="logout">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>
+            Sign out
+          </button>
+        </nav>
       </div>
     </div>
-    <nav class="wrap" aria-label="Workshop" hidden>
-      <a href="/">Dashboard</a>
-      <a href="/app/preferences">Preferences</a>
-      <a href="/app/accounts" hidden>Accounts</a>
-      <a href="/app/settings" hidden>Site settings</a>
-    </nav>
   </header>
   <div class="wrap">
     <noscript>Enable JavaScript to sign in and use the workshop.</noscript>

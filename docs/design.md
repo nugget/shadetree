@@ -294,8 +294,10 @@ When `SHADETREE_WEB_ORIGIN` is set, the Go server embeds the
 They use Go templates, CSS and JavaScript modules with no client build step.
 `GET /` serves the workshop directly. The page checks the browser session
 and shows either the passkey form or the fleet dashboard at the same URL.
-Signing out returns to `/`. The dedicated `/api/v1/auth/` page still handles
-invitation and recovery links and returns to `/` after enrollment.
+A signed-out visit to a workshop page shows sign-in at `/`. After sign-in
+the browser reopens just that page's path. Signing out returns to `/`.
+The dedicated `/api/v1/auth/` page handles invitation and recovery links
+and returns to `/` after enrollment.
 
 Page requests carry no explicit session ID. Render only public workshop
 identity into HTML. The [page script](../internal/api/app/shell.js) discovers
@@ -303,12 +305,29 @@ the session once per page, checks `/me` and reads protected data through the
 API. It removes private content on sign-out or session rejection. Navigation
 reflects the account role. The API authorizes every operation.
 
-The dashboard applies the user's appearance and vehicle order. It stores
-recent vehicle IDs locally by account. All roles can manage their own
-browser sessions and passkey labels at `/app/preferences`. Administrators
-use `/app/accounts` and `/app/settings` for versioned edits. The vehicle page at
+The workshop name opens the fleet at `/`. Narrow screens use the short
+name. The picker at the left edge shows the workshop mark for the fleet
+and a thumbnail or initials for a vehicle. When set, the vehicle's display
+color frames the thumbnail. The fleet and header picker share vehicle
+order, thumbnails and selection history. The vehicle page at
 `/app/vehicle/{id}` keeps separate retry keys for each original and its
 attachment until both writes succeed.
+
+The profile menu opens two groups of settings. Each section has its own URL.
+Wide screens show the first section alongside the group index. Phones show
+the index first. The header links back to the vehicle or fleet in this tab.
+The browser stores the vehicle ID locally by account and reads the current
+name through the authenticated API. The engine outline has no data source yet.
+
+| Group | Section paths |
+| --- | --- |
+| Personal settings · `/app/preferences` | `/appearance`, `/security` |
+| Site settings · `/app/settings` (administrators) | `/identity`, `/contact`, `/defaults`, `/accounts` |
+
+Append the section path to its group path. The old `/app/accounts` link
+redirects to `/app/settings/accounts`. Each workshop form sends only the
+changed fields in its section with the version of the full settings record.
+
 See [workshop dashboard](install.md#workshop-dashboard) for recovery after
 an interrupted upload.
 

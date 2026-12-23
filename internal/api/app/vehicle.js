@@ -1,4 +1,5 @@
 import {$, creator, element, Notice, read, report, request, start} from './shell.js';
+import {selectedVehicle} from './vehicles.js';
 
 const id = location.pathname.split('/').pop();
 const vehicle = 'vehicles/' + id;
@@ -163,9 +164,9 @@ function uploads() {
   };
 }
 
-start(async user => {
-  if (!/^[a-f0-9-]{36}$/.test(id)) throw new Notice('Invalid vehicle.');
-  const {data} = await read(vehicle);
+start(async (user, preferences) => {
+  const data = await selectedVehicle(id, user, preferences.data);
+  document.title = data.display_name + ' · ' + $('.brand strong').textContent;
   $('#vehicle').textContent = data.display_name;
   $('#model').textContent = [data.model_year, data.make, data.model, data.trim].filter(Boolean).join(' ');
   if (user.role !== 'viewer') {

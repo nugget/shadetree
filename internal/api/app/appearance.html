@@ -1,0 +1,15 @@
+{{define "module"}}<script type="module" src="/app/appearance.js"></script>{{end}}
+{{define "section"}}
+<section class="panel stack">
+  <h2>Appearance</h2>
+  <label>Color scheme
+    <select id="appearance">
+      <option value="system">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </label>
+  <p class="muted">Applies to your account. System follows each device’s setting.</p>
+  <p role="status"></p>
+</section>
+{{end}}

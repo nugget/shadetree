@@ -1,0 +1,16 @@
+{{define "title"}}Site settings{{end}}
+{{define "content"}}
+<div class="stack settings">
+  <h1>{{template "title"}}</h1>
+  <a class="settings-home" href="/app/settings"><span aria-hidden="true">‹</span> {{template "title"}}</a>
+  <div class="settings-layout">
+    <nav class="sections" aria-label="Site settings">
+      <a href="/app/settings/identity">Workshop identity</a>
+      <a href="/app/settings/contact">Address and contact</a>
+      <a href="/app/settings/defaults">Defaults</a>
+      <a href="/app/settings/accounts">Accounts</a>
+    </nav>
+    <div class="detail">{{template "section" .}}</div>
+  </div>
+</div>
+{{end}}

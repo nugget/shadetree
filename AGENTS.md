@@ -160,6 +160,8 @@ commit messages, pull requests, issues, and release notes.
   manage passkeys or sessions.
   Serve sign-in and the dashboard at the exact root `/`. Keep other UI
   pages under `/app/` and enrollment links at `/api/v1/auth/`.
+  Keep the workshop name linked to `/`. Group personal settings under
+  `/app/preferences` and administrator settings under `/app/settings`.
   Render only public identity in embedded browser pages. Load private data
   through the protected API with the session ID discovered for that page.
   Stop pending work on a session change. Never replay it under a new login.

@@ -1,4 +1,4 @@
-import {$, creator, element, read, report, request, start} from './shell.js';
+import {$, creator, element, read, report, request, setPerson, start} from './shell.js';
 
 const list = 'admin/users';
 const editor = $('#editor');
@@ -63,7 +63,7 @@ start(async actor => {
       if (user.display_name) label.append(element('small', user.username));
       if (actor.id === user.id) {
         label.append(element('span', 'Your account', 'mine'));
-        $('#person').textContent = user.display_name || user.username;
+        setPerson(user.display_name || user.username);
       }
       const manage = element('button', 'Manage');
       manage.setAttribute('aria-label', 'Manage ' + user.username);

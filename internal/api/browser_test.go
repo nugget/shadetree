@@ -22,7 +22,10 @@ func TestBrowserPages(t *testing.T) {
 	b, _, _ := webFixture(t)
 	off := New(nil, slog.New(slog.DiscardHandler))
 	for _, path := range []string{
-		"/", "/app/preferences", "/app/accounts", "/app/settings", "/app/vehicle/" + carID,
+		"/", "/app/vehicle/" + carID,
+		"/app/preferences", "/app/preferences/appearance", "/app/preferences/security",
+		"/app/settings", "/app/settings/identity", "/app/settings/contact", "/app/settings/defaults", "/app/settings/accounts",
+		"/app/vehicles.js", "/app/appearance.js",
 		"/app/session.js", "/app/shell.js", "/app/vehicle.js", "/app/fleet.js",
 		"/app/preferences.js", "/app/accounts.js", "/app/settings.js", "/app/styles.css",
 	} {
@@ -40,6 +43,13 @@ func TestBrowserPages(t *testing.T) {
 			t.Fatalf("unexpected public content at %s", path)
 		}
 	}
+	request(t, off, 404, "GET", "/app/accounts", "", "", "")
+	redirect := request(t, b.h, 308, "GET", "/app/accounts", "", "", "")
+	if got := redirect.Header().Get("Location"); got != "/app/settings/accounts" {
+		t.Fatalf("accounts redirect = %q", got)
+	}
+	request(t, b.h, 400, "GET", "/app/accounts?extra=1", "", "", "")
+	request(t, b.h, 404, "GET", "/app/settings/unknown", "", "", "")
 	request(t, b.h, 404, "GET", "/unknown", "", "", "")
 	request(t, b.h, 404, "GET", "/app/layout.html", "", "", "")
 	request(t, b.h, 400, "GET", "/?extra=1", "", "", "")
@@ -74,6 +84,8 @@ func TestBrowserWorkflow(t *testing.T) {
 	const profile = `{"display_name":"Test coupe","model_year":2020,"display_color":"#794de1"}`
 	id := createdID(t, b.h, fleetPath, token, testKey, profile)
 	createdID(t, b.h, fleetPath, token, workKey(4), `{"display_name":"Test van"}`)
+	createdID(t, b.h, fleetPath, token, workKey(5),
+		`{"display_name":"Retired support truck with a very long workshop nickname","retired_on":"2001-05-05"}`)
 	file := sendFile(t, b.h, 201, token, fillKey, "file", thumbnailPNG(t))
 	attachment := createdID(t, b.h, attachmentPath, token, nextKey, `{"media_id":"`+file+`","vehicle_id":"`+id+`"}`)
 	path := fleetPath + "/" + id

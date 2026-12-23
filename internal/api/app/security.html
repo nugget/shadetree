@@ -1,16 +1,15 @@
-{{define "title"}}Preferences{{end}}
 {{define "module"}}<script type="module" src="/app/preferences.js"></script>{{end}}
-{{define "content"}}
+{{define "section"}}
 <div class="stack">
-  <h1>Preferences</h1>
+  <h2>Sign-in and security</h2>
   <div class="history">
     <section class="panel stack">
-      <h2>Signed-in browsers</h2>
+      <h3>Signed-in browsers</h3>
       <p class="muted">Signing out one browser keeps the others signed in.</p>
       <div class="list access-list" id="browsers"></div>
     </section>
     <section class="panel stack">
-      <h2>Passkeys</h2>
+      <h3>Passkeys</h3>
       <p class="muted">One passkey can sign you in on several browsers.</p>
       <div class="list access-list" id="passkeys"></div>
     </section>

@@ -70,7 +70,9 @@ const navigate = url => call('Page.navigate', {url});
 const text = (css, value) => until(selector(css) + '?.textContent.includes(' + JSON.stringify(value) + ')', css);
 
 async function fits(page) {
-  if (await evaluate('document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll("dialog[open]")].some(d => d.scrollWidth > d.clientWidth)')) {
+  if (await evaluate(`document.documentElement.scrollWidth > innerWidth ||
+    [...document.querySelectorAll("dialog[open], :popover-open")].some(d =>
+      d.scrollWidth > d.clientWidth || d.getBoundingClientRect().right > innerWidth)`)) {
     throw new Error('Horizontal overflow in ' + page);
   }
 }
@@ -90,9 +92,98 @@ async function signin(personal = false) {
   await atHome('#vehicles a');
 }
 
+async function profile(item) {
+  await click('#avatar');
+  await visible('#user-menu:popover-open');
+  await fits('profile');
+  await click('#user-menu ' + item);
+}
+
+async function section(name) {
+  await click('.sections a[href$="/' + name + '"]');
+  await until('location.pathname.endsWith("/' + name + '")', name);
+  await visible('.detail');
+}
+
+async function security() {
+  await profile('a[href="/app/preferences"]');
+  await section('security');
+}
+
+async function checkEdge() {
+  await visible('#switcher');
+  if (!await evaluate(`Math.abs(document.querySelector('.toolbar .brand').getBoundingClientRect().x * 2 +
+      document.querySelector('.toolbar .brand').offsetWidth - document.documentElement.clientWidth) < 2`)) {
+    throw new Error('Workshop name is off center');
+  }
+  if (!await evaluate(`[1, 32, 64].every(y => document.elementFromPoint(0, y)?.closest('#switcher'))`)) {
+    throw new Error('Vehicle picker missed the left edge');
+  }
+}
+
+async function checkPicker() {
+  await checkEdge();
+  await visible('#switcher .mark');
+  await visible('.toolbar .brand strong');
+  await click('#switcher');
+  await visible('#picker .mark');
+  await visible('#picker:popover-open .thumb img');
+  await fits('vehicle picker');
+  if (!await evaluate(`[...document.querySelectorAll('#vehicles a')].every((link, i) =>
+    link.href === document.querySelectorAll('#choices a')[i]?.href)`)) throw new Error('Picker order differs from fleet');
+  await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+  await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
+  await until('!document.querySelector(":popover-open")', 'dismissed vehicle picker');
+  await click('#switcher');
+  await click('#choices a:has(img)');
+  await text('#vehicle', 'Test coupe');
+  await visible('#switcher .thumb img');
+  await text('#context', 'Test coupe');
+  if (!await evaluate(`['#switcher', '#choices [aria-current]'].every(selector => {
+    const thumb = document.querySelector(selector + ' .thumb');
+    return getComputedStyle(thumb).borderTopColor === 'rgb(121, 77, 225)' &&
+      getComputedStyle(thumb).borderTopStyle === 'solid';
+  })`)) throw new Error('Missing vehicle color frame');
+  if (!await evaluate("document.title.startsWith('Test coupe · ')")) throw new Error('Vehicle title');
+  const downloads = await evaluate(`performance.getEntriesByType('resource').filter(e =>
+    e.name.includes('/api/v1/media/') && e.name.endsWith('/content')).length`);
+  if (downloads !== 1) throw new Error('Expected one thumbnail download');
+  await fits('selected vehicle');
+  await click('#switcher');
+  await click('#choices a:not([aria-current])');
+  await text('#vehicle', 'Test van');
+  await visible('main');
+  await security();
+  await text('#return', 'Test van');
+  await click('#return');
+  await text('#vehicle', 'Test van');
+  await click('#switcher');
+  await click('#picker a[href="/"]');
+  await atHome('#vehicles a');
+}
+
+async function checkRetired() {
+  await fill('#fleet', 'retired');
+  await evaluate('document.querySelector("#fleet").dispatchEvent(new Event("change"))');
+  await text('#vehicles', 'Retired support truck');
+  await click('#vehicles a');
+  await visible('main');
+  await text('#context', 'Retired support truck');
+  await fits('long vehicle name');
+  await checkEdge();
+  await click('#switcher');
+  await text('#choices [aria-current] small', 'Retired');
+  await visible('#choices .thumb img');
+  await fits('retired vehicle picker');
+  await click('#choices a:has(img)');
+  await text('#vehicle', 'Test coupe');
+  await visible('main');
+  await click('.masthead .brand');
+  await atHome('#vehicles a');
+}
+
 async function checkPreferences() {
-  const preferences = 'a[href$="/preferences"]';
-  await click(preferences);
+  await security();
   await text('#browsers', 'This browser');
   await text('#browsers', 'Shared');
   await text('#browsers', 'Safari on iPhone');
@@ -119,16 +210,16 @@ async function checkPreferences() {
   await navigate(origin + '/');
   await atHome('#personal');
   await signin(true);
-  await click(preferences);
+  await security();
   await text('#browsers > div:first-child', 'Personal');
   await text('#browsers > div:first-child', 'Chrome');
   await text('#browsers > div:last-child', 'Lift 2');
   await text('#passkeys', 'Workshop key');
   await click('[aria-label="Sign out Lift 2"]');
   await text('#status', 'Signed out Lift 2');
-  await click('nav a');
+  await click('.masthead .brand');
   await atHome('#vehicles a');
-  await click(preferences);
+  await security();
   await text('#browsers', 'This browser');
   if (await evaluate('document.querySelectorAll("#browsers > div").length') !== 1) throw new Error('Remote session retained');
   await text('#passkeys', 'Workshop key');
@@ -138,6 +229,8 @@ async function check() {
   const {targetId} = await call('Target.createTarget', {url: 'about:blank'});
   ({sessionId} = await call('Target.attachToTarget', {targetId, flatten: true}));
   await call('Page.enable');
+  await call('Emulation.setDeviceMetricsOverride', {width: 2560, height: 1440, deviceScaleFactor: 2, mobile: false});
+  await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: 'light'}]});
   await call('WebAuthn.enable');
   await call('WebAuthn.addVirtualAuthenticator', {options: {
     protocol: 'ctap2', transport: 'internal', hasResidentKey: true,
@@ -150,7 +243,7 @@ async function check() {
   await text('form button', 'Create passkey');
   if (await evaluate('!!location.hash')) throw new Error('Link remained visible');
   await signin();
-  await visible('.thumb img');
+  await visible('#vehicles .thumb img');
   // Keep this dashboard open across selections, as with opening links in new tabs.
   const keptBoth = await evaluate(`(() => {
     const links = [...document.querySelectorAll('#vehicles a')];
@@ -163,10 +256,24 @@ async function check() {
     return links.length === 2 && localStorage.getItem(key) === JSON.stringify(expected);
   })()`);
   if (!keptBoth) throw new Error('Lost recent vehicle selections');
+  // Another client selects recent order. Both surfaces should use the
+  // history recorded on this device before that preference changed.
+  await evaluate(`import('/app/shell.js').then(async ({request, read}) => {
+    const {version} = await read('me/preferences');
+    await request('me/preferences', {method: 'PATCH', version, value: {vehicle_sort: 'recent'}});
+  })`);
+  await click('.masthead .brand');
+  await text('#vehicles a', 'Test van');
+  await visible('#vehicles .thumb img');
+  await checkPicker();
+  await profile('a[href="/app/preferences"]');
+  await visible('.sections');
+  await visible('#appearance');
+  await fits('wide settings');
   await fill('#appearance', 'dark');
   await evaluate('document.querySelector("#appearance").dispatchEvent(new Event("change"))');
   await until('document.documentElement.style.colorScheme === "dark"', 'dark appearance');
-  await click('#logout');
+  await profile('#logout');
   await atHome('#personal');
   await call('Emulation.setDeviceMetricsOverride', {width: 375, height: 812, deviceScaleFactor: 1, mobile: true});
   await fits('sign-in');
@@ -179,8 +286,12 @@ async function check() {
   await fits('fleet');
   if (await evaluate('document.documentElement.style.colorScheme') !== 'dark') throw new Error('Lost appearance');
 
+  await checkRetired();
   await checkPreferences();
-  await click('a[href$="/accounts"]');
+  await profile('#site-link');
+  await visible('.sections');
+  if (await evaluate(selector('.detail') + '.offsetWidth')) throw new Error('Mobile index exposed detail');
+  await section('accounts');
   await click('#add');
   await fill('[name=username]', 'helper');
   await fill('[name=role]', 'member');
@@ -212,12 +323,14 @@ async function check() {
   const invite = await evaluate(selector('#secret') + '.value');
   await click('#done');
 
-  await click('a[href$="/settings"]');
+  await click('.settings-home');
+  await section('identity');
   await visible('#settings');
   await fits('settings');
+  await evaluate('document.querySelector("#art").scrollIntoView()');
+  await visible('#art .asset:not([inert]) input');
+  await until('document.querySelectorAll("#art .asset:not([inert])").length === 4', 'workshop images');
   await fill('[name=name]', 'Test workshop');
-  const contactEmail = '#settings input[name=email][type=email][data-1p-ignore]';
-  await fill(contactEmail, 'workshop@example.com');
   await evaluate(`{
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 16;
@@ -230,19 +343,33 @@ async function check() {
   }`);
   await click('#art button');
   await text('#art', 'published');
-  await until('document.querySelector(".brand img").naturalWidth === 16', 'inherited logo');
+  await until('document.querySelector("#return .mark").naturalWidth === 16', 'header mark');
   await click('#art [type=button]');
   await text('#art', 'reset');
   if (await evaluate('document.querySelectorAll("#art input:valid").length') !== 3) throw new Error('Lost staged images');
-  await fill('[name=registration_warning_days]', '0');
   await click('#settings .primary');
   await text('.brand', 'Test workshop');
   await visible('#settings');
-  if (await evaluate(selector(contactEmail) + '.value') !== 'workshop@example.com') throw new Error('Lost workshop email');
+  await click('.settings-home');
+  await section('contact');
+  const contactEmail = '#settings input[name=email][type=email][data-1p-ignore]';
+  await fill(contactEmail, 'workshop@example.com');
+  await click('#settings .primary');
+  await text('#settings [role=status]', 'saved');
+  await click('.settings-home');
+  await section('defaults');
+  await fill('[name=registration_warning_days]', '0');
+  await click('#settings .primary');
+  await text('#settings [role=status]', 'saved');
   if (await evaluate(selector('[name=registration_warning_days]') + '.value') !== '0') throw new Error('Lost zero');
   await fill('[name=registration_warning_days]', '');
   await click('#settings .primary');
   await text('#settings [role=status]', 'saved');
+  await click('.settings-home');
+  await section('contact');
+  if (await evaluate(selector(contactEmail) + '.value') !== 'workshop@example.com') throw new Error('Lost workshop email');
+  await click('.settings-home');
+  await section('identity');
   // Simulate a second administrator editing the settings after this page loaded.
   await evaluate(`import('/app/shell.js').then(async ({request, read}) => {
     const {version} = await read('site/settings');
@@ -251,9 +378,12 @@ async function check() {
   await fill('[name=short_name]', 'Conflict');
   await click('#settings .primary');
   await text('#settings [role=status]', 'changed');
-  await click('nav a');
+  await click('.masthead .brand');
   await until('document.querySelector("meta[name=application-name]")?.content === "Bay"', 'preserved concurrent settings');
   await atHome('#vehicles a');
+  await visible('.toolbar .brand span');
+  await text('.toolbar .brand span', 'Bay');
+  if (await evaluate('document.querySelector(".toolbar .brand strong").offsetWidth')) throw new Error('Long name on phone');
   await click('#vehicles a');
   await click('#write');
   await fill('[name=occurred_on]', '2026-01-05');
@@ -284,7 +414,7 @@ async function check() {
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
   if (await evaluate("document.querySelectorAll('#files button').length") !== 3) throw new Error('Duplicate attachment');
-  await click('#logout');
+  await profile('#logout');
   await atHome('#personal');
   await text('.brand', 'Test workshop');
   await call('Emulation.setUserAgentOverride', {userAgent: 'Unknown test browser'});
@@ -293,13 +423,14 @@ async function check() {
   await text('form button', 'Create passkey');
   await signin();
   await text('#role', 'Viewer');
-  await click('a[href$="/preferences"]');
+  await security();
   await text('#browsers', 'Shared');
   await text('#browsers', 'Web browser');
   await text('#passkeys', 'Used for this sign-in');
   if (await evaluate('document.querySelector("main").textContent.includes("Workshop key")')) throw new Error('Another account’s passkey shown');
-  await click('nav a');
-  if (await evaluate(selector('a[href$="/accounts"]') + '.getClientRects().length')) throw new Error('Viewer admin link');
+  await click('.masthead .brand');
+  await atHome('#vehicles a');
+  if (!await evaluate(selector('#site-link') + '.hidden')) throw new Error('Viewer admin link');
   await click('#vehicles a');
   await text('#files', 'b.txt');
   await text('#entries', 'A note from the workshop');
@@ -309,15 +440,22 @@ async function check() {
   }
   await navigate(origin + '/app/accounts');
   await text('#status', 'Only administrators');
+  if (await evaluate('location.pathname') !== '/app/settings/accounts') throw new Error('Lost Accounts redirect');
   // Revoke the session outside the UI, as if signed out in another tab.
   await evaluate("import('/app/shell.js').then(async ({request}) => { await request('auth/logout', {method:'POST'}); })");
-  await click('#logout');
+  await profile('#logout');
   await visible('#continue');
-  if (await evaluate("document.querySelector('main').childElementCount || document.querySelector('#person').textContent")) {
+  if (await evaluate("document.querySelector('main > *, #identity > *, #workspace > *') !== null")) {
     throw new Error('Private page survived a stale session');
   }
   await click('#continue');
   await atHome('#personal');
+  await navigate(origin + '/app/preferences/security');
+  await atHome('#personal');
+  await click('form button');
+  await visible('#passkeys');
+  if (!await evaluate("document.title.startsWith('Sign-in and security · Personal settings · ')")) throw new Error('Section title');
+  if (await evaluate('location.pathname') !== '/app/preferences/security') throw new Error('Lost sign-in destination');
 }
 
 try {

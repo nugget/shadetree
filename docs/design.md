@@ -76,6 +76,8 @@ adds a stable random account handle, passkeys, enrollment links and sessions.
 links every session directly to its account and records when that browser
 verified a passkey. [Workshop identity](../internal/database/migrations/0020_site_identity.sql)
 extends the original installation row with contact fields and public artwork.
+[User administration](../internal/database/migrations/0021_user_administration.sql)
+grants access to account profiles and records which administrator issued a link.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -141,8 +143,9 @@ receipts and compare ETags from earlier builds for each kind of record.
 ## Database privileges
 
 One PostgreSQL login handles all API requests. The default setup lets it
-assume the database owner with `SET LOCAL ROLE` for migrations, account
-changes, enrollment links and token administration. The owner has no login. The server discovers
+assume the database owner with `SET LOCAL ROLE` for migrations and CLI
+administration. HTTP account changes use the application's column grants.
+The owner has no login. The server discovers
 it from PostgreSQL and rejects a login that already inherits ownership.
 Each migration grants access to `SESSION_USER`, the original login, even
 when `CURRENT_USER` is the owner. A commit or rollback restores the login's
@@ -189,14 +192,11 @@ describes who performed work and carries no additional permissions.
 | --- | --- |
 | `viewer` | Read the shared archive, including private fields and downloads. Edit personal preferences. |
 | `member` | Also create and correct records, upload files and attach them. |
-| `admin` | Member access, plus editing workshop settings and artwork, listing uploads and withdrawing records. |
+| `admin` | Member access, plus managing accounts, editing workshop settings and artwork, listing uploads and withdrawing records. |
 
-Account administration stays on the CLI and requires a database login
-that can assume the owner role.
-`user add` defaults to member, even for the first account. Specify
-`--viewer` or `--admin` to choose a different role. `user set-role` requires
-an explicit role. Disabled accounts keep their names and remain disabled
-after a role change.
+Create the first administrator with `user add NAME --admin`. The CLI
+defaults to member. Both the API and `user set-role` require an explicit role.
+The CLI can change a disabled account's role without restoring access.
 
 The API authenticates and checks the minimum role before parsing a body
 or looking up a record or retry receipt. Invalid credentials return 401.
@@ -205,9 +205,44 @@ An authenticated user with insufficient permissions receives 403.
 `token issue` creates a random bearer token for an enabled user. PostgreSQL
 stores its SHA-256 digest. Each request checks the credential and reads
 the account's current permissions. The account has access until the first
-of expiry, revocation or disablement. Re-enabling an account restores
-access through its unexpired, unrevoked tokens. A token carries its user's
-authority, with no separate scopes.
+of expiry, revocation or disablement. Tokens have no separate scopes.
+An admin token can create another administrator and issue that account an
+invitation. Treat it as full administrative access.
+
+### User administration
+
+Use `/api/v1/admin/users` with an admin bearer token or browser session.
+GET lists all accounts by username, including disabled accounts. POST
+creates a user without credentials. Send a unique `Idempotency-Key` and
+a profile with `username`, optional `display_name` and `role`. The response
+contains the account ID and a `Location` header. A retry returns the
+same ID. The username is unique and case-sensitive.
+
+GET `/{id}` returns the profile, `has_passkey` and an ETag. A disabled account
+includes a `disabled` timestamp. A live `pending_link` includes its ID,
+expiry, recovery flag and issuing administrator ID when issued by the API.
+Send that ETag in `If-Match` for every operation below. Re-read after a
+change or a 412, including when a pending link has expired. Only PUT takes
+a body.
+
+| Operation under `/api/v1/admin/users/{id}` | Effect |
+| --- | --- |
+| PUT | Replace an enabled profile. Omitting the display name clears it. Changing username or role cancels pending links. |
+| DELETE | Disable another user and revoke sessions, tokens and pending links atomically. Preserve the account ID, name, preferences, passkeys and work attribution. |
+| POST `/enable` | Restore the saved role and allow new sign-ins. Revoked credentials stay revoked. |
+| POST `/invite` | Issue an invitation for an enabled account with no passkey. |
+| POST `/recover` | Issue a recovery link for another enabled account with a passkey. Only a browser session with passkey verification in the last five minutes can do this. |
+| DELETE `/links/{link_id}` | Cancel the pending link for this account, including any enrollment in progress. |
+
+The API prevents administrators from disabling or demoting themselves.
+Writes lock both accounts in UUID order and recheck the administrator's
+role. Two administrators cannot simultaneously remove each other's access.
+
+Both kinds of link require `SHADETREE_WEB_ORIGIN`. A successful response
+returns `id`, `url` and `expires` once. Only a digest of the fragment secret
+is stored. Reissuing cancels the old link. Successful recovery replaces
+passkeys and sessions in the registration transaction. Bearer tokens survive
+recovery. See [managing users](install.md#managing-users) for delivery.
 
 ### Workshop identity
 
@@ -314,7 +349,8 @@ sign one out or `/me/sessions/others` to keep only this one. POST
 keys. PATCH `/me/passkeys/{id}` to rename one. DELETE on that path requires
 passkey verification within five minutes on this session and revokes every
 session started with that key. Activity and sign-ins on another browser
-never renew that verification. The last key requires operator-assisted recovery.
+never renew that verification. To replace a lost last key, ask another
+administrator for a [recovery link](#user-administration).
 
 Revocation invalidates sessions on the server. Sign-out and passkey revocation
 leave cookies untouched so a late response cannot clear a newer sign-in in

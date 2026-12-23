@@ -305,6 +305,25 @@ request site/assets/logomark -X PUT -H 'Content-Type: image/png' -H "If-Match: $
     --data-binary "@$work/icon.png"
 request site/assets/logomark > "$work/mark.png"
 test "$(request site/assets/logomark --output /dev/null --write-out '%header{etag}')" != "$mark_tag"
+# Onboard another user over HTTP without exposing the returned URL.
+new_user=$(record_id "$(request admin/users -H 'Content-Type: application/json' \
+    -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000021' \
+    --data '{"username":"apprentice","role":"viewer"}')")
+test -n "$new_user"
+user_route="admin/users/$new_user"
+user_tag=$(request "$user_route" --output /dev/null --write-out '%header{etag}')
+test -n "$user_tag"
+request "$user_route/invite" -X POST -H "If-Match: $user_tag" > "$work/new-link"
+grep -q '"url":"https://garage.example/api/v1/auth/#' "$work/new-link"
+user_tag=$(request "$user_route" --output "$work/new-user" --write-out '%header{etag}')
+grep -q '"pending_link":' "$work/new-user"
+request "$user_route" -X DELETE -H "If-Match: $user_tag"
+request "$user_route" > "$work/new-user"
+grep -q '"disabled":' "$work/new-user"
+if grep -q '"pending_link":' "$work/new-user"; then
+    echo "disabled account retained an invitation" >&2
+    exit 1
+fi
 # A backup must preserve a downgrade even when the token and receipt predate it.
 compose fresh exec -T shadetree /shadetree user set-role editor --viewer >/dev/null
 account=$(request me)

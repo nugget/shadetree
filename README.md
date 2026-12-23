@@ -24,6 +24,11 @@ The API lists each signed-in browser as a device on your account. A synced
 passkey can sign in on a new browser. Sign out one browser or revoke the
 passkey to sign out every browser using it. Integrations can keep using bearer tokens.
 
+After [first-admin setup](docs/install.md#fresh-compose-install), administrators
+can [manage accounts](docs/install.md#managing-users) and issue passkey invitations
+through the API. Recovering another user's passkeys requires a recent passkey
+sign-in on the administrator's browser.
+
 Everyone signed in can read the shared fleet and download original files.
 The [fleet list](docs/design.md#fleet-api) shows active vehicles by
 default. Use `?status=retired` to find a former vehicle and its history.
@@ -99,8 +104,8 @@ cd shadetree
 just install-check
 ```
 
-The check issues and revokes a passkey invitation and starts a browser
-sign-in. It creates a test vehicle with an icon and color, a registration,
+The check starts a browser sign-in and uses the admin API to create a user,
+issue an invitation and disable the account. It creates a test vehicle with an icon and color, a registration,
 a track day, a logbook entry, a pad check, a scheduled service with a split
 bill, a warranty expense, a mounted tire, a fill with an odometer reading
 and an attached file. It restores a backup into a second database,
@@ -139,6 +144,8 @@ retry an uncertain submission and find the evidence again.
    completed work to calculate the next deadlines across the fleet.
    The sign-in page handles passkey enrollment, sign-in and sign-out.
    The API also lets each person manage their own passkeys and sessions.
+   Administrators can list, create, edit, disable and restore local accounts
+   and issue or cancel enrollment and recovery links.
    Clients can load public workshop branding before sign-in and fetch
    [contact details and defaults](docs/design.md#workshop-identity) afterward.
 5. **Operation.** Rehearse first boot, account creation and recovery with

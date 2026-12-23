@@ -142,7 +142,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		// The purchase and history entries embed the same writable fields.
 		if field.Anonymous && field.Tag.Get("json") == "" {
 			switch field.Type {
-			case reflect.TypeFor[site.Identity]():
+			case reflect.TypeFor[site.Identity](), reflect.TypeFor[account.Profile]():
 				continue
 			case reflect.TypeFor[measurement.Observation](), reflect.TypeFor[measurement.Set](), reflect.TypeFor[measurement.Metric](), reflect.TypeFor[measurement.Result]():
 				continue
@@ -178,6 +178,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		}
 		prop := propertySchema(t, name, field.Type, direction)
 		describeAccountField(name, prop, direction)
+		describeUserField(typ, name, prop)
 		describeSiteField(typ, name, prop)
 		describeWorkshopField(typ, name, prop, direction)
 		describeEventField(typ, name, prop)
@@ -229,6 +230,10 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 	}
 	var prop map[string]any
 	switch typ {
+	case reflect.TypeFor[account.PendingLink]():
+		return map[string]any{"$ref": "#/components/schemas/PendingLink"}
+	case reflect.TypeFor[[]account.User]():
+		return map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/User"}}
 	case reflect.TypeFor[store.Device](), reflect.TypeFor[jsontext.Value](), reflect.TypeFor[[]store.Session](), reflect.TypeFor[[]store.Passkey]():
 		return webProperty(typ)
 	case reflect.TypeFor[pgtype.UUID]():

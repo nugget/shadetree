@@ -13,6 +13,45 @@ func addAccountSchemas(t *testing.T, schemas map[string]any) {
 	schemas["Account"] = objectSchema(t, responseSchema, reflect.TypeFor[accountResponse]())
 	schemas["Preferences"] = objectSchema(t, responseSchema, reflect.TypeFor[account.Preferences]())
 	schemas["PreferencePatch"] = objectSchema(t, requestSchema, reflect.TypeFor[account.Patch]())
+	schemas["UserProfile"] = objectSchema(t, requestSchema, reflect.TypeFor[account.Profile]())
+	schemas["User"] = objectSchema(t, responseSchema, reflect.TypeFor[account.User]())
+	schemas["UserList"] = objectSchema(t, responseSchema, reflect.TypeFor[userList]())
+	schemas["PendingLink"] = objectSchema(t, responseSchema, reflect.TypeFor[account.PendingLink]())
+	schemas["ProvisionedLink"] = objectSchema(t, responseSchema, reflect.TypeFor[store.ProvisionedLink]())
+}
+
+func describeUserField(typ reflect.Type, name string, prop map[string]any) {
+	switch typ {
+	case reflect.TypeFor[account.Profile](), reflect.TypeFor[account.User]():
+		switch name {
+		case "username":
+			prop["description"] = "Unique login name. No leading dash, control characters or surrounding whitespace."
+			if typ == reflect.TypeFor[account.Profile]() {
+				prop["minLength"] = 1
+				prop["maxLength"] = 256
+			}
+		case "display_name":
+			delete(prop, "minLength")
+			if typ == reflect.TypeFor[account.Profile]() {
+				prop["maxLength"] = 256
+			}
+			prop["description"] = "Name on work records. Omit or send an empty string to use the username. No control characters or surrounding whitespace."
+		case "disabled":
+			prop["description"] = "Time access ended. Absent for enabled accounts."
+		case "has_passkey":
+			prop["description"] = "At least one registered passkey remains, even if access is disabled."
+		}
+	case reflect.TypeFor[account.PendingLink](), reflect.TypeFor[store.ProvisionedLink]():
+		switch name {
+		case "expires":
+			prop["description"] = "The link stops working at this instant."
+		case "issued_by":
+			prop["description"] = "Issuing administrator. Absent for CLI links."
+		case "url":
+			prop["format"] = "uri"
+			prop["description"] = "Secret enrollment URL. Share privately. Never log or store it."
+		}
+	}
 }
 
 func describeAccountField(name string, prop map[string]any, direction schemaDirection) {

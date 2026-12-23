@@ -78,6 +78,11 @@ func checkWebOperation(t *testing.T, pattern string, route webRoute, op operatio
 	}
 	var input, output string
 	switch pattern {
+	case "POST /api/v1/admin/users/{id}/recover":
+		output = "ProvisionedLink"
+		if route.minimum != store.Admin || route.mode != auth.Browser || op.example("header", "If-Match") == "" || op.example("path", "id") == "" {
+			t.Error("recovery requires a verified admin session and the target account version")
+		}
 	case "POST /api/v1/auth/login/begin", "POST /api/v1/auth/enroll/begin":
 		output = "WebAuthnOptions"
 	case "POST /api/v1/auth/login/finish":

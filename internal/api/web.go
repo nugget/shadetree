@@ -26,18 +26,19 @@ type webRoute struct {
 // operations. Keep even anonymous handlers in the OpenAPI coverage check.
 func (s server) webRoutes() map[string]webRoute {
 	return map[string]webRoute{
-		"POST /api/v1/auth/login/begin":     {auth.Ceremony, "", s.beginLogin},
-		"POST /api/v1/auth/login/finish":    {auth.Ceremony, "", s.finishLogin},
-		"POST /api/v1/auth/enroll/begin":    {auth.Enrollment, store.Viewer, s.beginEnrollment},
-		"POST /api/v1/auth/enroll/finish":   {auth.Ceremony, "", s.finishEnrollment},
-		"GET /api/v1/auth/session":          {auth.Discover, store.Viewer, s.currentSession},
-		"POST /api/v1/auth/logout":          {auth.Browser, store.Viewer, s.signOut},
-		"GET /api/v1/me/passkeys":           {auth.Browser, store.Viewer, s.passkeys},
-		"PATCH /api/v1/me/passkeys/{id}":    {auth.Browser, store.Viewer, s.renamePasskey},
-		"DELETE /api/v1/me/passkeys/{id}":   {auth.Browser, store.Viewer, s.revokePasskey},
-		"GET /api/v1/me/sessions":           {auth.Browser, store.Viewer, s.sessions},
-		"DELETE /api/v1/me/sessions/{id}":   {auth.Browser, store.Viewer, s.signOut},
-		"DELETE /api/v1/me/sessions/others": {auth.Browser, store.Viewer, s.signOut},
+		"POST /api/v1/admin/users/{id}/recover": {auth.Browser, store.Admin, s.recoverUser},
+		"POST /api/v1/auth/login/begin":         {auth.Ceremony, "", s.beginLogin},
+		"POST /api/v1/auth/login/finish":        {auth.Ceremony, "", s.finishLogin},
+		"POST /api/v1/auth/enroll/begin":        {auth.Enrollment, store.Viewer, s.beginEnrollment},
+		"POST /api/v1/auth/enroll/finish":       {auth.Ceremony, "", s.finishEnrollment},
+		"GET /api/v1/auth/session":              {auth.Discover, store.Viewer, s.currentSession},
+		"POST /api/v1/auth/logout":              {auth.Browser, store.Viewer, s.signOut},
+		"GET /api/v1/me/passkeys":               {auth.Browser, store.Viewer, s.passkeys},
+		"PATCH /api/v1/me/passkeys/{id}":        {auth.Browser, store.Viewer, s.renamePasskey},
+		"DELETE /api/v1/me/passkeys/{id}":       {auth.Browser, store.Viewer, s.revokePasskey},
+		"GET /api/v1/me/sessions":               {auth.Browser, store.Viewer, s.sessions},
+		"DELETE /api/v1/me/sessions/{id}":       {auth.Browser, store.Viewer, s.signOut},
+		"DELETE /api/v1/me/sessions/others":     {auth.Browser, store.Viewer, s.signOut},
 	}
 }
 

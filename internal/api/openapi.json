@@ -3874,6 +3874,34 @@
         ],
         "type": "object"
       },
+      "PendingLink": {
+        "additionalProperties": false,
+        "properties": {
+          "expires": {
+            "description": "The link stops working at this instant.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "issued_by": {
+            "description": "Issuing administrator. Absent for CLI links.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "recovery": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "recovery",
+          "expires"
+        ],
+        "type": "object"
+      },
       "Performed": {
         "additionalProperties": false,
         "properties": {
@@ -4015,6 +4043,31 @@
           "appearance",
           "vehicle_sort",
           "vehicle_order"
+        ],
+        "type": "object"
+      },
+      "ProvisionedLink": {
+        "additionalProperties": false,
+        "properties": {
+          "expires": {
+            "description": "The link stops working at this instant.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "url": {
+            "description": "Secret enrollment URL. Share privately. Never log or store it.",
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "expires"
         ],
         "type": "object"
       },
@@ -6212,6 +6265,94 @@
         ],
         "type": "object"
       },
+      "User": {
+        "additionalProperties": false,
+        "properties": {
+          "disabled": {
+            "description": "Time access ended. Absent for enabled accounts.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "display_name": {
+            "description": "Name on work records. Omit or send an empty string to use the username. No control characters or surrounding whitespace.",
+            "type": "string"
+          },
+          "has_passkey": {
+            "description": "At least one registered passkey remains, even if access is disabled.",
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "pending_link": {
+            "$ref": "#/components/schemas/PendingLink"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "member",
+              "admin"
+            ],
+            "type": "string"
+          },
+          "username": {
+            "description": "Unique login name. No leading dash, control characters or surrounding whitespace.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "username",
+          "role",
+          "has_passkey"
+        ],
+        "type": "object"
+      },
+      "UserList": {
+        "additionalProperties": false,
+        "properties": {
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/User"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "users"
+        ],
+        "type": "object"
+      },
+      "UserProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "description": "Name on work records. Omit or send an empty string to use the username. No control characters or surrounding whitespace.",
+            "maxLength": 256,
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "member",
+              "admin"
+            ],
+            "type": "string"
+          },
+          "username": {
+            "description": "Unique login name. No leading dash, control characters or surrounding whitespace.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "role"
+        ],
+        "type": "object"
+      },
       "Vehicle": {
         "additionalProperties": false,
         "properties": {
@@ -7569,7 +7710,7 @@
         "type": "apiKey",
         "in": "header",
         "name": "X-Shadetree-Provision",
-        "description": "Private fragment of a CLI enrollment URL. Send only from the sign-in page."
+        "description": "Private fragment of a single-use enrollment URL. Send only from the sign-in page."
       },
       "challenge": {
         "type": "apiKey",
@@ -8308,6 +8449,33 @@
             }
           }
         }
+      },
+      "AccountConflict": {
+        "description": "The username or request key is taken, the change would remove your own admin access, or the account state does not allow this action.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Conflict"
+            }
+          }
+        }
+      },
+      "InvalidUser": {
+        "description": "Check the username, display name and role.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "role must be viewer, member or admin"
+            }
+          }
+        }
       }
     }
   },
@@ -8315,7 +8483,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** POST, PUT, PATCH and DELETE change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Each account can change its own display preferences. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Only administrators can change site settings and artwork, list uploads and withdraw records. Reload the page to clear the token from the explorer.\n\nBrowser clients can instead use a session cookie with X-Shadetree-Session set to the current session UUID. Browser writes require the configured HTTPS Origin. Use exactly one authentication scheme."
+    "description": "**Requests run against this archive.** POST, PUT, PATCH and DELETE change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Each account can change its own display preferences. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Only administrators can manage users, change site settings and artwork, list uploads and withdraw records. Reload the page to clear the token from the explorer.\n\nBrowser clients can instead use a session cookie with X-Shadetree-Session set to the current session UUID. Browser writes require the configured HTTPS Origin. Use exactly one authentication scheme."
   },
   "servers": [
     {
@@ -8339,7 +8507,11 @@
     },
     {
       "name": "My account",
-      "description": "Use the authenticated account. Account administration stays on the command line."
+      "description": "Use the authenticated account for personal preferences."
+    },
+    {
+      "name": "User administration",
+      "description": "Administrators can manage local accounts with a bearer token or browser session. Recovery requires recent verification on a browser session. Deliver enrollment URLs privately."
     },
     {
       "name": "Browser access",
@@ -16021,7 +16193,7 @@
           "Workshop"
         ],
         "summary": "List technicians",
-        "description": "Sorted by name and ID. Inactive entries identify earlier work. The name falls back to the username. Manage accounts separately using the CLI.\n\nMinimum role is **viewer**.",
+        "description": "Sorted by name and ID. Inactive entries identify earlier work. The name falls back to the username. Administrators manage accounts separately under /admin/users.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "responses": {
           "200": {
@@ -19588,6 +19760,678 @@
           },
           "422": {
             "$ref": "#/components/responses/ScheduleInUse"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/admin/users": {
+      "get": {
+        "operationId": "listUsers",
+        "tags": [
+          "User administration"
+        ],
+        "summary": "List local accounts",
+        "description": "Include disabled accounts in username order. Pending links include their cancellation IDs and expiry. Secrets are never returned here.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "responses": {
+          "200": {
+            "description": "All accounts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserList"
+                },
+                "example": {
+                  "users": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000001",
+                      "username": "alex",
+                      "display_name": "Alex",
+                      "role": "member",
+                      "has_passkey": false,
+                      "pending_link": {
+                        "id": "01947b6a-cb00-7000-8000-000000000002",
+                        "recovery": false,
+                        "expires": "2026-06-17T16:00:00Z",
+                        "issued_by": "01947b6a-cb00-7000-8000-000000000003"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createUser",
+        "tags": [
+          "User administration"
+        ],
+        "summary": "Create a local account",
+        "description": "Supply an explicit role and unique username. New users have no credentials. Read the account and issue an invitation separately.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "Use a new UUID per account. Reuse it only to retry the same creation.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "ba74a42c-9bdd-4eac-a622-aaca568facb7"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserProfile"
+              },
+              "example": {
+                "username": "alex",
+                "display_name": "Alex",
+                "role": "member"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The account was created or the original receipt was replayed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000001"
+                }
+              }
+            },
+            "headers": {
+              "Location": {
+                "description": "Path to the account.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/admin/users/01947b6a-cb00-7000-8000-000000000001"
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/AccountConflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidUser"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/admin/users/{id}": {
+      "get": {
+        "operationId": "getUser",
+        "tags": [
+          "User administration"
+        ],
+        "summary": "Read an account and its version",
+        "description": "Use this ETag for every change, including link issuance and cancellation. The version includes enrollment status and the live link, if any.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current account and version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/User"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000001",
+                  "username": "alex",
+                  "display_name": "Alex",
+                  "role": "member",
+                  "has_passkey": false,
+                  "pending_link": {
+                    "id": "01947b6a-cb00-7000-8000-000000000002",
+                    "recovery": false,
+                    "expires": "2026-06-17T16:00:00Z",
+                    "issued_by": "01947b6a-cb00-7000-8000-000000000003"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceUser",
+        "tags": [
+          "User administration"
+        ],
+        "summary": "Replace an enabled account profile",
+        "description": "Supply all three fields or omit display_name to clear it. Changing the username or role cancels pending links. Credentials inherit the role on the next request. You cannot demote yourself.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from GET /admin/users/{id}. Read it again after every change.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserProfile"
+              },
+              "example": {
+                "username": "alex",
+                "display_name": "Alex",
+                "role": "member"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Account updated."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/AccountConflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidUser"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "disableUser",
+        "tags": [
+          "User administration"
+        ],
+        "summary": "Disable another account",
+        "description": "Revoke sessions, API tokens and pending links together. Preserve the username, preferences, passkeys and work history. You cannot disable yourself.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from GET /admin/users/{id}. Read it again after every change.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Access disabled."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/AccountConflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/admin/users/{id}/enable": {
+      "post": {
+        "operationId": "enableUser",
+        "tags": [
+          "User administration"
+        ],
+        "summary": "Re-enable an account",
+        "description": "Restore access under the saved role and registered passkeys. Old sessions, bearer tokens and links remain revoked.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from GET /admin/users/{id}. Read it again after every change.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Account enabled."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/AccountConflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/admin/users/{id}/invite": {
+      "post": {
+        "operationId": "inviteUser",
+        "tags": [
+          "User administration"
+        ],
+        "summary": "Invite a user to enroll a first passkey",
+        "description": "The account must be enabled and have no registered passkeys. Requires SHADETREE_WEB_ORIGIN. A new link supersedes the previous one. Deliver the complete URL privately. It works once for 24 hours. If delivery fails, read the account again and issue a replacement.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from GET /admin/users/{id}. Read it again after every change.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One-time invitation. The URL is returned only here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisionedLink"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000002",
+                  "url": "https://garage.example/api/v1/auth/#EXAMPLE-ONLY",
+                  "expires": "2026-06-17T16:00:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/AccountConflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/admin/users/{id}/recover": {
+      "post": {
+        "operationId": "recoverUser",
+        "tags": [
+          "User administration"
+        ],
+        "summary": "Recover another user’s passkey access",
+        "description": "Use a browser session that verified a passkey within the last five minutes. Bearer tokens cannot issue recovery links. The other account must be enabled and have a passkey. Only successful enrollment revokes previous passkeys and sessions. Bearer credentials survive recovery. Requires SHADETREE_WEB_ORIGIN. A new link supersedes the previous one. Deliver the complete URL privately. It works once for 24 hours. If delivery fails, read the account again and issue a replacement.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from GET /admin/users/{id}. Read it again after every change.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One-time recovery link. The URL is returned only here.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProvisionedLink"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000002",
+                  "url": "https://garage.example/api/v1/auth/#EXAMPLE-ONLY",
+                  "expires": "2026-06-17T16:00:00Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/BrowserUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/AccountConflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "sessionID": []
+          }
+        ]
+      }
+    },
+    "/admin/users/{id}/links/{link_id}": {
+      "delete": {
+        "operationId": "cancelUserLink",
+        "tags": [
+          "User administration"
+        ],
+        "summary": "Cancel a pending invitation or recovery",
+        "description": "Use pending_link.id and the ETag from the same account. Cancellation also stops registrations in progress.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "link_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000002"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from GET /admin/users/{id}. Read it again after every change.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Link canceled."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"

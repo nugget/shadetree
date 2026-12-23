@@ -30,6 +30,14 @@ func TestVehicleValidation(t *testing.T) {
 		{"blank name", `{"display_name":" "}`, false},
 		{"unknown unit", `{"display_name":"Car","odometer_unit":null}`, true},
 		{"unsupported unit", `{"display_name":"Car","odometer_unit":"mph"}`, false},
+		{"mixed case", `{"display_name":"Car","display_color":"#1aB09F"}`, true},
+		{"black", `{"display_name":"Car","display_color":"#000000"}`, true},
+		{"no color", `{"display_name":"Car","display_color":null}`, true},
+		{"blank color", `{"display_name":"Car","display_color":""}`, false},
+		{"missing hash", `{"display_name":"Car","display_color":"123456"}`, false},
+		{"short color", `{"display_name":"Car","display_color":"#abc"}`, false},
+		{"alpha", `{"display_name":"Car","display_color":"#112233ff"}`, false},
+		{"nonhex", `{"display_name":"Car","display_color":"#abcdeg"}`, false},
 		{"unknown acquisition", `{"display_name":"Car","retired_on":"2025-08-01"}`, true},
 		{"same day", `{"display_name":"Car","acquired_on":"2025-08-01","retired_on":"2025-08-01"}`, true},
 		{"reversed dates", `{"display_name":"Car","acquired_on":"2025-08-02","retired_on":"2025-08-01"}`, false},
@@ -45,6 +53,10 @@ func TestVehicleValidation(t *testing.T) {
 	v := Vehicle{DisplayName: "Car", OdometerInID: &pgtype.UUID{}}
 	if v.Validate() == nil {
 		t.Fatal("accepted invalid acquisition reading ID")
+	}
+	v = Vehicle{DisplayName: "Car", ThumbnailAttachmentID: &pgtype.UUID{}}
+	if v.Validate() == nil {
+		t.Fatal("accepted invalid thumbnail ID")
 	}
 }
 

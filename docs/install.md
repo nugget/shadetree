@@ -65,16 +65,17 @@ or a production server for these tests.
 
 Run `just install-check` to try first boot and recovery with disposable
 data. It builds the local amd64 image, issues a member token and
-creates a vehicle, a registration, a track day, a logbook entry, a pad
-check, a scheduled inspection with a split bill, a warranty purchase, a
-mounted tire, a fill with a reading and an attached file over HTTP.
+creates a vehicle with a thumbnail and color, a registration, a track day,
+a logbook entry, a pad check, a scheduled inspection with a split bill,
+a warranty purchase, a mounted tire, a fill with a reading and an attached
+file over HTTP.
 It compares the costs, event links and matching fills,
 the sticker deadline, next service milestone, installed wheel, tire mileage,
 reading IDs and exact measurements before and after recovery.
 It changes the account to viewer, restores a dump into a second project
 with fresh database passwords and verifies that the token can read but
 cannot repeat a write. It restores member access, retries the writes with
-the original token and keys, compares the histories and checks the file
+the original token and keys, compares the histories and checks both files
 byte for byte. It removes both projects and their volumes on exit.
 It leaves the legacy stack and its files alone.
 
@@ -325,6 +326,13 @@ New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0016` adds an optional [thumbnail and chart color](design.md#vehicle-icons-and-colors).
+Existing vehicles start with both unset. Clients replacing a profile
+must preserve `display_color` and `thumbnail_attachment_id` to keep them.
+Older clients that drop these fields on PUT will clear the selection.
+The original and its attachment remain available. No new settings or
+proxy routes are required.
 
 Migration `0015` grants access to standalone expenses, their attachments,
 visit splits and the work cost report. All enabled accounts can read

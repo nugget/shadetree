@@ -111,6 +111,11 @@ func TestOpenAPINullability(t *testing.T) {
 		{"NewVehicle", "model_year", []any{"integer", "null"}, "", nil},
 		{"NewVehicle", "acquired_on", textOrNull, "date", nil},
 		{"NewVehicle", "odometer_unit", textOrNull, "", unitsOrNull},
+		{"NewVehicle", "display_color", textOrNull, "", nil},
+		{"VehicleReplacement", "thumbnail_attachment_id", textOrNull, "uuid", nil},
+		{"VehicleSummary", "display_color", "string", "", nil},
+		{"VehicleSummary", "thumbnail_attachment_id", "string", "uuid", nil},
+		{"VehicleSummary", "thumbnail_media_id", "string", "uuid", nil},
 		{"VehicleReplacement", "odometer_unit", textOrNull, "", unitsOrNull},
 		{"VehicleReplacement", "odometer_in_id", textOrNull, "uuid", nil},
 		{"VehicleReplacement", "odometer_out_id", textOrNull, "uuid", nil},
@@ -123,7 +128,7 @@ func TestOpenAPINullability(t *testing.T) {
 			t.Errorf("%s.%s = %+v, want type %v, format %q and enum %v", tc.schema, tc.field, prop, tc.kind, tc.format, tc.enum)
 		}
 	}
-	for _, name := range []string{"odometer_in_id", "odometer_out_id"} {
+	for _, name := range []string{"odometer_in_id", "odometer_out_id", "thumbnail_attachment_id", "thumbnail_media_id"} {
 		if _, ok := schemas["NewVehicle"].Properties[name]; ok {
 			t.Errorf("creation must omit %s", name)
 		}

@@ -84,8 +84,8 @@ func TestOpenAPISchemas(t *testing.T) {
 		"AttachmentHistory":        objectSchema(t, responseSchema, reflect.TypeFor[attachmentsResponse]()),
 		"Vehicle":                  objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Vehicle]()),
 		"VehicleReplacement":       objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle]()),
-		// A new vehicle has no odometer observations to link.
-		"NewVehicle": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle](), "odometer_in_id", "odometer_out_id"),
+		// A new vehicle has no readings or attachments to link.
+		"NewVehicle": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle](), "odometer_in_id", "odometer_out_id", "thumbnail_attachment_id"),
 	}
 	addWorkSchemas(t, schemas)
 	addEventSchemas(t, schemas)
@@ -375,6 +375,13 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case "display_name":
 		prop["minLength"] = 1
 		prop["description"] = "Include at least one non-space character."
+	case "display_color":
+		prop["pattern"] = "^#[0-9A-Fa-f]{6}$"
+		prop["description"] = "Shared sRGB color for charts and icons, such as #2764B2. Independent of paint."
+	case "thumbnail_attachment_id":
+		prop["description"] = "ID of an active attachment directly on this vehicle. Select a JPEG or PNG up to 2 MiB and 1024 pixels on each side."
+	case "thumbnail_media_id":
+		prop["description"] = "Download the selected image with GET /media/{thumbnail_media_id}/content. Crop to a square or circle in the client."
 	case "odometer_reading":
 		prop["description"] = "Optional complete replacement for the linked reading. Include odometer_reading_etag to edit both together."
 	case "odometer_reading_etag":

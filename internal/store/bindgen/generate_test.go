@@ -137,7 +137,16 @@ func (b binding) write(out, grants *strings.Builder) error {
 		reserved = append(reserved, name)
 		col := `"` + name + `"`
 		param := fmt.Sprintf("$%d", len(args)+1)
-		selectList = append(selectList, b.alias+"."+col)
+		// Read both thumbnail IDs from the visible attachment. Only the
+		// selection itself belongs to the writable vehicle profile.
+		source := b.alias + "." + col
+		switch name {
+		case "thumbnail_attachment_id":
+			source = "a.id"
+		case "thumbnail_media_id":
+			source = "a.media_id"
+		}
+		selectList = append(selectList, source)
 		dest = append(dest, "&v."+f.Name)
 		// A new report has no closure or release stamps. Only a later
 		// decision can supply them. Number the two statements independently.

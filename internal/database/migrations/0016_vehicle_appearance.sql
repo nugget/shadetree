@@ -11,7 +11,7 @@ ALTER TABLE public.vehicles
         REFERENCES public.media_attachments (vehicle_id, id);
 
 COMMENT ON COLUMN public.vehicles.display_color IS
-    'Optional sRGB #RRGGBB color for charts and icons, independent of paint.';
+    'Optional opaque sRGB color for charts and icons, stored as lowercase #rrggbb, independent of paint.';
 COMMENT ON COLUMN public.vehicles.thumbnail_attachment_id IS
     'Direct image attachment chosen for this vehicle. Hide it when the link or original is withdrawn.';
 

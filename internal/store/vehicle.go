@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -15,9 +16,20 @@ import (
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
+// Use one spelling for storage, retry receipts and ETags. Leave the
+// caller's string untouched, even when the profile shares its pointer.
+func canonicalDisplayColor(color *string) *string {
+	if color == nil {
+		return nil
+	}
+	lower := strings.ToLower(*color)
+	return &lower
+}
+
 // CreateVehicle saves a validated profile on behalf of an authenticated
 // user. Retries use [database.CreateRecord] and return the original
 // ID even after subsequent edits. A new vehicle has no readings or attachments.
+// The case of display color digits does not affect retries.
 func CreateVehicle(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, v vehicle.Vehicle) (pgtype.UUID, error) {
 	if err := v.Validate(); err != nil {
 		return pgtype.UUID{}, err
@@ -28,6 +40,7 @@ func CreateVehicle(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID
 	if v.ThumbnailAttachmentID != nil {
 		return pgtype.UUID{}, validation.Error("create the vehicle before selecting a thumbnail attachment")
 	}
+	v.DisplayColor = canonicalDisplayColor(v.DisplayColor)
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/vehicles", v, func(tx pgx.Tx, id pgtype.UUID) error {
 		_, err := tx.Exec(ctx, profileInsert, profileArgs(id, v)...)
 		return recordError(err)
@@ -136,6 +149,7 @@ func checkThumbnail(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
 }
 
 func saveProfile(ctx context.Context, tx pgx.Tx, id pgtype.UUID, v vehicle.Vehicle) error {
+	v.DisplayColor = canonicalDisplayColor(v.DisplayColor)
 	tag, err := tx.Exec(ctx, profileUpdate, profileArgs(id, v)...)
 	if err != nil {
 		return recordError(err)

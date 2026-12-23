@@ -90,7 +90,7 @@ request "vehicles/$vehicle" -X PUT -H 'Content-Type: application/json' -H "If-Ma
     --data '{"display_name":"Test vehicle","display_color":"#2764B2","thumbnail_attachment_id":"'"$selection"'"}'
 fleet=$(request vehicles)
 case "$fleet" in
-    *'"display_name":"Test vehicle"'*'"display_color":"#2764B2"'*"$selection"*"$icon"*) ;;
+    *'"display_name":"Test vehicle"'*'"display_color":"#2764b2"'*"$selection"*"$icon"*) ;;
     *) echo 'missing vehicle color or thumbnail' >&2; exit 1 ;;
 esac
 purchase() {

@@ -41,9 +41,10 @@ type Summary struct {
 // at acquisition and retirement. Neither is inferred from the reading dates.
 // OdometerUnit suggests mi or km for future entries.
 //
-// DisplayColor is an sRGB #RRGGBB value for charts and icons, independent
-// of the vehicle's paint. ThumbnailAttachmentID selects an image attached
-// directly to this vehicle after creation. Clients choose the icon shape.
+// DisplayColor is an opaque sRGB #rrggbb value for charts and icons,
+// independent of paint. Writes accept either case and reads use lowercase.
+// ThumbnailAttachmentID selects an image attached directly to this
+// vehicle after creation. Clients choose the icon shape.
 type Vehicle struct {
 	DisplayName        string       `json:"display_name"`
 	VehicleType        *string      `json:"vehicle_type,omitempty"`

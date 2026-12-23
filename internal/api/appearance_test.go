@@ -24,31 +24,36 @@ func TestVehicleAppearance(t *testing.T) {
 	if _, err := db.Exec(t.Context(), "UPDATE users SET role='viewer' WHERE username='editor'"); err != nil {
 		t.Fatal(err)
 	}
-	const initial = `{"display_name":"Icon","notes":"private","display_color":"#00a7CC"}`
-	id := createdID(t, h, fleetPath, member, testKey, initial)
+	const initial = `{"display_name":"Icon","notes":"private","display_color":"#00a7cc"}`
+	mixed := strings.Replace(initial, "#00a7cc", "#00a7CC", 1)
+	id := createdID(t, h, fleetPath, member, testKey, mixed)
 	if createdID(t, h, fleetPath, member, testKey, initial) != id {
-		t.Fatal("color changed the receipt on retry")
+		t.Fatal("color case changed the receipt on retry")
 	}
-	request(t, h, 409, "POST", fleetPath, member, testKey, strings.Replace(initial, "#00a7CC", "#112233", 1))
+	request(t, h, 409, "POST", fleetPath, member, testKey, strings.Replace(initial, "#00a7cc", "#112233", 1))
 	path := fleetPath + "/" + id
 	first := request(t, h, 200, "GET", path, viewer, "", "")
 	if strings.TrimSpace(first.Body.String()) != initial {
-		t.Fatal("creation did not preserve the display color")
+		t.Fatal("creation did not return a lowercase display color")
 	}
 	tag := first.Header().Get("ETag")
+	request(t, h, 204, "PUT", path, member, tag, mixed)
+	if workTag(t, h, path, viewer) != tag {
+		t.Fatal("changing only the color case changed the profile ETag")
+	}
 	data := thumbnailPNG(t)
 	file := sendFile(t, h, 201, member, fillKey, "file", data)
 	link := createdID(t, h, attachmentPath, member, nextKey, `{"media_id":"`+file+`","vehicle_id":"`+id+`"}`)
 	edit := strings.TrimSuffix(initial, "}") + `,"thumbnail_attachment_id":"` + link + `"}`
 	request(t, h, 403, "PUT", path, viewer, tag, edit)
-	request(t, h, 204, "PUT", path, member, tag, edit)
+	request(t, h, 204, "PUT", path, member, tag, strings.Replace(edit, "#00a7cc", "#00A7CC", 1))
 	request(t, h, 412, "PUT", path, member, tag, initial)
 	current := request(t, h, 200, "GET", path, viewer, "", "")
 	if strings.TrimSpace(current.Body.String()) != edit {
 		t.Fatal("thumbnail selection did not round trip")
 	}
 	var ok bool
-	err := db.QueryRow(t.Context(), `SELECT display_color='#00a7CC' AND thumbnail_attachment_id=$2
+	err := db.QueryRow(t.Context(), `SELECT display_color='#00a7cc' AND thumbnail_attachment_id=$2
 		FROM vehicles WHERE id=$1`, id, link).Scan(&ok)
 	if err != nil || !ok {
 		t.Fatalf("wrong profile columns: %v", err)
@@ -61,7 +66,7 @@ func TestVehicleAppearance(t *testing.T) {
 		t.Fatal("expected two fleet summaries without private fields")
 	}
 	v := list.Vehicles[0]
-	if v.ID.String() != id || v.DisplayColor == nil || *v.DisplayColor != "#00a7CC" ||
+	if v.ID.String() != id || v.DisplayColor == nil || *v.DisplayColor != "#00a7cc" ||
 		v.ThumbnailAttachmentID == nil || v.ThumbnailAttachmentID.String() != link ||
 		v.ThumbnailMediaID == nil || v.ThumbnailMediaID.String() != file {
 		t.Fatal("missing thumbnail or color in fleet")
@@ -72,7 +77,7 @@ func TestVehicleAppearance(t *testing.T) {
 	}
 
 	// A color edit keeps the image. Clearing the thumbnail keeps its evidence.
-	colorless := strings.Replace(edit, `"#00a7CC"`, "null", 1)
+	colorless := strings.Replace(edit, `"#00a7cc"`, "null", 1)
 	request(t, h, 204, "PUT", path, member, current.Header().Get("ETag"), colorless)
 	updated := request(t, h, 200, "GET", path, viewer, "", "")
 	if strings.Contains(updated.Body.String(), "display_color") || !strings.Contains(updated.Body.String(), link) {

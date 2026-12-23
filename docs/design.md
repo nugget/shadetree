@@ -272,9 +272,13 @@ available. An uncertain PUT can be checked by reading the profile again.
 ### Vehicle icons and colors
 
 Set `display_color` on POST or PUT to share one color across charts and
-icons. Use six sRGB hex digits with a leading `#`, such as `#2764B2`.
-Either letter case works. The color is independent of paint and optional
-even when the vehicle has an icon.
+icons. Use six sRGB hex digits with a leading `#`, such as `#2764b2`.
+Writes accept either case. The server uses lowercase for storage, reads,
+retry receipts and ETags. The color is optional and independent of paint.
+
+Use an opaque color picker. Convert wide-gamut selections to sRGB before
+rounding each channel to eight bits. Apply opacity and contrast adjustments
+in the client so different charts can share the same base color.
 
 1. [Upload an image and attach it](#media-and-attachments) using the
    vehicle's `vehicle_id`. Choose a JPEG or PNG up to 2 MiB, at most

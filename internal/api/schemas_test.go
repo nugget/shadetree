@@ -241,7 +241,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		if option == "" && !defaulted {
 			required = append(required, name)
 		}
-		prop := propertySchema(t, name, field.Type)
+		prop := propertySchema(t, name, field.Type, direction)
 		describeWorkshopField(typ, name, prop, direction)
 		describeEventField(typ, name, prop)
 		describeWheelField(typ, name, prop, direction)
@@ -285,7 +285,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 
 // Describe the JSON representation of each supported type explicitly.
 // Walking pgtype structs would expose driver fields absent from the wire.
-func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any {
+func propertySchema(t *testing.T, name string, typ reflect.Type, direction schemaDirection) map[string]any {
 	t.Helper()
 	if typ.Kind() == reflect.Pointer {
 		typ = typ.Elem()
@@ -376,8 +376,11 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		prop["minLength"] = 1
 		prop["description"] = "Include at least one non-space character."
 	case "display_color":
-		prop["pattern"] = "^#[0-9A-Fa-f]{6}$"
-		prop["description"] = "Shared sRGB color for charts and icons, such as #2764B2. Independent of paint."
+		prop["pattern"] = "^#[0-9a-f]{6}$"
+		if direction == requestSchema {
+			prop["pattern"] = "^#[0-9A-Fa-f]{6}$"
+		}
+		prop["description"] = "Opaque sRGB color for charts and icons, such as #2764b2. Writes accept either case. Reads use lowercase."
 	case "thumbnail_attachment_id":
 		prop["description"] = "ID of an active attachment directly on this vehicle. Select a JPEG or PNG up to 2 MiB and 1024 pixels on each side."
 	case "thumbnail_media_id":

@@ -3496,7 +3496,7 @@
             ]
           },
           "display_color": {
-            "description": "Shared sRGB color for charts and icons, such as #2764B2. Independent of paint.",
+            "description": "Opaque sRGB color for charts and icons, such as #2764b2. Writes accept either case. Reads use lowercase.",
             "pattern": "^#[0-9A-Fa-f]{6}$",
             "type": [
               "string",
@@ -5640,8 +5640,8 @@
             "type": "string"
           },
           "display_color": {
-            "description": "Shared sRGB color for charts and icons, such as #2764B2. Independent of paint.",
-            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "description": "Opaque sRGB color for charts and icons, such as #2764b2. Writes accept either case. Reads use lowercase.",
+            "pattern": "^#[0-9a-f]{6}$",
             "type": "string"
           },
           "display_name": {
@@ -5741,7 +5741,7 @@
             ]
           },
           "display_color": {
-            "description": "Shared sRGB color for charts and icons, such as #2764B2. Independent of paint.",
+            "description": "Opaque sRGB color for charts and icons, such as #2764b2. Writes accept either case. Reads use lowercase.",
             "pattern": "^#[0-9A-Fa-f]{6}$",
             "type": [
               "string",
@@ -5868,8 +5868,8 @@
         "additionalProperties": false,
         "properties": {
           "display_color": {
-            "description": "Shared sRGB color for charts and icons, such as #2764B2. Independent of paint.",
-            "pattern": "^#[0-9A-Fa-f]{6}$",
+            "description": "Opaque sRGB color for charts and icons, such as #2764b2. Writes accept either case. Reads use lowercase.",
+            "pattern": "^#[0-9a-f]{6}$",
             "type": "string"
           },
           "display_name": {
@@ -7706,7 +7706,7 @@
                       "display_name": "Workshop van",
                       "model_year": 2022,
                       "odometer_unit": "km",
-                      "display_color": "#2764B2",
+                      "display_color": "#2764b2",
                       "thumbnail_attachment_id": "01947b6a-cb00-7000-8000-000000000091",
                       "thumbnail_media_id": "01947b6a-cb00-7000-8000-000000000090"
                     }
@@ -7765,7 +7765,7 @@
                 "display_name": "Workshop van",
                 "model_year": 2022,
                 "odometer_unit": "km",
-                "display_color": "#2764B2"
+                "display_color": "#2764b2"
               }
             }
           }
@@ -7870,7 +7870,7 @@
                   "odometer_unit": "km",
                   "acquired_on": "2025-01-18",
                   "notes": "Spare key in the office.",
-                  "display_color": "#2764B2"
+                  "display_color": "#2764b2"
                 }
               }
             }
@@ -7937,7 +7937,7 @@
                 "odometer_unit": "km",
                 "acquired_on": "2025-01-18",
                 "notes": "Spare key in the workshop.",
-                "display_color": "#2764B2",
+                "display_color": "#2764b2",
                 "thumbnail_attachment_id": "01947b6a-cb00-7000-8000-000000000091"
               }
             }

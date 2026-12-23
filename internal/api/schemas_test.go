@@ -22,6 +22,7 @@ import (
 	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/wheel"
 	"github.com/nugget/shadetree/internal/work"
 )
 
@@ -88,6 +89,7 @@ func TestOpenAPISchemas(t *testing.T) {
 	}
 	addWorkSchemas(t, schemas)
 	addEventSchemas(t, schemas)
+	addWheelSchemas(t, schemas)
 	addMeasurementSchemas(t, schemas)
 	want, err := json.Marshal(schemas, json.Deterministic(true))
 	if err != nil {
@@ -219,6 +221,8 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 				continue
 			case reflect.TypeFor[work.Schedule](), reflect.TypeFor[work.Deadline](), reflect.TypeFor[work.Report](), reflect.TypeFor[work.Request](), reflect.TypeFor[work.Squawk](), reflect.TypeFor[work.Record](), reflect.TypeFor[work.Visit]():
 				continue
+			case reflect.TypeFor[wheel.Set](), reflect.TypeFor[wheel.Wheel](), reflect.TypeFor[wheel.Tire](), reflect.TypeFor[wheel.Mounting](), reflect.TypeFor[wheel.Checkpoint](), reflect.TypeFor[wheel.Change](), reflect.TypeFor[wheel.Installation]():
+				continue
 			case reflect.TypeFor[vehicle.Event](), reflect.TypeFor[vehicle.LogbookEntry]():
 				continue
 			case reflect.TypeFor[vehicle.Registration](), reflect.TypeFor[fuel.Fill](), reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[media.Metadata](), reflect.TypeFor[media.HistoryAttachment]():
@@ -240,6 +244,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		prop := propertySchema(t, name, field.Type)
 		describeWorkshopField(typ, name, prop, direction)
 		describeEventField(typ, name, prop)
+		describeWheelField(typ, name, prop, direction)
 		if name == "unit" && (typ == reflect.TypeFor[measurement.Result]() || typ == reflect.TypeFor[measurement.Reading]()) {
 			delete(prop, "enum")
 			prop["description"] = "Original unit for a numeric result, such as mm, ppm or Shore A."
@@ -265,9 +270,12 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		schema["if"] = map[string]any{"required": []string{"event_phase"}, "properties": map[string]any{"event_phase": map[string]string{"type": "string"}}}
 		schema["then"] = map[string]any{"required": []string{"event_id"}, "properties": map[string]any{"event_id": map[string]string{"type": "string"}}}
 	}
+	if typ == reflect.TypeFor[wheel.Fitment]() {
+		constrainFitment(schema)
+	}
 	if typ == reflect.TypeFor[media.HistoryAttachment]() || typ == reflect.TypeFor[store.AttachmentEntry]() {
 		var targets []any
-		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id", "event_id", "logbook_entry_id"} {
+		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id", "event_id", "logbook_entry_id", "tire_id", "tire_mounting_id"} {
 			targets = append(targets, map[string]any{"required": []string{name}, "properties": map[string]any{name: map[string]string{"type": "string"}}})
 		}
 		schema["oneOf"] = targets
@@ -333,7 +341,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case reflect.TypeFor[[]vehicle.Summary]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/VehicleSummary"}}
 	default:
-		prop = workListSchema(t, typ)
+		prop = wheelListSchema(t, typ)
 	}
 	switch name {
 	case "result_kind":
@@ -384,7 +392,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case "currency":
 		prop["pattern"] = "^[A-Z]{3}$"
 		prop["description"] = "Original ISO 4217 code, including historical currencies."
-	case "filled_on", "observed_on", "occurred_on":
+	case "filled_on", "observed_on", "occurred_on", "performed_on":
 		prop["description"] = "Local calendar day at the vehicle."
 	case "time_zone":
 		prop["description"] = "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here."
@@ -417,6 +425,11 @@ func decimalSchema(t *testing.T, name string) map[string]any {
 	switch name {
 	case "value":
 		return map[string]any{"type": "number", "description": "Exact decimal in the original unit. Keep the recorded precision, including zeros."}
+	case "known_km", "known_miles":
+		prop["minimum"] = 0
+	case "distance_km":
+		prop["minimum"], prop["multipleOf"] = 0, 0.0000000001
+		prop["description"] = "Distance between usable readings. Omitted when unknown."
 	case "volume":
 		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 100000
 	case "first_distance", "interval_distance":

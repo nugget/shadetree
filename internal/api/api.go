@@ -67,6 +67,7 @@ type archiveRoute struct {
 
 // Keep the patterns enumerable so tests can compare both directions with OpenAPI.
 func (s server) archiveRoutes() map[string]archiveRoute {
+	sets, wheels, tires, mountings := store.WheelSets(), store.Wheels(), store.Tires(), store.Mountings()
 	services, workshops, metrics := store.Services(), store.Workshops(), store.Metrics()
 	return map[string]archiveRoute{
 		"GET /api/v1/vehicles":      {store.Viewer, s.vehicles},
@@ -147,6 +148,39 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"PATCH /api/v1/squawks/{id}":        {store.Member, editRecord(s, store.UpdateSquawk)},
 		"DELETE /api/v1/squawks/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawSquawk)},
 
+		"GET /api/v1/wheel-sets":         {store.Viewer, listRecords(s, sets.List, wheelSetList)},
+		"POST /api/v1/wheel-sets":        {store.Member, createRecord(s, sets.Create)},
+		"GET /api/v1/wheel-sets/{id}":    {store.Viewer, readRecord(s, sets.Get)},
+		"PUT /api/v1/wheel-sets/{id}":    {store.Member, editRecord(s, sets.Replace)},
+		"DELETE /api/v1/wheel-sets/{id}": {store.Admin, withdrawRecord(s, sets.Withdraw)},
+
+		"GET /api/v1/wheels":         {store.Viewer, listRecords(s, wheels.List, wheelList)},
+		"POST /api/v1/wheels":        {store.Member, createRecord(s, wheels.Create)},
+		"GET /api/v1/wheels/{id}":    {store.Viewer, readRecord(s, wheels.Get)},
+		"PUT /api/v1/wheels/{id}":    {store.Member, editRecord(s, wheels.Replace)},
+		"DELETE /api/v1/wheels/{id}": {store.Admin, withdrawRecord(s, wheels.Withdraw)},
+
+		"GET /api/v1/tires":         {store.Viewer, listRecords(s, tires.List, tireList)},
+		"POST /api/v1/tires":        {store.Member, createRecord(s, tires.Create)},
+		"GET /api/v1/tires/{id}":    {store.Viewer, readRecord(s, tires.Get)},
+		"PUT /api/v1/tires/{id}":    {store.Member, editRecord(s, tires.Replace)},
+		"DELETE /api/v1/tires/{id}": {store.Admin, withdrawRecord(s, tires.Withdraw)},
+
+		"GET /api/v1/tire-mountings":         {store.Viewer, listRecords(s, mountings.List, mountingList)},
+		"POST /api/v1/tire-mountings":        {store.Member, createRecord(s, mountings.Create)},
+		"GET /api/v1/tire-mountings/{id}":    {store.Viewer, readRecord(s, mountings.Get)},
+		"PUT /api/v1/tire-mountings/{id}":    {store.Member, editRecord(s, mountings.Replace)},
+		"DELETE /api/v1/tire-mountings/{id}": {store.Admin, withdrawRecord(s, mountings.Withdraw)},
+
+		"GET /api/v1/vehicles/{id}/wheel-changes":       {store.Viewer, listHistory(s, store.WheelHistory, wheelChangePage)},
+		"POST /api/v1/wheel-changes":                    {store.Member, createRecord(s, store.CreateWheelChange)},
+		"GET /api/v1/wheel-changes/{id}":                {store.Viewer, readRecord(s, store.WheelChange)},
+		"PUT /api/v1/wheel-changes/{id}":                {store.Member, editRecord(s, store.ReplaceWheelChange)},
+		"DELETE /api/v1/wheel-changes/{id}":             {store.Admin, withdrawRecord(s, store.WithdrawWheelChange)},
+		"GET /api/v1/vehicles/{id}/wheel-installations": {store.Viewer, listHistory(s, store.InstallationHistory, installationPage)},
+		"GET /api/v1/tire-mileage":                      {store.Viewer, listRecords(s, store.TireMileage, mileageList)},
+		"GET /api/v1/tires/{id}/media-attachments":      {store.Viewer, listHistory(s, store.TireAttachments, attachmentPage)},
+
 		"GET /api/v1/metrics":         {store.Viewer, listRecords(s, store.MetricDirectory, metricList)},
 		"POST /api/v1/metrics":        {store.Member, createRecord(s, metrics.Create)},
 		"GET /api/v1/metrics/{id}":    {store.Viewer, readRecord(s, metrics.Get)},
@@ -168,7 +202,7 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"DELETE /api/v1/media/{id}":      {store.Admin, withdrawRecord(s, store.WithdrawMedia)},
 		"GET /api/v1/media/{id}/content": {store.Viewer, s.download},
 
-		"GET /api/v1/vehicles/{id}/media-attachments": {store.Viewer, s.attachments},
+		"GET /api/v1/vehicles/{id}/media-attachments": {store.Viewer, listHistory(s, store.AttachmentHistory, attachmentPage)},
 		"POST /api/v1/media-attachments":              {store.Member, createRecord(s, store.CreateAttachment)},
 		"GET /api/v1/media-attachments/{id}":          {store.Viewer, readRecord(s, store.Attachment)},
 		"PUT /api/v1/media-attachments/{id}":          {store.Member, editRecord(s, store.ReplaceAttachment)},

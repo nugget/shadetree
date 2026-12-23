@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,10 +36,11 @@ func TestRequire(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, secret, _, err := store.Provision(ctx, db, site, "tech", false)
+	link, err := store.Provision(ctx, db, site, "tech", false)
 	if err != nil {
 		t.Fatal(err)
 	}
+	secret := strings.TrimPrefix(link.URL, origin+"/api/v1/auth/#")
 	for _, tc := range []struct {
 		name    string
 		mode    Mode

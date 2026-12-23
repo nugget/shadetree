@@ -15,6 +15,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/media"
@@ -44,6 +45,7 @@ package store
 import (
     "github.com/jackc/pgx/v5/pgtype"
 
+    "github.com/nugget/shadetree/internal/account"
     "github.com/nugget/shadetree/internal/fuel"
     "github.com/nugget/shadetree/internal/measurement"
     "github.com/nugget/shadetree/internal/media"
@@ -55,6 +57,7 @@ import (
 `)
 	var grants strings.Builder
 	for _, b := range []binding{
+		{"userProfile", "users", "u", reflect.TypeFor[account.Profile](), nil},
 		{"siteSettings", "site_settings", "s", reflect.TypeFor[site.Settings](), nil},
 		{"summary", "", "v", reflect.TypeFor[vehicle.Summary](), nil},
 		{"profile", "vehicles", "v", reflect.TypeFor[vehicle.Vehicle](), nil},
@@ -195,6 +198,11 @@ func %sDest(v *%s) []any {
 	// Inline readings have no separate receipt. Media bytes travel
 	// separately and belong exclusively to the initial insert.
 	switch b.table {
+	case "users":
+		// Accounts use disabled instead of deleted. Access and personal
+		// choices have dedicated operations outside profile replacement.
+		predicates = []string{"id=$1"}
+		writable = append(writable, "disabled", "preferences")
 	case "measurements":
 		// The first argument identifies the set on insert and the reading
 		// on update. PostgreSQL supplies each new reading ID.

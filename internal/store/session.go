@@ -63,6 +63,17 @@ const recentPasskeySession = ownedSession + ` AND s.passkey_id IS NOT NULL
     AND s.passkey_verified_at > statement_timestamp()-interval '5 minutes'
     AND s.passkey_verified_at <= statement_timestamp()`
 
+// Recheck the session after acquiring the user's account lock so waiting
+// on another writer cannot extend a verification window or undo sign-out.
+func checkSession(ctx context.Context, tx pgx.Tx, user, session pgtype.UUID, requireRecentPasskey bool) error {
+	query := ownedSession
+	if requireRecentPasskey {
+		query = recentPasskeySession
+	}
+	err := tx.QueryRow(ctx, "SELECT 1 WHERE EXISTS ("+query+")", user, session).Scan(new(int))
+	return webError("verify browser session", err)
+}
+
 // AuthenticateSession resolves one cookie under the configured origin.
 // The zero expected ID is reserved for discovering the current session.
 // Check the current role, disabled account, passkey and both expiry limits

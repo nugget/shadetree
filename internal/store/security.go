@@ -63,16 +63,8 @@ func changeAccess(ctx context.Context, db *pgxpool.Pool, l Login, requireRecentP
 		if err := lockAccount(ctx, tx, l.Actor.ID); err != nil {
 			return err
 		}
-		query := ownedSession
-		if requireRecentPasskey {
-			query = recentPasskeySession
-		}
-		var ok bool
-		if err := tx.QueryRow(ctx, "SELECT EXISTS ("+query+")", l.Actor.ID, l.ID).Scan(&ok); err != nil {
+		if err := checkSession(ctx, tx, l.Actor.ID, l.ID, requireRecentPasskey); err != nil {
 			return err
-		}
-		if !ok {
-			return ErrUnauthorized
 		}
 		return change(tx)
 	})

@@ -38,7 +38,7 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 }
 
 // CheckAccess verifies the application pool has the required privileges
-// for authentication, site settings, preferences, fleet summaries, profiles, history,
+// for authentication, user administration, site settings, preferences, fleet summaries, profiles, history,
 // media and retry receipts. Call it after [database.CheckLogin] and
 // [database.RequireCurrent] before serving.
 func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
@@ -57,6 +57,10 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
         AND has_column_privilege('public.users','passkey_handle','SELECT')
         AND has_table_privilege('public.provisioning_tokens','SELECT')
         AND has_column_privilege('public.provisioning_tokens','consumed_at','UPDATE')
+        AND has_column_privilege('public.provisioning_tokens','revoked','UPDATE')
+        AND (SELECT bool_and(has_column_privilege('public.provisioning_tokens',col,'INSERT'))
+             FROM unnest(ARRAY['user_id','token_hash','origin','recovery','issued_by']) AS col)
+        AND has_column_privilege('public.api_tokens','revoked','UPDATE')
         AND has_table_privilege('public.passkeys','SELECT')
         AND has_table_privilege('public.sessions','SELECT')
         AND (SELECT bool_and(has_column_privilege('public.passkeys',col,'INSERT'))
@@ -107,8 +111,8 @@ type writeGrants struct {
 func (g writeGrants) check(ctx context.Context, db *pgxpool.Pool) error {
 	var ok bool
 	err := db.QueryRow(ctx, `SELECT
-        (has_table_privilege($1,'SELECT') OR $1::text IN ('public.media_attachments','public.site_settings'))
-        AND has_column_privilege($1,CASE WHEN $1::text='public.site_settings' THEN 'id' ELSE 'deleted' END,'SELECT')
+        (has_table_privilege($1,'SELECT') OR $1::text IN ('public.media_attachments','public.site_settings','public.users'))
+        AND has_column_privilege($1,CASE WHEN $1::text IN ('public.site_settings','public.users') THEN 'id' ELSE 'deleted' END,'SELECT')
         AND NOT EXISTS (SELECT FROM unnest($2::text[]) AS col
             WHERE has_column_privilege($1,col,'SELECT') IS NOT TRUE
                OR has_column_privilege($1,col,'INSERT') IS NOT TRUE)

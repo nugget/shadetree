@@ -53,17 +53,12 @@ func enrollment(ctx context.Context, action, target string, out io.Writer, geten
 	if action == "revoke-link" {
 		return store.RevokeLink(ctx, db, id)
 	}
-	id, secret, expires, err := store.Provision(ctx, db, site, target, action == "recover")
+	link, err := store.Provision(ctx, db, site, target, action == "recover")
 	if err != nil {
 		return err
 	}
-	// Fragments stay out of HTTP request targets and proxy access logs.
-	if err := json.NewEncoder(out).Encode(struct {
-		ID      pgtype.UUID `json:"id"`
-		URL     string      `json:"url"`
-		Expires time.Time   `json:"expires"`
-	}{id, site.Origin() + "/api/v1/auth/#" + secret, expires}); err != nil {
-		return fmt.Errorf("enrollment link issued but output failed, revoke ID %s", id.String())
+	if err := json.NewEncoder(out).Encode(link); err != nil {
+		return fmt.Errorf("enrollment link issued but output failed, revoke ID %s", link.ID.String())
 	}
 	return nil
 }

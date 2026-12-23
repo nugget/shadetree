@@ -77,15 +77,15 @@ func TestWebRecovery(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, _, err := store.Provision(ctx, owner, site, "reader", false); err == nil {
+	if _, err := store.Provision(ctx, owner, site, "reader", false); err == nil {
 		t.Fatal("invite accepted for an enrolled account")
 	}
 	newLink := func() string {
-		_, secret, _, err := store.Provision(ctx, owner, site, "reader", true)
+		recovery, err := store.Provision(ctx, owner, site, "reader", true)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return secret
+		return strings.TrimPrefix(recovery.URL, testOrigin+"/api/v1/auth/#")
 	}
 	other := &browser{h: b.h}
 	old := other.begin(t, enroll, newLink())
@@ -117,12 +117,12 @@ func TestWebAccessScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := b.register(t, link)
-	_, otherLink, _, err := store.Provision(ctx, owner, site, "other", false)
+	otherLink, err := store.Provision(ctx, owner, site, "other", false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	other := &browser{h: b.h}
-	other.register(t, otherLink)
+	other.register(t, strings.TrimPrefix(otherLink.URL, testOrigin+"/api/v1/auth/#"))
 	var id string
 	if err := owner.QueryRow(ctx, `SELECT id::text FROM passkeys WHERE user_id=(SELECT id FROM users WHERE username='reader')`).Scan(&id); err != nil {
 		t.Fatal(err)

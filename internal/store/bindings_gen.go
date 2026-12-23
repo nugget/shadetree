@@ -5,6 +5,7 @@ package store
 import (
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/media"
@@ -13,6 +14,21 @@ import (
 	"github.com/nugget/shadetree/internal/wheel"
 	"github.com/nugget/shadetree/internal/work"
 )
+
+const userProfileColumns = `u."username", u."display_name", u."role"`
+
+func userProfileDest(v *account.Profile) []any {
+	return []any{&v.Username, &v.DisplayName, &v.Role}
+}
+
+const userProfileInsert = `INSERT INTO public.users (id, "username", "display_name", "role")
+    VALUES ($1, $2, $3, $4)`
+const userProfileUpdate = `UPDATE public.users SET "username"=$2, "display_name"=$3, "role"=$4
+    WHERE id=$1`
+
+func userProfileArgs(id pgtype.UUID, v account.Profile) []any {
+	return []any{id, v.Username, v.DisplayName, v.Role}
+}
 
 const siteSettingsColumns = `s."name", s."short_name", s."accent_color", s."address_line_1", s."address_line_2", s."city", s."region", s."postal_code", s."country", s."phone", s."email", s."url", s."time_zone", s."registration_warning_days"`
 
@@ -389,6 +405,7 @@ func fillArgs(id pgtype.UUID, v fuel.Fill) []any {
 
 func archiveGrants() []writeGrants {
 	return []writeGrants{
+		{"public.users", []string{"id", "username", "display_name", "role"}, []string{"username", "display_name", "role", "disabled", "preferences"}},
 		{"public.site_settings", nil, []string{"name", "short_name", "accent_color", "address_line_1", "address_line_2", "city", "region", "postal_code", "country", "phone", "email", "url", "time_zone", "registration_warning_days", "logo", "logomark", "favicon", "app_icon"}},
 		{"public.vehicles", []string{"id", "display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit", "display_color", "thumbnail_attachment_id"}, []string{"display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit", "display_color", "thumbnail_attachment_id"}},
 		{"public.odometer_readings", []string{"id", "vehicle_id", "observed_on", "reading", "unit", "observed_at", "time_zone"}, []string{"observed_on", "reading", "unit", "observed_at", "time_zone", "vehicle_id", "deleted"}},

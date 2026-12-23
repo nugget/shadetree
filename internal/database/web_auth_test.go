@@ -65,9 +65,11 @@ func TestWebAuthUpgrade(t *testing.T) {
 		"UPDATE sessions SET passkey_verified_at=now()",
 		"UPDATE sessions SET token_hash=NULL",
 		"UPDATE sessions SET expires=NULL",
-		"INSERT INTO provisioning_tokens DEFAULT VALUES",
+		"INSERT INTO provisioning_tokens(expires) VALUES (now())",
 		"UPDATE provisioning_tokens SET recovery=true",
-		"UPDATE provisioning_tokens SET revoked=now()",
+		"UPDATE provisioning_tokens SET issued_by=NULL",
+		"UPDATE provisioning_tokens SET token_hash=NULL",
+		"DELETE FROM provisioning_tokens",
 		"DELETE FROM passkeys",
 		"DELETE FROM sessions",
 	} {
@@ -76,6 +78,53 @@ func TestWebAuthUpgrade(t *testing.T) {
 		if !errors.As(err, &pgErr) || pgErr.Code != "42501" {
 			t.Errorf("expected permission denial for %q, got %v", query, err)
 		}
+	}
+}
+
+func TestAdminLinkUpgrade(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	app := dbtest.OpenPool(t, a.AppURL)
+	owner := dbtest.OpenPool(t, a.OwnerURL)
+	versions, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.RunMigrations(ctx, app, versions[:20], discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	user, err := store.AddUser(ctx, app, "reader", store.Viewer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const origin = "https://garage.example"
+	const secret = "synthetic-invitation"
+	digest := sha256.Sum256([]byte(secret))
+	var id pgtype.UUID
+	if err := owner.QueryRow(ctx, `INSERT INTO provisioning_tokens(user_id,token_hash,origin,recovery)
+        VALUES ($1,$2,$3,false) RETURNING id`, user.ID, digest[:], origin).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, app, discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	profile, version, err := store.User(ctx, app, user.ID)
+	if err != nil || profile.PendingLink == nil || profile.PendingLink.ID != id || profile.PendingLink.IssuedBy != nil {
+		t.Fatalf("pre-upgrade CLI invitation changed: %v", err)
+	}
+	if _, err := store.LinkEnrollment(ctx, app, origin, secret); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, "UPDATE provisioning_tokens SET expires=now() WHERE id=$1", id); err != nil {
+		t.Fatal(err)
+	}
+	profile, current, err := store.User(ctx, app, user.ID)
+	if err != nil || profile.PendingLink != nil || version == current {
+		t.Fatalf("expired link still current: %v", err)
+	}
+	if _, err := store.LinkEnrollment(ctx, app, origin, secret); !errors.Is(err, store.ErrUnauthorized) {
+		t.Fatalf("expired link returned %v", err)
 	}
 }
 

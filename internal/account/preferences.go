@@ -1,4 +1,4 @@
-// Package account defines personal display choices shared across clients.
+// Package account defines local user profiles and personal display choices.
 package account
 
 import (

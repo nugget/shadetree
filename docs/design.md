@@ -1011,11 +1011,11 @@ as for vehicle history.
 
 1. Send `POST /api/v1/media` with a fresh `Idempotency-Key` and a
    `multipart/form-data` body. Put the original bytes in the `file` part
-   (up to 16 MiB). Optional text fields are `original_filename`,
+   (up to 128 MiB). Optional text fields are `original_filename`,
    `content_type`, `source` and `source_reference`. Send each field once.
    The file part supplies the name and MIME type unless overridden.
    The default type is `application/octet-stream`. Allow up to 64 KiB of
-   UTF-8 metadata and 16 MiB plus 128 KiB for the entire request.
+   UTF-8 metadata and 128 MiB plus 128 KiB for the entire request.
 2. Send `POST /api/v1/media-attachments` with another fresh key and a
    JSON object. Use the returned upload ID as `media_id` and supply
    exactly one target ID. For example, use this shape for a pump receipt.
@@ -1042,6 +1042,9 @@ as for vehicle history.
    Download the bytes with `GET /api/v1/media/{media_id}/content`. The
    server sends a binary attachment without reflecting the submitted name
    or MIME type in the headers.
+
+Authenticated uploads and downloads each have five minutes to transfer
+the original.
 
 Retry a POST with the original account, key and input. Uploads compare
 the metadata and a digest of the file bytes. A changed multipart boundary

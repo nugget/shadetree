@@ -113,7 +113,9 @@ commit messages, pull requests, issues, and release notes.
   attachments. Keep client-supplied names and types out of response headers.
   Preserve original bytes and attachment destinations on correction.
   Authorize before accepting an upload and again after its bounded transfer.
-  Start the write deadline after receiving the body.
+  Keep the socket deadlines for original uploads and downloads separate
+  from the database budget. Start the database write deadline after
+  receiving the body.
 - Never pass a record or a map containing one as a SQL argument. Driver
   errors can include an argument's full value.
 - Start a transaction for each write. Authenticate the account before setting

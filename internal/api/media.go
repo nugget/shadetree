@@ -18,12 +18,13 @@ import (
 )
 
 const (
-	uploadPattern = "POST /api/v1/media"
-	uploadRole    = store.Member
-	uploadTimeout = 2 * time.Minute
-	maxFile       = 16 << 20
-	maxFields     = 64 << 10
-	maxUpload     = maxFile + maxFields + (64 << 10)
+	uploadPattern   = "POST /api/v1/media"
+	downloadPattern = "GET /api/v1/media/{id}/content"
+	uploadRole      = store.Member
+	transferTimeout = 5 * time.Minute
+	maxFile         = 128 << 20
+	maxFields       = 64 << 10
+	maxUpload       = maxFile + maxFields + (64 << 10)
 )
 
 func (s server) upload(w http.ResponseWriter, r *http.Request, _ store.Actor) {
@@ -48,18 +49,23 @@ func (s server) upload(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 	saveRecord(s, w, r, actor, key, u, store.CreateMedia)
 }
 
+func transferDeadline(ctx context.Context, budget time.Duration) time.Time {
+	end := time.Now().Add(budget)
+	if deadline, ok := ctx.Deadline(); ok && deadline.Before(end) {
+		return deadline
+	}
+	return end
+}
+
 // net/http starts both socket deadlines before the body arrives. Only an
 // authenticated upload can extend them. In-process handlers may have no socket.
 func uploadDeadlines(w http.ResponseWriter, r *http.Request) error {
-	end := time.Now().Add(uploadTimeout)
-	if deadline, ok := r.Context().Deadline(); ok && deadline.Before(end) {
-		end = deadline
-	}
 	controller := http.NewResponseController(w)
-	if err := controller.SetReadDeadline(end); err != nil && !errors.Is(err, http.ErrNotSupported) {
+	if err := controller.SetReadDeadline(transferDeadline(r.Context(), transferTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
 		return err
 	}
-	if err := controller.SetWriteDeadline(end.Add(10 * time.Second)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+	response := transferDeadline(r.Context(), transferTimeout+10*time.Second)
+	if err := controller.SetWriteDeadline(response); err != nil && !errors.Is(err, http.ErrNotSupported) {
 		return err
 	}
 	return nil
@@ -77,6 +83,10 @@ func (s server) readUpload(w http.ResponseWriter, r *http.Request, u *media.Uplo
 	}
 	if params["boundary"] == "" {
 		s.fail(r.Context(), w, http.StatusBadRequest)
+		return false
+	}
+	if r.ContentLength > maxUpload {
+		s.fail(r.Context(), w, http.StatusRequestEntityTooLarge)
 		return false
 	}
 	if err := uploadDeadlines(w, r); err != nil {
@@ -193,9 +203,18 @@ func (s server) download(w http.ResponseWriter, r *http.Request, _ store.Actor) 
 		s.fail(r.Context(), w, http.StatusBadRequest)
 		return
 	}
-	data, err := store.Content(r.Context(), s.db, id)
+	ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
+	defer cancel()
+	data, err := store.Content(ctx, s.db, id)
 	if err != nil {
-		s.recordError(w, r, "download", err)
+		s.recordError(w, r.WithContext(ctx), "download", err)
+		return
+	}
+	controller := http.NewResponseController(w)
+	end := transferDeadline(r.Context(), transferTimeout)
+	if err := controller.SetWriteDeadline(end); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		s.log.ErrorContext(r.Context(), "set download deadline failed", "status", http.StatusInternalServerError)
+		s.fail(r.Context(), w, http.StatusInternalServerError)
 		return
 	}
 	// A submitted type or name must never direct the browser to render

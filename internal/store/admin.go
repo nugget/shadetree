@@ -128,10 +128,11 @@ func CreateUser(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p
 	if err := p.Validate(); err != nil {
 		return pgtype.UUID{}, err
 	}
-	return database.CreateRecord(ctx, db, actor, key, "user.v1", p, func(tx pgx.Tx, id pgtype.UUID) error {
-		if err := lockAdmin(ctx, tx, actor, pgtype.UUID{}); err != nil {
-			return err
-		}
+	// A concurrent rename needs to update the unique username. Taking
+	// the receipt's key-share lock first could block that rename while
+	// we wait for its account lock.
+	lock := func(tx pgx.Tx) error { return lockAdmin(ctx, tx, actor, pgtype.UUID{}) }
+	return database.CreateRecordWithLock(ctx, db, actor, key, "user.v1", p, lock, func(tx pgx.Tx, id pgtype.UUID) error {
 		return saveUserProfile(ctx, tx, userProfileInsert, id, p)
 	})
 }

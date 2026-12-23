@@ -51,6 +51,16 @@ func Write(ctx context.Context, db *pgxpool.Pool, actor pgtype.UUID, change func
 func CreateRecord(ctx context.Context, conn *pgxpool.Pool, actor, key pgtype.UUID, operation string, input any,
 	insert func(pgx.Tx, pgtype.UUID) error,
 ) (pgtype.UUID, error) {
+	return CreateRecordWithLock(ctx, conn, actor, key, operation, input, nil, insert)
+}
+
+// CreateRecordWithLock runs [CreateRecord] with an optional lock step in
+// the same transaction. A non-nil lock runs before claiming or replaying
+// the receipt, which can itself lock the actor through its foreign key.
+// A lock error aborts the write without using the request key.
+func CreateRecordWithLock(ctx context.Context, conn *pgxpool.Pool, actor, key pgtype.UUID, operation string, input any,
+	lock func(pgx.Tx) error, insert func(pgx.Tx, pgtype.UUID) error,
+) (pgtype.UUID, error) {
 	var id pgtype.UUID
 	if !key.Valid || key.Bytes == [16]byte{} || operation == "" {
 		return id, errors.New("create requires an operation and a nonzero key")
@@ -61,6 +71,11 @@ func CreateRecord(ctx context.Context, conn *pgxpool.Pool, actor, key pgtype.UUI
 	}
 	digest := sha256.Sum256(append([]byte(operation+"\n"), encoded...))
 	err = Write(ctx, conn, actor, func(tx pgx.Tx) error {
+		if lock != nil {
+			if err := lock(tx); err != nil {
+				return err
+			}
+		}
 		err := tx.QueryRow(ctx, claim, key, digest[:]).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
 			if err := tx.QueryRow(ctx, replay, key, digest[:]).Scan(&id); err != nil {

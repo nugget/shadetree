@@ -17,6 +17,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/media"
@@ -87,6 +88,7 @@ func TestOpenAPISchemas(t *testing.T) {
 		// A new vehicle has no readings or attachments to link.
 		"NewVehicle": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle](), "odometer_in_id", "odometer_out_id", "thumbnail_attachment_id"),
 	}
+	addAccountSchemas(t, schemas)
 	addWorkSchemas(t, schemas)
 	addEventSchemas(t, schemas)
 	addWheelSchemas(t, schemas)
@@ -230,6 +232,14 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 			}
 		}
 		name, option, _ := strings.Cut(field.Tag.Get("json"), ",")
+		// Each patch field accepts the corresponding response value or a null reset.
+		if typ == reflect.TypeFor[account.Patch]() {
+			value, ok := reflect.TypeFor[account.Preferences]().FieldByName(field.Name)
+			if !ok || value.Tag.Get("json") != name || option != "omitzero" {
+				t.Fatalf("review preference mapping for %s", field.Name)
+			}
+			field.Type, option = reflect.PointerTo(value.Type), "omitempty"
+		}
 		if name == "" || name == "-" || !field.IsExported() || field.Anonymous ||
 			(option != "" && option != "omitempty") {
 			t.Fatalf("review JSON mapping for %s.%s", typ, field.Name)
@@ -242,6 +252,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 			required = append(required, name)
 		}
 		prop := propertySchema(t, name, field.Type, direction)
+		describeAccountField(name, prop, direction)
 		describeWorkshopField(typ, name, prop, direction)
 		describeEventField(typ, name, prop)
 		describeWheelField(typ, name, prop, direction)

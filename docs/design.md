@@ -67,6 +67,8 @@ exclude readings outside a wheel's time on the vehicle from tire mileage.
 cover standalone purchases, their receipts, visit splits and the cost report.
 [Vehicle appearance](../internal/database/migrations/0016_vehicle_appearance.sql)
 adds a display color and restricts the thumbnail to a direct attachment on that vehicle.
+[Preference grants](../internal/database/migrations/0017_user_preferences.sql)
+give the application login read and update access to `users.preferences`.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -178,7 +180,7 @@ describes who performed work and carries no additional permissions.
 
 | Role | Access |
 | --- | --- |
-| `viewer` | Read the shared archive, including private fields and downloads. |
+| `viewer` | Read the shared archive, including private fields and downloads. Edit personal preferences. |
 | `member` | Also create and correct records, upload files and attach them. |
 | `admin` | Member access, plus listing uploads and withdrawing records. |
 
@@ -198,7 +200,62 @@ stores its SHA-256 digest. Each request checks the credential and reads
 the account's current permissions. The account has access until the first
 of expiry, revocation or disablement. Re-enabling an account restores
 access through its unexpired, unrevoked tokens. A token carries its user's
-authority, with no separate scopes. The server has no user or token routes.
+authority, with no separate scopes.
+
+### Personal preferences
+
+`GET /api/v1/me` returns the authenticated account's stable `id` and
+current `role`. Use the installation URL and account ID together to key
+local state across token changes. All three roles can read and change
+their own preferences. The server takes the account ID only from the
+authenticated request.
+
+`GET /api/v1/me/preferences` returns the effective choices and a quoted
+`ETag`. A new account receives the following defaults.
+
+```json
+{"appearance":"system","vehicle_sort":"alphabetical","vehicle_order":[]}
+```
+
+- `appearance` accepts `light`, `dark` or `system`. In system mode each
+  device follows its own appearance setting.
+- `vehicle_sort` accepts `alphabetical`, `recent` or `custom`. The fleet API
+  always returns display name and ID order. Apply the choice in the client.
+- `vehicle_order` holds the complete custom sequence of unique, nonzero
+  vehicle UUIDs. The sequence survives changes to the sort mode. A saved
+  ID can be outside the current fleet and grants no access to a vehicle.
+
+Send `PATCH /api/v1/me/preferences` with the quoted `ETag` in `If-Match`
+and one `application/json` object up to 64 KiB. Send only the keys to
+change. A `null` resets that key to its default. Unknown or duplicate
+keys are invalid. The server saves all supplied fields together and
+preserves other settings. For example, save the new order and select
+custom sorting in one request.
+
+```json
+{
+  "vehicle_sort": "custom",
+  "vehicle_order": [
+    "01947b6a-cb00-7000-8000-000000000002",
+    "01947b6a-cb00-7000-8000-000000000001"
+  ]
+}
+```
+
+Success returns 204. Read again for the current tag. A missing tag returns
+428. A stale tag returns 412. Read the latest settings and reconcile the
+edit before retrying. The version covers this account's effective preferences.
+
+For custom and recent order, show only vehicles in the current fleet
+result. Append unranked vehicles in fleet order. A supplied `vehicle_order`
+replaces the whole sequence. When dragging visible vehicles, keep hidden
+IDs in their saved slots. For example, if B is retired and the saved
+sequence is A, B, C, swapping A and C saves C, B, A.
+
+Remember the last context (the workshop or a vehicle) on the device
+across restarts. Also keep a local list of explicit vehicle selections,
+most recent first, in every sort mode. Opening the workshop leaves the
+list intact.
 
 ### Error responses
 

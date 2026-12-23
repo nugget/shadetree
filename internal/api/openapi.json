@@ -1,6 +1,28 @@
 {
   "components": {
     "schemas": {
+      "Account": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "viewer",
+              "member",
+              "admin"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role"
+        ],
+        "type": "object"
+      },
       "Attachment": {
         "additionalProperties": false,
         "oneOf": [
@@ -3725,6 +3747,92 @@
         },
         "required": [
           "service_id"
+        ],
+        "type": "object"
+      },
+      "PreferencePatch": {
+        "additionalProperties": false,
+        "properties": {
+          "appearance": {
+            "description": "In system mode, follow this device’s appearance setting.",
+            "enum": [
+              "system",
+              "light",
+              "dark",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_order": {
+            "description": "Complete custom sequence of unique nonzero UUIDs, including hidden vehicles.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ],
+            "uniqueItems": true
+          },
+          "vehicle_sort": {
+            "description": "Track recent selections on this device.",
+            "enum": [
+              "alphabetical",
+              "recent",
+              "custom",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "Preferences": {
+        "additionalProperties": false,
+        "properties": {
+          "appearance": {
+            "default": "system",
+            "description": "In system mode, follow this device’s appearance setting.",
+            "enum": [
+              "system",
+              "light",
+              "dark"
+            ],
+            "type": "string"
+          },
+          "vehicle_order": {
+            "default": [],
+            "description": "Complete custom sequence of unique nonzero UUIDs, including hidden vehicles.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "vehicle_sort": {
+            "default": "alphabetical",
+            "description": "Track recent selections on this device.",
+            "enum": [
+              "alphabetical",
+              "recent",
+              "custom"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "appearance",
+          "vehicle_sort",
+          "vehicle_order"
         ],
         "type": "object"
       },
@@ -7585,6 +7693,20 @@
             }
           }
         }
+      },
+      "InvalidPreferences": {
+        "description": "Check the appearance, sort mode and custom sequence.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "vehicle_order must contain unique nonzero vehicle IDs"
+            }
+          }
+        }
       }
     }
   },
@@ -7592,7 +7714,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** POST, PUT, PATCH and DELETE change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Only administrators can list uploads and withdraw records. Reload the page to clear the token from the explorer."
+    "description": "**Requests run against this archive.** POST, PUT, PATCH and DELETE change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Each account can change its own display preferences. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Only administrators can list uploads and withdraw records. Reload the page to clear the token from the explorer."
   },
   "servers": [
     {
@@ -7609,6 +7731,10 @@
     {
       "name": "Vehicles",
       "description": "Identify vehicles by ID. Display names can repeat."
+    },
+    {
+      "name": "My account",
+      "description": "Use the account behind this token. Account administration stays on the command line."
     },
     {
       "name": "Odometer",
@@ -7664,6 +7790,167 @@
     }
   ],
   "paths": {
+    "/me": {
+      "get": {
+        "operationId": "getMyAccount",
+        "tags": [
+          "My account"
+        ],
+        "summary": "Identify my account",
+        "description": "Use the ID with the installation URL to keep local state separate across accounts. It survives token rotation. The role reflects current permissions.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "The authenticated account ID and role.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000011",
+                  "role": "viewer"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/me/preferences": {
+      "get": {
+        "operationId": "getMyPreferences",
+        "tags": [
+          "My account"
+        ],
+        "summary": "Read my display preferences",
+        "description": "Includes defaults and the complete custom order even when sorting another way. Show only vehicles returned by the fleet list and append unranked vehicles in fleet order. Save the quoted ETag for changes.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "Effective settings for the authenticated account.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preferences"
+                },
+                "example": {
+                  "appearance": "system",
+                  "vehicle_sort": "alphabetical",
+                  "vehicle_order": []
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateMyPreferences",
+        "tags": [
+          "My account"
+        ],
+        "summary": "Change my display preferences",
+        "description": "Save supplied choices together. Omit a field to keep it or send null to reset it. A vehicle_order array replaces the entire saved sequence. Preserve hidden IDs in place when reordering visible vehicles. Changing vehicle_sort alone keeps the sequence.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from GET /me/preferences. Wildcards are rejected.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreferencePatch"
+              },
+              "example": {
+                "appearance": "dark",
+                "vehicle_sort": "custom",
+                "vehicle_order": [
+                  "01947b6a-cb00-7000-8000-000000000002",
+                  "01947b6a-cb00-7000-8000-000000000001"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Preferences saved. Read them again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidPreferences"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
     "/vehicles": {
       "get": {
         "operationId": "listVehicles",

@@ -139,6 +139,10 @@ commit messages, pull requests, issues, and release notes.
 - Keep account creation, role changes and token issuance separate and CLI-only. Require
   explicit `--admin` even for the first account. Use `database.SetLocalOwner`
   only in migration and administration transactions.
+- Scope `/me` to the authenticated actor. All roles can edit their own
+  preferences. Preserve omitted and unrelated keys on PATCH and reset
+  explicit nulls. Keep the complete custom vehicle order across fleet
+  changes. Selection history and the last context stay on the device.
 - Keep normal API writes under the login's own grants.
   Update grants to `SESSION_USER` in numbered migrations and check them
   with a real restricted login when changing queries.

@@ -208,6 +208,8 @@ func (s server) readJSON(w http.ResponseWriter, r *http.Request, target any) boo
 func (s server) recordError(w http.ResponseWriter, r *http.Request, operation string, err error) {
 	var detail validation.Error
 	switch {
+	case errors.Is(err, store.ErrUnauthorized):
+		s.unauthorized(w, r)
 	case errors.Is(err, database.ErrKeyConflict):
 		s.fail(r.Context(), w, http.StatusConflict)
 	case errors.Is(err, store.ErrStaleRecord):

@@ -72,9 +72,10 @@ file over HTTP.
 It compares the costs, event links and matching fills,
 the sticker deadline, next service milestone, installed wheel, tire mileage,
 reading IDs and exact measurements before and after recovery.
-It changes the account to viewer, restores a dump into a second project
-with fresh database passwords and verifies that the token can read but
-cannot repeat a write. It restores member access, retries the writes with
+It changes the account to viewer, saves personal preferences and restores
+a dump into a second project with fresh database passwords. It checks the
+account and preferences and verifies the viewer cannot repeat an archive
+write. It restores member access, retries the writes with
 the original token and keys, compares the histories and checks both files
 byte for byte. It removes both projects and their volumes on exit.
 It leaves the legacy stack and its files alone.
@@ -168,7 +169,8 @@ scripts and document on the same origin. The proxy rule above covers all
 of them.
 
 1. [Issue a token](#local-fleet-api) and enter just the token under
-   **Authentication**. Use a viewer account for read-only exploration.
+   **Authentication**. A viewer has read-only fleet access and can change
+   its own display preferences.
 2. Open **List fleet vehicles**, select **Test Request** and send it.
    Leave `status` at `active` or select `retired` to find a former vehicle.
    The response includes the ID to use for a profile request.
@@ -307,6 +309,7 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
    `Authorization: Bearer <token>` header. Keep the token out of URLs.
    Viewers can read the [fleet summary](design.md#fleet-api),
    [full profiles](design.md#vehicle-profiles), history and original files.
+   All roles can [identify their account and save personal preferences](design.md#personal-preferences).
    Members and administrators can also create and edit records and upload
    originals. Only administrators can list uploads or withdraw records.
    A valid token with insufficient access receives HTTP 403.
@@ -326,6 +329,12 @@ New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0017` grants the application login read and update access to
+`users.preferences`. It leaves existing settings intact. Allow GET on
+`/api/v1/me` and GET and PATCH on `/api/v1/me/preferences` through the
+proxy. Existing tokens, including viewer tokens, can change the display
+preferences of their own account. No new configuration is required.
 
 Migration `0016` adds an optional [thumbnail and chart color](design.md#vehicle-icons-and-colors).
 Existing vehicles start with both unset. Clients replacing a profile

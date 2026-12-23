@@ -298,7 +298,7 @@ func TestWorkshopUpgrade(t *testing.T) {
 		t.Fatalf("missing existing job or attribution: %v", err)
 	}
 	for _, query := range []string{
-		"SELECT preferences FROM users", "SELECT username FROM users",
+		"SELECT username FROM users", "SELECT display_name FROM users",
 		"UPDATE squawks SET reported_by=NULL WHERE false", "UPDATE squawk_updates SET notes='' WHERE false",
 		"UPDATE media_attachments SET work_record_id=NULL WHERE false", "UPDATE media_attachments SET squawk_id=NULL WHERE false",
 		"UPDATE work_record_technicians SET user_id=NULL WHERE false", "DELETE FROM work_records WHERE false",

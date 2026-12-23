@@ -22,6 +22,11 @@ func TestViewerAccess(t *testing.T) {
 		}
 		path = strings.ReplaceAll(path, "{id}", carID)
 		request(t, h, 401, method, path, "", "", "")
+		if pattern == "PATCH "+preferencesPath {
+			// The sole viewer write edits this account's own display choices.
+			request(t, h, 428, method, path, viewer, "", "")
+			continue
+		}
 		if method == "DELETE" || pattern == "GET "+mediaPath {
 			request(t, h, 403, method, path, member, "", "")
 		}

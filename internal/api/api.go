@@ -41,11 +41,11 @@ type errorResponse struct {
 // have five seconds for database work. Authenticated media transfers have
 // five minutes for the file and a separate five seconds to fetch it or
 // recheck access and save it.
-// Every enabled account with a token can read
-// the archive and download originals. Only members and administrators can
-// create or edit records and upload files. Only administrators can list
-// uploads or withdraw records. The reference and
-// OpenAPI document contain only static examples and require no token.
+// Every enabled account with a token can read the archive, download originals
+// and edit its own preferences. Only members and administrators can create or
+// edit archive records and upload files. Only administrators can list uploads
+// or withdraw records. The reference and OpenAPI document contain only static
+// examples and require no token.
 // The probe accepts only loopback peers
 // and returns 204 if the pool can reach PostgreSQL or 503 if it cannot.
 func New(db *pgxpool.Pool, logger *slog.Logger) http.Handler {
@@ -71,6 +71,10 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 	sets, wheels, tires, mountings := store.WheelSets(), store.Wheels(), store.Tires(), store.Mountings()
 	services, workshops, metrics := store.Services(), store.Workshops(), store.Metrics()
 	return map[string]archiveRoute{
+		"GET /api/v1/me":               {store.Viewer, s.me},
+		"GET /api/v1/me/preferences":   {store.Viewer, s.preferences},
+		"PATCH /api/v1/me/preferences": {store.Viewer, s.updatePreferences},
+
 		"GET /api/v1/vehicles":      {store.Viewer, s.vehicles},
 		"POST /api/v1/vehicles":     {store.Member, createRecord(s, store.CreateVehicle)},
 		"GET /api/v1/vehicles/{id}": {store.Viewer, readRecord(s, store.VehicleProfile)},
@@ -261,8 +265,7 @@ func (s server) authenticated(route archiveRoute) http.HandlerFunc {
 func (s server) authorize(w http.ResponseWriter, r *http.Request, minimum store.Role) (store.Actor, bool) {
 	actor, err := store.Authenticate(r.Context(), s.db, bearer(r.Header.Values("Authorization")))
 	if errors.Is(err, store.ErrUnauthorized) {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="shadetree"`)
-		s.fail(r.Context(), w, http.StatusUnauthorized)
+		s.unauthorized(w, r)
 		return store.Actor{}, false
 	}
 	if err != nil {
@@ -274,6 +277,11 @@ func (s server) authorize(w http.ResponseWriter, r *http.Request, minimum store.
 		return store.Actor{}, false
 	}
 	return actor, true
+}
+
+func (s server) unauthorized(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("WWW-Authenticate", `Bearer realm="shadetree"`)
+	s.fail(r.Context(), w, http.StatusUnauthorized)
 }
 
 // Accept exactly one credential. Reject combined header values too.

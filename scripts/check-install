@@ -280,6 +280,16 @@ esac
 readings=$(request "vehicles/$vehicle/odometer-readings")
 # A backup must preserve a downgrade even when the token and receipt predate it.
 compose fresh exec -T shadetree /shadetree user set-role editor --viewer >/dev/null
+account=$(request me)
+case "$account" in
+    *'"role":"viewer"'*) ;;
+    *) echo "expected viewer role after downgrade" >&2; exit 1 ;;
+esac
+tag=$(request me/preferences --output /dev/null --write-out '%header{etag}')
+test -n "$tag"
+preferences='{"appearance":"dark","vehicle_sort":"custom","vehicle_order":["'"$vehicle"'"]}'
+request me/preferences -X PATCH -H 'Content-Type: application/json' -H "If-Match: $tag" --data "$preferences"
+test "$(request me/preferences)" = "$preferences"
 compose fresh exec -T postgres pg_dump -U postgres -Fc shadetree > "$work/archive.dump"
 compose fresh down
 
@@ -290,6 +300,8 @@ compose restore up -d --wait --wait-timeout 60 postgres
 compose restore exec -T postgres pg_restore -U postgres --exit-on-error \
     --single-transaction -d shadetree < "$work/archive.dump"
 start restore
+test "$(request me)" = "$account"
+test "$(request me/preferences)" = "$preferences"
 test "$(request vehicles)" = "$fleet"
 request "media/$icon/content" > "$work/restored.png"
 cmp "$work/icon.png" "$work/restored.png"
@@ -344,4 +356,4 @@ if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
     echo "restored vehicle, history, attachment or retry receipts differ" >&2
     exit 1
 fi
-echo "Fresh install and restore preserved the account role, token, vehicle, display color, thumbnail, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, work costs, expense, tire mileage, original file, attachment and retry receipts."
+echo "Fresh install and restore preserved the account ID, role, preferences, token, vehicle, display color, thumbnail, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, work costs, expense, tire mileage, original file, attachment and retry receipts."

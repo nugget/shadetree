@@ -84,6 +84,11 @@ func TestOpenAPINullability(t *testing.T) {
 		format        string
 		enum          []any
 	}{
+		{"Account", "role", "string", "", []any{"viewer", "member", "admin"}},
+		{"PreferencePatch", "appearance", textOrNull, "", []any{"system", "light", "dark", nil}},
+		{"PreferencePatch", "vehicle_sort", textOrNull, "", []any{"alphabetical", "recent", "custom", nil}},
+		{"PreferencePatch", "vehicle_order", []any{"array", "null"}, "", nil},
+		{"Preferences", "vehicle_order", "array", "", nil},
 		{"RegistrationInput", "starts_on", textOrNull, "date", nil},
 		{"Registration", "expires_on", "string", "date", nil},
 		{"RegistrationRenewal", "days_until_renewal", "integer", "int32", nil},
@@ -198,6 +203,10 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	withdraw := contract{requestHeader: "If-Match", success: "204", errors: []int{404, 412, 428}}
 	want, ok := map[string]contract{
+		"GET " + mePath:            {success: "200", output: "Account"},
+		"GET " + preferencesPath:   {success: "200", output: "Preferences", responseHeader: "ETag"},
+		"PATCH " + preferencesPath: {input: "PreferencePatch", requestHeader: "If-Match", success: "204", errors: []int{412, 413, 415, 422, 428}},
+
 		"GET " + wheelSetsPath:                           {success: "200", output: "WheelSets"},
 		"POST " + wheelSetsPath:                          post("WheelSetInput", true),
 		"GET " + wheelSetsPath + "/{id}":                 get("WheelSet"),
@@ -402,7 +411,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	minimum := store.Viewer
 	if strings.HasPrefix(pattern, "DELETE ") || pattern == "GET "+mediaPath {
 		minimum = store.Admin
-	} else if want.input != "" {
+	} else if want.input != "" && pattern != "PATCH "+preferencesPath {
 		minimum = store.Member
 	}
 	if minimum != store.Viewer {

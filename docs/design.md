@@ -10,8 +10,9 @@ archive that a person can maintain through the API.
   participates through a user account. A workshop can be an outside shop.
 - PostgreSQL 19 holds the records and original media. The rewrite starts
   from an empty database. Earlier releases remain available in Git history.
-- Use one Go binary, pgx and the standard library. Keep the command boundary
-  small. Pass cancellation, deadlines and authenticated identity into storage.
+- Use one Go binary with pgx, the standard library and go-webauthn for
+  passkey verification. Keep the command boundary small. Pass cancellation,
+  deadlines and authenticated identity into storage.
 - Use the same domain types for Go and JSON. Check the field names, SQL
   types, precision and nullability against PostgreSQL. A single API action
   may write several related rows.
@@ -69,6 +70,8 @@ cover standalone purchases, their receipts, visit splits and the cost report.
 adds a display color and restricts the thumbnail to a direct attachment on that vehicle.
 [Preference grants](../internal/database/migrations/0017_user_preferences.sql)
 give the application login read and update access to `users.preferences`.
+[Browser access](../internal/database/migrations/0018_web_auth.sql)
+adds a stable random account handle, passkeys, enrollment links and sessions.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -135,7 +138,7 @@ receipts and compare ETags from earlier builds for each kind of record.
 
 One PostgreSQL login handles all API requests. The default setup lets it
 assume the database owner with `SET LOCAL ROLE` for migrations, account
-changes and token administration. The owner has no login. The server discovers
+changes, enrollment links and token administration. The owner has no login. The server discovers
 it from PostgreSQL and rejects a login that already inherits ownership.
 Each migration grants access to `SESSION_USER`, the original login, even
 when `CURRENT_USER` is the owner. A commit or rollback restores the login's
@@ -201,6 +204,54 @@ the account's current permissions. The account has access until the first
 of expiry, revocation or disablement. Re-enabling an account restores
 access through its unexpired, unrevoked tokens. A token carries its user's
 authority, with no separate scopes.
+
+### Browser authentication
+
+Each signed-in browser is one device. A person can use a synced passkey
+on several devices and sign out one without affecting the others. A device
+name is a display label. Clearing cookies loses access in that browser.
+Its session can remain in the list until it expires or the user revokes it.
+
+The [sign-in page](install.md#browser-sign-in) and browser API share the
+configured HTTPS origin. The hostname is the WebAuthn relying party ID.
+[The verifier](../internal/passkey/passkey.go) requires discoverable credentials
+and user verification. The provider controls generation, storage and sync.
+PostgreSQL stores public verification data and a random 32-byte account handle.
+It stores only digests of session and enrollment secrets.
+
+All paths below start with `/api/v1`. Use the browser's native WebAuthn
+JSON methods as in [the sign-in page script](../internal/api/signin/auth.js).
+
+1. Send an empty POST to `/auth/login/begin`. For registration use
+   `/auth/enroll/begin` with either the link secret in `X-Shadetree-Provision`
+   or an authenticated session established in the last five minutes.
+2. Pass the returned `publicKey` options to the browser. POST the
+   credential JSON and `device` to the matching `/finish` endpoint.
+   Enrollment also requires a passkey `name`. Send no authorization headers
+   on finish. The server binds the challenge to the initiating browser,
+   purpose and prior cookie. It accepts one attempt within five minutes.
+   Restart at begin after a failure. One process holds up to 1,024 pending
+   challenges in memory. Restarting discards them.
+3. Sign-in returns `session_id` and replaces that browser's prior session.
+   Adding another passkey preserves the current session. The browser holds
+   the secret in a Secure, HttpOnly, SameSite=Strict `__Host-shadetree`
+   cookie. Send the public UUID in `X-Shadetree-Session` with each archive
+   or management request. On page load, GET `/auth/session` with the header
+   set to `current` to recover the UUID. After a 401, stop pending writes.
+   A stale tab must never replay an edit under a different account.
+
+[HTTP middleware](../internal/auth/middleware.go) checks browser writes
+against the configured Host and Origin and Go's cross-origin protection.
+It resolves the current role on every protected request. Archive requests
+without the session header require a bearer token. Mixing schemes fails.
+Only browser sessions can manage the caller's own credentials and devices.
+
+GET `/me/sessions` lists active devices. DELETE `/me/sessions/{id}` to
+sign one out or `/me/sessions/others` to keep only this one. POST
+`/auth/logout` to end the current session. GET `/me/passkeys` lists active
+keys. PATCH `/me/passkeys/{id}` to rename one. DELETE on that path requires
+a sign-in within five minutes and revokes every session started with that
+key. The last key requires operator-assisted recovery.
 
 ### Personal preferences
 
@@ -268,7 +319,8 @@ Driver diagnostics and submitted values stay out of the response.
 
 ### API reference
 
-Register archive routes in [`server.archiveRoutes`](../internal/api/api.go).
+Register archive routes in [`server.archiveRoutes`](../internal/api/api.go)
+and browser access in [`server.webRoutes`](../internal/api/web.go).
 Describe their operations, headers, responses and synthetic examples in
 the [OpenAPI 3.1 document](../internal/api/openapi.json). Run
 `just openapi` to refresh `components.schemas` from the Go JSON types.

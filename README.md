@@ -14,8 +14,12 @@ trace the last oil change back to the invoice and see when the next one is due.
 
 ## Status
 
-Everyone with a valid token can read the shared fleet and download original
-files. The [fleet list](docs/design.md#fleet-api) shows active vehicles by
+People can [sign in with a passkey](docs/install.md#browser-sign-in) over HTTPS.
+The API lists each signed-in browser as a device. A synced passkey can sign
+in on a new browser. Integrations can keep using bearer tokens.
+
+Everyone signed in can read the shared fleet and download original files.
+The [fleet list](docs/design.md#fleet-api) shows active vehicles by
 default. Use `?status=retired` to find a former vehicle and its history.
 [Viewers](docs/design.md#account-roles) have read-only access to the archive.
 Everyone can save their own [appearance and vehicle picker preferences](docs/design.md#personal-preferences)
@@ -89,7 +93,8 @@ cd shadetree
 just install-check
 ```
 
-The check creates a test vehicle with an icon and color, a registration,
+The check issues and revokes a passkey invitation and starts a browser
+sign-in. It creates a test vehicle with an icon and color, a registration,
 a track day, a logbook entry, a pad check, a scheduled service with a split
 bill, a warranty expense, a mounted tire, a fill with an odometer reading
 and an attached file. It restores a backup into a second database,
@@ -125,6 +130,8 @@ retry an uncertain submission and find the evidence again.
    current account and save its display preferences. Fleet summaries include
    the vehicle's selected thumbnail IDs and chart color. Service schedules use
    completed work to calculate the next deadlines across the fleet.
+   The sign-in page handles passkey enrollment, sign-in and sign-out.
+   The API also lets each person manage their own passkeys and sessions.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.
@@ -134,7 +141,7 @@ can describe a record before any command or endpoint supports it.
 
 ### Parked
 
-Browser and native clients, passkey enrollment, automated document intake,
+The full browser and native clients, automated document intake,
 parts inventory, report design and integrations can wait for experience
 with the API. An eventual vehicle history portfolio should come from the
 records and evidence we already keep.

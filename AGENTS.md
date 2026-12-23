@@ -28,8 +28,10 @@ scope and read existing code before making changes.
   without replacing process globals or exiting the test process. Inject
   environment, filesystem, clock, database, and network dependencies explicitly
   as their consumers arrive.
-- Pre-approved dependencies: `github.com/jackc/pgx/v5` and `golang.org/x/crypto`
-  for Argon2id. Discuss any other third-party dependency, its benefit, and its
+- Pre-approved dependencies include `github.com/jackc/pgx/v5`, `golang.org/x/crypto`
+  for Argon2id and `github.com/go-webauthn/webauthn` for passkeys.
+  Keep verifier calls in `internal/passkey`. Review API changes on each
+  upgrade. Discuss any other third-party dependency, its benefit, and its
   maintenance cost first. Do not implement cryptographic primitives yourself.
 - Keep interfaces small and define them where they are consumed. Avoid catch-all
   utility packages and global state.
@@ -105,7 +107,8 @@ commit messages, pull requests, issues, and release notes.
   packages independent of the store. Register records and fixed columns in
   `internal/store/bindgen`. Run `just bindings` for storage changes. Preserve
   v1 field order and encoding for retry receipts and ETags.
-- Declare the minimum role for each operation in `server.archiveRoutes` and update
+- Declare archive roles in `server.archiveRoutes` and browser authentication
+  modes and roles in `server.webRoutes`. Update
   `internal/api/openapi.json` with synthetic examples in the same PR. Run
   `just openapi` after changing wire types or route permissions. Keep the public Scalar reference
   self-hosted, same-origin and free of saved credentials.
@@ -139,6 +142,12 @@ commit messages, pull requests, issues, and release notes.
 - Keep account creation, role changes and token issuance separate and CLI-only. Require
   explicit `--admin` even for the first account. Use `database.SetLocalOwner`
   only in migration and administration transactions.
+- Apply `auth.Middleware` before reading protected bodies. Keep browser
+  access opt-in under one configured HTTPS origin. Require a session cookie
+  and explicit session ID on archive requests using browser authentication.
+  A device is one revocable browser session. Bearer tokens cannot manage
+  passkeys or sessions. Issue enrollment and recovery links only on the CLI.
+  Consume a link in the same transaction that registers its key.
 - Scope `/me` to the authenticated actor. All roles can edit their own
   preferences. Preserve omitted and unrelated keys on PATCH and reset
   explicit nulls. Keep the complete custom vehicle order across fleet

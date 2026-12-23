@@ -119,9 +119,10 @@ archive exec -T postgres pg_dump -U postgres -Fc shadetree > "$backup/archive.du
   restore up -d --wait
 ```
 
-Verify the restored records and credentials. A restore also brings back
-tokens that were revoked after the dump. Keep the restored archive private
-until you reconcile access. The development stack has no scheduled backup.
+Verify the restored records and credentials. A restore can bring back
+revoked tokens, passkeys, sessions and unused enrollment links, including
+links consumed after the dump. Keep the restored archive private until
+you reconcile access. The development stack has no scheduled backup.
 
 ### HTTPS reverse proxy
 
@@ -134,8 +135,10 @@ network. Keep PostgreSQL on a separate internal network. Set
 IPv6. These binds accept traffic on every interface in that family.
 Never publish the plain HTTP port to the internet.
 
-Forward only `/api/v1/` on the HTTPS hostname. Preserve the Authorization
-header and exclude it, query strings and request bodies from proxy logs.
+Forward only `/api/v1/` on the HTTPS hostname. Preserve the public `Host`
+including any nondefault port, `Origin`, `Sec-Fetch-Site` and authentication
+headers. Keep `Authorization`, `Cookie`, `Set-Cookie`, `X-Shadetree-Provision`,
+query strings and request bodies out of proxy logs.
 To accept a 128 MiB original, allow a multipart body of 128 MiB plus
 128 KiB at the proxy. Allow five minutes for an upload or download
 and additional time for the database work. Shadetree checks access
@@ -148,7 +151,7 @@ and additional copies made while reading the request or communicating
 with PostgreSQL. Concurrent transfers multiply that memory use. Each full
 database backup includes the originals.
 
-Clients need the public HTTPS URL and a token. They need no private
+Clients need the public HTTPS URL and a browser session or a token. They need no private
 network access. The API ignores forwarded identity headers. The local
 `/shadetree health` command probes `GET /healthz` over loopback. It succeeds
 only when the running server can reach PostgreSQL.
@@ -158,6 +161,54 @@ For a database failure, check the application log for `route`, `operation`,
 template such as `GET /api/v1/vehicles/{id}/fuel-fills`. A failure during
 `authenticate` happens before the archive query runs. A database deadline
 returns 503. Client cancellations do not generate database error reports.
+
+### Browser sign-in
+
+Browser access is off by default. Choose a stable, dedicated HTTPS hostname
+before enrolling anyone. Passkeys are bound to that hostname. Changing it
+requires recovery on the new host. Set `SHADETREE_WEB_ORIGIN` to the exact
+lowercase HTTPS origin without a path or trailing slash. Include a port
+only if it differs from 443. Use the same value for the server and the
+CLI that issues links. A nonempty invalid value stops startup.
+
+After configuring the [reverse proxy](#https-reverse-proxy), use the
+[Compose setup](#fresh-compose-install) and an existing enabled account.
+
+```sh
+export SHADETREE_WEB_ORIGIN=https://garage.example
+archive up -d --wait
+archive exec -T shadetree /shadetree passkey invite editor
+```
+
+The command prints `id`, `url` and `expires` once. Deliver the complete URL
+privately to the intended person. Anyone with the link can enroll a passkey.
+The secret follows `#` and the sign-in page clears it from browser history.
+Keep it out of logs and the API explorer. Each link lasts 24 hours, works
+once and supersedes any previous link for the account. Cancel an outstanding
+link with `archive exec -T shadetree /shadetree passkey revoke-link ID`.
+
+Open the link in a current browser, name the passkey and browser, and
+follow the passkey provider's prompts. For later sign-ins and sign-out,
+open `/api/v1/auth/` on the same host. A passkey synced through a provider
+such as 1Password can sign in on a new browser without an invitation.
+The page handles sign-in and sign-out. The [browser API](design.md#browser-authentication)
+provides device and passkey management for clients.
+
+| Browser choice | Idle limit | Maximum lifetime | Cookie |
+| --- | --- | --- | --- |
+| Shared (default) | 15 minutes | 12 hours | Browser session |
+| Personal (opt in) | 30 days | 90 days | Persistent |
+
+Sign out before handing over a shared computer. Browser session restoration
+can retain cookies. Use a single server process. Restarting interrupts
+unfinished sign-ins. Established sessions survive a restart.
+
+For a lost passkey, verify the person's identity before running
+`archive exec -T shadetree /shadetree passkey recover editor`. The account
+must already have a passkey. Old keys and sessions keep working until
+registration succeeds. Success revokes all previous passkeys and sessions
+and signs in the new browser. Bearer tokens are separate. Revoke any
+affected token with `token revoke ID`.
 
 ### Interactive API reference
 
@@ -242,7 +293,7 @@ stop all future downloads of that file.
 
 Use a fresh PostgreSQL 19 database and synthetic records. The image and
 all database commands take one `SHADETREE_DATABASE_URL`. The login can
-assume the database owner for migrations and for user and token commands.
+assume the database owner for migrations and for user, passkey and token commands.
 It never needs to be a PostgreSQL superuser.
 
 For a new, dedicated PostgreSQL container, mount
@@ -292,7 +343,7 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
    unchanged and returns an error, even if the account is disabled.
 
    To change an existing account, use `dist/shadetree user set-role reader --member`.
-   Choose exactly one of `--viewer`, `--member` or `--admin`. All existing tokens
+   Choose exactly one of `--viewer`, `--member` or `--admin`. All sessions and tokens
    use the new role on their next request. Changing the role leaves disabled
    accounts disabled. Both commands return `id`, `role` and the compatibility
    field `is_admin` as JSON.
@@ -329,6 +380,11 @@ New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0018` assigns a random passkey handle to every account and
+adds passkeys, sessions and enrollment links. Existing tokens and roles
+stay valid. Set `SHADETREE_WEB_ORIGIN` only when ready to enable
+[browser sign-in](#browser-sign-in).
 
 Migration `0017` grants the application login read and update access to
 `users.preferences`. It leaves existing settings intact. Allow GET on
@@ -432,8 +488,8 @@ a compatible backup. This process cannot upgrade a legacy installation.
 
 The default login can deliberately assume ownership. To keep this power
 out of the running server, run `dist/shadetree migrate` with the original
-application login before each upgrade. Use the same login for `user` and
-`token` commands. Both require a current schema. Migrations grant
+application login before each upgrade. Use the same login for `user`,
+`passkey` and `token` commands. They require a current schema. Migrations grant
 privileges to the login that runs them.
 
 Provision another login for `dist/shadetree serve` and give it the
@@ -448,4 +504,4 @@ GRANT shadetree TO shadetree_api WITH INHERIT TRUE, SET FALSE;
 
 Set `SHADETREE_DATABASE_URL` for each invocation. The server checks
 the schema and permissions without running migrations. All record routes
-still require a valid token.
+require a valid bearer token or an authenticated browser session.

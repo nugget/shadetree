@@ -19,7 +19,11 @@ const testOrigin = "https://" + testHost
 type optionsJSON struct {
 	PublicKey struct {
 		Challenge string `json:"challenge"`
-		User      struct {
+		RP        struct {
+			ID   string `json:"id"`
+			Name string `json:"name"`
+		} `json:"rp"`
+		User struct {
 			ID string `json:"id"`
 		} `json:"user"`
 		Selection struct {

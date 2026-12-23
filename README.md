@@ -14,6 +14,11 @@ trace the last oil change back to the invoice and see when the next one is due.
 
 ## Status
 
+Administrators can [name the workshop](docs/install.md#workshop-identity),
+publish a logo and app icons, and choose an accent color. The sign-in page
+and new passkey registrations use the workshop name. Signed-in clients
+can read the workshop address and contact details for work receipts.
+
 People can [sign in with a passkey](docs/install.md#browser-sign-in) over HTTPS.
 The API lists each signed-in browser as a device on your account. A synced
 passkey can sign in on a new browser. Sign out one browser or revoke the
@@ -99,7 +104,8 @@ sign-in. It creates a test vehicle with an icon and color, a registration,
 a track day, a logbook entry, a pad check, a scheduled service with a split
 bill, a warranty expense, a mounted tire, a fill with an odometer reading
 and an attached file. It restores a backup into a second database,
-checks the viewer's preferences and read-only fleet access, retries the
+checks workshop settings and artwork, the viewer's preferences and
+read-only fleet access, retries the
 archive writes as a member and compares both downloaded files byte for byte.
 It removes both stacks and their volumes when it finishes.
 
@@ -133,6 +139,8 @@ retry an uncertain submission and find the evidence again.
    completed work to calculate the next deadlines across the fleet.
    The sign-in page handles passkey enrollment, sign-in and sign-out.
    The API also lets each person manage their own passkeys and sessions.
+   Clients can load public workshop branding before sign-in and fetch
+   [contact details and defaults](docs/design.md#workshop-identity) afterward.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.

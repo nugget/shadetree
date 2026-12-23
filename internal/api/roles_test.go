@@ -27,7 +27,7 @@ func TestViewerAccess(t *testing.T) {
 			request(t, h, 428, method, path, viewer, "", "")
 			continue
 		}
-		if method == "DELETE" || pattern == "GET "+mediaPath {
+		if method == "DELETE" || pattern == "GET "+mediaPath || strings.HasPrefix(path, "/api/v1/site/") {
 			request(t, h, 403, method, path, member, "", "")
 		}
 		r := request(t, h, 403, method, path, viewer, "", "")
@@ -53,7 +53,7 @@ func TestViewerAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, url := range []string{
-		fleetPath, fleetPath + "/" + carID, fleetPath + "/" + otherID, readingList, readingPath + "/" + meter,
+		settingsPath, fleetPath, fleetPath + "/" + carID, fleetPath + "/" + otherID, readingList, readingPath + "/" + meter,
 		fillList, fillPath + "/" + fill, mediaPath + "/" + file, mediaPath + "/" + file + "/content", attachmentList, attachmentPath + "/" + link,
 	} {
 		request(t, h, 200, "GET", url, viewer, "", "")

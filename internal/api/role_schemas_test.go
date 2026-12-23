@@ -35,6 +35,7 @@ func describeRoles(t *testing.T, raw jsontext.Value) jsontext.Value {
 	enc := jsontext.NewEncoder(&out)
 	routes := (server{}).archiveRoutes()
 	web := (server{}).webRoutes()
+	public := (server{}).publicRoutes()
 	for {
 		tok, err := dec.ReadToken()
 		if errors.Is(err, io.EOF) {
@@ -54,6 +55,11 @@ func describeRoles(t *testing.T, raw jsontext.Value) jsontext.Value {
 			continue
 		}
 		pattern := strings.ToUpper(ptr.LastToken()) + " /api/v1" + ptr.Parent().LastToken()
+		if public[pattern] != nil {
+			// Public reads have no role note or authentication errors.
+			delete(public, pattern)
+			continue
+		}
 		role := routes[pattern].minimum
 		if route, ok := web[pattern]; ok {
 			role = route.minimum
@@ -73,6 +79,9 @@ func describeRoles(t *testing.T, raw jsontext.Value) jsontext.Value {
 			t.Fatal(err)
 		}
 		delete(routes, pattern)
+	}
+	for pattern := range public {
+		t.Fatalf("missing public operation for %s", pattern)
 	}
 	for pattern := range web {
 		t.Fatalf("missing browser operation for %s", pattern)

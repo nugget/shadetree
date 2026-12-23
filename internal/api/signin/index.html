@@ -4,25 +4,32 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
-  <title>Shadetree · Sign in</title>
+  <title>{{.Name}} · Sign in</title>
+  <meta name="application-name" content="{{.ShortName}}">
+  <meta name="apple-mobile-web-app-title" content="{{.ShortName}}">
+  <meta name="theme-color" content="{{.AccentColor}}">
+  <link rel="icon" type="image/png" href="{{.FaviconURL}}">
+  <link rel="apple-touch-icon" href="{{.AppIconURL}}">
   <style>
-    :root { font: 17px/1.5 system-ui, sans-serif; color: #18382d; background: #f5f5ef; }
-    main { max-width: 23rem; margin: min(12vh,6rem) auto; padding: 1.75rem; }
-    header { font-weight: 750; border-bottom: 2px solid #236646; padding-bottom: 1rem; }
+    :root { --accent: {{.AccentColor}}; font: 17px/1.5 system-ui, sans-serif; color: #202420; background: #f8f8f5; }
+    main { max-width: 23rem; margin: min(10vh,5rem) auto; padding: 1.25rem; }
+    header { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; padding-bottom: 1.25rem; border-bottom: 2px solid var(--accent); }
+    header img { height: auto; max-height: 3.5rem; max-width: 100%; border-radius: .45rem; }
+    header strong { flex: 1 1 10rem; overflow-wrap: anywhere; font-size: 1.2rem; line-height: 1.25; }
     h1 { font-size: 1.7rem; line-height: 1.2; }
     label:not([hidden]) { display: block; margin: 1.25rem 0; }
-    button, input { font: inherit; accent-color: #236646; }
-    button, input[type=text] { box-sizing: border-box; width: 100%; border-radius: .4rem; padding: .65rem; }
-    input[type=text] { display: block; border: 1px solid #697d73; margin-top: .35rem; }
-    button { border: 0; background: #20573e; color: white; font-weight: 600; cursor: pointer; }
+    button, input { font: inherit; accent-color: var(--accent); }
+    button, input[type=text] { box-sizing: border-box; width: 100%; border-radius: .4rem; padding: .65rem; border: 1px solid #767676; }
+    input[type=text] { display: block; margin-top: .35rem; }
+    button { background: var(--accent); color: {{foreground .AccentColor}}; font-weight: 600; cursor: pointer; }
     button:disabled { opacity: .65; cursor: wait; }
-    small { display: block; color: #50635b; margin-top: .4rem; }
+    small { display: block; color: #535953; margin-top: .4rem; }
   </style>
   <script src="./auth.js" defer></script>
 </head>
 <body>
   <main>
-    <header>Shadetree</header>
+    <header><img src="{{.LogoURL}}" alt=""><strong>{{.Name}}</strong></header>
     <h1>Sign in</h1>
     <noscript>Enable JavaScript to use passkeys.</noscript>
     <form hidden>

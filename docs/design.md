@@ -74,7 +74,8 @@ give the application login read and update access to `users.preferences`.
 adds a stable random account handle, passkeys, enrollment links and sessions.
 [Session ownership](../internal/database/migrations/0019_session_ownership.sql)
 links every session directly to its account and records when that browser
-verified a passkey.
+verified a passkey. [Workshop identity](../internal/database/migrations/0020_site_identity.sql)
+extends the original installation row with contact fields and public artwork.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -188,7 +189,7 @@ describes who performed work and carries no additional permissions.
 | --- | --- |
 | `viewer` | Read the shared archive, including private fields and downloads. Edit personal preferences. |
 | `member` | Also create and correct records, upload files and attach them. |
-| `admin` | Member access, plus listing uploads and withdrawing records. |
+| `admin` | Member access, plus editing workshop settings and artwork, listing uploads and withdrawing records. |
 
 Account administration stays on the CLI and requires a database login
 that can assume the owner role.
@@ -207,6 +208,47 @@ the account's current permissions. The account has access until the first
 of expiry, revocation or disablement. Re-enabling an account restores
 access through its unexpired, unrevoked tokens. A token carries its user's
 authority, with no separate scopes.
+
+### Workshop identity
+
+One installation has one workshop identity. Use `GET /api/v1/site` before
+sign-in for the effective `name`, `short_name`, `accent_color` and same-origin
+PNG paths. The name defaults to Shadetree, the abbreviation follows the name,
+and the default accent is `#1f4a38`. The sign-in page uses the name, logo,
+accent and icons. New passkey registrations use the full name as their
+display label. Only the configured HTTPS origin determines the relying party.
+The website URL and name have no effect on existing passkeys.
+
+All signed-in accounts can read `GET /api/v1/site/settings`. It returns
+only saved values and a quoted `ETag`. The initial response is `{}`.
+Use the public identity for defaults. The remaining fields belong to
+authenticated clients.
+
+- For work receipts, use `address_line_1`, `address_line_2`, `city`, `region`,
+  `postal_code`, `country`, `phone`, `email` and `url`. Keep postal codes and
+  phone numbers as text. The website accepts HTTP or HTTPS without credentials.
+  These values describe the installation. `/workshops` still lists outside shops.
+- Use `time_zone` as an IANA display or entry default. A change never rewrites
+  an observation, supplies a missing source zone or moves the database calendar.
+- Use `registration_warning_days` as the lead time when a registration has
+  no `remind_on`. Zero means the deadline itself. An absent value leaves
+  the lead time to the client.
+
+Administrators send `PATCH /api/v1/site/settings` with `If-Match`. Omit
+fields to keep them and send `null` to clear them. Successful changes return
+204. Read again to get the new version. A missing precondition returns 428
+and a stale one returns 412. These rules also apply to image writes, using
+the independent ETag of the target image.
+
+`GET /api/v1/site/assets/{asset}` serves a public PNG. Use the returned
+paths from `/site` and revalidate cached images. Administrators can PUT
+PNG bytes to replace one image or DELETE its override. An unset `logo`
+uses the `logomark`, then the `app-icon`. The `favicon` prefers the app icon,
+then the mark. The two square marks can substitute for each other. The
+[bundled icon](../internal/site/icon/icon.svg) supplies the final fallback.
+The public images are separate from archive originals and attachments.
+Only the pixels of a validated upload are published. Keep the source
+artwork separately.
 
 ### Browser authentication
 
@@ -344,7 +386,8 @@ Driver diagnostics and submitted values stay out of the response.
 
 ### API reference
 
-Register archive routes in [`server.archiveRoutes`](../internal/api/api.go)
+Register archive routes in [`server.archiveRoutes`](../internal/api/api.go),
+public identity reads in [`server.publicRoutes`](../internal/api/site.go)
 and browser access in [`server.webRoutes`](../internal/api/web.go).
 Describe their operations, headers, responses and synthetic examples in
 the [OpenAPI 3.1 document](../internal/api/openapi.json). Run
@@ -527,8 +570,9 @@ the vehicle ID, display name and current profile plate when known.
 
 - **Use `renew_by` for reminders.** It is the last valid day of continuous
   recorded coverage. `days_until_renewal` is zero that day and negative
-  afterward. Use `remind_on` when present or choose a lead time in the
-  client. The server sends no notifications.
+  afterward. Use `remind_on` when present, then the
+  [workshop warning period](#workshop-identity), then the client's own
+  lead time. The server sends no notifications.
 - **Use `current_expires_on` for the current term.** If that term ends
   December 31 and the confirmed renewal starts January 1, `renew_by`
   advances to the new expiration. A January 2 start leaves December 31

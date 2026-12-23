@@ -72,9 +72,10 @@ file over HTTP.
 It compares the costs, event links and matching fills,
 the sticker deadline, next service milestone, installed wheel, tire mileage,
 reading IDs and exact measurements before and after recovery.
+It grants administrator access to set workshop details and publish a mark.
 It changes the account to viewer, saves personal preferences and restores
 a dump into a second project with fresh database passwords. It checks the
-account and preferences and verifies the viewer cannot repeat an archive
+workshop settings, artwork, account and preferences and verifies the viewer cannot repeat an archive
 write. It restores member access, retries the writes with
 the original token and keys, compares the histories and checks both files
 byte for byte. It removes both projects and their volumes on exit.
@@ -161,6 +162,62 @@ For a database failure, check the application log for `route`, `operation`,
 template such as `GET /api/v1/vehicles/{id}/fuel-fills`. A failure during
 `authenticate` happens before the archive query runs. A database deadline
 returns 503. Client cancellations do not generate database error reports.
+
+### Workshop identity
+
+Set the workshop name before issuing passkey invitations so the provider
+receives it during registration. A rename preserves existing passkeys.
+The sign-in page uses the new name on its next load. A passkey provider
+can keep its original label.
+
+**The full and abbreviated names, accent color and presentation images
+are public**, even when browser access is off. Leave them unset to use
+Shadetree and its bundled icon. Any signed-in account can read the
+workshop's contact information. Only administrators can edit settings
+and publish images.
+
+1. Open the [API reference](#interactive-api-reference) and enter an
+   administrator token. Under **Workshop identity**, run **Read workshop
+   settings** and copy the quoted `ETag` response header.
+2. Run **Edit workshop settings** with that value in `If-Match`. Send only
+   the fields you want to change. Use `null` to clear a saved value.
+   A 412 means someone else edited the settings. Read them again before
+   applying your changes.
+3. Check **Read the public workshop identity** without a token. Check
+   `/api/v1/auth/` too if you enabled browser sign-in.
+
+This example supplies contact details for receipts. The website can use
+a different hostname from the sign-in page. It never changes the login
+origin. The [client defaults](design.md#workshop-identity) are optional.
+
+```json
+{
+  "name": "Orchard Motor Works",
+  "short_name": "OMW",
+  "accent_color": "#1f4a38",
+  "address_line_1": "10 Example Street",
+  "address_line_2": "Suite 2",
+  "city": "Sample City",
+  "region": "MA",
+  "postal_code": "01234",
+  "country": "US",
+  "phone": "+1 555 0100",
+  "email": "service@example.test",
+  "url": "https://workshop.example.test",
+  "time_zone": "America/New_York",
+  "registration_warning_days": 30
+}
+```
+
+Start with one square `logomark`. It supplies all four images until you
+override a slot. Use `logo` for a wide header or receipt logo, `favicon`
+for the browser tab, and `app-icon` for a home screen. Read the target image
+and copy **its** quoted ETag. Use **Publish a workshop image** to PUT the
+PNG with `Content-Type: image/png` and `If-Match`. Use **Restore an inherited
+workshop image** to remove an override. Supply a square PNG except for
+the logo. Each side can be up to 2048 pixels. Both the uploaded file and
+the re-encoded image must fit in 2 MiB. The archive backup includes the
+settings and published images. Keep your source art separately.
 
 ### Browser sign-in
 
@@ -384,6 +441,12 @@ New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0020` preserves the installation name, time zone and registration
+warning period. **Review any existing `site_settings.name` before upgrading.**
+The name becomes public on `GET /api/v1/site`. The standard proxy rule
+already covers `/api/v1/site` and its subpaths. No new environment variables
+are required. See [workshop identity](#workshop-identity) to customize the site.
 
 Migration `0019` links sessions directly to their local accounts. It preserves
 existing sessions, revocations and the original passkey verification times.

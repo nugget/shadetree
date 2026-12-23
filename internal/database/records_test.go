@@ -42,7 +42,7 @@ func TestWritableShape(t *testing.T) {
 	numerics := map[string]string{
 		"first_distance": "numeric(14,4)", "interval_distance": "numeric(14,4)",
 		"review_odometer": "numeric(14,4)", "reading": "numeric(14,4)", "value": "numeric",
-		"volume": "numeric(9,4)", "cost": "numeric(14,4)",
+		"volume": "numeric(9,4)", "cost": "numeric(14,4)", "amount": "numeric(14,4)",
 		"latitude": "numeric(9,6)", "longitude": "numeric(9,6)",
 		"location_accuracy_m": "numeric(8,2)", "elevation_m": "numeric(8,2)",
 		"temperature_c": "numeric(5,2)",
@@ -56,6 +56,8 @@ func TestWritableShape(t *testing.T) {
 		{"services", reflect.TypeFor[work.Service]()},
 		{"workshops", reflect.TypeFor[work.Workshop]()},
 		{"work_records", reflect.TypeFor[work.Visit]()},
+		{"work_record_splits", reflect.TypeFor[work.Split]()},
+		{"expenses", reflect.TypeFor[vehicle.Expense]()},
 		{"squawks", reflect.TypeFor[work.Squawk]()},
 		{"wheel_sets", reflect.TypeFor[wheel.Set]()},
 		{"wheels", reflect.TypeFor[wheel.Wheel]()},
@@ -108,6 +110,7 @@ func TestWritableShape(t *testing.T) {
    AND attgenerated = ''
    AND attname NOT IN ('id','added','changed','deleted','added_by','changed_by')
    AND NOT ($1::regclass='public.work_record_services'::regclass AND attname IN ('work_record_id','schedule_vehicle_id'))
+   AND NOT ($1::regclass='public.work_record_splits'::regclass AND attname='work_record_id')
    AND NOT ($2::boolean AND attname='measurement_set_id')`, "public."+tt.table, tt.table == "measurements")
 			if err != nil {
 				t.Fatal(err)

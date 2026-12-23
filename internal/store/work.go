@@ -19,8 +19,8 @@ type WorkEntry struct {
 	work.Record
 }
 
-// Read all three lists in the same statement as the visit. A stable order
-// keeps the version independent of query plans and insertion order.
+// Read all visit lists in the same statement as the visit. Order links by
+// target and cost splits by assigned ID to keep the version stable on reads.
 const visitLinks = `,
     (SELECT jsonb_agg(jsonb_build_object('service_id',service_id,'notes',notes,
             'service_schedule_id',service_schedule_id,'occurrence',occurrence) ORDER BY service_id)
@@ -28,13 +28,15 @@ const visitLinks = `,
     (SELECT jsonb_agg(user_id ORDER BY user_id)
         FROM public.work_record_technicians WHERE work_record_id=w.id AND deleted IS NULL),
     (SELECT jsonb_agg(jsonb_build_object('squawk_id',squawk_id,'outcome',outcome) ORDER BY squawk_id)
-        FROM public.work_record_squawks WHERE work_record_id=w.id AND deleted IS NULL)`
+        FROM public.work_record_squawks WHERE work_record_id=w.id AND deleted IS NULL),
+    (SELECT json_agg(json_build_object('amount',amount,'work_kind',work_kind,'expected',expected) ORDER BY id)
+        FROM public.work_record_splits WHERE work_record_id=w.id AND deleted IS NULL)`
 
 const visibleWork = ` FROM public.work_records w JOIN public.vehicles v ON v.id=w.vehicle_id
     WHERE w.deleted IS NULL AND v.deleted IS NULL`
 
 func recordDest(r *work.Record) []any {
-	return append(visitDest(&r.Visit), &r.Services, &r.Technicians, &r.Squawks)
+	return append(visitDest(&r.Visit), &r.Services, &r.Technicians, &r.Squawks, &r.Splits)
 }
 
 // WorkHistory lists up to [HistoryPageSize] visits, newest completion or
@@ -105,8 +107,8 @@ func visit(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (work.R
 	return r, version, err
 }
 
-// CreateWorkRecord saves the visit, participants, service tags and attempts
-// in one retryable operation. A job stays open until it has a completion day.
+// CreateWorkRecord saves the visit, participants, service tags, attempts
+// and cost splits together. A job stays open until it has a completion day.
 func CreateWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, r work.Record) (pgtype.UUID, error) {
 	if err := r.Validate(); err != nil {
 		return pgtype.UUID{}, err
@@ -119,8 +121,8 @@ func CreateWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.U
 	})
 }
 
-// ReplaceWorkRecord replaces the visit and its link lists at the version
-// from [WorkRecord]. Send an explicit empty list to remove all its links.
+// ReplaceWorkRecord replaces the visit, links and cost splits at the version
+// from [WorkRecord]. Include each nonempty list or send [] to clear it.
 func ReplaceWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, r work.Record) error {
 	if err := r.Validate(); err != nil {
 		return err
@@ -135,6 +137,9 @@ func ReplaceWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.U
 		}
 		if old.VehicleID != r.VehicleID {
 			return validation.Error("use PATCH to change vehicle_id")
+		}
+		if len(old.Splits) > 0 && r.Splits == nil {
+			return validation.Error("include existing splits or send an empty array to clear them")
 		}
 		if len(old.Services) > 0 && r.Services == nil || len(old.Technicians) > 0 && r.Technicians == nil || len(old.Squawks) > 0 && r.Squawks == nil {
 			return validation.Error("include existing link lists or send an empty array to clear one")
@@ -162,7 +167,10 @@ func saveVisit(ctx context.Context, tx pgx.Tx, id pgtype.UUID, previous *work.Re
 	if _, err := tx.Exec(ctx, query, visitArgs(id, r.Visit)...); err != nil {
 		return recordError(err)
 	}
-	return saveLinks(ctx, tx, id, old, r)
+	if err := saveLinks(ctx, tx, id, old, r); err != nil {
+		return err
+	}
+	return saveSplits(ctx, tx, id, old.Splits, r.Splits)
 }
 
 // ReassignWorkRecord moves a visit without meter, milestone or squawk links

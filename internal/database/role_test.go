@@ -159,7 +159,7 @@ func TestMediaUpgrade(t *testing.T) {
 		"UPDATE media_attachments SET vehicle_id=NULL WHERE false",
 		"UPDATE media_attachments SET odometer_reading_id=NULL WHERE false",
 		"INSERT INTO media_attachments(deleted) SELECT now() WHERE false",
-		"INSERT INTO media_attachments(expense_id) SELECT NULL::uuid WHERE false",
+		"INSERT INTO media_attachments(service_guide_id) SELECT NULL::uuid WHERE false",
 		"DELETE FROM media_attachments WHERE false",
 		"DELETE FROM media WHERE false",
 	} {
@@ -347,7 +347,7 @@ func TestMeasurementUpgrade(t *testing.T) {
 		"UPDATE media_attachments SET measurement_id=NULL WHERE false",
 		"UPDATE media_attachments SET measurement_set_id=NULL WHERE false",
 		"UPDATE measurement_sets SET added_by=NULL WHERE false",
-		"SELECT cost FROM expenses",
+		"SELECT * FROM service_guides",
 		"DELETE FROM measurements WHERE false",
 	} {
 		_, err := app.Exec(ctx, q)

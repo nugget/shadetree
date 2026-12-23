@@ -64,11 +64,13 @@ import (
 		{"installation", "", "i", reflect.TypeFor[wheel.Installation](), nil},
 		{"mileage", "", "d", reflect.TypeFor[wheel.Mileage](), nil},
 		{"event", "events", "e", reflect.TypeFor[vehicle.Event](), []string{"vehicle_id"}},
+		{"expense", "expenses", "x", reflect.TypeFor[vehicle.Expense](), []string{"vehicle_id"}},
+		{"workCost", "", "c", reflect.TypeFor[work.Cost](), nil},
 		{"logbook", "logbook_entries", "l", reflect.TypeFor[vehicle.LogbookEntry](), []string{"vehicle_id"}},
 		{"registration", "registrations", "g", reflect.TypeFor[vehicle.Registration](), []string{"vehicle_id"}},
 		{"renewal", "", "n", reflect.TypeFor[vehicle.RegistrationRenewal](), nil},
 		{"metadata", "media", "m", reflect.TypeFor[media.Metadata](), nil},
-		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id", "event_id", "logbook_entry_id", "tire_id", "tire_mounting_id"}},
+		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id", "event_id", "logbook_entry_id", "tire_id", "tire_mounting_id", "expense_id"}},
 		{"metric", "metrics", "k", reflect.TypeFor[measurement.Metric](), []string{"result_kind"}},
 		{"observation", "measurement_sets", "s", reflect.TypeFor[measurement.Observation](), []string{"vehicle_id"}},
 		{"result", "measurements", "m", reflect.TypeFor[measurement.Result](), nil},
@@ -87,6 +89,7 @@ import (
 	// PostgreSQL assigns their IDs. Timeline entries are append-only.
 	grants.WriteString(`
         {"public.wheel_installations", []string{"vehicle_id","position","wheel_id","tire_mounting_id","installed_change_id"}, []string{"removed_change_id","deleted"}},
+        {"public.work_record_splits", []string{"work_record_id","amount","work_kind","expected"}, []string{"deleted"}},
         {"public.work_record_services", []string{"work_record_id","service_id","notes","service_schedule_id","occurrence","schedule_vehicle_id"}, []string{"notes","deleted","service_schedule_id","occurrence","schedule_vehicle_id"}},
         {"public.work_record_squawks", []string{"work_record_id","vehicle_id","squawk_id","outcome"}, []string{"outcome","deleted"}},
         {"public.work_record_technicians", []string{"work_record_id","user_id"}, []string{"deleted"}},
@@ -199,12 +202,12 @@ func %sArgs(id pgtype.UUID, v %s) []any {
 	// A dedicated reassignment can update vehicle_id. The ordinary
 	// replacement still matches it in WHERE and never assigns it.
 	switch b.table {
-	case "fuel_fills", "odometer_readings", "registrations", "events", "logbook_entries", "work_records", "squawks", "measurement_sets":
+	case "expenses", "fuel_fills", "odometer_readings", "registrations", "events", "logbook_entries", "work_records", "squawks", "measurement_sets":
 		writable = append(writable, "vehicle_id")
 	}
 	// Withdrawal is a separate operation, never a client-writable field.
 	switch b.table {
-	case "fuel_fills", "odometer_readings", "registrations", "events", "logbook_entries", "media", "media_attachments", "workshops", "services", "work_records", "squawks", "measurement_sets", "metrics", "measurements", "service_schedules",
+	case "expenses", "fuel_fills", "odometer_readings", "registrations", "events", "logbook_entries", "media", "media_attachments", "workshops", "services", "work_records", "squawks", "measurement_sets", "metrics", "measurements", "service_schedules",
 		"wheel_sets", "wheels", "tires", "tire_mountings", "wheel_changes":
 		writable = append(writable, "deleted")
 	}

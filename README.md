@@ -32,6 +32,12 @@ with the services performed, technicians and outcome for each concern.
 A completed job earns service credit. Closing a squawk and lifting a
 vehicle restriction are separate decisions.
 
+[Check fleet service reminders](docs/design.md#service-schedules) by date
+and odometer. An oil change can restart a rolling interval. Completing
+the 30,000-mile service early keeps the 50,000-mile target in place.
+Keep manufacturer and owner schedules together and enable the rules
+you follow.
+
 Record a [measurement](docs/design.md#measurement-records) at any time.
 Save one tread depth, all four pad thicknesses or a whole oil analysis
 together. Attach a photo to one reading or a lab report to the set.
@@ -61,11 +67,11 @@ cd shadetree
 just install-check
 ```
 
-The check creates a test vehicle, a registration, a pad check, a fill
-with an odometer reading and an attached file. It restores a backup
-into a second database, checks read-only access, retries the writes as
-a member and compares the downloaded file byte for byte. It removes
-both stacks and their volumes when it finishes.
+The check creates a test vehicle, a registration, a pad check, a scheduled
+service, a fill with an odometer reading and an attached file. It restores
+a backup into a second database, checks read-only access, retries the
+writes as a member and compares the downloaded file byte for byte.
+It removes both stacks and their volumes when it finishes.
 
 For a persistent development setup, [start a local archive](docs/install.md#fresh-compose-install)
 with a fresh PostgreSQL 19 database. The [local API guide](docs/install.md#local-fleet-api)
@@ -90,8 +96,8 @@ retry an uncertain submission and find the evidence again.
    against PostgreSQL grants and test the API with synthetic records.
 4. **API.** The interactive reference covers the fleet, fuel, odometer,
    registrations, workshop history, squawks, measurements and attachments.
-   It shows the required role for each operation. Service history lists
-   completed work. Schedule calculations still need API support.
+   It shows the required role for each operation. Service schedules use
+   completed work to calculate the next deadlines across the fleet.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.

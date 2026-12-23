@@ -149,6 +149,11 @@ commit messages, pull requests, issues, and release notes.
 - A visit owns its performed services, participating accounts and squawk
   outcomes. Save them together. Credit only completed work. Preserve retired
   service names and disabled technician attributions in history.
+- Compute service reminders from enabled rules and completed work. Rolling
+  intervals follow the latest matching completion. Fixed and one-time
+  milestones require explicit occurrence credit. Keep missing evidence
+  unknown and compare converted distances before rounding. Keep
+  reminders read-only.
 - Keep squawk decisions and timeline entries in one transaction. A visit
   never closes a request. Closure never releases a restriction. Require
   explicit release before withdrawing a restricted or grounded report.

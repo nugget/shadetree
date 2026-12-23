@@ -195,7 +195,9 @@ test -n "$schedule"
 record_service() {
     request work-records -H 'Content-Type: application/json' \
         -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000010' \
-        --data '{"vehicle_id":"'"$vehicle"'","summary":"Inspection","provider_kind":"external","completed_on":"2025-01-01",
+        --data '{"vehicle_id":"'"$vehicle"'","summary":"Inspection and repair","provider_kind":"external","completed_on":"2025-01-01",
+            "cost":100,"currency":"USD","work_kind":"mixed",
+            "splits":[{"amount":25,"work_kind":"maintenance","expected":true},{"amount":75,"work_kind":"repair","expected":false}],
             "services":[{"service_id":"'"$service"'","service_schedule_id":"'"$schedule"'","occurrence":1}]}'
 }
 visit_receipt=$(record_service)
@@ -209,6 +211,24 @@ check_milestone() {
     esac
 }
 check_milestone
+costs=$(request "vehicles/$vehicle/work-costs")
+case "$costs" in
+    *"$visit"*'"cost":25.0000,"split_status":"split"'*"$visit"*'"cost":75.0000,"split_status":"split"'*) ;;
+    *) echo "missing split work costs" >&2; exit 1 ;;
+esac
+record_expense() {
+    request expenses -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000018' \
+        --data '{"vehicle_id":"'"$vehicle"'","incurred_on":"2025-02-01","description":"Extended warranty","cost":750,"currency":"USD"}'
+}
+expense_receipt=$(record_expense)
+expense=$(record_id "$expense_receipt")
+test -n "$expense"
+expenses=$(request "vehicles/$vehicle/expenses")
+case "$expenses" in
+    *"$expense"*'"cost":750.0000'*) ;;
+    *) echo "missing standalone expense" >&2; exit 1 ;;
+esac
 # The later fuel reading establishes the distance on an installed tire.
 record_wheels() {
     rim=$(record_id "$(request wheels -H 'Content-Type: application/json' \
@@ -256,6 +276,8 @@ test "$(request vehicles)" = "$fleet"
 check_renewal
 check_event
 check_milestone
+test "$(request "vehicles/$vehicle/expenses")" = "$expenses"
+test "$(request "vehicles/$vehicle/work-costs")" = "$costs"
 test "$(request tire-mileage)" = "$mileage"
 test "$(request "vehicles/$vehicle/wheel-installations")" = "$installations"
 test "$(request "measurement-sets/$set_id")" = "$measurements"
@@ -279,6 +301,7 @@ replayed_set=$(measure_pads)
 replayed_service=$(define_service)
 replayed_schedule=$(schedule_service)
 replayed_visit=$(record_service)
+test "$(record_expense)" = "$expense_receipt"
 restored_registrations=$(request "vehicles/$vehicle/registrations")
 restored_attachments=$(request "vehicles/$vehicle/media-attachments")
 request "media/$media/content" > "$work/restored.bin"
@@ -298,4 +321,4 @@ if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
     echo "restored vehicle, history, attachment or retry receipts differ" >&2
     exit 1
 fi
-echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, tire mileage, original file, attachment and retry receipts."
+echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, work costs, expense, tire mileage, original file, attachment and retry receipts."

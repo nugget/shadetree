@@ -149,6 +149,10 @@ commit messages, pull requests, issues, and release notes.
 - A visit owns its performed services, participating accounts and squawk
   outcomes. Save them together. Credit only completed work. Preserve retired
   service names and disabled technician attributions in history.
+- Keep standalone expenses separate from fuel, registrations and workshop
+  bills. Save a complete allocation with its visit. Require an exact sum
+  in the visit currency. Use `work_costs` for reporting and count service
+  credit independently of shares.
 - Compute service reminders from enabled rules and completed work. Rolling
   intervals follow the latest matching completion. Fixed and one-time
   milestones require explicit occurrence credit. Keep missing evidence

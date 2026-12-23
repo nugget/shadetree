@@ -139,9 +139,12 @@ network. Keep PostgreSQL on a separate internal network. Set
 IPv6. These binds accept traffic on every interface in that family.
 Never publish the plain HTTP port to the internet.
 
-Forward only `/api/v1/` on the HTTPS hostname. This includes the dashboard.
-For a shorter bookmark, the proxy can redirect the exact root `/` to
-`/api/v1/app/`. Keep `/healthz` local. Preserve the public `Host`
+Forward `/api/v1/` on the HTTPS hostname. For browser access, also forward
+the **exact path** `/` and the prefix `/app/` to Shadetree without rewriting
+the paths. This applies to upgrades from an API-only proxy rule, including
+installations that already use passkeys. The root serves both sign-in and
+the dashboard. The other screens, scripts and styles use `/app/`.
+Keep `/healthz` local. Preserve the public `Host`
 including any nondefault port, `Origin`, `Sec-Fetch-Site` and authentication
 headers. Keep `Authorization`, `Cookie`, `Set-Cookie`, `X-Shadetree-Provision`,
 query strings, request bodies and enrollment responses out of proxy logs.
@@ -288,8 +291,9 @@ link with `archive exec -T shadetree /shadetree passkey revoke-link ID`.
 
 Open the link in a current browser, name the passkey and browser, and
 follow the passkey provider's prompts. Registration opens the dashboard.
-For later sign-ins, open `/api/v1/app/` on the same host. Choose **Sign out**
-in the header to end the session. A passkey synced through a provider
+For later sign-ins, open the workshop address, such as
+`https://garage.example/`. Choose **Sign out** in the header to end the
+session. A passkey synced through a provider
 such as 1Password can sign in on a new browser without an invitation.
 The [browser API](design.md#browser-authentication)
 provides device and passkey management for clients.
@@ -321,8 +325,9 @@ affected token with `token revoke ID`.
 
 ### Workshop dashboard
 
-Open `/api/v1/app/` with JavaScript enabled. **Dashboard** lists active
-vehicles in your preferred order. Switch to **Retired vehicles** to view
+Open the workshop's HTTPS address at `/` with JavaScript enabled.
+**Dashboard** lists active vehicles in your preferred order. Switch to
+**Retired vehicles** to view
 earlier history. The appearance menu saves your choice for your account.
 **System** follows each device. If a session expires or changes in another
 tab, choose **Check sign-in** and review the saved records before retrying.

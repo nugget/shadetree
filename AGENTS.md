@@ -156,6 +156,8 @@ commit messages, pull requests, issues, and release notes.
   A late response could erase a newer sign-in. Require recent passkey
   verification on that session to add or revoke keys. Bearer tokens cannot
   manage passkeys or sessions.
+  Serve sign-in and the dashboard at the exact root `/`. Keep other UI
+  pages under `/app/` and enrollment links at `/api/v1/auth/`.
   Render only public identity in embedded browser pages. Load private data
   through the protected API with the session ID discovered for that page.
   Stop pending work on a session change. Never replay it under a new login.

@@ -91,7 +91,7 @@ async function signOut() {
   try {
     await request('auth/logout', {method: 'POST'});
     lock('Signed out.');
-    location.replace('/api/v1/auth/');
+    location.replace('/');
   } catch {
     report(new Notice('Could not confirm sign-out. Try again before leaving this browser.'));
     $('#logout').disabled = false;
@@ -125,7 +125,11 @@ function appearance(preferences) {
 export async function start(show, admin = false) {
   try {
     const session = await discover();
-    if (!session) return location.replace('/api/v1/auth/');
+    if (!session) {
+      if (location.pathname !== '/') return location.replace('/');
+      await import('/api/v1/auth/auth.js');
+      return;
+    }
     sessionID = session.session_id;
     const {data: user} = await read('me');
     role = user.role;
@@ -134,7 +138,7 @@ export async function start(show, admin = false) {
     $('#identity').hidden = $('nav').hidden = false;
     for (const link of document.querySelectorAll('nav a')) {
       if (user.role === 'admin') link.hidden = false;
-      if (link.pathname === location.pathname || (link.pathname.endsWith('/') && location.pathname.includes('/vehicle/'))) {
+      if (link.pathname === location.pathname || (link.pathname === '/' && location.pathname.startsWith('/app/vehicle/'))) {
         link.setAttribute('aria-current', 'page');
       }
     }
@@ -150,7 +154,9 @@ export async function start(show, admin = false) {
   }
 }
 
-window.addEventListener('pagehide', () => lock('Checking session…'));
+window.addEventListener('pagehide', () => {
+  if (sessionID) lock('Checking session…');
+});
 window.addEventListener('pageshow', event => {
   if (event.persisted) location.reload();
 });

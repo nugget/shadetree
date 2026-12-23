@@ -10,7 +10,7 @@
   <meta name="theme-color" content="{{.AccentColor}}">
   <link rel="icon" type="image/png" href="{{.FaviconURL}}">
   <link rel="apple-touch-icon" href="{{.AppIconURL}}">
-  <link rel="stylesheet" href="../app/styles.css">
+  <link rel="stylesheet" href="/app/styles.css">
   <style>
     :root { --accent: {{.AccentColor}}; }
     .primary { color: {{foreground .AccentColor}}; }
@@ -18,19 +18,6 @@
   <script type="module" src="./auth.js"></script>
 </head>
 <body class="signin">
-  <main>
-    <header class="brand"><img src="{{.LogoURL}}" alt=""><strong>{{.Name}}</strong></header>
-    <h1>Sign in</h1>
-    <noscript>Enable JavaScript to use passkeys.</noscript>
-    <form class="stack" hidden>
-      <label id="key" hidden>Passkey name<input type="text" maxlength="100" value="My passkey" autocomplete="off"></label>
-      <label>Browser name<input type="text" id="device" maxlength="100" required placeholder="Workshop computer" autocomplete="off">
-      <small>Use a name you’ll recognize when signing out remotely.</small></label>
-      <label class="choice"><input type="checkbox" id="personal"> Keep me signed in on this personal device</label>
-      <small>Leave unchecked on shared computers. Sign out before handing over the browser.</small>
-      <button class="primary">Sign in with a passkey</button>
-    </form>
-    <p role="status"></p>
-  </main>
+  {{template "form.html" .}}
 </body>
 </html>

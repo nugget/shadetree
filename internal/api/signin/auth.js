@@ -1,12 +1,20 @@
-import {discover, options} from '../app/session.js';
+import {discover, options} from '/app/session.js';
 
-const link = location.hash.slice(1);
-history.replaceState(null, '', location.pathname);
-// A second link in this tab can be a same-document navigation. Start a
-// fresh ceremony with the new fragment and discard any in-flight prompts.
-window.addEventListener('hashchange', () => {
-  if (location.hash) location.reload();
-});
+// The home page already checked the session. Only the dedicated enrollment
+// URL can carry an invitation or recovery secret.
+const home = document.querySelector('#signin');
+const link = home ? '' : location.hash.slice(1);
+if (home) {
+  document.title = document.querySelector('.brand strong').textContent + ' · Sign in';
+  document.body.className = 'signin';
+  document.body.replaceChildren(home.content);
+} else {
+  history.replaceState(null, '', location.pathname);
+  // Opening another enrollment link in this tab can be a same-document navigation.
+  window.addEventListener('hashchange', () => {
+    if (location.hash) location.reload();
+  });
+}
 
 const form = document.querySelector('form');
 const button = form.querySelector('button');
@@ -14,14 +22,10 @@ const statusLine = document.querySelector('[role=status]');
 const heading = document.querySelector('h1');
 const key = document.querySelector('#key input');
 const operation = link ? 'enroll' : 'login';
-function dashboard() {
-  location.replace('/api/v1/app/');
-}
-
 async function initialize() {
-  if (!link) {
+  if (!home && !link) {
     const session = await discover();
-    if (session) return dashboard();
+    if (session) return location.replace('/');
   }
   if (!window.PublicKeyCredential?.parseCreationOptionsFromJSON ||
       !PublicKeyCredential.parseRequestOptionsFromJSON || !PublicKeyCredential.prototype.toJSON) {
@@ -46,7 +50,7 @@ async function post(step, body) {
   const headers = {};
   if (body) headers['Content-Type'] = 'application/json';
   if (step === 'begin' && link) headers['X-Shadetree-Provision'] = link;
-  const response = await fetch('./' + operation + '/' + step, {
+  const response = await fetch('/api/v1/auth/' + operation + '/' + step, {
     ...options, method: 'POST', headers, body: JSON.stringify(body)
   });
   if (!response.ok) throw new Error('Request failed');
@@ -79,7 +83,7 @@ form.addEventListener('submit', async event => {
     const body = {device, credential: credential.toJSON()};
     if (link) body.name = keyName;
     await post('finish', body);
-    dashboard();
+    location.replace('/');
   } catch {
     statusLine.textContent = link
       ? 'Registration did not complete. Try again or ask your administrator for a new link.'

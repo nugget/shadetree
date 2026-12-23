@@ -17,18 +17,18 @@ var browserFiles embed.FS
 // A page navigation carries no session ID. Render only public identity here.
 // Each page loads its data through the same protected API as other clients.
 func (s server) browserPages(mux *http.ServeMux) {
-	mux.Handle("GET /{$}", http.RedirectHandler("/api/v1/app/", http.StatusFound))
-	mux.HandleFunc("GET /api/v1/auth/{$}", s.browserPage("signin/index.html"))
+	mux.HandleFunc("GET /{$}", s.browserPage("app/layout.html", "app/fleet.html", "signin/form.html"))
+	mux.HandleFunc("GET /api/v1/auth/{$}", s.browserPage("signin/index.html", "signin/form.html"))
 	for path, name := range map[string]string{
-		"{$}": "fleet", "vehicle/{id}": "vehicle", "accounts": "accounts", "settings": "settings",
+		"vehicle/{id}": "vehicle", "accounts": "accounts", "settings": "settings",
 	} {
-		mux.HandleFunc("GET /api/v1/app/"+path, s.browserPage("app/layout.html", "app/"+name+".html"))
+		mux.HandleFunc("GET /app/"+path, s.browserPage("app/layout.html", "app/"+name+".html"))
 	}
 	mux.HandleFunc("GET /api/v1/auth/auth.js", browserAsset("signin/auth.js", "text/javascript"))
-	mux.HandleFunc("GET /api/v1/app/styles.css", browserAsset("app/styles.css", "text/css"))
+	mux.HandleFunc("GET /app/styles.css", browserAsset("app/styles.css", "text/css"))
 	for _, name := range []string{"session", "shell", "fleet", "vehicle", "accounts", "settings"} {
 		path := "app/" + name + ".js"
-		mux.HandleFunc("GET /api/v1/"+path, browserAsset(path, "text/javascript"))
+		mux.HandleFunc("GET /"+path, browserAsset(path, "text/javascript"))
 	}
 }
 

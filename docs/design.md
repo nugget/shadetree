@@ -290,8 +290,10 @@ artwork separately.
 When `SHADETREE_WEB_ORIGIN` is set, the Go server embeds the
 [workshop pages](../internal/api/app) and [sign-in page](../internal/api/signin).
 They use Go templates, CSS and JavaScript modules with no client build step.
-The sign-in page at `/api/v1/auth/` handles enrollment links and sends a
-signed-in browser to `/api/v1/app/`. The exact root redirects there too.
+`GET /` serves the workshop directly. The page checks the browser session
+and shows either the passkey form or the fleet dashboard at the same URL.
+Signing out returns to `/`. The dedicated `/api/v1/auth/` page still handles
+invitation and recovery links and returns to `/` after enrollment.
 
 Page requests carry no explicit session ID. Render only public workshop
 identity into HTML. The [page script](../internal/api/app/shell.js) discovers
@@ -300,9 +302,10 @@ API. It removes private content on sign-out or session rejection. Navigation
 reflects the account role. The API authorizes every operation.
 
 The dashboard applies the user's appearance and vehicle order. It stores
-recent vehicle IDs locally by account. Administrators use `app/accounts`
-and `app/settings` for versioned edits. The vehicle page keeps separate
-retry keys for each original and its attachment until both writes succeed.
+recent vehicle IDs locally by account. Administrators use `/app/accounts`
+and `/app/settings` for versioned edits. The vehicle page at
+`/app/vehicle/{id}` keeps separate retry keys for each original and its
+attachment until both writes succeed.
 See [workshop dashboard](install.md#workshop-dashboard) for recovery after
 an interrupted upload.
 

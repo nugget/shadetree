@@ -22,17 +22,11 @@ func TestBrowserPages(t *testing.T) {
 	b, _, _ := webFixture(t)
 	off := New(nil, slog.New(slog.DiscardHandler))
 	for _, path := range []string{
-		"/", "/api/v1/app/", "/api/v1/app/accounts", "/api/v1/app/settings", "/api/v1/app/vehicle/" + carID,
-		"/api/v1/app/session.js", "/api/v1/app/shell.js", "/api/v1/app/vehicle.js", "/api/v1/app/fleet.js",
-		"/api/v1/app/accounts.js", "/api/v1/app/settings.js", "/api/v1/app/styles.css",
+		"/", "/app/accounts", "/app/settings", "/app/vehicle/" + carID,
+		"/app/session.js", "/app/shell.js", "/app/vehicle.js", "/app/fleet.js",
+		"/app/accounts.js", "/app/settings.js", "/app/styles.css",
 	} {
 		request(t, off, 404, "GET", path, "", "", "")
-		if path == "/" {
-			if request(t, b.h, 302, "GET", path, "", "", "").Header().Get("Location") != "/api/v1/app/" {
-				t.Fatal("missing dashboard redirect")
-			}
-			continue
-		}
 		rec := request(t, b.h, 200, "GET", path, "", "", "")
 		h := rec.Header()
 		if h.Get("Referrer-Policy") != "no-referrer" || !strings.Contains(h.Get("Content-Security-Policy"), "frame-ancestors 'none'") {
@@ -46,8 +40,9 @@ func TestBrowserPages(t *testing.T) {
 			t.Fatalf("unexpected public content at %s", path)
 		}
 	}
-	request(t, b.h, 404, "GET", "/api/v1/app/layout.html", "", "", "")
-	request(t, b.h, 400, "GET", "/api/v1/app/?extra=1", "", "", "")
+	request(t, b.h, 404, "GET", "/unknown", "", "", "")
+	request(t, b.h, 404, "GET", "/app/layout.html", "", "", "")
+	request(t, b.h, 400, "GET", "/?extra=1", "", "", "")
 }
 
 // TestBrowserWorkflow runs a virtual passkey against the real HTTPS handler

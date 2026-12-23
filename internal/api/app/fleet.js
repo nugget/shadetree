@@ -2,7 +2,7 @@ import {$, element, read, report, request, start} from './shell.js';
 
 function tile(vehicle, history) {
   const link = element('a', null, 'tile panel');
-  link.href = '/api/v1/app/vehicle/' + vehicle.id;
+  link.href = '/app/vehicle/' + vehicle.id;
   const thumb = element('span', [...vehicle.display_name].slice(0, 2).join(''), 'thumb');
   thumb.setAttribute('aria-hidden', 'true');
   if (vehicle.display_color) thumb.style.setProperty('--paint', vehicle.display_color);

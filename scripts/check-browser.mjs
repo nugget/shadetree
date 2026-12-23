@@ -75,11 +75,16 @@ async function fits(page) {
   }
 }
 
+async function atHome(css) {
+  await visible(css);
+  if (await evaluate('location.href') !== origin + '/') throw new Error('Expected workshop root for ' + css);
+}
+
 async function signin() {
   await visible('#device');
   await fill('#device', 'Test browser');
   await click('form button');
-  await visible('#vehicles a');
+  await atHome('#vehicles a');
 }
 
 async function check() {
@@ -92,7 +97,7 @@ async function check() {
     hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true
   }});
   await navigate(origin + '/');
-  await visible('#device');
+  await atHome('#device');
   await navigate(invitation);
   await visible('#key input');
   if (await evaluate('!!location.hash')) throw new Error('Link remained visible');
@@ -102,7 +107,7 @@ async function check() {
   await evaluate('document.querySelector("#appearance").dispatchEvent(new Event("change"))');
   await until('document.documentElement.style.colorScheme === "dark"', 'dark appearance');
   await click('#logout');
-  await visible('#device');
+  await atHome('#device');
   await call('Emulation.setDeviceMetricsOverride', {width: 375, height: 812, deviceScaleFactor: 1, mobile: true});
   await fits('sign-in');
   if (await evaluate(selector('#key') + '.getClientRects().length')) throw new Error('Unexpected enrollment');
@@ -171,7 +176,7 @@ async function check() {
   await click('#settings .primary');
   await text('#settings [role=status]', 'saved');
   // Simulate a second administrator editing the settings after this page loaded.
-  await evaluate(`import('/api/v1/app/shell.js').then(async ({request, read}) => {
+  await evaluate(`import('/app/shell.js').then(async ({request, read}) => {
     const {version} = await read('site/settings');
     await request('site/settings', {method: 'PATCH', version, value: {short_name: 'Bay'}});
   })`);
@@ -180,6 +185,7 @@ async function check() {
   await text('#settings [role=status]', 'changed');
   await click('nav a');
   await until('document.querySelector("meta[name=application-name]")?.content === "Bay"', 'preserved concurrent settings');
+  await atHome('#vehicles a');
   await click('#vehicles a');
   await click('#write');
   await fill('[name=occurred_on]', '2026-01-05');
@@ -211,7 +217,7 @@ async function check() {
   await text('#files', 'a.txt');
   if (await evaluate("document.querySelectorAll('#files button').length") !== 3) throw new Error('Duplicate attachment');
   await click('#logout');
-  await visible('#device');
+  await atHome('#device');
   await navigate(invite);
   await visible('#key input');
   await signin();
@@ -224,17 +230,17 @@ async function check() {
   if (await evaluate('document.querySelector("#attach").offsetWidth || document.querySelector("#write").offsetWidth')) {
     throw new Error('Viewer write control');
   }
-  await navigate(origin + '/api/v1/app/accounts');
+  await navigate(origin + '/app/accounts');
   await text('#status', 'Only administrators');
   // Revoke the session outside the UI, as if signed out in another tab.
-  await evaluate("import('/api/v1/app/shell.js').then(async ({request}) => { await request('auth/logout', {method:'POST'}); })");
+  await evaluate("import('/app/shell.js').then(async ({request}) => { await request('auth/logout', {method:'POST'}); })");
   await click('#logout');
   await visible('#continue');
   if (await evaluate("document.querySelector('main').childElementCount || document.querySelector('#person').textContent")) {
     throw new Error('Private page survived a stale session');
   }
   await click('#continue');
-  await visible('#device');
+  await atHome('#device');
 }
 
 try {

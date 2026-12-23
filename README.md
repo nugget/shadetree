@@ -14,10 +14,11 @@ trace the last oil change back to the invoice and see when the next one is due.
 
 ## Status
 
-With [browser access](docs/install.md#browser-sign-in) enabled, open
-`/api/v1/app/` to sign in with a passkey and browse the fleet. Select a
-vehicle to read its logbook and download original files. Members and
-administrators can add dated notes and attach photos, scans and exports.
+With [browser access](docs/install.md#browser-sign-in) enabled, open the
+workshop's HTTPS address, such as `https://garage.example/`, to sign in
+with a passkey and browse the fleet. Select a vehicle to read its logbook
+and download original files. Members and administrators can add dated
+notes and attach photos, scans and exports.
 Uploading an export preserves the file. It does not create fuel or service records.
 
 Administrators can [name the workshop](docs/install.md#workshop-identity),

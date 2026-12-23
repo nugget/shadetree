@@ -34,6 +34,12 @@ func ObservationTime(day pgtype.Date, at *time.Time, zone *string) error {
 	return nil
 }
 
+// IANATimeZone reports whether name identifies a portable time zone.
+// Numeric observation offsets and host-local aliases are not site defaults.
+func IANATimeZone(name string) bool {
+	return !strings.HasPrefix(name, "+") && !strings.HasPrefix(name, "-") && sourceLocation(name) != nil
+}
+
 func sourceLocation(name string) *time.Location {
 	// Local and localtime depend on the server running the archive.
 	if name == "" || name == "Local" || name == "localtime" || name == "posixrules" ||

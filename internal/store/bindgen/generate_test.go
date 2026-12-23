@@ -18,6 +18,7 @@ import (
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/media"
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/wheel"
 	"github.com/nugget/shadetree/internal/work"
@@ -46,6 +47,7 @@ import (
     "github.com/nugget/shadetree/internal/fuel"
     "github.com/nugget/shadetree/internal/measurement"
     "github.com/nugget/shadetree/internal/media"
+    "github.com/nugget/shadetree/internal/site"
     "github.com/nugget/shadetree/internal/vehicle"
     "github.com/nugget/shadetree/internal/wheel"
     "github.com/nugget/shadetree/internal/work"
@@ -53,6 +55,7 @@ import (
 `)
 	var grants strings.Builder
 	for _, b := range []binding{
+		{"siteSettings", "site_settings", "s", reflect.TypeFor[site.Settings](), nil},
 		{"summary", "", "v", reflect.TypeFor[vehicle.Summary](), nil},
 		{"profile", "vehicles", "v", reflect.TypeFor[vehicle.Vehicle](), nil},
 		{"reading", "odometer_readings", "r", reflect.TypeFor[vehicle.OdometerReading](), []string{"vehicle_id"}},
@@ -177,6 +180,15 @@ func %sDest(v *%s) []any {
 `, b.name, b.record, join(dest))
 	}
 	if b.table == "" {
+		return nil
+	}
+	// The installation row is seeded by the first migration. Only its
+	// configuration can change. Public images have separate binary writes.
+	if b.table == "site_settings" {
+		fmt.Fprintf(out, "\nconst siteSettingsUpdate = `UPDATE public.site_settings SET %s WHERE id=$1`\n", join(assignments))
+		fmt.Fprintf(out, "\nfunc siteSettingsArgs(id pgtype.UUID, v site.Settings) []any { return []any{%s} }\n", join(args))
+		writable = append(writable, "logo", "logomark", "favicon", "app_icon")
+		fmt.Fprintf(grants, "{%q, nil, %#v},\n", "public."+b.table, writable)
 		return nil
 	}
 

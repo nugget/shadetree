@@ -13,6 +13,7 @@ import (
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/media"
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/wheel"
 	"github.com/nugget/shadetree/internal/work"
@@ -51,6 +52,7 @@ func TestWritableShape(t *testing.T) {
 		table string
 		typ   reflect.Type
 	}{
+		{"site_settings", reflect.TypeFor[site.Settings]()},
 		{"service_schedules", reflect.TypeFor[work.Schedule]()},
 		{"work_record_services", reflect.TypeFor[work.Performed]()},
 		{"services", reflect.TypeFor[work.Service]()},
@@ -79,6 +81,11 @@ func TestWritableShape(t *testing.T) {
 	} {
 		t.Run(tt.table, func(t *testing.T) {
 			fields, columns := map[string]shape{}, map[string]shape{}
+			if tt.table == "site_settings" {
+				for _, slot := range []string{"logo", "logomark", "favicon", "app_icon"} {
+					fields[slot] = shape{"bytea", true}
+				}
+			}
 			for _, f := range reflect.VisibleFields(tt.typ) {
 				if f.Anonymous && (f.Type == reflect.TypeFor[work.Request]() || f.Type == reflect.TypeFor[work.Report]() || f.Type == reflect.TypeFor[media.Metadata]() || f.Type == reflect.TypeFor[media.HistoryAttachment]()) {
 					continue

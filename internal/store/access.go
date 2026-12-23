@@ -14,7 +14,7 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 	var owner bool
 	err := db.QueryRow(ctx, `SELECT bool_or(pg_has_role(relowner, 'USAGE'))
 		FROM pg_catalog.pg_class WHERE oid IN ('public.api_tokens'::regclass,
-		'public.users'::regclass,'public.passkeys'::regclass,'public.sessions'::regclass,
+		'public.users'::regclass,'public.site_settings'::regclass,'public.passkeys'::regclass,'public.sessions'::regclass,
         'public.provisioning_tokens'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
 		'public.metrics'::regclass,'public.measurement_sets'::regclass,'public.measurements'::regclass,
         'public.expenses'::regclass,'public.work_record_splits'::regclass,'public.work_costs'::regclass,
@@ -38,7 +38,7 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 }
 
 // CheckAccess verifies the application pool has the required privileges
-// for authentication, preferences, fleet summaries, profiles, history,
+// for authentication, site settings, preferences, fleet summaries, profiles, history,
 // media and retry receipts. Call it after [database.CheckLogin] and
 // [database.RequireCurrent] before serving.
 func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
@@ -107,12 +107,14 @@ type writeGrants struct {
 func (g writeGrants) check(ctx context.Context, db *pgxpool.Pool) error {
 	var ok bool
 	err := db.QueryRow(ctx, `SELECT
-        (has_table_privilege($1,'SELECT') OR $1::text='public.media_attachments')
-        AND has_column_privilege($1,'deleted','SELECT')
-        AND (SELECT bool_and(has_column_privilege($1,col,'SELECT') AND has_column_privilege($1,col,'INSERT'))
-            FROM unnest($2::text[]) AS col)
+        (has_table_privilege($1,'SELECT') OR $1::text IN ('public.media_attachments','public.site_settings'))
+        AND has_column_privilege($1,CASE WHEN $1::text='public.site_settings' THEN 'id' ELSE 'deleted' END,'SELECT')
+        AND NOT EXISTS (SELECT FROM unnest($2::text[]) AS col
+            WHERE has_column_privilege($1,col,'SELECT') IS NOT TRUE
+               OR has_column_privilege($1,col,'INSERT') IS NOT TRUE)
         AND NOT EXISTS (SELECT FROM unnest($3::text[]) AS col
-            WHERE has_column_privilege($1,col,'UPDATE') IS NOT TRUE)`, g.table, g.insert, g.update).Scan(&ok)
+            WHERE has_column_privilege($1,col,'UPDATE') IS NOT TRUE
+               OR has_column_privilege($1,col,'SELECT') IS NOT TRUE)`, g.table, g.insert, g.update).Scan(&ok)
 	if err != nil {
 		return fmt.Errorf("check %s grants: %w", g.table, database.Redact(err))
 	}

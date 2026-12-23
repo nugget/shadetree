@@ -774,6 +774,72 @@
         ],
         "type": "object"
       },
+      "BrowserDevice": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Display label without control characters or surrounding whitespace.",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "personal": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "BrowserSession": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "expires": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_active_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "description": "Display label without control characters or surrounding whitespace.",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          },
+          "passkey_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "personal": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "passkey_id",
+          "name",
+          "personal",
+          "added",
+          "last_active_at",
+          "expires",
+          "current"
+        ],
+        "type": "object"
+      },
       "CreditHistory": {
         "additionalProperties": false,
         "properties": {
@@ -828,6 +894,36 @@
           "id",
           "name",
           "inactive"
+        ],
+        "type": "object"
+      },
+      "EnrollmentInput": {
+        "additionalProperties": false,
+        "properties": {
+          "credential": {
+            "description": "PublicKeyCredential.toJSON() from the matching browser operation.",
+            "required": [
+              "id",
+              "rawId",
+              "type",
+              "response"
+            ],
+            "type": "object"
+          },
+          "device": {
+            "$ref": "#/components/schemas/BrowserDevice"
+          },
+          "name": {
+            "description": "Display label without control characters or surrounding whitespace.",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "device",
+          "credential"
         ],
         "type": "object"
       },
@@ -2272,6 +2368,29 @@
         ],
         "type": "object"
       },
+      "LoginInput": {
+        "additionalProperties": false,
+        "properties": {
+          "credential": {
+            "description": "PublicKeyCredential.toJSON() from the matching browser operation.",
+            "required": [
+              "id",
+              "rawId",
+              "type",
+              "response"
+            ],
+            "type": "object"
+          },
+          "device": {
+            "$ref": "#/components/schemas/BrowserDevice"
+          }
+        },
+        "required": [
+          "device",
+          "credential"
+        ],
+        "type": "object"
+      },
       "Measurement": {
         "additionalProperties": false,
         "oneOf": [
@@ -3692,6 +3811,69 @@
         ],
         "type": "object"
       },
+      "Passkey": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "current": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "last_used_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "description": "Display label without control characters or surrounding whitespace.",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "added",
+          "current"
+        ],
+        "type": "object"
+      },
+      "PasskeyLabel": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Display label without control characters or surrounding whitespace.",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "PasskeyList": {
+        "additionalProperties": false,
+        "properties": {
+          "passkeys": {
+            "items": {
+              "$ref": "#/components/schemas/Passkey"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "passkeys"
+        ],
+        "type": "object"
+      },
       "Performed": {
         "additionalProperties": false,
         "properties": {
@@ -4804,6 +4986,34 @@
           "source",
           "schedule_kind",
           "enabled"
+        ],
+        "type": "object"
+      },
+      "SessionList": {
+        "additionalProperties": false,
+        "properties": {
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/BrowserSession"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions"
+        ],
+        "type": "object"
+      },
+      "SessionReceipt": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
         ],
         "type": "object"
       },
@@ -6031,6 +6241,21 @@
         ],
         "type": "object"
       },
+      "WebAuthnOptions": {
+        "properties": {
+          "publicKey": {
+            "description": "Pass to PublicKeyCredential.parseCreationOptionsFromJSON or parseRequestOptionsFromJSON.",
+            "required": [
+              "challenge"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "publicKey"
+        ],
+        "type": "object"
+      },
       "Wheel": {
         "additionalProperties": false,
         "properties": {
@@ -7065,6 +7290,30 @@
         "type": "http",
         "scheme": "bearer",
         "description": "Issue a token with `shadetree token issue` on the server. Enter the token alone. Requests use your account’s current permissions."
+      },
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-shadetree",
+        "description": "Secure HTTP-only browser session. Let the browser manage this cookie."
+      },
+      "sessionID": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Shadetree-Session",
+        "description": "Public session UUID returned at sign-in. Use current only on GET /auth/session."
+      },
+      "provision": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Shadetree-Provision",
+        "description": "Private fragment of a CLI enrollment URL. Send only from the sign-in page."
+      },
+      "challenge": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-shadetree-challenge",
+        "description": "The initiating browser supplies the five-minute challenge cookie automatically."
       }
     },
     "responses": {
@@ -7082,7 +7331,7 @@
         }
       },
       "Unauthorized": {
-        "description": "The bearer token is missing, invalid, expired or revoked, or the account is disabled.",
+        "description": "Missing or invalid credentials, expired authorization, failed passkey verification or disabled account.",
         "headers": {
           "WWW-Authenticate": {
             "description": "Bearer authentication challenge.",
@@ -7105,7 +7354,7 @@
         }
       },
       "Forbidden": {
-        "description": "Your account lacks the required role for this operation.",
+        "description": "The role does not permit this operation or the browser origin is not allowed.",
         "content": {
           "application/json": {
             "schema": {
@@ -7118,7 +7367,7 @@
         }
       },
       "NotFound": {
-        "description": "The record, original, target or vehicle is missing or withdrawn.",
+        "description": "The requested object is missing, withdrawn or outside your account.",
         "content": {
           "application/json": {
             "schema": {
@@ -7707,6 +7956,19 @@
             }
           }
         }
+      },
+      "LastPasskey": {
+        "description": "Register another key before revoking your only passkey.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Conflict"
+            }
+          }
+        }
       }
     }
   },
@@ -7714,7 +7976,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** POST, PUT, PATCH and DELETE change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Each account can change its own display preferences. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Only administrators can list uploads and withdraw records. Reload the page to clear the token from the explorer."
+    "description": "**Requests run against this archive.** POST, PUT, PATCH and DELETE change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Each account can change its own display preferences. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Only administrators can list uploads and withdraw records. Reload the page to clear the token from the explorer.\n\nBrowser clients can instead use a session cookie with X-Shadetree-Session set to the current session UUID. Browser writes require the configured HTTPS Origin. Use exactly one authentication scheme."
   },
   "servers": [
     {
@@ -7725,6 +7987,10 @@
   "security": [
     {
       "bearer": []
+    },
+    {
+      "session": [],
+      "sessionID": []
     }
   ],
   "tags": [
@@ -7734,7 +8000,11 @@
     },
     {
       "name": "My account",
-      "description": "Use the account behind this token. Account administration stays on the command line."
+      "description": "Use the authenticated account. Account administration stays on the command line."
+    },
+    {
+      "name": "Browser access",
+      "description": "Enabled with SHADETREE_WEB_ORIGIN. Use the same-origin sign-in page at /api/v1/auth/. Never enter real enrollment links, passkeys or cookies in the explorer."
     },
     {
       "name": "Odometer",
@@ -7790,6 +8060,730 @@
     }
   ],
   "paths": {
+    "/auth/login/begin": {
+      "post": {
+        "operationId": "beginLogin",
+        "tags": [
+          "Browser access"
+        ],
+        "summary": "Start passkey sign-in",
+        "description": "Send an empty POST from the configured origin. Use the returned publicKey options with navigator.credentials.get. The challenge expires in five minutes.",
+        "responses": {
+          "200": {
+            "description": "Start passkey sign-in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebAuthnOptions"
+                },
+                "example": {
+                  "publicKey": {
+                    "challenge": "ZGVtby1vbmx5LWNoYWxsZW5nZQ",
+                    "timeout": 300000,
+                    "rpId": "workshop.example",
+                    "userVerification": "required"
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "The browser manages Secure, HttpOnly, SameSite=Strict host cookies.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": []
+      }
+    },
+    "/auth/enroll/begin": {
+      "post": {
+        "operationId": "beginEnrollment",
+        "tags": [
+          "Browser access"
+        ],
+        "summary": "Start passkey registration",
+        "description": "Send an empty POST with the provisioning header or a session established in the past five minutes. Use navigator.credentials.create. Beginning registration does not consume the link.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "Start passkey registration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebAuthnOptions"
+                },
+                "example": {
+                  "publicKey": {
+                    "challenge": "ZGVtby1vbmx5LWNoYWxsZW5nZQ",
+                    "timeout": 300000,
+                    "rp": {
+                      "id": "workshop.example",
+                      "name": "Shadetree"
+                    },
+                    "user": {
+                      "id": "ZGVtbw",
+                      "name": "Example",
+                      "displayName": "Example"
+                    },
+                    "pubKeyCredParams": [
+                      {
+                        "type": "public-key",
+                        "alg": -7
+                      }
+                    ],
+                    "authenticatorSelection": {
+                      "residentKey": "required",
+                      "userVerification": "required"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "The browser manages Secure, HttpOnly, SameSite=Strict host cookies.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {
+            "provision": []
+          }
+        ]
+      }
+    },
+    "/auth/login/finish": {
+      "post": {
+        "operationId": "finishLogin",
+        "tags": [
+          "Browser access"
+        ],
+        "summary": "Finish passkey sign-in",
+        "description": "Replace this browser’s previous session. Shared sessions expire after 15 idle minutes or 12 hours. Personal sessions expire after 30 idle days or 90 days. Supply the response from the same browser once. Example credential bytes are placeholders.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginInput"
+              },
+              "example": {
+                "device": {
+                  "name": "Shop tablet",
+                  "personal": false
+                },
+                "credential": {
+                  "id": "ZGVtbw",
+                  "rawId": "ZGVtbw",
+                  "type": "public-key",
+                  "response": {
+                    "clientDataJSON": "ZGVtbw",
+                    "authenticatorData": "ZGVtbw",
+                    "signature": "ZGVtbw",
+                    "userHandle": "ZGVtbw"
+                  },
+                  "clientExtensionResults": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Finish passkey sign-in.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionReceipt"
+                },
+                "example": {
+                  "session_id": "01947b6a-cb00-7000-8000-000000000002"
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "The browser manages Secure, HttpOnly, SameSite=Strict host cookies.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "challenge": []
+          }
+        ]
+      }
+    },
+    "/auth/enroll/finish": {
+      "post": {
+        "operationId": "finishEnrollment",
+        "tags": [
+          "Browser access"
+        ],
+        "summary": "Finish passkey registration",
+        "description": "Consume the link and sign in. Recovery replaces prior passkeys and sessions. Adding a key preserves the current session and ignores the new device settings. Supply the response from the same browser once. Example credential bytes are placeholders.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollmentInput"
+              },
+              "example": {
+                "name": "My passkey",
+                "device": {
+                  "name": "Shop tablet",
+                  "personal": false
+                },
+                "credential": {
+                  "id": "ZGVtbw",
+                  "rawId": "ZGVtbw",
+                  "type": "public-key",
+                  "response": {
+                    "clientDataJSON": "ZGVtbw",
+                    "attestationObject": "ZGVtbw"
+                  },
+                  "clientExtensionResults": {}
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Finish passkey registration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionReceipt"
+                },
+                "example": {
+                  "session_id": "01947b6a-cb00-7000-8000-000000000002"
+                }
+              }
+            },
+            "headers": {
+              "Set-Cookie": {
+                "description": "The browser manages Secure, HttpOnly, SameSite=Strict host cookies.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "challenge": []
+          }
+        ]
+      }
+    },
+    "/auth/session": {
+      "get": {
+        "operationId": "currentSession",
+        "tags": [
+          "Browser access"
+        ],
+        "summary": "Identify this session",
+        "description": "Send X-Shadetree-Session with the literal value current to obtain the UUID after a reload. Use this UUID for subsequent requests.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "Identify this session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionReceipt"
+                },
+                "example": {
+                  "session_id": "01947b6a-cb00-7000-8000-000000000002"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "sessionID": []
+          }
+        ]
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "tags": [
+          "Browser access"
+        ],
+        "summary": "Sign out of this browser",
+        "description": "Send an empty POST to revoke the current session and clear its cookie.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "204": {
+            "description": "Sign out of this browser.",
+            "headers": {
+              "Set-Cookie": {
+                "description": "The browser manages Secure, HttpOnly, SameSite=Strict host cookies.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "sessionID": []
+          }
+        ]
+      }
+    },
+    "/me/passkeys": {
+      "get": {
+        "operationId": "myPasskeys",
+        "tags": [
+          "Browser access"
+        ],
+        "summary": "List my active passkeys",
+        "description": "Newest first. The current key established this session. Last use records a verified sign-in.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "List my active passkeys.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PasskeyList"
+                },
+                "example": {
+                  "passkeys": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000001",
+                      "name": "My passkey",
+                      "added": "2026-03-10T10:15:00Z",
+                      "current": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "sessionID": []
+          }
+        ]
+      }
+    },
+    "/me/passkeys/{id}": {
+      "patch": {
+        "operationId": "renamePasskey",
+        "tags": [
+          "Browser access"
+        ],
+        "summary": "Rename a passkey",
+        "description": "Update only the display label of your own active key.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasskeyLabel"
+              },
+              "example": {
+                "name": "Backup key"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Rename a passkey."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "sessionID": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "revokePasskey",
+        "tags": [
+          "Browser access"
+        ],
+        "summary": "Revoke a passkey",
+        "description": "Sign in within five minutes before revoking a key. Ends all sessions using it. Keep at least one active key.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Revoke a passkey."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/LastPasskey"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "sessionID": []
+          }
+        ]
+      }
+    },
+    "/me/sessions": {
+      "get": {
+        "operationId": "mySessions",
+        "tags": [
+          "Browser access"
+        ],
+        "summary": "List signed-in devices",
+        "description": "Active sessions sorted by most recent use. Device names are user-supplied labels.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "List signed-in devices.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionList"
+                },
+                "example": {
+                  "sessions": [
+                    {
+                      "name": "Shop tablet",
+                      "personal": false,
+                      "id": "01947b6a-cb00-7000-8000-000000000002",
+                      "passkey_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "added": "2026-03-10T10:15:00Z",
+                      "last_active_at": "2026-03-10T10:15:00Z",
+                      "expires": "2026-03-10T22:15:00Z",
+                      "current": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "sessionID": []
+          }
+        ]
+      }
+    },
+    "/me/sessions/{id}": {
+      "delete": {
+        "operationId": "endSession",
+        "tags": [
+          "Browser access"
+        ],
+        "summary": "Sign out one device",
+        "description": "End one of your sessions. Its passkey remains available.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000002"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sign out one device."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "sessionID": []
+          }
+        ]
+      }
+    },
+    "/me/sessions/others": {
+      "delete": {
+        "operationId": "endOtherSessions",
+        "tags": [
+          "Browser access"
+        ],
+        "summary": "Sign out all other devices",
+        "description": "Keep only the session making the request.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "204": {
+            "description": "Sign out all other devices."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "sessionID": []
+          }
+        ]
+      }
+    },
     "/me": {
       "get": {
         "operationId": "getMyAccount",
@@ -7819,6 +8813,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -7869,6 +8866,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -7926,6 +8926,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailed"
@@ -8007,6 +9010,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -8167,6 +9173,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -8333,6 +9342,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -8498,6 +9510,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -8819,6 +9834,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -9003,6 +10021,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -9300,6 +10321,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
           },
@@ -9343,6 +10367,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -9500,6 +10527,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -9699,6 +10729,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
           },
@@ -9857,6 +10890,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -10056,6 +11092,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
           },
@@ -10209,6 +11248,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -10408,6 +11450,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
           },
@@ -10566,6 +11611,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -10799,6 +11847,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -10976,6 +12027,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -11213,6 +12267,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -11259,6 +12316,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -11339,6 +12399,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -11414,6 +12477,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -11582,6 +12648,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -11906,6 +12975,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -11985,6 +13057,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -12161,6 +13236,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -12488,6 +13566,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -12562,6 +13643,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -12728,6 +13812,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -13048,6 +14135,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -13225,6 +14315,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -13512,6 +14605,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
           },
@@ -13665,6 +14761,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -13859,6 +14958,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
           },
@@ -14012,6 +15114,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -14206,6 +15311,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
           },
@@ -14256,6 +15364,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -14432,6 +15543,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -14503,6 +15617,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -14851,6 +15968,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -14927,6 +16047,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -15101,6 +16224,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -15603,6 +16729,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -15812,6 +16941,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -15975,6 +17107,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -16205,6 +17340,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -16259,6 +17397,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -16415,6 +17556,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -16667,6 +17811,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
@@ -16886,6 +18033,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -17286,6 +18436,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
           "500": {
             "$ref": "#/components/responses/InternalError"
           },
@@ -17361,6 +18514,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
@@ -17535,6 +18691,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "404": {
             "$ref": "#/components/responses/NotFound"

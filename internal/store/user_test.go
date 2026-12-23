@@ -4,8 +4,12 @@ import (
 	"log/slog"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 func TestAddUser(t *testing.T) {
@@ -45,6 +49,33 @@ func TestAddUser(t *testing.T) {
 		if err != nil || !unchanged {
 			t.Fatalf("unexpected account state or credential: %v", err)
 		}
+	}
+}
+
+func TestPreferenceLockAllowsVehicleCreation(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	db := dbtest.OpenPool(t, dbtest.WithSetting(t, a.AppURL, "lock_timeout", "1s"))
+	if err := database.Migrate(ctx, db, slog.New(slog.DiscardHandler)); err != nil {
+		t.Fatal(err)
+	}
+	actor, err := AddUser(ctx, db, "editor", Member)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Keep the preference edit open while a second transaction references
+	// the same account for both the retry receipt and vehicle attribution.
+	err = database.Write(ctx, db, actor.ID, func(tx pgx.Tx) error {
+		if _, _, err := preferences(ctx, tx, actor.ID, true); err != nil {
+			return err
+		}
+		key := pgtype.UUID{Bytes: [16]byte{1}, Valid: true}
+		_, err := CreateVehicle(ctx, db, actor.ID, key, vehicle.Vehicle{DisplayName: "Van"})
+		return err
+	})
+	if err != nil {
+		t.Fatalf("create vehicle during preference edit: %v", err)
 	}
 }
 

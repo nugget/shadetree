@@ -24,7 +24,9 @@ func Preferences(ctx context.Context, db *pgxpool.Pool, actor pgtype.UUID) (acco
 func preferences(ctx context.Context, db rowReader, actor pgtype.UUID, lock bool) (account.Preferences, string, error) {
 	query := "SELECT preferences FROM public.users WHERE id=$1 AND disabled IS NULL"
 	if lock {
-		query += " FOR UPDATE"
+		// Serialize preference edits while allowing archive writes to
+		// reference this account for attribution and retry receipts.
+		query += " FOR NO KEY UPDATE"
 	}
 	var data []byte
 	err := db.QueryRow(ctx, query, actor).Scan(&data)

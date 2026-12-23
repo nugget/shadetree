@@ -248,3 +248,41 @@ func TestServiceBaselines(t *testing.T) {
 	request(t, h, 404, "POST", schedulesPath, member, workKey(7), rule)
 	request(t, h, 200, "GET", schedulesPath+"/"+id, member, "", "")
 }
+
+func TestReminderIgnoresFutureCheckpoint(t *testing.T) {
+	t.Parallel()
+	h, db, member, _ := historyFixture(t)
+	var yesterday, today, future string
+	if err := db.QueryRow(t.Context(), `UPDATE vehicles SET retired_on=NULL WHERE id=$1
+		RETURNING (CURRENT_DATE-1)::text,CURRENT_DATE::text,(CURRENT_DATE+7)::text`, carID).Scan(&yesterday, &today, &future); err != nil {
+		t.Fatal(err)
+	}
+	service := createdID(t, h, servicesPath, member, workKey(1), `{"name":"Oil change"}`)
+	rule := workVehicle + `"service_id":"` + service + `","source":"owner","enabled":true,"schedule_kind":"rolling","interval_months":12,"interval_distance":5000,"distance_unit":"mi"}`
+	id := createdID(t, h, schedulesPath, member, workKey(2), rule)
+	in := createdID(t, h, readingPath, member, workKey(3), workVehicle+`"observed_on":"`+yesterday+`","reading":9100,"unit":"mi"}`)
+	checkout := workVehicle + `"observed_on":"` + future + `","reading":9200,"unit":"mi"}`
+	out := createdID(t, h, readingPath, member, workKey(4), checkout)
+	visit := simpleVisit + `,"completed_on":"` + today + `","odometer_in_id":"` + in + `","odometer_out_id":"` + out + `","services":[{"service_id":"` + service + `"}]}`
+	job := createdID(t, h, workPath, member, workKey(5), visit)
+
+	// The outgoing reading exists, so intake cannot replace it. Keep the
+	// completed visit and its calendar deadline while mileage is unknown.
+	r := fleetReminders(t, h, member)[id]
+	if r.WorkRecordID == nil || r.WorkRecordID.String() != job || r.DueOn == nil || r.ObservedOn == nil || r.ObservedOn.Time.Format("2006-01-02") != yesterday {
+		t.Fatal("lost visit, calendar deadline or latest eligible reading")
+	}
+	if r.DueOdometer != nil || r.Status != "unknown" {
+		t.Fatalf("future checkpoint supplied a distance target, status %q", r.Status)
+	}
+
+	path := readingPath + "/" + out
+	request(t, h, 204, "PUT", path, member, workTag(t, h, path, member), strings.Replace(checkout, future, today, 1))
+	corrected := fleetReminders(t, h, member)[id]
+	if corrected.DueOn == nil || *corrected.DueOn != *r.DueOn || corrected.Status != "upcoming" || corrected.DueOdometer == nil {
+		t.Fatal("correcting the checkpoint to today should restore only the distance target")
+	}
+	if got, err := corrected.DueOdometer.MarshalJSON(); err != nil || string(got) != "14200.0000" {
+		t.Fatalf("corrected distance target %s: %v", got, err)
+	}
+}

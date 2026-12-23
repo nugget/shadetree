@@ -666,7 +666,10 @@ pair, or omit both fields to remove only that milestone attribution.
 
 `reminders` is ordered by vehicle name and ID, then service name and rule
 ID. `as_of` is the database day. Only completed visits and observations
-through that day count. `due_on` is a local date. `due_odometer` uses
+through that day count. Use intake only when the visit has no outgoing
+reading. A future-dated outgoing reading leaves the rolling distance
+target unknown while the completion date still sets the calendar target.
+`due_on` is a local date. `due_odometer` uses
 the schedule unit. Check `observed_on` for the age of the latest meter
 reading, which retains its original unit. Comparisons use exactly
 1.609344 kilometres per mile before rounding displayed targets.

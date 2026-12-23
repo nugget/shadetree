@@ -1,0 +1,13 @@
+{{define "title"}}Dashboard{{end}}
+{{define "module"}}<script type="module" src="/api/v1/app/fleet.js"></script>{{end}}
+{{define "content"}}
+<div class="stack">
+  <div class="row">
+    <h1>Fleet</h1>
+    <label><span class="sr-only">Vehicles</span>
+      <select id="fleet"><option value="active">Active vehicles</option><option value="retired">Retired vehicles</option></select>
+    </label>
+  </div>
+  <div id="vehicles" class="tiles"></div>
+</div>
+{{end}}

@@ -58,7 +58,8 @@ func New(db *pgxpool.Pool, logger *slog.Logger) http.Handler {
 }
 
 // NewWithSite serves the same API as [New] and enables browser
-// authentication for site. A nil site leaves bearer-only access intact.
+// authentication and the workshop UI for site. A nil site leaves
+// bearer-only access intact without registering the browser pages.
 // Each server owns its pending challenges. Use one process per installation.
 func NewWithSite(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site) http.Handler {
 	s := server{db: db, log: logger}
@@ -78,7 +79,7 @@ func NewWithSite(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site) http
 		mux.Handle(pattern, s.protect(auth.Archive, route.minimum, route.handle))
 	}
 	if s.web != nil {
-		s.signInPage(mux)
+		s.browserPages(mux)
 		for pattern, route := range s.webRoutes() {
 			mux.Handle(pattern, s.protect(route.mode, route.minimum, route.handle))
 		}

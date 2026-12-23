@@ -1,24 +1,49 @@
 package api
 
 import (
-	_ "embed"
+	"embed"
 	"html/template"
 	"math"
 	"net/http"
+	"path"
 	"strconv"
 
 	"github.com/nugget/shadetree/internal/store"
 )
 
-//go:embed signin/index.html
-var signInHTML string
+//go:embed signin/* app/*.html app/*.css app/*.js
+var browserFiles embed.FS
 
-//go:embed signin/auth.js
-var signInJS string
+// A page navigation carries no session ID. Render only public identity here.
+// Each page loads its data through the same protected API as other clients.
+func (s server) browserPages(mux *http.ServeMux) {
+	mux.Handle("GET /{$}", http.RedirectHandler("/api/v1/app/", http.StatusFound))
+	mux.HandleFunc("GET /api/v1/auth/{$}", s.browserPage("signin/index.html"))
+	for path, name := range map[string]string{
+		"{$}": "fleet", "vehicle/{id}": "vehicle", "accounts": "accounts", "settings": "settings",
+	} {
+		mux.HandleFunc("GET /api/v1/app/"+path, s.browserPage("app/layout.html", "app/"+name+".html"))
+	}
+	mux.HandleFunc("GET /api/v1/auth/auth.js", browserAsset("signin/auth.js", "text/javascript"))
+	mux.HandleFunc("GET /api/v1/app/styles.css", browserAsset("app/styles.css", "text/css"))
+	for _, name := range []string{"session", "shell", "fleet", "vehicle", "accounts", "settings"} {
+		path := "app/" + name + ".js"
+		mux.HandleFunc("GET /api/v1/"+path, browserAsset(path, "text/javascript"))
+	}
+}
 
-func (s server) signInPage(mux *http.ServeMux) {
-	page := template.Must(template.New("sign-in").Funcs(template.FuncMap{"foreground": foreground}).Parse(signInHTML))
-	mux.HandleFunc("GET /api/v1/auth/{$}", s.public(func(w http.ResponseWriter, r *http.Request) {
+func browserAsset(path, contentType string) http.HandlerFunc {
+	data, err := browserFiles.ReadFile(path)
+	if err != nil {
+		panic(err)
+	}
+	return static(contentType, string(data))
+}
+
+func (s server) browserPage(files ...string) http.HandlerFunc {
+	pageName := path.Base(files[0])
+	page := template.Must(template.New(pageName).Funcs(template.FuncMap{"foreground": foreground}).ParseFS(browserFiles, files...))
+	return s.public(func(w http.ResponseWriter, r *http.Request) {
 		v, err := store.SiteIdentity(r.Context(), s.db)
 		if err != nil {
 			s.databaseError(w, r, "read_site_identity", err)
@@ -27,10 +52,9 @@ func (s server) signInPage(mux *http.ServeMux) {
 		referenceHeaders(w, "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		if err := page.Execute(w, publicSite(v)); err != nil {
-			s.log.ErrorContext(r.Context(), "write sign-in page failed")
+			s.log.ErrorContext(r.Context(), "write browser page failed")
 		}
-	}))
-	mux.HandleFunc("GET /api/v1/auth/auth.js", static("text/javascript", signInJS))
+	})
 }
 
 // Choose whichever of black and white has higher contrast against the

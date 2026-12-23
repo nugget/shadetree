@@ -1,4 +1,4 @@
-'use strict';
+import {discover, options} from '../app/session.js';
 
 const link = location.hash.slice(1);
 history.replaceState(null, '', location.pathname);
@@ -14,33 +14,14 @@ const statusLine = document.querySelector('[role=status]');
 const heading = document.querySelector('h1');
 const key = document.querySelector('#key input');
 const operation = link ? 'enroll' : 'login';
-const logout = document.querySelector('#logout');
-// With the page's no-referrer policy, WebKit sends Origin: null on same-origin
-// POSTs. Send only the origin so the server can verify each write.
-const postOptions = {method: 'POST', mode: 'same-origin', redirect: 'error', referrerPolicy: 'strict-origin'};
-let sessionID;
-
-function signedIn(session) {
-  sessionID = session.session_id;
-  form.hidden = true;
-  heading.textContent = 'Signed in';
-  statusLine.textContent = 'Sign out before handing over this browser.';
-  logout.hidden = false;
-}
-
-async function currentSession() {
-  const response = await fetch('./session', {
-    headers: {'X-Shadetree-Session': 'current'}, redirect: 'error', mode: 'same-origin'
-  });
-  if (response.status === 401) return null;
-  if (!response.ok) throw new Error('Session check failed');
-  return response.json();
+function dashboard() {
+  location.replace('/api/v1/app/');
 }
 
 async function initialize() {
   if (!link) {
-    const session = await currentSession();
-    if (session) return signedIn(session);
+    const session = await discover();
+    if (session) return dashboard();
   }
   if (!window.PublicKeyCredential?.parseCreationOptionsFromJSON ||
       !PublicKeyCredential.parseRequestOptionsFromJSON || !PublicKeyCredential.prototype.toJSON) {
@@ -61,36 +42,12 @@ initialize().catch(() => {
   statusLine.textContent = 'Could not check this browser’s session. Reload to try again.';
 });
 
-logout.addEventListener('click', async () => {
-  logout.disabled = true;
-  try {
-    const response = await fetch('./logout', {
-      ...postOptions, headers: {'X-Shadetree-Session': sessionID}
-    });
-    if (response.status === 401) {
-      const session = await currentSession();
-      if (session) {
-        signedIn(session);
-        statusLine.textContent = 'This browser is still signed in. Click Sign out again to end the current session.';
-        logout.disabled = false;
-        return;
-      }
-    } else if (!response.ok) {
-      throw new Error('Sign-out failed');
-    }
-    location.replace(location.pathname);
-  } catch {
-    statusLine.textContent = 'Could not confirm sign-out. Try again before leaving this browser.';
-    logout.disabled = false;
-  }
-});
-
 async function post(step, body) {
   const headers = {};
   if (body) headers['Content-Type'] = 'application/json';
   if (step === 'begin' && link) headers['X-Shadetree-Provision'] = link;
   const response = await fetch('./' + operation + '/' + step, {
-    ...postOptions, headers, body: JSON.stringify(body)
+    ...options, method: 'POST', headers, body: JSON.stringify(body)
   });
   if (!response.ok) throw new Error('Request failed');
   return response.json();
@@ -121,7 +78,8 @@ form.addEventListener('submit', async event => {
       : await navigator.credentials.get({publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey)});
     const body = {device, credential: credential.toJSON()};
     if (link) body.name = keyName;
-    signedIn(await post('finish', body));
+    await post('finish', body);
+    dashboard();
   } catch {
     statusLine.textContent = link
       ? 'Registration did not complete. Try again or ask your administrator for a new link.'

@@ -1,0 +1,176 @@
+import {$, creator, element, Notice, read, report, request, start} from './shell.js';
+
+const id = location.pathname.split('/').pop();
+const vehicle = 'vehicles/' + id;
+const note = $('#note');
+const upload = $('#upload');
+
+function addButton(button, form) {
+  button.hidden = false;
+  button.onclick = () => {
+    form.hidden = !form.hidden;
+    button.setAttribute('aria-expanded', String(!form.hidden));
+    if (!form.hidden) form.querySelector('input').focus();
+  };
+}
+
+function attachment(item) {
+  const row = element('div', null, 'row');
+  const original = item.original;
+  const label = element('div');
+  label.append(element('strong', item.caption || original.original_filename || 'Original file'));
+  label.append(element('small', [item.caption && original.original_filename, original.source,
+    original.source_reference, original.byte_size.toLocaleString() + ' bytes'].filter(Boolean).join(' · ')));
+  const button = element('button', 'Download');
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const response = await request('media/' + item.media_id + '/content');
+      const url = URL.createObjectURL(await response.blob());
+      const link = element('a');
+      link.href = url;
+      link.download = original.original_filename || 'original';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      report(error);
+    } finally {
+      button.disabled = false;
+    }
+  };
+  row.append(label, button);
+  return row;
+}
+
+function entry(item) {
+  const row = element('article');
+  row.append(element('strong', item.title || 'Logbook entry'), element('small', item.occurred_on));
+  if (item.body) row.append(element('p', item.body, 'entry'));
+  return row;
+}
+
+function history(path, field, list, more, render) {
+  let next, current;
+  async function load(offset = 0) {
+    const pending = read(vehicle + '/' + path + '?offset=' + offset);
+    current = pending;
+    more.disabled = true;
+    try {
+      const {data} = await pending;
+      if (pending !== current) return;
+      if (!offset) list.replaceChildren();
+      list.append(...data[field].map(render));
+      if (!list.childElementCount) list.textContent = 'Nothing recorded yet.';
+      next = data.next_offset;
+      more.hidden = next == null;
+    } finally {
+      if (pending === current) more.disabled = false;
+    }
+  }
+  more.onclick = () => load(next).catch(error => report(error));
+  return load;
+}
+
+const files = history('media-attachments', 'attachments', $('#files'), $('#older-files'), attachment);
+const entries = history('logbook-entries', 'logbook_entries', $('#entries'), $('#older-entries'), entry);
+
+function notes() {
+  addButton($('#write'), note);
+  let create = creator('logbook-entries');
+  const status = note.querySelector('[role=status]');
+  note.onsubmit = async event => {
+    event.preventDefault();
+    const {title, body, occurred_on} = note.elements;
+    if (!body.value.trim()) return report(new Notice('Enter a note.'), status);
+    note.inert = true;
+    try {
+      await create({vehicle_id: id, occurred_on: occurred_on.value, title: title.value.trim() || undefined, body: body.value});
+      create = creator('logbook-entries');
+      note.reset();
+      status.classList.remove('error');
+      status.textContent = 'Note saved.';
+      await entries().catch(error => report(error));
+    } catch (error) {
+      report(error, status);
+    } finally {
+      note.inert = false;
+    }
+  };
+}
+
+// Uploads and attachments have separate retry receipts. Keep each original
+// at the head of the queue until its link has been confirmed too.
+async function attach(item, source, caption) {
+  if (!item.mediaID) {
+    const body = new FormData();
+    body.set('file', item.file);
+    if (source) body.set('source', source);
+    const response = await request('media', {method: 'POST', body, key: item.key});
+    item.mediaID = (await response.json()).id;
+  }
+  await item.link({vehicle_id: id, media_id: item.mediaID, caption: caption || undefined});
+}
+
+function uploads() {
+  addButton($('#attach'), upload);
+  let queue;
+  const status = upload.querySelector('[role=status]');
+  const button = upload.querySelector('button');
+  const discard = $('#discard');
+  const inputs = upload.querySelectorAll('input');
+  function reset() {
+    queue = null;
+    upload.reset();
+    inputs.forEach(input => { input.disabled = false; });
+    button.textContent = 'Upload and attach';
+    discard.hidden = true;
+  }
+  discard.onclick = () => {
+    if (!confirm('Stop this batch? Files already saved will remain in the archive.')) return;
+    reset();
+    status.textContent = '';
+  };
+  upload.onsubmit = async event => {
+    event.preventDefault();
+    const {files: picker, source, caption} = upload.elements;
+    const chosen = [...picker.files];
+    if (chosen.some(file => file.size > 128 * 1024 * 1024)) {
+      return report(new Notice('Each file must be 128 MiB or smaller.'), status);
+    }
+    queue ??= chosen.map(file => ({file, key: crypto.randomUUID(), link: creator('media-attachments')}));
+    button.disabled = true;
+    discard.hidden = true;
+    inputs.forEach(input => { input.disabled = true; });
+    status.classList.remove('error');
+    try {
+      while (queue.length) {
+        status.textContent = 'Attaching ' + (chosen.length - queue.length + 1) + ' of ' + chosen.length + '…';
+        await attach(queue[0], source.value.trim(), caption.value.trim());
+        queue.shift();
+      }
+      status.textContent = chosen.length === 1 ? 'File attached.' : chosen.length + ' files attached.';
+      reset();
+    } catch (error) {
+      const detail = error instanceof Notice ? error.message : 'Could not confirm the upload or attachment.';
+      const saved = queue[0].mediaID ? ' The current original is saved but its attachment is unconfirmed.' : '';
+      report(new Notice((chosen.length - queue.length) + ' attached. ' + detail + saved + ' Retry here to resume.'), status);
+      button.textContent = 'Retry remaining files';
+      discard.hidden = false;
+    } finally {
+      button.disabled = false;
+      await files().catch(error => report(error));
+    }
+  };
+}
+
+start(async user => {
+  if (!/^[a-f0-9-]{36}$/.test(id)) throw new Notice('Invalid vehicle.');
+  const {data} = await read(vehicle);
+  $('#vehicle').textContent = data.display_name;
+  $('#model').textContent = [data.model_year, data.make, data.model, data.trim].filter(Boolean).join(' ');
+  if (user.role !== 'viewer') {
+    notes();
+    uploads();
+  }
+  await Promise.all([files(), entries()]);
+});

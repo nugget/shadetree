@@ -1,0 +1,62 @@
+{{define "title"}}Site settings{{end}}
+{{define "module"}}<script type="module" src="/api/v1/app/settings.js"></script>{{end}}
+{{define "content"}}
+<div class="stack">
+  <h1>Site settings</h1>
+  <form class="stack" id="settings" autocomplete="off">
+    <section class="panel stack">
+      <h2>Workshop identity</h2>
+      <p class="muted">These values appear publicly at sign-in. New passkeys use the workshop name.</p>
+      <div class="fields">
+        <label>Workshop name<input name="name" placeholder="Shadetree" maxlength="256"></label>
+        <label>Short name<input name="short_name" placeholder="Same as workshop name" maxlength="256"></label>
+        <label>Accent color<input name="accent_color" placeholder="#1f4a38" pattern="#[a-fA-F0-9]{6}" title="Use a six-digit hex color starting with #"></label>
+      </div>
+    </section>
+    <section class="panel stack">
+      <h2>Address and contact</h2>
+      <p class="muted">Visible to signed-in users. Clear a field to remove its saved value.</p>
+      <div class="fields">
+        <label>Address<input name="address_line_1" maxlength="256"></label>
+        <label>Address line 2<input name="address_line_2" maxlength="256"></label>
+      </div>
+      <div class="fields">
+        <label>City<input name="city" maxlength="256"></label>
+        <label>State or region<input name="region" maxlength="256"></label>
+        <label>Postal code<input name="postal_code" maxlength="256"></label>
+        <label>Country<input name="country" maxlength="256"></label>
+        <label>Phone<input name="phone" type="tel" maxlength="256"></label>
+        <label>Email<input name="email" type="email" maxlength="256"></label>
+        <label>Website<input name="url" type="url" maxlength="2048"></label>
+      </div>
+    </section>
+    <section class="panel stack">
+      <h2>Defaults</h2>
+      <div class="fields">
+        <label>Time zone<input name="time_zone" maxlength="256" list="zones" placeholder="America/Chicago"></label>
+        <datalist id="zones"></datalist>
+        <label>Registration warning (days)<input name="registration_warning_days" type="number" min="0" max="2147483647" step="1" placeholder="Use client default">
+          <small>Enter 0 to warn on the deadline.</small></label>
+      </div>
+    </section>
+    <div class="actions">
+      <button class="primary">Save settings</button>
+      <button type="reset">Discard changes</button>
+      <p role="status"></p>
+    </div>
+  </form>
+  <section class="panel stack">
+    <h2>Public images</h2>
+    <p class="muted">Publish each image separately. Use a square PNG except for the logo. Maximum 2 MiB and 2048 pixels per side. Reset restores the inherited image.</p>
+    <div class="list" id="art"></div>
+  </section>
+</div>
+<template id="asset">
+  <form class="asset">
+    <img alt="">
+    <label><span></span><input type="file" accept="image/png" required></label>
+    <div class="actions"><button>Publish</button><button type="button">Reset</button></div>
+    <p role="status"></p>
+  </form>
+</template>
+{{end}}

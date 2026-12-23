@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="application-name" content="{{.ShortName}}">
+  <meta name="apple-mobile-web-app-title" content="{{.ShortName}}">
+  <meta name="theme-color" content="{{.AccentColor}}">
+  <link rel="icon" type="image/png" href="{{.FaviconURL}}">
+  <link rel="apple-touch-icon" href="{{.AppIconURL}}">
+  <title>{{template "title"}} · {{.Name}}</title>
+  <link rel="stylesheet" href="/api/v1/app/styles.css">
+  <style>
+    :root { --accent: {{.AccentColor}}; }
+    .primary { color: {{foreground .AccentColor}}; }
+  </style>
+  {{template "module"}}
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap row">
+      <a class="brand" href="/api/v1/app/"><img src="{{.LogoURL}}" alt=""><strong>{{.Name}}</strong></a>
+      <div id="identity" class="row" hidden>
+        <span><strong id="person"></strong><small id="role"></small></span>
+        <label class="appearance">
+          <span class="sr-only">Appearance</span>
+          <select id="appearance">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <button id="logout">Sign out</button>
+      </div>
+    </div>
+    <nav class="wrap" aria-label="Workshop" hidden>
+      <a href="/api/v1/app/">Dashboard</a>
+      <a href="/api/v1/app/accounts" hidden>Accounts</a>
+      <a href="/api/v1/app/settings" hidden>Site settings</a>
+    </nav>
+  </header>
+  <div class="wrap">
+    <noscript>Enable JavaScript to sign in and use the workshop.</noscript>
+    <p id="status" role="status">Checking this browser’s session…</p>
+    <a id="continue" hidden href="/api/v1/auth/">Check sign-in</a>
+    <main hidden>{{template "content" .}}</main>
+  </div>
+</body>
+</html>

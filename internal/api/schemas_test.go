@@ -19,6 +19,7 @@ import (
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/media"
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/wheel"
@@ -87,6 +88,7 @@ func TestOpenAPISchemas(t *testing.T) {
 		"NewVehicle": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle](), "odometer_in_id", "odometer_out_id", "thumbnail_attachment_id"),
 	}
 	addAccountSchemas(t, schemas)
+	addSiteSchemas(t, schemas)
 	addWebSchemas(t, schemas)
 	addWorkSchemas(t, schemas)
 	addEventSchemas(t, schemas)
@@ -140,6 +142,8 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		// The purchase and history entries embed the same writable fields.
 		if field.Anonymous && field.Tag.Get("json") == "" {
 			switch field.Type {
+			case reflect.TypeFor[site.Identity]():
+				continue
 			case reflect.TypeFor[measurement.Observation](), reflect.TypeFor[measurement.Set](), reflect.TypeFor[measurement.Metric](), reflect.TypeFor[measurement.Result]():
 				continue
 			case reflect.TypeFor[work.Schedule](), reflect.TypeFor[work.Deadline](), reflect.TypeFor[work.Report](), reflect.TypeFor[work.Request](), reflect.TypeFor[work.Squawk](), reflect.TypeFor[work.Record](), reflect.TypeFor[work.Visit]():
@@ -174,6 +178,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		}
 		prop := propertySchema(t, name, field.Type, direction)
 		describeAccountField(name, prop, direction)
+		describeSiteField(typ, name, prop)
 		describeWorkshopField(typ, name, prop, direction)
 		describeEventField(typ, name, prop)
 		describeWheelField(typ, name, prop, direction)
@@ -293,7 +298,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 	case "expires_on":
 		prop["description"] = "Last valid day of this term, inclusive."
 	case "remind_on":
-		prop["description"] = "Optional date to begin reminders. Otherwise the client chooses a lead time."
+		prop["description"] = "Optional date to begin reminders. Otherwise use registration_warning_days from /site/settings when set, then the client's lead time."
 	case "current_expires_on":
 		prop["description"] = "Last day of the most recently started term covering today."
 	case "next_starts_on":
@@ -408,4 +413,20 @@ func decimalSchema(t *testing.T, name string) map[string]any {
 		t.Fatalf("define decimal precision for %s", name)
 	}
 	return prop
+}
+
+func matchesSchema(content map[string]mediaType, name string) bool {
+	if name == "" {
+		return content == nil
+	}
+	typ := "application/json"
+	switch name {
+	case "MediaUpload":
+		typ = "multipart/form-data"
+	case "FileContent":
+		typ = "application/octet-stream"
+	case "SiteImage":
+		typ = "image/png"
+	}
+	return len(content) == 1 && content[typ].Schema.Ref == "#/components/schemas/"+name
 }

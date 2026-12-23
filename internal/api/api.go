@@ -1,5 +1,5 @@
-// Package api serves Shadetree's authenticated archive, public API reference
-// and local health probe. Each request for archive data resolves its own account.
+// Package api serves Shadetree's authenticated archive, public site identity,
+// API reference and local health probe. Archive requests resolve their own account.
 package api
 
 import (
@@ -47,8 +47,9 @@ type errorResponse struct {
 // Every enabled account with a token can read the archive, download originals
 // and edit its own preferences. Only members and administrators can create or
 // edit archive records and upload files. Only administrators can list uploads
-// or withdraw records. The reference and OpenAPI document contain only static
-// examples and require no token.
+// or withdraw records. Only administrators can edit site settings and artwork.
+// Site names, the accent color, public images and the API reference require
+// no token. Workshop contact details require authentication.
 // The probe accepts only loopback peers
 // and returns 204 if the pool can reach PostgreSQL or 503 if it cannot.
 func New(db *pgxpool.Pool, logger *slog.Logger) http.Handler {
@@ -69,13 +70,16 @@ func NewWithSite(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site) http
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
 	s.reference(mux)
+	for pattern, handle := range s.publicRoutes() {
+		mux.Handle(pattern, s.public(handle))
+	}
 	for pattern, route := range s.archiveRoutes() {
-		mux.Handle(pattern, s.protect(pattern, auth.Archive, route.minimum, route.handle))
+		mux.Handle(pattern, s.protect(auth.Archive, route.minimum, route.handle))
 	}
 	if s.web != nil {
 		s.signInPage(mux)
 		for pattern, route := range s.webRoutes() {
-			mux.Handle(pattern, s.protect(pattern, route.mode, route.minimum, route.handle))
+			mux.Handle(pattern, s.protect(route.mode, route.minimum, route.handle))
 		}
 	}
 	return mux
@@ -93,6 +97,11 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 	sets, wheels, tires, mountings := store.WheelSets(), store.Wheels(), store.Tires(), store.Mountings()
 	services, workshops, metrics := store.Services(), store.Workshops(), store.Metrics()
 	return map[string]archiveRoute{
+		"GET /api/v1/site/settings":          {store.Viewer, s.settings},
+		"PATCH /api/v1/site/settings":        {store.Admin, s.editSettings},
+		siteUploadPattern:                    {store.Admin, s.editAsset},
+		"DELETE /api/v1/site/assets/{asset}": {store.Admin, s.editAsset},
+
 		"GET /api/v1/me":               {store.Viewer, s.me},
 		"GET /api/v1/me/preferences":   {store.Viewer, s.preferences},
 		"PATCH /api/v1/me/preferences": {store.Viewer, s.updatePreferences},
@@ -268,25 +277,33 @@ func (h archiveHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 type browserOnlyKey struct{}
 
-func (s server) protect(pattern string, mode auth.Mode, minimum store.Role, h http.Handler) http.Handler {
+func (s server) protect(mode auth.Mode, minimum store.Role, h http.Handler) http.Handler {
 	next := s.access.Require(mode, minimum, h)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	if mode == auth.Archive {
+		return apiHandler(next)
+	}
+	// Both middleware and handlers can reject credentials. Select the
+	// challenge from the route, regardless of what the client sent.
+	return apiHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), browserOnlyKey{}, true)))
+	}))
+}
+
+func apiHandler(next http.Handler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		// Both middleware and handlers can reject credentials. Select the
-		// challenge from the route, regardless of what the client sent.
-		if mode != auth.Archive {
-			r = r.WithContext(context.WithValue(r.Context(), browserOnlyKey{}, true))
-		}
 		// Transfers have independent socket and database budgets.
-		if pattern != uploadPattern && pattern != downloadPattern {
+		switch r.Pattern {
+		case uploadPattern, downloadPattern, siteUploadPattern:
+		default:
 			ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
 			defer cancel()
 			r = r.WithContext(ctx)
 		}
 		next.ServeHTTP(w, r)
-	})
+	}
 }
 
 func (s server) deny(w http.ResponseWriter, r *http.Request, err error) {

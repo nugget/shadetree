@@ -153,7 +153,12 @@ func (s server) beginEnrollment(w http.ResponseWriter, r *http.Request) {
 	if !s.emptyRequest(w, r) {
 		return
 	}
-	options, c, err := s.web.site.Enroll(e.Handle, e.Name, e.Exclude)
+	identity, err := store.SiteIdentity(r.Context(), s.db)
+	if err != nil {
+		s.databaseError(w, r, "read_site_identity", err)
+		return
+	}
+	options, c, err := s.web.site.Enroll(e.Handle, e.Name, e.Exclude, identity.Name)
 	// Only the account and grant must survive until completion.
 	e.Exclude = nil
 	e.Name = ""

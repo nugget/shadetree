@@ -107,8 +107,9 @@ commit messages, pull requests, issues, and release notes.
   packages independent of the store. Register records and fixed columns in
   `internal/store/bindgen`. Run `just bindings` for storage changes. Preserve
   v1 field order and encoding for retry receipts and ETags.
-- Declare archive roles in `server.archiveRoutes` and browser authentication
-  modes and roles in `server.webRoutes`. Update
+- Declare archive roles in `server.archiveRoutes`, browser authentication
+  modes and roles in `server.webRoutes` and public identity reads in
+  `server.publicRoutes`. Update
   `internal/api/openapi.json` with synthetic examples in the same PR. Run
   `just openapi` after changing wire types or route permissions. Keep the public Scalar reference
   self-hosted, same-origin and free of saved credentials.
@@ -153,6 +154,12 @@ commit messages, pull requests, issues, and release notes.
   manage passkeys or sessions.
   Issue enrollment and recovery links only on the CLI.
   Consume a link in the same transaction that registers its key.
+- Keep the installation in `site_settings` separate from outside workshops.
+  Only administrators change it. Publish only the names, accent color and
+  dedicated presentation images. Keep contacts and operating defaults
+  behind authentication. Never serve archive media as public branding.
+  Use the workshop name for passkey display and the configured origin
+  for verification. A rename must preserve existing credentials.
 - Scope `/me` to the authenticated actor. All roles can edit their own
   preferences. Preserve omitted and unrelated keys on PATCH and reset
   explicit nulls. Keep the complete custom vehicle order across fleet

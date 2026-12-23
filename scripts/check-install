@@ -288,6 +288,23 @@ case "$mileage" in
     *) echo "missing tire mileage" >&2; exit 1 ;;
 esac
 readings=$(request "vehicles/$vehicle/odometer-readings")
+# Public artwork is independent of a vehicle attachment, even when the
+# operator uploads the same pixels. Compare the published PNG after restore.
+compose fresh exec -T shadetree /shadetree user set-role editor --admin >/dev/null
+site_tag=$(request site/settings --output /dev/null --write-out '%header{etag}')
+test -n "$site_tag"
+request site/settings -X PATCH -H 'Content-Type: application/json' -H "If-Match: $site_tag" \
+    --data '{"name":"Example Workshop","short_name":"EW","postal_code":"01234","registration_warning_days":0}'
+settings=$(request site/settings)
+test "$settings" = '{"name":"Example Workshop","short_name":"EW","postal_code":"01234","registration_warning_days":0}'
+request auth/ > "$work/sign-in.html"
+grep -q '<title>Example Workshop · Sign in</title>' "$work/sign-in.html"
+mark_tag=$(request site/assets/logomark --output /dev/null --write-out '%header{etag}')
+test -n "$mark_tag"
+request site/assets/logomark -X PUT -H 'Content-Type: image/png' -H "If-Match: $mark_tag" \
+    --data-binary "@$work/icon.png"
+request site/assets/logomark > "$work/mark.png"
+test "$(request site/assets/logomark --output /dev/null --write-out '%header{etag}')" != "$mark_tag"
 # A backup must preserve a downgrade even when the token and receipt predate it.
 compose fresh exec -T shadetree /shadetree user set-role editor --viewer >/dev/null
 account=$(request me)
@@ -313,6 +330,9 @@ start restore
 test "$(request me)" = "$account"
 test "$(request me/preferences)" = "$preferences"
 test "$(request vehicles)" = "$fleet"
+test "$(request site/settings)" = "$settings"
+request site/assets/favicon > "$work/favicon.png"
+cmp "$work/mark.png" "$work/favicon.png"
 request "media/$icon/content" > "$work/restored.png"
 cmp "$work/icon.png" "$work/restored.png"
 check_renewal
@@ -366,4 +386,4 @@ if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
     echo "restored vehicle, history, attachment or retry receipts differ" >&2
     exit 1
 fi
-echo "Fresh install and restore preserved the account ID, role, preferences, token, vehicle, display color, thumbnail, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, work costs, expense, tire mileage, original file, attachment and retry receipts."
+echo "Fresh install and restore preserved workshop settings and artwork, the account ID, role, preferences, token, vehicle, display color, thumbnail, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, work costs, expense, tire mileage, original file, attachment and retry receipts."

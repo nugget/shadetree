@@ -4209,7 +4209,7 @@
             "type": "string"
           },
           "remind_on": {
-            "description": "Optional date to begin reminders. Otherwise the client chooses a lead time.",
+            "description": "Optional date to begin reminders. Otherwise use registration_warning_days from /site/settings when set, then the client's lead time.",
             "format": "date",
             "type": "string"
           },
@@ -4280,7 +4280,7 @@
             "type": "string"
           },
           "remind_on": {
-            "description": "Optional date to begin reminders. Otherwise the client chooses a lead time.",
+            "description": "Optional date to begin reminders. Otherwise use registration_warning_days from /site/settings when set, then the client's lead time.",
             "format": "date",
             "type": "string"
           },
@@ -4398,7 +4398,7 @@
             ]
           },
           "remind_on": {
-            "description": "Optional date to begin reminders. Otherwise the client chooses a lead time.",
+            "description": "Optional date to begin reminders. Otherwise use registration_warning_days from /site/settings when set, then the client's lead time.",
             "format": "date",
             "type": [
               "string",
@@ -4478,7 +4478,7 @@
             "type": "string"
           },
           "remind_on": {
-            "description": "Optional date to begin reminders. Otherwise the client chooses a lead time.",
+            "description": "Optional date to begin reminders. Otherwise use registration_warning_days from /site/settings when set, then the client's lead time.",
             "format": "date",
             "type": "string"
           },
@@ -5015,6 +5015,268 @@
         "required": [
           "session_id"
         ],
+        "type": "object"
+      },
+      "SiteIdentity": {
+        "additionalProperties": false,
+        "properties": {
+          "accent_color": {
+            "description": "Public sRGB accent. Reads use lowercase.",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": "string"
+          },
+          "app_icon_url": {
+            "description": "Same-origin path for the effective PNG, including inherited artwork.",
+            "format": "uri-reference",
+            "type": "string"
+          },
+          "favicon_url": {
+            "description": "Same-origin path for the effective PNG, including inherited artwork.",
+            "format": "uri-reference",
+            "type": "string"
+          },
+          "logo_url": {
+            "description": "Same-origin path for the effective PNG, including inherited artwork.",
+            "format": "uri-reference",
+            "type": "string"
+          },
+          "logomark_url": {
+            "description": "Same-origin path for the effective PNG, including inherited artwork.",
+            "format": "uri-reference",
+            "type": "string"
+          },
+          "name": {
+            "description": "Public workshop name used for new passkeys. Defaults to Shadetree.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "short_name": {
+            "description": "Public abbreviation for compact displays. Defaults to the workshop name.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "short_name",
+          "accent_color",
+          "logo_url",
+          "logomark_url",
+          "favicon_url",
+          "app_icon_url"
+        ],
+        "type": "object"
+      },
+      "SiteImage": {
+        "format": "binary",
+        "type": "string"
+      },
+      "SitePatch": {
+        "additionalProperties": false,
+        "properties": {
+          "accent_color": {
+            "description": "Public sRGB accent. Reads use lowercase.",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address_line_1": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "address_line_2": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "city": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "country": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Public workshop name used for new passkeys. Defaults to Shadetree.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postal_code": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "region": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "registration_warning_days": {
+            "description": "Calendar days before renew_by when remind_on is absent. Zero means the day itself.",
+            "format": "int32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "short_name": {
+            "description": "Public abbreviation for compact displays. Defaults to the workshop name.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_zone": {
+            "description": "IANA name for display and entry defaults. Existing observations retain their source zones.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "HTTP or HTTPS workshop website without credentials, up to 2048 bytes. Never used to identify passkeys.",
+            "format": "uri",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "SiteSettings": {
+        "additionalProperties": false,
+        "properties": {
+          "accent_color": {
+            "description": "Public sRGB accent. Reads use lowercase.",
+            "pattern": "^#[0-9a-fA-F]{6}$",
+            "type": "string"
+          },
+          "address_line_1": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "address_line_2": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "city": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "country": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "name": {
+            "description": "Public workshop name used for new passkeys. Defaults to Shadetree.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "postal_code": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "region": {
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "registration_warning_days": {
+            "description": "Calendar days before renew_by when remind_on is absent. Zero means the day itself.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "short_name": {
+            "description": "Public abbreviation for compact displays. Defaults to the workshop name.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "IANA name for display and entry defaults. Existing observations retain their source zones.",
+            "maxLength": 256,
+            "minLength": 1,
+            "type": "string"
+          },
+          "url": {
+            "description": "HTTP or HTTPS workshop website without credentials, up to 2048 bytes. Never used to identify passkeys.",
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [],
         "type": "object"
       },
       "SquawkCorrection": {
@@ -7992,6 +8254,60 @@
             }
           }
         }
+      },
+      "InvalidSite": {
+        "description": "Check the names, website, contact details, time zone, warning days and accent color.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "accent color must be #RRGGBB"
+            }
+          }
+        }
+      },
+      "InvalidSiteImage": {
+        "description": "Supply a complete PNG up to 2048 pixels on each side. Only the logo may be rectangular. The published PNG must fit in 2 MiB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "the logomark, favicon and application icon must be square"
+            }
+          }
+        }
+      },
+      "SiteImageTooLarge": {
+        "description": "Send a PNG up to 2 MiB.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Request Entity Too Large"
+            }
+          }
+        }
+      },
+      "ExpectedPNG": {
+        "description": "Send image/png without a Content-Encoding header.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unsupported Media Type"
+            }
+          }
+        }
       }
     }
   },
@@ -7999,7 +8315,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** POST, PUT, PATCH and DELETE change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Each account can change its own display preferences. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Only administrators can list uploads and withdraw records. Reload the page to clear the token from the explorer.\n\nBrowser clients can instead use a session cookie with X-Shadetree-Session set to the current session UUID. Browser writes require the configured HTTPS Origin. Use exactly one authentication scheme."
+    "description": "**Requests run against this archive.** POST, PUT, PATCH and DELETE change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Each account can change its own display preferences. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Only administrators can change site settings and artwork, list uploads and withdraw records. Reload the page to clear the token from the explorer.\n\nBrowser clients can instead use a session cookie with X-Shadetree-Session set to the current session UUID. Browser writes require the configured HTTPS Origin. Use exactly one authentication scheme."
   },
   "servers": [
     {
@@ -8028,6 +8344,10 @@
     {
       "name": "Browser access",
       "description": "Enabled with SHADETREE_WEB_ORIGIN. Use the same-origin sign-in page at /api/v1/auth/. Never enter real enrollment links, passkeys or cookies in the explorer."
+    },
+    {
+      "name": "Workshop identity",
+      "description": "Names, accent and PNGs are public. Sign in to read receipt details and defaults. Administrators manage the installation separately from outside shops."
     },
     {
       "name": "Odometer",
@@ -8797,6 +9117,409 @@
             "sessionID": []
           }
         ]
+      }
+    },
+    "/site": {
+      "get": {
+        "operationId": "getSiteIdentity",
+        "tags": [
+          "Workshop identity"
+        ],
+        "summary": "Read the public workshop identity",
+        "description": "Available before sign-in. Resolve image paths on this origin. The website and contact details are available only through authenticated settings.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Read the public workshop identity.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteIdentity"
+                },
+                "example": {
+                  "name": "Orchard Motor Works",
+                  "short_name": "OMW",
+                  "accent_color": "#1f4a38",
+                  "logo_url": "/api/v1/site/assets/logo",
+                  "logomark_url": "/api/v1/site/assets/logomark",
+                  "favicon_url": "/api/v1/site/assets/favicon",
+                  "app_icon_url": "/api/v1/site/assets/app-icon"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/site/settings": {
+      "get": {
+        "operationId": "getSiteSettings",
+        "tags": [
+          "Workshop identity"
+        ],
+        "summary": "Read workshop settings",
+        "description": "Read saved values for UI displays and work receipts. Unset fields are absent. Use GET /site for effective public defaults.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "Read workshop settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteSettings"
+                },
+                "example": {
+                  "name": "Orchard Motor Works",
+                  "short_name": "OMW",
+                  "accent_color": "#1f4a38",
+                  "address_line_1": "10 Example Street",
+                  "address_line_2": "Suite 2",
+                  "city": "Sample City",
+                  "region": "MA",
+                  "postal_code": "01234",
+                  "country": "US",
+                  "phone": "+1 555 0100",
+                  "email": "service@example.test",
+                  "url": "https://workshop.example.test",
+                  "time_zone": "America/New_York",
+                  "registration_warning_days": 30
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "editSiteSettings",
+        "tags": [
+          "Workshop identity"
+        ],
+        "summary": "Edit workshop settings",
+        "description": "Name, short_name and accent_color appear publicly. Changes apply without restart. The URL is for display only. A rename changes the provider label for new registrations and preserves existing passkeys.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One quoted ETag from GET on this same path.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Omitted fields stay unchanged. Null clears a field.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SitePatch"
+              },
+              "example": {
+                "name": "Orchard Motor Works",
+                "short_name": "OMW",
+                "accent_color": "#1f4a38",
+                "address_line_1": "10 Example Street",
+                "address_line_2": "Suite 2",
+                "city": "Sample City",
+                "region": "MA",
+                "postal_code": "01234",
+                "country": "US",
+                "phone": "+1 555 0100",
+                "email": "service@example.test",
+                "url": "https://workshop.example.test",
+                "time_zone": "America/New_York",
+                "registration_warning_days": 30
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved. Read the same path for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidSite"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/site/assets/{asset}": {
+      "get": {
+        "operationId": "getSiteImage",
+        "tags": [
+          "Workshop identity"
+        ],
+        "summary": "Read a public workshop image",
+        "description": "Returns the effective PNG. The logo inherits the logomark, then the app icon. Favicon prefers the app icon, then the logomark. Both square marks can substitute for each other. Remaining slots use bundled artwork.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "asset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "logo",
+                "logomark",
+                "favicon",
+                "app-icon"
+              ]
+            },
+            "example": "logo"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a public workshop image.",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/SiteImage"
+                }
+              }
+            },
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"logo-false-abababababababababababababababababababababababababababababababab\""
+              }
+            }
+          },
+          "304": {
+            "description": "The cached PNG still matches If-None-Match."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setSiteImage",
+        "tags": [
+          "Workshop identity"
+        ],
+        "summary": "Publish a workshop image",
+        "description": "Send only artwork suitable for public display. The server re-encodes PNG pixels without source metadata. Each dimension may be up to 2048 pixels. Only the logo may be rectangular. The published image must fit in 2 MiB.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "asset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "logo",
+                "logomark",
+                "favicon",
+                "app-icon"
+              ]
+            },
+            "example": "logo"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One quoted ETag from GET on this same path.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"logo-false-abababababababababababababababababababababababababababababababab\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Raw PNG, up to 2 MiB.",
+          "content": {
+            "image/png": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteImage"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved. Read the same path for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/SiteImageTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/ExpectedPNG"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidSiteImage"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "resetSiteImage",
+        "tags": [
+          "Workshop identity"
+        ],
+        "summary": "Restore an inherited workshop image",
+        "description": "Remove the override for this slot. Send no request body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "asset",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "logo",
+                "logomark",
+                "favicon",
+                "app-icon"
+              ]
+            },
+            "example": "logo"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One quoted ETag from GET on this same path.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"logo-false-abababababababababababababababababababababababababababababababab\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Saved. Read the same path for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
       }
     },
     "/me": {

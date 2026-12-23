@@ -204,11 +204,7 @@ func TestLinkRace(t *testing.T) {
 func TestWebOptIn(t *testing.T) {
 	t.Parallel()
 	logger := slog.New(slog.DiscardHandler)
-	site, err := passkey.New(testOrigin)
-	if err != nil {
-		t.Fatal(err)
-	}
-	h := NewWithSite(nil, logger, site)
+	b, _, _ := webFixture(t)
 	for _, path := range []string{"/auth/", "/auth/auth.js"} {
 		r := httptest.NewRequestWithContext(t.Context(), "GET", testOrigin+"/api/v1"+path, nil)
 		rec := httptest.NewRecorder()
@@ -217,7 +213,7 @@ func TestWebOptIn(t *testing.T) {
 			t.Fatal("unexpected sign-in page")
 		}
 		rec = httptest.NewRecorder()
-		h.ServeHTTP(rec, r)
+		b.h.ServeHTTP(rec, r)
 		if rec.Code != 200 || rec.Header().Get("Referrer-Policy") != "no-referrer" || bytes.Contains(rec.Body.Bytes(), []byte("https://")) {
 			t.Fatal("landing page must be local")
 		}

@@ -8,10 +8,23 @@ import (
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/media"
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/vehicle"
 	"github.com/nugget/shadetree/internal/wheel"
 	"github.com/nugget/shadetree/internal/work"
 )
+
+const siteSettingsColumns = `s."name", s."short_name", s."accent_color", s."address_line_1", s."address_line_2", s."city", s."region", s."postal_code", s."country", s."phone", s."email", s."url", s."time_zone", s."registration_warning_days"`
+
+func siteSettingsDest(v *site.Settings) []any {
+	return []any{&v.Name, &v.ShortName, &v.AccentColor, &v.AddressLine1, &v.AddressLine2, &v.City, &v.Region, &v.PostalCode, &v.Country, &v.Phone, &v.Email, &v.URL, &v.TimeZone, &v.RegistrationWarningDays}
+}
+
+const siteSettingsUpdate = `UPDATE public.site_settings SET "name"=$2, "short_name"=$3, "accent_color"=$4, "address_line_1"=$5, "address_line_2"=$6, "city"=$7, "region"=$8, "postal_code"=$9, "country"=$10, "phone"=$11, "email"=$12, "url"=$13, "time_zone"=$14, "registration_warning_days"=$15 WHERE id=$1`
+
+func siteSettingsArgs(id pgtype.UUID, v site.Settings) []any {
+	return []any{id, v.Name, v.ShortName, v.AccentColor, v.AddressLine1, v.AddressLine2, v.City, v.Region, v.PostalCode, v.Country, v.Phone, v.Email, v.URL, v.TimeZone, v.RegistrationWarningDays}
+}
 
 const summaryColumns = `v."id", v."display_name", v."vehicle_type", v."make", v."model", v."trim", v."model_year", v."odometer_unit", v."display_color", a.id, a.media_id`
 
@@ -376,6 +389,7 @@ func fillArgs(id pgtype.UUID, v fuel.Fill) []any {
 
 func archiveGrants() []writeGrants {
 	return []writeGrants{
+		{"public.site_settings", nil, []string{"name", "short_name", "accent_color", "address_line_1", "address_line_2", "city", "region", "postal_code", "country", "phone", "email", "url", "time_zone", "registration_warning_days", "logo", "logomark", "favicon", "app_icon"}},
 		{"public.vehicles", []string{"id", "display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit", "display_color", "thumbnail_attachment_id"}, []string{"display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit", "display_color", "thumbnail_attachment_id"}},
 		{"public.odometer_readings", []string{"id", "vehicle_id", "observed_on", "reading", "unit", "observed_at", "time_zone"}, []string{"observed_on", "reading", "unit", "observed_at", "time_zone", "vehicle_id", "deleted"}},
 		{"public.wheel_sets", []string{"id", "vehicle_id", "name", "notes"}, []string{"vehicle_id", "name", "notes", "deleted"}},

@@ -162,6 +162,7 @@ func TestOpenAPIContract(t *testing.T) {
 	}
 	routes := server{}.archiveRoutes()
 	web := server{}.webRoutes()
+	public := server{}.publicRoutes()
 	ids := map[string]bool{}
 	for path, methods := range doc.Paths {
 		for method, op := range methods {
@@ -170,6 +171,11 @@ func TestOpenAPIContract(t *testing.T) {
 				t.Fatalf("missing or duplicate operation ID for %s", pattern)
 			}
 			ids[op.ID] = true
+			if public[pattern] != nil {
+				checkPublicOperation(t, pattern, op)
+				delete(public, pattern)
+				continue
+			}
 			route, browser := web[pattern]
 			challenge := `Bearer realm="shadetree"`
 			if browser {
@@ -194,6 +200,9 @@ func TestOpenAPIContract(t *testing.T) {
 			delete(routes, pattern)
 			checkOperation(t, doc, pattern, op)
 		}
+	}
+	for pattern := range public {
+		t.Errorf("missing public operation for %s", pattern)
 	}
 	for pattern := range web {
 		t.Errorf("missing browser operation for %s", pattern)
@@ -226,9 +235,13 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	withdraw := contract{requestHeader: "If-Match", success: "204", errors: []int{404, 412, 428}}
 	want, ok := map[string]contract{
-		"GET " + mePath:            {success: "200", output: "Account"},
-		"GET " + preferencesPath:   {success: "200", output: "Preferences", responseHeader: "ETag"},
-		"PATCH " + preferencesPath: {input: "PreferencePatch", requestHeader: "If-Match", success: "204", errors: []int{412, 413, 415, 422, 428}},
+		"GET " + settingsPath:             {success: "200", output: "SiteSettings", responseHeader: "ETag"},
+		"PATCH " + settingsPath:           {input: "SitePatch", requestHeader: "If-Match", success: "204", errors: []int{412, 413, 415, 422, 428}},
+		"PUT " + imagePath + "{asset}":    edit("SiteImage"),
+		"DELETE " + imagePath + "{asset}": withdraw,
+		"GET " + mePath:                   {success: "200", output: "Account"},
+		"GET " + preferencesPath:          {success: "200", output: "Preferences", responseHeader: "ETag"},
+		"PATCH " + preferencesPath:        {input: "PreferencePatch", requestHeader: "If-Match", success: "204", errors: []int{412, 413, 415, 422, 428}},
 
 		"GET " + wheelSetsPath:                           {success: "200", output: "WheelSets"},
 		"POST " + wheelSetsPath:                          post("WheelSetInput", true),
@@ -432,7 +445,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	statuses := append([]int{400, 401, 500, 503}, want.errors...)
 	minimum := store.Viewer
-	if strings.HasPrefix(pattern, "DELETE ") || pattern == "GET "+mediaPath {
+	if strings.HasPrefix(pattern, "DELETE ") || pattern == "GET "+mediaPath || pattern == "PATCH "+settingsPath || pattern == "PUT "+imagePath+"{asset}" {
 		minimum = store.Admin
 	} else if want.input != "" && pattern != "PATCH "+preferencesPath {
 		minimum = store.Member
@@ -464,18 +477,4 @@ func (op operation) example(in, name string) string {
 		}
 	}
 	return ""
-}
-
-func matchesSchema(content map[string]mediaType, name string) bool {
-	if name == "" {
-		return content == nil
-	}
-	typ := "application/json"
-	switch name {
-	case "MediaUpload":
-		typ = "multipart/form-data"
-	case "FileContent":
-		typ = "application/octet-stream"
-	}
-	return len(content) == 1 && content[typ].Schema.Ref == "#/components/schemas/"+name
 }

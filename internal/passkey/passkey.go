@@ -14,6 +14,8 @@ import (
 
 	"github.com/go-webauthn/webauthn/protocol"
 	"github.com/go-webauthn/webauthn/webauthn"
+
+	"github.com/nugget/shadetree/internal/site"
 )
 
 // Lifetime bounds an unfinished registration or login.
@@ -53,7 +55,7 @@ func New(origin string) (*Site, error) {
 	}
 	timeout := webauthn.TimeoutConfig{Enforce: true, Timeout: Lifetime}
 	verifier, err := webauthn.New(&webauthn.Config{
-		RPID: u.Hostname(), RPDisplayName: "Shadetree", RPOrigins: []string{origin},
+		RPID: u.Hostname(), RPDisplayName: site.DefaultName, RPOrigins: []string{origin},
 		AuthenticatorSelection: protocol.AuthenticatorSelection{UserVerification: protocol.VerificationRequired},
 		Timeouts:               webauthn.TimeoutsConfig{Registration: timeout, Login: timeout},
 	})
@@ -101,13 +103,15 @@ type Challenge struct {
 
 // Enroll returns browser creation options and a challenge bound to the
 // account's stable random handle. Exclude existing credential IDs when
-// adding a key. Recovery may replace a key in the same provider.
-func (s *Site) Enroll(handle []byte, name string, exclude [][]byte) (json.RawMessage, Challenge, error) {
+// adding a key. Recovery may replace a key in the same provider. The
+// installation name is display text only and does not change the RP ID.
+func (s *Site) Enroll(handle []byte, name string, exclude [][]byte, installation string) (json.RawMessage, Challenge, error) {
 	descriptors := make([]protocol.CredentialDescriptor, len(exclude))
 	for i, id := range exclude {
 		descriptors[i] = protocol.CredentialDescriptor{Type: protocol.PublicKeyCredentialType, CredentialID: id}
 	}
 	options, state, err := s.verifier.BeginRegistration(account{handle: handle, name: name},
+		webauthn.WithRegistrationRelyingPartyName(installation),
 		webauthn.WithResidentKeyRequirement(protocol.ResidentKeyRequirementRequired),
 		webauthn.WithExclusions(descriptors))
 	if err != nil {

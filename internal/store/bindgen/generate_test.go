@@ -54,10 +54,12 @@ import (
 		{"summary", "", "v", reflect.TypeFor[vehicle.Summary](), nil},
 		{"profile", "vehicles", "v", reflect.TypeFor[vehicle.Vehicle](), nil},
 		{"reading", "odometer_readings", "r", reflect.TypeFor[vehicle.OdometerReading](), []string{"vehicle_id"}},
+		{"event", "events", "e", reflect.TypeFor[vehicle.Event](), []string{"vehicle_id"}},
+		{"logbook", "logbook_entries", "l", reflect.TypeFor[vehicle.LogbookEntry](), []string{"vehicle_id"}},
 		{"registration", "registrations", "g", reflect.TypeFor[vehicle.Registration](), []string{"vehicle_id"}},
 		{"renewal", "", "n", reflect.TypeFor[vehicle.RegistrationRenewal](), nil},
 		{"metadata", "media", "m", reflect.TypeFor[media.Metadata](), nil},
-		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id"}},
+		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id", "event_id", "logbook_entry_id"}},
 		{"metric", "metrics", "k", reflect.TypeFor[measurement.Metric](), []string{"result_kind"}},
 		{"observation", "measurement_sets", "s", reflect.TypeFor[measurement.Observation](), []string{"vehicle_id"}},
 		{"result", "measurements", "m", reflect.TypeFor[measurement.Result](), nil},
@@ -187,12 +189,12 @@ func %sArgs(id pgtype.UUID, v %s) []any {
 	// A dedicated reassignment can update vehicle_id. The ordinary
 	// replacement still matches it in WHERE and never assigns it.
 	switch b.table {
-	case "fuel_fills", "odometer_readings", "registrations", "work_records", "squawks", "measurement_sets":
+	case "fuel_fills", "odometer_readings", "registrations", "events", "logbook_entries", "work_records", "squawks", "measurement_sets":
 		writable = append(writable, "vehicle_id")
 	}
 	// Withdrawal is a separate operation, never a client-writable field.
 	switch b.table {
-	case "fuel_fills", "odometer_readings", "registrations", "media", "media_attachments", "workshops", "services", "work_records", "squawks", "measurement_sets", "metrics", "measurements", "service_schedules":
+	case "fuel_fills", "odometer_readings", "registrations", "events", "logbook_entries", "media", "media_attachments", "workshops", "services", "work_records", "squawks", "measurement_sets", "metrics", "measurements", "service_schedules":
 		writable = append(writable, "deleted")
 	}
 	fmt.Fprintf(grants, "{%q, %#v, %#v},\n", "public."+b.table, insert, writable)

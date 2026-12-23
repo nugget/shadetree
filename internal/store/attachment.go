@@ -36,6 +36,10 @@ func lockEndpoints(ctx context.Context, tx pgx.Tx, a media.HistoryAttachment) er
 		return recordError(err)
 	}
 	switch {
+	case a.EventID != nil:
+		return recordError(tx.QueryRow(ctx, "SELECT 1"+visibleEvents+" AND e.id=$1 FOR SHARE", a.EventID).Scan(&found))
+	case a.LogbookEntryID != nil:
+		return recordError(tx.QueryRow(ctx, "SELECT 1"+visibleLogbook+" AND l.id=$1 FOR SHARE", a.LogbookEntryID).Scan(&found))
 	case a.ServiceScheduleID != nil:
 		return recordError(tx.QueryRow(ctx, "SELECT 1"+visibleSchedules+" AND p.id=$1 FOR SHARE", a.ServiceScheduleID).Scan(&found))
 	case a.MeasurementSetID != nil:
@@ -88,6 +92,8 @@ type AttachmentEntry struct {
 const visibleAttachments = `
     FROM public.media_attachments a
     JOIN public.media m ON m.id=a.media_id
+    LEFT JOIN public.events e ON e.id=a.event_id AND e.deleted IS NULL
+    LEFT JOIN public.logbook_entries l ON l.id=a.logbook_entry_id AND l.deleted IS NULL
     LEFT JOIN public.fuel_fills f ON f.id=a.fuel_fill_id AND f.deleted IS NULL
     LEFT JOIN public.odometer_readings r ON r.id=a.odometer_reading_id AND r.deleted IS NULL
     LEFT JOIN public.registrations g ON g.id=a.registration_id AND g.deleted IS NULL
@@ -96,11 +102,12 @@ const visibleAttachments = `
     LEFT JOIN public.service_schedules p ON p.id=a.service_schedule_id AND p.deleted IS NULL
     LEFT JOIN public.measurements x ON x.id=a.measurement_id AND x.deleted IS NULL
     LEFT JOIN public.measurement_sets s ON s.id=coalesce(a.measurement_set_id,x.measurement_set_id) AND s.deleted IS NULL
-    JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id,g.vehicle_id,w.vehicle_id,q.vehicle_id,s.vehicle_id,p.vehicle_id)
+    JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id,g.vehicle_id,w.vehicle_id,q.vehicle_id,s.vehicle_id,p.vehicle_id,e.vehicle_id,l.vehicle_id)
     WHERE v.deleted IS NULL AND a.deleted IS NULL AND m.deleted IS NULL`
 
 // AttachmentHistory lists direct attachments and those on a vehicle's fills,
-// readings, registrations, work, squawks, schedules and measurements. Newest first. Supply a nonnegative offset.
+// readings, registrations, work, squawks, schedules, measurements, events
+// and logbook entries. Newest first. Supply a nonnegative offset.
 // A nil next offset marks the last page of up to [HistoryPageSize] entries.
 func AttachmentHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]AttachmentEntry, *int, error) {
 	return historyPage(ctx, db, vehicleID, offset, "SELECT a.id,"+attachmentColumns+","+originalColumns+visibleAttachments+
@@ -149,7 +156,8 @@ func ReplaceAttachment(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.U
 			!sameID(old.OdometerReadingID, a.OdometerReadingID) || !sameID(old.FuelFillID, a.FuelFillID) ||
 			!sameID(old.RegistrationID, a.RegistrationID) || !sameID(old.WorkRecordID, a.WorkRecordID) ||
 			!sameID(old.SquawkID, a.SquawkID) || !sameID(old.MeasurementSetID, a.MeasurementSetID) ||
-			!sameID(old.MeasurementID, a.MeasurementID) || !sameID(old.ServiceScheduleID, a.ServiceScheduleID) {
+			!sameID(old.MeasurementID, a.MeasurementID) || !sameID(old.ServiceScheduleID, a.ServiceScheduleID) ||
+			!sameID(old.EventID, a.EventID) || !sameID(old.LogbookEntryID, a.LogbookEntryID) {
 			return validation.Error("attachment media and target cannot change")
 		}
 		if err := lockEndpoints(ctx, tx, a); err != nil {

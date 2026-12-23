@@ -52,7 +52,8 @@ func (m Metadata) Validate() error {
 
 // HistoryAttachment describes one use of an original on a vehicle, fuel
 // fill, odometer reading, registration, work record, squawk, service schedule,
-// measurement set or individual result. Each use has its own caption.
+// measurement set, individual result, event or logbook entry. Each use
+// has its own caption.
 type HistoryAttachment struct {
 	MediaID           pgtype.UUID  `json:"media_id"`
 	VehicleID         *pgtype.UUID `json:"vehicle_id,omitempty"`
@@ -65,6 +66,8 @@ type HistoryAttachment struct {
 	MeasurementSetID  *pgtype.UUID `json:"measurement_set_id,omitempty"`
 	Caption           string       `json:"caption,omitempty"`
 	ServiceScheduleID *pgtype.UUID `json:"service_schedule_id,omitempty"`
+	EventID           *pgtype.UUID `json:"event_id,omitempty"`
+	LogbookEntryID    *pgtype.UUID `json:"logbook_entry_id,omitempty"`
 }
 
 // Validate requires an original and exactly one history record.
@@ -79,10 +82,8 @@ type Attachment struct {
 	HistoryAttachment
 	TireID         *pgtype.UUID `json:"tire_id,omitempty"`
 	TireMountingID *pgtype.UUID `json:"tire_mounting_id,omitempty"`
-	EventID        *pgtype.UUID `json:"event_id,omitempty"`
 	ExpenseID      *pgtype.UUID `json:"expense_id,omitempty"`
 	ServiceGuideID *pgtype.UUID `json:"service_guide_id,omitempty"`
-	LogbookEntryID *pgtype.UUID `json:"logbook_entry_id,omitempty"`
 }
 
 // Validate checks the upload ID and target selection. PostgreSQL checks

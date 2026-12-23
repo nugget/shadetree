@@ -40,12 +40,13 @@ func TestPreferencesUpgrade(t *testing.T) {
 	err = app.QueryRow(ctx, `SELECT
 		(SELECT preferences='{"temperature_unit":"C","appearance":"light"}'::jsonb FROM users)
 		AND (SELECT bool_and(
-			has_column_privilege(attrelid,attnum,'SELECT') = (attname IN ('id','role','disabled','preferences','passkey_handle'))
-			AND has_column_privilege(attrelid,attnum,'UPDATE') = (attname='preferences')
-			AND NOT has_column_privilege(attrelid,attnum,'INSERT'))
+			has_column_privilege(attrelid,attnum,'SELECT') = (attname IN ('id','username','display_name','role','disabled','preferences','passkey_handle'))
+			AND has_column_privilege(attrelid,attnum,'UPDATE') = (attname IN ('username','display_name','role','disabled','preferences'))
+			AND has_column_privilege(attrelid,attnum,'INSERT') = (attname IN ('id','username','display_name','role')))
 			FROM pg_attribute WHERE attrelid='public.users'::regclass AND attnum>0 AND NOT attisdropped)
 		AND NOT has_table_privilege('public.users','DELETE')
-		AND NOT has_any_column_privilege('public.api_tokens','UPDATE')`).Scan(&ok)
+		AND (SELECT bool_and(has_column_privilege(attrelid,attnum,'UPDATE') = (attname='revoked'))
+			FROM pg_attribute WHERE attrelid='public.api_tokens'::regclass AND attnum>0 AND NOT attisdropped)`).Scan(&ok)
 	if err != nil || !ok {
 		t.Fatalf("unexpected account grants or changes to stored preferences: %v", err)
 	}

@@ -73,6 +73,8 @@ It compares the costs, event links and matching fills,
 the sticker deadline, next service milestone, installed wheel, tire mileage,
 reading IDs and exact measurements before and after recovery.
 It grants administrator access to set workshop details and publish a mark.
+It creates a second user through the API, issues a passkey invitation and
+checks that disabling the user cancels it.
 It changes the account to viewer, saves personal preferences and restores
 a dump into a second project with fresh database passwords. It checks the
 workshop settings, artwork, account and preferences and verifies the viewer cannot repeat an archive
@@ -98,7 +100,8 @@ archive exec -T shadetree /shadetree user add editor --admin
 archive exec -T shadetree /shadetree token issue editor workshop
 ```
 
-Keep the token output private. Use it with the [fleet API](#local-fleet-api)
+Keep the token output private. This admin token can create other administrators.
+Use it with the [fleet API](#local-fleet-api)
 on `127.0.0.1:8080`. Set `SHADETREE_HTTP_PORT` to change the host port.
 The PostgreSQL port stays unpublished. `archive down` keeps the volume.
 Reusing a volume skips initialization, even if you rename the database.
@@ -139,7 +142,7 @@ Never publish the plain HTTP port to the internet.
 Forward only `/api/v1/` on the HTTPS hostname. Preserve the public `Host`
 including any nondefault port, `Origin`, `Sec-Fetch-Site` and authentication
 headers. Keep `Authorization`, `Cookie`, `Set-Cookie`, `X-Shadetree-Provision`,
-query strings and request bodies out of proxy logs.
+query strings, request bodies and enrollment responses out of proxy logs.
 To accept a 128 MiB original, allow a multipart body of 128 MiB plus
 128 KiB at the proxy. Allow five minutes for an upload or download
 and additional time for the database work. Shadetree checks access
@@ -219,6 +222,31 @@ the logo. Each side can be up to 2048 pixels. Both the uploaded file and
 the re-encoded image must fit in 2 MiB. The archive backup includes the
 settings and published images. Keep your source art separately.
 
+### Managing users
+
+Create the first administrator with `user add NAME --admin`. Give that
+administrator a [passkey invitation](#browser-sign-in) or issue a bearer
+token for an API client. After that, routine account management needs no
+shell or database access. The built-in page handles sign-in. Use a client
+for the [admin API](design.md#user-administration) to manage users.
+
+1. POST `/api/v1/admin/users` with a new UUID in `Idempotency-Key` and a
+   profile such as `{"username":"alex","display_name":"Alex","role":"member"}`.
+   Choose `viewer`, `member` or `admin` explicitly.
+2. GET the returned `Location`. Use its quoted ETag as `If-Match` when
+   updating the account or issuing a link. Refetch after each change.
+3. POST `/api/v1/admin/users/{id}/invite` with no body to enroll a first
+   passkey. Set `SHADETREE_WEB_ORIGIN` before issuing links. Deliver the
+   returned URL privately. If you lose it, read the user again and issue
+   a replacement. To cancel, DELETE `/api/v1/admin/users/{id}/links/{link_id}`
+   using the ID from `pending_link`.
+
+DELETE on the account disables access and revokes its tokens, sessions and
+links. The username stays reserved and work history keeps its attribution.
+POST `/api/v1/admin/users/{id}/enable` to allow fresh sign-ins with retained
+passkeys. Previously revoked tokens, links and sessions stay revoked.
+Only the CLI issues bearer tokens.
+
 ### Browser sign-in
 
 Browser access is off by default. Choose a stable, dedicated HTTPS hostname
@@ -237,7 +265,7 @@ archive up -d --wait
 archive exec -T shadetree /shadetree passkey invite editor
 ```
 
-The command prints `id`, `url` and `expires` once. Deliver the complete URL
+Both the command and the API return `id`, `url` and `expires` once. Deliver the complete URL
 privately to the intended person. Anyone with the link can enroll a passkey.
 The secret follows `#` and the sign-in page clears it from browser history.
 Keep it out of logs and the API explorer. Each link lasts 24 hours, works
@@ -264,9 +292,13 @@ next sign-in replaces the unusable cookie.
 Use a single server process. Restarting interrupts
 unfinished sign-ins. Established sessions survive a restart.
 
-For a lost passkey, verify the person's identity before running
-`archive exec -T shadetree /shadetree passkey recover editor`. The account
-must already have a passkey. Old keys and sessions keep working until
+For a lost passkey, first verify the person's identity. Sign in as a
+different administrator with a passkey and POST
+`/api/v1/admin/users/{id}/recover` with the user's current `If-Match`
+and no body. Use the same browser session within five minutes of verification.
+A bearer token cannot issue a recovery link. If no other administrator can
+sign in, use `archive exec -T shadetree /shadetree passkey recover editor`.
+The account must already have a passkey. Old keys and sessions keep working until
 registration succeeds. Success revokes all previous passkeys and sessions
 and signs in the new browser. Bearer tokens are separate. Revoke any
 affected token with `token revoke ID`.
@@ -389,14 +421,15 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
    `SHADETREE_LISTEN` to another loopback IP and port if needed. The
    development listener speaks plain HTTP. In a container, loopback
    is private to its network namespace.
-3. In another private terminal with the same database URL, create the
-   accounts you need. Choose a [site-wide role](design.md#account-roles).
+3. In another private terminal with the same database URL, create the first
+   administrator. You can [manage subsequent users through the API](#managing-users)
+   or use the CLI examples for each [site-wide role](design.md#account-roles).
    The default is member, including for the first account.
 
    ```sh
+   dist/shadetree user add editor --admin
    dist/shadetree user add operator
    dist/shadetree user add reader --viewer
-   dist/shadetree user add editor --admin
    ```
 
    Choose a nonempty username without a leading dash, control characters
@@ -410,7 +443,7 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
    field `is_admin` as JSON.
 
    In a development container named `shadetree`, use
-   `docker exec shadetree /shadetree user add operator` for the first example.
+   `docker exec shadetree /shadetree user add editor --admin` for the first example.
 
 4. Run `dist/shadetree token issue operator workshop`. The JSON result
    includes the revocation `id` and the client `token`. This is the
@@ -441,6 +474,14 @@ New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0021` gives administrators the [user management API](#managing-users).
+**Existing admin bearer tokens gain account management access**, including
+creating other administrators and issuing invitations. Review integrations
+that hold admin tokens before upgrading. Use a member or viewer account
+where possible. Existing users, passkeys and pending links are preserved.
+The application login gains limited account, link and token revocation
+grants. No new configuration is required.
 
 Migration `0020` preserves the installation name, time zone and registration
 warning period. **Review any existing `site_settings.name` before upgrading.**

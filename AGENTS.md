@@ -140,9 +140,13 @@ commit messages, pull requests, issues, and release notes.
   `SHADETREE_DATABASE_URL` for each invocation. Clear inherited `PG*` settings
   once at the process boundary before pgx runs. The image runs `start` to
   migrate before serving. Keep `serve` free of migrations.
-- Keep account creation, role changes and token issuance separate and CLI-only. Require
-  explicit `--admin` even for the first account. Use `database.SetLocalOwner`
-  only in migration and administration transactions.
+- Bootstrap the first administrator with explicit `--admin` and issue bearer
+  tokens only on the CLI. Use `database.SetLocalOwner` only for migrations
+  and CLI administration. Allow admin bearer tokens and browser sessions to
+  manage users and invitations under the application login. Require an
+  explicit role and a current account ETag for changes to existing users.
+  Prevent self-demotion and self-disablement. Disable accounts in place
+  and revoke their sessions, tokens and links in the same transaction.
 - Apply `auth.Middleware` before reading protected bodies. Keep browser
   access opt-in under one configured HTTPS origin. Require a session cookie
   and explicit session ID on archive requests using browser authentication.
@@ -152,7 +156,10 @@ commit messages, pull requests, issues, and release notes.
   A late response could erase a newer sign-in. Require recent passkey
   verification on that session to add or revoke keys. Bearer tokens cannot
   manage passkeys or sessions.
-  Issue enrollment and recovery links only on the CLI.
+  API recovery links require another account and a passkey verified on
+  the issuing administrator's current browser session within five minutes.
+  Show link secrets once in the configured origin's enrollment URL fragment.
+  Keep secrets out of receipts and invalidate links on role or username changes.
   Consume a link in the same transaction that registers its key.
 - Keep the installation in `site_settings` separate from outside workshops.
   Only administrators change it. Publish only the names, accent color and

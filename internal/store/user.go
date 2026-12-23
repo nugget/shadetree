@@ -3,14 +3,12 @@ package store
 import (
 	"context"
 	"errors"
-	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/database"
 )
 
@@ -74,25 +72,34 @@ func administer(ctx context.Context, db *pgxpool.Pool, action func(pgx.Tx) error
 // return an error. Use [IssueToken] separately to grant a client access.
 func AddUser(ctx context.Context, db *pgxpool.Pool, username string, role Role) (Actor, error) {
 	return writeUser(ctx, db, username, role, `INSERT INTO public.users(username,role) VALUES ($1,$2)
-            ON CONFLICT (username) DO NOTHING RETURNING id,role`, "username already exists")
+            ON CONFLICT (username) DO NOTHING RETURNING id,role,false`, "username already exists")
 }
 
 // SetRole changes an existing account's site-wide role. Its tokens inherit
-// the new role on their next request. Disabled accounts remain disabled.
+// the new role on their next request. A role change cancels pending
+// enrollment links. Disabled accounts remain disabled.
 func SetRole(ctx context.Context, db *pgxpool.Pool, username string, role Role) (Actor, error) {
-	return writeUser(ctx, db, username, role, `UPDATE public.users SET role=$2 WHERE username=$1 RETURNING id,role`, "unknown username")
+	return writeUser(ctx, db, username, role, `UPDATE public.users SET role=$2 WHERE username=$1
+        RETURNING id,role,old.role <> new.role`, "unknown username")
 }
 
 func writeUser(ctx context.Context, db *pgxpool.Pool, username string, role Role, query, missing string) (Actor, error) {
 	if !role.Allows(Viewer) {
 		return Actor{}, errors.New("unknown account role")
 	}
-	if username == "" || !utf8.ValidString(username) || strings.TrimSpace(username) != username || strings.IndexFunc(username, unicode.IsControl) >= 0 {
-		return Actor{}, errors.New("expected a nonempty UTF-8 username without control characters or surrounding whitespace")
+	if !account.ValidUsername(username) {
+		return Actor{}, errors.New("expected a nonempty UTF-8 username without a leading dash, control characters or surrounding whitespace")
 	}
 	var user Actor
 	err := administer(ctx, db, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, query, username, role).Scan(&user.ID, &user.Role)
+		var roleChanged bool
+		if err := tx.QueryRow(ctx, query, username, role).Scan(&user.ID, &user.Role, &roleChanged); err != nil {
+			return err
+		}
+		if roleChanged {
+			return cancelLinks(ctx, tx, user.ID)
+		}
+		return nil
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Actor{}, errors.New(missing)

@@ -211,8 +211,8 @@ func TestAccountUpgrade(t *testing.T) {
         FROM users WHERE username='inactive'`).Scan(&ok); err != nil || !ok {
 		t.Fatalf("inactive account changed: %v", err)
 	}
-	if _, err := db.Exec(ctx, "UPDATE users SET role='admin' WHERE false"); err == nil {
-		t.Fatal("runtime login can promote users")
+	if _, err := db.Exec(ctx, "UPDATE users SET role='admin'"); err == nil {
+		t.Fatal("runtime login can promote users without an actor")
 	}
 	if _, err := owner.Exec(ctx, "UPDATE users SET role='unknown'"); err == nil {
 		t.Fatal("unrecognized role accepted")
@@ -298,7 +298,7 @@ func TestWorkshopUpgrade(t *testing.T) {
 		t.Fatalf("missing existing job or attribution: %v", err)
 	}
 	for _, query := range []string{
-		"SELECT username FROM users", "SELECT display_name FROM users",
+		"SELECT added_by FROM users", "SELECT changed_by FROM users",
 		"UPDATE squawks SET reported_by=NULL WHERE false", "UPDATE squawk_updates SET notes='' WHERE false",
 		"UPDATE media_attachments SET work_record_id=NULL WHERE false", "UPDATE media_attachments SET squawk_id=NULL WHERE false",
 		"UPDATE work_record_technicians SET user_id=NULL WHERE false", "DELETE FROM work_records WHERE false",

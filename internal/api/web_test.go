@@ -53,7 +53,7 @@ func webFixture(t *testing.T) (*browser, *pgxpool.Pool, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, link, _, err := store.Provision(ctx, db, site, "reader", false)
+	link, err := store.Provision(ctx, db, site, "reader", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func webFixture(t *testing.T) (*browser, *pgxpool.Pool, string) {
 	if err := store.CheckAccess(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	return &browser{h: NewWithSite(db, logger, site)}, owner, link
+	return &browser{h: NewWithSite(db, logger, site)}, owner, strings.TrimPrefix(link.URL, testOrigin+"/api/v1/auth/#")
 }
 
 func (b *browser) request(t *testing.T, method, path string, body any) *http.Request {

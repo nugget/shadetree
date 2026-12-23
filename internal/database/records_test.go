@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/nugget/shadetree/internal/account"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/measurement"
@@ -52,6 +53,7 @@ func TestWritableShape(t *testing.T) {
 		table string
 		typ   reflect.Type
 	}{
+		{"users", reflect.TypeFor[account.Profile]()},
 		{"site_settings", reflect.TypeFor[site.Settings]()},
 		{"service_schedules", reflect.TypeFor[work.Schedule]()},
 		{"work_record_services", reflect.TypeFor[work.Performed]()},
@@ -116,6 +118,7 @@ func TestWritableShape(t *testing.T) {
    FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped
    AND attgenerated = ''
    AND attname NOT IN ('id','added','changed','deleted','added_by','changed_by')
+   AND NOT ($1::regclass='public.users'::regclass AND attname IN ('disabled','passkey_handle','preferences'))
    AND NOT ($1::regclass='public.work_record_services'::regclass AND attname IN ('work_record_id','schedule_vehicle_id'))
    AND NOT ($1::regclass='public.work_record_splits'::regclass AND attname='work_record_id')
    AND NOT ($2::boolean AND attname='measurement_set_id')`, "public."+tt.table, tt.table == "measurements")

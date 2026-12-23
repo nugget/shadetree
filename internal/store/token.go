@@ -57,6 +57,7 @@ func IssueToken(ctx context.Context, db *pgxpool.Pool, username, name string, ex
 		return tx.QueryRow(ctx, `INSERT INTO public.api_tokens(user_id,name,token_hash,expires)
 			SELECT id,$2,$3,$4::timestamptz FROM public.users
 			WHERE username=$1 AND disabled IS NULL AND ($4 IS NULL OR $4 > statement_timestamp())
+			FOR NO KEY UPDATE
 			RETURNING id`, username, name, digest[:], expires).Scan(&id)
 	})
 	if errors.Is(err, pgx.ErrNoRows) {

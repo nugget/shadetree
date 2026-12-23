@@ -114,19 +114,30 @@ func (s server) matchVersion(w http.ResponseWriter, r *http.Request) (string, bo
 	return tags[0][1 : len(tags[0])-1], true
 }
 
-func withdrawRecord(s server, withdraw func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, string) error) archiveHandler {
+type action func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, string) error
+
+func withdrawRecord(s server, withdraw action) archiveHandler {
+	return recordAction(s, "withdraw", withdraw)
+}
+
+func (s server) actionTarget(w http.ResponseWriter, r *http.Request) (pgtype.UUID, string, bool) {
+	var id pgtype.UUID
+	if !readID(r, &id) {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return pgtype.UUID{}, "", false
+	}
+	version, ok := s.matchVersion(w, r)
+	return id, version, ok
+}
+
+func recordAction(s server, operation string, apply action) archiveHandler {
 	return func(w http.ResponseWriter, r *http.Request, actor store.Actor) {
-		var id pgtype.UUID
-		if !readID(r, &id) {
-			s.fail(r.Context(), w, http.StatusBadRequest)
-			return
-		}
-		version, ok := s.matchVersion(w, r)
+		id, version, ok := s.actionTarget(w, r)
 		if !ok {
 			return
 		}
-		if err := withdraw(r.Context(), s.db, actor.ID, id, version); err != nil {
-			s.recordError(w, r, "withdraw", err)
+		if err := apply(r.Context(), s.db, actor.ID, id, version); err != nil {
+			s.recordError(w, r, operation, err)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
@@ -210,7 +221,7 @@ func (s server) recordError(w http.ResponseWriter, r *http.Request, operation st
 	switch {
 	case errors.Is(err, store.ErrUnauthorized):
 		s.unauthorized(w, r)
-	case errors.Is(err, database.ErrKeyConflict):
+	case errors.Is(err, database.ErrKeyConflict), errors.Is(err, store.ErrAccountConflict):
 		s.fail(r.Context(), w, http.StatusConflict)
 	case errors.Is(err, store.ErrStaleRecord):
 		s.fail(r.Context(), w, http.StatusPreconditionFailed)

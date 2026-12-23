@@ -15,14 +15,15 @@ import (
 )
 
 // Provision issues a 24-hour, single-use enrollment secret for an enabled
-// account. Only the owner can issue it. Reissuing cancels the previous link.
+// account under CLI owner authority. Reissuing cancels the previous link.
 // Recovery replaces credentials only when enrollment succeeds. Return the
 // secret once, privately. Never log it or put it in an HTTP request URL.
-func Provision(ctx context.Context, db *pgxpool.Pool, site *passkey.Site, username string, recovery bool) (pgtype.UUID, string, time.Time, error) {
-	secret := rand.Text()
-	digest := sha256.Sum256([]byte(secret))
-	var id, user pgtype.UUID
-	var expires time.Time
+func Provision(ctx context.Context, db *pgxpool.Pool, site *passkey.Site, username string, recovery bool) (ProvisionedLink, error) {
+	if site == nil {
+		return ProvisionedLink{}, errors.New("enrollment requires a configured web origin")
+	}
+	var link ProvisionedLink
+	var user pgtype.UUID
 	err := administer(ctx, db, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, `SELECT id FROM public.users WHERE username=$1 AND disabled IS NULL FOR NO KEY UPDATE`, username).Scan(&user); err != nil {
 			return err
@@ -34,26 +35,62 @@ func Provision(ctx context.Context, db *pgxpool.Pool, site *passkey.Site, userna
 		if enrolled != recovery {
 			return pgx.ErrNoRows
 		}
-		if _, err := tx.Exec(ctx, `UPDATE public.provisioning_tokens SET revoked=statement_timestamp()
-            WHERE user_id=$1 AND consumed_at IS NULL AND revoked IS NULL`, user); err != nil {
-			return err
-		}
-		return tx.QueryRow(ctx, `INSERT INTO public.provisioning_tokens(user_id,token_hash,origin,recovery)
-            VALUES ($1,$2,$3,$4) RETURNING id,expires`, user, digest[:], site.Origin(), recovery).Scan(&id, &expires)
+		var err error
+		link, err = issueLink(ctx, tx, site, user, pgtype.UUID{}, recovery)
+		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return pgtype.UUID{}, "", time.Time{}, errors.New("invite requires an enabled account without passkeys, recover requires one with passkeys")
+		return ProvisionedLink{}, errors.New("invite requires an enabled account without passkeys, recover requires one with passkeys")
 	}
 	if err != nil {
-		return pgtype.UUID{}, "", time.Time{}, &accountError{"issue enrollment link", err}
+		return ProvisionedLink{}, &accountError{"issue enrollment link", err}
 	}
-	return id, secret, expires.UTC(), nil
+	return link, nil
+}
+
+// Callers hold the target account lock and have checked enrollment state.
+func issueLink(ctx context.Context, tx pgx.Tx, site *passkey.Site, user, issuer pgtype.UUID, recovery bool) (ProvisionedLink, error) {
+	if err := cancelLinks(ctx, tx, user); err != nil {
+		return ProvisionedLink{}, err
+	}
+	secret := rand.Text()
+	digest := sha256.Sum256([]byte(secret))
+	var id pgtype.UUID
+	var expires time.Time
+	err := tx.QueryRow(ctx, `INSERT INTO public.provisioning_tokens(user_id,token_hash,origin,recovery,issued_by)
+        VALUES ($1,$2,$3,$4,$5) RETURNING id,expires`, user, digest[:], site.Origin(), recovery, issuer).Scan(&id, &expires)
+	if err != nil {
+		return ProvisionedLink{}, &accountError{"issue enrollment link", err}
+	}
+	// Only the fragment carries the secret. It stays out of HTTP request targets.
+	return ProvisionedLink{id, site.Origin() + "/api/v1/auth/#" + secret, expires.UTC()}, nil
+}
+
+func cancelLinks(ctx context.Context, tx pgx.Tx, user pgtype.UUID) error {
+	_, err := tx.Exec(ctx, `UPDATE public.provisioning_tokens SET revoked=statement_timestamp()
+        WHERE user_id=$1 AND consumed_at IS NULL AND revoked IS NULL`, user)
+	if err != nil {
+		return &accountError{"cancel enrollment links", err}
+	}
+	return nil
+}
+
+// ProvisionedLink contains a one-time enrollment secret. Deliver it
+// privately and never log or cache it.
+type ProvisionedLink struct {
+	ID      pgtype.UUID `json:"id"`
+	URL     string      `json:"url"`
+	Expires time.Time   `json:"expires"`
 }
 
 // RevokeLink cancels an outstanding invitation or recovery by public ID
 // under owner authority. This also invalidates registrations in progress.
 func RevokeLink(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) error {
 	err := administer(ctx, db, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT id FROM public.users WHERE id=(
+            SELECT user_id FROM public.provisioning_tokens WHERE id=$1) FOR NO KEY UPDATE`, id); err != nil {
+			return err
+		}
 		return tx.QueryRow(ctx, `UPDATE public.provisioning_tokens SET revoked=statement_timestamp()
             WHERE id=$1 AND revoked IS NULL AND consumed_at IS NULL RETURNING id`, id).Scan(&id)
 	})
@@ -116,7 +153,7 @@ func (e Enrollment) consume(ctx context.Context, tx pgx.Tx, origin string, curre
 		if current != e.session {
 			return ErrUnauthorized
 		}
-		return tx.QueryRow(ctx, `SELECT 1 WHERE EXISTS (`+recentPasskeySession+`)`, e.user, current).Scan(new(int))
+		return checkSession(ctx, tx, e.user, current, true)
 	}
 	if !e.link.Valid {
 		return ErrUnauthorized

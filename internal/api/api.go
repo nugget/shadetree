@@ -47,7 +47,8 @@ type errorResponse struct {
 // Every enabled account with a token can read the archive, download originals
 // and edit its own preferences. Only members and administrators can create or
 // edit archive records and upload files. Only administrators can list uploads
-// or withdraw records. Only administrators can edit site settings and artwork.
+// or withdraw records. Administrators can also manage accounts, site settings
+// and artwork. Issuing enrollment links requires [NewWithSite] and an origin.
 // Site names, the accent color, public images and the API reference require
 // no token. Workshop contact details require authentication.
 // The probe accepts only loopback peers
@@ -97,6 +98,15 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 	sets, wheels, tires, mountings := store.WheelSets(), store.Wheels(), store.Tires(), store.Mountings()
 	services, workshops, metrics := store.Services(), store.Workshops(), store.Metrics()
 	return map[string]archiveRoute{
+		"GET /api/v1/admin/users":                         {store.Admin, s.users},
+		"POST /api/v1/admin/users":                        {store.Admin, createRecord(s, store.CreateUser)},
+		"GET /api/v1/admin/users/{id}":                    {store.Admin, readRecord(s, store.User)},
+		"PUT /api/v1/admin/users/{id}":                    {store.Admin, editRecord(s, store.ReplaceUser)},
+		"DELETE /api/v1/admin/users/{id}":                 {store.Admin, recordAction(s, "disable_user", store.DisableUser)},
+		"POST /api/v1/admin/users/{id}/enable":            {store.Admin, recordAction(s, "enable_user", store.EnableUser)},
+		"POST /api/v1/admin/users/{id}/invite":            {store.Admin, s.inviteUser},
+		"DELETE /api/v1/admin/users/{id}/links/{link_id}": {store.Admin, s.cancelUserLink},
+
 		"GET /api/v1/site/settings":          {store.Viewer, s.settings},
 		"PATCH /api/v1/site/settings":        {store.Admin, s.editSettings},
 		siteUploadPattern:                    {store.Admin, s.editAsset},

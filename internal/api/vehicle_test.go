@@ -25,10 +25,9 @@ func request(t *testing.T, handler http.Handler, status int, method, path, token
 	if token != "" {
 		r.Header.Set("Authorization", "Bearer "+token)
 	}
-	if method == "POST" {
+	if method == "POST" && !strings.HasPrefix(path, usersPath+"/") {
 		r.Header.Set("Idempotency-Key", condition)
-	}
-	if (method == "PUT" || method == "PATCH" || method == "DELETE") && condition != "" {
+	} else if method != "GET" && condition != "" {
 		r.Header.Set("If-Match", condition)
 	}
 	if body != "" {

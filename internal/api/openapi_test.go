@@ -235,13 +235,21 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	withdraw := contract{requestHeader: "If-Match", success: "204", errors: []int{404, 412, 428}}
 	want, ok := map[string]contract{
-		"GET " + settingsPath:             {success: "200", output: "SiteSettings", responseHeader: "ETag"},
-		"PATCH " + settingsPath:           {input: "SitePatch", requestHeader: "If-Match", success: "204", errors: []int{412, 413, 415, 422, 428}},
-		"PUT " + imagePath + "{asset}":    edit("SiteImage"),
-		"DELETE " + imagePath + "{asset}": withdraw,
-		"GET " + mePath:                   {success: "200", output: "Account"},
-		"GET " + preferencesPath:          {success: "200", output: "Preferences", responseHeader: "ETag"},
-		"PATCH " + preferencesPath:        {input: "PreferencePatch", requestHeader: "If-Match", success: "204", errors: []int{412, 413, 415, 422, 428}},
+		"GET " + usersPath:                              {success: "200", output: "UserList"},
+		"POST " + usersPath:                             post("UserProfile", false),
+		"GET " + usersPath + "/{id}":                    get("User"),
+		"PUT " + usersPath + "/{id}":                    {input: "UserProfile", requestHeader: "If-Match", success: "204", errors: []int{404, 409, 412, 413, 415, 422, 428}},
+		"DELETE " + usersPath + "/{id}":                 {requestHeader: "If-Match", success: "204", errors: []int{404, 409, 412, 428}},
+		"POST " + usersPath + "/{id}/enable":            {requestHeader: "If-Match", success: "204", errors: []int{404, 409, 412, 428}},
+		"POST " + usersPath + "/{id}/invite":            {requestHeader: "If-Match", success: "200", output: "ProvisionedLink", errors: []int{404, 409, 412, 428}},
+		"DELETE " + usersPath + "/{id}/links/{link_id}": withdraw,
+		"GET " + settingsPath:                           {success: "200", output: "SiteSettings", responseHeader: "ETag"},
+		"PATCH " + settingsPath:                         {input: "SitePatch", requestHeader: "If-Match", success: "204", errors: []int{412, 413, 415, 422, 428}},
+		"PUT " + imagePath + "{asset}":                  edit("SiteImage"),
+		"DELETE " + imagePath + "{asset}":               withdraw,
+		"GET " + mePath:                                 {success: "200", output: "Account"},
+		"GET " + preferencesPath:                        {success: "200", output: "Preferences", responseHeader: "ETag"},
+		"PATCH " + preferencesPath:                      {input: "PreferencePatch", requestHeader: "If-Match", success: "204", errors: []int{412, 413, 415, 422, 428}},
 
 		"GET " + wheelSetsPath:                           {success: "200", output: "WheelSets"},
 		"POST " + wheelSetsPath:                          post("WheelSetInput", true),
@@ -428,6 +436,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		}
 	}
 	if strings.Contains(pattern, "{reading_id}") != (op.example("path", "reading_id") != "") ||
+		strings.Contains(pattern, "{link_id}") != (op.example("path", "link_id") != "") ||
 		hasStatus != (want.output == "Fleet") || hasOffset != (strings.HasSuffix(want.output, "History") || want.output == "MediaList") ||
 		strings.Contains(pattern, "{id}") != (op.example("path", "id") != "") ||
 		(want.requestHeader != "" && op.example("header", want.requestHeader) == "") {
@@ -445,7 +454,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	statuses := append([]int{400, 401, 500, 503}, want.errors...)
 	minimum := store.Viewer
-	if strings.HasPrefix(pattern, "DELETE ") || pattern == "GET "+mediaPath || pattern == "PATCH "+settingsPath || pattern == "PUT "+imagePath+"{asset}" {
+	if strings.HasPrefix(pattern, "DELETE ") || strings.Contains(pattern, " "+usersPath) || pattern == "GET "+mediaPath || pattern == "PATCH "+settingsPath || pattern == "PUT "+imagePath+"{asset}" {
 		minimum = store.Admin
 	} else if want.input != "" && pattern != "PATCH "+preferencesPath {
 		minimum = store.Member

@@ -230,6 +230,12 @@ It stores only digests of session and enrollment secrets.
 
 All paths below start with `/api/v1`. Use the browser's native WebAuthn
 JSON methods as in [the sign-in page script](../internal/api/signin/auth.js).
+Read the invitation or recovery secret from the URL fragment and remove it
+from the address bar, including when a second link opens in the same tab.
+Before prompting the provider, trim and validate the browser name and, for
+registration, the passkey name. Each needs 1 to 100 characters without
+control characters. A provider can save a new passkey before the server
+accepts it.
 
 1. Send an empty POST to `/auth/login/begin`. For registration use
    `/auth/enroll/begin` with either the link secret in `X-Shadetree-Provision`

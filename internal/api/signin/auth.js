@@ -2,6 +2,12 @@
 
 const link = location.hash.slice(1);
 history.replaceState(null, '', location.pathname);
+// A second link in this tab can be a same-document navigation. Start a
+// fresh ceremony with the new fragment and discard any in-flight prompts.
+window.addEventListener('hashchange', () => {
+  if (location.hash) location.reload();
+});
+
 const form = document.querySelector('form');
 const button = form.querySelector('button');
 const statusLine = document.querySelector('[role=status]');
@@ -90,8 +96,22 @@ async function post(step, body) {
   return response.json();
 }
 
+function readName(input, label) {
+  const value = input.value.trim();
+  if (value && [...value].length <= input.maxLength && !/[\p{Cc}\p{Cs}]/u.test(value)) return value;
+  statusLine.textContent = `Enter a ${label} of 1 to ${input.maxLength} characters without control characters.`;
+  input.focus();
+  return '';
+}
+
 form.addEventListener('submit', async event => {
   event.preventDefault();
+  // A provider can save a new passkey before we send the finish request.
+  const keyName = link && readName(key, 'passkey name');
+  if (link && !keyName) return;
+  const name = readName(document.querySelector('#device'), 'browser name');
+  if (!name) return;
+  const device = {name, personal: document.querySelector('#personal').checked};
   button.disabled = true;
   statusLine.textContent = 'Follow the prompts from your passkey provider.';
   try {
@@ -99,9 +119,8 @@ form.addEventListener('submit', async event => {
     const credential = link
       ? await navigator.credentials.create({publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey)})
       : await navigator.credentials.get({publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey)});
-    const device = {name: document.querySelector('#device').value.trim(), personal: document.querySelector('#personal').checked};
     const body = {device, credential: credential.toJSON()};
-    if (link) body.name = key.value.trim();
+    if (link) body.name = keyName;
     signedIn(await post('finish', body));
   } catch {
     statusLine.textContent = link

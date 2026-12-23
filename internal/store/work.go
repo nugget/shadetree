@@ -2,10 +2,8 @@ package store
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -181,20 +179,6 @@ func ReassignWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.
 		}
 		return moveLinkedRecord(ctx, tx, id, old.VehicleID, move.VehicleID, "UPDATE public.work_records SET vehicle_id=$1 WHERE id=$2")
 	})
-}
-
-// Composite keys also cover withdrawn history. Never discard a link to
-// force a move, even if the other record is no longer visible.
-func moveLinkedRecord(ctx context.Context, tx pgx.Tx, id, from, to pgtype.UUID, query string) error {
-	if err := lockDestination(ctx, tx, from, to); err != nil {
-		return err
-	}
-	_, err := tx.Exec(ctx, query, to, id)
-	var pe *pgconn.PgError
-	if errors.As(err, &pe) && pe.Code == "23503" {
-		return validation.Error("linked history still belongs to the original vehicle")
-	}
-	return recordError(err)
 }
 
 // WithdrawWorkRecord hides a visit and its service credits at the version

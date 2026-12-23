@@ -59,15 +59,6 @@ func TestOpenAPISchemas(t *testing.T) {
 		"OdometerReading":          objectSchema(t, responseSchema, reflect.TypeFor[vehicle.OdometerReading]()),
 		"ReadingEntry":             objectSchema(t, responseSchema, reflect.TypeFor[store.ReadingEntry]()),
 		"ReadingHistory":           objectSchema(t, responseSchema, reflect.TypeFor[readingsResponse]()),
-		"EventInput":               objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Event]()),
-		"Event":                    objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Event]()),
-		"EventEntry":               objectSchema(t, responseSchema, reflect.TypeFor[store.EventEntry]()),
-		"EventHistory":             objectSchema(t, responseSchema, reflect.TypeFor[eventsResponse]()),
-		"HistoryReassignment":      objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Reassignment]()),
-		"LogbookInput":             objectSchema(t, requestSchema, reflect.TypeFor[vehicle.LogbookEntry]()),
-		"LogbookEntry":             objectSchema(t, responseSchema, reflect.TypeFor[vehicle.LogbookEntry]()),
-		"LogbookItem":              objectSchema(t, responseSchema, reflect.TypeFor[store.LogbookItem]()),
-		"LogbookHistory":           objectSchema(t, responseSchema, reflect.TypeFor[logbookResponse]()),
 		"RegistrationInput":        objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Registration]()),
 		"Registration":             objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Registration]()),
 		"RegistrationReassignment": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Reassignment]()),
@@ -96,6 +87,7 @@ func TestOpenAPISchemas(t *testing.T) {
 		"NewVehicle": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle](), "odometer_in_id", "odometer_out_id"),
 	}
 	addWorkSchemas(t, schemas)
+	addEventSchemas(t, schemas)
 	addMeasurementSchemas(t, schemas)
 	want, err := json.Marshal(schemas, json.Deterministic(true))
 	if err != nil {
@@ -247,10 +239,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		}
 		prop := propertySchema(t, name, field.Type)
 		describeWorkshopField(typ, name, prop, direction)
-		if name == "kind" && (typ == reflect.TypeFor[vehicle.Event]() || typ == reflect.TypeFor[store.EventEntry]()) {
-			prop["minLength"] = 1
-			prop["description"] = "Site label such as road_trip or track_day."
-		}
+		describeEventField(typ, name, prop)
 		if name == "unit" && (typ == reflect.TypeFor[measurement.Result]() || typ == reflect.TypeFor[measurement.Reading]()) {
 			delete(prop, "enum")
 			prop["description"] = "Original unit for a numeric result, such as mm, ppm or Shore A."
@@ -271,6 +260,11 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		properties[name] = prop
 	}
 	schema := map[string]any{"type": "object", "additionalProperties": false, "required": required, "properties": properties}
+	if typ == reflect.TypeFor[work.Request]() || typ == reflect.TypeFor[work.Correction]() {
+		// An explicit null clears the phase without requiring an event.
+		schema["if"] = map[string]any{"required": []string{"event_phase"}, "properties": map[string]any{"event_phase": map[string]string{"type": "string"}}}
+		schema["then"] = map[string]any{"required": []string{"event_id"}, "properties": map[string]any{"event_id": map[string]string{"type": "string"}}}
+	}
 	if typ == reflect.TypeFor[media.HistoryAttachment]() || typ == reflect.TypeFor[store.AttachmentEntry]() {
 		var targets []any
 		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id", "event_id", "logbook_entry_id"} {
@@ -390,19 +384,6 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 	case "currency":
 		prop["pattern"] = "^[A-Z]{3}$"
 		prop["description"] = "Original ISO 4217 code, including historical currencies."
-	case "author_id":
-		prop["description"] = "Optional contributor from the technician directory. The authenticated editor is recorded separately."
-	case "event_phase":
-		prop["enum"] = []any{"pre", "post"}
-		prop["description"] = "Preparation or follow-up. Requires event_id. Omit for an unphased request."
-	case "event_id":
-		prop["description"] = "Explicit link to an event on the same vehicle. Dates need not overlap."
-	case "body":
-		prop["description"] = "Markdown. A photo entry may omit the text."
-	case "planned_start_on", "planned_finish_on":
-		prop["description"] = "Planned local date. Retain when recording actual dates."
-	case "finished_on":
-		prop["description"] = "Actual last local day, inclusive."
 	case "filled_on", "observed_on", "occurred_on":
 		prop["description"] = "Local calendar day at the vehicle."
 	case "time_zone":

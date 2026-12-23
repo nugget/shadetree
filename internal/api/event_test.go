@@ -250,3 +250,42 @@ func TestEventValidation(t *testing.T) {
 	request(t, h, 403, "POST", eventsPath, member, workKey(1), trackPlan)
 	request(t, h, 200, "GET", eventsPath+"/"+trip, admin, "", "")
 }
+
+// The same fill may appear in two overlapping events. Only explicit links
+// prevent correction of the vehicle on an event.
+func TestEventHistory(t *testing.T) {
+	t.Parallel()
+	h, _, member, admin := adminFixture(t)
+	body := workVehicle + `"kind":"club_meeting","name":"Welcome"}`
+	undated := createdID(t, h, eventsPath, member, workKey(1), body)
+	planned := createdID(t, h, eventsPath, member, workKey(2), trackPlan)
+	trip := createdID(t, h, eventsPath, member, workKey(3), tripPlan+`,"started_on":"2026-01-01","finished_on":"2026-01-03"}`)
+	sameDay := createdID(t, h, eventsPath, member, workKey(4), workVehicle+`"kind":"show","name":"Show","planned_start_on":"2026-02-01","started_on":"2026-01-02","finished_on":"2026-01-02"}`)
+	var page eventsResponse
+	list := fleetPath + "/" + carID + "/events"
+	if err := json.Unmarshal(request(t, h, 200, "GET", list, member, "", "").Body.Bytes(), &page); err != nil || len(page.Events) != 4 || page.NextOffset != nil {
+		t.Fatalf("event list: %v", err)
+	}
+	for i, id := range []string{planned, sameDay, trip, undated} {
+		if page.Events[i].ID.String() != id {
+			t.Fatalf("event order at %d", i)
+		}
+	}
+	fill := createdID(t, h, fillPath, member, workKey(5), strings.Replace(minimalFill, "01-01", "01-02", 1)+"}")
+	for _, id := range []string{sameDay, trip} {
+		purchases := request(t, h, 200, "GET", eventsPath+"/"+id+"/fuel-fills", member, "", "")
+		if !strings.Contains(purchases.Body.String(), fill) {
+			t.Fatal("missing overlapping fill")
+		}
+	}
+	url := eventsPath + "/" + sameDay
+	request(t, h, 204, "PATCH", url, member, workTag(t, h, url, member), moveHistory)
+	if strings.Contains(request(t, h, 200, "GET", url+"/fuel-fills", member, "", "").Body.String(), fill) {
+		t.Fatal("moved event kept unrelated fill")
+	}
+	purchase := fillPath + "/" + fill
+	request(t, h, 204, "DELETE", purchase, admin, workTag(t, h, purchase, admin), "")
+	if strings.Contains(request(t, h, 200, "GET", eventsPath+"/"+trip+"/fuel-fills", member, "", "").Body.String(), fill) {
+		t.Fatal("withdrawn fill still visible")
+	}
+}

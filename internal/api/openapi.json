@@ -2738,6 +2738,16 @@
       },
       "NewSquawk": {
         "additionalProperties": false,
+        "if": {
+          "properties": {
+            "event_phase": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "event_phase"
+          ]
+        },
         "properties": {
           "assigned_to": {
             "format": "uuid",
@@ -2884,6 +2894,16 @@
           "vehicle_id",
           "summary"
         ],
+        "then": {
+          "properties": {
+            "event_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "event_id"
+          ]
+        },
         "type": "object"
       },
       "NewVehicle": {
@@ -4088,6 +4108,16 @@
       },
       "SquawkCorrection": {
         "additionalProperties": false,
+        "if": {
+          "properties": {
+            "event_phase": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "event_phase"
+          ]
+        },
         "properties": {
           "assigned_to": {
             "format": "uuid",
@@ -4227,6 +4257,16 @@
           "summary",
           "reason"
         ],
+        "then": {
+          "properties": {
+            "event_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "event_id"
+          ]
+        },
         "type": "object"
       },
       "SquawkDecision": {

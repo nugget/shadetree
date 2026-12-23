@@ -68,6 +68,10 @@ func recordError(err error) error {
 		detail = "the fill and its odometer reading must belong to the same vehicle"
 	case pe.ConstraintName == "fuel_fills_odometer_reading_id_key":
 		detail = "this odometer reading already belongs to a fill"
+	case pe.ConstraintName == "wheel_installations_current_wheel_idx", pe.ConstraintName == "wheel_installations_current_position_idx":
+		detail = "wheel or position is already in use"
+	case pe.ConstraintName == "tire_mountings_current_wheel_idx", pe.ConstraintName == "tire_mountings_current_tire_idx":
+		detail = "the wheel or tire already has a current mounting"
 	case pe.ConstraintName == "media_attachments_media_target_key":
 		detail = "this file has already been attached to that record"
 	case pe.ConstraintName == "vehicles_odometer_in_fkey", pe.ConstraintName == "vehicles_odometer_out_fkey":

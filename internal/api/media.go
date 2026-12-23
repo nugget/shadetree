@@ -213,18 +213,8 @@ type attachmentsResponse struct {
 	NextOffset  *int                    `json:"next_offset,omitempty"`
 }
 
-func (s server) attachments(w http.ResponseWriter, r *http.Request, _ store.Actor) {
-	id, offset, ok := historyParams(r)
-	if !ok {
-		s.fail(r.Context(), w, http.StatusBadRequest)
-		return
-	}
-	list, next, err := store.AttachmentHistory(r.Context(), s.db, id, offset)
-	if err != nil {
-		s.recordError(w, r, "list", err)
-		return
-	}
-	s.write(r.Context(), w, http.StatusOK, attachmentsResponse{list, next})
+func attachmentPage(rows []store.AttachmentEntry, next *int) attachmentsResponse {
+	return attachmentsResponse{rows, next}
 }
 
 type mediaResponse struct {

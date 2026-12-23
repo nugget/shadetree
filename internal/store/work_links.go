@@ -59,6 +59,19 @@ func saveLinks(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, r work.Recor
         AND vehicle_id=$2 AND deleted IS NULL FOR SHARE`, previous, attempts, r.VehicleID); err != nil {
 		return err
 	}
+	if len(old.Services) > 0 {
+		var used bool
+		err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT FROM public.work_record_services s
+            WHERE s.work_record_id=$1 AND s.deleted IS NULL AND s.service_id<>ALL($2::uuid[])
+            AND (EXISTS(SELECT FROM public.wheel_changes c WHERE c.work_record_id=$1 AND c.service_id=s.service_id AND c.deleted IS NULL)
+            OR EXISTS(SELECT FROM public.tire_mountings m WHERE m.work_record_service_id=s.id AND m.deleted IS NULL)))`, id, services).Scan(&used)
+		if err != nil {
+			return recordError(err)
+		}
+		if used {
+			return validation.Error("unlink wheel changes and tire mountings before removing their service")
+		}
+	}
 	if len(services)+len(old.Services) > 0 {
 		if _, err := tx.Exec(ctx, `WITH removed AS (
             UPDATE public.work_record_services SET deleted=now()

@@ -77,7 +77,7 @@ func TestInvalidAttachment(t *testing.T) {
 	for name, a := range map[string]Attachment{
 		"missing media":  {HistoryAttachment: HistoryAttachment{VehicleID: &id}},
 		"missing target": {HistoryAttachment: HistoryAttachment{MediaID: id}},
-		"invalid target": {HistoryAttachment: HistoryAttachment{MediaID: id}, TireID: &pgtype.UUID{}},
+		"invalid target": {HistoryAttachment: HistoryAttachment{MediaID: id, TireID: &pgtype.UUID{}}},
 		"two targets":    {HistoryAttachment: HistoryAttachment{MediaID: id, MeasurementID: &id, MeasurementSetID: &id}},
 	} {
 		if a.Validate() == nil {

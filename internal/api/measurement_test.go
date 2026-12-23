@@ -269,7 +269,7 @@ func TestMeasurementValidation(t *testing.T) {
 // A panel is one history entry regardless of how many metrics it contains.
 func TestMeasurementHistory(t *testing.T) {
 	t.Parallel()
-	h, db, member, editor := historyFixture(t)
+	h, db, member, editor := adminFixture(t)
 	var results []string
 	for i := range 28 {
 		body := fmt.Sprintf(`{"name":"Analyte %02d","result_kind":"numeric"}`, i)
@@ -284,13 +284,12 @@ func TestMeasurementHistory(t *testing.T) {
 	sample := createdID(t, h, setsPath, member, workKey(150), panel)
 	// A post-event spot check can be days later and refer to a stored tire.
 	event := createdID(t, h, eventsPath, member, workKey(153), workVehicle+`"kind":"track_day","name":"Example","finished_on":"2026-01-31"}`)
-	var tire string
-	if err := db.QueryRow(t.Context(), `INSERT INTO tires(name) VALUES('Example') RETURNING id::text`).Scan(&tire); err != nil {
-		t.Fatal(err)
-	}
+	tire := createdID(t, h, tiresPath, member, workKey(154), `{"name":"Example"}`)
 	metric := createdID(t, h, metricsPath, member, workKey(151), `{"name":"Tread depth","result_kind":"numeric"}`)
 	spot := sampleDay + `"event_id":"` + event + `","observed_at":"2026-02-03T02:00:00Z","readings":[{"metric_id":"` + metric + `","tire_id":"` + tire + `","position":"right_rear","point":"outer","value":4.20,"unit":"mm","notes":"Before storage"}]}`
 	id := createdID(t, h, setsPath, member, workKey(152), spot)
+	stored := tiresPath + "/" + tire
+	request(t, h, 422, "DELETE", stored, editor, workTag(t, h, stored, editor), "")
 	path := setsPath + "/" + id
 	record, tag := readSet(t, h, path, editor)
 	edit := strings.NewReplacer("outer", "center", "right_rear", "left_rear", "4.20", "3.90", "Before storage", "Corrected").Replace(setJSON(t, record))

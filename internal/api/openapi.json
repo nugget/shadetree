@@ -113,6 +113,26 @@
             "required": [
               "logbook_entry_id"
             ]
+          },
+          {
+            "properties": {
+              "tire_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tire_id"
+            ]
+          },
+          {
+            "properties": {
+              "tire_mounting_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tire_mounting_id"
+            ]
           }
         ],
         "properties": {
@@ -157,6 +177,14 @@
             "type": "string"
           },
           "squawk_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "tire_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "tire_mounting_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -286,6 +314,26 @@
             "required": [
               "logbook_entry_id"
             ]
+          },
+          {
+            "properties": {
+              "tire_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tire_id"
+            ]
+          },
+          {
+            "properties": {
+              "tire_mounting_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tire_mounting_id"
+            ]
           }
         ],
         "properties": {
@@ -337,6 +385,14 @@
             "type": "string"
           },
           "squawk_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "tire_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "tire_mounting_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -488,6 +544,26 @@
             "required": [
               "logbook_entry_id"
             ]
+          },
+          {
+            "properties": {
+              "tire_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tire_id"
+            ]
+          },
+          {
+            "properties": {
+              "tire_mounting_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "tire_mounting_id"
+            ]
           }
         ],
         "properties": {
@@ -556,6 +632,20 @@
             ]
           },
           "squawk_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tire_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tire_mounting_id": {
             "format": "uuid",
             "type": [
               "string",
@@ -1323,6 +1413,122 @@
         ],
         "type": "object"
       },
+      "Fitment": {
+        "additionalProperties": false,
+        "else": {
+          "properties": {
+            "wheel_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "wheel_id"
+          ]
+        },
+        "if": {
+          "properties": {
+            "remove": {
+              "const": true
+            }
+          },
+          "required": [
+            "remove"
+          ]
+        },
+        "properties": {
+          "position": {
+            "description": "Consistent corner name such as left_front or right_rear_outer.",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "type": "string"
+          },
+          "remove": {
+            "type": "boolean"
+          },
+          "tire_mounting_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "wheel_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "position"
+        ],
+        "then": {
+          "properties": {
+            "tire_mounting_id": {
+              "type": "null"
+            },
+            "wheel_id": {
+              "type": "null"
+            }
+          }
+        },
+        "type": "object"
+      },
+      "FitmentInput": {
+        "additionalProperties": false,
+        "else": {
+          "properties": {
+            "wheel_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "wheel_id"
+          ]
+        },
+        "if": {
+          "properties": {
+            "remove": {
+              "const": true
+            }
+          },
+          "required": [
+            "remove"
+          ]
+        },
+        "properties": {
+          "position": {
+            "description": "Consistent corner name such as left_front or right_rear_outer.",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "type": "string"
+          },
+          "remove": {
+            "type": "boolean"
+          },
+          "tire_mounting_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheel_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "position"
+        ],
+        "then": {
+          "properties": {
+            "tire_mounting_id": {
+              "type": "null"
+            },
+            "wheel_id": {
+              "type": "null"
+            }
+          }
+        },
+        "type": "object"
+      },
       "Fleet": {
         "additionalProperties": false,
         "properties": {
@@ -1478,6 +1684,90 @@
         },
         "required": [
           "vehicle_id"
+        ],
+        "type": "object"
+      },
+      "InstallationEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "distance_km": {
+            "description": "Distance between ordered readings within the installation period. Omitted when unknown.",
+            "minimum": 0,
+            "multipleOf": 1e-10,
+            "type": "number"
+          },
+          "from_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "installed_change_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "position": {
+            "description": "Consistent corner name such as left_front or right_rear_outer.",
+            "pattern": "^[a-z][a-z0-9_]*$",
+            "type": "string"
+          },
+          "removed_change_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "through_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "tire_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "tire_mounting_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "wheel_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "position",
+          "wheel_id",
+          "installed_change_id",
+          "installed"
+        ],
+        "type": "object"
+      },
+      "InstallationHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "wheel_installations": {
+            "items": {
+              "$ref": "#/components/schemas/InstallationEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "wheel_installations"
         ],
         "type": "object"
       },
@@ -3889,12 +4179,18 @@
           "work_record_id": {
             "format": "uuid",
             "type": "string"
+          },
+          "work_record_service_id": {
+            "description": "Individual performed service ID from the vehicle's service credits.",
+            "format": "uuid",
+            "type": "string"
           }
         },
         "required": [
           "work_record_id",
           "service_id",
-          "completed_on"
+          "completed_on",
+          "work_record_service_id"
         ],
         "type": "object"
       },
@@ -4727,6 +5023,318 @@
         ],
         "type": "object"
       },
+      "Tire": {
+        "additionalProperties": false,
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "retired_on": {
+            "description": "Last day of use. Finish installations and dismount the tire first.",
+            "format": "date",
+            "type": "string"
+          },
+          "size_designation": {
+            "type": "string"
+          },
+          "tin": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "TireEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "retired_on": {
+            "description": "Last day of use. Finish installations and dismount the tire first.",
+            "format": "date",
+            "type": "string"
+          },
+          "size_designation": {
+            "type": "string"
+          },
+          "tin": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "TireInput": {
+        "additionalProperties": false,
+        "properties": {
+          "make": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "retired_on": {
+            "description": "Last day of use. Finish installations and dismount the tire first.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size_designation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tin": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "TireMileage": {
+        "additionalProperties": false,
+        "properties": {
+          "incomplete": {
+            "description": "True when any period lacks a supported distance or the tire has no recorded use.",
+            "type": "boolean"
+          },
+          "installed": {
+            "type": "boolean"
+          },
+          "known_km": {
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "known_miles": {
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "tire_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tire_id",
+          "incomplete",
+          "installed"
+        ],
+        "type": "object"
+      },
+      "TireMileageList": {
+        "additionalProperties": false,
+        "properties": {
+          "tire_mileage": {
+            "items": {
+              "$ref": "#/components/schemas/TireMileage"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tire_mileage"
+        ],
+        "type": "object"
+      },
+      "TireMounting": {
+        "additionalProperties": false,
+        "properties": {
+          "dismounted_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "mounted_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "tire_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "wheel_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_service_id": {
+            "description": "Individual performed service ID from the vehicle's service credits.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "wheel_id",
+          "tire_id"
+        ],
+        "type": "object"
+      },
+      "TireMountingEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "dismounted_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "mounted_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "tire_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "wheel_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_service_id": {
+            "description": "Individual performed service ID from the vehicle's service credits.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "wheel_id",
+          "tire_id"
+        ],
+        "type": "object"
+      },
+      "TireMountingInput": {
+        "additionalProperties": false,
+        "properties": {
+          "dismounted_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mounted_on": {
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "tire_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "wheel_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_service_id": {
+            "description": "Individual performed service ID from the vehicle's service credits.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "wheel_id",
+          "tire_id"
+        ],
+        "type": "object"
+      },
+      "TireMountings": {
+        "additionalProperties": false,
+        "properties": {
+          "tire_mountings": {
+            "items": {
+              "$ref": "#/components/schemas/TireMountingEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tire_mountings"
+        ],
+        "type": "object"
+      },
+      "Tires": {
+        "additionalProperties": false,
+        "properties": {
+          "tires": {
+            "items": {
+              "$ref": "#/components/schemas/TireEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tires"
+        ],
+        "type": "object"
+      },
       "Vehicle": {
         "additionalProperties": false,
         "properties": {
@@ -4974,6 +5582,449 @@
         "required": [
           "id",
           "display_name"
+        ],
+        "type": "object"
+      },
+      "Wheel": {
+        "additionalProperties": false,
+        "properties": {
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "retired_on": {
+            "description": "Last day of use. Finish installations and dismount the tire first.",
+            "format": "date",
+            "type": "string"
+          },
+          "serial_number": {
+            "type": "string"
+          },
+          "size_designation": {
+            "type": "string"
+          },
+          "wheel_set_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "WheelChange": {
+        "additionalProperties": false,
+        "properties": {
+          "notes": {
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "performed_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "performed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "positions": {
+            "description": "Include each affected position once. Omitted positions stay in place.",
+            "items": {
+              "$ref": "#/components/schemas/Fitment"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "service_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "wheel_set_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "performed_on",
+          "positions"
+        ],
+        "type": "object"
+      },
+      "WheelChangeEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "performed_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "performed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "positions": {
+            "description": "Include each affected position once. Omitted positions stay in place.",
+            "items": {
+              "$ref": "#/components/schemas/Fitment"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "service_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "wheel_set_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "performed_on",
+          "positions"
+        ],
+        "type": "object"
+      },
+      "WheelChangeHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "wheel_changes": {
+            "items": {
+              "$ref": "#/components/schemas/WheelChangeEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "wheel_changes"
+        ],
+        "type": "object"
+      },
+      "WheelChangeInput": {
+        "additionalProperties": false,
+        "properties": {
+          "notes": {
+            "type": "string"
+          },
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "performed_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "performed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "positions": {
+            "description": "Include each affected position once. Omitted positions stay in place.",
+            "items": {
+              "$ref": "#/components/schemas/FitmentInput"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "service_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "wheel_set_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "work_record_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "performed_on",
+          "positions"
+        ],
+        "type": "object"
+      },
+      "WheelEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "retired_on": {
+            "description": "Last day of use. Finish installations and dismount the tire first.",
+            "format": "date",
+            "type": "string"
+          },
+          "serial_number": {
+            "type": "string"
+          },
+          "size_designation": {
+            "type": "string"
+          },
+          "wheel_set_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "WheelInput": {
+        "additionalProperties": false,
+        "properties": {
+          "make": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "retired_on": {
+            "description": "Last day of use. Finish installations and dismount the tire first.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "serial_number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size_designation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "wheel_set_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "WheelSet": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "WheelSetEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "WheelSetInput": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "WheelSets": {
+        "additionalProperties": false,
+        "properties": {
+          "wheel_sets": {
+            "items": {
+              "$ref": "#/components/schemas/WheelSetEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "wheel_sets"
+        ],
+        "type": "object"
+      },
+      "Wheels": {
+        "additionalProperties": false,
+        "properties": {
+          "wheels": {
+            "items": {
+              "$ref": "#/components/schemas/WheelEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "wheels"
         ],
         "type": "object"
       },
@@ -5703,6 +6754,62 @@
           }
         }
       },
+      "InvalidEquipment": {
+        "description": "Check the item, retirement, mounting dates and links.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "supply a nonblank name"
+            }
+          }
+        }
+      },
+      "InvalidWheelChange": {
+        "description": "Check chronology, positions and active wheel and mounting IDs.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "cannot remove a wheel from an empty position"
+            }
+          }
+        }
+      },
+      "EquipmentInUse": {
+        "description": "Finish or correct linked history first. Retire used items to preserve history.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "another active record still references this entry"
+            }
+          }
+        }
+      },
+      "InvalidSwapUndo": {
+        "description": "Undo the latest change first. Previous wheels and mountings must still be available.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "only the latest wheel change can be withdrawn or have its positions corrected"
+            }
+          }
+        }
+      },
       "InvalidEvent": {
         "description": "Use a nonblank kind and name. Check both date ranges and odometer links.",
         "content": {
@@ -6002,6 +7109,10 @@
       "description": "Use the pump unit. Omit the odometer, link an existing reading with `odometer_reading_id`, or include `odometer` to record the meter at this fill in the same transaction. Read the saved fill for the linked ID."
     },
     {
+      "name": "Wheels and tires",
+      "description": "Identify physical wheels and tires. Keep a mounting open in storage. Record one change per swap or rotation to measure distance only while installed."
+    },
+    {
       "name": "Events",
       "description": "Plan a trip or track day. Link preparation and follow-up squawks with event_id and event_phase. Link measurement sets explicitly, even when taken days later."
     },
@@ -6035,7 +7146,7 @@
     },
     {
       "name": "Media",
-      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading, registration, work record, squawk, service schedule, event, logbook entry, measurement set or result it supports. Use a separate creation key for each request."
+      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading, registration, work record, squawk, service schedule, event, logbook entry, tire, mounting, measurement set or result it supports. Use a separate creation key for each request."
     }
   ],
   "paths": {
@@ -7380,6 +8491,2048 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/wheel-sets": {
+      "get": {
+        "operationId": "listWheelSets",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "List wheel sets",
+        "description": "All named groups, sorted by name.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "List wheel sets.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WheelSets"
+                },
+                "example": {
+                  "wheel_sets": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000081",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "name": "Track"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createWheelSet",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Create a wheel set",
+        "description": "Name a set for street, rain or track use. The usual vehicle is optional.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "dc476371-8179-4f67-a3c4-fb5827882981"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WheelSetInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "name": "Track"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/wheel-sets/01947b6a-cb00-7000-8000-000000000081"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000081"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidEquipment"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/wheel-sets/{id}": {
+      "get": {
+        "operationId": "getWheelSet",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Get a wheel set",
+        "description": "Read the editable fields and keep the quoted ETag.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000081"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Editable fields of this record.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WheelSet"
+                },
+                "example": {
+                  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                  "name": "Track"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceWheelSet",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Replace a wheel set",
+        "description": "Changing the usual vehicle leaves installation history intact. Supply the current quoted ETag in If-Match. Omitted fields clear.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000081"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WheelSetInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "name": "Track",
+                "notes": "Checked at the shop"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidEquipment"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawWheelSet",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Withdraw a wheel set",
+        "description": "Clear wheel and checkpoint references first. Supply the current quoted ETag in If-Match. Send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000081"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/EquipmentInUse"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/wheels": {
+      "get": {
+        "operationId": "listWheels",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "List wheels",
+        "description": "All wheels by name, including retired rims.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "List wheels.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wheels"
+                },
+                "example": {
+                  "wheels": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000082",
+                      "wheel_set_id": "01947b6a-cb00-7000-8000-000000000081",
+                      "name": "Track A",
+                      "size_designation": "18x9"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createWheel",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Create a wheel",
+        "description": "Identify one physical wheel. Supply a wheel_set_id to group wheels for selection.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "dc476371-8179-4f67-a3c4-fb5827882982"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WheelInput"
+              },
+              "example": {
+                "wheel_set_id": "01947b6a-cb00-7000-8000-000000000081",
+                "name": "Track A",
+                "size_designation": "18x9"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/wheels/01947b6a-cb00-7000-8000-000000000082"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000082"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidEquipment"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/wheels/{id}": {
+      "get": {
+        "operationId": "getWheel",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Get a wheel",
+        "description": "Read the editable fields and keep the quoted ETag.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000082"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Editable fields of this record.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wheel"
+                },
+                "example": {
+                  "wheel_set_id": "01947b6a-cb00-7000-8000-000000000081",
+                  "name": "Track A",
+                  "size_designation": "18x9"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceWheel",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Replace a wheel",
+        "description": "Set retired_on after removal and dismount. Changing groups leaves earlier checkpoints intact. Supply the current quoted ETag in If-Match. Omitted fields clear.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000082"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WheelInput"
+              },
+              "example": {
+                "wheel_set_id": "01947b6a-cb00-7000-8000-000000000081",
+                "name": "Track A",
+                "size_designation": "18x9",
+                "notes": "Checked at the shop"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidEquipment"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawWheel",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Withdraw a wheel",
+        "description": "Only unused wheels can be withdrawn. Retire used wheels with PUT. Supply the current quoted ETag in If-Match. Send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000082"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/EquipmentInUse"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/tires": {
+      "get": {
+        "operationId": "listTires",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "List tires",
+        "description": "All tires by name, including retired tires.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "List tires.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tires"
+                },
+                "example": {
+                  "tires": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000083",
+                      "name": "Summer A",
+                      "size_designation": "245/40R18"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createTire",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Create a tire",
+        "description": "Create a new record for each physical tire. Link measurements and receipts using its ID even before mounting.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "dc476371-8179-4f67-a3c4-fb5827882983"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TireInput"
+              },
+              "example": {
+                "name": "Summer A",
+                "size_designation": "245/40R18"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/tires/01947b6a-cb00-7000-8000-000000000083"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000083"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidEquipment"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/tires/{id}": {
+      "get": {
+        "operationId": "getTire",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Get a tire",
+        "description": "Read the editable fields and keep the quoted ETag.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000083"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Editable fields of this record.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Tire"
+                },
+                "example": {
+                  "name": "Summer A",
+                  "size_designation": "245/40R18"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceTire",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Replace a tire",
+        "description": "Set retired_on after dismount. Keep past mileage and measurements. Supply the current quoted ETag in If-Match. Omitted fields clear.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000083"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TireInput"
+              },
+              "example": {
+                "name": "Summer A",
+                "size_designation": "245/40R18",
+                "notes": "Checked at the shop"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidEquipment"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawTire",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Withdraw a tire",
+        "description": "Only tires without mountings or readings can be withdrawn. This also hides their attachments. Supply the current quoted ETag in If-Match. Send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000083"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/EquipmentInUse"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/tire-mountings": {
+      "get": {
+        "operationId": "listTireMountings",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "List tire mountings",
+        "description": "Pairings by mount date, newest first with unknown days last. Omit dismounted_on while a tire remains on the wheel, including in storage.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "List tire mountings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireMountings"
+                },
+                "example": {
+                  "tire_mountings": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000084",
+                      "wheel_id": "01947b6a-cb00-7000-8000-000000000082",
+                      "tire_id": "01947b6a-cb00-7000-8000-000000000083",
+                      "mounted_on": "2026-01-01"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createTireMounting",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Create a tire mounting",
+        "description": "Pair a wheel and tire. Optionally link work_record_service_id from service credits. A replacement may start on the old tire’s dismount day.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "dc476371-8179-4f67-a3c4-fb5827882984"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TireMountingInput"
+              },
+              "example": {
+                "wheel_id": "01947b6a-cb00-7000-8000-000000000082",
+                "tire_id": "01947b6a-cb00-7000-8000-000000000083",
+                "mounted_on": "2026-01-01"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/tire-mountings/01947b6a-cb00-7000-8000-000000000084"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000084"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidEquipment"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/tire-mountings/{id}": {
+      "get": {
+        "operationId": "getTireMounting",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Get a tire mounting",
+        "description": "Read the editable fields and keep the quoted ETag.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000084"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Editable fields of this record.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireMounting"
+                },
+                "example": {
+                  "wheel_id": "01947b6a-cb00-7000-8000-000000000082",
+                  "tire_id": "01947b6a-cb00-7000-8000-000000000083",
+                  "mounted_on": "2026-01-01"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceTireMounting",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Replace a tire mounting",
+        "description": "Keep both IDs. Set dismounted_on after removing the wheel from the vehicle. Create a new mounting for a replacement. Supply the current quoted ETag in If-Match. Omitted fields clear.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000084"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TireMountingInput"
+              },
+              "example": {
+                "wheel_id": "01947b6a-cb00-7000-8000-000000000082",
+                "tire_id": "01947b6a-cb00-7000-8000-000000000083",
+                "mounted_on": "2026-01-01",
+                "notes": "Checked at the shop"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidEquipment"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawTireMounting",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Withdraw a tire mounting",
+        "description": "A mounting with an installation must remain in history. Withdrawal hides its attachments. Supply the current quoted ETag in If-Match. Send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000084"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/EquipmentInUse"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/wheel-changes": {
+      "get": {
+        "operationId": "listWheelChanges",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "List wheel changes",
+        "description": "Newest changes first. On the same day, the last change filed appears first. Follow next_offset for more.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List wheel changes.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WheelChangeHistory"
+                },
+                "example": {
+                  "wheel_changes": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000085",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "performed_on": "2026-01-02",
+                      "wheel_set_id": "01947b6a-cb00-7000-8000-000000000081",
+                      "positions": [
+                        {
+                          "position": "left_front",
+                          "wheel_id": "01947b6a-cb00-7000-8000-000000000082",
+                          "tire_mounting_id": "01947b6a-cb00-7000-8000-000000000084"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/wheel-changes": {
+      "post": {
+        "operationId": "createWheelChange",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Create a wheel change",
+        "description": "Enter changes oldest first. Include all affected positions with a shared odometer_reading_id when available. A selected wheel_set_id must contain all incoming wheels. A transfer cannot overlap use on another vehicle. Compare instants when both are known, otherwise local dates. Use remove set to true to leave a position empty. Include the current tire_mounting_id when known. Supply work_record_id and service_id together to link performed work on the vehicle.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "dc476371-8179-4f67-a3c4-fb5827882985"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WheelChangeInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "performed_on": "2026-01-02",
+                "wheel_set_id": "01947b6a-cb00-7000-8000-000000000081",
+                "positions": [
+                  {
+                    "position": "left_front",
+                    "wheel_id": "01947b6a-cb00-7000-8000-000000000082",
+                    "tire_mounting_id": "01947b6a-cb00-7000-8000-000000000084"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/wheel-changes/01947b6a-cb00-7000-8000-000000000085"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000085"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidWheelChange"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/wheel-changes/{id}": {
+      "get": {
+        "operationId": "getWheelChange",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Get a wheel change",
+        "description": "Read the editable fields and keep the quoted ETag.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000085"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Editable fields of this record.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WheelChange"
+                },
+                "example": {
+                  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                  "performed_on": "2026-01-02",
+                  "wheel_set_id": "01947b6a-cb00-7000-8000-000000000081",
+                  "positions": [
+                    {
+                      "position": "left_front",
+                      "wheel_id": "01947b6a-cb00-7000-8000-000000000082",
+                      "tire_mounting_id": "01947b6a-cb00-7000-8000-000000000084"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceWheelChange",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Replace a wheel change",
+        "description": "Keep vehicle_id and list all positions still affected. Only the latest change allows different positions. Omitting a position restores its prior assembly if available. Correct dates in order. Changing the reading recalculates mileage. Supply the current quoted ETag in If-Match. Omitted fields clear.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000085"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WheelChangeInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "performed_on": "2026-01-02",
+                "wheel_set_id": "01947b6a-cb00-7000-8000-000000000081",
+                "positions": [
+                  {
+                    "position": "left_front",
+                    "wheel_id": "01947b6a-cb00-7000-8000-000000000082",
+                    "tire_mounting_id": "01947b6a-cb00-7000-8000-000000000084"
+                  }
+                ],
+                "notes": "Checked at the shop"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidWheelChange"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawWheelChange",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "Withdraw a wheel change",
+        "description": "Undo the latest change and restore the previous positions together. The earlier assemblies must still be available. Supply the current quoted ETag in If-Match. Send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000085"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidSwapUndo"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/wheel-installations": {
+      "get": {
+        "operationId": "listWheelInstallations",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "List wheel installations",
+        "description": "Current positions first, followed by earlier periods. Readings before installation or after removal leave the distance unknown. Check from_reading_id and through_reading_id for the evidence. Follow next_offset for more.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List wheel installations.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstallationHistory"
+                },
+                "example": {
+                  "wheel_installations": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000086",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "position": "left_front",
+                      "wheel_id": "01947b6a-cb00-7000-8000-000000000082",
+                      "tire_mounting_id": "01947b6a-cb00-7000-8000-000000000084",
+                      "tire_id": "01947b6a-cb00-7000-8000-000000000083",
+                      "installed_change_id": "01947b6a-cb00-7000-8000-000000000085",
+                      "installed": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/tire-mileage": {
+      "get": {
+        "operationId": "listTireMileage",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "List tire mileage",
+        "description": "Totals for each tire by ID, including retired tires. Only measured periods count. Totals are absent without usable readings. Check incomplete before quoting a total.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "List tire mileage.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TireMileageList"
+                },
+                "example": {
+                  "tire_mileage": [
+                    {
+                      "tire_id": "01947b6a-cb00-7000-8000-000000000083",
+                      "incomplete": true,
+                      "installed": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/tires/{id}/media-attachments": {
+      "get": {
+        "operationId": "listTireAttachments",
+        "tags": [
+          "Wheels and tires"
+        ],
+        "summary": "List tire attachments",
+        "description": "Receipts and other files linked to the tire or any of its retained mountings, including in storage. Follow next_offset for more.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Tire ID from the tire list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000083"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tire and mounting attachments.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentHistory"
+                },
+                "example": {
+                  "attachments": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000006",
+                      "media_id": "01947b6a-cb00-7000-8000-000000000005",
+                      "caption": "Replacement receipt",
+                      "original": {
+                        "content_type": "text/plain",
+                        "original_filename": "example.txt",
+                        "source": "scanner",
+                        "source_reference": "example-1",
+                        "byte_size": 9,
+                        "sha256": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2"
+                      },
+                      "tire_id": "01947b6a-cb00-7000-8000-000000000083"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -10315,7 +13468,7 @@
           "Work records"
         ],
         "summary": "List completed services",
-        "description": "Up to 50 performances, newest completion first. The reading is the outgoing checkpoint if available, otherwise intake. Retired services retain credit. Use next_offset to continue.\n\nMinimum role is **viewer**.",
+        "description": "Up to 50 performances, newest completion first. The reading is the outgoing checkpoint if available, otherwise intake. Use work_record_service_id to link a tire mounting. Retired services retain credit. Use next_offset to continue.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -10357,6 +13510,7 @@
                       "work_record_id": "01947b6a-cb00-7000-8000-000000000024",
                       "completed_on": "2026-04-16",
                       "service_id": "01947b6a-cb00-7000-8000-000000000020",
+                      "work_record_service_id": "01947b6a-cb00-7000-8000-000000000087",
                       "notes": "Filter replaced",
                       "service_schedule_id": "01947b6a-cb00-7000-8000-000000000040",
                       "occurrence": 1
@@ -10563,7 +13717,7 @@
           "Work records"
         ],
         "summary": "Correct or complete a visit",
-        "description": "Use the individual GET and quoted ETag. Keep the vehicle ID. Replace all fields together. Repeat existing lists or send [] to clear them. A completed visit earns credit for listed services. It leaves squawk closure and release to separate decisions. On a completed visit, include service_schedule_id and occurrence together for each fixed or one-time milestone. Rolling rules use service_id alone.\n\nMinimum role is **member**.",
+        "description": "Use the individual GET and quoted ETag. Keep the vehicle ID. Replace all fields together. Repeat existing lists or send [] to clear them. Unlink wheel changes and tire mountings before removing their services. A completed visit earns credit for listed services. It leaves squawk closure and release to separate decisions. On a completed visit, include service_schedule_id and occurrence together for each fixed or one-time milestone. Rolling rules use service_id alone.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -10755,7 +13909,7 @@
           "Work records"
         ],
         "summary": "Withdraw a work record",
-        "description": "Correct linked measurement sets first. Hide this visit, its service credits and its attachments. Squawks, readings and original files remain. Use the quoted ETag and send no body.\n\nMinimum role is **admin**.",
+        "description": "Unlink measurement sets, tire mountings and wheel changes first. Hide this visit, its service credits and its attachments. Squawks, readings and original files remain. Use the quoted ETag and send no body.\n\nMinimum role is **admin**.",
         "x-shadetree-minimum-role": "admin",
         "parameters": [
           {
@@ -11263,7 +14417,7 @@
           "Media"
         ],
         "summary": "Attach a file to a record",
-        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id, registration_id, work_record_id, squawk_id, service_schedule_id, event_id, logbook_entry_id, measurement_set_id or measurement_id. Use measurement_set_id for a lab report or measurement_id for a single result. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
+        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id, registration_id, work_record_id, squawk_id, service_schedule_id, event_id, logbook_entry_id, tire_id, tire_mounting_id, measurement_set_id or measurement_id. Use measurement_set_id for a lab report or measurement_id for a single result. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -11574,7 +14728,7 @@
           "Media"
         ],
         "summary": "List a vehicle’s attachments",
-        "description": "Includes links to the vehicle, its fills, readings, registrations, work records, squawks, service schedules, events, logbook entries, measurement sets and individual results. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
+        "description": "Includes links to the vehicle, its fills, readings, registrations, work records, squawks, service schedules, events, logbook entries, measurement sets, individual results and tires or mountings used on this vehicle. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {

@@ -9,6 +9,7 @@ import (
 	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/wheel"
 	"github.com/nugget/shadetree/internal/work"
 )
 
@@ -46,6 +47,93 @@ const readingUpdate = `UPDATE public.odometer_readings SET "observed_on"=$3, "re
 
 func readingArgs(id pgtype.UUID, v vehicle.OdometerReading) []any {
 	return []any{id, v.VehicleID, v.ObservedOn, v.Reading, v.Unit, v.ObservedAt, v.TimeZone}
+}
+
+const wheelSetColumns = `g."vehicle_id", g."name", g."notes"`
+
+func wheelSetDest(v *wheel.Set) []any {
+	return []any{&v.VehicleID, &v.Name, &v.Notes}
+}
+
+const wheelSetInsert = `INSERT INTO public.wheel_sets (id, "vehicle_id", "name", "notes")
+    VALUES ($1, $2, $3, $4)`
+const wheelSetUpdate = `UPDATE public.wheel_sets SET "vehicle_id"=$2, "name"=$3, "notes"=$4
+    WHERE id=$1 AND deleted IS NULL`
+
+func wheelSetArgs(id pgtype.UUID, v wheel.Set) []any {
+	return []any{id, v.VehicleID, v.Name, v.Notes}
+}
+
+const rimColumns = `w."wheel_set_id", w."name", w."make", w."model", w."size_designation", w."serial_number", w."retired_on", w."notes"`
+
+func rimDest(v *wheel.Wheel) []any {
+	return []any{&v.WheelSetID, &v.Name, &v.Make, &v.Model, &v.SizeDesignation, &v.SerialNumber, &v.RetiredOn, &v.Notes}
+}
+
+const rimInsert = `INSERT INTO public.wheels (id, "wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes")
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`
+const rimUpdate = `UPDATE public.wheels SET "wheel_set_id"=$2, "name"=$3, "make"=$4, "model"=$5, "size_designation"=$6, "serial_number"=$7, "retired_on"=$8, "notes"=$9
+    WHERE id=$1 AND deleted IS NULL`
+
+func rimArgs(id pgtype.UUID, v wheel.Wheel) []any {
+	return []any{id, v.WheelSetID, v.Name, v.Make, v.Model, v.SizeDesignation, v.SerialNumber, v.RetiredOn, v.Notes}
+}
+
+const tireColumns = `t."name", t."make", t."model", t."size_designation", t."tin", t."retired_on", t."notes"`
+
+func tireDest(v *wheel.Tire) []any {
+	return []any{&v.Name, &v.Make, &v.Model, &v.SizeDesignation, &v.TIN, &v.RetiredOn, &v.Notes}
+}
+
+const tireInsert = `INSERT INTO public.tires (id, "name", "make", "model", "size_designation", "tin", "retired_on", "notes")
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
+const tireUpdate = `UPDATE public.tires SET "name"=$2, "make"=$3, "model"=$4, "size_designation"=$5, "tin"=$6, "retired_on"=$7, "notes"=$8
+    WHERE id=$1 AND deleted IS NULL`
+
+func tireArgs(id pgtype.UUID, v wheel.Tire) []any {
+	return []any{id, v.Name, v.Make, v.Model, v.SizeDesignation, v.TIN, v.RetiredOn, v.Notes}
+}
+
+const mountingColumns = `m."wheel_id", m."tire_id", m."work_record_service_id", m."mounted_on", m."dismounted_on", m."notes"`
+
+func mountingDest(v *wheel.Mounting) []any {
+	return []any{&v.WheelID, &v.TireID, &v.WorkRecordServiceID, &v.MountedOn, &v.DismountedOn, &v.Notes}
+}
+
+const mountingInsert = `INSERT INTO public.tire_mountings (id, "wheel_id", "tire_id", "work_record_service_id", "mounted_on", "dismounted_on", "notes")
+    VALUES ($1, $2, $3, $4, $5, $6, $7)`
+const mountingUpdate = `UPDATE public.tire_mountings SET "work_record_service_id"=$4, "mounted_on"=$5, "dismounted_on"=$6, "notes"=$7
+    WHERE id=$1 AND deleted IS NULL AND "wheel_id" IS NOT DISTINCT FROM $2 AND "tire_id" IS NOT DISTINCT FROM $3`
+
+func mountingArgs(id pgtype.UUID, v wheel.Mounting) []any {
+	return []any{id, v.WheelID, v.TireID, v.WorkRecordServiceID, v.MountedOn, v.DismountedOn, v.Notes}
+}
+
+const checkpointColumns = `c."vehicle_id", c."work_record_id", c."service_id", c."wheel_set_id", c."performed_on", c."performed_at", c."time_zone", c."odometer_reading_id", c."notes"`
+
+func checkpointDest(v *wheel.Checkpoint) []any {
+	return []any{&v.VehicleID, &v.WorkRecordID, &v.ServiceID, &v.WheelSetID, &v.PerformedOn, &v.PerformedAt, &v.TimeZone, &v.OdometerReadingID, &v.Notes}
+}
+
+const checkpointInsert = `INSERT INTO public.wheel_changes (id, "vehicle_id", "work_record_id", "service_id", "wheel_set_id", "performed_on", "performed_at", "time_zone", "odometer_reading_id", "notes")
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
+const checkpointUpdate = `UPDATE public.wheel_changes SET "work_record_id"=$3, "service_id"=$4, "wheel_set_id"=$5, "performed_on"=$6, "performed_at"=$7, "time_zone"=$8, "odometer_reading_id"=$9, "notes"=$10
+    WHERE id=$1 AND deleted IS NULL AND "vehicle_id" IS NOT DISTINCT FROM $2`
+
+func checkpointArgs(id pgtype.UUID, v wheel.Checkpoint) []any {
+	return []any{id, v.VehicleID, v.WorkRecordID, v.ServiceID, v.WheelSetID, v.PerformedOn, v.PerformedAt, v.TimeZone, v.OdometerReadingID, v.Notes}
+}
+
+const installationColumns = `i."vehicle_id", i."position", i."wheel_id", i."tire_mounting_id", i."installed_change_id", i."removed_change_id"`
+
+func installationDest(v *wheel.Installation) []any {
+	return []any{&v.VehicleID, &v.Position, &v.WheelID, &v.TireMountingID, &v.InstalledChangeID, &v.RemovedChangeID}
+}
+
+const mileageColumns = `d."tire_id", d."known_miles", d."known_km", d."incomplete", d."installed"`
+
+func mileageDest(v *wheel.Mileage) []any {
+	return []any{&v.TireID, &v.KnownMiles, &v.KnownKM, &v.Incomplete, &v.Installed}
 }
 
 const eventColumns = `e."vehicle_id", e."kind", e."name", e."planned_start_on", e."planned_finish_on", e."started_on", e."finished_on", e."odometer_in_id", e."odometer_out_id", e."notes"`
@@ -114,19 +202,19 @@ func metadataArgs(id pgtype.UUID, v media.Metadata) []any {
 	return []any{id, v.ContentType, v.OriginalFilename, v.Source, v.SourceReference}
 }
 
-const attachmentColumns = `a."media_id", a."vehicle_id", a."fuel_fill_id", a."odometer_reading_id", a."registration_id", a."work_record_id", a."squawk_id", a."measurement_id", a."measurement_set_id", a."caption", a."service_schedule_id", a."event_id", a."logbook_entry_id"`
+const attachmentColumns = `a."media_id", a."vehicle_id", a."fuel_fill_id", a."odometer_reading_id", a."registration_id", a."work_record_id", a."squawk_id", a."measurement_id", a."measurement_set_id", a."caption", a."service_schedule_id", a."event_id", a."logbook_entry_id", a."tire_id", a."tire_mounting_id"`
 
 func attachmentDest(v *media.HistoryAttachment) []any {
-	return []any{&v.MediaID, &v.VehicleID, &v.FuelFillID, &v.OdometerReadingID, &v.RegistrationID, &v.WorkRecordID, &v.SquawkID, &v.MeasurementID, &v.MeasurementSetID, &v.Caption, &v.ServiceScheduleID, &v.EventID, &v.LogbookEntryID}
+	return []any{&v.MediaID, &v.VehicleID, &v.FuelFillID, &v.OdometerReadingID, &v.RegistrationID, &v.WorkRecordID, &v.SquawkID, &v.MeasurementID, &v.MeasurementSetID, &v.Caption, &v.ServiceScheduleID, &v.EventID, &v.LogbookEntryID, &v.TireID, &v.TireMountingID}
 }
 
-const attachmentInsert = `INSERT INTO public.media_attachments (id, "media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "caption", "service_schedule_id", "event_id", "logbook_entry_id")
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`
+const attachmentInsert = `INSERT INTO public.media_attachments (id, "media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "caption", "service_schedule_id", "event_id", "logbook_entry_id", "tire_id", "tire_mounting_id")
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`
 const attachmentUpdate = `UPDATE public.media_attachments SET "caption"=$11
-    WHERE id=$1 AND deleted IS NULL AND "media_id" IS NOT DISTINCT FROM $2 AND "vehicle_id" IS NOT DISTINCT FROM $3 AND "fuel_fill_id" IS NOT DISTINCT FROM $4 AND "odometer_reading_id" IS NOT DISTINCT FROM $5 AND "registration_id" IS NOT DISTINCT FROM $6 AND "work_record_id" IS NOT DISTINCT FROM $7 AND "squawk_id" IS NOT DISTINCT FROM $8 AND "measurement_id" IS NOT DISTINCT FROM $9 AND "measurement_set_id" IS NOT DISTINCT FROM $10 AND "service_schedule_id" IS NOT DISTINCT FROM $12 AND "event_id" IS NOT DISTINCT FROM $13 AND "logbook_entry_id" IS NOT DISTINCT FROM $14`
+    WHERE id=$1 AND deleted IS NULL AND "media_id" IS NOT DISTINCT FROM $2 AND "vehicle_id" IS NOT DISTINCT FROM $3 AND "fuel_fill_id" IS NOT DISTINCT FROM $4 AND "odometer_reading_id" IS NOT DISTINCT FROM $5 AND "registration_id" IS NOT DISTINCT FROM $6 AND "work_record_id" IS NOT DISTINCT FROM $7 AND "squawk_id" IS NOT DISTINCT FROM $8 AND "measurement_id" IS NOT DISTINCT FROM $9 AND "measurement_set_id" IS NOT DISTINCT FROM $10 AND "service_schedule_id" IS NOT DISTINCT FROM $12 AND "event_id" IS NOT DISTINCT FROM $13 AND "logbook_entry_id" IS NOT DISTINCT FROM $14 AND "tire_id" IS NOT DISTINCT FROM $15 AND "tire_mounting_id" IS NOT DISTINCT FROM $16`
 
 func attachmentArgs(id pgtype.UUID, v media.HistoryAttachment) []any {
-	return []any{id, v.MediaID, v.VehicleID, v.FuelFillID, v.OdometerReadingID, v.RegistrationID, v.WorkRecordID, v.SquawkID, v.MeasurementID, v.MeasurementSetID, v.Caption, v.ServiceScheduleID, v.EventID, v.LogbookEntryID}
+	return []any{id, v.MediaID, v.VehicleID, v.FuelFillID, v.OdometerReadingID, v.RegistrationID, v.WorkRecordID, v.SquawkID, v.MeasurementID, v.MeasurementSetID, v.Caption, v.ServiceScheduleID, v.EventID, v.LogbookEntryID, v.TireID, v.TireMountingID}
 }
 
 const metricColumns = `k."name", k."description", k."result_kind"`
@@ -269,11 +357,16 @@ func archiveGrants() []writeGrants {
 	return []writeGrants{
 		{"public.vehicles", []string{"id", "display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit"}, []string{"display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit"}},
 		{"public.odometer_readings", []string{"id", "vehicle_id", "observed_on", "reading", "unit", "observed_at", "time_zone"}, []string{"observed_on", "reading", "unit", "observed_at", "time_zone", "vehicle_id", "deleted"}},
+		{"public.wheel_sets", []string{"id", "vehicle_id", "name", "notes"}, []string{"vehicle_id", "name", "notes", "deleted"}},
+		{"public.wheels", []string{"id", "wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes"}, []string{"wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes", "deleted"}},
+		{"public.tires", []string{"id", "name", "make", "model", "size_designation", "tin", "retired_on", "notes"}, []string{"name", "make", "model", "size_designation", "tin", "retired_on", "notes", "deleted"}},
+		{"public.tire_mountings", []string{"id", "wheel_id", "tire_id", "work_record_service_id", "mounted_on", "dismounted_on", "notes"}, []string{"work_record_service_id", "mounted_on", "dismounted_on", "notes", "deleted"}},
+		{"public.wheel_changes", []string{"id", "vehicle_id", "work_record_id", "service_id", "wheel_set_id", "performed_on", "performed_at", "time_zone", "odometer_reading_id", "notes"}, []string{"work_record_id", "service_id", "wheel_set_id", "performed_on", "performed_at", "time_zone", "odometer_reading_id", "notes", "deleted"}},
 		{"public.events", []string{"id", "vehicle_id", "kind", "name", "planned_start_on", "planned_finish_on", "started_on", "finished_on", "odometer_in_id", "odometer_out_id", "notes"}, []string{"kind", "name", "planned_start_on", "planned_finish_on", "started_on", "finished_on", "odometer_in_id", "odometer_out_id", "notes", "vehicle_id", "deleted"}},
 		{"public.logbook_entries", []string{"id", "vehicle_id", "occurred_on", "occurred_at", "time_zone", "odometer_reading_id", "event_id", "author_id", "title", "body"}, []string{"occurred_on", "occurred_at", "time_zone", "odometer_reading_id", "event_id", "author_id", "title", "body", "vehicle_id", "deleted"}},
 		{"public.registrations", []string{"id", "vehicle_id", "jurisdiction", "registration_class", "plate", "issued_on", "starts_on", "expires_on", "remind_on", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes"}, []string{"jurisdiction", "registration_class", "plate", "issued_on", "starts_on", "expires_on", "remind_on", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes", "vehicle_id", "deleted"}},
 		{"public.media", []string{"id", "content_type", "original_filename", "source", "source_reference", "content"}, []string{"content_type", "original_filename", "source", "source_reference", "deleted"}},
-		{"public.media_attachments", []string{"id", "media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "caption", "service_schedule_id", "event_id", "logbook_entry_id"}, []string{"caption", "deleted"}},
+		{"public.media_attachments", []string{"id", "media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "caption", "service_schedule_id", "event_id", "logbook_entry_id", "tire_id", "tire_mounting_id"}, []string{"caption", "deleted"}},
 		{"public.metrics", []string{"id", "name", "description", "result_kind"}, []string{"name", "description", "deleted"}},
 		{"public.measurement_sets", []string{"id", "vehicle_id", "observed_on", "observed_at", "time_zone", "odometer_reading_id", "event_id", "work_record_id", "squawk_id", "notes"}, []string{"observed_on", "observed_at", "time_zone", "odometer_reading_id", "event_id", "work_record_id", "squawk_id", "notes", "vehicle_id", "deleted"}},
 		{"public.measurements", []string{"measurement_set_id", "metric_id", "position", "point", "tire_id", "value", "unit", "qualifier", "boolean_value", "notes"}, []string{"metric_id", "position", "point", "tire_id", "value", "unit", "qualifier", "boolean_value", "notes", "deleted"}},
@@ -284,6 +377,7 @@ func archiveGrants() []writeGrants {
 		{"public.squawks", []string{"id", "vehicle_id", "summary", "origin", "notes", "observed_on", "observed_at", "time_zone", "odometer_reading_id", "assigned_to", "workshop_id", "scheduled_for", "due_on", "review_on", "review_odometer", "review_unit", "event_id", "event_phase", "impact", "restriction", "reported_by", "status"}, []string{"summary", "origin", "notes", "observed_on", "observed_at", "time_zone", "odometer_reading_id", "assigned_to", "workshop_id", "scheduled_for", "due_on", "review_on", "review_odometer", "review_unit", "event_id", "event_phase", "impact", "restriction", "status", "disposition", "closed", "closed_by", "released", "released_by", "vehicle_id", "deleted"}},
 		{"public.fuel_fills", []string{"id", "vehicle_id", "odometer_reading_id", "filled_on", "filled_at", "time_zone", "volume", "volume_unit", "cost", "currency", "partial", "fuel_economy_reset", "fuel_grade", "station", "brand", "latitude", "longitude", "location_accuracy_m", "location_source", "temperature_c", "elevation_m", "payment_source", "payment_wallet", "card_present", "notes"}, []string{"odometer_reading_id", "filled_on", "filled_at", "time_zone", "volume", "volume_unit", "cost", "currency", "partial", "fuel_economy_reset", "fuel_grade", "station", "brand", "latitude", "longitude", "location_accuracy_m", "location_source", "temperature_c", "elevation_m", "payment_source", "payment_wallet", "card_present", "notes", "vehicle_id", "deleted"}},
 
+		{"public.wheel_installations", []string{"vehicle_id", "position", "wheel_id", "tire_mounting_id", "installed_change_id"}, []string{"removed_change_id", "deleted"}},
 		{"public.work_record_services", []string{"work_record_id", "service_id", "notes", "service_schedule_id", "occurrence", "schedule_vehicle_id"}, []string{"notes", "deleted", "service_schedule_id", "occurrence", "schedule_vehicle_id"}},
 		{"public.work_record_squawks", []string{"work_record_id", "vehicle_id", "squawk_id", "outcome"}, []string{"outcome", "deleted"}},
 		{"public.work_record_technicians", []string{"work_record_id", "user_id"}, []string{"deleted"}},

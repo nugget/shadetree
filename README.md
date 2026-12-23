@@ -43,6 +43,12 @@ Link preparation and follow-up squawks, find fills between actual trip
 dates and keep notes or photos in the vehicle logbook. A pad check after
 unloading can still point to the track day.
 
+[Track wheels and tires](docs/design.md#wheels-and-tires) across street,
+rain and track sets. Record a rotation or swap at one odometer reading.
+Shadetree calculates mileage from readings taken while each tire was
+on the vehicle and flags incomplete totals. Keep replacement receipts
+and wear measurements with each tire.
+
 Record a [measurement](docs/design.md#measurement-records) at any time.
 Save one tread depth, all four pad thicknesses or a whole oil analysis
 together. Attach a photo to one reading or a lab report to the set.
@@ -73,10 +79,10 @@ just install-check
 ```
 
 The check creates a test vehicle, a registration, a track day, a logbook
-entry, a pad check, a scheduled service, a fill with an odometer reading
-and an attached file. It restores a backup into a second database, checks
-read-only access, retries the writes as a member and compares the
-downloaded file byte for byte.
+entry, a pad check, a scheduled service, a mounted tire, a fill with an
+odometer reading and an attached file. It restores a backup into a second
+database, checks read-only access, retries the writes as a member and
+compares the downloaded file byte for byte.
 It removes both stacks and their volumes when it finishes.
 
 For a persistent development setup, [start a local archive](docs/install.md#fresh-compose-install)
@@ -102,7 +108,7 @@ retry an uncertain submission and find the evidence again.
    against PostgreSQL grants and test the API with synthetic records.
 4. **API.** The interactive reference covers the fleet, fuel, odometer,
    registrations, events, logbook entries, workshop history, squawks,
-   measurements and attachments.
+   measurements, wheels, tires and attachments.
    It shows the required role for each operation. Service schedules use
    completed work to calculate the next deadlines across the fleet.
 5. **Operation.** Rehearse first boot, account creation and recovery with

@@ -209,6 +209,37 @@ check_milestone() {
     esac
 }
 check_milestone
+# The later fuel reading establishes the distance on an installed tire.
+record_wheels() {
+    rim=$(record_id "$(request wheels -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000013' --data '{"name":"Track A"}')")
+    tire=$(record_id "$(request tires -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000014' --data '{"name":"Summer A"}')")
+    test -n "$rim"
+    test -n "$tire"
+    mounting=$(record_id "$(request tire-mountings -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000015' \
+        --data '{"wheel_id":"'"$rim"'","tire_id":"'"$tire"'","mounted_on":"2025-12-31"}')")
+    meter=$(record_id "$(request odometer-readings -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000016' \
+        --data '{"vehicle_id":"'"$vehicle"'","observed_on":"2025-12-31","reading":100,"unit":"mi"}')")
+    test -n "$mounting"
+    test -n "$meter"
+    change=$(record_id "$(request wheel-changes -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000017' \
+        --data '{"vehicle_id":"'"$vehicle"'","performed_on":"2025-12-31","odometer_reading_id":"'"$meter"'",
+            "positions":[{"position":"left_front","wheel_id":"'"$rim"'","tire_mounting_id":"'"$mounting"'"}]}')")
+    test -n "$change"
+}
+record_wheels
+wheel_ids="$rim $tire $mounting $meter $change"
+installations=$(request "vehicles/$vehicle/wheel-installations")
+mileage=$(request tire-mileage)
+case "$mileage" in
+    *"$tire"*'"known_miles":23.0000'*'"incomplete":false'*'"installed":true'*) ;;
+    *) echo "missing tire mileage" >&2; exit 1 ;;
+esac
+readings=$(request "vehicles/$vehicle/odometer-readings")
 # A backup must preserve a downgrade even when the token and receipt predate it.
 compose fresh exec -T shadetree /shadetree user set-role editor --viewer >/dev/null
 compose fresh exec -T postgres pg_dump -U postgres -Fc shadetree > "$work/archive.dump"
@@ -225,6 +256,8 @@ test "$(request vehicles)" = "$fleet"
 check_renewal
 check_event
 check_milestone
+test "$(request tire-mileage)" = "$mileage"
+test "$(request "vehicles/$vehicle/wheel-installations")" = "$installations"
 test "$(request "measurement-sets/$set_id")" = "$measurements"
 denied=$(create --no-fail --output /dev/null --write-out '%{http_code}')
 if [ "$denied" != 403 ]; then
@@ -232,6 +265,8 @@ if [ "$denied" != 403 ]; then
     exit 1
 fi
 compose restore exec -T shadetree /shadetree user set-role editor --member >/dev/null
+record_wheels
+test "$rim $tire $mounting $meter $change" = "$wheel_ids"
 replay=$(create)
 replayed_purchase=$(purchase)
 replayed_upload=$(upload)
@@ -263,4 +298,4 @@ if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
     echo "restored vehicle, history, attachment or retry receipts differ" >&2
     exit 1
 fi
-echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, original file, attachment and retry receipts."
+echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, tire mileage, original file, attachment and retry receipts."

@@ -347,7 +347,7 @@ func TestMeasurementUpgrade(t *testing.T) {
 		"UPDATE media_attachments SET measurement_id=NULL WHERE false",
 		"UPDATE media_attachments SET measurement_set_id=NULL WHERE false",
 		"UPDATE measurement_sets SET added_by=NULL WHERE false",
-		"SELECT name FROM tires",
+		"SELECT cost FROM expenses",
 		"DELETE FROM measurements WHERE false",
 	} {
 		_, err := app.Exec(ctx, q)

@@ -59,6 +59,10 @@ cover metrics, sets, individual readings and evidence for both levels.
 cover vehicle rules, service milestone credits and handbook attachments.
 [Event and logbook grants](../internal/database/migrations/0012_events_logbook.sql)
 cover both records, their attachments and event links on squawks.
+[Wheel and tire grants](../internal/database/migrations/0013_wheels_tires.sql)
+cover equipment, mountings, changes, installations, mileage and receipts.
+[Installation bounds](../internal/database/migrations/0014_wheel_distance_bounds.sql)
+exclude readings outside a wheel's time on the vehicle from tire mileage.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -407,12 +411,14 @@ in `If-Match` and no request body. Each URL starts with `/api/v1`.
 | --- | --- |
 | `/services/{id}`, `/workshops/{id}` and `/metrics/{id}` | Retires a definition. Its name and past uses remain visible. |
 | `/service-schedules/{id}` | Hides the rule and its attachments. Active milestone credit blocks withdrawal. Disable the rule to keep the credit. |
-| `/work-records/{id}` | Hides the visit, its service credit and its attachments. Correct linked measurements first. Odometer readings and squawks remain. |
+| `/work-records/{id}` | Hides the visit, its service credit and its attachments. Unlink measurements, mountings and wheel changes first. Readings and squawks remain. |
 | `/squawks/{id}` | Hides the report and its attachments. Release any hold and correct active visit and measurement links first. |
 | `/measurement-sets/{id}` | Hides the observation, all readings and their attachments. |
 | `/measurement-sets/{id}/readings/{reading_id}` | Hides one reading and its attachments. Use the set ETag. Withdraw the whole set for its last reading. |
 | `/events/{id}` | Hides the event and its attachments. Correct or withdraw active links first. Fills and odometer readings remain. |
 | `/logbook-entries/{id}` | Hides the entry and its attachments. Any linked event and reading remain. |
+| `/wheel-sets/{id}`, `/wheels/{id}`, `/tires/{id}` and `/tire-mountings/{id}` | Hides an unused record and its attachments. Retire used wheels and tires with PUT. |
+| `/wheel-changes/{id}` | Undoes the latest swap on that vehicle. The previous assemblies must still be available. |
 | `/registrations/{id}` | Hides the term and its attachments. The renewal list reflects the remaining terms. |
 | `/fuel-fills/{id}` | Hides the purchase and its attachments. The reading stays available for another fill on that vehicle. |
 | `/odometer-readings/{id}` | Hides the reading and its attachments. An active fill, vehicle checkpoint or other record using the value blocks withdrawal with 422. Correct that record first. |
@@ -748,6 +754,106 @@ Conflicting readings with no known order leave mileage unknown. A rolling
 rule with no completed work needs explicit first limits or an anchor to
 establish a first cycle. An incomplete archive alone cannot do that.
 
+## Wheels and tires
+
+A **mounting** lasts from the time a tire goes onto a rim until it comes
+off that rim. An **installation** lasts while the assembly occupies one
+position on a vehicle. A track tire can stay mounted all winter in storage
+without accumulating any distance.
+
+Use these collections under `/api/v1`. GET lists retained items, including
+retired ones. POST with a fresh `Idempotency-Key` creates one. Append
+`/{id}` to GET the editable record and its ETag, PUT a replacement or
+DELETE an unused record.
+
+| Collection | What to record |
+| --- | --- |
+| `/wheel-sets` | A name such as Street, Rain or Track. The usual `vehicle_id` is optional. |
+| `/wheels` | One rim with a name, optional `wheel_set_id`, marked size and serial number. |
+| `/tires` | One physical tire with a name, marked size and optional `tin`. Identical markings can belong to different tires. |
+| `/tire-mountings` | A fixed `wheel_id` and `tire_id` pair. Omit `mounted_on` if unknown. Leave `dismounted_on` empty until the tire comes off the rim. |
+
+### Record a swap
+
+Enter changes oldest first for each vehicle, including same-day swaps.
+POST to `/api/v1/wheel-changes` with a fresh key. List only affected
+positions. For example, the following change replaces both front wheels
+at one odometer reading. Substitute IDs from your archive.
+
+```json
+{
+  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+  "performed_on": "2026-01-02",
+  "odometer_reading_id": "01947b6a-cb00-7000-8000-000000000002",
+  "positions": [
+    {
+      "position": "left_front",
+      "wheel_id": "01947b6a-cb00-7000-8000-000000000082",
+      "tire_mounting_id": "01947b6a-cb00-7000-8000-000000000084"
+    },
+    {
+      "position": "right_front",
+      "wheel_id": "01947b6a-cb00-7000-8000-000000000092",
+      "tire_mounting_id": "01947b6a-cb00-7000-8000-000000000094"
+    }
+  ]
+}
+```
+
+Use consistent position names, including `right_rear_outer` where needed.
+A rotation lists each wheel at its destination. The change closes all
+outgoing periods before installing the incoming wheels. All positions
+succeed or fail together. Include the current mounting when one exists.
+Omit the reading when unknown. A supplied `wheel_set_id` must contain
+every incoming wheel. Later regrouping leaves history intact.
+
+A wheel can move to another vehicle at the instant it comes off the first.
+The two periods cannot overlap. Shadetree compares exact times when both
+are known and uses local dates otherwise. A date-only handoff can happen
+on the same day.
+
+To remove a wheel for storage, use `{"position":"left_front","remove":true}`.
+To replace the tire on that rim, first record the removal, PUT the old
+mounting with `dismounted_on`, then create a new tire and mounting and
+record the installation. Both changes can use the same day and reading.
+Set `retired_on` on the old tire to keep its history.
+
+A change can stand alone or link to a performed service on the vehicle
+with `work_record_id` and `service_id` together. A mounting can link to
+the individual `work_record_service_id` from the vehicle's service credits.
+Only completed work earns credit. Unlink the change or mounting before
+removing the service from the visit.
+
+GET `/vehicles/{id}/wheel-changes` for the vehicle's latest changes first.
+GET `/wheel-changes/{id}` and use its ETag to correct dates, meter links,
+notes or service links with PUT. Keep the same vehicle and preserve order.
+Only the latest change can have its positions corrected or be withdrawn.
+You can correct the incoming wheel even if the outgoing wheel is now
+on another vehicle. Omit a position to restore its previous assembly.
+Withdrawal restores all previous positions. Both operations fail if
+an assembly they need to restore is unavailable.
+
+### Read tire mileage and evidence
+
+- GET `/vehicles/{id}/wheel-installations` for current positions followed
+  by history. Follow `next_offset` here and on the changes list.
+  `from_reading_id` and `through_reading_id` identify the evidence for
+  `distance_km`. An open period uses the latest unambiguous later reading.
+  Both readings must fall within the installation period, including its
+  endpoints. Missing, ambiguous, reversed or out-of-period evidence leaves
+  distance unknown. Reading IDs stay visible for corrections. Editing a
+  reading or a checkpoint recalculates the distance.
+- GET `/tire-mileage` for each tire's `known_miles` and `known_km`, rounded
+  once after summing measured periods. Check `incomplete` before quoting a
+  total. No measured periods means both totals are absent. A measured zero
+  remains zero. `installed` shows whether the tire is on a vehicle.
+- Attach a receipt using `tire_id` or `tire_mounting_id`. GET
+  `/tires/{id}/media-attachments` for both kinds of evidence even before
+  installation. A vehicle's attachment history includes each link once
+  when the tire or mounting has been used there.
+- Use `tire_id` on a [measurement](#measurement-records) for tread depth
+  or durometer readings, including checks between track days.
+
 ## Measurement records
 
 Save the readings taken together in one set. A single spot check is a
@@ -790,12 +896,13 @@ For a pad check, use the same metric with positions `left_front`,
 `right_front`, `left_rear` and `right_rear`. Set `point` to distinguish
 inner and outer pads when measured separately. See **Record a measurement
 set** in the [interactive reference](install.md#interactive-api-reference).
-A reading can identify a known `tire_id` even while the tire is in storage.
+A reading can identify a [tire](#wheels-and-tires) by `tire_id` even while
+it is in storage.
 
 Link a set to a known `work_record_id`, `squawk_id`, `odometer_reading_id`
 or `event_id` on the same vehicle. Links are optional and explicit.
 An inspection after unloading can refer to a track day several days
-earlier. See [events](#events-and-logbook). Tire creation has no API route yet.
+earlier. See [events](#events-and-logbook).
 A measurement does not close a squawk, release a restriction or grant
 service credit.
 
@@ -844,7 +951,8 @@ as for vehicle history.
 
    For other targets, use `registration_id`, `odometer_reading_id`, `vehicle_id`,
    `work_record_id`, `squawk_id`, `service_schedule_id`, `event_id`,
-   `logbook_entry_id`, `measurement_set_id` or `measurement_id`.
+   `logbook_entry_id`, `tire_id`, `tire_mounting_id`, `measurement_set_id`
+   or `measurement_id`.
    Use the set ID for a shared report or the reading ID for a detail photo.
    Each link has its own optional caption. A second active link for
    the same pair returns 422.

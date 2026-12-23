@@ -1,0 +1,99 @@
+package api
+
+import (
+	"reflect"
+	"testing"
+
+	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/wheel"
+)
+
+func addWheelSchemas(t *testing.T, schemas map[string]any) {
+	t.Helper()
+	for name, typ := range map[string]reflect.Type{
+		"WheelSet":     reflect.TypeFor[wheel.Set](),
+		"Wheel":        reflect.TypeFor[wheel.Wheel](),
+		"Tire":         reflect.TypeFor[wheel.Tire](),
+		"TireMounting": reflect.TypeFor[wheel.Mounting](),
+		"WheelChange":  reflect.TypeFor[wheel.Change](),
+		"Fitment":      reflect.TypeFor[wheel.Fitment](),
+	} {
+		schemas[name] = objectSchema(t, responseSchema, typ)
+		schemas[name+"Input"] = objectSchema(t, requestSchema, typ)
+	}
+	for name, typ := range map[string]reflect.Type{
+		"WheelSetEntry":       reflect.TypeFor[store.SetEntry](),
+		"WheelEntry":          reflect.TypeFor[store.WheelEntry](),
+		"TireEntry":           reflect.TypeFor[store.TireEntry](),
+		"TireMountingEntry":   reflect.TypeFor[store.MountingEntry](),
+		"WheelChangeEntry":    reflect.TypeFor[store.ChangeEntry](),
+		"InstallationEntry":   reflect.TypeFor[store.InstallationEntry](),
+		"TireMileage":         reflect.TypeFor[wheel.Mileage](),
+		"WheelSets":           reflect.TypeFor[wheelSetsResponse](),
+		"Wheels":              reflect.TypeFor[wheelsResponse](),
+		"Tires":               reflect.TypeFor[tiresResponse](),
+		"TireMountings":       reflect.TypeFor[mountingsResponse](),
+		"WheelChangeHistory":  reflect.TypeFor[wheelChangesResponse](),
+		"InstallationHistory": reflect.TypeFor[installationsResponse](),
+		"TireMileageList":     reflect.TypeFor[tireMileageResponse](),
+	} {
+		schemas[name] = objectSchema(t, responseSchema, typ)
+	}
+}
+
+func wheelListSchema(t *testing.T, typ reflect.Type) map[string]any {
+	t.Helper()
+	name := map[reflect.Type]string{
+		reflect.TypeFor[[]store.SetEntry]():          "WheelSetEntry",
+		reflect.TypeFor[[]store.WheelEntry]():        "WheelEntry",
+		reflect.TypeFor[[]store.TireEntry]():         "TireEntry",
+		reflect.TypeFor[[]store.MountingEntry]():     "TireMountingEntry",
+		reflect.TypeFor[[]store.ChangeEntry]():       "WheelChangeEntry",
+		reflect.TypeFor[[]store.InstallationEntry](): "InstallationEntry",
+		reflect.TypeFor[[]wheel.Mileage]():           "TireMileage",
+		reflect.TypeFor[[]wheel.Fitment]():           "Fitment",
+	}[typ]
+	if name == "" {
+		return workListSchema(t, typ)
+	}
+	prop := map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/" + name}}
+	switch name {
+	case "WheelChangeEntry", "InstallationEntry":
+		prop["maxItems"] = store.HistoryPageSize
+	case "Fitment":
+		prop["minItems"] = 1
+	}
+	return prop
+}
+
+func describeWheelField(typ reflect.Type, name string, prop map[string]any, direction schemaDirection) {
+	switch name {
+	case "work_record_service_id":
+		prop["description"] = "Individual performed service ID from the vehicle's service credits."
+	case "positions":
+		prop["description"] = "Include each affected position once. Omitted positions stay in place."
+		if direction == requestSchema {
+			prop["items"] = map[string]string{"$ref": "#/components/schemas/FitmentInput"}
+		}
+	case "position":
+		if typ == reflect.TypeFor[wheel.Fitment]() || typ == reflect.TypeFor[store.InstallationEntry]() {
+			prop["pattern"] = "^[a-z][a-z0-9_]*$"
+			prop["description"] = "Consistent corner name such as left_front or right_rear_outer."
+		}
+	case "retired_on":
+		switch typ {
+		case reflect.TypeFor[wheel.Wheel](), reflect.TypeFor[wheel.Tire](), reflect.TypeFor[store.TireEntry](), reflect.TypeFor[store.WheelEntry]():
+			prop["description"] = "Last day of use. Finish installations and dismount the tire first."
+		}
+	case "incomplete":
+		if typ == reflect.TypeFor[wheel.Mileage]() {
+			prop["description"] = "True when any period lacks a supported distance or the tire has no recorded use."
+		}
+	}
+}
+
+func constrainFitment(schema map[string]any) {
+	schema["if"] = map[string]any{"required": []string{"remove"}, "properties": map[string]any{"remove": map[string]any{"const": true}}}
+	schema["then"] = map[string]any{"properties": map[string]any{"wheel_id": map[string]string{"type": "null"}, "tire_mounting_id": map[string]string{"type": "null"}}}
+	schema["else"] = map[string]any{"required": []string{"wheel_id"}, "properties": map[string]any{"wheel_id": map[string]string{"type": "string"}}}
+}

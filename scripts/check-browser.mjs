@@ -216,6 +216,8 @@ async function check() {
   await visible('#settings');
   await fits('settings');
   await fill('[name=name]', 'Test workshop');
+  const contactEmail = '#settings input[name=email][type=email][data-1p-ignore]';
+  await fill(contactEmail, 'workshop@example.com');
   await evaluate(`{
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 16;
@@ -236,6 +238,7 @@ async function check() {
   await click('#settings .primary');
   await text('.brand', 'Test workshop');
   await visible('#settings');
+  if (await evaluate(selector(contactEmail) + '.value') !== 'workshop@example.com') throw new Error('Lost workshop email');
   if (await evaluate(selector('[name=registration_warning_days]') + '.value') !== '0') throw new Error('Lost zero');
   await fill('[name=registration_warning_days]', '');
   await click('#settings .primary');

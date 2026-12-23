@@ -2,9 +2,7 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -165,14 +163,8 @@ func checkSetSize(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
 	if err := tx.QueryRow(ctx, setByID, id).Scan(setDest(&saved)...); err != nil {
 		return recordError(err)
 	}
-	data, err := json.Marshal(saved)
-	if err != nil {
-		return fmt.Errorf("encode saved measurement set: %w", err)
-	}
-	if len(data)+1 > MaxMeasurementSetBytes { // GET includes the encoder's final newline.
-		return validation.Error("the complete measurement set including reading IDs must fit in 128 KiB")
-	}
-	return nil
+	return checkReplacementSize(saved, MaxMeasurementSetBytes,
+		"the complete measurement set including reading IDs must fit in 128 KiB")
 }
 
 func saveResults(ctx context.Context, tx pgx.Tx, setID pgtype.UUID, old, next []measurement.Reading) error {

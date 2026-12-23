@@ -48,7 +48,7 @@ func TestEventUpgrade(t *testing.T) {
 		"UPDATE logbook_entries SET changed_by=NULL WHERE false",
 		"UPDATE media_attachments SET event_id=NULL WHERE false",
 		"UPDATE media_attachments SET logbook_entry_id=NULL WHERE false",
-		"SELECT event_id FROM expenses",
+		"UPDATE media_attachments SET expense_id=NULL WHERE false",
 		"DELETE FROM events WHERE false",
 		"DELETE FROM logbook_entries WHERE false",
 	} {

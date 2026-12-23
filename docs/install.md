@@ -66,8 +66,9 @@ or a production server for these tests.
 Run `just install-check` to try first boot and recovery with disposable
 data. It builds the local amd64 image, issues a member token and
 creates a vehicle, a registration, a track day, a logbook entry, a pad
-check, a scheduled inspection, a mounted tire, a fill with a reading and
-an attached file over HTTP. It compares event links and matching fills,
+check, a scheduled inspection with a split bill, a warranty purchase, a
+mounted tire, a fill with a reading and an attached file over HTTP.
+It compares the costs, event links and matching fills,
 the sticker deadline, next service milestone, installed wheel, tire mileage,
 reading IDs and exact measurements before and after recovery.
 It changes the account to viewer, restores a dump into a second project
@@ -177,7 +178,7 @@ the notice to the expiring term and the receipt to the new one. See
 [registration renewals](design.md#registration-renewals).
 
 Use **Plan or record an event** to save a trip or track day. Copy the ID
-into `event_id` on a squawk, measurement set or logbook entry. Use
+into `event_id` on a squawk, measurement set, logbook entry or expense. Use
 **Find fills during an event** after saving both actual dates.
 See [events and logbook](design.md#events-and-logbook).
 
@@ -196,6 +197,11 @@ For [maintenance reminders](design.md#service-schedules), use **Define a
 service schedule** with an existing vehicle and service. Set `enabled` to
 true and use **Check fleet service reminders**. A rolling rule without
 known work or an explicit first cycle shows `unknown`.
+
+Use **Record a standalone expense** for a purchase such as an extended
+warranty. For a mixed shop bill, enter the total and `splits` on the
+visit. **List work costs** shows each share once. See
+[expenses and work costs](design.md#expenses-and-work-costs).
 
 For a [pad check](design.md#measurement-records), use **List measurement
 metrics** to find the thickness metric or **Define a measurement metric**
@@ -304,7 +310,7 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
 download original files, including receipt details and embedded photo
 locations. Tokens also grant access to full profiles, odometer readings,
 fuel fills, registrations, events, logbook entries, workshop history,
-schedules, measurements, wheels, tires and attachments.
+schedules, measurements, wheels, tires, expenses, work costs and attachments.
 Revoke tokens whose holders should have less access. There is no
 summary-only token scope.
 
@@ -312,6 +318,15 @@ New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0015` grants access to standalone expenses, their attachments,
+visit splits and the work cost report. All enabled accounts can read
+these records, including payment labels. Clients editing visits must
+preserve any existing `splits` or explicitly send `[]` to clear them.
+Omitting an existing allocation returns 422. Unsplit visits keep the
+same JSON shape. A visit or expense whose individual GET would exceed
+the 64 KiB PUT limit now returns 422 on write. Shorten the notes or
+combine similar shares before retrying. No new settings are required.
 
 Migration `0014` updates the wheel distance view. A tire can show fewer
 known miles or an incomplete total if a reading falls outside an installation.

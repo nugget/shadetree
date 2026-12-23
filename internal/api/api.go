@@ -97,6 +97,12 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"DELETE /api/v1/events/{id}":         {store.Admin, withdrawRecord(s, store.WithdrawEvent)},
 		"GET /api/v1/events/{id}/fuel-fills": {store.Viewer, listHistory(s, store.EventFills, fillPage)},
 
+		"GET /api/v1/vehicles/{id}/expenses":        {store.Viewer, listHistory(s, store.ExpenseHistory, expensePage)},
+		"POST /api/v1/expenses":                     {store.Member, createRecord(s, store.CreateExpense)},
+		"GET /api/v1/expenses/{id}":                 {store.Viewer, readRecord(s, store.Expense)},
+		"PUT /api/v1/expenses/{id}":                 {store.Member, editRecord(s, store.ReplaceExpense)},
+		"PATCH /api/v1/expenses/{id}":               {store.Member, editRecord(s, store.ReassignExpense)},
+		"DELETE /api/v1/expenses/{id}":              {store.Admin, withdrawRecord(s, store.WithdrawExpense)},
 		"GET /api/v1/vehicles/{id}/logbook-entries": {store.Viewer, listHistory(s, store.LogbookHistory, logbookPage)},
 		"POST /api/v1/logbook-entries":              {store.Member, createRecord(s, store.CreateLogbookEntry)},
 		"GET /api/v1/logbook-entries/{id}":          {store.Viewer, readRecord(s, store.LogbookEntry)},
@@ -133,6 +139,7 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"DELETE /api/v1/service-schedules/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawSchedule)},
 
 		"GET /api/v1/vehicles/{id}/work-records":    {store.Viewer, listHistory(s, store.WorkHistory, visitPage)},
+		"GET /api/v1/vehicles/{id}/work-costs":      {store.Viewer, listHistory(s, store.WorkCosts, workCostPage)},
 		"GET /api/v1/vehicles/{id}/service-credits": {store.Viewer, listHistory(s, store.ServiceCredits, creditPage)},
 		"POST /api/v1/work-records":                 {store.Member, createRecord(s, store.CreateWorkRecord)},
 		"GET /api/v1/work-records/{id}":             {store.Viewer, readRecord(s, store.WorkRecord)},

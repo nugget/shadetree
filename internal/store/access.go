@@ -16,6 +16,7 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 		FROM pg_catalog.pg_class WHERE oid IN ('public.api_tokens'::regclass,
 		'public.users'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
 		'public.metrics'::regclass,'public.measurement_sets'::regclass,'public.measurements'::regclass,
+        'public.expenses'::regclass,'public.work_record_splits'::regclass,'public.work_costs'::regclass,
         'public.events'::regclass,'public.logbook_entries'::regclass,'public.tires'::regclass,
         'public.wheel_sets'::regclass,'public.wheels'::regclass,'public.tire_mountings'::regclass,
         'public.wheel_changes'::regclass,'public.wheel_installations'::regclass,
@@ -54,6 +55,7 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
         AND has_table_privilege('public.api_writes','SELECT')
         AND has_table_privilege('public.wheel_installation_distances','SELECT')
         AND has_table_privilege('public.tire_mileage','SELECT')
+        AND has_table_privilege('public.work_costs','SELECT')
         AND has_table_privilege('public.technicians','SELECT')
         AND has_table_privilege('public.vehicle_restrictions','SELECT')
         AND has_table_privilege('public.registration_renewals','SELECT')

@@ -223,7 +223,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 				continue
 			case reflect.TypeFor[wheel.Set](), reflect.TypeFor[wheel.Wheel](), reflect.TypeFor[wheel.Tire](), reflect.TypeFor[wheel.Mounting](), reflect.TypeFor[wheel.Checkpoint](), reflect.TypeFor[wheel.Change](), reflect.TypeFor[wheel.Installation]():
 				continue
-			case reflect.TypeFor[vehicle.Event](), reflect.TypeFor[vehicle.LogbookEntry]():
+			case reflect.TypeFor[vehicle.Expense](), reflect.TypeFor[vehicle.Event](), reflect.TypeFor[vehicle.LogbookEntry]():
 				continue
 			case reflect.TypeFor[vehicle.Registration](), reflect.TypeFor[fuel.Fill](), reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[media.Metadata](), reflect.TypeFor[media.HistoryAttachment]():
 				continue
@@ -275,7 +275,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 	}
 	if typ == reflect.TypeFor[media.HistoryAttachment]() || typ == reflect.TypeFor[store.AttachmentEntry]() {
 		var targets []any
-		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id", "event_id", "logbook_entry_id", "tire_id", "tire_mounting_id"} {
+		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id", "event_id", "logbook_entry_id", "tire_id", "tire_mounting_id", "expense_id"} {
 			targets = append(targets, map[string]any{"required": []string{name}, "properties": map[string]any{name: map[string]string{"type": "string"}}})
 		}
 		schema["oneOf"] = targets
@@ -436,7 +436,7 @@ func decimalSchema(t *testing.T, name string) map[string]any {
 		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 10000000000
 	case "due_odometer":
 		prop["description"] = "Absolute target in distance_unit, rounded to four decimal places after conversion."
-	case "reading", "cost", "review_odometer":
+	case "reading", "cost", "review_odometer", "amount":
 		prop["minimum"], prop["exclusiveMaximum"] = 0, 10000000000
 		if name == "cost" {
 			prop["description"] = "Total paid in major units of the recorded currency."

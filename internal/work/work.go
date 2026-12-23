@@ -70,12 +70,14 @@ type Attempt struct {
 
 // Record saves a visit and its relationships together. Each ID may occur
 // once per list. Technicians are explicit participant account IDs, independent
-// of who transcribed the work. An empty list means no links of that kind.
+// of who transcribed the work. Optional splits allocate the entire cost
+// without affecting service credit. Send an empty list to clear one.
 type Record struct {
 	Visit
 	Services    []Performed   `json:"services,omitempty"`
 	Technicians []pgtype.UUID `json:"technicians,omitempty"`
 	Squawks     []Attempt     `json:"squawks,omitempty"`
+	Splits      []Split       `json:"splits,omitempty"`
 }
 
 // Validate checks the provider, dates, cost, classification and unique
@@ -120,7 +122,10 @@ func (r Record) Validate() error {
 			return validation.Error("supply a schedule and positive occurrence together on completed work")
 		}
 	}
-	return validation.Cost(r.Cost, r.Currency)
+	if err := validation.Cost(r.Cost, r.Currency); err != nil {
+		return err
+	}
+	return validateSplits(r.Cost, r.Splits)
 }
 
 func unique[T any](items []T, key func(T) pgtype.UUID) bool {

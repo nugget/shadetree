@@ -63,6 +63,8 @@ cover both records, their attachments and event links on squawks.
 cover equipment, mountings, changes, installations, mileage and receipts.
 [Installation bounds](../internal/database/migrations/0014_wheel_distance_bounds.sql)
 exclude readings outside a wheel's time on the vehicle from tire mileage.
+[Expense and work cost grants](../internal/database/migrations/0015_expenses_work_costs.sql)
+cover standalone purchases, their receipts, visit splits and the cost report.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -328,7 +330,8 @@ optional field on PUT clears it.
   date returns an empty `fills` array. Overlapping events can show the
   same purchase. Correcting the dates updates the results immediately.
 - Use `event_id` explicitly on a [measurement set](#measurement-records)
-  or logbook entry. A pad check three days after the track day keeps its
+  or logbook entry and on an [expense](#expenses-and-work-costs) such as
+  an advance entry fee. A pad check three days after the track day keeps its
   own observation date. A note on the track day can remain unrelated.
 - Attach a route file or photo with `event_id`. For a dated photo entry,
   POST `vehicle_id` and `occurred_on`, then attach the original with
@@ -411,11 +414,12 @@ in `If-Match` and no request body. Each URL starts with `/api/v1`.
 | --- | --- |
 | `/services/{id}`, `/workshops/{id}` and `/metrics/{id}` | Retires a definition. Its name and past uses remain visible. |
 | `/service-schedules/{id}` | Hides the rule and its attachments. Active milestone credit blocks withdrawal. Disable the rule to keep the credit. |
-| `/work-records/{id}` | Hides the visit, its service credit and its attachments. Unlink measurements, mountings and wheel changes first. Readings and squawks remain. |
+| `/work-records/{id}` | Hides the visit, its costs, service credit and attachments. Unlink measurements, mountings and wheel changes first. Readings and squawks remain. |
 | `/squawks/{id}` | Hides the report and its attachments. Release any hold and correct active visit and measurement links first. |
 | `/measurement-sets/{id}` | Hides the observation, all readings and their attachments. |
 | `/measurement-sets/{id}/readings/{reading_id}` | Hides one reading and its attachments. Use the set ETag. Withdraw the whole set for its last reading. |
 | `/events/{id}` | Hides the event and its attachments. Correct or withdraw active links first. Fills and odometer readings remain. |
+| `/expenses/{id}` | Hides the expense and its attachments. Any linked event remains. |
 | `/logbook-entries/{id}` | Hides the entry and its attachments. Any linked event and reading remain. |
 | `/wheel-sets/{id}`, `/wheels/{id}`, `/tires/{id}` and `/tire-mountings/{id}` | Hides an unused record and its attachments. Retire used wheels and tires with PUT. |
 | `/wheel-changes/{id}` | Undoes the latest swap on that vehicle. The previous assemblies must still be available. |
@@ -441,8 +445,8 @@ If a record was filed under the wrong vehicle, PATCH its individual URL
 with `Content-Type: application/json` and its current quoted ETag in
 `If-Match`. Members and administrators can make this correction. Send only
 `{"vehicle_id":"01947b6a-cb00-7000-8000-000000000009"}` for a registration, an
-independent reading, an unlinked work record, measurement set, event or
-logbook entry, or a fill without a reading.
+standalone reading, a fill without a reading or an unlinked work record,
+measurement set, event, logbook entry or expense.
 A [squawk](#squawks) uses a reassignment decision with notes. Vehicle-specific
 links can prevent a move even when the linked record has been withdrawn.
 
@@ -657,16 +661,91 @@ and their outcomes too. A visit leaves the report open. Read the squawk
 again after linking a visit, then PATCH a closure if appropriate.
 
 GET `/work-records/{id}` for the editable visit and PUT its full
-replacement. Include existing service, technician and squawk lists.
-Send `[]` to clear a list. Removing and later restoring a link retains
-its original ID and creator. The version covers all three lists.
+replacement. The version covers the visit, services, technicians, squawk
+outcomes and cost splits. Repeat each existing list or send `[]` to clear
+it. Restoring a service, technician or squawk link retains its original
+ID and creator. A changed cost allocation replaces the whole split.
 
 GET `/vehicles/{id}/work-records` for jobs, newest completion or start
 first. GET `/vehicles/{id}/service-credits` for services performed on
 completed jobs. A credit links the visit, service, completion date and
 outgoing reading, falling back to intake. Follow `next_offset` on
 vehicle histories as for [fuel fills](#vehicle-history-api).
-The API does not yet allocate invoice costs.
+
+## Expenses and work costs
+
+Work records and expenses must fit in 64 KiB both as submitted and as
+returned by the individual GET. An oversized request returns 413. If the
+stored amounts with four decimal places or escaped text would push the
+response over the limit, POST or PUT returns 422 and saves nothing.
+Shorten the notes or combine shares with the same classification.
+
+Keep each cost with the transaction that incurred it. Fuel, registrations
+and shop visits already hold their totals. For a separate purchase such
+as an extended warranty, POST `/api/v1/expenses` with a new
+`Idempotency-Key` and a body like this one.
+
+```json
+{
+  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+  "incurred_on": "2026-03-01",
+  "description": "Extended warranty",
+  "category": "Warranty",
+  "cost": 1250,
+  "currency": "USD",
+  "expected": true
+}
+```
+
+The vehicle, local transaction day and description are required. Coverage
+can start later. Choose a `category` for the garage. Include `vendor`,
+`payment_source`, `payment_wallet`, `card_present` and `notes` as known.
+Use a card nickname and omit account numbers. Zero means free. Omit an
+unknown cost, currency or expectation. Use an original ISO 4217 currency
+code. An optional `event_id` links the purchase to the same vehicle even
+outside the event dates.
+
+GET `/api/v1/vehicles/{id}/expenses` for standalone purchases, newest
+transaction day first. Follow `next_offset` to continue. Use the returned
+`id` as `expense_id` on a receipt. GET `/api/v1/expenses/{id}` for a full
+replacement with PUT and the current ETag. Clear the event link before
+[moving the expense](#correcting-the-vehicle). Its receipts follow it.
+
+For one shop invoice that covers both an oil change and an unexpected
+repair, add these fields to the [work record](#work-records).
+
+```json
+{
+  "cost": 85.25,
+  "currency": "USD",
+  "work_kind": "mixed",
+  "splits": [
+    {"amount": 65.25, "work_kind": "maintenance", "expected": true},
+    {"amount": 20, "work_kind": "repair", "expected": false}
+  ]
+}
+```
+
+Leave out `splits` when the allocation is unknown. Otherwise supply the
+total and all shares together. Amounts must be nonnegative and add up
+exactly in the visit currency, with up to four decimal places. A share
+can specify `maintenance`, `repair` or `modification` and independently
+say whether the cost was expected. Omitted classifications stay unknown.
+The visit keeps one invoice, payment and set of service credits.
+
+GET `/api/v1/vehicles/{id}/work-costs` to total workshop spending. Each
+`work_costs` row includes `work_record_id` and `split_status`.
+
+| Status | Amount to count |
+| --- | --- |
+| `unsplit` | The visit cost once, if known. |
+| `split` | Each share once. The visit total is already accounted for. |
+| `unbalanced` | The visit cost once, if known. Review the existing allocation. |
+
+Follow `next_offset` even if a visit spans two pages. Sum known costs
+separately for each currency. Count distinct visit IDs to count jobs.
+Completed visits appear newest first. Open jobs come last and omit
+`completed_on`. Exclude those rows for a completed-work report.
 
 ## Service schedules
 
@@ -951,8 +1030,8 @@ as for vehicle history.
 
    For other targets, use `registration_id`, `odometer_reading_id`, `vehicle_id`,
    `work_record_id`, `squawk_id`, `service_schedule_id`, `event_id`,
-   `logbook_entry_id`, `tire_id`, `tire_mounting_id`, `measurement_set_id`
-   or `measurement_id`.
+   `logbook_entry_id`, `expense_id`, `tire_id`, `tire_mounting_id`,
+   `measurement_set_id` or `measurement_id`.
    Use the set ID for a shared report or the reading ID for a detail photo.
    Each link has its own optional caption. A second active link for
    the same pair returns 422.

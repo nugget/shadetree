@@ -14,6 +14,12 @@ import (
 func addWorkSchemas(t *testing.T, schemas map[string]any) {
 	t.Helper()
 	for name, typ := range map[string]reflect.Type{
+		"Expense":          reflect.TypeFor[vehicle.Expense](),
+		"ExpenseEntry":     reflect.TypeFor[store.ExpenseEntry](),
+		"ExpenseHistory":   reflect.TypeFor[expensesResponse](),
+		"WorkCost":         reflect.TypeFor[work.Cost](),
+		"WorkCostHistory":  reflect.TypeFor[workCostsResponse](),
+		"WorkSplit":        reflect.TypeFor[work.Split](),
 		"ServiceSchedule":  reflect.TypeFor[work.Schedule](),
 		"ScheduleEntry":    reflect.TypeFor[store.ScheduleEntry](),
 		"ScheduleHistory":  reflect.TypeFor[schedulesResponse](),
@@ -39,6 +45,8 @@ func addWorkSchemas(t *testing.T, schemas map[string]any) {
 	}
 	schemas["SquawkQueue"] = objectSchema(t, responseSchema, reflect.TypeFor[queueResponse]())
 	for name, typ := range map[string]reflect.Type{
+		"ExpenseInput":     reflect.TypeFor[vehicle.Expense](),
+		"WorkSplitInput":   reflect.TypeFor[work.Split](),
 		"ScheduleInput":    reflect.TypeFor[work.Schedule](),
 		"PerformedInput":   reflect.TypeFor[work.Performed](),
 		"WorkInput":        reflect.TypeFor[work.Record](),
@@ -58,6 +66,9 @@ func workListSchema(t *testing.T, typ reflect.Type) map[string]any {
 		return map[string]any{"type": "array", "items": map[string]string{"type": "string", "format": "uuid"}, "uniqueItems": true}
 	}
 	schema := map[reflect.Type]string{
+		reflect.TypeFor[[]store.ExpenseEntry]():    "ExpenseEntry",
+		reflect.TypeFor[[]work.Cost]():             "WorkCost",
+		reflect.TypeFor[[]work.Split]():            "WorkSplit",
 		reflect.TypeFor[[]store.ScheduleEntry]():   "ScheduleEntry",
 		reflect.TypeFor[[]store.ServiceReminder](): "ServiceReminder",
 		reflect.TypeFor[[]store.DirectoryEntry]():  "DirectoryEntry",
@@ -72,7 +83,8 @@ func workListSchema(t *testing.T, typ reflect.Type) map[string]any {
 		t.Fatalf("define the JSON representation for %s", typ)
 	}
 	prop := map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/" + schema}}
-	if schema == "WorkEntry" || schema == "ServiceCredit" || schema == "ScheduleEntry" {
+	switch schema {
+	case "WorkEntry", "ServiceCredit", "ScheduleEntry", "ExpenseEntry", "WorkCost":
 		prop["maxItems"] = store.HistoryPageSize
 	}
 	return prop
@@ -80,6 +92,25 @@ func workListSchema(t *testing.T, typ reflect.Type) map[string]any {
 
 func describeWorkshopField(typ reflect.Type, name string, p map[string]any, direction schemaDirection) {
 	switch name {
+	case "splits":
+		p["description"] = "Shares must add up exactly to cost. Keep the complete list on PUT or send [] to clear it. Services and payment belong to the visit."
+		if direction == requestSchema {
+			p["items"] = map[string]string{"$ref": "#/components/schemas/WorkSplitInput"}
+		}
+	case "amount":
+		p["description"] = "Share of the visit cost in the original currency."
+	case "split_status":
+		p["enum"] = []any{"split", "unsplit", "unbalanced"}
+	case "cost":
+		if typ == reflect.TypeFor[work.Cost]() {
+			p["description"] = "One share when split, otherwise the entire visit cost. Omitted if unknown."
+		}
+	case "incurred_on":
+		p["description"] = "Local transaction date, even when coverage starts later."
+	case "category", "description":
+		if typ == reflect.TypeFor[vehicle.Expense]() || typ == reflect.TypeFor[store.ExpenseEntry]() {
+			p["minLength"] = 1
+		}
 	case "schedule_kind":
 		p["enum"] = []any{"rolling", "fixed", "one_time"}
 	case "first_months", "interval_months", "occurrence":
@@ -138,6 +169,9 @@ func describeWorkshopField(typ reflect.Type, name string, p map[string]any, dire
 		p["enum"] = []any{"in_house", "external", "unknown"}
 	case "work_kind":
 		p["enum"] = []any{"maintenance", "repair", "modification", "mixed"}
+		if typ == reflect.TypeFor[work.Split]() {
+			p["enum"] = []any{"maintenance", "repair", "modification"}
+		}
 	case "completed_on":
 		p["description"] = "Last day of the visit. Omit while open. Only completed work earns credit."
 	case "technicians":

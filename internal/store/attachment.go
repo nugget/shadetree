@@ -40,6 +40,8 @@ func lockEndpoints(ctx context.Context, tx pgx.Tx, a media.HistoryAttachment) er
 		return recordError(tx.QueryRow(ctx, "SELECT 1 FROM public.tires WHERE id=$1 AND deleted IS NULL FOR SHARE", a.TireID).Scan(&found))
 	case a.TireMountingID != nil:
 		return recordError(tx.QueryRow(ctx, "SELECT 1 FROM public.tire_mountings WHERE id=$1 AND deleted IS NULL FOR SHARE", a.TireMountingID).Scan(&found))
+	case a.ExpenseID != nil:
+		return recordError(tx.QueryRow(ctx, "SELECT 1"+visibleExpense+" AND x.id=$1 FOR SHARE", a.ExpenseID).Scan(&found))
 	case a.EventID != nil:
 		return recordError(tx.QueryRow(ctx, "SELECT 1"+visibleEvents+" AND e.id=$1 FOR SHARE", a.EventID).Scan(&found))
 	case a.LogbookEntryID != nil:
@@ -96,6 +98,7 @@ type AttachmentEntry struct {
 const visibleAttachments = `
     FROM public.media_attachments a
     JOIN public.media m ON m.id=a.media_id
+    LEFT JOIN public.expenses ex ON ex.id=a.expense_id AND ex.deleted IS NULL
     LEFT JOIN public.events e ON e.id=a.event_id AND e.deleted IS NULL
     LEFT JOIN public.logbook_entries l ON l.id=a.logbook_entry_id AND l.deleted IS NULL
     LEFT JOIN public.fuel_fills f ON f.id=a.fuel_fill_id AND f.deleted IS NULL
@@ -108,7 +111,7 @@ const visibleAttachments = `
     LEFT JOIN public.measurement_sets s ON s.id=coalesce(a.measurement_set_id,x.measurement_set_id) AND s.deleted IS NULL
     LEFT JOIN public.tire_mountings tm ON tm.id=a.tire_mounting_id AND tm.deleted IS NULL
     LEFT JOIN public.tires t ON t.id=coalesce(a.tire_id,tm.tire_id) AND t.deleted IS NULL
-    LEFT JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id,g.vehicle_id,w.vehicle_id,q.vehicle_id,s.vehicle_id,p.vehicle_id,e.vehicle_id,l.vehicle_id)
+    LEFT JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id,g.vehicle_id,w.vehicle_id,q.vehicle_id,s.vehicle_id,p.vehicle_id,e.vehicle_id,l.vehicle_id,ex.vehicle_id)
     WHERE (t.id IS NOT NULL OR (v.id IS NOT NULL AND v.deleted IS NULL)) AND a.deleted IS NULL AND m.deleted IS NULL`
 
 const attachmentList = "SELECT a.id," + attachmentColumns + "," + originalColumns + visibleAttachments
@@ -179,7 +182,8 @@ func ReplaceAttachment(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.U
 			!sameID(old.SquawkID, a.SquawkID) || !sameID(old.MeasurementSetID, a.MeasurementSetID) ||
 			!sameID(old.MeasurementID, a.MeasurementID) || !sameID(old.ServiceScheduleID, a.ServiceScheduleID) ||
 			!sameID(old.EventID, a.EventID) || !sameID(old.LogbookEntryID, a.LogbookEntryID) ||
-			!sameID(old.TireID, a.TireID) || !sameID(old.TireMountingID, a.TireMountingID) {
+			!sameID(old.TireID, a.TireID) || !sameID(old.TireMountingID, a.TireMountingID) ||
+			!sameID(old.ExpenseID, a.ExpenseID) {
 			return validation.Error("attachment media and target cannot change")
 		}
 		if err := lockEndpoints(ctx, tx, a); err != nil {

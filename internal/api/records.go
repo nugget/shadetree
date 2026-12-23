@@ -187,7 +187,7 @@ func (s server) readJSON(w http.ResponseWriter, r *http.Request, target any) boo
 		s.fail(r.Context(), w, http.StatusUnsupportedMediaType)
 		return false
 	}
-	limit := int64(64 << 10)
+	limit := int64(store.MaxRecordBytes)
 	if r.Pattern == replaceSetPattern {
 		limit = store.MaxMeasurementSetBytes
 	}

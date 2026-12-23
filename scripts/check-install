@@ -136,10 +136,35 @@ define_metric() {
 metric_receipt=$(define_metric)
 metric=$(record_id "$metric_receipt")
 test -n "$metric"
+record_event() {
+    request events -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000011' \
+        --data '{"vehicle_id":"'"$vehicle"'","kind":"track_day","name":"Club day",
+            "planned_start_on":"2025-12-28","started_on":"2026-01-01","finished_on":"2026-01-01"}'
+}
+event_receipt=$(record_event)
+event=$(record_id "$event_receipt")
+test -n "$event"
+record_note() {
+    request logbook-entries -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000012' \
+        --data '{"vehicle_id":"'"$vehicle"'","event_id":"'"$event"'","occurred_on":"2026-01-02","body":"Unloaded"}'
+}
+note_receipt=$(record_note)
+note=$(record_id "$note_receipt")
+test -n "$note"
+check_event() {
+    test "$(request "events/$event/fuel-fills")" = "$fills"
+    case "$(request "logbook-entries/$note")" in
+        *'"event_id":"'"$event"'"'*'"body":"Unloaded"'*) ;;
+        *) echo "missing event link in logbook" >&2; exit 1 ;;
+    esac
+}
+check_event
 measure_pads() {
     request measurement-sets -H 'Content-Type: application/json' \
         -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000007' \
-        --data '{"vehicle_id":"'"$vehicle"'","observed_on":"2026-01-02","readings":[
+        --data '{"vehicle_id":"'"$vehicle"'","observed_on":"2026-01-02","event_id":"'"$event"'","readings":[
           {"metric_id":"'"$metric"'","position":"left_front","value":6.30,"unit":"mm"},
           {"metric_id":"'"$metric"'","position":"right_front","value":6.10,"unit":"mm"}]}'
 }
@@ -148,7 +173,7 @@ set_id=$(record_id "$set_receipt")
 test -n "$set_id"
 measurements=$(request "measurement-sets/$set_id")
 case "$measurements" in
-    *'"value":6.30'*'"value":6.10'*) ;;
+    *'"event_id":"'"$event"'"'*'"value":6.30'*'"value":6.10'*) ;;
     *) echo "missing or rounded measurements" >&2; exit 1 ;;
 esac
 define_service() {
@@ -198,6 +223,7 @@ compose restore exec -T postgres pg_restore -U postgres --exit-on-error \
 start restore
 test "$(request vehicles)" = "$fleet"
 check_renewal
+check_event
 check_milestone
 test "$(request "measurement-sets/$set_id")" = "$measurements"
 denied=$(create --no-fail --output /dev/null --write-out '%{http_code}')
@@ -212,6 +238,8 @@ replayed_upload=$(upload)
 replayed_link=$(attach)
 replayed_registration=$(register_vehicle)
 replayed_metric=$(define_metric)
+replayed_event=$(record_event)
+replayed_note=$(record_note)
 replayed_set=$(measure_pads)
 replayed_service=$(define_service)
 replayed_schedule=$(schedule_service)
@@ -227,6 +255,7 @@ if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
    [ "$replayed_purchase" != "$purchase_receipt" ] || [ "$restored_fills" != "$fills" ] ||
    [ "$replayed_upload" != "$upload_receipt" ] || [ "$replayed_link" != "$link_receipt" ] ||
    [ "$replayed_registration" != "$registration_receipt" ] || [ "$restored_registrations" != "$registrations" ] ||
+   [ "$replayed_event" != "$event_receipt" ] || [ "$replayed_note" != "$note_receipt" ] ||
    [ "$replayed_service" != "$service_receipt" ] ||
    [ "$replayed_schedule" != "$schedule_receipt" ] || [ "$replayed_visit" != "$visit_receipt" ] ||
    [ "$replayed_metric" != "$metric_receipt" ] || [ "$replayed_set" != "$set_receipt" ] ||
@@ -234,4 +263,4 @@ if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
     echo "restored vehicle, history, attachment or retry receipts differ" >&2
     exit 1
 fi
-echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, registration deadline, measurements, service milestone, original file, attachment and retry receipts."
+echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, original file, attachment and retry receipts."

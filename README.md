@@ -38,6 +38,11 @@ the 30,000-mile service early keeps the 50,000-mile target in place.
 Keep manufacturer and owner schedules together and enable the rules
 you follow.
 
+[Plan a road trip or track day](docs/design.md#events-and-logbook).
+Link preparation and follow-up squawks, find fills between actual trip
+dates and keep notes or photos in the vehicle logbook. A pad check after
+unloading can still point to the track day.
+
 Record a [measurement](docs/design.md#measurement-records) at any time.
 Save one tread depth, all four pad thicknesses or a whole oil analysis
 together. Attach a photo to one reading or a lab report to the set.
@@ -67,10 +72,11 @@ cd shadetree
 just install-check
 ```
 
-The check creates a test vehicle, a registration, a pad check, a scheduled
-service, a fill with an odometer reading and an attached file. It restores
-a backup into a second database, checks read-only access, retries the
-writes as a member and compares the downloaded file byte for byte.
+The check creates a test vehicle, a registration, a track day, a logbook
+entry, a pad check, a scheduled service, a fill with an odometer reading
+and an attached file. It restores a backup into a second database, checks
+read-only access, retries the writes as a member and compares the
+downloaded file byte for byte.
 It removes both stacks and their volumes when it finishes.
 
 For a persistent development setup, [start a local archive](docs/install.md#fresh-compose-install)
@@ -95,7 +101,8 @@ retry an uncertain submission and find the evidence again.
 3. **Go records.** Generate SQL bindings from Go records. Check them
    against PostgreSQL grants and test the API with synthetic records.
 4. **API.** The interactive reference covers the fleet, fuel, odometer,
-   registrations, workshop history, squawks, measurements and attachments.
+   registrations, events, logbook entries, workshop history, squawks,
+   measurements and attachments.
    It shows the required role for each operation. Service schedules use
    completed work to calculate the next deadlines across the fleet.
 5. **Operation.** Rehearse first boot, account creation and recovery with

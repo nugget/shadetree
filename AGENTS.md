@@ -161,6 +161,10 @@ commit messages, pull requests, issues, and release notes.
   the expiring term and receipts to the new term. Use `registration_renewals`
   for fleet deadlines. Keep a known sticker expiration even when the start
   date is unknown.
+- Keep planned event dates separate from actual dates. Derive fill matches
+  only from both actual local dates. Squawks, measurements and logbook
+  entries link explicitly even outside that range. Event edits never act on
+  squawks. Include new event consumers in `active_event_references`.
 - Save an observation and its readings in one transaction. Use stable
   reading IDs and the set ETag for corrections and withdrawals. Preserve
   decimal scale, comparisons, trace findings, explicit false and zero.

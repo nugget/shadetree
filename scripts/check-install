@@ -35,7 +35,7 @@ start() {
     compose "$1" up -d --wait --wait-timeout 100
     addr=$(compose "$1" port shadetree 8080)
     case "$addr" in
-        127.0.0.1:*) url="http://$addr/api/v1" ;;
+        127.0.0.1:*) base="http://$addr"; url="$base/api/v1" ;;
         *) echo "expected a loopback port" >&2; exit 1 ;;
     esac
 }
@@ -299,6 +299,18 @@ settings=$(request site/settings)
 test "$settings" = '{"name":"Example Workshop","short_name":"EW","postal_code":"01234","registration_warning_days":0}'
 request auth/ > "$work/sign-in.html"
 grep -q '<title>Example Workshop · Sign in</title>' "$work/sign-in.html"
+page() {
+    curl -q --noproxy '*' --max-time 10 --silent --show-error --fail -H 'Host: garage.example' "$base$1"
+}
+page / > "$work/dashboard.html"
+grep -q '<title>Dashboard · Example Workshop</title>' "$work/dashboard.html"
+grep -q 'Sign in with a passkey' "$work/dashboard.html"
+page /app/accounts > "$work/accounts.html"
+grep -q '<title>Accounts · Example Workshop</title>' "$work/accounts.html"
+page /app/settings > "$work/settings.html"
+grep -q '<title>Site settings · Example Workshop</title>' "$work/settings.html"
+page "/app/vehicle/$vehicle" > "$work/vehicle.html"
+grep -q '<title>Vehicle · Example Workshop</title>' "$work/vehicle.html"
 mark_tag=$(request site/assets/logomark --output /dev/null --write-out '%header{etag}')
 test -n "$mark_tag"
 request site/assets/logomark -X PUT -H 'Content-Type: image/png' -H "If-Match: $mark_tag" \

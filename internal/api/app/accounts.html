@@ -1,0 +1,48 @@
+{{define "title"}}Accounts{{end}}
+{{define "module"}}<script type="module" src="/app/accounts.js"></script>{{end}}
+{{define "content"}}
+<div class="stack">
+  <div class="row"><h1>Accounts</h1><button class="primary" id="add">New account</button></div>
+  <div class="panel list" id="users"></div>
+</div>
+<dialog id="editor" aria-labelledby="account-heading">
+  <div class="stack">
+    <div class="row"><h2 id="account-heading"></h2><button id="close">Close</button></div>
+    <form id="profile" class="stack" autocomplete="off">
+      <label>Username<input name="username" required maxlength="256"></label>
+      <label>Display name<input name="display_name" maxlength="256" placeholder="Defaults to username"></label>
+      <label>Role
+        <select name="role" required>
+          <option value="">Choose a role</option>
+          <option value="viewer">Viewer</option>
+          <option value="member">Member</option>
+          <option value="admin">Administrator</option>
+        </select>
+      </label>
+      <small>Viewers can read the full archive. Members can also add and edit records. Administrators manage access, settings and withdrawals.</small>
+      <button class="primary" id="save"></button>
+    </form>
+    <section class="stack" id="access">
+      <hr>
+      <h3>Sign-in access</h3>
+      <p id="state"></p>
+      <div class="actions">
+        <button id="issue"></button>
+        <button id="cancel">Cancel link</button>
+        <button id="toggle"></button>
+      </div>
+    </section>
+    <p role="status"></p>
+  </div>
+</dialog>
+<dialog id="delivery" aria-labelledby="link-heading">
+  <div class="stack">
+    <h2 id="link-heading"></h2>
+    <p>Share this link privately. Anyone with it can register a passkey. You can only see the URL here once.</p>
+    <label>One-time link<input readonly autocomplete="off" id="secret"></label>
+    <small id="expiry"></small>
+    <div class="actions"><button id="copy" class="primary">Copy link</button><button id="done">Done</button></div>
+    <p role="status"></p>
+  </div>
+</dialog>
+{{end}}

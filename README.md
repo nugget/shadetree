@@ -14,19 +14,25 @@ trace the last oil change back to the invoice and see when the next one is due.
 
 ## Status
 
+With [browser access](docs/install.md#browser-sign-in) enabled, open the
+workshop's HTTPS address, such as `https://garage.example/`, to sign in
+with a passkey and browse the fleet. Select a vehicle to read its logbook
+and download original files. Members and administrators can add dated
+notes and attach photos, scans and exports.
+Uploading an export preserves the file. It does not create fuel or service records.
+
 Administrators can [name the workshop](docs/install.md#workshop-identity),
-publish a logo and app icons, and choose an accent color. The sign-in page
+publish a logo and app icons, and choose an accent color in **Site settings**. The dashboard
 and new passkey registrations use the workshop name. Signed-in clients
 can read the workshop address and contact details for work receipts.
 
-People can [sign in with a passkey](docs/install.md#browser-sign-in) over HTTPS.
 The API lists each signed-in browser as a device on your account. A synced
 passkey can sign in on a new browser. Sign out one browser or revoke the
 passkey to sign out every browser using it. Integrations can keep using bearer tokens.
 
 After [first-admin setup](docs/install.md#fresh-compose-install), administrators
 can [manage accounts](docs/install.md#managing-users) and issue passkey invitations
-through the API. Recovering another user's passkeys requires a recent passkey
+through **Accounts** or the API. Recovering another user's passkeys requires a recent passkey
 sign-in on the administrator's browser.
 
 Everyone signed in can read the shared fleet and download original files.
@@ -35,7 +41,7 @@ default. Use `?status=retired` to find a former vehicle and its history.
 [Viewers](docs/design.md#account-roles) have read-only access to the archive.
 Everyone can save their own [appearance and vehicle picker preferences](docs/design.md#personal-preferences)
 across clients.
-Members and administrators can also create and edit
+Through the API, members and administrators can also create and edit
 [vehicle profiles](docs/design.md#vehicle-profiles),
 [odometer readings](docs/design.md#vehicle-history-api),
 [fuel fills](docs/design.md#vehicle-history-api)
@@ -104,7 +110,8 @@ cd shadetree
 just install-check
 ```
 
-The check starts a browser sign-in and uses the admin API to create a user,
+The check verifies the branded browser pages, starts a passkey sign-in
+and uses the admin API to create a user,
 issue an invitation and disable the account. It creates a test vehicle with an icon and color, a registration,
 a track day, a logbook entry, a pad check, a scheduled service with a split
 bill, a warranty expense, a mounted tire, a fill with an odometer reading
@@ -123,8 +130,8 @@ in-place upgrade from the [legacy application](docs/install.md#existing-installa
 
 A single installation serves one fleet. People can share the work and
 retain the original receipts, photographs and reports with its history.
-The first client will enter records through an authenticated API, including
-work transcribed from paperwork. It must be possible to correct a mistake,
+Clients enter records through an authenticated API, including work
+transcribed from paperwork. It must be possible to correct a mistake,
 retry an uncertain submission and find the evidence again.
 
 ## Roadmap
@@ -142,13 +149,15 @@ retry an uncertain submission and find the evidence again.
    current account and save its display preferences. Fleet summaries include
    the vehicle's selected thumbnail IDs and chart color. Service schedules use
    completed work to calculate the next deadlines across the fleet.
-   The sign-in page handles passkey enrollment, sign-in and sign-out.
-   The API also lets each person manage their own passkeys and sessions.
+   The API lets each person manage their own passkeys and sessions.
    Administrators can list, create, edit, disable and restore local accounts
    and issue or cancel enrollment and recovery links.
    Clients can load public workshop branding before sign-in and fetch
    [contact details and defaults](docs/design.md#workshop-identity) afterward.
-5. **Operation.** Rehearse first boot, account creation and recovery with
+5. **Browser.** The [dashboard](docs/install.md#workshop-dashboard) supports
+   enrollment, sign-in, sign-out, fleet browsing, original files and notes.
+   Administrators can manage accounts, workshop settings and public artwork.
+6. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.
 
@@ -157,7 +166,7 @@ can describe a record before any command or endpoint supports it.
 
 ### Parked
 
-The full browser and native clients, automated document intake,
+Further dashboard views, native clients, automated document intake,
 parts inventory, report design and integrations can wait for experience
 with the API. An eventual vehicle history portfolio should come from the
 records and evidence we already keep.
@@ -169,6 +178,9 @@ selection and a C compiler for the race detector.
 
 - `just version` builds the command and prints its identity as JSON.
 - `just test` starts PostgreSQL and runs the race-enabled tests.
+- `just browser-check /path/to/chromium` runs an optional end-to-end check
+  with Node.js and a virtual passkey. It uses a disposable profile and
+  synthetic records on a local HTTPS test server.
 - `just bindings` regenerates [store bindings](docs/design.md#record-bindings) from Go.
 - `just openapi` refreshes [API schemas and permissions](docs/design.md#api-reference).
 - `just ci` runs the full local and GitHub Actions gate.

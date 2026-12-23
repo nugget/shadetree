@@ -122,6 +122,10 @@ db-destroy: db-down
 test: db-up
     go test -race -count=1 -p 4 -parallel 4 -timeout=5m -coverprofile=coverage.out ./...
 
+# Optional end-to-end check with Node and a local Chromium executable.
+browser-check chrome="chromium": db-up
+    SHADETREE_TEST_CHROME={{quote(chrome)}} go test -race -count=1 -timeout=2m -run '^TestBrowserWorkflow$' ./internal/api
+
 # Regenerate typed SQL bindings without compiling the store.
 bindings:
     go test ./internal/store/bindgen -run '^TestBindings$' -args -update-bindings

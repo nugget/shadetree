@@ -1,0 +1,47 @@
+{{define "title"}}Vehicle{{end}}
+{{define "module"}}<script type="module" src="/app/vehicle.js"></script>{{end}}
+{{define "content"}}
+<div class="stack">
+  <div class="row">
+    <div><h1 id="vehicle"></h1><p class="muted" id="model"></p></div>
+    <div class="actions">
+      <button class="primary" id="attach" aria-controls="upload" aria-expanded="false" hidden>Add files</button>
+      <button id="write" aria-controls="note" aria-expanded="false" hidden>Add note</button>
+    </div>
+  </div>
+  <form class="panel stack" id="upload" hidden>
+    <p class="muted">Attach photos, scans or exports to this vehicle. Files stay intact. Uploading an export does not create fuel or service records.</p>
+    <label>Files (128 MiB each)<input type="file" multiple required name="files"></label>
+    <div class="fields">
+      <label>Source<input name="source" list="sources" placeholder="Photo library, shop records…"></label>
+      <datalist id="sources"><option>Road Trip</option><option>LubeLogger</option><option>Paperwork</option><option>Photo library</option></datalist>
+      <label>Caption<input name="caption" placeholder="For all selected files"></label>
+    </div>
+    <div class="actions">
+      <button>Upload and attach</button>
+      <button type="button" id="discard" hidden>Stop batch</button>
+      <p role="status"></p>
+    </div>
+  </form>
+  <form class="panel stack" id="note" hidden>
+    <div class="fields">
+      <label>Date of observation<input type="date" name="occurred_on" required></label>
+      <label>Title<input name="title" placeholder="Optional"></label>
+    </div>
+    <label>Notes<textarea name="body" required rows="4"></textarea></label>
+    <div class="actions"><button>Save note</button><p role="status"></p></div>
+  </form>
+  <div class="history">
+    <section class="panel stack">
+      <h2>Original files</h2>
+      <div class="list" id="files"></div>
+      <button id="older-files" hidden>Show older files</button>
+    </section>
+    <section class="panel stack">
+      <h2>Logbook</h2>
+      <div class="list" id="entries"></div>
+      <button id="older-entries" hidden>Show older notes</button>
+    </section>
+  </div>
+</div>
+{{end}}

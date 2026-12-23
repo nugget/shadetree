@@ -10,38 +10,14 @@
   <meta name="theme-color" content="{{.AccentColor}}">
   <link rel="icon" type="image/png" href="{{.FaviconURL}}">
   <link rel="apple-touch-icon" href="{{.AppIconURL}}">
+  <link rel="stylesheet" href="/app/styles.css">
   <style>
-    :root { --accent: {{.AccentColor}}; font: 17px/1.5 system-ui, sans-serif; color: #202420; background: #f8f8f5; }
-    main { max-width: 23rem; margin: min(10vh,5rem) auto; padding: 1.25rem; }
-    header { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; padding-bottom: 1.25rem; border-bottom: 2px solid var(--accent); }
-    header img { height: auto; max-height: 3.5rem; max-width: 100%; border-radius: .45rem; }
-    header strong { flex: 1 1 10rem; overflow-wrap: anywhere; font-size: 1.2rem; line-height: 1.25; }
-    h1 { font-size: 1.7rem; line-height: 1.2; }
-    label:not([hidden]) { display: block; margin: 1.25rem 0; }
-    button, input { font: inherit; accent-color: var(--accent); }
-    button, input[type=text] { box-sizing: border-box; width: 100%; border-radius: .4rem; padding: .65rem; border: 1px solid #767676; }
-    input[type=text] { display: block; margin-top: .35rem; }
-    button { background: var(--accent); color: {{foreground .AccentColor}}; font-weight: 600; cursor: pointer; }
-    button:disabled { opacity: .65; cursor: wait; }
-    small { display: block; color: #535953; margin-top: .4rem; }
+    :root { --accent: {{.AccentColor}}; }
+    .primary { color: {{foreground .AccentColor}}; }
   </style>
-  <script src="./auth.js" defer></script>
+  <script type="module" src="./auth.js"></script>
 </head>
-<body>
-  <main>
-    <header><img src="{{.LogoURL}}" alt=""><strong>{{.Name}}</strong></header>
-    <h1>Sign in</h1>
-    <noscript>Enable JavaScript to use passkeys.</noscript>
-    <form hidden>
-      <label id="key" hidden>Passkey name<input type="text" maxlength="100" value="My passkey" autocomplete="off"></label>
-      <label>Browser name<input type="text" id="device" maxlength="100" required placeholder="Workshop computer" autocomplete="off">
-      <small>Use a name you’ll recognize when signing out remotely.</small></label>
-      <label><input type="checkbox" id="personal"> Keep me signed in on this personal device
-      <small>Leave unchecked on shared computers. Sign out before handing over the browser.</small></label>
-      <button>Sign in with a passkey</button>
-    </form>
-    <p role="status"></p>
-    <button id="logout" type="button" hidden>Sign out of this browser</button>
-  </main>
+<body class="signin">
+  {{template "form.html" .}}
 </body>
 </html>

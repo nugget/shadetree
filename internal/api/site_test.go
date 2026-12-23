@@ -124,14 +124,16 @@ func TestSitePasskeys(t *testing.T) {
 	r := b.request(t, "PATCH", "/site/settings", map[string]string{"name": name, "short_name": "Shop", "accent_color": "#ffffee", "phone": "private", "url": "https://elsewhere.example"})
 	r.Header.Set("If-Match", rec.Header().Get("ETag"))
 	b.send(t, r, 204)
-	page := request(t, b.h, 200, "GET", "/api/v1/auth/", "", "", "").Body.String()
-	for _, text := range []string{"Example &lt;/title&gt;", `content="Shop"`, "--accent: #ffffee", "color: black", imagePath + "favicon", imagePath + "app-icon", imagePath + "logo"} {
-		if !strings.Contains(page, text) {
-			t.Errorf("missing safe branding %q", text)
+	for _, path := range []string{"/", "/api/v1/auth/"} {
+		page := request(t, b.h, 200, "GET", path, "", "", "").Body.String()
+		for _, text := range []string{"Example &lt;/title&gt;", `content="Shop"`, "--accent: #ffffee", "color: black", imagePath + "favicon", imagePath + "app-icon", imagePath + "logo"} {
+			if !strings.Contains(page, text) {
+				t.Errorf("%s missing safe branding %q", path, text)
+			}
 		}
-	}
-	if strings.Contains(page, name) || strings.Contains(page, "private") || strings.Contains(page, "elsewhere.example") || strings.Contains(page, "ZgotmplZ") {
-		t.Fatal("unsafe or private site settings in sign-in page")
+		if strings.Contains(page, name) || strings.Contains(page, "private") || strings.Contains(page, "elsewhere.example") || strings.Contains(page, "ZgotmplZ") {
+			t.Fatalf("unsafe or private site settings at %s", path)
+		}
 	}
 	next := b.begin(t, enroll, "")
 	if next.PublicKey.RP.Name != name || next.PublicKey.RP.ID != testHost || next.PublicKey.User.ID != first.PublicKey.User.ID {

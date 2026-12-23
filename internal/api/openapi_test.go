@@ -23,7 +23,8 @@ type response struct {
 	Ref         string `json:"$ref"`
 	Description string `json:"description"`
 	Headers     map[string]struct {
-		Required bool `json:"required"`
+		Required bool   `json:"required"`
+		Example  string `json:"example"`
 	} `json:"headers"`
 	Content map[string]mediaType `json:"content"`
 }
@@ -169,7 +170,17 @@ func TestOpenAPIContract(t *testing.T) {
 				t.Fatalf("missing or duplicate operation ID for %s", pattern)
 			}
 			ids[op.ID] = true
-			if route, ok := web[pattern]; ok {
+			route, browser := web[pattern]
+			challenge := `Bearer realm="shadetree"`
+			if browser {
+				challenge = `ShadetreeBrowser realm="shadetree"`
+			}
+			ref := strings.TrimPrefix(op.Responses["401"].Ref, "#/components/responses/")
+			header := doc.Components.Responses[ref].Headers["WWW-Authenticate"]
+			if !header.Required || header.Example != challenge {
+				t.Errorf("incorrect authentication challenge for %s", pattern)
+			}
+			if browser {
 				checkWebOperation(t, pattern, route, op)
 				delete(web, pattern)
 				continue
@@ -439,8 +450,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		media := r.Content["application/json"]
 		var example errorResponse
 		if !strings.HasPrefix(ref, "#/components/responses/") || !matchesSchema(r.Content, "Error") ||
-			json.Unmarshal(media.Example, &example) != nil || example.Error != http.StatusText(status) || (status == 422 && example.Detail == "") ||
-			(status == 401 && !r.Headers["WWW-Authenticate"].Required) {
+			json.Unmarshal(media.Example, &example) != nil || example.Error != http.StatusText(status) || (status == 422 && example.Detail == "") {
 			t.Errorf("%s has an invalid %d response", pattern, status)
 		}
 	}

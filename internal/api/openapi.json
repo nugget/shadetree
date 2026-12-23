@@ -7331,7 +7331,7 @@
         }
       },
       "Unauthorized": {
-        "description": "Missing or invalid credentials, expired authorization, failed passkey verification or disabled account.",
+        "description": "Missing or invalid credentials, an expired session or token, or a disabled account.",
         "headers": {
           "WWW-Authenticate": {
             "description": "Bearer authentication challenge.",
@@ -7340,6 +7340,29 @@
               "type": "string"
             },
             "example": "Bearer realm=\"shadetree\""
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unauthorized"
+            }
+          }
+        }
+      },
+      "BrowserUnauthorized": {
+        "description": "Missing or invalid credentials, expired authorization, failed passkey verification or disabled account.",
+        "headers": {
+          "WWW-Authenticate": {
+            "description": "Use the browser sign-in or enrollment flow at /api/v1/auth/. This operation rejects bearer tokens.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "ShadetreeBrowser realm=\"shadetree\""
           }
         },
         "content": {
@@ -8099,7 +8122,7 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/BrowserUnauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -8171,7 +8194,7 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/BrowserUnauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -8256,7 +8279,7 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/BrowserUnauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -8342,7 +8365,7 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/BrowserUnauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -8394,7 +8417,7 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/BrowserUnauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -8421,25 +8444,17 @@
           "Browser access"
         ],
         "summary": "Sign out of this browser",
-        "description": "Send an empty POST to revoke the current session and clear its cookie.\n\nMinimum role is **viewer**.",
+        "description": "Send an empty POST to revoke the current session. The next sign-in replaces the unusable cookie.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "responses": {
           "204": {
-            "description": "Sign out of this browser.",
-            "headers": {
-              "Set-Cookie": {
-                "description": "The browser manages Secure, HttpOnly, SameSite=Strict host cookies.",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
+            "description": "Sign out of this browser."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/BrowserUnauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -8493,7 +8508,7 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/BrowserUnauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -8555,7 +8570,7 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/BrowserUnauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -8589,7 +8604,7 @@
           "Browser access"
         ],
         "summary": "Revoke a passkey",
-        "description": "Revoking a key requires passkey verification on this session within the past five minutes. Ends all sessions using it. Keep at least one active key.\n\nMinimum role is **viewer**.",
+        "description": "Revoking a key requires passkey verification on this session within the past five minutes. Ends all sessions using it. The next sign-in on each browser replaces the unusable cookie. Keep at least one active key.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -8611,7 +8626,7 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/BrowserUnauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -8675,7 +8690,7 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/BrowserUnauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -8702,7 +8717,7 @@
           "Browser access"
         ],
         "summary": "Sign out one device",
-        "description": "End one of your sessions. Its passkey remains available.\n\nMinimum role is **viewer**.",
+        "description": "End one of your sessions. Its passkey remains available. The next sign-in on that browser replaces the unusable cookie.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -8724,7 +8739,7 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/BrowserUnauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
@@ -8764,7 +8779,7 @@
             "$ref": "#/components/responses/BadRequest"
           },
           "401": {
-            "$ref": "#/components/responses/Unauthorized"
+            "$ref": "#/components/responses/BrowserUnauthorized"
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"

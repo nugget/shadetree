@@ -256,6 +256,9 @@ against the configured Host and Origin and Go's cross-origin protection.
 It resolves the current role on every protected request. Archive requests
 without the session header require a bearer token. Mixing schemes fails.
 Only browser sessions can manage the caller's own credentials and devices.
+A 401 on an archive route advertises `Bearer`. Browser-only routes advertise
+`ShadetreeBrowser` to direct clients to `/api/v1/auth/` for sign-in or
+enrollment. They reject bearer tokens.
 
 GET `/me/sessions` lists active devices. DELETE `/me/sessions/{id}` to
 sign one out or `/me/sessions/others` to keep only this one. POST
@@ -264,6 +267,10 @@ keys. PATCH `/me/passkeys/{id}` to rename one. DELETE on that path requires
 passkey verification within five minutes on this session and revokes every
 session started with that key. Activity and sign-ins on another browser
 never renew that verification. The last key requires operator-assisted recovery.
+
+Revocation invalidates sessions on the server. Sign-out and passkey revocation
+leave cookies untouched so a late response cannot clear a newer sign-in in
+another tab. The next sign-in replaces the unusable cookie.
 
 ### Personal preferences
 

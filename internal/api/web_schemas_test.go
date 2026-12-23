@@ -99,6 +99,9 @@ func checkWebOperation(t *testing.T, pattern string, route webRoute, op operatio
 	status := "200"
 	if output == "" {
 		status = "204"
+		if _, ok := op.Responses[status].Headers["Set-Cookie"]; ok {
+			t.Errorf("unexpected cookie change for %s", pattern)
+		}
 	}
 	if op.Responses[status].Description == "" || !matchesSchema(op.Responses[status].Content, output) || !matchesSchema(op.RequestBody.Content, input) || op.RequestBody.Required != (input != "") {
 		t.Errorf("incorrect browser payload for %s", pattern)

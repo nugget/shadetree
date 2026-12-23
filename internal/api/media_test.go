@@ -15,6 +15,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -25,7 +27,7 @@ const (
 )
 
 // A fresh multipart boundary on every attempt must not change retry identity.
-func sendFile(t *testing.T, h http.Handler, status int, token, key string, fields ...string) string {
+func multipartBody(t *testing.T, fields ...string) (*bytes.Buffer, string) {
 	t.Helper()
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
@@ -50,8 +52,14 @@ func sendFile(t *testing.T, h http.Handler, status int, token, key string, field
 	if err := form.Close(); err != nil {
 		t.Fatal(err)
 	}
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, mediaPath, &body)
-	r.Header.Set("Content-Type", form.FormDataContentType())
+	return &body, form.FormDataContentType()
+}
+
+func sendFile(t *testing.T, h http.Handler, status int, token, key string, fields ...string) string {
+	t.Helper()
+	body, contentType := multipartBody(t, fields...)
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, mediaPath, body)
+	r.Header.Set("Content-Type", contentType)
 	r.Header.Set("Authorization", "Bearer "+token)
 	r.Header.Set("Idempotency-Key", key)
 	rec := httptest.NewRecorder()
@@ -433,6 +441,35 @@ func TestUploadRoleChanged(t *testing.T) {
 		h.ServeHTTP(w, r)
 	})
 	sendFile(t, handler, 403, member, testKey, "file", "example")
+	requireNoUpload(t, db)
+}
+
+func TestUploadSessionRevoked(t *testing.T) {
+	t.Parallel()
+	b, owner, link := webFixture(t)
+	if _, err := owner.Exec(t.Context(), "UPDATE users SET role='member' WHERE username='reader'"); err != nil {
+		t.Fatal(err)
+	}
+	b.register(t, link)
+	body, contentType := multipartBody(t, "file", "example")
+	r := b.request(t, "POST", "/media", nil)
+	r.Header.Set("Content-Type", contentType)
+	r.Header.Set("Idempotency-Key", testKey)
+	r.ContentLength = int64(body.Len())
+	revoked := false
+	r.Body = &beforeRead{io.NopCloser(body), func() {
+		b.call(t, 204, "POST", "/auth/logout", nil)
+		revoked = true
+	}}
+	b.send(t, r, 401)
+	if !revoked {
+		t.Fatal("upload was rejected before reading the body")
+	}
+	requireNoUpload(t, owner)
+}
+
+func requireNoUpload(t *testing.T, db *pgxpool.Pool) {
+	t.Helper()
 	var empty bool
 	if err := db.QueryRow(t.Context(), "SELECT NOT EXISTS(SELECT FROM media) AND NOT EXISTS(SELECT FROM api_writes)").Scan(&empty); err != nil || !empty {
 		t.Fatalf("lost access while uploading but stored a file or receipt: %v", err)

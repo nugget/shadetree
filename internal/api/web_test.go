@@ -101,6 +101,18 @@ func (b *browser) send(t *testing.T, r *http.Request, want int) []byte {
 	if rec.Code != want {
 		t.Fatalf("%s %s returned %d, want %d", r.Method, r.URL.Path, rec.Code, want)
 	}
+	if rec.Code == http.StatusUnauthorized {
+		challenge := `Bearer realm="shadetree"`
+		if _, ok := (server{}).webRoutes()[r.Pattern]; ok {
+			challenge = `ShadetreeBrowser realm="shadetree"`
+		}
+		if got := rec.Header().Get("WWW-Authenticate"); got != challenge {
+			t.Fatalf("%s returned challenge %q, want %q", r.Pattern, got, challenge)
+		}
+	}
+	if rec.Code == http.StatusNoContent && rec.Header().Get("Set-Cookie") != "" {
+		t.Fatalf("%s could overwrite another tab's cookie", r.Pattern)
+	}
 	res := rec.Result()
 	if err := res.Body.Close(); err != nil {
 		t.Fatal(err)
@@ -247,10 +259,32 @@ func TestWebPasskeys(t *testing.T) {
 	}
 	third.call(t, 400, "POST", "/vehicles", nil)
 	third.call(t, 204, "POST", "/auth/logout", nil)
-	if third.cookie != "" {
-		t.Fatal("logout retained a cookie")
-	}
 	third.call(t, 401, "GET", "/me", nil)
+}
+
+func TestBrowserRevocation(t *testing.T) {
+	t.Parallel()
+	b, _, link := webFixture(t)
+	b.register(t, link)
+	var keys passkeyList
+	if err := json.Unmarshal(b.call(t, 200, "GET", keysPath, nil), &keys); err != nil || len(keys.Passkeys) != 1 {
+		t.Fatalf("expected one signing key: %v", err)
+	}
+	backup := b.register(t, "")
+	check := func(method, path string) {
+		t.Helper()
+		previous := b.cookie
+		b.call(t, 204, method, path, nil)
+		b.call(t, 401, "GET", "/me", nil)
+		b.login(t, backup)
+		if b.cookie == previous {
+			t.Fatalf("sign-in after %s did not replace the revoked cookie", path)
+		}
+		b.call(t, 200, "GET", "/me", nil)
+	}
+	check("DELETE", keysPath+"/"+keys.Passkeys[0].ID.String())
+	check("POST", "/auth/logout")
+	check("DELETE", sessionsPath+"/"+b.session)
 }
 
 func TestSessionWithoutPasskeyID(t *testing.T) {

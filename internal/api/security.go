@@ -3,7 +3,6 @@ package api
 import (
 	"errors"
 	"net/http"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -59,9 +58,8 @@ func (s server) signOut(w http.ResponseWriter, r *http.Request) {
 		s.recordError(w, r, "sign_out", err)
 		return
 	}
-	if id == l.ID {
-		setBrowserCookie(w, auth.SessionCookie, "", time.Time{})
-	}
+	// Revocation is server-side. A delayed Set-Cookie could clear a newer
+	// session established by another tab.
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -108,8 +106,7 @@ func (s server) revokePasskey(w http.ResponseWriter, r *http.Request) {
 		s.fail(r.Context(), w, http.StatusBadRequest)
 		return
 	}
-	l := auth.Current(r)
-	err := store.RevokePasskey(r.Context(), s.db, l, id)
+	err := store.RevokePasskey(r.Context(), s.db, auth.Current(r), id)
 	if errors.Is(err, store.ErrLastPasskey) {
 		s.fail(r.Context(), w, http.StatusConflict)
 		return
@@ -117,9 +114,6 @@ func (s server) revokePasskey(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.recordError(w, r, "revoke_passkey", err)
 		return
-	}
-	if id == l.PasskeyID {
-		setBrowserCookie(w, auth.SessionCookie, "", time.Time{})
 	}
 	w.WriteHeader(http.StatusNoContent)
 }

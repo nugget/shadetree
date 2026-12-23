@@ -266,12 +266,19 @@ func (h archiveHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h(w, r, auth.Current(r).Actor)
 }
 
+type browserOnlyKey struct{}
+
 func (s server) protect(pattern string, mode auth.Mode, minimum store.Role, h http.Handler) http.Handler {
 	next := s.access.Require(mode, minimum, h)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
+		// Both middleware and handlers can reject credentials. Select the
+		// challenge from the route, regardless of what the client sent.
+		if mode != auth.Archive {
+			r = r.WithContext(context.WithValue(r.Context(), browserOnlyKey{}, true))
+		}
 		// Transfers have independent socket and database budgets.
 		if pattern != uploadPattern && pattern != downloadPattern {
 			ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
@@ -294,7 +301,11 @@ func (s server) deny(w http.ResponseWriter, r *http.Request, err error) {
 }
 
 func (s server) unauthorized(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("WWW-Authenticate", `Bearer realm="shadetree"`)
+	challenge := `Bearer realm="shadetree"`
+	if r.Context().Value(browserOnlyKey{}) == true {
+		challenge = `ShadetreeBrowser realm="shadetree"`
+	}
+	w.Header().Set("WWW-Authenticate", challenge)
 	s.fail(r.Context(), w, http.StatusUnauthorized)
 }
 

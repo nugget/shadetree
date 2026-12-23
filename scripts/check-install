@@ -6,6 +6,7 @@ umask 077
 work=$(mktemp -d)
 project=shadetree-test-$(openssl rand -hex 10)
 export SHADETREE_REWRITE_IMAGE=shadetree:dev SHADETREE_HTTP_PORT=0
+export SHADETREE_WEB_ORIGIN=https://garage.example
 credentials() {
     POSTGRES_PASSWORD=$(openssl rand -hex 32)
     SHADETREE_DB_PASSWORD=$(openssl rand -hex 32)
@@ -54,6 +55,15 @@ start fresh
     export SHADETREE_DATABASE_URL="postgres://shadetree:${SHADETREE_DB_PASSWORD}@postgres/shadetree?sslmode=disable&require_auth=scram-sha-256"
     compose fresh exec -T -e SHADETREE_DATABASE_URL -e PGPORT=55432 shadetree /shadetree user add editor >/dev/null
 )
+# Use the same Host and Origin as a TLS proxy. Keep the invitation private.
+compose fresh exec -T shadetree /shadetree passkey invite editor > "$work/invite"
+grep -q '"url":"https://garage.example/api/v1/auth/#' "$work/invite"
+link_id=$(sed -n 's/.*"id":"\([0-9a-f-]*\)".*/\1/p' "$work/invite")
+test -n "$link_id"
+compose fresh exec -T shadetree /shadetree passkey revoke-link "$link_id"
+curl -q --noproxy '*' --max-time 10 --silent --show-error --fail -H 'Host: garage.example' \
+    -H "Origin: $SHADETREE_WEB_ORIGIN" -X POST "$url/auth/login/begin" > "$work/options"
+grep -q '"rpId":"garage.example"' "$work/options"
 compose fresh exec -T -e PGSERVICE=missing shadetree /shadetree token issue editor test > "$work/token"
 token=$(sed -n 's/.*"token":"\([^"]*\)".*/\1/p' "$work/token")
 test -n "$token"

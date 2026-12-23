@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Shadetree · Sign in</title>
+  <style>
+    :root { font: 17px/1.5 system-ui, sans-serif; color: #18382d; background: #f5f5ef; }
+    main { max-width: 23rem; margin: min(12vh,6rem) auto; padding: 1.75rem; }
+    header { font-weight: 750; border-bottom: 2px solid #236646; padding-bottom: 1rem; }
+    h1 { font-size: 1.7rem; line-height: 1.2; }
+    label:not([hidden]) { display: block; margin: 1.25rem 0; }
+    button, input { font: inherit; accent-color: #236646; }
+    button, input[type=text] { box-sizing: border-box; width: 100%; border-radius: .4rem; padding: .65rem; }
+    input[type=text] { display: block; border: 1px solid #697d73; margin-top: .35rem; }
+    button { border: 0; background: #20573e; color: white; font-weight: 600; cursor: pointer; }
+    button:disabled { opacity: .65; cursor: wait; }
+    small { display: block; color: #50635b; margin-top: .4rem; }
+  </style>
+  <script src="./auth.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>Shadetree</header>
+    <h1>Sign in</h1>
+    <noscript>Enable JavaScript to use passkeys.</noscript>
+    <form hidden>
+      <label id="key" hidden>Passkey name<input type="text" maxlength="100" value="My passkey" autocomplete="off"></label>
+      <label>Browser name<input type="text" id="device" maxlength="100" required placeholder="Workshop computer" autocomplete="off">
+      <small>Use a name you’ll recognize when signing out remotely.</small></label>
+      <label><input type="checkbox" id="personal"> Keep me signed in on this personal device
+      <small>Leave unchecked on shared computers. Sign out before handing over the browser.</small></label>
+      <button>Sign in with a passkey</button>
+    </form>
+    <p role="status"></p>
+    <button id="logout" type="button" hidden>Sign out of this browser</button>
+  </main>
+</body>
+</html>

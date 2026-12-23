@@ -49,6 +49,8 @@ func startServer(t *testing.T, command, raw, secret string) string {
 	done := make(chan error, 1)
 	getenv := func(key string) string {
 		switch key {
+		case "SHADETREE_WEB_ORIGIN":
+			return ""
 		case "SHADETREE_LISTEN":
 			return "127.0.0.1:0"
 		case databaseURL:

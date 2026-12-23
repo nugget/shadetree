@@ -1,0 +1,97 @@
+package api
+
+import (
+	"bytes"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+
+	"github.com/nugget/shadetree/internal/store"
+)
+
+// Preserve hand-written examples, parameters and prose when refreshing
+// the access information shown in the interactive reference.
+type documentedOperation struct {
+	ID          string                    `json:"operationId"`
+	Tags        []string                  `json:"tags"`
+	Summary     string                    `json:"summary"`
+	Description string                    `json:"description"`
+	Minimum     store.Role                `json:"x-shadetree-minimum-role,omitzero"`
+	Other       jsontext.Value            `json:",embed"`
+	Parameters  jsontext.Value            `json:"parameters,omitzero"`
+	RequestBody jsontext.Value            `json:"requestBody,omitzero"`
+	Responses   map[string]jsontext.Value `json:"responses"`
+}
+
+// Keep the hand-written path order in the explorer. Rewrite only operation
+// objects, leaving nested schemas and example objects alone.
+func describeRoles(t *testing.T, raw jsontext.Value) jsontext.Value {
+	t.Helper()
+	var out bytes.Buffer
+	dec := jsontext.NewDecoder(bytes.NewReader(raw))
+	enc := jsontext.NewEncoder(&out)
+	routes := (server{}).archiveRoutes()
+	web := (server{}).webRoutes()
+	for {
+		tok, err := dec.ReadToken()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := enc.WriteToken(tok); err != nil {
+			t.Fatal(err)
+		}
+		if dec.StackDepth() != 3 || tok.Kind() != '"' || dec.PeekKind() != '{' {
+			continue
+		}
+		ptr := dec.StackPointer()
+		if ptr.Parent().Parent() != "/paths" {
+			continue
+		}
+		pattern := strings.ToUpper(ptr.LastToken()) + " /api/v1" + ptr.Parent().LastToken()
+		role := routes[pattern].minimum
+		if route, ok := web[pattern]; ok {
+			role = route.minimum
+			delete(web, pattern)
+		} else if !role.Allows(store.Viewer) {
+			t.Fatalf("missing operation or role for %s", pattern)
+		}
+		var op documentedOperation
+		if err := json.UnmarshalDecode(dec, &op); err != nil {
+			t.Fatal(err)
+		}
+		if op.Responses == nil {
+			t.Fatalf("missing responses for %s", pattern)
+		}
+		op.setRole(role)
+		if err := json.MarshalEncode(enc, op, json.Deterministic(true)); err != nil {
+			t.Fatal(err)
+		}
+		delete(routes, pattern)
+	}
+	for pattern := range web {
+		t.Fatalf("missing browser operation for %s", pattern)
+	}
+	for pattern := range routes {
+		t.Fatalf("missing OpenAPI operation for %s", pattern)
+	}
+	return out.Bytes()
+}
+
+func roleNote(role store.Role) string {
+	if role == "" {
+		return ""
+	}
+	return "\n\nMinimum role is **" + string(role) + "**."
+}
+
+func (op *documentedOperation) setRole(role store.Role) {
+	op.Description = strings.TrimSuffix(op.Description, roleNote(op.Minimum)) + roleNote(role)
+	op.Minimum = role
+	op.Responses["403"] = jsontext.Value(`{"$ref":"#/components/responses/Forbidden"}`)
+}

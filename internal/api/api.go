@@ -10,20 +10,23 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/nugget/shadetree/internal/auth"
 	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/passkey"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 type server struct {
-	db  *pgxpool.Pool
-	log *slog.Logger
+	db     *pgxpool.Pool
+	log    *slog.Logger
+	access *auth.Middleware
+	web    *webAuth
 }
 
 type fleetResponse struct {
@@ -49,12 +52,31 @@ type errorResponse struct {
 // The probe accepts only loopback peers
 // and returns 204 if the pool can reach PostgreSQL or 503 if it cannot.
 func New(db *pgxpool.Pool, logger *slog.Logger) http.Handler {
+	return NewWithSite(db, logger, nil)
+}
+
+// NewWithSite serves the same API as [New] and enables browser
+// authentication for site. A nil site leaves bearer-only access intact.
+// Each server owns its pending challenges. Use one process per installation.
+func NewWithSite(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site) http.Handler {
 	s := server{db: db, log: logger}
+	var origin string
+	if site != nil {
+		origin = site.Origin()
+		s.web = newWebAuth(site)
+	}
+	s.access = auth.New(db, origin, databaseTimeout, s.deny)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
 	s.reference(mux)
 	for pattern, route := range s.archiveRoutes() {
-		mux.HandleFunc(pattern, s.authenticated(route))
+		mux.Handle(pattern, s.protect(pattern, auth.Archive, route.minimum, route.handle))
+	}
+	if s.web != nil {
+		s.signInPage(mux)
+		for pattern, route := range s.webRoutes() {
+			mux.Handle(pattern, s.protect(pattern, route.mode, route.minimum, route.handle))
+		}
 	}
 	return mux
 }
@@ -240,61 +262,51 @@ func (s server) health(w http.ResponseWriter, r *http.Request) {
 
 const databaseTimeout = 5 * time.Second
 
-func (s server) authenticated(route archiveRoute) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
+func (h archiveHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h(w, r, auth.Current(r).Actor)
+}
+
+type browserOnlyKey struct{}
+
+func (s server) protect(pattern string, mode auth.Mode, minimum store.Role, h http.Handler) http.Handler {
+	next := s.access.Require(mode, minimum, h)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
-		ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
-		defer cancel()
-		bounded := r.WithContext(ctx)
-		actor, ok := s.authorize(w, bounded, route.minimum)
-		if !ok {
-			return
+		// Both middleware and handlers can reject credentials. Select the
+		// challenge from the route, regardless of what the client sent.
+		if mode != auth.Archive {
+			r = r.WithContext(context.WithValue(r.Context(), browserOnlyKey{}, true))
 		}
-		if r.Pattern == uploadPattern || r.Pattern == downloadPattern {
-			// File transfers keep the caller's deadline. Each handler bounds
-			// its own database work separately from the socket transfer.
-			route.handle(w, r, actor)
-			return
+		// Transfers have independent socket and database budgets.
+		if pattern != uploadPattern && pattern != downloadPattern {
+			ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
+			defer cancel()
+			r = r.WithContext(ctx)
 		}
-		route.handle(w, bounded, actor)
-	}
+		next.ServeHTTP(w, r)
+	})
 }
 
-func (s server) authorize(w http.ResponseWriter, r *http.Request, minimum store.Role) (store.Actor, bool) {
-	actor, err := store.Authenticate(r.Context(), s.db, bearer(r.Header.Values("Authorization")))
-	if errors.Is(err, store.ErrUnauthorized) {
+func (s server) deny(w http.ResponseWriter, r *http.Request, err error) {
+	switch {
+	case errors.Is(err, store.ErrUnauthorized):
 		s.unauthorized(w, r)
-		return store.Actor{}, false
-	}
-	if err != nil {
-		s.databaseError(w, r, "authenticate", err)
-		return store.Actor{}, false
-	}
-	if !actor.Role.Allows(minimum) {
+	case errors.Is(err, auth.ErrForbidden):
 		s.fail(r.Context(), w, http.StatusForbidden)
-		return store.Actor{}, false
+	default:
+		s.databaseError(w, r, "authenticate", err)
 	}
-	return actor, true
 }
 
 func (s server) unauthorized(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("WWW-Authenticate", `Bearer realm="shadetree"`)
+	challenge := `Bearer realm="shadetree"`
+	if r.Context().Value(browserOnlyKey{}) == true {
+		challenge = `ShadetreeBrowser realm="shadetree"`
+	}
+	w.Header().Set("WWW-Authenticate", challenge)
 	s.fail(r.Context(), w, http.StatusUnauthorized)
-}
-
-// Accept exactly one credential. Reject combined header values too.
-func bearer(values []string) string {
-	if len(values) != 1 {
-		return ""
-	}
-	scheme, token, ok := strings.Cut(values[0], " ")
-	token = strings.TrimLeft(token, " ")
-	if !ok || !strings.EqualFold(scheme, "Bearer") || strings.ContainsAny(token, " \t\r\n,") {
-		return ""
-	}
-	return token
 }
 
 func (s server) vehicles(w http.ResponseWriter, r *http.Request, _ store.Actor) {

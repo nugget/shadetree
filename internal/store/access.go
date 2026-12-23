@@ -14,7 +14,8 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 	var owner bool
 	err := db.QueryRow(ctx, `SELECT bool_or(pg_has_role(relowner, 'USAGE'))
 		FROM pg_catalog.pg_class WHERE oid IN ('public.api_tokens'::regclass,
-		'public.users'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
+		'public.users'::regclass,'public.passkeys'::regclass,'public.sessions'::regclass,
+        'public.provisioning_tokens'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
 		'public.metrics'::regclass,'public.measurement_sets'::regclass,'public.measurements'::regclass,
         'public.expenses'::regclass,'public.work_record_splits'::regclass,'public.work_costs'::regclass,
         'public.events'::regclass,'public.logbook_entries'::regclass,'public.tires'::regclass,
@@ -53,6 +54,19 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 	}
 	var ok bool
 	err := db.QueryRow(ctx, `SELECT NOT current_setting('transaction_read_only')::boolean
+        AND has_column_privilege('public.users','passkey_handle','SELECT')
+        AND has_table_privilege('public.provisioning_tokens','SELECT')
+        AND has_column_privilege('public.provisioning_tokens','consumed_at','UPDATE')
+        AND has_table_privilege('public.passkeys','SELECT')
+        AND has_table_privilege('public.sessions','SELECT')
+        AND (SELECT bool_and(has_column_privilege('public.passkeys',col,'INSERT'))
+             FROM unnest(ARRAY['user_id','rp','name','credential_key','public_key','sign_count','flags']) AS col)
+        AND (SELECT bool_and(has_column_privilege('public.passkeys',col,'UPDATE'))
+             FROM unnest(ARRAY['name','sign_count','flags','last_used_at','revoked']) AS col)
+        AND (SELECT bool_and(has_column_privilege('public.sessions',col,'INSERT'))
+             FROM unnest(ARRAY['user_id','passkey_id','passkey_verified_at','token_hash','origin','name','personal','expires']) AS col)
+        AND (SELECT bool_and(has_column_privilege('public.sessions',col,'UPDATE'))
+             FROM unnest(ARRAY['last_active_at','revoked']) AS col)
         AND has_column_privilege('public.users','preferences','SELECT')
         AND has_column_privilege('public.users','preferences','UPDATE')
         AND has_table_privilege('public.api_writes','SELECT')
@@ -72,7 +86,7 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 		return fmt.Errorf("check application grants: %w", database.Redact(err))
 	}
 	if !ok {
-		return errors.New("application login requires writable archive and preference access, receipt grants and history views")
+		return errors.New("application login requires web authentication grants, writable archive and preference access, receipt grants and history views")
 	}
 
 	for _, g := range archiveGrants() {

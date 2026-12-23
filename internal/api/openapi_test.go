@@ -23,7 +23,8 @@ type response struct {
 	Ref         string `json:"$ref"`
 	Description string `json:"description"`
 	Headers     map[string]struct {
-		Required bool `json:"required"`
+		Required bool   `json:"required"`
+		Example  string `json:"example"`
 	} `json:"headers"`
 	Content map[string]mediaType `json:"content"`
 }
@@ -156,24 +157,46 @@ func TestOpenAPIContract(t *testing.T) {
 		t.Fatal("expected an OpenAPI 3.1 document on the current origin")
 	}
 	auth := doc.Components.Schemes["bearer"]
-	if auth.Type != "http" || auth.Scheme != "bearer" || len(doc.Security) != 1 || doc.Security[0]["bearer"] == nil {
-		t.Fatal("expected bearer authentication for all operations")
+	if auth.Type != "http" || auth.Scheme != "bearer" || len(doc.Security) != 2 || doc.Security[0]["bearer"] == nil || doc.Security[1]["session"] == nil || doc.Security[1]["sessionID"] == nil {
+		t.Fatal("expected bearer or explicit session authentication")
 	}
 	routes := server{}.archiveRoutes()
+	web := server{}.webRoutes()
 	ids := map[string]bool{}
 	for path, methods := range doc.Paths {
 		for method, op := range methods {
 			pattern := strings.ToUpper(method) + " " + doc.Servers[0].URL + path
-			if routes[pattern].handle == nil || op.ID == "" || ids[op.ID] || op.Security != nil {
+			if op.ID == "" || ids[op.ID] {
+				t.Fatalf("missing or duplicate operation ID for %s", pattern)
+			}
+			ids[op.ID] = true
+			route, browser := web[pattern]
+			challenge := `Bearer realm="shadetree"`
+			if browser {
+				challenge = `ShadetreeBrowser realm="shadetree"`
+			}
+			ref := strings.TrimPrefix(op.Responses["401"].Ref, "#/components/responses/")
+			header := doc.Components.Responses[ref].Headers["WWW-Authenticate"]
+			if !header.Required || header.Example != challenge {
+				t.Errorf("incorrect authentication challenge for %s", pattern)
+			}
+			if browser {
+				checkWebOperation(t, pattern, route, op)
+				delete(web, pattern)
+				continue
+			}
+			if routes[pattern].handle == nil || op.Security != nil {
 				t.Fatalf("unexpected route, operation ID or security override for %s", pattern)
 			}
 			if routes[pattern].minimum != op.Minimum || !strings.HasSuffix(op.Description, roleNote(op.Minimum)) {
 				t.Errorf("refresh the role for %s with just openapi", pattern)
 			}
 			delete(routes, pattern)
-			ids[op.ID] = true
 			checkOperation(t, doc, pattern, op)
 		}
+	}
+	for pattern := range web {
+		t.Errorf("missing browser operation for %s", pattern)
 	}
 	for pattern := range routes {
 		t.Errorf("missing OpenAPI operation for %s", pattern)
@@ -414,9 +437,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	} else if want.input != "" && pattern != "PATCH "+preferencesPath {
 		minimum = store.Member
 	}
-	if minimum != store.Viewer {
-		statuses = append(statuses, http.StatusForbidden)
-	}
+	statuses = append(statuses, http.StatusForbidden)
 	if op.Minimum != minimum {
 		t.Errorf("%s minimum role is %q, want %q", pattern, op.Minimum, minimum)
 	}
@@ -429,8 +450,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		media := r.Content["application/json"]
 		var example errorResponse
 		if !strings.HasPrefix(ref, "#/components/responses/") || !matchesSchema(r.Content, "Error") ||
-			json.Unmarshal(media.Example, &example) != nil || example.Error != http.StatusText(status) || (status == 422 && example.Detail == "") ||
-			(status == 401 && !r.Headers["WWW-Authenticate"].Required) {
+			json.Unmarshal(media.Example, &example) != nil || example.Error != http.StatusText(status) || (status == 422 && example.Detail == "") {
 			t.Errorf("%s has an invalid %d response", pattern, status)
 		}
 	}

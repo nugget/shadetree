@@ -5,7 +5,7 @@
 // serve separately to control the upgrade or withhold owner access at runtime.
 // Use health to probe the local server and its database connection.
 // Use user add to provision an account and user set-role to change its access.
-// Only token issue prints a secret.
+// Token issuance and passkey invitations or recovery print a secret.
 // Keep its output private.
 package main
 
@@ -69,7 +69,7 @@ func runme(ctx context.Context, stdout, stderr io.Writer, args []string, getenv 
 	return nil
 }
 
-const usage = "usage: shadetree version | start | health | migrate | user add USER [--viewer|--member|--admin] | user set-role USER (--viewer|--member|--admin) | token issue USER NAME [EXPIRY] | token revoke ID | serve"
+const usage = "usage: shadetree version | start | health | migrate | user add USER [--viewer|--member|--admin] | user set-role USER (--viewer|--member|--admin) | passkey invite USER | passkey recover USER | passkey revoke-link ID | token issue USER NAME [EXPIRY] | token revoke ID | serve"
 
 func runCommand(ctx context.Context, args []string, output io.Writer, logger *slog.Logger, getenv func(string) string) error {
 	if err := ctx.Err(); err != nil {
@@ -89,6 +89,8 @@ func runCommand(ctx context.Context, args []string, output io.Writer, logger *sl
 		return migrate(ctx, logger, getenv)
 	case len(args) >= 2 && args[0] == "user" && (args[1] == "add" || args[1] == "set-role"):
 		return saveUser(ctx, args[1:], output, getenv)
+	case len(args) == 3 && args[0] == "passkey":
+		return enrollment(ctx, args[1], args[2], output, getenv)
 	case len(args) >= 2 && args[0] == "token":
 		return token(ctx, args[1:], output, getenv)
 	default:

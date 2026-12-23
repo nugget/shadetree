@@ -70,6 +70,10 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string,
 	if err != nil {
 		return err
 	}
+	site, err := webSite(getenv)
+	if err != nil {
+		return err
+	}
 	timeout := 10 * time.Second
 	if autoMigrate {
 		timeout = time.Minute
@@ -107,7 +111,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string,
 	}
 	cancel()
 	logger.InfoContext(ctx, "listening", "address", ln.Addr().String())
-	return runServer(ctx, ln, api.New(db, logger), logger)
+	return runServer(ctx, ln, api.NewWithSite(db, logger, site), logger)
 }
 
 // net/http diagnostics can include raw request details and panic values.

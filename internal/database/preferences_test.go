@@ -40,7 +40,7 @@ func TestPreferencesUpgrade(t *testing.T) {
 	err = app.QueryRow(ctx, `SELECT
 		(SELECT preferences='{"temperature_unit":"C","appearance":"light"}'::jsonb FROM users)
 		AND (SELECT bool_and(
-			has_column_privilege(attrelid,attnum,'SELECT') = (attname IN ('id','role','disabled','preferences'))
+			has_column_privilege(attrelid,attnum,'SELECT') = (attname IN ('id','role','disabled','preferences','passkey_handle'))
 			AND has_column_privilege(attrelid,attnum,'UPDATE') = (attname='preferences')
 			AND NOT has_column_privilege(attrelid,attnum,'INSERT'))
 			FROM pg_attribute WHERE attrelid='public.users'::regclass AND attnum>0 AND NOT attisdropped)

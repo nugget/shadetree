@@ -42,8 +42,9 @@ func (s server) upload(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 	ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
 	defer cancel()
 	r = r.WithContext(ctx)
-	actor, ok := s.authorize(w, r, uploadRole)
-	if !ok {
+	actor, err := s.access.Recheck(r, uploadRole)
+	if err != nil {
+		s.deny(w, r, err)
 		return
 	}
 	saveRecord(s, w, r, actor, key, u, store.CreateMedia)

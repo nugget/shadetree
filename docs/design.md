@@ -78,6 +78,8 @@ verified a passkey. [Workshop identity](../internal/database/migrations/0020_sit
 extends the original installation row with contact fields and public artwork.
 [User administration](../internal/database/migrations/0021_user_administration.sql)
 grants access to account profiles and records which administrator issued a link.
+[Session labels](../internal/database/migrations/0022_session_name.sql)
+allow the application login to update the name of a signed-in browser.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -302,8 +304,9 @@ API. It removes private content on sign-out or session rejection. Navigation
 reflects the account role. The API authorizes every operation.
 
 The dashboard applies the user's appearance and vehicle order. It stores
-recent vehicle IDs locally by account. Administrators use `/app/accounts`
-and `/app/settings` for versioned edits. The vehicle page at
+recent vehicle IDs locally by account. All roles can manage their own
+browser sessions and passkey labels at `/app/preferences`. Administrators
+use `/app/accounts` and `/app/settings` for versioned edits. The vehicle page at
 `/app/vehicle/{id}` keeps separate retry keys for each original and its
 attachment until both writes succeed.
 See [workshop dashboard](install.md#workshop-dashboard) for recovery after
@@ -333,10 +336,13 @@ All paths below start with `/api/v1`. Use the browser's native WebAuthn
 JSON methods as in [the sign-in page script](../internal/api/signin/auth.js).
 Read the invitation or recovery secret from the URL fragment and remove it
 from the address bar, including when a second link opens in the same tab.
-Before prompting the provider, trim and validate the browser name and, for
-registration, the passkey name. Each needs 1 to 100 characters without
-control characters. A provider can save a new passkey before the server
-accepts it.
+The web UI generates a browser label from a short list of browser and
+platform names, with a generic fallback. The passkey label uses the
+registration date. A browser may use a passkey from a different device
+or provider. Neither label establishes identity. Clients that ask for
+names should trim and validate them before prompting the provider, which
+can save a passkey before the server accepts it. Each label needs 1 to 100
+characters without control characters.
 
 1. Send an empty POST to `/auth/login/begin`. For registration use
    `/auth/enroll/begin` with either the link secret in `X-Shadetree-Provision`
@@ -367,7 +373,9 @@ A 401 on an archive route advertises `Bearer`. Browser-only routes advertise
 `ShadetreeBrowser` to direct clients to `/api/v1/auth/` for sign-in or
 enrollment. They reject bearer tokens.
 
-GET `/me/sessions` lists active devices. DELETE `/me/sessions/{id}` to
+GET `/me/sessions` lists active devices. PATCH `/me/sessions/{id}` with
+`{"name":"Workshop tablet"}` to rename the current session. Other session IDs
+return 404. The label lasts for this sign-in. DELETE `/me/sessions/{id}` to
 sign one out or `/me/sessions/others` to keep only this one. POST
 `/auth/logout` to end the current session. GET `/me/passkeys` lists active
 keys. PATCH `/me/passkeys/{id}` to rename one. DELETE on that path requires

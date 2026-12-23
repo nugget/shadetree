@@ -37,6 +37,7 @@ func (s server) webRoutes() map[string]webRoute {
 		"PATCH /api/v1/me/passkeys/{id}":        {auth.Browser, store.Viewer, s.renamePasskey},
 		"DELETE /api/v1/me/passkeys/{id}":       {auth.Browser, store.Viewer, s.revokePasskey},
 		"GET /api/v1/me/sessions":               {auth.Browser, store.Viewer, s.sessions},
+		"PATCH /api/v1/me/sessions/{id}":        {auth.Browser, store.Viewer, s.renameSession},
 		"DELETE /api/v1/me/sessions/{id}":       {auth.Browser, store.Viewer, s.signOut},
 		"DELETE /api/v1/me/sessions/others":     {auth.Browser, store.Viewer, s.signOut},
 	}

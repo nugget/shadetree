@@ -70,7 +70,7 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
         AND (SELECT bool_and(has_column_privilege('public.sessions',col,'INSERT'))
              FROM unnest(ARRAY['user_id','passkey_id','passkey_verified_at','token_hash','origin','name','personal','expires']) AS col)
         AND (SELECT bool_and(has_column_privilege('public.sessions',col,'UPDATE'))
-             FROM unnest(ARRAY['last_active_at','revoked']) AS col)
+             FROM unnest(ARRAY['name','last_active_at','revoked']) AS col)
         AND has_column_privilege('public.users','preferences','SELECT')
         AND has_column_privilege('public.users','preferences','UPDATE')
         AND has_table_privilege('public.api_writes','SELECT')

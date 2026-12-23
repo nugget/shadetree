@@ -1,14 +1,19 @@
-<main>
-  <header class="brand"><img src="{{.LogoURL}}" alt=""><strong>{{.Name}}</strong></header>
-  <h1>Sign in</h1>
+<main class="stack">
+  <header class="brand"><img src="{{.LogoURL}}" alt=""><h1>{{.Name}}</h1></header>
   <noscript>Enable JavaScript to use passkeys.</noscript>
   <form class="stack" hidden>
-    <label id="key" hidden>Passkey name<input type="text" maxlength="100" value="My passkey" autocomplete="off"></label>
-    <label>Browser name<input type="text" id="device" maxlength="100" required placeholder="Workshop computer" autocomplete="off">
-    <small>Use a name you’ll recognize when signing out remotely.</small></label>
-    <label class="choice"><input type="checkbox" id="personal"> Keep me signed in on this personal device</label>
-    <small>Leave unchecked on shared computers. Sign out before handing over the browser.</small>
+    <p id="recovery" hidden>If this is a recovery link, creating a passkey replaces your previous passkeys and signs out every browser.</p>
     <button class="primary">Sign in with a passkey</button>
+    <label class="choice"><input type="checkbox" id="personal" autocomplete="off" aria-describedby="shared"> Keep me signed in on this browser</label>
+    <small id="shared">Leave unchecked on shared computers.</small>
   </form>
   <p role="status"></p>
+  <section id="help" class="stack" hidden>
+    <details>
+      <summary>Trouble signing in?</summary>
+      <p>Choose the passkey you saved for {{.Name}}. If it’s on your phone, look for the option to use another device.</p>
+      <p>Can’t access your passkey? Ask a workshop administrator for a recovery link.</p>
+    </details>
+    <small>New to the workshop? Ask an administrator for an invitation.</small>
+  </section>
 </main>

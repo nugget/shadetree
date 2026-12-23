@@ -79,21 +79,41 @@ func (s server) passkeys(w http.ResponseWriter, r *http.Request) {
 	s.write(r.Context(), w, http.StatusOK, passkeyList{list})
 }
 
-type keyLabel struct {
+type accessLabel struct {
 	Name string `json:"name"`
 }
 
-func (s server) renamePasskey(w http.ResponseWriter, r *http.Request) {
+func (s server) readLabel(w http.ResponseWriter, r *http.Request) (pgtype.UUID, string, bool) {
 	var id pgtype.UUID
-	var body keyLabel
+	var body accessLabel
 	if !s.readJSON(w, r, &body) {
-		return
+		return id, "", false
 	}
 	if !parseID(r.PathValue("id"), &id) || !store.ValidName(body.Name) {
 		s.fail(r.Context(), w, http.StatusBadRequest)
+		return id, "", false
+	}
+	return id, body.Name, true
+}
+
+func (s server) renameSession(w http.ResponseWriter, r *http.Request) {
+	id, name, ok := s.readLabel(w, r)
+	if !ok {
 		return
 	}
-	if err := store.RenamePasskey(r.Context(), s.db, auth.Current(r), id, body.Name); err != nil {
+	if err := store.RenameSession(r.Context(), s.db, auth.Current(r), id, name); err != nil {
+		s.recordError(w, r, "rename_session", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s server) renamePasskey(w http.ResponseWriter, r *http.Request) {
+	id, name, ok := s.readLabel(w, r)
+	if !ok {
+		return
+	}
+	if err := store.RenamePasskey(r.Context(), s.db, auth.Current(r), id, name); err != nil {
 		s.recordError(w, r, "rename_passkey", err)
 		return
 	}

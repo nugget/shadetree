@@ -152,7 +152,9 @@ commit messages, pull requests, issues, and release notes.
   and explicit session ID on archive requests using browser authentication.
   A device is one revocable browser session owned by a local user. Enforce
   ownership of its signing credential in PostgreSQL. Use the session ID
-  for device actions. Revoke sessions on the server without clearing cookies.
+  for device actions. Allow a browser to rename only its current session.
+  Generate display labels at sign-in and enrollment. Keep them independent
+  of authentication. Revoke sessions on the server without clearing cookies.
   A late response could erase a newer sign-in. Require recent passkey
   verification on that session to add or revoke keys. Bearer tokens cannot
   manage passkeys or sessions.

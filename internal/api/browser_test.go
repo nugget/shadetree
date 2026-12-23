@@ -22,9 +22,9 @@ func TestBrowserPages(t *testing.T) {
 	b, _, _ := webFixture(t)
 	off := New(nil, slog.New(slog.DiscardHandler))
 	for _, path := range []string{
-		"/", "/app/accounts", "/app/settings", "/app/vehicle/" + carID,
+		"/", "/app/preferences", "/app/accounts", "/app/settings", "/app/vehicle/" + carID,
 		"/app/session.js", "/app/shell.js", "/app/vehicle.js", "/app/fleet.js",
-		"/app/accounts.js", "/app/settings.js", "/app/styles.css",
+		"/app/preferences.js", "/app/accounts.js", "/app/settings.js", "/app/styles.css",
 	} {
 		request(t, off, 404, "GET", path, "", "", "")
 		rec := request(t, b.h, 200, "GET", path, "", "", "")

@@ -5042,6 +5042,21 @@
         ],
         "type": "object"
       },
+      "SessionLabel": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "Display label without control characters or surrounding whitespace.",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
       "SessionList": {
         "additionalProperties": false,
         "properties": {
@@ -9151,7 +9166,7 @@
           "Browser access"
         ],
         "summary": "List signed-in devices",
-        "description": "Your active browser sessions sorted by most recent use. Device names are user-supplied labels. Use id for sign-out even if passkey_id is absent.\n\nMinimum role is **viewer**.",
+        "description": "Your active browser sessions sorted by most recent use. Device names are display labels. Use id to rename the current session or sign out a browser even if passkey_id is absent.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "responses": {
           "200": {
@@ -9203,6 +9218,75 @@
       }
     },
     "/me/sessions/{id}": {
+      "patch": {
+        "operationId": "renameSession",
+        "tags": [
+          "Browser access"
+        ],
+        "summary": "Rename this browser session",
+        "description": "Supply the current session id. The label lasts until this sign-in ends. Other session ids return 404.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000002"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SessionLabel"
+              },
+              "example": {
+                "name": "Workshop tablet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Rename this browser session."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/BrowserUnauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": [],
+            "sessionID": []
+          }
+        ]
+      },
       "delete": {
         "operationId": "endSession",
         "tags": [

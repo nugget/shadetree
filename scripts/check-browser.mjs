@@ -80,11 +80,58 @@ async function atHome(css) {
   if (await evaluate('location.href') !== origin + '/') throw new Error('Expected workshop root for ' + css);
 }
 
-async function signin() {
-  await visible('#device');
-  await fill('#device', 'Test browser');
+async function signin(personal = false) {
+  await visible('#personal');
+  if (await evaluate('document.querySelector("form input:not([type=checkbox])") !== null || document.querySelector("#personal").checked')) {
+    throw new Error('Expected only the opt-in persistence choice');
+  }
+  if (personal) await click('#personal');
   await click('form button');
   await atHome('#vehicles a');
+}
+
+async function checkPreferences() {
+  const preferences = 'a[href$="/preferences"]';
+  await click(preferences);
+  await text('#browsers', 'This browser');
+  await text('#browsers', 'Shared');
+  await text('#browsers', 'Safari on iPhone');
+  await text('#passkeys', 'Passkey ·');
+  await fits('preferences');
+
+  await click('#browsers button');
+  await fill('#label', '   ');
+  await click('#rename .primary');
+  await text('#rename [role=status]', 'Enter a name');
+  await fill('#label', 'Lift 2');
+  await fits('rename dialog');
+  await click('#rename .primary');
+  await text('#browsers', 'Lift 2');
+  await click('#passkeys button');
+  await fill('#label', 'Workshop key');
+  await click('#rename .primary');
+  await text('#passkeys', 'Workshop key');
+
+  // Forget the cookie in the disposable profile, leaving the first session
+  // active. Use the same passkey to sign in as a second browser.
+  await call('Network.clearBrowserCookies');
+  await call('Emulation.setUserAgentOverride', {userAgent: ''});
+  await navigate(origin + '/');
+  await atHome('#personal');
+  await signin(true);
+  await click(preferences);
+  await text('#browsers > div:first-child', 'Personal');
+  await text('#browsers > div:first-child', 'Chrome');
+  await text('#browsers > div:last-child', 'Lift 2');
+  await text('#passkeys', 'Workshop key');
+  await click('[aria-label="Sign out Lift 2"]');
+  await text('#status', 'Signed out Lift 2');
+  await click('nav a');
+  await atHome('#vehicles a');
+  await click(preferences);
+  await text('#browsers', 'This browser');
+  if (await evaluate('document.querySelectorAll("#browsers > div").length') !== 1) throw new Error('Remote session retained');
+  await text('#passkeys', 'Workshop key');
 }
 
 async function check() {
@@ -97,9 +144,10 @@ async function check() {
     hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true
   }});
   await navigate(origin + '/');
-  await atHome('#device');
+  await atHome('#personal');
   await navigate(invitation);
-  await visible('#key input');
+  await visible('#recovery');
+  await text('form button', 'Create passkey');
   if (await evaluate('!!location.hash')) throw new Error('Link remained visible');
   await signin();
   await visible('.thumb img');
@@ -119,14 +167,19 @@ async function check() {
   await evaluate('document.querySelector("#appearance").dispatchEvent(new Event("change"))');
   await until('document.documentElement.style.colorScheme === "dark"', 'dark appearance');
   await click('#logout');
-  await atHome('#device');
+  await atHome('#personal');
   await call('Emulation.setDeviceMetricsOverride', {width: 375, height: 812, deviceScaleFactor: 1, mobile: true});
   await fits('sign-in');
-  if (await evaluate(selector('#key') + '.getClientRects().length')) throw new Error('Unexpected enrollment');
+  await text('form button', 'Sign in with a passkey');
+  await click('#help summary');
+  await fits('sign-in help');
+  // Exercise label generation only. The underlying browser is still Chromium.
+  await call('Emulation.setUserAgentOverride', {userAgent: 'Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari/604.1'});
   await signin();
   await fits('fleet');
   if (await evaluate('document.documentElement.style.colorScheme') !== 'dark') throw new Error('Lost appearance');
 
+  await checkPreferences();
   await click('a[href$="/accounts"]');
   await click('#add');
   await fill('[name=username]', 'helper');
@@ -163,6 +216,8 @@ async function check() {
   await visible('#settings');
   await fits('settings');
   await fill('[name=name]', 'Test workshop');
+  const contactEmail = '#settings input[name=email][type=email][data-1p-ignore]';
+  await fill(contactEmail, 'workshop@example.com');
   await evaluate(`{
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 16;
@@ -183,6 +238,7 @@ async function check() {
   await click('#settings .primary');
   await text('.brand', 'Test workshop');
   await visible('#settings');
+  if (await evaluate(selector(contactEmail) + '.value') !== 'workshop@example.com') throw new Error('Lost workshop email');
   if (await evaluate(selector('[name=registration_warning_days]') + '.value') !== '0') throw new Error('Lost zero');
   await fill('[name=registration_warning_days]', '');
   await click('#settings .primary');
@@ -229,11 +285,20 @@ async function check() {
   await text('#files', 'a.txt');
   if (await evaluate("document.querySelectorAll('#files button').length") !== 3) throw new Error('Duplicate attachment');
   await click('#logout');
-  await atHome('#device');
+  await atHome('#personal');
+  await text('.brand', 'Test workshop');
+  await call('Emulation.setUserAgentOverride', {userAgent: 'Unknown test browser'});
   await navigate(invite);
-  await visible('#key input');
+  await visible('#recovery');
+  await text('form button', 'Create passkey');
   await signin();
   await text('#role', 'Viewer');
+  await click('a[href$="/preferences"]');
+  await text('#browsers', 'Shared');
+  await text('#browsers', 'Web browser');
+  await text('#passkeys', 'Used for this sign-in');
+  if (await evaluate('document.querySelector("main").textContent.includes("Workshop key")')) throw new Error('Another account’s passkey shown');
+  await click('nav a');
   if (await evaluate(selector('a[href$="/accounts"]') + '.getClientRects().length')) throw new Error('Viewer admin link');
   await click('#vehicles a');
   await text('#files', 'b.txt');
@@ -252,7 +317,7 @@ async function check() {
     throw new Error('Private page survived a stale session');
   }
   await click('#continue');
-  await atHome('#device');
+  await atHome('#personal');
 }
 
 try {

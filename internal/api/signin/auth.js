@@ -19,25 +19,22 @@ if (home) {
 const form = document.querySelector('form');
 const button = form.querySelector('button');
 const statusLine = document.querySelector('[role=status]');
-const heading = document.querySelector('h1');
-const key = document.querySelector('#key input');
 const operation = link ? 'enroll' : 'login';
 async function initialize() {
   if (!home && !link) {
     const session = await discover();
     if (session) return location.replace('/');
   }
+  if (link) {
+    button.textContent = 'Create passkey';
+    document.querySelector('#recovery').hidden = false;
+  } else {
+    document.querySelector('#help').hidden = false;
+  }
   if (!window.PublicKeyCredential?.parseCreationOptionsFromJSON ||
       !PublicKeyCredential.parseRequestOptionsFromJSON || !PublicKeyCredential.prototype.toJSON) {
     statusLine.textContent = 'Use a current browser with passkey support over HTTPS.';
     return;
-  }
-  if (link) {
-    heading.textContent = 'Register a passkey';
-    button.textContent = 'Create passkey';
-    document.querySelector('#key').hidden = false;
-    key.required = true;
-    statusLine.textContent = 'If this is a recovery link, creating a passkey replaces your previous passkeys and signs out every browser.';
   }
   form.hidden = false;
 }
@@ -57,22 +54,30 @@ async function post(step, body) {
   return response.json();
 }
 
-function readName(input, label) {
-  const value = input.value.trim();
-  if (value && [...value].length <= input.maxLength && !/[\p{Cc}\p{Cs}]/u.test(value)) return value;
-  statusLine.textContent = `Enter a ${label} of 1 to ${input.maxLength} characters without control characters.`;
-  input.focus();
-  return '';
+// Use only coarse, recognizable labels. A phone or synced provider may
+// supply a passkey for a completely different browser.
+function browserName() {
+  const ua = navigator.userAgent;
+  let browser = 'Web browser';
+  if (/Edg(e|A|iOS)?\//.test(ua)) browser = 'Edge';
+  else if (/Firefox\/|FxiOS\//.test(ua)) browser = 'Firefox';
+  else if (/OPR\//.test(ua)) browser = 'Opera';
+  else if (/Chrome\/|CriOS\//.test(ua)) browser = 'Chrome';
+  else if (/Version\/.*Safari\//.test(ua)) browser = 'Safari';
+
+  if (/iPhone/.test(ua)) return browser + ' on iPhone';
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return browser + ' on iPad';
+  if (/Macintosh/.test(ua)) return browser + ' on macOS';
+  if (/Windows/.test(ua)) return browser + ' on Windows';
+  if (/Android/.test(ua)) return browser + ' on Android';
+  if (/CrOS/.test(ua)) return browser + ' on ChromeOS';
+  if (/Linux/.test(ua)) return browser + ' on Linux';
+  return browser;
 }
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  // A provider can save a new passkey before we send the finish request.
-  const keyName = link && readName(key, 'passkey name');
-  if (link && !keyName) return;
-  const name = readName(document.querySelector('#device'), 'browser name');
-  if (!name) return;
-  const device = {name, personal: document.querySelector('#personal').checked};
+  const device = {name: browserName(), personal: document.querySelector('#personal').checked};
   button.disabled = true;
   statusLine.textContent = 'Follow the prompts from your passkey provider.';
   try {
@@ -81,7 +86,7 @@ form.addEventListener('submit', async event => {
       ? await navigator.credentials.create({publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options.publicKey)})
       : await navigator.credentials.get({publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options.publicKey)});
     const body = {device, credential: credential.toJSON()};
-    if (link) body.name = keyName;
+    if (link) body.name = 'Passkey · ' + new Date().toLocaleDateString('en', {dateStyle: 'medium'});
     await post('finish', body);
     location.replace('/');
   } catch {

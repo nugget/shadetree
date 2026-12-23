@@ -26,9 +26,11 @@ publish a logo and app icons, and choose an accent color in **Site settings**. T
 and new passkey registrations use the workshop name. Signed-in clients
 can read the workshop address and contact details for work receipts.
 
-The API lists each signed-in browser as a device on your account. A synced
-passkey can sign in on a new browser. Sign out one browser or revoke the
-passkey to sign out every browser using it. Integrations can keep using bearer tokens.
+Sign in without typing a username or naming a browser. In **Preferences**,
+rename your current browser session or a passkey and sign out other browsers
+individually. A synced passkey can sign in on a new browser. Revoking the
+passkey through the API signs out every browser using it. Integrations can
+keep using bearer tokens.
 
 After [first-admin setup](docs/install.md#fresh-compose-install), administrators
 can [manage accounts](docs/install.md#managing-users) and issue passkey invitations
@@ -155,7 +157,8 @@ retry an uncertain submission and find the evidence again.
    Clients can load public workshop branding before sign-in and fetch
    [contact details and defaults](docs/design.md#workshop-identity) afterward.
 5. **Browser.** The [dashboard](docs/install.md#workshop-dashboard) supports
-   enrollment, sign-in, sign-out, fleet browsing, original files and notes.
+   enrollment, sign-in, sign-out, browser and passkey labels, fleet browsing,
+   original files and notes.
    Administrators can manage accounts, workshop settings and public artwork.
 6. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data

@@ -239,7 +239,7 @@ func TestWebPasskeys(t *testing.T) {
 		}
 	}
 	path := keysPath + "/" + keys.Passkeys[0].ID.String()
-	b.call(t, 204, "PATCH", path, keyLabel{"Backup"})
+	b.call(t, 204, "PATCH", path, accessLabel{"Backup"})
 	b.call(t, 409, "DELETE", path, nil)
 	old := b.session
 	other := b.register(t, "")
@@ -265,6 +265,37 @@ func TestWebPasskeys(t *testing.T) {
 	third.call(t, 400, "POST", "/vehicles", nil)
 	third.call(t, 204, "POST", "/auth/logout", nil)
 	third.call(t, 401, "GET", "/me", nil)
+}
+
+func TestRenameSession(t *testing.T) {
+	t.Parallel()
+	b, _, link := webFixture(t)
+	key := b.register(t, link)
+	other := &browser{h: b.h}
+	other.login(t, key)
+	path := sessionsPath + "/" + b.session
+	label := accessLabel{"Lift 2"}
+	b.call(t, 400, "PATCH", sessionsPath+"/invalid", label)
+	for _, name := range []string{"", " Lift", "Lift\n2", strings.Repeat("x", 101)} {
+		b.call(t, 400, "PATCH", path, accessLabel{name})
+	}
+	other.call(t, 404, "PATCH", path, label)
+	b.call(t, 204, "PATCH", path, label)
+	var list sessionList
+	if err := json.Unmarshal(other.call(t, 200, "GET", sessionsPath, nil), &list); err != nil || len(list.Sessions) != 2 {
+		t.Fatalf("expected both sessions after rename: %v", err)
+	}
+	for _, session := range list.Sessions {
+		want := "Test device"
+		if session.ID.String() == b.session {
+			want = label.Name
+		}
+		if session.Name != want || session.Personal != session.Current {
+			t.Fatal("rename changed the wrong browser or session type")
+		}
+	}
+	other.call(t, 204, "DELETE", path, nil)
+	b.call(t, 401, "PATCH", path, label)
 }
 
 func TestBrowserRevocation(t *testing.T) {

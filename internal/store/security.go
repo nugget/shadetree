@@ -71,6 +71,18 @@ func changeAccess(ctx context.Context, db *pgxpool.Pool, l Login, requireRecentP
 	return webError("change account access", err)
 }
 
+// RenameSession sets the display label for this sign-in only. The caller
+// must validate name with [ValidName]. Other IDs return [ErrRecordNotFound].
+func RenameSession(ctx context.Context, db *pgxpool.Pool, l Login, target pgtype.UUID, name string) error {
+	if !target.Valid || target != l.ID {
+		return ErrRecordNotFound
+	}
+	return changeAccess(ctx, db, l, false, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `UPDATE public.sessions SET name=$3 WHERE user_id=$1 AND id=$2`, l.Actor.ID, l.ID, name)
+		return err
+	})
+}
+
 // SignOut revokes one session of the authenticated account. With a zero
 // target it ends all other sessions and leaves the caller signed in.
 func SignOut(ctx context.Context, db *pgxpool.Pool, l Login, target pgtype.UUID) error {

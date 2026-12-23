@@ -15,12 +15,13 @@ func addWebSchemas(t *testing.T, schemas map[string]any) {
 	t.Helper()
 	for name, typ := range map[string]reflect.Type{
 		"LoginInput": reflect.TypeFor[loginInput](), "EnrollmentInput": reflect.TypeFor[enrollInput](),
-		"BrowserDevice": reflect.TypeFor[store.Device](), "PasskeyLabel": reflect.TypeFor[keyLabel](),
+		"BrowserDevice": reflect.TypeFor[store.Device](), "PasskeyLabel": reflect.TypeFor[accessLabel](),
+		"SessionLabel": reflect.TypeFor[accessLabel](),
 		"SessionReceipt": reflect.TypeFor[sessionReceipt](), "BrowserSession": reflect.TypeFor[store.Session](),
 		"Passkey": reflect.TypeFor[store.Passkey](), "PasskeyList": reflect.TypeFor[passkeyList](), "SessionList": reflect.TypeFor[sessionList](),
 	} {
 		direction := responseSchema
-		if strings.HasSuffix(name, "Input") || name == "BrowserDevice" || name == "PasskeyLabel" {
+		if strings.HasSuffix(name, "Input") || name == "BrowserDevice" || typ == reflect.TypeFor[accessLabel]() {
 			direction = requestSchema
 		}
 		schema := objectSchema(t, direction, typ)
@@ -97,6 +98,8 @@ func checkWebOperation(t *testing.T, pattern string, route webRoute, op operatio
 		output = "SessionList"
 	case "PATCH /api/v1/me/passkeys/{id}":
 		input = "PasskeyLabel"
+	case "PATCH /api/v1/me/sessions/{id}":
+		input = "SessionLabel"
 	case "DELETE /api/v1/me/passkeys/{id}", "DELETE /api/v1/me/sessions/{id}", "DELETE /api/v1/me/sessions/others", "POST /api/v1/auth/logout":
 	default:
 		t.Fatalf("missing browser contract for %s", pattern)

@@ -128,8 +128,9 @@ func TestWebAccessScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	other.call(t, 404, "DELETE", sessionsPath+"/"+b.session, nil)
+	other.call(t, 404, "PATCH", sessionsPath+"/"+b.session, accessLabel{"Not mine"})
 	other.call(t, 404, "DELETE", keysPath+"/"+id, nil)
-	other.call(t, 404, "PATCH", keysPath+"/"+id, keyLabel{"Not mine"})
+	other.call(t, 404, "PATCH", keysPath+"/"+id, accessLabel{"Not mine"})
 	b.call(t, 200, "GET", "/me", nil)
 	for _, change := range []string{
 		`UPDATE sessions SET last_active_at=now()-interval '16 minutes' WHERE id=$1`,

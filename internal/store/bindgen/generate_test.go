@@ -19,6 +19,7 @@ import (
 	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/wheel"
 	"github.com/nugget/shadetree/internal/work"
 )
 
@@ -46,6 +47,7 @@ import (
     "github.com/nugget/shadetree/internal/measurement"
     "github.com/nugget/shadetree/internal/media"
     "github.com/nugget/shadetree/internal/vehicle"
+    "github.com/nugget/shadetree/internal/wheel"
     "github.com/nugget/shadetree/internal/work"
 )
 `)
@@ -54,12 +56,19 @@ import (
 		{"summary", "", "v", reflect.TypeFor[vehicle.Summary](), nil},
 		{"profile", "vehicles", "v", reflect.TypeFor[vehicle.Vehicle](), nil},
 		{"reading", "odometer_readings", "r", reflect.TypeFor[vehicle.OdometerReading](), []string{"vehicle_id"}},
+		{"wheelSet", "wheel_sets", "g", reflect.TypeFor[wheel.Set](), nil},
+		{"rim", "wheels", "w", reflect.TypeFor[wheel.Wheel](), nil},
+		{"tire", "tires", "t", reflect.TypeFor[wheel.Tire](), nil},
+		{"mounting", "tire_mountings", "m", reflect.TypeFor[wheel.Mounting](), []string{"wheel_id", "tire_id"}},
+		{"checkpoint", "wheel_changes", "c", reflect.TypeFor[wheel.Checkpoint](), []string{"vehicle_id"}},
+		{"installation", "", "i", reflect.TypeFor[wheel.Installation](), nil},
+		{"mileage", "", "d", reflect.TypeFor[wheel.Mileage](), nil},
 		{"event", "events", "e", reflect.TypeFor[vehicle.Event](), []string{"vehicle_id"}},
 		{"logbook", "logbook_entries", "l", reflect.TypeFor[vehicle.LogbookEntry](), []string{"vehicle_id"}},
 		{"registration", "registrations", "g", reflect.TypeFor[vehicle.Registration](), []string{"vehicle_id"}},
 		{"renewal", "", "n", reflect.TypeFor[vehicle.RegistrationRenewal](), nil},
 		{"metadata", "media", "m", reflect.TypeFor[media.Metadata](), nil},
-		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id", "event_id", "logbook_entry_id"}},
+		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id", "event_id", "logbook_entry_id", "tire_id", "tire_mounting_id"}},
 		{"metric", "metrics", "k", reflect.TypeFor[measurement.Metric](), []string{"result_kind"}},
 		{"observation", "measurement_sets", "s", reflect.TypeFor[measurement.Observation](), []string{"vehicle_id"}},
 		{"result", "measurements", "m", reflect.TypeFor[measurement.Result](), nil},
@@ -77,6 +86,7 @@ import (
 	// These child rows are written in sets under their parent's version.
 	// PostgreSQL assigns their IDs. Timeline entries are append-only.
 	grants.WriteString(`
+        {"public.wheel_installations", []string{"vehicle_id","position","wheel_id","tire_mounting_id","installed_change_id"}, []string{"removed_change_id","deleted"}},
         {"public.work_record_services", []string{"work_record_id","service_id","notes","service_schedule_id","occurrence","schedule_vehicle_id"}, []string{"notes","deleted","service_schedule_id","occurrence","schedule_vehicle_id"}},
         {"public.work_record_squawks", []string{"work_record_id","vehicle_id","squawk_id","outcome"}, []string{"outcome","deleted"}},
         {"public.work_record_technicians", []string{"work_record_id","user_id"}, []string{"deleted"}},
@@ -194,7 +204,8 @@ func %sArgs(id pgtype.UUID, v %s) []any {
 	}
 	// Withdrawal is a separate operation, never a client-writable field.
 	switch b.table {
-	case "fuel_fills", "odometer_readings", "registrations", "events", "logbook_entries", "media", "media_attachments", "workshops", "services", "work_records", "squawks", "measurement_sets", "metrics", "measurements", "service_schedules":
+	case "fuel_fills", "odometer_readings", "registrations", "events", "logbook_entries", "media", "media_attachments", "workshops", "services", "work_records", "squawks", "measurement_sets", "metrics", "measurements", "service_schedules",
+		"wheel_sets", "wheels", "tires", "tire_mountings", "wheel_changes":
 		writable = append(writable, "deleted")
 	}
 	fmt.Fprintf(grants, "{%q, %#v, %#v},\n", "public."+b.table, insert, writable)

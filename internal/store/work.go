@@ -52,28 +52,30 @@ func WorkHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, o
 // ServiceCredit identifies one performance on a completed visit. The meter
 // ID refers to the outgoing reading when present, otherwise the intake.
 // An explicit schedule and occurrence identify a fixed or one-time milestone.
+// WorkRecordServiceID identifies the performed service for tire mountings.
 type ServiceCredit struct {
-	WorkRecordID      pgtype.UUID  `json:"work_record_id"`
-	ServiceID         pgtype.UUID  `json:"service_id"`
-	CompletedOn       pgtype.Date  `json:"completed_on"`
-	OdometerReadingID *pgtype.UUID `json:"odometer_reading_id,omitempty"`
-	Notes             string       `json:"notes,omitempty"`
-	ServiceScheduleID *pgtype.UUID `json:"service_schedule_id,omitempty"`
-	Occurrence        *int32       `json:"occurrence,omitempty"`
+	WorkRecordID        pgtype.UUID  `json:"work_record_id"`
+	ServiceID           pgtype.UUID  `json:"service_id"`
+	CompletedOn         pgtype.Date  `json:"completed_on"`
+	OdometerReadingID   *pgtype.UUID `json:"odometer_reading_id,omitempty"`
+	Notes               string       `json:"notes,omitempty"`
+	ServiceScheduleID   *pgtype.UUID `json:"service_schedule_id,omitempty"`
+	Occurrence          *int32       `json:"occurrence,omitempty"`
+	WorkRecordServiceID pgtype.UUID  `json:"work_record_service_id"`
 }
 
 // ServiceCredits lists up to [HistoryPageSize] performances by completion
 // date, newest first. Retiring a service preserves past credit. A nil next
 // offset marks the last page.
 func ServiceCredits(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]ServiceCredit, *int, error) {
-	const query = `SELECT w.id,s.service_id,w.completed_on,coalesce(w.odometer_out_id,w.odometer_in_id),s.notes,s.service_schedule_id,s.occurrence
+	const query = `SELECT w.id,s.service_id,w.completed_on,coalesce(w.odometer_out_id,w.odometer_in_id),s.notes,s.service_schedule_id,s.occurrence,s.id
         FROM public.work_records w JOIN public.vehicles v ON v.id=w.vehicle_id
         JOIN public.work_record_services s ON s.work_record_id=w.id
         WHERE w.vehicle_id=$1 AND w.completed_on IS NOT NULL AND w.deleted IS NULL AND v.deleted IS NULL AND s.deleted IS NULL
         ORDER BY w.completed_on DESC,w.id DESC,s.service_id LIMIT $2 OFFSET $3`
 	return historyPage(ctx, db, vehicleID, offset, query, func(row pgx.CollectableRow) (ServiceCredit, error) {
 		var c ServiceCredit
-		err := row.Scan(&c.WorkRecordID, &c.ServiceID, &c.CompletedOn, &c.OdometerReadingID, &c.Notes, &c.ServiceScheduleID, &c.Occurrence)
+		err := row.Scan(&c.WorkRecordID, &c.ServiceID, &c.CompletedOn, &c.OdometerReadingID, &c.Notes, &c.ServiceScheduleID, &c.Occurrence, &c.WorkRecordServiceID)
 		return c, err
 	})
 }
@@ -182,8 +184,11 @@ func ReassignWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.
 }
 
 // WithdrawWorkRecord hides a visit and its service credits at the version
-// from [WorkRecord]. Correct or withdraw linked observations first. Original files remain independent.
+// from [WorkRecord]. Unlink active wheel changes, mountings and observations first.
 func WithdrawWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string) error {
 	return withdraw(ctx, db, actor, id, version, visit, `UPDATE public.work_records SET deleted=now() WHERE id=$1
-        AND NOT EXISTS (SELECT FROM public.measurement_sets WHERE work_record_id=$1 AND deleted IS NULL)`)
+        AND NOT EXISTS (SELECT FROM public.measurement_sets WHERE work_record_id=$1 AND deleted IS NULL)
+        AND NOT EXISTS (SELECT FROM public.wheel_changes WHERE work_record_id=$1 AND deleted IS NULL)
+        AND NOT EXISTS (SELECT FROM public.tire_mountings m JOIN public.work_record_services s ON s.id=m.work_record_service_id
+            WHERE s.work_record_id=$1 AND m.deleted IS NULL)`)
 }

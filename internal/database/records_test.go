@@ -14,6 +14,7 @@ import (
 	"github.com/nugget/shadetree/internal/measurement"
 	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/wheel"
 	"github.com/nugget/shadetree/internal/work"
 )
 
@@ -56,6 +57,12 @@ func TestWritableShape(t *testing.T) {
 		{"workshops", reflect.TypeFor[work.Workshop]()},
 		{"work_records", reflect.TypeFor[work.Visit]()},
 		{"squawks", reflect.TypeFor[work.Squawk]()},
+		{"wheel_sets", reflect.TypeFor[wheel.Set]()},
+		{"wheels", reflect.TypeFor[wheel.Wheel]()},
+		{"tires", reflect.TypeFor[wheel.Tire]()},
+		{"tire_mountings", reflect.TypeFor[wheel.Mounting]()},
+		{"wheel_changes", reflect.TypeFor[wheel.Checkpoint]()},
+		{"wheel_installations", reflect.TypeFor[wheel.Installation]()},
 		{"vehicles", reflect.TypeFor[vehicle.Vehicle]()},
 		{"events", reflect.TypeFor[vehicle.Event]()},
 		{"logbook_entries", reflect.TypeFor[vehicle.LogbookEntry]()},

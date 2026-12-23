@@ -36,6 +36,10 @@ func lockEndpoints(ctx context.Context, tx pgx.Tx, a media.HistoryAttachment) er
 		return recordError(err)
 	}
 	switch {
+	case a.TireID != nil:
+		return recordError(tx.QueryRow(ctx, "SELECT 1 FROM public.tires WHERE id=$1 AND deleted IS NULL FOR SHARE", a.TireID).Scan(&found))
+	case a.TireMountingID != nil:
+		return recordError(tx.QueryRow(ctx, "SELECT 1 FROM public.tire_mountings WHERE id=$1 AND deleted IS NULL FOR SHARE", a.TireMountingID).Scan(&found))
 	case a.EventID != nil:
 		return recordError(tx.QueryRow(ctx, "SELECT 1"+visibleEvents+" AND e.id=$1 FOR SHARE", a.EventID).Scan(&found))
 	case a.LogbookEntryID != nil:
@@ -102,21 +106,38 @@ const visibleAttachments = `
     LEFT JOIN public.service_schedules p ON p.id=a.service_schedule_id AND p.deleted IS NULL
     LEFT JOIN public.measurements x ON x.id=a.measurement_id AND x.deleted IS NULL
     LEFT JOIN public.measurement_sets s ON s.id=coalesce(a.measurement_set_id,x.measurement_set_id) AND s.deleted IS NULL
-    JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id,g.vehicle_id,w.vehicle_id,q.vehicle_id,s.vehicle_id,p.vehicle_id,e.vehicle_id,l.vehicle_id)
-    WHERE v.deleted IS NULL AND a.deleted IS NULL AND m.deleted IS NULL`
+    LEFT JOIN public.tire_mountings tm ON tm.id=a.tire_mounting_id AND tm.deleted IS NULL
+    LEFT JOIN public.tires t ON t.id=coalesce(a.tire_id,tm.tire_id) AND t.deleted IS NULL
+    LEFT JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id,g.vehicle_id,w.vehicle_id,q.vehicle_id,s.vehicle_id,p.vehicle_id,e.vehicle_id,l.vehicle_id)
+    WHERE (t.id IS NOT NULL OR (v.id IS NOT NULL AND v.deleted IS NULL)) AND a.deleted IS NULL AND m.deleted IS NULL`
 
-// AttachmentHistory lists direct attachments and those on a vehicle's fills,
-// readings, registrations, work, squawks, schedules, measurements, events
-// and logbook entries. Newest first. Supply a nonnegative offset.
-// A nil next offset marks the last page of up to [HistoryPageSize] entries.
+const attachmentList = "SELECT a.id," + attachmentColumns + "," + originalColumns + visibleAttachments
+const attachmentOrder = " ORDER BY a.added DESC,a.id DESC LIMIT $2 OFFSET $3"
+
+func scanAttachment(row pgx.CollectableRow) (AttachmentEntry, error) {
+	var entry AttachmentEntry
+	dest := append([]any{&entry.ID}, attachmentDest(&entry.HistoryAttachment)...)
+	err := row.Scan(append(dest, originalDest(&entry.Original)...)...)
+	return entry, err
+}
+
+// AttachmentHistory lists a vehicle's direct and linked evidence, newest
+// first. Tire and mounting evidence appears once per link on each vehicle
+// that used it. A nil next offset ends the [HistoryPageSize] pages.
 func AttachmentHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]AttachmentEntry, *int, error) {
-	return historyPage(ctx, db, vehicleID, offset, "SELECT a.id,"+attachmentColumns+","+originalColumns+visibleAttachments+
-		` AND v.id=$1 ORDER BY a.added DESC,a.id DESC LIMIT $2 OFFSET $3`, func(row pgx.CollectableRow) (AttachmentEntry, error) {
-		var entry AttachmentEntry
-		dest := append([]any{&entry.ID}, attachmentDest(&entry.HistoryAttachment)...)
-		err := row.Scan(append(dest, originalDest(&entry.Original)...)...)
-		return entry, err
-	})
+	const query = attachmentList + ` AND (v.id=$1 OR (t.id IS NOT NULL AND EXISTS(
+        SELECT FROM public.wheel_installations i JOIN public.tire_mountings b ON b.id=i.tire_mounting_id
+        JOIN public.vehicles car ON car.id=i.vehicle_id
+        WHERE car.id=$1 AND car.deleted IS NULL AND i.deleted IS NULL AND b.deleted IS NULL
+        AND b.tire_id=t.id AND (a.tire_id IS NOT NULL OR b.id=a.tire_mounting_id))))` + attachmentOrder
+	return historyPage(ctx, db, vehicleID, offset, query, scanAttachment)
+}
+
+// TireAttachments lists evidence for a tire and all its mountings, even
+// before use on a vehicle. Pagination and order match [AttachmentHistory].
+func TireAttachments(ctx context.Context, db *pgxpool.Pool, tireID pgtype.UUID, offset int) ([]AttachmentEntry, *int, error) {
+	return historyPageFor(ctx, db, tireID, offset, attachmentList+" AND t.id=$1"+attachmentOrder,
+		"SELECT 1 FROM public.tires WHERE id=$1 AND deleted IS NULL", scanAttachment)
 }
 
 // Attachment returns a visible link and its version for [ReplaceAttachment].
@@ -157,7 +178,8 @@ func ReplaceAttachment(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.U
 			!sameID(old.RegistrationID, a.RegistrationID) || !sameID(old.WorkRecordID, a.WorkRecordID) ||
 			!sameID(old.SquawkID, a.SquawkID) || !sameID(old.MeasurementSetID, a.MeasurementSetID) ||
 			!sameID(old.MeasurementID, a.MeasurementID) || !sameID(old.ServiceScheduleID, a.ServiceScheduleID) ||
-			!sameID(old.EventID, a.EventID) || !sameID(old.LogbookEntryID, a.LogbookEntryID) {
+			!sameID(old.EventID, a.EventID) || !sameID(old.LogbookEntryID, a.LogbookEntryID) ||
+			!sameID(old.TireID, a.TireID) || !sameID(old.TireMountingID, a.TireMountingID) {
 			return validation.Error("attachment media and target cannot change")
 		}
 		if err := lockEndpoints(ctx, tx, a); err != nil {

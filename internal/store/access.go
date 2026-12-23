@@ -17,6 +17,9 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 		'public.users'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
 		'public.metrics'::regclass,'public.measurement_sets'::regclass,'public.measurements'::regclass,
         'public.events'::regclass,'public.logbook_entries'::regclass,'public.tires'::regclass,
+        'public.wheel_sets'::regclass,'public.wheels'::regclass,'public.tire_mountings'::regclass,
+        'public.wheel_changes'::regclass,'public.wheel_installations'::regclass,
+        'public.wheel_installation_distances'::regclass,'public.tire_mileage'::regclass,
         'public.service_schedules'::regclass,'public.services'::regclass,'public.workshops'::regclass,'public.technicians'::regclass,
         'public.work_records'::regclass,'public.work_record_services'::regclass,'public.work_record_technicians'::regclass,
         'public.work_record_squawks'::regclass,'public.squawks'::regclass,'public.squawk_updates'::regclass,
@@ -49,8 +52,8 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 	var ok bool
 	err := db.QueryRow(ctx, `SELECT NOT current_setting('transaction_read_only')::boolean
         AND has_table_privilege('public.api_writes','SELECT')
-        AND has_column_privilege('public.tires','id','SELECT')
-        AND has_column_privilege('public.tires','deleted','SELECT')
+        AND has_table_privilege('public.wheel_installation_distances','SELECT')
+        AND has_table_privilege('public.tire_mileage','SELECT')
         AND has_table_privilege('public.technicians','SELECT')
         AND has_table_privilege('public.vehicle_restrictions','SELECT')
         AND has_table_privilege('public.registration_renewals','SELECT')

@@ -216,7 +216,7 @@ func saveResults(ctx context.Context, tx pgx.Tx, setID pgtype.UUID, old, next []
 		}
 		if r.TireID != nil && !sameID(previous.TireID, r.TireID) {
 			var found int
-			err := tx.QueryRow(ctx, "SELECT 1 FROM public.tires WHERE id=$1 AND deleted IS NULL", r.TireID).Scan(&found)
+			err := tx.QueryRow(ctx, "SELECT 1 FROM public.tires WHERE id=$1 AND deleted IS NULL FOR SHARE", r.TireID).Scan(&found)
 			if errors.Is(err, pgx.ErrNoRows) {
 				return validation.Error("link an existing tire")
 			}

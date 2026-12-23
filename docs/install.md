@@ -199,8 +199,9 @@ provides device and passkey management for clients.
 | Shared (default) | 15 minutes | 12 hours | Browser session |
 | Personal (opt in) | 30 days | 90 days | Persistent |
 
-Sign out before handing over a shared computer. Browser session restoration
-can retain cookies. Use a single server process. Restarting interrupts
+Sign out before handing over a shared computer. If another tab changed the
+session, the page asks you to confirm sign-out again. Browser session
+restoration can retain cookies. Use a single server process. Restarting interrupts
 unfinished sign-ins. Established sessions survive a restart.
 
 For a lost passkey, verify the person's identity before running

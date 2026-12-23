@@ -9,6 +9,9 @@ const heading = document.querySelector('h1');
 const key = document.querySelector('#key input');
 const operation = link ? 'enroll' : 'login';
 const logout = document.querySelector('#logout');
+// With the page's no-referrer policy, WebKit sends Origin: null on same-origin
+// POSTs. Send only the origin so the server can verify each write.
+const postOptions = {method: 'POST', mode: 'same-origin', redirect: 'error', referrerPolicy: 'strict-origin'};
 let sessionID;
 
 function signedIn(session) {
@@ -19,13 +22,19 @@ function signedIn(session) {
   logout.hidden = false;
 }
 
+async function currentSession() {
+  const response = await fetch('./session', {
+    headers: {'X-Shadetree-Session': 'current'}, redirect: 'error', mode: 'same-origin'
+  });
+  if (response.status === 401) return null;
+  if (!response.ok) throw new Error('Session check failed');
+  return response.json();
+}
+
 async function initialize() {
   if (!link) {
-    const response = await fetch('./session', {
-      headers: {'X-Shadetree-Session': 'current'}, redirect: 'error', mode: 'same-origin'
-    });
-    if (response.ok) return signedIn(await response.json());
-    if (response.status !== 401) throw new Error('Session check failed');
+    const session = await currentSession();
+    if (session) return signedIn(session);
   }
   if (!window.PublicKeyCredential?.parseCreationOptionsFromJSON ||
       !PublicKeyCredential.parseRequestOptionsFromJSON || !PublicKeyCredential.prototype.toJSON) {
@@ -50,9 +59,19 @@ logout.addEventListener('click', async () => {
   logout.disabled = true;
   try {
     const response = await fetch('./logout', {
-      method: 'POST', headers: {'X-Shadetree-Session': sessionID}, redirect: 'error', mode: 'same-origin'
+      ...postOptions, headers: {'X-Shadetree-Session': sessionID}
     });
-    if (!response.ok && response.status !== 401) throw new Error('Sign-out failed');
+    if (response.status === 401) {
+      const session = await currentSession();
+      if (session) {
+        signedIn(session);
+        statusLine.textContent = 'This browser is still signed in. Click Sign out again to end the current session.';
+        logout.disabled = false;
+        return;
+      }
+    } else if (!response.ok) {
+      throw new Error('Sign-out failed');
+    }
     location.replace(location.pathname);
   } catch {
     statusLine.textContent = 'Could not confirm sign-out. Try again before leaving this browser.';
@@ -65,7 +84,7 @@ async function post(step, body) {
   if (body) headers['Content-Type'] = 'application/json';
   if (step === 'begin' && link) headers['X-Shadetree-Provision'] = link;
   const response = await fetch('./' + operation + '/' + step, {
-    method: 'POST', headers, body: JSON.stringify(body), redirect: 'error', mode: 'same-origin'
+    ...postOptions, headers, body: JSON.stringify(body)
   });
   if (!response.ok) throw new Error('Request failed');
   return response.json();

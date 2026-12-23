@@ -320,3 +320,41 @@ func TestChallengeExpiry(t *testing.T) {
 		t.Fatal("expired challenge accepted")
 	}
 }
+
+func TestEnrollmentChallengeReserve(t *testing.T) {
+	t.Parallel()
+	a := newWebAuth(nil)
+	now := time.Now()
+	a.now = func() time.Time { return now }
+	r := httptest.NewRequestWithContext(t.Context(), "POST", testOrigin, nil)
+	for range maxLoginChallenges {
+		if a.start(r, attempt{}) == "" {
+			t.Fatal("login limit reached early")
+		}
+	}
+	if a.start(r, attempt{}) != "" {
+		t.Fatal("anonymous login used an enrollment slot")
+	}
+	enrollment := attempt{enrollment: &store.Enrollment{}}
+	var secret string
+	for range maxChallenges - maxLoginChallenges {
+		secret = a.start(r, enrollment)
+		if secret == "" {
+			t.Fatal("login surge blocked authorized enrollment")
+		}
+	}
+	if a.start(r, enrollment) != "" || len(a.pending) != maxChallenges {
+		t.Fatal("total challenge limit exceeded")
+	}
+	r.AddCookie(&http.Cookie{Name: challengeCookie, Value: secret, Path: "/", Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+	if a.start(r, attempt{}) != "" {
+		t.Fatal("converted a reserved enrollment slot to an anonymous login")
+	}
+	if _, ok := a.take(r, true); !ok {
+		t.Fatal("rejected login displaced an authorized enrollment")
+	}
+	now = now.Add(passkey.Lifetime)
+	if a.start(r, attempt{}) == "" || len(a.pending) != 1 {
+		t.Fatal("expired challenges still occupy capacity")
+	}
+}

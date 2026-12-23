@@ -41,7 +41,12 @@ func (s server) webRoutes() map[string]webRoute {
 	}
 }
 
-const challengeCookie = "__Host-shadetree-challenge"
+const (
+	challengeCookie = "__Host-shadetree-challenge"
+	maxChallenges   = 1024
+	// An invitation or verified session can still enroll during a login surge.
+	maxLoginChallenges = maxChallenges - 32
+)
 
 type attempt struct {
 	challenge  passkey.Challenge
@@ -72,15 +77,25 @@ func (a *webAuth) start(r *http.Request, p attempt) string {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	now := a.now()
-	delete(a.pending, cookieDigest(r, challengeCookie))
+	previous := cookieDigest(r, challengeCookie)
+	var total, logins int
 	for k, v := range a.pending {
 		if !now.Before(v.expires) {
 			delete(a.pending, k)
+			continue
+		}
+		if k == previous {
+			continue
+		}
+		total++
+		if v.enrollment == nil {
+			logins++
 		}
 	}
-	if len(a.pending) >= 1024 {
+	if total >= maxChallenges || (p.enrollment == nil && logins >= maxLoginChallenges) {
 		return ""
 	}
+	delete(a.pending, previous)
 	secret := rand.Text()
 	p.previous = cookieDigest(r, auth.SessionCookie)
 	p.expires = now.Add(passkey.Lifetime)

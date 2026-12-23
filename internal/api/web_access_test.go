@@ -33,6 +33,7 @@ func TestSessionBoundary(t *testing.T) {
 		{"duplicate session", 401, func(r *http.Request) { r.Header.Add(auth.SessionHeader, b.session) }},
 		{"wrong host", 403, func(r *http.Request) { r.Host = "other.example" }},
 		{"no origin", 403, func(r *http.Request) { r.Header.Del("Origin") }},
+		{"null origin", 403, func(r *http.Request) { r.Header.Set("Origin", "null") }},
 		{"ambiguous origin", 403, func(r *http.Request) { r.Header.Add("Origin", testOrigin) }},
 		{"same site", 403, func(r *http.Request) { r.Header.Set("Origin", "https://shop."+testHost) }},
 		{"cross site", 403, func(r *http.Request) { r.Header.Set("Sec-Fetch-Site", "cross-site") }},

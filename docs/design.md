@@ -231,7 +231,8 @@ JSON methods as in [the sign-in page script](../internal/api/signin/auth.js).
    on finish. The server binds the challenge to the initiating browser,
    purpose and prior cookie. It accepts one attempt within five minutes.
    Restart at begin after a failure. One process holds up to 1,024 pending
-   challenges in memory. Restarting discards them.
+   challenges in memory. Anonymous sign-ins can use up to 992 slots,
+   leaving 32 for authorized enrollment and recovery. Restarting discards them.
 3. Sign-in returns `session_id` and replaces that browser's prior session.
    Adding another passkey preserves the current session. The browser holds
    the secret in a Secure, HttpOnly, SameSite=Strict `__Host-shadetree`

@@ -1,0 +1,5 @@
+-- The API selects the account from the authenticated token. Account
+-- administration and token grants stay unchanged.
+GRANT SELECT (preferences), UPDATE (preferences) ON public.users TO SESSION_USER;
+
+COMMENT ON COLUMN public.users.preferences IS 'Personal JSON object. Optional appearance (system, light, dark) and vehicle_sort (alphabetical, recent, custom) control presentation. Optional vehicle_order holds the complete ordered array of custom vehicle UUIDs, including hidden vehicles. Recency stays on each device. Optional temperature_unit (C or F), distance_unit (mi or km) and fuel_economy_unit (mpg_us, mpg_imperial, l_per_100_km or km_per_l) control display. Optional time_zone overrides the site for personal display. Optional default_currency is an ISO 4217 entry suggestion only. Keep unknown transaction currencies null. Optional payment_presets is an ordered array of objects with name and optional payment_source, payment_wallet and card_present. Copy known values only on selection. Omit account numbers and credentials.';

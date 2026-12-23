@@ -18,7 +18,7 @@ import (
 type Role string
 
 const (
-	// Viewer can read the entire fleet, including original files.
+	// Viewer can read the entire fleet, including original files, and edit personal preferences.
 	Viewer Role = "viewer"
 	// Member can also create and correct records throughout the fleet.
 	Member Role = "member"

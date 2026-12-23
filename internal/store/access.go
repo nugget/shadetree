@@ -37,8 +37,9 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 }
 
 // CheckAccess verifies the application pool has the required privileges
-// for authentication, fleet summaries, profiles, history, media and retry receipts. Call it
-// after [database.CheckLogin] and [database.RequireCurrent] before serving.
+// for authentication, preferences, fleet summaries, profiles, history,
+// media and retry receipts. Call it after [database.CheckLogin] and
+// [database.RequireCurrent] before serving.
 func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 	if err := checkNonOwner(ctx, db); err != nil {
 		return err
@@ -52,6 +53,8 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 	}
 	var ok bool
 	err := db.QueryRow(ctx, `SELECT NOT current_setting('transaction_read_only')::boolean
+        AND has_column_privilege('public.users','preferences','SELECT')
+        AND has_column_privilege('public.users','preferences','UPDATE')
         AND has_table_privilege('public.api_writes','SELECT')
         AND has_table_privilege('public.wheel_installation_distances','SELECT')
         AND has_table_privilege('public.tire_mileage','SELECT')
@@ -69,7 +72,7 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
 		return fmt.Errorf("check application grants: %w", database.Redact(err))
 	}
 	if !ok {
-		return errors.New("application login requires writable archive access, receipt grants and history views")
+		return errors.New("application login requires writable archive and preference access, receipt grants and history views")
 	}
 
 	for _, g := range archiveGrants() {

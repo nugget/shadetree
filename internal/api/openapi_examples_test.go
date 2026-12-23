@@ -34,10 +34,17 @@ func TestOpenAPIExamples(t *testing.T) {
 	path := receipt.Header().Get("Location")
 	profile := request(t, h, 200, "GET", path, token, "", "")
 	tag := profile.Header().Get("ETag")
+	vehicleID := strings.TrimPrefix(path, fleetPath+"/")
+	file := sendFile(t, h, 201, token, testKey, "file", thumbnailPNG(t))
+	link := createdID(t, h, attachmentPath, token, nextKey, `{"media_id":"`+file+`","vehicle_id":"`+vehicleID+`"}`)
 	edit := doc.Paths["/vehicles/{id}"]["put"].RequestBody.Content["application/json"].Example.String()
+	exampleLink := fields(t, []byte(edit))["thumbnail_attachment_id"]
+	if len(exampleLink) == 0 {
+		t.Fatal("expected a thumbnail selection in the replacement example")
+	}
+	edit = strings.Replace(edit, string(exampleLink), strconv.Quote(link), 1)
 	request(t, h, 204, "PUT", path, token, tag, edit)
 	request(t, h, 412, "PUT", path, token, tag, edit)
-	vehicleID := strings.TrimPrefix(path, fleetPath+"/")
 	if _, err := db.Exec(t.Context(), "INSERT INTO vehicles(id,display_name) VALUES ($1,'Destination')", otherID); err != nil {
 		t.Fatal(err)
 	}

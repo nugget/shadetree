@@ -4,19 +4,32 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/validation"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
+// Use one spelling for storage, retry receipts and ETags. Leave the
+// caller's string untouched, even when the profile shares its pointer.
+func canonicalDisplayColor(color *string) *string {
+	if color == nil {
+		return nil
+	}
+	lower := strings.ToLower(*color)
+	return &lower
+}
+
 // CreateVehicle saves a validated profile on behalf of an authenticated
 // user. Retries use [database.CreateRecord] and return the original
-// ID even after subsequent edits. A new vehicle has no existing readings.
+// ID even after subsequent edits. A new vehicle has no readings or attachments.
+// The case of display color digits does not affect retries.
 func CreateVehicle(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, v vehicle.Vehicle) (pgtype.UUID, error) {
 	if err := v.Validate(); err != nil {
 		return pgtype.UUID{}, err
@@ -24,6 +37,10 @@ func CreateVehicle(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID
 	if v.OdometerInID != nil || v.OdometerOutID != nil {
 		return pgtype.UUID{}, validation.Error("create the vehicle before linking odometer checkpoints")
 	}
+	if v.ThumbnailAttachmentID != nil {
+		return pgtype.UUID{}, validation.Error("create the vehicle before selecting a thumbnail attachment")
+	}
+	v.DisplayColor = canonicalDisplayColor(v.DisplayColor)
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/vehicles", v, func(tx pgx.Tx, id pgtype.UUID) error {
 		_, err := tx.Exec(ctx, profileInsert, profileArgs(id, v)...)
 		return recordError(err)
@@ -31,16 +48,24 @@ func CreateVehicle(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID
 }
 
 // VehicleProfile returns the full writable profile and an opaque version for
-// [ReplaceVehicle]. Retired vehicles remain accessible. Withdrawn vehicles return [ErrRecordNotFound].
+// [ReplaceVehicle]. Withdrawing the thumbnail link or original hides the
+// selection and changes the version. Retired vehicles remain accessible.
+// Withdrawn vehicles return [ErrRecordNotFound].
 func VehicleProfile(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (vehicle.Vehicle, string, error) {
 	return profile(ctx, db, id, false)
 }
 
 func profile(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehicle.Vehicle, string, error) {
-	query := "SELECT " + profileColumns + " FROM public.vehicles v WHERE v.id=$1 AND v.deleted IS NULL"
 	if lock {
-		query += " FOR UPDATE"
+		// If we wait for a concurrent edit, the new attachment may not
+		// exist in the locking statement's snapshot. Join after the wait.
+		var found int
+		err := db.QueryRow(ctx, "SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL FOR UPDATE", id).Scan(&found)
+		if err != nil {
+			return vehicle.Vehicle{}, "", recordError(err)
+		}
 	}
+	const query = "SELECT " + profileColumns + visibleVehicles + " AND v.id=$1"
 	var v vehicle.Vehicle
 	err := db.QueryRow(ctx, query, id).Scan(profileDest(&v)...)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -56,17 +81,28 @@ func profile(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehi
 // ReplaceVehicle replaces all writable fields for an authenticated
 // user. Pass the version returned by [VehicleProfile]. A mismatch
 // returns [ErrStaleRecord] without overwriting the current record.
+// A new thumbnail must pass [media.ValidateThumbnail] and be attached
+// directly to this vehicle. Clearing the selection keeps the attachment.
 func ReplaceVehicle(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, v vehicle.Vehicle) error {
 	if err := v.Validate(); err != nil {
 		return err
 	}
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
+		thumbnail, err := lockThumbnail(ctx, tx, id, v.ThumbnailAttachmentID)
+		if err != nil {
+			return err
+		}
 		old, current, err := profile(ctx, tx, id, true)
 		if err != nil {
 			return err
 		}
 		if current != version {
 			return ErrStaleRecord
+		}
+		if v.ThumbnailAttachmentID != nil && !sameID(old.ThumbnailAttachmentID, v.ThumbnailAttachmentID) {
+			if err := checkThumbnail(ctx, tx, thumbnail); err != nil {
+				return err
+			}
 		}
 		if err := checkReadingLink(ctx, tx, id, old.OdometerInID, v.OdometerInID); err != nil {
 			return err
@@ -78,7 +114,42 @@ func ReplaceVehicle(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID
 	})
 }
 
+// Caption edits lock the attachment before the vehicle. Use the same order
+// and hold both link and original against withdrawal through commit. Defer
+// reporting a missing link until we have checked the profile version.
+func lockThumbnail(ctx context.Context, tx pgx.Tx, vehicleID pgtype.UUID, attachmentID *pgtype.UUID) (pgtype.UUID, error) {
+	var id pgtype.UUID
+	if attachmentID == nil {
+		return id, nil
+	}
+	err := tx.QueryRow(ctx, `SELECT m.id FROM public.media_attachments a
+		JOIN public.media m ON m.id=a.media_id
+		WHERE a.id=$1 AND a.vehicle_id=$2 AND a.deleted IS NULL AND m.deleted IS NULL
+		FOR SHARE OF a,m`, attachmentID, vehicleID).Scan(&id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return id, nil
+	}
+	return id, database.Redact(err)
+}
+
+// Original bytes are immutable. Only fetch and decode a new selection.
+func checkThumbnail(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
+	if !id.Valid {
+		return validation.Error("choose an active attachment directly on this vehicle")
+	}
+	var data []byte
+	err := tx.QueryRow(ctx, "SELECT content FROM public.media WHERE id=$1 AND byte_size<=$2", id, media.MaxThumbnailBytes).Scan(&data)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return validation.Error("thumbnail must be at most 2 MiB")
+	}
+	if err != nil {
+		return database.Redact(err)
+	}
+	return media.ValidateThumbnail(data)
+}
+
 func saveProfile(ctx context.Context, tx pgx.Tx, id pgtype.UUID, v vehicle.Vehicle) error {
+	v.DisplayColor = canonicalDisplayColor(v.DisplayColor)
 	tag, err := tx.Exec(ctx, profileUpdate, profileArgs(id, v)...)
 	if err != nil {
 		return recordError(err)

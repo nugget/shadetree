@@ -3,6 +3,7 @@
 package vehicle
 
 import (
+	"encoding/hex"
 	"strings"
 	"time"
 
@@ -14,6 +15,9 @@ import (
 // Summary identifies a vehicle in the fleet list. It deliberately omits
 // private identifiers, ownership details and free-form notes. Nil fields
 // are unknown. Use ID to distinguish vehicles with the same display name.
+// ThumbnailMediaID identifies the downloadable original for the selected
+// attachment. Both IDs disappear if the link or original is withdrawn.
+// DisplayColor is the optional chart color from [Vehicle].
 type Summary struct {
 	ID           pgtype.UUID `json:"id"`
 	DisplayName  string      `json:"display_name"`
@@ -23,6 +27,10 @@ type Summary struct {
 	Trim         *string     `json:"trim,omitempty"`
 	ModelYear    *int16      `json:"model_year,omitempty"`
 	OdometerUnit *string     `json:"odometer_unit,omitempty"`
+
+	DisplayColor          *string      `json:"display_color,omitempty"`
+	ThumbnailAttachmentID *pgtype.UUID `json:"thumbnail_attachment_id,omitempty"`
+	ThumbnailMediaID      *pgtype.UUID `json:"thumbnail_media_id,omitempty"`
 }
 
 // Vehicle holds the writable profile of a physical vehicle. Only DisplayName
@@ -32,6 +40,11 @@ type Summary struct {
 // OdometerInID and OdometerOutID identify specific [OdometerReading] records
 // at acquisition and retirement. Neither is inferred from the reading dates.
 // OdometerUnit suggests mi or km for future entries.
+//
+// DisplayColor is an opaque sRGB #rrggbb value for charts and icons,
+// independent of paint. Writes accept either case and reads use lowercase.
+// ThumbnailAttachmentID selects an image attached directly to this
+// vehicle after creation. Clients choose the icon shape.
 type Vehicle struct {
 	DisplayName        string       `json:"display_name"`
 	VehicleType        *string      `json:"vehicle_type,omitempty"`
@@ -49,16 +62,32 @@ type Vehicle struct {
 	OdometerOutID      *pgtype.UUID `json:"odometer_out_id,omitempty"`
 	Plate              *string      `json:"plate,omitempty"`
 	OdometerUnit       *string      `json:"odometer_unit,omitempty"`
+
+	DisplayColor          *string      `json:"display_color,omitempty"`
+	ThumbnailAttachmentID *pgtype.UUID `json:"thumbnail_attachment_id,omitempty"`
 }
 
-// Validate checks the name, optional dates, checkpoint IDs and expected unit.
-// PostgreSQL checks that both checkpoints belong to this vehicle.
+// Validate checks profile fields, including the six hexadecimal digits of
+// a display color. The store checks the records behind the links.
 func (v Vehicle) Validate() error {
 	if strings.TrimSpace(v.DisplayName) == "" {
 		return validation.Error("vehicle needs a display name")
 	}
 	if v.OdometerUnit != nil && !validUnit(*v.OdometerUnit) {
 		return validation.Error("expected odometer unit must be mi or km")
+	}
+	if v.DisplayColor != nil {
+		const invalid = validation.Error("display color must be #RRGGBB")
+		color := *v.DisplayColor
+		if len(color) != 7 || color[0] != '#' {
+			return invalid
+		}
+		if _, err := hex.DecodeString(color[1:]); err != nil {
+			return invalid
+		}
+	}
+	if v.ThumbnailAttachmentID != nil && !v.ThumbnailAttachmentID.Valid {
+		return validation.Error("invalid thumbnail attachment ID")
 	}
 	for _, d := range []*pgtype.Date{v.FirstInServiceOn, v.AcquiredOn, v.RetiredOn} {
 		if d != nil && !validDate(*d) {

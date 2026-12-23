@@ -145,6 +145,10 @@ commit messages, pull requests, issues, and release notes.
 - Use `database.CreateRecord` for retryable creates and `database.Write`
   for attributed edits. A full vehicle replacement requires the current
   profile version. Never build a replacement from the fleet summary.
+  Keep display color independent of paint. Normalize validated sRGB hex
+  to lowercase before retry hashing and storage. Select only a validated image
+  attached directly to the vehicle. Hide both thumbnail IDs when the link
+  or original is withdrawn. Keep cropping in the client.
   Keep the vehicle fixed on PUT. Use PATCH for history reassignment.
   Keep fill and reading dates independent and check both versions before
   editing or moving a pair in one transaction.

@@ -65,16 +65,34 @@ create() {
         --data '{"display_name":"Test vehicle"}'
 }
 receipt=$(create)
-fleet=$(request vehicles)
-case "$fleet" in
-    *'"display_name":"Test vehicle"'*) ;;
-    *) echo 'vehicle missing after creation' >&2; exit 1 ;;
-esac
 record_id() {
     printf '%s\n' "$1" | sed -n 's/^{"id":"\([0-9a-f-]*\)"}$/\1/p'
 }
 vehicle=$(record_id "$receipt")
 test -n "$vehicle"
+# Exercise both directions of the vehicle and attachment relationship.
+# The synthetic PNG is a single blue pixel.
+printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNQT9kEAAHzAT5xRt5UAAAAAElFTkSuQmCC' |
+    openssl base64 -d -A > "$work/icon.png"
+attach_icon() {
+    icon=$(record_id "$(request media -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000019' \
+        --form "file=@$work/icon.png;type=image/png")")
+    test -n "$icon"
+    selection=$(record_id "$(request media-attachments -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000020' \
+        --data '{"media_id":"'"$icon"'","vehicle_id":"'"$vehicle"'"}')")
+    test -n "$selection"
+}
+attach_icon
+profile_tag=$(request "vehicles/$vehicle" --output /dev/null --write-out '%header{etag}')
+test -n "$profile_tag"
+request "vehicles/$vehicle" -X PUT -H 'Content-Type: application/json' -H "If-Match: $profile_tag" \
+    --data '{"display_name":"Test vehicle","display_color":"#2764B2","thumbnail_attachment_id":"'"$selection"'"}'
+fleet=$(request vehicles)
+case "$fleet" in
+    *'"display_name":"Test vehicle"'*'"display_color":"#2764b2"'*"$selection"*"$icon"*) ;;
+    *) echo 'missing vehicle color or thumbnail' >&2; exit 1 ;;
+esac
 purchase() {
     request fuel-fills -H 'Content-Type: application/json' \
         -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000002' \
@@ -273,6 +291,8 @@ compose restore exec -T postgres pg_restore -U postgres --exit-on-error \
     --single-transaction -d shadetree < "$work/archive.dump"
 start restore
 test "$(request vehicles)" = "$fleet"
+request "media/$icon/content" > "$work/restored.png"
+cmp "$work/icon.png" "$work/restored.png"
 check_renewal
 check_event
 check_milestone
@@ -290,6 +310,9 @@ compose restore exec -T shadetree /shadetree user set-role editor --member >/dev
 record_wheels
 test "$rim $tire $mounting $meter $change" = "$wheel_ids"
 replay=$(create)
+icon_ids="$icon $selection"
+attach_icon
+test "$icon $selection" = "$icon_ids"
 replayed_purchase=$(purchase)
 replayed_upload=$(upload)
 replayed_link=$(attach)
@@ -321,4 +344,4 @@ if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
     echo "restored vehicle, history, attachment or retry receipts differ" >&2
     exit 1
 fi
-echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, work costs, expense, tire mileage, original file, attachment and retry receipts."
+echo "Fresh install and restore preserved the account role, token, vehicle, display color, thumbnail, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, work costs, expense, tire mileage, original file, attachment and retry receipts."

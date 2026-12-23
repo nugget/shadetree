@@ -1,11 +1,13 @@
 package store
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -15,6 +17,42 @@ import (
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
+
+func TestThumbnailSelectedWhileWaitingForVehicle(t *testing.T) {
+	t.Parallel()
+	db := dbtest.NewPool(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	actor, car, _ := checkpointFixture(t, db)
+	old, tag, err := VehicleProfile(ctx, db, car)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old.Notes = "Concurrent edit"
+	var wg sync.WaitGroup
+	var editErr error
+	err = database.Write(ctx, db, actor, func(tx pgx.Tx) error {
+		if _, _, err := profile(ctx, tx, car, true); err != nil {
+			return err
+		}
+		// The waiting editor cannot see the new link until this transaction
+		// commits. Losing the selection in the join would match the old tag.
+		wg.Go(func() { editErr = ReplaceVehicle(ctx, db, actor, car, tag, old) })
+		if err := waitForBlockedWrites(ctx, db, 1); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `WITH file AS (
+			INSERT INTO media(content_type,content) VALUES ('image/png','synthetic') RETURNING id
+		), link AS (
+			INSERT INTO media_attachments(vehicle_id,media_id) SELECT $1,id FROM file RETURNING id
+		) UPDATE vehicles SET thumbnail_attachment_id=(SELECT id FROM link) WHERE id=$1`, car)
+		return err
+	})
+	wg.Wait()
+	if err != nil || !errors.Is(editErr, ErrStaleRecord) {
+		t.Fatalf("selection: %v, concurrent edit: %v, want stale version", err, editErr)
+	}
+}
 
 func TestConcurrentVehicleWrites(t *testing.T) {
 	t.Parallel()

@@ -1,12 +1,52 @@
 package media
 
 import (
+	"bytes"
 	"encoding/json"
+	"image"
+	"image/jpeg"
+	"image/png"
 	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+func TestValidateThumbnail(t *testing.T) {
+	t.Parallel()
+	encodePNG := func(width, height int) []byte {
+		t.Helper()
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, image.NewRGBA(image.Rect(0, 0, width, height))); err != nil {
+			t.Fatal(err)
+		}
+		return buf.Bytes()
+	}
+	var photo bytes.Buffer
+	if err := jpeg.Encode(&photo, image.NewGray(image.Rect(0, 0, 64, 48)), nil); err != nil {
+		t.Fatal(err)
+	}
+	square := encodePNG(1024, 1024)
+	for _, tc := range []struct {
+		name  string
+		data  []byte
+		valid bool
+	}{
+		{"square PNG", square, true},
+		{"rectangular JPEG", photo.Bytes(), true},
+		{"missing pixels", square[:33], false},
+		{"non-image", []byte("synthetic receipt"), false},
+		{"too wide", encodePNG(1025, 1), false},
+		{"too tall", encodePNG(1, 1025), false},
+		{"too large", append(square, make([]byte, MaxThumbnailBytes)...), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := ValidateThumbnail(tc.data); (err == nil) != tc.valid {
+				t.Fatalf("ValidateThumbnail() = %v, want valid %t", err, tc.valid)
+			}
+		})
+	}
+}
 
 func decode[T any](t *testing.T, input string) T {
 	t.Helper()

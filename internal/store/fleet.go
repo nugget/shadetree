@@ -15,10 +15,17 @@ import (
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
-const fleetQuery = "SELECT " + summaryColumns + `
-    FROM public.vehicles v WHERE deleted IS NULL
+// Keep vehicles in the result when their selected image is withdrawn.
+// Profiles and summaries must agree without fetching the original bytes.
+const visibleVehicles = `
+    FROM public.vehicles v
+    LEFT JOIN (public.media_attachments a JOIN public.media m ON m.id=a.media_id AND m.deleted IS NULL)
+        ON a.id=v.thumbnail_attachment_id AND a.deleted IS NULL
+    WHERE v.deleted IS NULL`
+
+const fleetQuery = "SELECT " + summaryColumns + visibleVehicles + `
         AND ($1::text='all' OR $1=CASE WHEN retired_on <= CURRENT_DATE THEN 'retired' ELSE 'active' END)
-    ORDER BY display_name COLLATE "C",id`
+    ORDER BY v.display_name COLLATE "C",v.id`
 
 // Fleet returns active, retired or all vehicle summaries ordered by display
 // name and then ID. Supply "active", "retired" or "all". Retirement takes

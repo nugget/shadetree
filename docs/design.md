@@ -65,6 +65,8 @@ cover equipment, mountings, changes, installations, mileage and receipts.
 exclude readings outside a wheel's time on the vehicle from tire mileage.
 [Expense and work cost grants](../internal/database/migrations/0015_expenses_work_costs.sql)
 cover standalone purchases, their receipts, visit splits and the cost report.
+[Vehicle appearance](../internal/database/migrations/0016_vehicle_appearance.sql)
+adds a display color and restricts the thumbnail to a direct attachment on that vehicle.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -163,7 +165,9 @@ looks unique.
 
 Each [summary](../internal/vehicle/vehicle.go) includes the ID and display
 name. It adds the vehicle type, make, model, trim, model year and odometer
-unit when known. The query leaves VINs, plates, serial numbers, notes and
+unit when known. It includes the [icon and color](#vehicle-icons-and-colors)
+when set.
+The query leaves VINs, plates, serial numbers, notes and
 ownership details in the archive.
 
 ### Account roles
@@ -215,8 +219,8 @@ The route's minimum role supplies the human-readable description,
 `x-shadetree-minimum-role` and the 403 response where applicable.
 The [schema generator](../internal/api/schemas_test.go) maps dates and
 UUIDs and decimal measurements to their wire formats. A vehicle creation
-request excludes odometer links. JSON requests allow explicit `null` for
-pointer fields. Responses omit those fields when their values are unknown.
+request excludes odometer and thumbnail links. JSON requests allow explicit
+`null` for pointer fields. Responses omit those fields when their values are unknown.
 `just test` compares the documented operations with the registered routes
 and submits the write examples to the handlers against PostgreSQL.
 
@@ -264,6 +268,36 @@ stores a receipt alongside the vehicle. The same typed input returns the
 original ID, even after token rotation, an edit or withdrawal. Different
 input for a claimed key returns 409. A failed transaction leaves the key
 available. An uncertain PUT can be checked by reading the profile again.
+
+### Vehicle icons and colors
+
+Set `display_color` on POST or PUT to share one color across charts and
+icons. Use six sRGB hex digits with a leading `#`, such as `#2764b2`.
+Writes accept either case. The server uses lowercase for storage, reads,
+retry receipts and ETags. The color is optional and independent of paint.
+
+Use an opaque color picker. Convert wide-gamut selections to sRGB before
+rounding each channel to eight bits. Apply opacity and contrast adjustments
+in the client so different charts can share the same base color.
+
+1. [Upload an image and attach it](#media-and-attachments) using the
+   vehicle's `vehicle_id`. Choose a JPEG or PNG up to 2 MiB, at most
+   1024 pixels wide and high. For a larger photo, upload a small copy
+   separately. The server checks the bytes when you select the image.
+2. Read the full profile. Set `thumbnail_attachment_id` to the ID returned
+   by `POST /api/v1/media-attachments` and PUT the profile with its
+   current ETag. An image attached only to a fill or other history record
+   needs its own direct link to the vehicle.
+3. Download the image with `GET /api/v1/media/{thumbnail_media_id}/content`.
+   Use `thumbnail_media_id` from the fleet summary and the usual token.
+   The summary includes both IDs without the image bytes. The client can
+   crop the same image to a square or circle. A centered subject works
+   for both. Use the display name as a fallback and to label chart series.
+
+Clear either field with `null` or omit it on PUT. Clearing a thumbnail
+keeps the attachment. Withdrawing the link or original hides the thumbnail
+from both reads and changes the profile ETag. Reattaching the same original
+creates a new link that must be selected separately.
 
 ### Vehicle history API
 

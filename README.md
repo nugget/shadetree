@@ -23,6 +23,8 @@ Members and administrators can also create and edit
 [odometer readings](docs/design.md#vehicle-history-api),
 [fuel fills](docs/design.md#vehicle-history-api)
 and [registrations](docs/design.md#registration-renewals).
+Choose a [thumbnail and chart color](docs/design.md#vehicle-icons-and-colors)
+for each vehicle. The fleet list includes both when set.
 Check sticker deadlines across the active fleet, including renewals
 completed before the current term expires.
 
@@ -85,12 +87,12 @@ cd shadetree
 just install-check
 ```
 
-The check creates a test vehicle, a registration, a track day, a logbook
-entry, a pad check, a scheduled service with a split bill, a warranty
-expense, a mounted tire, a fill with an odometer reading and an attached
-file. It restores a backup into a second
-database, checks read-only access, retries the writes as a member and
-compares the downloaded file byte for byte.
+The check creates a test vehicle with an icon and color, a registration,
+a track day, a logbook entry, a pad check, a scheduled service with a split
+bill, a warranty expense, a mounted tire, a fill with an odometer reading
+and an attached file. It restores a backup into a second database,
+checks read-only access, retries the writes as a member and
+compares both downloaded files byte for byte.
 It removes both stacks and their volumes when it finishes.
 
 For a persistent development setup, [start a local archive](docs/install.md#fresh-compose-install)
@@ -117,7 +119,8 @@ retry an uncertain submission and find the evidence again.
 4. **API.** The interactive reference covers the fleet, fuel, odometer,
    registrations, events, logbook entries, workshop history, squawks,
    measurements, wheels, tires, expenses, work costs and attachments.
-   It shows the required role for each operation. Service schedules use
+   It shows the required role for each operation. Fleet summaries include
+   the vehicle's selected thumbnail IDs and chart color. Service schedules use
    completed work to calculate the next deadlines across the fleet.
 5. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data

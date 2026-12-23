@@ -13,25 +13,25 @@ import (
 	"github.com/nugget/shadetree/internal/work"
 )
 
-const summaryColumns = `v."id", v."display_name", v."vehicle_type", v."make", v."model", v."trim", v."model_year", v."odometer_unit"`
+const summaryColumns = `v."id", v."display_name", v."vehicle_type", v."make", v."model", v."trim", v."model_year", v."odometer_unit", v."display_color", a.id, a.media_id`
 
 func summaryDest(v *vehicle.Summary) []any {
-	return []any{&v.ID, &v.DisplayName, &v.VehicleType, &v.Make, &v.Model, &v.Trim, &v.ModelYear, &v.OdometerUnit}
+	return []any{&v.ID, &v.DisplayName, &v.VehicleType, &v.Make, &v.Model, &v.Trim, &v.ModelYear, &v.OdometerUnit, &v.DisplayColor, &v.ThumbnailAttachmentID, &v.ThumbnailMediaID}
 }
 
-const profileColumns = `v."display_name", v."vehicle_type", v."make", v."model", v."trim", v."model_year", v."vin", v."manufacturer_serial", v."first_in_service_on", v."notes", v."acquired_on", v."odometer_in_id", v."retired_on", v."odometer_out_id", v."plate", v."odometer_unit"`
+const profileColumns = `v."display_name", v."vehicle_type", v."make", v."model", v."trim", v."model_year", v."vin", v."manufacturer_serial", v."first_in_service_on", v."notes", v."acquired_on", v."odometer_in_id", v."retired_on", v."odometer_out_id", v."plate", v."odometer_unit", v."display_color", a.id`
 
 func profileDest(v *vehicle.Vehicle) []any {
-	return []any{&v.DisplayName, &v.VehicleType, &v.Make, &v.Model, &v.Trim, &v.ModelYear, &v.VIN, &v.ManufacturerSerial, &v.FirstInServiceOn, &v.Notes, &v.AcquiredOn, &v.OdometerInID, &v.RetiredOn, &v.OdometerOutID, &v.Plate, &v.OdometerUnit}
+	return []any{&v.DisplayName, &v.VehicleType, &v.Make, &v.Model, &v.Trim, &v.ModelYear, &v.VIN, &v.ManufacturerSerial, &v.FirstInServiceOn, &v.Notes, &v.AcquiredOn, &v.OdometerInID, &v.RetiredOn, &v.OdometerOutID, &v.Plate, &v.OdometerUnit, &v.DisplayColor, &v.ThumbnailAttachmentID}
 }
 
-const profileInsert = `INSERT INTO public.vehicles (id, "display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit")
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`
-const profileUpdate = `UPDATE public.vehicles SET "display_name"=$2, "vehicle_type"=$3, "make"=$4, "model"=$5, "trim"=$6, "model_year"=$7, "vin"=$8, "manufacturer_serial"=$9, "first_in_service_on"=$10, "notes"=$11, "acquired_on"=$12, "odometer_in_id"=$13, "retired_on"=$14, "odometer_out_id"=$15, "plate"=$16, "odometer_unit"=$17
+const profileInsert = `INSERT INTO public.vehicles (id, "display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit", "display_color", "thumbnail_attachment_id")
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`
+const profileUpdate = `UPDATE public.vehicles SET "display_name"=$2, "vehicle_type"=$3, "make"=$4, "model"=$5, "trim"=$6, "model_year"=$7, "vin"=$8, "manufacturer_serial"=$9, "first_in_service_on"=$10, "notes"=$11, "acquired_on"=$12, "odometer_in_id"=$13, "retired_on"=$14, "odometer_out_id"=$15, "plate"=$16, "odometer_unit"=$17, "display_color"=$18, "thumbnail_attachment_id"=$19
     WHERE id=$1 AND deleted IS NULL`
 
 func profileArgs(id pgtype.UUID, v vehicle.Vehicle) []any {
-	return []any{id, v.DisplayName, v.VehicleType, v.Make, v.Model, v.Trim, v.ModelYear, v.VIN, v.ManufacturerSerial, v.FirstInServiceOn, v.Notes, v.AcquiredOn, v.OdometerInID, v.RetiredOn, v.OdometerOutID, v.Plate, v.OdometerUnit}
+	return []any{id, v.DisplayName, v.VehicleType, v.Make, v.Model, v.Trim, v.ModelYear, v.VIN, v.ManufacturerSerial, v.FirstInServiceOn, v.Notes, v.AcquiredOn, v.OdometerInID, v.RetiredOn, v.OdometerOutID, v.Plate, v.OdometerUnit, v.DisplayColor, v.ThumbnailAttachmentID}
 }
 
 const readingColumns = `r."vehicle_id", r."observed_on", r."reading", r."unit", r."observed_at", r."time_zone"`
@@ -376,7 +376,7 @@ func fillArgs(id pgtype.UUID, v fuel.Fill) []any {
 
 func archiveGrants() []writeGrants {
 	return []writeGrants{
-		{"public.vehicles", []string{"id", "display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit"}, []string{"display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit"}},
+		{"public.vehicles", []string{"id", "display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit", "display_color", "thumbnail_attachment_id"}, []string{"display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit", "display_color", "thumbnail_attachment_id"}},
 		{"public.odometer_readings", []string{"id", "vehicle_id", "observed_on", "reading", "unit", "observed_at", "time_zone"}, []string{"observed_on", "reading", "unit", "observed_at", "time_zone", "vehicle_id", "deleted"}},
 		{"public.wheel_sets", []string{"id", "vehicle_id", "name", "notes"}, []string{"vehicle_id", "name", "notes", "deleted"}},
 		{"public.wheels", []string{"id", "wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes"}, []string{"wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes", "deleted"}},

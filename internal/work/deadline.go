@@ -1,0 +1,183 @@
+package work
+
+import (
+	"fmt"
+	"math/big"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
+)
+
+// Baseline contains the evidence available as of Today. For rolling
+// service use the latest completed visit and its outgoing or intake meter.
+// For fixed work use the highest explicitly credited occurrence. A nil
+// reading means no reliable meter value is available for that checkpoint.
+type Baseline struct {
+	Today            pgtype.Date
+	FirstInServiceOn *pgtype.Date
+	CompletedOn      *pgtype.Date
+	Occurrence       *int32
+	CompletedReading *pgtype.Numeric
+	CompletedUnit    *string
+	LatestReading    *pgtype.Numeric
+	LatestUnit       *string
+}
+
+// Deadline gives the next applicable targets. Either limit can make a
+// service due. Status is unknown if no limit has been reached and evidence
+// for an applicable comparison is missing. Odometer targets use the rule's
+// unit and four decimal places. Occurrence is absent on rolling rules.
+type Deadline struct {
+	Status      string          `json:"status"`
+	Occurrence  *int64          `json:"occurrence,omitempty"`
+	DueOn       *pgtype.Date    `json:"due_on,omitempty"`
+	DueOdometer *pgtype.Numeric `json:"due_odometer,omitempty"`
+}
+
+// Next calculates a validated schedule's next deadline. A completed
+// one-time rule returns nil. An initial rolling cycle needs an explicit
+// first limit or anchor. Missing service records alone cannot establish
+// that the vehicle is still on its first interval.
+func (s Schedule) Next(b Baseline) (*Deadline, error) {
+	d := &Deadline{Status: "upcoming"}
+	var credited int64
+	if s.ScheduleKind != "rolling" {
+		if b.Occurrence != nil {
+			credited = int64(*b.Occurrence)
+		}
+		if s.ScheduleKind == "one_time" && credited > 0 {
+			return nil, nil
+		}
+		next := credited + 1
+		d.Occurrence = &next
+	}
+	day, distance, unknown := s.targets(b, credited)
+	d.DueOn = day
+	// A known limit reached on either axis overrides missing evidence
+	// on the other. A future target alone cannot show that service is current.
+	state := -1
+	if day != nil {
+		state = b.Today.Time.Compare(day.Time)
+	}
+	if distance != nil {
+		d.DueOdometer = &pgtype.Numeric{}
+		if err := d.DueOdometer.Scan(distance.FloatString(4)); err != nil {
+			return nil, fmt.Errorf("encode odometer target: %w", err)
+		}
+		if current := s.convert(b.LatestReading, b.LatestUnit); current != nil {
+			state = max(state, current.Cmp(distance))
+		} else {
+			unknown = true
+		}
+	}
+	switch {
+	case state > 0:
+		d.Status = "overdue"
+	case state == 0:
+		d.Status = "due"
+	case unknown:
+		d.Status = "unknown"
+	}
+	return d, nil
+}
+
+// Return the applicable day and meter target, and whether an expected
+// target could not be calculated from the available history.
+func (s Schedule) targets(b Baseline, credited int64) (*pgtype.Date, *big.Rat, bool) {
+	if s.ScheduleKind == "rolling" && b.CompletedOn != nil {
+		var day *pgtype.Date
+		if s.IntervalMonths != nil {
+			day = monthTarget(b.CompletedOn, int64(*s.IntervalMonths))
+		}
+		var distance *big.Rat
+		if s.IntervalDistance != nil {
+			if meter := s.convert(b.CompletedReading, b.CompletedUnit); meter != nil {
+				distance = meter.Add(meter, decimal(s.IntervalDistance))
+			}
+		}
+		return day, distance, s.IntervalMonths != nil && day == nil || s.IntervalDistance != nil && distance == nil
+	}
+	anchor := s.AnchorOn
+	if anchor == nil {
+		anchor = b.FirstInServiceOn
+	}
+	firstMonths, firstDistance := s.FirstMonths, s.FirstDistance
+	if firstMonths == nil && firstDistance == nil {
+		if s.ScheduleKind == "rolling" && s.AnchorOn == nil {
+			return nil, nil, true
+		}
+		firstMonths, firstDistance = s.IntervalMonths, s.IntervalDistance
+	}
+
+	// The highest explicit occurrence advances the original targets, even
+	// when earlier records are missing. Later targets use recurring limits.
+	var months int64
+	var distance *big.Rat
+	if firstMonths != nil {
+		months = int64(*firstMonths)
+	}
+	if firstDistance != nil {
+		distance = decimal(firstDistance)
+	}
+	if credited > 0 {
+		if s.IntervalMonths == nil {
+			months = 0
+		} else {
+			months += credited * int64(*s.IntervalMonths)
+		}
+		if s.IntervalDistance == nil {
+			distance = nil
+		} else {
+			step := new(big.Rat).Mul(decimal(s.IntervalDistance), big.NewRat(credited, 1))
+			if distance != nil {
+				step.Add(step, distance)
+			}
+			distance = step
+		}
+	}
+	if months == 0 {
+		return nil, distance, false
+	}
+	day := monthTarget(anchor, months)
+	return day, distance, day == nil
+}
+
+// Clamp to the last day of a short month. Fixed dates always use the
+// original day, so a February deadline cannot shift a March anniversary.
+func monthTarget(anchor *pgtype.Date, months int64) *pgtype.Date {
+	if anchor == nil || months > 12*9999 {
+		return nil
+	}
+	year, month, day := anchor.Time.Date()
+	end := time.Date(year, month+time.Month(months)+1, 0, 0, 0, 0, 0, time.UTC)
+	if end.Year() > 9999 {
+		return nil
+	}
+	target := time.Date(end.Year(), end.Month(), min(day, end.Day()), 0, 0, 0, 0, time.UTC)
+	return &pgtype.Date{Time: target, Valid: true}
+}
+
+// Compare mixed units exactly. Round only the target shown to the client.
+func (s Schedule) convert(meter *pgtype.Numeric, unit *string) *big.Rat {
+	if meter == nil || meter.Int == nil || unit == nil || (*unit != "mi" && *unit != "km") || s.DistanceUnit == nil {
+		return nil
+	}
+	value := decimal(meter)
+	if *unit == *s.DistanceUnit {
+		return value
+	}
+	kmPerMile := big.NewRat(1609344, 1000000)
+	if *unit == "mi" {
+		return value.Mul(value, kmPerMile)
+	}
+	return value.Quo(value, kmPerMile)
+}
+
+func decimal(n *pgtype.Numeric) *big.Rat {
+	exponent := int64(n.Exp)
+	power := new(big.Int).Exp(big.NewInt(10), big.NewInt(max(exponent, -exponent)), nil)
+	if exponent > 0 {
+		return new(big.Rat).SetInt(power.Mul(power, n.Int))
+	}
+	return new(big.Rat).SetFrac(n.Int, power)
+}

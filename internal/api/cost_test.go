@@ -178,3 +178,54 @@ func TestSplitRollback(t *testing.T) {
 		t.Fatal("original allocation did not follow its visit")
 	}
 }
+
+func TestVisitSizeLimit(t *testing.T) {
+	t.Parallel()
+	h, _, member, _ := historyFixture(t)
+	// Each 1 becomes 1.0000. The POST fits but its GET would exceed 64 KiB.
+	shares := strings.Repeat(`{"amount":1},`, 4499) + `{"amount":1}`
+	body := simpleVisit + `,"cost":4500,"splits":[` + shares + `]}`
+	res := request(t, h, 422, "POST", workPath, member, testKey, body)
+	if !strings.Contains(res.Body.String(), "64 KiB") {
+		t.Fatal("missing visit size explanation")
+	}
+	// The rejected visit must leave the key available and no report rows.
+	createdID(t, h, workPath, member, testKey, simpleVisit+"}")
+	rows := request(t, h, 200, "GET", costList, member, "", "")
+	if strings.Count(rows.Body.String(), `"work_record_id"`) != 1 {
+		t.Fatal("oversized visit left costs behind")
+	}
+}
+
+func TestCostReplacementSizes(t *testing.T) {
+	t.Parallel()
+	h, _, member, editor := historyFixture(t)
+	for i, tc := range []struct{ path, record string }{
+		{workPath, simpleVisit + `,"cost":3,"splits":[{"amount":1},{"amount":2}]`},
+		{expensePath, workVehicle + `"incurred_on":"2026-04-01","description":"Coverage","cost":1`},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			// Include an escaped character so the size check has to account
+			// for both JSON encoding and the database decimal scale.
+			prefix := tc.record + `,"notes":"<`
+			key := workKey(i + 1)
+			request(t, h, 422, "POST", tc.path, member, key, prefix+strings.Repeat("<", 11000)+`"}`)
+			path := tc.path + "/" + createdID(t, h, tc.path, member, key, prefix+`"}`)
+			get := request(t, h, 200, "GET", path, member, "", "")
+			tag := get.Header().Get("ETag")
+			padded := prefix + strings.Repeat("a", (64<<10)-get.Body.Len())
+			request(t, h, 422, "PUT", path, editor, tag, padded+`a"}`)
+			if workTag(t, h, path, member) != tag {
+				t.Fatal("oversized replacement changed the record")
+			}
+			request(t, h, 204, "PUT", path, editor, tag, padded+`"}`)
+			saved := request(t, h, 200, "GET", path, member, "", "")
+			if saved.Body.Len() != 64<<10 {
+				t.Fatalf("expected a 64 KiB response, got %d bytes", saved.Body.Len())
+			}
+			tag = saved.Header().Get("ETag")
+			request(t, h, 413, "PUT", path, editor, tag, saved.Body.String()+" ")
+			request(t, h, 204, "PUT", path, editor, tag, saved.Body.String())
+		})
+	}
+}

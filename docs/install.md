@@ -324,7 +324,9 @@ visit splits and the work cost report. All enabled accounts can read
 these records, including payment labels. Clients editing visits must
 preserve any existing `splits` or explicitly send `[]` to clear them.
 Omitting an existing allocation returns 422. Unsplit visits keep the
-same JSON shape. No new settings are required.
+same JSON shape. A visit or expense whose individual GET would exceed
+the 64 KiB PUT limit now returns 422 on write. Shorten the notes or
+combine similar shares before retrying. No new settings are required.
 
 Migration `0014` updates the wheel distance view. A tire can show fewer
 known miles or an incomplete total if a reading falls outside an installation.

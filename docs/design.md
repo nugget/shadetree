@@ -674,6 +674,12 @@ vehicle histories as for [fuel fills](#vehicle-history-api).
 
 ## Expenses and work costs
 
+Work records and expenses must fit in 64 KiB both as submitted and as
+returned by the individual GET. An oversized request returns 413. If the
+stored amounts with four decimal places or escaped text would push the
+response over the limit, POST or PUT returns 422 and saves nothing.
+Shorten the notes or combine shares with the same classification.
+
 Keep each cost with the transaction that incurred it. Fuel, registrations
 and shop visits already hold their totals. For a separate purchase such
 as an extended warranty, POST `/api/v1/expenses` with a new

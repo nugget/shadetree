@@ -7272,7 +7272,7 @@
         }
       },
       "InvalidExpense": {
-        "description": "Check the transaction date, description, category, original cost and same-vehicle event link.",
+        "description": "Check the transaction date, description, category, original cost and same-vehicle event link. The full GET response with the cost at four decimal places must fit in 64 KiB.",
         "content": {
           "application/json": {
             "schema": {
@@ -7370,7 +7370,7 @@
         }
       },
       "InvalidVisit": {
-        "description": "Check the provider, dates, payment and link targets. Keep the same vehicle on PUT.",
+        "description": "Check the provider, dates, payment, splits and link targets. Keep the same vehicle on PUT. The full GET response with amounts at four decimal places must fit in 64 KiB.",
         "content": {
           "application/json": {
             "schema": {

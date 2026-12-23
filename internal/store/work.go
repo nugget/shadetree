@@ -35,6 +35,8 @@ const visitLinks = `,
 const visibleWork = ` FROM public.work_records w JOIN public.vehicles v ON v.id=w.vehicle_id
     WHERE w.deleted IS NULL AND v.deleted IS NULL`
 
+const visitByID = "SELECT " + visitColumns + visitLinks + visibleWork + " AND w.id=$1"
+
 func recordDest(r *work.Record) []any {
 	return append(visitDest(&r.Visit), &r.Services, &r.Technicians, &r.Squawks, &r.Splits)
 }
@@ -88,8 +90,7 @@ func WorkRecord(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (work.Rec
 }
 
 func visit(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (work.Record, string, error) {
-	const visible = visibleWork + " AND w.id=$1"
-	query := "SELECT " + visitColumns + visitLinks + visible
+	query := visitByID
 	if lock {
 		// Lock first. The next statement must see any child changes that
 		// committed while we waited, even if the parent fields stayed equal.
@@ -109,6 +110,7 @@ func visit(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (work.R
 
 // CreateWorkRecord saves the visit, participants, service tags, attempts
 // and cost splits together. A job stays open until it has a completion day.
+// The saved visit must fit in [MaxRecordBytes] for later replacement.
 func CreateWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, r work.Record) (pgtype.UUID, error) {
 	if err := r.Validate(); err != nil {
 		return pgtype.UUID{}, err
@@ -170,7 +172,17 @@ func saveVisit(ctx context.Context, tx pgx.Tx, id pgtype.UUID, previous *work.Re
 	if err := saveLinks(ctx, tx, id, old, r); err != nil {
 		return err
 	}
-	return saveSplits(ctx, tx, id, old.Splits, r.Splits)
+	if err := saveSplits(ctx, tx, id, old.Splits, r.Splits); err != nil {
+		return err
+	}
+	// Check the full GET before committing. Each stored share can grow
+	// from a whole number to an amount with four decimal places.
+	var saved work.Record
+	if err := tx.QueryRow(ctx, visitByID, numericText(), id).Scan(recordDest(&saved)...); err != nil {
+		return recordError(err)
+	}
+	return checkReplacementSize(saved, MaxRecordBytes,
+		"the complete visit including cost splits must fit in 64 KiB")
 }
 
 // ReassignWorkRecord moves a visit without meter, milestone or squawk links

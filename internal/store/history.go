@@ -27,6 +27,22 @@ type rowReader interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }
 
+// MaxRecordBytes is the default JSON request limit. A full replacement
+// must fit even after PostgreSQL normalizes decimals and GET escapes text.
+const MaxRecordBytes = 64 << 10
+
+// Use the same JSON encoding as GET, including the final newline.
+func checkReplacementSize(saved any, limit int, tooLarge validation.Error) error {
+	data, err := json.Marshal(saved)
+	if err != nil {
+		return fmt.Errorf("encode saved record: %w", err)
+	}
+	if len(data)+1 > limit {
+		return tooLarge
+	}
+	return nil
+}
+
 // Bind the version to the ID and the exact fields the editor read.
 // Two edits can share a transaction timestamp.
 func recordVersion(id pgtype.UUID, record any) (string, error) {

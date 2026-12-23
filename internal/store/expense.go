@@ -55,6 +55,7 @@ func expense(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehi
 
 // CreateExpense records a standalone cost. An exact retry by the same
 // account returns the original ID even after a correction or withdrawal.
+// The saved expense must fit in [MaxRecordBytes] for later replacement.
 func CreateExpense(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, e vehicle.Expense) (pgtype.UUID, error) {
 	if err := e.Validate(); err != nil {
 		return pgtype.UUID{}, err
@@ -71,8 +72,12 @@ func saveExpense(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, e vehicle.
 	if err := checkEventLink(ctx, tx, e.VehicleID, old.EventID, e.EventID); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, query, expenseArgs(id, e)...)
-	return recordError(err)
+	// Cost is the only expense field whose scale changes in storage.
+	args := append([]any{numericText()}, expenseArgs(id, e)...)
+	if err := tx.QueryRow(ctx, query+" RETURNING cost", args...).Scan(&e.Cost); err != nil {
+		return recordError(err)
+	}
+	return checkReplacementSize(e, MaxRecordBytes, "the complete expense must fit in 64 KiB")
 }
 
 // ReplaceExpense corrects the expense on its original vehicle at the

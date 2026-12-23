@@ -152,7 +152,8 @@ commit messages, pull requests, issues, and release notes.
 - Keep standalone expenses separate from fuel, registrations and workshop
   bills. Save a complete allocation with its visit. Require an exact sum
   in the visit currency. Use `work_costs` for reporting and count service
-  credit independently of shares.
+  credit independently of shares. Check that each saved visit and expense
+  fits the PUT limit with four decimal places and JSON escaping.
 - Compute service reminders from enabled rules and completed work. Rolling
   intervals follow the latest matching completion. Fixed and one-time
   milestones require explicit occurrence credit. Keep missing evidence

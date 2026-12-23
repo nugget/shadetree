@@ -1,0 +1,247 @@
+// Exercise the embedded pages with Chromium's virtual authenticator. Use a
+// private pipe, a disposable profile and only the test server's certificate.
+import {spawn} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {once} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
+
+const invitation = readFileSync(0, 'utf8');
+const {origin} = new URL(invitation);
+const browser = spawn(process.env.SHADETREE_TEST_CHROME, [
+  '--headless', '--remote-debugging-pipe', '--no-first-run', '--disable-background-networking',
+  '--no-proxy-server', '--host-resolver-rules=MAP garage.example 127.0.0.1, MAP * ~NOTFOUND',
+  '--ignore-certificate-errors-spki-list=' + process.env.TEST_CERT,
+  '--user-data-dir=' + process.env.TEST_PROFILE
+], {stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe']});
+
+const pending = new Map();
+let incoming = '';
+let seq = 0;
+let sessionId;
+function call(method, params = {}) {
+  const id = ++seq;
+  return new Promise((resolve, reject) => {
+    pending.set(id, {resolve, reject});
+    browser.stdio[3].write(JSON.stringify({id, method, params, sessionId}) + '\0');
+  });
+}
+
+browser.stdio[4].setEncoding('utf8').on('data', data => {
+  const messages = (incoming + data).split('\0');
+  incoming = messages.pop();
+  for (const message of messages) {
+    const event = JSON.parse(message);
+    if (event.method === 'Page.javascriptDialogOpening') call('Page.handleJavaScriptDialog', {accept: true});
+    const listener = pending.get(event.id);
+    if (!listener) continue;
+    pending.delete(event.id);
+    if (event.error) listener.reject(new Error(event.error.message));
+    else listener.resolve(event.result);
+  }
+});
+
+async function evaluate(expression) {
+  const result = await call('Runtime.evaluate', {expression, returnByValue: true, userGesture: true, awaitPromise: true});
+  if (result.exceptionDetails) throw new Error('Browser script failed');
+  return result.result.value;
+}
+
+async function until(expression, description) {
+  const deadline = Date.now() + 8000;
+  while (Date.now() < deadline) {
+    try {
+      if (await evaluate(expression)) return;
+    } catch (error) {
+      if (!error.message.includes('context')) throw error;
+    }
+    await delay(40);
+  }
+  throw new Error('Timed out waiting for ' + description);
+}
+
+const selector = css => 'document.querySelector(' + JSON.stringify(css) + ')';
+const visible = css => until(selector(css) + '?.getClientRects().length && !' + selector(css) + '.disabled', css);
+const click = async css => {
+  await visible(css);
+  await evaluate(selector(css) + '.click()');
+};
+const fill = (css, value) => evaluate(selector(css) + '.value = ' + JSON.stringify(value));
+const navigate = url => call('Page.navigate', {url});
+const text = (css, value) => until(selector(css) + '?.textContent.includes(' + JSON.stringify(value) + ')', css);
+
+async function fits(page) {
+  if (await evaluate('document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll("dialog[open]")].some(d => d.scrollWidth > d.clientWidth)')) {
+    throw new Error('Horizontal overflow in ' + page);
+  }
+}
+
+async function signin() {
+  await visible('#device');
+  await fill('#device', 'Test browser');
+  await click('form button');
+  await visible('#vehicles a');
+}
+
+async function check() {
+  const {targetId} = await call('Target.createTarget', {url: 'about:blank'});
+  ({sessionId} = await call('Target.attachToTarget', {targetId, flatten: true}));
+  await call('Page.enable');
+  await call('WebAuthn.enable');
+  await call('WebAuthn.addVirtualAuthenticator', {options: {
+    protocol: 'ctap2', transport: 'internal', hasResidentKey: true,
+    hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true
+  }});
+  await navigate(origin + '/');
+  await visible('#device');
+  await navigate(invitation);
+  await visible('#key input');
+  if (await evaluate('!!location.hash')) throw new Error('Link remained visible');
+  await signin();
+  await visible('.thumb img');
+  await fill('#appearance', 'dark');
+  await evaluate('document.querySelector("#appearance").dispatchEvent(new Event("change"))');
+  await until('document.documentElement.style.colorScheme === "dark"', 'dark appearance');
+  await click('#logout');
+  await visible('#device');
+  await call('Emulation.setDeviceMetricsOverride', {width: 375, height: 812, deviceScaleFactor: 1, mobile: true});
+  await fits('sign-in');
+  if (await evaluate(selector('#key') + '.getClientRects().length')) throw new Error('Unexpected enrollment');
+  await signin();
+  await fits('fleet');
+  if (await evaluate('document.documentElement.style.colorScheme') !== 'dark') throw new Error('Lost appearance');
+
+  await click('a[href$="/accounts"]');
+  await click('#add');
+  await fill('[name=username]', 'helper');
+  await fill('[name=role]', 'member');
+  await click('#save');
+  await text('#account-heading', 'helper');
+  await fits('account editor');
+  await fill('[name=display_name]', 'Helper');
+  await fill('[name=role]', 'viewer');
+  await click('#save');
+  await text('#users', 'Helper');
+  const manage = '[aria-label="Manage helper"]';
+  await click(manage);
+  await click('#toggle');
+  await text('#users', 'Disabled');
+  await click(manage);
+  await click('#toggle');
+  await until('!document.querySelector("#editor").open && !document.querySelector("#users").textContent.includes("Disabled")', 'restored account');
+  await click(manage);
+  await click('#issue');
+  await visible('#secret');
+  await fits('link dialog');
+  await click('#done');
+  await click(manage);
+  await click('#cancel');
+  await until('!document.querySelector("#editor").open && !' + selector(manage) + '.parentElement.textContent.includes("Invited")', 'link cancellation');
+  await click(manage);
+  await click('#issue');
+  await visible('#secret');
+  const invite = await evaluate(selector('#secret') + '.value');
+  await click('#done');
+
+  await click('a[href$="/settings"]');
+  await visible('#settings');
+  await fits('settings');
+  await fill('[name=name]', 'Test workshop');
+  await evaluate(`{
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 16;
+    const bytes = Uint8Array.from(atob(canvas.toDataURL().split(',')[1]), c => c.charCodeAt(0));
+    for (const input of document.querySelectorAll('#art input')) {
+      const selected = new DataTransfer();
+      selected.items.add(new File([bytes], 'mark.png', {type: 'image/png'}));
+      input.files = selected.files;
+    }
+  }`);
+  await click('#art button');
+  await text('#art', 'published');
+  await until('document.querySelector(".brand img").naturalWidth === 16', 'inherited logo');
+  await click('#art [type=button]');
+  await text('#art', 'reset');
+  if (await evaluate('document.querySelectorAll("#art input:valid").length') !== 3) throw new Error('Lost staged images');
+  await fill('[name=registration_warning_days]', '0');
+  await click('#settings .primary');
+  await text('.brand', 'Test workshop');
+  await visible('#settings');
+  if (await evaluate(selector('[name=registration_warning_days]') + '.value') !== '0') throw new Error('Lost zero');
+  await fill('[name=registration_warning_days]', '');
+  await click('#settings .primary');
+  await text('#settings [role=status]', 'saved');
+  // Simulate a second administrator editing the settings after this page loaded.
+  await evaluate(`import('/api/v1/app/shell.js').then(async ({request, read}) => {
+    const {version} = await read('site/settings');
+    await request('site/settings', {method: 'PATCH', version, value: {short_name: 'Bay'}});
+  })`);
+  await fill('[name=short_name]', 'Conflict');
+  await click('#settings .primary');
+  await text('#settings [role=status]', 'changed');
+  await click('nav a');
+  await until('document.querySelector("meta[name=application-name]")?.content === "Bay"', 'preserved concurrent settings');
+  await click('#vehicles a');
+  await click('#write');
+  await fill('[name=occurred_on]', '2026-01-05');
+  await fill('[name=body]', 'A note from the workshop');
+  await click('#note button');
+  await text('#entries', 'A note from the workshop');
+  await click('#attach');
+  await fits('vehicle');
+  await evaluate(`{
+    const transfer = new DataTransfer();
+    for (const n of ['a', 'b']) transfer.items.add(new File([n], n + '.txt', {type: 'text/plain'}));
+    document.querySelector('#upload input').files = transfer.files;
+    // Lose the first success response after the server saved the attachment.
+    const original = window.fetch;
+    window.fetch = async (path, options) => {
+      const response = await original(path, options);
+      if (path === '/api/v1/media-attachments' && response.ok) {
+        window.fetch = original;
+        throw new TypeError('Simulated interruption');
+      }
+      return response;
+    };
+  }`);
+  await click('#upload button');
+  await text('#upload [role=status]', 'Retry');
+  await text('#files', 'a.txt');
+  await click('#upload button');
+  await text('#files', 'b.txt');
+  await text('#files', 'a.txt');
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 3) throw new Error('Duplicate attachment');
+  await click('#logout');
+  await visible('#device');
+  await navigate(invite);
+  await visible('#key input');
+  await signin();
+  await text('#role', 'Viewer');
+  if (await evaluate(selector('a[href$="/accounts"]') + '.getClientRects().length')) throw new Error('Viewer admin link');
+  await click('#vehicles a');
+  await text('#files', 'b.txt');
+  await text('#entries', 'A note from the workshop');
+  await visible('main');
+  if (await evaluate('document.querySelector("#attach").offsetWidth || document.querySelector("#write").offsetWidth')) {
+    throw new Error('Viewer write control');
+  }
+  await navigate(origin + '/api/v1/app/accounts');
+  await text('#status', 'Only administrators');
+  // Revoke the session outside the UI, as if signed out in another tab.
+  await evaluate("import('/api/v1/app/shell.js').then(async ({request}) => { await request('auth/logout', {method:'POST'}); })");
+  await click('#logout');
+  await visible('#continue');
+  if (await evaluate("document.querySelector('main').childElementCount || document.querySelector('#person').textContent")) {
+    throw new Error('Private page survived a stale session');
+  }
+  await click('#continue');
+  await visible('#device');
+}
+
+try {
+  await check();
+} finally {
+  const stopped = once(browser, 'exit');
+  sessionId = undefined;
+  await call('Browser.close');
+  await stopped;
+}

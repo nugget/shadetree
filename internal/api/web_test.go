@@ -35,6 +35,11 @@ type browser struct {
 
 func webFixture(t *testing.T) (*browser, *pgxpool.Pool, string) {
 	t.Helper()
+	return browserFixture(t, testOrigin)
+}
+
+func browserFixture(t *testing.T, origin string) (*browser, *pgxpool.Pool, string) {
+	t.Helper()
 	ctx := t.Context()
 	a := dbtest.NewArchive(t)
 	db := dbtest.OpenPool(t, a.AppURL)
@@ -49,7 +54,7 @@ func webFixture(t *testing.T) (*browser, *pgxpool.Pool, string) {
 	if _, err := store.AddUser(ctx, db, "other", store.Admin); err != nil {
 		t.Fatal(err)
 	}
-	site, err := passkey.New(testOrigin)
+	site, err := passkey.New(origin)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +69,7 @@ func webFixture(t *testing.T) (*browser, *pgxpool.Pool, string) {
 	if err := store.CheckAccess(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	return &browser{h: NewWithSite(db, logger, site)}, owner, strings.TrimPrefix(link.URL, testOrigin+"/api/v1/auth/#")
+	return &browser{h: NewWithSite(db, logger, site)}, owner, strings.TrimPrefix(link.URL, origin+"/api/v1/auth/#")
 }
 
 func (b *browser) request(t *testing.T, method, path string, body any) *http.Request {

@@ -1,6 +1,16 @@
 import {$, element, read, report, request, start} from './shell.js';
 
-function tile(vehicle, history) {
+function recent(key) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(saved)) return saved;
+  } catch {
+    // No usable selection history on this device.
+  }
+  return [];
+}
+
+function tile(vehicle, historyKey) {
   const link = element('a', null, 'tile panel');
   link.href = '/app/vehicle/' + vehicle.id;
   const thumb = element('span', [...vehicle.display_name].slice(0, 2).join(''), 'thumb');
@@ -16,7 +26,9 @@ function tile(vehicle, history) {
   link.append(thumb, text);
   link.onclick = () => {
     try {
-      localStorage.setItem(history.key, JSON.stringify([vehicle.id, ...history.ids.filter(id => id !== vehicle.id)]));
+      // Opening a vehicle in a new tab leaves this dashboard alive.
+      const others = recent(historyKey).filter(id => id !== vehicle.id);
+      localStorage.setItem(historyKey, JSON.stringify([vehicle.id, ...others]));
     } catch {
       // Browsers with storage disabled can still use the fleet.
     }
@@ -49,13 +61,7 @@ async function thumbnail(thumb) {
 }
 
 start(async (user, preferences) => {
-  const history = {key: 'shadetree.recent.' + user.id, ids: []};
-  try {
-    const saved = JSON.parse(localStorage.getItem(history.key));
-    if (Array.isArray(saved)) history.ids = saved;
-  } catch {
-    // No usable selection history on this device.
-  }
+  const historyKey = 'shadetree.recent.' + user.id;
   const menu = $('#fleet');
   const display = async () => {
     menu.disabled = true;
@@ -63,12 +69,12 @@ start(async (user, preferences) => {
       const {data} = await read('vehicles?status=' + menu.value);
       const list = data.vehicles;
       const order = preferences.vehicle_sort === 'custom' ? preferences.vehicle_order :
-        preferences.vehicle_sort === 'recent' ? history.ids : [];
+        preferences.vehicle_sort === 'recent' ? recent(historyKey) : [];
       const rank = new Map(order.map((id, i) => [id, i]));
       list.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) ||
         a.display_name.localeCompare(b.display_name));
       images.disconnect();
-      $('#vehicles').replaceChildren(...list.map(v => tile(v, history)));
+      $('#vehicles').replaceChildren(...list.map(v => tile(v, historyKey)));
       if (!list.length) $('#vehicles').textContent = 'No ' + menu.value + ' vehicles on file.';
     } finally {
       menu.disabled = false;

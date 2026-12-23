@@ -103,6 +103,18 @@ async function check() {
   if (await evaluate('!!location.hash')) throw new Error('Link remained visible');
   await signin();
   await visible('.thumb img');
+  // Keep this dashboard open across selections, as with opening links in new tabs.
+  const keptBoth = await evaluate(`(() => {
+    const links = [...document.querySelectorAll('#vehicles a')];
+    for (const link of links) {
+      link.addEventListener('click', event => event.preventDefault(), {once: true});
+      link.dispatchEvent(new MouseEvent('click', {cancelable: true, ctrlKey: true}));
+    }
+    const key = Object.keys(localStorage).find(name => name.startsWith('shadetree.recent.'));
+    const expected = links.reverse().map(link => link.pathname.split('/').pop());
+    return links.length === 2 && localStorage.getItem(key) === JSON.stringify(expected);
+  })()`);
+  if (!keptBoth) throw new Error('Lost recent vehicle selections');
   await fill('#appearance', 'dark');
   await evaluate('document.querySelector("#appearance").dispatchEvent(new Event("change"))');
   await until('document.documentElement.style.colorScheme === "dark"', 'dark appearance');

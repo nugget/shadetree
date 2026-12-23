@@ -73,6 +73,7 @@ func TestBrowserWorkflow(t *testing.T) {
 	}
 	const profile = `{"display_name":"Test coupe","model_year":2020,"display_color":"#794de1"}`
 	id := createdID(t, b.h, fleetPath, token, testKey, profile)
+	createdID(t, b.h, fleetPath, token, workKey(4), `{"display_name":"Test van"}`)
 	file := sendFile(t, b.h, 201, token, fillKey, "file", thumbnailPNG(t))
 	attachment := createdID(t, b.h, attachmentPath, token, nextKey, `{"media_id":"`+file+`","vehicle_id":"`+id+`"}`)
 	path := fleetPath + "/" + id

@@ -305,6 +305,8 @@ page() {
 page / > "$work/dashboard.html"
 grep -q '<title>Dashboard · Example Workshop</title>' "$work/dashboard.html"
 grep -q 'Sign in with a passkey' "$work/dashboard.html"
+page /app/preferences > "$work/preferences.html"
+grep -q '<title>Preferences · Example Workshop</title>' "$work/preferences.html"
 page /app/accounts > "$work/accounts.html"
 grep -q '<title>Accounts · Example Workshop</title>' "$work/accounts.html"
 page /app/settings > "$work/settings.html"

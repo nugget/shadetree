@@ -16,7 +16,7 @@ func addWebSchemas(t *testing.T, schemas map[string]any) {
 	for name, typ := range map[string]reflect.Type{
 		"LoginInput": reflect.TypeFor[loginInput](), "EnrollmentInput": reflect.TypeFor[enrollInput](),
 		"BrowserDevice": reflect.TypeFor[store.Device](), "PasskeyLabel": reflect.TypeFor[accessLabel](),
-		"SessionLabel": reflect.TypeFor[accessLabel](),
+		"SessionLabel":   reflect.TypeFor[accessLabel](),
 		"SessionReceipt": reflect.TypeFor[sessionReceipt](), "BrowserSession": reflect.TypeFor[store.Session](),
 		"Passkey": reflect.TypeFor[store.Passkey](), "PasskeyList": reflect.TypeFor[passkeyList](), "SessionList": reflect.TypeFor[sessionList](),
 	} {

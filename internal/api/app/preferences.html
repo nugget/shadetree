@@ -1,0 +1,31 @@
+{{define "title"}}Preferences{{end}}
+{{define "module"}}<script type="module" src="/app/preferences.js"></script>{{end}}
+{{define "content"}}
+<div class="stack">
+  <h1>Preferences</h1>
+  <div class="history">
+    <section class="panel stack">
+      <h2>Signed-in browsers</h2>
+      <p class="muted">Signing out one browser keeps the others signed in.</p>
+      <div class="list access-list" id="browsers"></div>
+    </section>
+    <section class="panel stack">
+      <h2>Passkeys</h2>
+      <p class="muted">One passkey can sign you in on several browsers.</p>
+      <div class="list access-list" id="passkeys"></div>
+    </section>
+  </div>
+</div>
+<dialog id="rename" aria-labelledby="rename-heading">
+  <form class="stack" autocomplete="off">
+    <h2 id="rename-heading"></h2>
+    <label>Name<input id="label" required aria-describedby="scope"></label>
+    <small id="scope"></small>
+    <p role="status"></p>
+    <div class="actions">
+      <button class="primary">Save name</button>
+      <button type="button">Cancel</button>
+    </div>
+  </form>
+</dialog>
+{{end}}

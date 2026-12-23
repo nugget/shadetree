@@ -289,24 +289,31 @@ Keep it out of logs and the API explorer. Each link lasts 24 hours, works
 once and supersedes any previous link for the account. Cancel an outstanding
 link with `archive exec -T shadetree /shadetree passkey revoke-link ID`.
 
-Open the link in a current browser, name the passkey and browser, and
-follow the passkey provider's prompts. Registration opens the dashboard.
+Open the link in a current browser, choose **Create passkey** and follow
+the passkey provider's prompts. Registration opens the dashboard.
 For later sign-ins, open the workshop address, such as
-`https://garage.example/`. Choose **Sign out** in the header to end the
-session. A passkey synced through a provider
-such as 1Password can sign in on a new browser without an invitation.
-The [browser API](design.md#browser-authentication)
-provides device and passkey management for clients.
+`https://garage.example/`, and choose **Sign in with a passkey**.
+A passkey synced through a provider such as 1Password can sign in on a new
+browser without an invitation. **Keep me signed in on this browser** applies
+to the browser you are opening, even if you approve the sign-in on a phone.
 
 | Browser choice | Idle limit | Maximum lifetime | Cookie |
 | --- | --- | --- | --- |
 | Shared (default) | 15 minutes | 12 hours | Browser session |
 | Personal (opt in) | 30 days | 90 days | Persistent |
 
-Sign out before handing over a shared computer. Browser session restoration
-can retain cookies. If another tab changed the session, the page asks you to
-confirm sign-out again. Signing out revokes the session on the server. The
-next sign-in replaces the unusable cookie.
+Choose **Sign out** in the header before handing over a shared computer.
+Browser session restoration can retain cookies. If another tab changed
+the session, check which account is active before signing out again.
+Signing out revokes the session on the server. The next sign-in replaces
+the unusable cookie.
+
+Open **Preferences** to see signed-in browsers and passkeys. The page lists
+this browser first. Rename it to help identify it from another browser,
+where you can sign it out. The name lasts until this sign-in ends.
+Passkey names stay with your account across sign-ins. Renaming one leaves
+the name in your passkey provider unchanged. See the
+[browser API](design.md#browser-authentication) for passkey revocation.
 
 Use a single server process. Restarting interrupts
 unfinished sign-ins. Established sessions survive a restart.
@@ -516,6 +523,10 @@ New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0022` lets the application login update the display name of a
+browser session. Existing names and sessions are preserved. No new
+configuration is required.
 
 Migration `0021` gives administrators the [user management API](#managing-users).
 **Existing admin bearer tokens gain account management access**, including

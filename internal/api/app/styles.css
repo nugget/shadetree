@@ -77,11 +77,16 @@ button:hover, .tile:hover { background: var(--highlight); border-color: var(--ed
 #status { padding-bottom: 0; }
 #continue { display: inline-block; margin-top: 1rem; }
 #status:not(:empty) + #continue[hidden] + main { padding-top: 1rem; }
-.signin main { max-width: 26rem; margin: min(9vh, 5rem) auto; padding-inline: 1.25rem; }
-.signin header { padding-bottom: 1rem; border-bottom: 2px solid var(--accent); }
-.signin h1 { margin: 1.5rem 0; }
-.signin .primary { margin-top: .5rem; }
-.signin [role=status] { color: var(--quiet); }
+.signin main { max-width: 27rem; margin: min(9vh, 5rem) auto; padding-inline: 1.25rem; gap: 1.5rem; }
+.signin h1 { font-size: 1.35rem; letter-spacing: -.025em; }
+.signin .primary { padding-block: .8rem; font-size: 1rem; }
+.signin [role=status] { color: var(--quiet); padding: 0; }
+.signin #help { border-top: 1px solid var(--line); padding-top: 1rem; gap: .75rem; }
+.signin summary { cursor: pointer; font-size: .9375rem; color: var(--link); font-weight: 540; }
+.signin details p { margin-top: .75rem; font-size: .9375rem; }
+.access-list > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .75rem; }
+.access-list small { margin-top: .2rem; text-wrap: pretty; }
+.access-list .current { font-weight: 600; color: var(--link); }
 .tile { text-decoration: none; display: flex; align-items: center; gap: 1rem; color: inherit; padding: 1rem; }
 .tile small { margin-top: .25rem; }
 .thumb {
@@ -116,7 +121,7 @@ hr { width: 100%; border: none; border-top: 1px solid var(--line); margin: .25re
   #users > div { grid-template-columns: 1fr auto; gap: .25rem .75rem; }
   #users button { grid-row: 1 / 4; grid-column: 2; }
   #users span { font-size: .9rem; }
-  nav { justify-content: space-between; }
+  nav { justify-content: space-between; flex-wrap: wrap; row-gap: 0; }
   nav a { font-size: .875rem; }
 }
 @media (pointer: coarse) {

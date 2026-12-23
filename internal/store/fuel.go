@@ -64,20 +64,32 @@ type FillEntry struct {
 	UnitPrice *pgtype.Numeric `json:"unit_price,omitempty"`
 }
 
+// The price view already excludes withdrawn fills and vehicles.
+const historyFills = "SELECT f.id," + fillColumns + `,p.unit_price
+    FROM public.fuel_fill_prices p JOIN public.fuel_fills f ON p.fuel_fill_id=f.id`
+const fillOrder = ` ORDER BY f.filled_on DESC,f.filled_at DESC NULLS LAST,f.id DESC LIMIT $2 OFFSET $3`
+
+func scanFill(row pgx.CollectableRow) (FillEntry, error) {
+	var entry FillEntry
+	dest := append([]any{&entry.ID}, fillDest(&entry.Fill)...)
+	err := row.Scan(append(dest, &entry.UnitPrice)...)
+	return entry, err
+}
+
 // FillHistory lists up to [HistoryPageSize] purchases from a nonnegative
 // offset, newest local day first. A nil next offset marks the last page.
 func FillHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]FillEntry, *int, error) {
-	// The price view already excludes withdrawn fills and vehicles.
-	const query = "SELECT f.id," + fillColumns + `,p.unit_price
-        FROM public.fuel_fill_prices p JOIN public.fuel_fills f ON p.fuel_fill_id=f.id
-        WHERE f.vehicle_id=$1 ORDER BY f.filled_on DESC,f.filled_at DESC NULLS LAST,f.id DESC
-        LIMIT $2 OFFSET $3`
-	return historyPage(ctx, db, vehicleID, offset, query, func(row pgx.CollectableRow) (FillEntry, error) {
-		var entry FillEntry
-		dest := append([]any{&entry.ID}, fillDest(&entry.Fill)...)
-		err := row.Scan(append(dest, &entry.UnitPrice)...)
-		return entry, err
-	})
+	return historyPage(ctx, db, vehicleID, offset, historyFills+" WHERE f.vehicle_id=$1"+fillOrder, scanFill)
+}
+
+// EventFills uses the same order and pagination as [FillHistory]. Return
+// purchases on the event vehicle between its actual local dates, inclusive.
+// Missing either date yields an empty list. Overlapping events can show
+// the same purchase. This lookup never assigns a fill to an event.
+func EventFills(ctx context.Context, db *pgxpool.Pool, eventID pgtype.UUID, offset int) ([]FillEntry, *int, error) {
+	const query = historyFills + ` JOIN public.events e ON e.vehicle_id=f.vehicle_id
+        WHERE e.id=$1 AND e.deleted IS NULL AND f.filled_on BETWEEN e.started_on AND e.finished_on` + fillOrder
+	return historyPageFor(ctx, db, eventID, offset, query, "SELECT 1"+visibleEvents+" AND e.id=$1", scanFill)
 }
 
 // FuelFill returns the writable purchase and version for [ReplaceFill].

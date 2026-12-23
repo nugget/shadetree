@@ -57,6 +57,8 @@ func TestWritableShape(t *testing.T) {
 		{"work_records", reflect.TypeFor[work.Visit]()},
 		{"squawks", reflect.TypeFor[work.Squawk]()},
 		{"vehicles", reflect.TypeFor[vehicle.Vehicle]()},
+		{"events", reflect.TypeFor[vehicle.Event]()},
+		{"logbook_entries", reflect.TypeFor[vehicle.LogbookEntry]()},
 		{"registrations", reflect.TypeFor[vehicle.Registration]()},
 		{"odometer_readings", reflect.TypeFor[vehicle.OdometerReading]()},
 		{"fuel_fills", reflect.TypeFor[fuel.Fill]()},
@@ -99,8 +101,7 @@ func TestWritableShape(t *testing.T) {
    AND attgenerated = ''
    AND attname NOT IN ('id','added','changed','deleted','added_by','changed_by')
    AND NOT ($1::regclass='public.work_record_services'::regclass AND attname IN ('work_record_id','schedule_vehicle_id'))
-   AND NOT ($2::boolean AND attname='measurement_set_id')
-   AND NOT ($1::regclass='public.squawks'::regclass AND attname IN ('event_id','event_phase'))`, "public."+tt.table, tt.table == "measurements")
+   AND NOT ($2::boolean AND attname='measurement_set_id')`, "public."+tt.table, tt.table == "measurements")
 			if err != nil {
 				t.Fatal(err)
 			}

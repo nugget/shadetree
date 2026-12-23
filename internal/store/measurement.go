@@ -126,11 +126,13 @@ func saveSet(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, s measurement.
 	if err := checkReadingLink(ctx, tx, s.VehicleID, old.OdometerReadingID, s.OdometerReadingID); err != nil {
 		return err
 	}
+	if err := checkEventLink(ctx, tx, s.VehicleID, old.EventID, s.EventID); err != nil {
+		return err
+	}
 	for _, link := range []struct {
 		before, after *pgtype.UUID
 		query         string
 	}{
-		{old.EventID, s.EventID, "SELECT 1 FROM public.events WHERE id=$1 AND vehicle_id=$2 AND deleted IS NULL"},
 		{old.WorkRecordID, s.WorkRecordID, "SELECT 1 FROM public.work_records WHERE id=$1 AND vehicle_id=$2 AND deleted IS NULL FOR SHARE"},
 		{old.SquawkID, s.SquawkID, "SELECT 1 FROM public.squawks WHERE id=$1 AND vehicle_id=$2 AND deleted IS NULL FOR SHARE"},
 	} {
@@ -140,7 +142,7 @@ func saveSet(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, s measurement.
 		var found int
 		err := tx.QueryRow(ctx, link.query, link.after, s.VehicleID).Scan(&found)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return validation.Error("link only visible events, work records and squawks on this vehicle")
+			return validation.Error("link only visible work records and squawks on this vehicle")
 		}
 		if err != nil {
 			return recordError(err)

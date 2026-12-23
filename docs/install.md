@@ -65,10 +65,11 @@ or a production server for these tests.
 
 Run `just install-check` to try first boot and recovery with disposable
 data. It builds the local amd64 image, issues a member token and
-creates a vehicle, a registration, a pad check, a scheduled inspection,
-a fill with a reading and an attached file over HTTP. It compares the
-sticker deadline, next service milestone, reading IDs and exact
-measurement values before and after recovery.
+creates a vehicle, a registration, a track day, a logbook entry, a pad
+check, a scheduled inspection, a fill with a reading and an attached file
+over HTTP. It compares event links and matching fills, the sticker deadline,
+next service milestone, reading IDs and exact measurements before and
+after recovery.
 It changes the account to viewer, restores a dump into a second project
 with fresh database passwords and verifies that the token can read but
 cannot repeat a write. It restores member access, retries the writes with
@@ -174,6 +175,11 @@ To find the next sticker deadline, open **Check fleet renewal deadlines**.
 Use **Record a confirmed registration** for a completed renewal. Attach
 the notice to the expiring term and the receipt to the new one. See
 [registration renewals](design.md#registration-renewals).
+
+Use **Plan or record an event** to save a trip or track day. Copy the ID
+into `event_id` on a squawk, measurement set or logbook entry. Use
+**Find fills during an event** after saving both actual dates.
+See [events and logbook](design.md#events-and-logbook).
 
 To try the [workshop workflow](design.md#workshop-history), use **Report
 a concern** and keep the returned ID. **Record a job or shop visit** can
@@ -292,8 +298,8 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
 **Review existing tokens before upgrading.** Every enabled account can
 download original files, including receipt details and embedded photo
 locations. Tokens also grant access to full profiles, odometer readings,
-fuel fills, registrations, workshop history, schedules, measurements and
-attachments.
+fuel fills, registrations, events, logbook entries, workshop history,
+schedules, measurements and attachments.
 Revoke tokens whose holders should have less access. There is no
 summary-only token scope.
 
@@ -301,6 +307,12 @@ New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0012` grants access to events, logbook entries, their attachments
+and event links on squawks. It adds a view for checking references during
+withdrawal. Existing records and tokens stay unchanged. Clients editing
+squawks should preserve `event_id` and `event_phase` unless changing the
+link. Allow the new routes through the proxy. No new settings are required.
 
 Migration `0011` grants access to service schedules, their attachments
 and milestone links on work records. Existing work can count toward rolling

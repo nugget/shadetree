@@ -126,8 +126,8 @@ func validDate(d pgtype.Date) bool {
 	return d.Valid && d.InfinityModifier == pgtype.Finite
 }
 
-// Reassignment identifies the destination for a registration, work record or
-// independent odometer reading. Vehicle-specific links can block a move.
+// Reassignment identifies the destination vehicle for a history record.
+// Vehicle-specific links can block a move.
 type Reassignment struct {
 	VehicleID pgtype.UUID `json:"vehicle_id"`
 }

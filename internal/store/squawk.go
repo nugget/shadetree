@@ -138,6 +138,9 @@ func prepareReport(ctx context.Context, tx pgx.Tx, old work.Report, r *work.Repo
 	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerReadingID, r.OdometerReadingID); err != nil {
 		return err
 	}
+	if err := checkEventLink(ctx, tx, r.VehicleID, old.EventID, r.EventID); err != nil {
+		return err
+	}
 	if err := checkWorkshop(ctx, tx, old.WorkshopID, r.WorkshopID); err != nil {
 		return err
 	}
@@ -186,7 +189,7 @@ func UpdateSquawk(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, 
 		kind, notes := update.Kind, update.Notes
 		switch update.Kind {
 		case "reassignment":
-			if err := moveWorkshopRecord(ctx, tx, id, d.VehicleID, next.VehicleID, "UPDATE public.squawks SET vehicle_id=$1 WHERE id=$2"); err != nil {
+			if err := moveLinkedRecord(ctx, tx, id, d.VehicleID, next.VehicleID, "UPDATE public.squawks SET vehicle_id=$1 WHERE id=$2"); err != nil {
 				return err
 			}
 		case "progress":

@@ -13,6 +13,8 @@ import (
 // The observation day can be unknown. An instant requires its local day.
 // DueOn is the completion deadline, ScheduledFor the appointment and
 // ReviewOn a prompt to reassess, independent of the meter target.
+// EventPhase optionally marks preparation (pre) or follow-up (post) for
+// the linked event. Neither date overlap nor phase changes the plan.
 type Report struct {
 	VehicleID         pgtype.UUID     `json:"vehicle_id"`
 	Summary           string          `json:"summary"`
@@ -29,6 +31,8 @@ type Report struct {
 	ReviewOn          *pgtype.Date    `json:"review_on,omitempty"`
 	ReviewOdometer    *pgtype.Numeric `json:"review_odometer,omitempty"`
 	ReviewUnit        *string         `json:"review_unit,omitempty"`
+	EventID           *pgtype.UUID    `json:"event_id,omitempty"`
+	EventPhase        *string         `json:"event_phase,omitempty"`
 }
 
 // Request opens a squawk with the given operational impact. An omitted
@@ -79,6 +83,9 @@ type Decision struct {
 func (r Report) Validate() error {
 	if !r.VehicleID.Valid || strings.TrimSpace(r.Summary) == "" {
 		return validation.Error("squawk needs a vehicle and summary")
+	}
+	if r.EventPhase != nil && (r.EventID == nil || (*r.EventPhase != "pre" && *r.EventPhase != "post")) {
+		return validation.Error("event_phase requires event_id and must be pre or post")
 	}
 	switch r.Origin {
 	case "", "operator", "vehicle", "maintenance", "schedule":
@@ -145,8 +152,8 @@ func (s Squawk) Apply(d Decision, actor pgtype.UUID, at time.Time) (Squawk, erro
 	switch d.Kind {
 	case "observation", "finding":
 	case "reassignment":
-		if s.Held() || s.OdometerReadingID != nil {
-			return s, validation.Error("release restrictions and unlink the reading before moving a squawk")
+		if s.Held() || s.OdometerReadingID != nil || s.EventID != nil {
+			return s, validation.Error("release restrictions and unlink the reading and event before moving a squawk")
 		}
 		s.VehicleID = *d.VehicleID
 	case "progress":

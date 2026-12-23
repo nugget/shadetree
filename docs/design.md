@@ -57,6 +57,8 @@ add work history, squawks and a limited technician directory.
 cover metrics, sets, individual readings and evidence for both levels.
 [Schedule grants](../internal/database/migrations/0011_service_schedules.sql)
 cover vehicle rules, service milestone credits and handbook attachments.
+[Event and logbook grants](../internal/database/migrations/0012_events_logbook.sql)
+cover both records, their attachments and event links on squawks.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -281,6 +283,66 @@ returns just the writable fields and a quoted `ETag`. PUT the complete
 record with that tag in `If-Match`. Retain the vehicle ID. A correction
 to a reading applies wherever that observation is linked.
 
+### Events and logbook
+
+Use one event per vehicle for a road trip, track day or other outing.
+A logbook entry can stand alone, including a photo or a note about the
+vehicle before you owned it. Neither record earns service credit.
+
+| Action | Event | Logbook entry |
+| --- | --- | --- |
+| POST with a fresh `Idempotency-Key` | `/api/v1/events` | `/api/v1/logbook-entries` |
+| GET, PUT, PATCH or DELETE | `/api/v1/events/{id}` | `/api/v1/logbook-entries/{id}` |
+| GET vehicle history | `/api/v1/vehicles/{id}/events` | `/api/v1/vehicles/{id}/logbook-entries` |
+
+Start with a vehicle ID, a `kind` such as `road_trip` or `track_day` and
+a `name`. Sites can use other kinds. Dates and checkpoints are optional.
+
+```json
+{
+  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+  "kind": "track_day",
+  "name": "Club day",
+  "planned_start_on": "2026-01-15",
+  "planned_finish_on": "2026-01-15"
+}
+```
+
+Use the returned ID as `event_id` on a [squawk](#squawks) for that vehicle.
+Set `event_phase` to `pre` for an inspection or `post` for a follow-up.
+Omit the phase for an unphased concern. Rescheduling or finishing the
+event leaves requests, deadlines and restrictions alone.
+
+To record what happened, GET the event and PUT the complete record with
+its quoted `ETag` in `If-Match`. Keep the plan and add `started_on` and
+`finished_on`, even if both are the same day. Use `odometer_in_id` and
+`odometer_out_id` for existing readings on that vehicle. Omitting an
+optional field on PUT clears it.
+
+- GET `/api/v1/events/{id}/fuel-fills` for purchases by that vehicle from
+  the actual first local day through the last, inclusive. Missing either
+  date returns an empty `fills` array. Overlapping events can show the
+  same purchase. Correcting the dates updates the results immediately.
+- Use `event_id` explicitly on a [measurement set](#measurement-records)
+  or logbook entry. A pad check three days after the track day keeps its
+  own observation date. A note on the track day can remain unrelated.
+- Attach a route file or photo with `event_id`. For a dated photo entry,
+  POST `vehicle_id` and `occurred_on`, then attach the original with
+  `logbook_entry_id`. Each use can have its own caption.
+
+Logbook entries accept an optional `title`, Markdown `body`, existing
+`odometer_reading_id` and [local time](#local-dates-and-times) in
+`occurred_at` and `time_zone`. Use `author_id` from the technician
+directory to credit a contributor. Omit it for an unattributed entry.
+An existing credit can remain after the account is disabled. The archive
+records who filed and edited the entry separately.
+
+Use [history pagination](#vehicle-history-api) for all three lists.
+`events` sorts by actual start, falling back to actual finish, planned
+start and planned finish, latest first with undated events last.
+`logbook_entries` and `fills` sort by local day and time, newest first.
+GET individual records before editing or [withdrawing](#withdrawing-records).
+
 ### Registration renewals
 
 Use `GET /api/v1/registration-renewals` for sticker reminders. The
@@ -349,6 +411,8 @@ in `If-Match` and no request body. Each URL starts with `/api/v1`.
 | `/squawks/{id}` | Hides the report and its attachments. Release any hold and correct active visit and measurement links first. |
 | `/measurement-sets/{id}` | Hides the observation, all readings and their attachments. |
 | `/measurement-sets/{id}/readings/{reading_id}` | Hides one reading and its attachments. Use the set ETag. Withdraw the whole set for its last reading. |
+| `/events/{id}` | Hides the event and its attachments. Correct or withdraw active links first. Fills and odometer readings remain. |
+| `/logbook-entries/{id}` | Hides the entry and its attachments. Any linked event and reading remain. |
 | `/registrations/{id}` | Hides the term and its attachments. The renewal list reflects the remaining terms. |
 | `/fuel-fills/{id}` | Hides the purchase and its attachments. The reading stays available for another fill on that vehicle. |
 | `/odometer-readings/{id}` | Hides the reading and its attachments. An active fill, vehicle checkpoint or other record using the value blocks withdrawal with 422. Correct that record first. |
@@ -371,8 +435,8 @@ If a record was filed under the wrong vehicle, PATCH its individual URL
 with `Content-Type: application/json` and its current quoted ETag in
 `If-Match`. Members and administrators can make this correction. Send only
 `{"vehicle_id":"01947b6a-cb00-7000-8000-000000000009"}` for a registration, an
-independent reading, an unlinked work record or measurement set, or a fill
-without a reading.
+independent reading, an unlinked work record, measurement set, event or
+logbook entry, or a fill without a reading.
 A [squawk](#squawks) uses a reassignment decision with notes. Vehicle-specific
 links can prevent a move even when the linked record has been withdrawn.
 
@@ -402,13 +466,13 @@ stale version returns 412. Read both records again before retrying.
 ### Local dates and times
 
 Use the local day on the receipt or observation. If the clock time is
-unknown, omit `filled_at` or `observed_at`. An explicit midnight is a real
-instant. A supplied `time_zone` must be an IANA name such as
+unknown, omit `filled_at`, `observed_at` or `occurred_at`. An explicit midnight
+is a real instant. A supplied `time_zone` must be an IANA name such as
 `America/Vancouver` or a signed UTC offset such as `-08:00`.
 
-For a known instant, the calendar day in that zone must match `filled_on`
-or `observed_on` on the same record. Without a separate zone, the timestamp
-offset determines the day. The API saves a nonzero offset in `time_zone`
+For a known instant, the calendar day in that zone must match `filled_on`,
+`observed_on` or `occurred_on` on the same record. Without a separate zone, the
+timestamp offset determines the day. The API saves a nonzero offset in `time_zone`
 because PostgreSQL returns the instant in UTC. For example,
 `2026-01-01T23:45:00-08:00` comes back as `2026-01-02T07:45:00Z` with
 `time_zone` set to `-08:00` and the original January 1 date.
@@ -510,6 +574,9 @@ becomes the reporter. Use `origin` to distinguish an `operator` report
 explicit request prompted by a `schedule`. Keep the original symptoms
 in `notes`. Link an existing reading with `odometer_reading_id`.
 An exact observation time requires its [local date](#local-dates-and-times).
+To plan for an [event](#events-and-logbook), include `event_id` and
+optionally `event_phase` (`pre` or `post`). Keep both on PUT to preserve
+the link and its purpose.
 
 ```json
 {
@@ -551,7 +618,7 @@ the reporter supplies a restriction.
 | `reopening` | Returns a closed request to `reported`. The timeline retains the previous outcome. |
 | `restriction` | Supply `impact` (`restricted` or `grounded`) and `restriction` describing the limits. A new hold requires a new release. Release a grounding before reducing it. |
 | `release` | Records who lifted the current hold and when. Other holds remain in force. |
-| `reassignment` | Supply a different `vehicle_id`. Release any outstanding hold and unlink the reading first. Linked history can prevent the move. |
+| `reassignment` | Supply a different `vehicle_id`. Release any outstanding hold and unlink the reading and event first. Linked history can prevent the move. |
 
 ### Work records
 
@@ -728,8 +795,9 @@ A reading can identify a known `tire_id` even while the tire is in storage.
 Link a set to a known `work_record_id`, `squawk_id`, `odometer_reading_id`
 or `event_id` on the same vehicle. Links are optional and explicit.
 An inspection after unloading can refer to a track day several days
-earlier. Event and tire creation have no API routes yet. A measurement
-does not close a squawk, release a restriction or grant service credit.
+earlier. See [events](#events-and-logbook). Tire creation has no API route yet.
+A measurement does not close a squawk, release a restriction or grant
+service credit.
 
 GET `/vehicles/{id}/measurement-sets` for up to 50 sets per page in
 `measurement_sets`. Follow `next_offset` as for [fuel fills](#vehicle-history-api).
@@ -775,8 +843,8 @@ as for vehicle history.
    ```
 
    For other targets, use `registration_id`, `odometer_reading_id`, `vehicle_id`,
-   `work_record_id`, `squawk_id`, `service_schedule_id`, `measurement_set_id`
-   or `measurement_id`.
+   `work_record_id`, `squawk_id`, `service_schedule_id`, `event_id`,
+   `logbook_entry_id`, `measurement_set_id` or `measurement_id`.
    Use the set ID for a shared report or the reading ID for a detail photo.
    Each link has its own optional caption. A second active link for
    the same pair returns 422.

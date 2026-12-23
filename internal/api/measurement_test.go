@@ -283,11 +283,9 @@ func TestMeasurementHistory(t *testing.T) {
 	panel := sampleDay + `"readings":[` + strings.Join(results, ",") + "]}"
 	sample := createdID(t, h, setsPath, member, workKey(150), panel)
 	// A post-event spot check can be days later and refer to a stored tire.
-	var event, tire string
-	if err := db.QueryRow(t.Context(), `WITH event AS (INSERT INTO events(vehicle_id,kind,name,finished_on)
-        VALUES ($1,'track_day','Example','2026-01-31') RETURNING id),
-        tire AS (INSERT INTO tires(name) VALUES('Example') RETURNING id)
-        SELECT event.id::text,tire.id::text FROM event,tire`, carID).Scan(&event, &tire); err != nil {
+	event := createdID(t, h, eventsPath, member, workKey(153), workVehicle+`"kind":"track_day","name":"Example","finished_on":"2026-01-31"}`)
+	var tire string
+	if err := db.QueryRow(t.Context(), `INSERT INTO tires(name) VALUES('Example') RETURNING id::text`).Scan(&tire); err != nil {
 		t.Fatal(err)
 	}
 	metric := createdID(t, h, metricsPath, member, workKey(151), `{"name":"Tread depth","result_kind":"numeric"}`)

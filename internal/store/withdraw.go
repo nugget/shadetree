@@ -7,7 +7,6 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/validation"
 )
 
@@ -43,14 +42,7 @@ func WithdrawAttachment(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.
 // An active reference can prevent withdrawal even after the version matches.
 func withdraw[T any](ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string,
 	read func(context.Context, rowReader, pgtype.UUID, bool) (T, string, error), query string) error {
-	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
-		_, current, err := read(ctx, tx, id, true)
-		if err != nil {
-			return err
-		}
-		if current != version {
-			return ErrStaleRecord
-		}
+	return editHistory(ctx, db, actor, id, version, read, func(tx pgx.Tx, _ T) error {
 		tag, err := tx.Exec(ctx, query, id)
 		if err != nil {
 			return recordError(err)

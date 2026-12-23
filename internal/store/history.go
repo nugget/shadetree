@@ -109,10 +109,16 @@ func numericText() pgx.QueryResultFormatsByOID {
 // HistoryPageSize limits how many records a vehicle history request returns.
 const HistoryPageSize = 50
 
-// Read one extra row to distinguish the last full page from a continuation.
 func historyPage[T any](ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int,
 	query string, scan func(pgx.CollectableRow) (T, error)) ([]T, *int, error) {
-	rows, err := db.Query(ctx, query, numericText(), vehicleID, HistoryPageSize+1, offset)
+	return historyPageFor(ctx, db, vehicleID, offset, query, "SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL", scan)
+}
+
+// Read one extra row to distinguish the last full page from a continuation.
+// Check the parent separately only for an empty page.
+func historyPageFor[T any](ctx context.Context, db *pgxpool.Pool, parentID pgtype.UUID, offset int,
+	query, parent string, scan func(pgx.CollectableRow) (T, error)) ([]T, *int, error) {
+	rows, err := db.Query(ctx, query, numericText(), parentID, HistoryPageSize+1, offset)
 	if err != nil {
 		return nil, nil, fmt.Errorf("query history: %w", database.Redact(err))
 	}
@@ -121,9 +127,8 @@ func historyPage[T any](ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.
 		return nil, nil, fmt.Errorf("read history: %w", database.Redact(err))
 	}
 	if len(entries) == 0 {
-		// Empty history and a withdrawn vehicle have different HTTP responses.
 		var found int
-		if err := db.QueryRow(ctx, "SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL", vehicleID).Scan(&found); err != nil {
+		if err := db.QueryRow(ctx, parent, parentID).Scan(&found); err != nil {
 			return nil, nil, recordError(err)
 		}
 	}
@@ -136,4 +141,19 @@ func page[T any](entries []T, offset int) ([]T, *int, error) {
 		return entries[:HistoryPageSize], &next, nil
 	}
 	return entries, nil, nil
+}
+
+// Read the current version under the same row lock used for withdrawal.
+func editHistory[T any](ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string,
+	read func(context.Context, rowReader, pgtype.UUID, bool) (T, string, error), change func(pgx.Tx, T) error) error {
+	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
+		old, current, err := read(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if current != version {
+			return ErrStaleRecord
+		}
+		return change(tx, old)
+	})
 }

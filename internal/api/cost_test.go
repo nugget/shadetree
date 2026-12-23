@@ -1,0 +1,180 @@
+package api
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
+
+const (
+	expensePath = "/api/v1/expenses"
+	expenseList = fleetPath + "/" + carID + "/expenses"
+	costList    = fleetPath + "/" + carID + "/work-costs"
+)
+
+func TestExpenseEvidence(t *testing.T) {
+	t.Parallel()
+	h, _, member, admin := adminFixture(t)
+	event := createdID(t, h, eventsPath, member, workKey(1), trackPlan)
+	trip := eventsPath + "/" + event
+	purchase := workVehicle + `"incurred_on":"2025-12-01","description":"Advance entry","category":"Track fees","vendor":"Example Club","expected":false,"cost":125.5125,"currency":"CAD","payment_source":"Club card","payment_wallet":"Wallet","card_present":false,"notes":"Nonrefundable"`
+	linked := purchase + `,"event_id":"` + event + `"}`
+	request(t, h, 422, "POST", expensePath, member, workKey(2), strings.Replace(linked, carID, otherID, 1))
+	id := createdID(t, h, expensePath, member, workKey(2), linked)
+	path := expensePath + "/" + id
+	get := func(url string) string {
+		t.Helper()
+		return request(t, h, 200, "GET", url, member, "", "").Body.String()
+	}
+	var page expensesResponse
+	if err := json.Unmarshal([]byte(get(expenseList)), &page); err != nil || len(page.Expenses) != 1 || page.Expenses[0].ID.String() != id {
+		t.Fatalf("missing standalone expense: %v", err)
+	}
+	history, err := json.Marshal(page.Expenses[0].Expense)
+	if err != nil {
+		t.Fatal(err)
+	}
+	detail := fields(t, []byte(get(path)))
+	listed := fields(t, history)
+	for name, value := range fields(t, []byte(linked)) {
+		if string(detail[name]) != string(value) || string(listed[name]) != string(value) {
+			t.Errorf("expense field %s changed", name)
+		}
+	}
+	tag := workTag(t, h, path, member)
+	request(t, h, 409, "POST", expensePath, member, workKey(2), purchase+"}")
+	request(t, h, 422, "PATCH", path, member, tag, moveHistory)
+	request(t, h, 422, "DELETE", trip, admin, workTag(t, h, trip, admin), "")
+	file := sendFile(t, h, 201, member, workKey(3), "file", "original")
+	body := `{"media_id":"` + file + `","expense_id":"` + id + `"}`
+	link := createdID(t, h, attachmentPath, member, workKey(4), body)
+	url := attachmentPath + "/" + link
+	request(t, h, 422, "PUT", url, member, workTag(t, h, url, member), strings.Replace(body, id, otherID, 1))
+	request(t, h, 422, "PUT", path, member, tag, strings.Replace(purchase+"}", carID, otherID, 1))
+	request(t, h, 204, "PUT", path, member, tag, purchase+"}")
+	request(t, h, 204, "DELETE", trip, admin, workTag(t, h, trip, admin), "")
+	request(t, h, 422, "PUT", path, member, workTag(t, h, path, member), linked)
+	request(t, h, 412, "PATCH", path, member, tag, moveHistory)
+	request(t, h, 204, "PATCH", path, member, workTag(t, h, path, member), moveHistory)
+	if strings.Contains(get(expenseList), id) || strings.Contains(get(attachmentList), link) ||
+		!strings.Contains(get(strings.Replace(expenseList, carID, otherID, 1)), id) ||
+		!strings.Contains(get(strings.Replace(attachmentList, carID, otherID, 1)), link) {
+		t.Fatal("expense and receipt did not move together")
+	}
+	tag = workTag(t, h, path, member)
+	request(t, h, 403, "DELETE", path, member, tag, "")
+	request(t, h, 204, "DELETE", path, admin, tag, "")
+	request(t, h, 404, "GET", path, member, "", "")
+	request(t, h, 404, "GET", url, member, "", "")
+	request(t, h, 404, "POST", attachmentPath, member, workKey(5), body)
+	request(t, h, 200, "GET", mediaPath+"/"+file+"/content", member, "", "")
+	if createdID(t, h, expensePath, member, workKey(2), linked) != id {
+		t.Fatal("lost expense retry receipt after withdrawal")
+	}
+}
+
+func TestExpenseExamples(t *testing.T) {
+	t.Parallel()
+	h, db, viewer, member := historyFixture(t)
+	paths := readReference(t).Paths
+	example := func(op operation) string {
+		return strings.Replace(op.RequestBody.Content["application/json"].Example.String(), paths["/vehicles/{id}"]["get"].example("path", "id"), carID, 1)
+	}
+	post := paths["/expenses"]["post"]
+	path := expensePath + "/" + createdID(t, h, expensePath, member, post.example("header", "Idempotency-Key"), example(post))
+	request(t, h, 204, "PUT", path, member, workTag(t, h, path, member), example(paths["/expenses/{id}"]["put"]))
+	base := workVehicle + `"description":"Coverage","incurred_on":"2026-04-01"`
+	for _, body := range []string{strings.Replace(base, "Coverage", " ", 1), strings.Replace(base, "2026-04-01", "infinity", 1), base + `,"cost":-1`, base + `,"category":" "`, base + `,"currency":"usd"`} {
+		request(t, h, 422, "POST", expensePath, member, testKey, body+"}")
+	}
+	createdID(t, h, expensePath, member, testKey, base+"}")
+	createdID(t, h, expensePath, member, nextKey, base+`,"cost":0}`)
+	if _, err := db.Exec(t.Context(), "UPDATE users SET role='viewer' WHERE username='tech'"); err != nil {
+		t.Fatal(err)
+	}
+	var page expensesResponse
+	if err := json.Unmarshal(request(t, h, 200, "GET", expenseList, viewer, "", "").Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Expenses) != 3 || page.Expenses[0].Cost == nil || page.Expenses[0].Cost.Int.Sign() != 0 || page.Expenses[1].Cost != nil || page.Expenses[2].Notes == "" {
+		t.Fatal("expected same-day costs in reverse ID order with free and unknown distinct")
+	}
+	request(t, h, 200, "GET", costList, viewer, "", "")
+	request(t, h, 403, "POST", expensePath, viewer, testKey, base+"}")
+	request(t, h, 403, "PUT", path, viewer, workTag(t, h, path, viewer), base+"}")
+	request(t, h, 403, "PATCH", path, viewer, workTag(t, h, path, viewer), moveHistory)
+}
+
+func TestVisitSplit(t *testing.T) {
+	t.Parallel()
+	h, db, member, admin := adminFixture(t)
+	service := createdID(t, h, servicesPath, member, workKey(1), `{"name":"Oil service"}`)
+	bill := simpleVisit + `,"work_kind":"mixed","expected":true,"cost":100.0001,"currency":"USD","completed_on":"2026-01-01","services":[{"service_id":"` + service + `"}]`
+	allocation := bill + `,"splits":[{"amount":75,"work_kind":"maintenance","expected":true},{"amount":25.0001,"work_kind":"repair","expected":false}]}`
+	id := createdID(t, h, workPath, member, workKey(2), allocation)
+	path := workPath + "/" + id
+	get := func(url string) string {
+		t.Helper()
+		return request(t, h, 200, "GET", url, member, "", "").Body.String()
+	}
+	rows := get(costList)
+	if strings.Count(rows, id) != 2 || strings.Count(rows, `"split_status":"split"`) != 2 || strings.Count(rows, `"currency":"USD"`) != 2 ||
+		!strings.Contains(rows, `"work_kind":"repair","expected":false,"cost":25.0001`) || !strings.Contains(rows, `"work_kind":"maintenance","expected":true,"cost":75`) ||
+		strings.Count(get(creditList), id) != 1 || !strings.Contains(get(workList), `"splits":[`) {
+		t.Fatal("one invoice should yield two shares and one service credit")
+	}
+	tag := workTag(t, h, path, member)
+	request(t, h, 422, "PUT", path, member, tag, bill+"}")
+	request(t, h, 422, "PUT", path, member, tag, strings.Replace(allocation, "25.0001", "25", 1))
+	request(t, h, 409, "POST", workPath, member, workKey(2), bill+"}")
+	request(t, h, 204, "PUT", path, admin, tag, get(path))
+	var ok bool
+	err := db.QueryRow(t.Context(), `SELECT count(*)=2 AND bool_and(s.deleted IS NULL AND s.added_by=w.added_by)
+          FROM work_record_splits s JOIN work_records w ON w.id=s.work_record_id
+          WHERE s.work_record_id=$1`, id).Scan(&ok)
+	if err != nil || !ok {
+		t.Fatalf("round trip changed allocations or their authors: %v", err)
+	}
+	next := strings.Replace(allocation, `,"work_kind":"repair","expected":false`, "", 1)
+	request(t, h, 204, "PUT", path, admin, tag, next)
+	request(t, h, 412, "PUT", path, member, tag, allocation)
+	rows = get(costList)
+	if strings.Count(rows, `"expected"`) != 1 || strings.Count(rows, `"work_kind"`) != 1 {
+		t.Fatal("unclassified share inherited the visit classification")
+	}
+	request(t, h, 204, "PUT", path, member, workTag(t, h, path, member), bill+`,"splits":[]}`)
+	rows = get(costList)
+	if strings.Count(rows, id) != 1 || !strings.Contains(rows, `"cost":100.0001,"split_status":"unsplit"`) || strings.Contains(get(path), `"splits"`) {
+		t.Fatal("cleared shares still counted")
+	}
+	request(t, h, 204, "PUT", path, member, workTag(t, h, path, member), allocation)
+	request(t, h, 204, "DELETE", path, admin, workTag(t, h, path, admin), "")
+	if strings.Contains(get(costList), id) || strings.Contains(get(creditList), id) {
+		t.Fatal("withdrawn work remained in reports")
+	}
+}
+
+// Fail the last insert after the visit and links were already changed.
+func TestSplitRollback(t *testing.T) {
+	t.Parallel()
+	h, db, member, _ := adminFixture(t)
+	before := simpleVisit + `,"cost":100,"splits":[{"amount":30},{"amount":70}]}`
+	id := createdID(t, h, workPath, member, workKey(1), before)
+	path := workPath + "/" + id
+	tag := workTag(t, h, path, member)
+	if _, err := db.Exec(t.Context(), "ALTER TABLE work_record_splits ADD CHECK (amount <> 60)"); err != nil {
+		t.Fatal(err)
+	}
+	service := createdID(t, h, servicesPath, member, workKey(2), `{"name":"Inspection"}`)
+	edit := simpleVisit + `,"cost":110,"completed_on":"2026-02-01","services":[{"service_id":"` + service + `"}],"splits":[{"amount":50},{"amount":60}]}`
+	request(t, h, 500, "PUT", path, member, tag, edit)
+	if workTag(t, h, path, member) != tag || strings.Contains(request(t, h, 200, "GET", creditList, member, "", "").Body.String(), id) {
+		t.Fatal("failed allocation changed the visit or its service credit")
+	}
+	request(t, h, 204, "PATCH", path, member, tag, moveHistory)
+	lost := request(t, h, 200, "GET", costList, member, "", "").Body.String()
+	moved := request(t, h, 200, "GET", strings.Replace(costList, carID, otherID, 1), member, "", "").Body.String()
+	if strings.Contains(lost, id) || strings.Count(moved, id) != 2 || !strings.Contains(moved, `"cost":30`) || !strings.Contains(moved, `"cost":70`) {
+		t.Fatal("original allocation did not follow its visit")
+	}
+}

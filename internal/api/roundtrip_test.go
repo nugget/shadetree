@@ -124,6 +124,7 @@ func TestArchiveReplacements(t *testing.T) {
 	h, db, tech, editor := historyFixture(t)
 	start := createdID(t, h, readingPath, tech, testKey, standalone)
 	end := createdID(t, h, readingPath, tech, nextKey, standalone)
+	expense := createdID(t, h, expensePath, tech, workKey(30), workVehicle+`"incurred_on":"2026-05-01","description":"Coverage"}`)
 	file := sendFile(t, h, 201, tech, fillKey, "file", "original")
 	target := `{"media_id":"` + file + `","odometer_reading_id":"` + end + `"`
 	link := createdID(t, h, attachmentPath, editor, testKey, target+"}")
@@ -137,6 +138,9 @@ func TestArchiveReplacements(t *testing.T) {
             "unit":"km","observed_at":"2026-05-31T12:00:00.123456Z","time_zone":"UTC"}`,
 			`SELECT to_jsonb(r) || jsonb_build_object('observed_at',to_char(observed_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'))
                 FROM odometer_readings r WHERE id=$1`},
+		{expensePath, expense, workVehicle + `"incurred_on":"2026-05-31","description":"Extended coverage","category":"Warranty","vendor":"Example Club",
+            "cost":421.3400,"currency":"CAD","expected":true,"card_present":false,"payment_source":"Account","payment_wallet":"Wallet","notes":"corrected"}`,
+			"SELECT to_jsonb(e) FROM expenses e WHERE id=$1"},
 		{mediaPath, file, `{"content_type":"text/plain","original_filename":"example.txt","source":"sample","source_reference":"entry"}`,
 			"SELECT to_jsonb(m) FROM media m WHERE id=$1 AND content='original'"},
 		{attachmentPath, link, target + `,"caption":"corrected"}`,
@@ -161,7 +165,7 @@ func TestArchiveReplacements(t *testing.T) {
 	}
 }
 
-// The receipt hashes and ETags were captured with the v1 API at 802315e.
+// The receipt hashes and ETags match the v1 API at 802315e and, for work, 05d2a63.
 // Replay them without regenerating either value from today's structs.
 func TestPreviousRecordContracts(t *testing.T) {
 	t.Parallel()
@@ -172,6 +176,7 @@ func TestPreviousRecordContracts(t *testing.T) {
 		meter = "00000000-0000-0000-0000-000000000011"
 		file  = "00000000-0000-0000-0000-000000000012"
 		link  = "00000000-0000-0000-0000-000000000013"
+		visit = "00000000-0000-0000-0000-000000000014"
 	)
 	upload := []string{"file", "archive", "content_type", "text/plain", "original_filename", "receipt.txt", "source", "scanner", "source_reference", "item-1"}
 	_, err := db.Exec(ctx, `INSERT INTO vehicles(id,display_name,vehicle_type,make,model,trim,model_year,vin,
@@ -196,7 +201,15 @@ func TestPreviousRecordContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, err = db.Exec(ctx, `INSERT INTO work_records(id,vehicle_id,provider_kind,summary,invoice_number,cost,currency,work_kind,expected)
+        VALUES ($1,$2,'external','Inspection','00042',85.25,'USD','maintenance',false)`, visit, car)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct{ route, id, input, hash, etag string }{
+		{workPath, visit, `{"vehicle_id":"00000000-0000-0000-0000-000000000010","provider_kind":"external","summary":"Inspection","invoice_number":"00042","cost":85.2500,"currency":"USD","work_kind":"maintenance","expected":false}`,
+			"469a32f5c74398c3007278473863da2f9809ff2e59f4885dd61ec66bbcd2cd68",
+			`"8c9f808b60563f4ccca2111b55ee2f4c1bb24191d9f87631fd05844fc980ef33"`},
 		{fleetPath, car, `{"display_name":"Example","vehicle_type":"car","model":"Sample","make":"Demo",
 			"trim":"Sport","model_year":2021,"vin":"synthetic","manufacturer_serial":"demo","first_in_service_on":"2021-04-01",
 			"notes":"test","acquired_on":"2022-01-01","retired_on":"2026-05-31","plate":"sample","odometer_unit":"mi"}`,

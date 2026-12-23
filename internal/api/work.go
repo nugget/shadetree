@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/work"
 )
 
 type directoryResponse struct {
@@ -26,6 +27,15 @@ type squawksResponse struct {
 type visitsResponse struct {
 	WorkRecords []store.WorkEntry `json:"work_records"`
 	NextOffset  *int              `json:"next_offset,omitempty"`
+}
+
+type workCostsResponse struct {
+	Costs      []work.Cost `json:"work_costs"`
+	NextOffset *int        `json:"next_offset,omitempty"`
+}
+
+func workCostPage(rows []work.Cost, next *int) workCostsResponse {
+	return workCostsResponse{rows, next}
 }
 
 type creditsResponse struct {

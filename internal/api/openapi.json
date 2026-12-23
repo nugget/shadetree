@@ -133,6 +133,16 @@
             "required": [
               "tire_mounting_id"
             ]
+          },
+          {
+            "properties": {
+              "expense_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "expense_id"
+            ]
           }
         ],
         "properties": {
@@ -141,6 +151,10 @@
           },
           "event_id": {
             "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "expense_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -334,6 +348,16 @@
             "required": [
               "tire_mounting_id"
             ]
+          },
+          {
+            "properties": {
+              "expense_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "expense_id"
+            ]
           }
         ],
         "properties": {
@@ -342,6 +366,10 @@
           },
           "event_id": {
             "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "expense_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -564,6 +592,16 @@
             "required": [
               "tire_mounting_id"
             ]
+          },
+          {
+            "properties": {
+              "expense_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "expense_id"
+            ]
           }
         ],
         "properties": {
@@ -572,6 +610,13 @@
           },
           "event_id": {
             "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expense_id": {
             "format": "uuid",
             "type": [
               "string",
@@ -987,6 +1032,250 @@
           "vehicle_id",
           "kind",
           "name"
+        ],
+        "type": "object"
+      },
+      "Expense": {
+        "additionalProperties": false,
+        "properties": {
+          "card_present": {
+            "type": "boolean"
+          },
+          "category": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "description": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "expected": {
+            "type": "boolean"
+          },
+          "incurred_on": {
+            "description": "Local transaction date, even when coverage starts later.",
+            "format": "date",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "payment_source": {
+            "description": "Label such as cash or a card nickname. Omit account numbers.",
+            "type": "string"
+          },
+          "payment_wallet": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "vendor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "incurred_on",
+          "description"
+        ],
+        "type": "object"
+      },
+      "ExpenseEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "card_present": {
+            "type": "boolean"
+          },
+          "category": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "description": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "expected": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "incurred_on": {
+            "description": "Local transaction date, even when coverage starts later.",
+            "format": "date",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "payment_source": {
+            "description": "Label such as cash or a card nickname. Omit account numbers.",
+            "type": "string"
+          },
+          "payment_wallet": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "vendor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "incurred_on",
+          "description"
+        ],
+        "type": "object"
+      },
+      "ExpenseHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "expenses": {
+            "items": {
+              "$ref": "#/components/schemas/ExpenseEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expenses"
+        ],
+        "type": "object"
+      },
+      "ExpenseInput": {
+        "additionalProperties": false,
+        "properties": {
+          "card_present": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "category": {
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "event_id": {
+            "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expected": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "incurred_on": {
+            "description": "Local transaction date, even when coverage starts later.",
+            "format": "date",
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "payment_source": {
+            "description": "Label such as cash or a card nickname. Omit account numbers.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payment_wallet": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "vendor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "incurred_on",
+          "description"
         ],
         "type": "object"
       },
@@ -6028,6 +6317,82 @@
         ],
         "type": "object"
       },
+      "WorkCost": {
+        "additionalProperties": false,
+        "properties": {
+          "completed_on": {
+            "description": "Last day of the visit. Omit while open. Only completed work earns credit.",
+            "format": "date",
+            "type": "string"
+          },
+          "cost": {
+            "description": "One share when split, otherwise the entire visit cost. Omitted if unknown.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "expected": {
+            "type": "boolean"
+          },
+          "split_status": {
+            "enum": [
+              "split",
+              "unsplit",
+              "unbalanced"
+            ],
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_kind": {
+            "enum": [
+              "maintenance",
+              "repair",
+              "modification",
+              "mixed"
+            ],
+            "type": "string"
+          },
+          "work_record_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_record_id",
+          "vehicle_id",
+          "split_status"
+        ],
+        "type": "object"
+      },
+      "WorkCostHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "work_costs": {
+            "items": {
+              "$ref": "#/components/schemas/WorkCost"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "work_costs"
+        ],
+        "type": "object"
+      },
       "WorkEntry": {
         "additionalProperties": false,
         "properties": {
@@ -6092,6 +6457,13 @@
           "services": {
             "items": {
               "$ref": "#/components/schemas/Performed"
+            },
+            "type": "array"
+          },
+          "splits": {
+            "description": "Shares must add up exactly to cost. Keep the complete list on PUT or send [] to clear it. Services and payment belong to the visit.",
+            "items": {
+              "$ref": "#/components/schemas/WorkSplit"
             },
             "type": "array"
           },
@@ -6257,6 +6629,13 @@
             },
             "type": "array"
           },
+          "splits": {
+            "description": "Shares must add up exactly to cost. Keep the complete list on PUT or send [] to clear it. Services and payment belong to the visit.",
+            "items": {
+              "$ref": "#/components/schemas/WorkSplitInput"
+            },
+            "type": "array"
+          },
           "squawks": {
             "items": {
               "$ref": "#/components/schemas/AttemptInput"
@@ -6391,6 +6770,13 @@
             },
             "type": "array"
           },
+          "splits": {
+            "description": "Shares must add up exactly to cost. Keep the complete list on PUT or send [] to clear it. Services and payment belong to the visit.",
+            "items": {
+              "$ref": "#/components/schemas/WorkSplit"
+            },
+            "type": "array"
+          },
           "squawks": {
             "items": {
               "$ref": "#/components/schemas/Attempt"
@@ -6436,6 +6822,67 @@
           "vehicle_id",
           "provider_kind",
           "summary"
+        ],
+        "type": "object"
+      },
+      "WorkSplit": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Share of the visit cost in the original currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "expected": {
+            "type": "boolean"
+          },
+          "work_kind": {
+            "enum": [
+              "maintenance",
+              "repair",
+              "modification"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "type": "object"
+      },
+      "WorkSplitInput": {
+        "additionalProperties": false,
+        "properties": {
+          "amount": {
+            "description": "Share of the visit cost in the original currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "expected": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "work_kind": {
+            "enum": [
+              "maintenance",
+              "repair",
+              "modification",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "amount"
         ],
         "type": "object"
       },
@@ -6824,6 +7271,20 @@
           }
         }
       },
+      "InvalidExpense": {
+        "description": "Check the transaction date, description, category, original cost and same-vehicle event link.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "expense needs a vehicle, a finite local date and a description"
+            }
+          }
+        }
+      },
       "InvalidLogbook": {
         "description": "Supply a local date. Check the optional time, time zone and links.",
         "content": {
@@ -7117,6 +7578,10 @@
       "description": "Plan a trip or track day. Link preparation and follow-up squawks with event_id and event_phase. Link measurement sets explicitly, even when taken days later."
     },
     {
+      "name": "Expenses",
+      "description": "Keep standalone purchases such as extended warranties here. Record fuel, registration and shop costs only on their own records."
+    },
+    {
       "name": "Logbook",
       "description": "Keep dated notes and photographs with a vehicle. An entry can stand alone or link to an event."
     },
@@ -7146,7 +7611,7 @@
     },
     {
       "name": "Media",
-      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading, registration, work record, squawk, service schedule, event, logbook entry, tire, mounting, measurement set or result it supports. Use a separate creation key for each request."
+      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading, registration, work record, squawk, service schedule, event, logbook entry, expense, tire, mounting, measurement set or result it supports. Use a separate creation key for each request."
     }
   ],
   "paths": {
@@ -10726,7 +11191,7 @@
           "Events"
         ],
         "summary": "Read an event",
-        "description": "Save the full response and quoted ETag. Use event_id to link squawks, measurements, logbook entries and attachments.\n\nMinimum role is **viewer**.",
+        "description": "Save the full response and quoted ETag. Use event_id to link squawks, measurements, logbook entries, expenses and attachments.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -10966,7 +11431,7 @@
           "Events"
         ],
         "summary": "Withdraw an event",
-        "description": "Correct or withdraw linked entries, squawks and measurements first. Attachments disappear from history. Fills, readings and original files remain. Supply the current quoted ETag in If-Match. Send no body.\n\nMinimum role is **admin**.",
+        "description": "Correct or withdraw linked entries, expenses, squawks and measurements first. Attachments disappear from history. Fills, readings and original files remain. Supply the current quoted ETag in If-Match. Send no body.\n\nMinimum role is **admin**.",
         "x-shadetree-minimum-role": "admin",
         "parameters": [
           {
@@ -11086,6 +11551,588 @@
                       "fuel_economy_reset": false,
                       "odometer_reading_id": "01947b6a-cb00-7000-8000-000000000004",
                       "unit_price": 1.7
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/expenses": {
+      "get": {
+        "operationId": "listExpenses",
+        "tags": [
+          "Expenses"
+        ],
+        "summary": "List standalone expenses",
+        "description": "Newest local transaction day first, then descending ID. Use next_offset to continue.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle history, including retired vehicles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExpenseHistory"
+                },
+                "example": {
+                  "expenses": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000091",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "incurred_on": "2026-03-01",
+                      "description": "Extended warranty",
+                      "category": "Warranty",
+                      "expected": true,
+                      "vendor": "Example Coverage",
+                      "cost": 1250,
+                      "currency": "USD",
+                      "card_present": false
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/expenses": {
+      "post": {
+        "operationId": "createExpense",
+        "tags": [
+          "Expenses"
+        ],
+        "summary": "Record a standalone expense",
+        "description": "Supply a vehicle, local transaction day and description. An event on this vehicle can start later. Attach a receipt with expense_id.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "0d6a88c6-fbac-40b5-93b9-41409de18f82"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "incurred_on": "2026-03-01",
+                "description": "Extended warranty",
+                "category": "Warranty",
+                "expected": true,
+                "vendor": "Example Coverage",
+                "cost": 1250,
+                "currency": "USD",
+                "card_present": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/expenses/01947b6a-cb00-7000-8000-000000000091"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000091"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidExpense"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/expenses/{id}": {
+      "get": {
+        "operationId": "getExpense",
+        "tags": [
+          "Expenses"
+        ],
+        "summary": "Read an expense",
+        "description": "Save the quoted ETag for corrections. Look up receipts by expense_id in the vehicle attachment list.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000091"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Editable fields of this record.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Expense"
+                },
+                "example": {
+                  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                  "incurred_on": "2026-03-01",
+                  "description": "Extended warranty",
+                  "category": "Warranty",
+                  "expected": true,
+                  "vendor": "Example Coverage",
+                  "cost": 1250,
+                  "currency": "USD",
+                  "card_present": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceExpense",
+        "tags": [
+          "Expenses"
+        ],
+        "summary": "Correct an expense",
+        "description": "Keep the vehicle ID and supply the current quoted ETag. Omitted fields clear, including the event link.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000091"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpenseInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "incurred_on": "2026-03-01",
+                "description": "Extended warranty",
+                "category": "Warranty",
+                "expected": true,
+                "vendor": "Example Coverage",
+                "cost": 1250,
+                "currency": "USD",
+                "card_present": false,
+                "notes": "Coverage starts next month."
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidExpense"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "reassignExpense",
+        "tags": [
+          "Expenses"
+        ],
+        "summary": "Move an expense to another vehicle",
+        "description": "Clear the event link first. Attachments follow the expense. Supply the current quoted ETag.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000091"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Vehicle correction up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryReassignment"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000009"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidHistoryMove"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawExpense",
+        "tags": [
+          "Expenses"
+        ],
+        "summary": "Withdraw an expense",
+        "description": "Hide the expense and its links. Keep the original files and event. Supply the current quoted ETag. Send no body.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000091"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/work-costs": {
+      "get": {
+        "operationId": "listWorkCosts",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "List work costs",
+        "description": "Newest completion first. Open visits come last. Each balanced share replaces its portion of the visit total. An unsplit or unbalanced visit appears once with its original cost if known. Sum across pages within each currency and count distinct work_record_id values for visit counts. Use next_offset to continue.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 50 cost rows. One visit can span pages.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkCostHistory"
+                },
+                "example": {
+                  "work_costs": [
+                    {
+                      "work_record_id": "01947b6a-cb00-7000-8000-000000000024",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "completed_on": "2026-04-16",
+                      "currency": "USD",
+                      "work_kind": "maintenance",
+                      "expected": true,
+                      "cost": 65.25,
+                      "split_status": "split"
+                    },
+                    {
+                      "work_record_id": "01947b6a-cb00-7000-8000-000000000024",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "completed_on": "2026-04-16",
+                      "currency": "USD",
+                      "work_kind": "repair",
+                      "expected": false,
+                      "cost": 20,
+                      "split_status": "split"
                     }
                   ]
                 }
@@ -13417,13 +14464,25 @@
                       "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
                       "provider_kind": "external",
                       "workshop_id": "01947b6a-cb00-7000-8000-000000000021",
-                      "summary": "Oil and filter service",
+                      "summary": "Oil service and valve repair",
                       "started_on": "2026-04-15",
                       "invoice_number": "00042-A",
-                      "work_kind": "maintenance",
+                      "work_kind": "mixed",
                       "expected": true,
                       "completed_on": "2026-04-16",
                       "cost": 85.25,
+                      "splits": [
+                        {
+                          "amount": 65.25,
+                          "work_kind": "maintenance",
+                          "expected": true
+                        },
+                        {
+                          "amount": 20,
+                          "work_kind": "repair",
+                          "expected": false
+                        }
+                      ],
                       "currency": "USD",
                       "services": [
                         {
@@ -13545,7 +14604,7 @@
           "Work records"
         ],
         "summary": "Record a job or shop visit",
-        "description": "Choose in_house with optional technician IDs, external with an optional workshop ID, or unknown. List each performed service and attempted squawk once. Link existing readings on the vehicle for intake and return. Include completed_on for a finished visit. On a completed visit, include service_schedule_id and occurrence together for each fixed or one-time milestone. Rolling rules use service_id alone.\n\nMinimum role is **member**.",
+        "description": "Choose in_house with optional technician IDs, external with an optional workshop ID, or unknown. List each performed service and attempted squawk once. Link existing readings on the vehicle for intake and return. Include completed_on for a finished visit. On a completed visit, include service_schedule_id and occurrence together for each fixed or one-time milestone. Rolling rules use service_id alone. Optional splits must add up exactly to cost in the same currency.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -13648,7 +14707,7 @@
           "Work records"
         ],
         "summary": "Read a work record",
-        "description": "Save the complete visit and its quoted ETag. The version covers services, technicians and squawk outcomes.\n\nMinimum role is **viewer**.",
+        "description": "Save the complete visit and its quoted ETag. The version covers services, technicians, squawk outcomes and cost splits.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -13717,7 +14776,7 @@
           "Work records"
         ],
         "summary": "Correct or complete a visit",
-        "description": "Use the individual GET and quoted ETag. Keep the vehicle ID. Replace all fields together. Repeat existing lists or send [] to clear them. Unlink wheel changes and tire mountings before removing their services. A completed visit earns credit for listed services. It leaves squawk closure and release to separate decisions. On a completed visit, include service_schedule_id and occurrence together for each fixed or one-time milestone. Rolling rules use service_id alone.\n\nMinimum role is **member**.",
+        "description": "Use the individual GET and quoted ETag. Keep the vehicle ID. Replace all fields together. Repeat existing lists, including splits, or send [] to clear them. Unlink wheel changes and tire mountings before removing their services. A completed visit earns credit for listed services. It leaves squawk closure and release to separate decisions. On a completed visit, include service_schedule_id and occurrence together for each fixed or one-time milestone. Rolling rules use service_id alone. Optional splits must add up exactly to cost in the same currency.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -13754,13 +14813,25 @@
                 "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
                 "provider_kind": "external",
                 "workshop_id": "01947b6a-cb00-7000-8000-000000000021",
-                "summary": "Oil and filter service",
+                "summary": "Oil service and valve repair",
                 "started_on": "2026-04-15",
                 "invoice_number": "00042-A",
-                "work_kind": "maintenance",
+                "work_kind": "mixed",
                 "expected": true,
                 "completed_on": "2026-04-16",
                 "cost": 85.25,
+                "splits": [
+                  {
+                    "amount": 65.25,
+                    "work_kind": "maintenance",
+                    "expected": true
+                  },
+                  {
+                    "amount": 20,
+                    "work_kind": "repair",
+                    "expected": false
+                  }
+                ],
                 "currency": "USD",
                 "services": [
                   {
@@ -13825,7 +14896,7 @@
           "Work records"
         ],
         "summary": "Move a visit to another vehicle",
-        "description": "Use the quoted ETag and new vehicle ID. Checkpoints and existing vehicle-specific links can prevent a move. Evidence and service credit follow the visit.\n\nMinimum role is **member**.",
+        "description": "Use the quoted ETag and new vehicle ID. Checkpoints and existing vehicle-specific links can prevent a move. Evidence, cost splits and service credit follow the visit.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -13909,7 +14980,7 @@
           "Work records"
         ],
         "summary": "Withdraw a work record",
-        "description": "Unlink measurement sets, tire mountings and wheel changes first. Hide this visit, its service credits and its attachments. Squawks, readings and original files remain. Use the quoted ETag and send no body.\n\nMinimum role is **admin**.",
+        "description": "Unlink measurement sets, tire mountings and wheel changes first. Hide this visit, its costs, service credits and attachments. Squawks, readings and original files remain. Use the quoted ETag and send no body.\n\nMinimum role is **admin**.",
         "x-shadetree-minimum-role": "admin",
         "parameters": [
           {
@@ -14417,7 +15488,7 @@
           "Media"
         ],
         "summary": "Attach a file to a record",
-        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id, registration_id, work_record_id, squawk_id, service_schedule_id, event_id, logbook_entry_id, tire_id, tire_mounting_id, measurement_set_id or measurement_id. Use measurement_set_id for a lab report or measurement_id for a single result. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
+        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id, registration_id, work_record_id, squawk_id, service_schedule_id, event_id, logbook_entry_id, expense_id, tire_id, tire_mounting_id, measurement_set_id or measurement_id. Use measurement_set_id for a lab report or measurement_id for a single result. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -14728,7 +15799,7 @@
           "Media"
         ],
         "summary": "List a vehicle’s attachments",
-        "description": "Includes links to the vehicle, its fills, readings, registrations, work records, squawks, service schedules, events, logbook entries, measurement sets, individual results and tires or mountings used on this vehicle. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
+        "description": "Includes links to the vehicle, its fills, readings, registrations, work records, squawks, service schedules, events, logbook entries, expenses, measurement sets, individual results and tires or mountings used on this vehicle. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {

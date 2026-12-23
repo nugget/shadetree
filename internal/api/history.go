@@ -100,6 +100,15 @@ type eventsResponse struct {
 	NextOffset *int               `json:"next_offset,omitempty"`
 }
 
+type expensesResponse struct {
+	Expenses   []store.ExpenseEntry `json:"expenses"`
+	NextOffset *int                 `json:"next_offset,omitempty"`
+}
+
+func expensePage(rows []store.ExpenseEntry, next *int) expensesResponse {
+	return expensesResponse{rows, next}
+}
+
 type logbookResponse struct {
 	Entries    []store.LogbookItem `json:"logbook_entries"`
 	NextOffset *int                `json:"next_offset,omitempty"`

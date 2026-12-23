@@ -156,6 +156,9 @@ commit messages, pull requests, issues, and release notes.
   A late response could erase a newer sign-in. Require recent passkey
   verification on that session to add or revoke keys. Bearer tokens cannot
   manage passkeys or sessions.
+  Render only public identity in embedded browser pages. Load private data
+  through the protected API with the session ID discovered for that page.
+  Stop pending work on a session change. Never replay it under a new login.
   API recovery links require another account and a passkey verified on
   the issuing administrator's current browser session within five minutes.
   Show link secrets once in the configured origin's enrollment URL fragment.
@@ -245,6 +248,8 @@ commit messages, pull requests, issues, and release notes.
   before every push. Do not rely on GitHub CI to find what can be caught locally.
 - Run `just install-check` for changes to first boot, the rewrite stack or
   recovery. It creates and removes two disposable Compose projects.
+- `just browser-check /path/to/chromium` exercises the embedded pages with
+  Node.js, an isolated browser profile and a virtual passkey.
 - Keep the local and GitHub gates equivalent. Pin Go and tool versions in module
   manifests, and keep tool dependencies out of the application module.
 - `just lint` enforces GoDoc and error, context, resource, security, and structured

@@ -285,6 +285,27 @@ The public images are separate from archive originals and attachments.
 Only the pixels of a validated upload are published. Keep the source
 artwork separately.
 
+### Browser pages
+
+When `SHADETREE_WEB_ORIGIN` is set, the Go server embeds the
+[workshop pages](../internal/api/app) and [sign-in page](../internal/api/signin).
+They use Go templates, CSS and JavaScript modules with no client build step.
+The sign-in page at `/api/v1/auth/` handles enrollment links and sends a
+signed-in browser to `/api/v1/app/`. The exact root redirects there too.
+
+Page requests carry no explicit session ID. Render only public workshop
+identity into HTML. The [page script](../internal/api/app/shell.js) discovers
+the session once per page, checks `/me` and reads protected data through the
+API. It removes private content on sign-out or session rejection. Navigation
+reflects the account role. The API authorizes every operation.
+
+The dashboard applies the user's appearance and vehicle order. It stores
+recent vehicle IDs locally by account. Administrators use `app/accounts`
+and `app/settings` for versioned edits. The vehicle page keeps separate
+retry keys for each original and its attachment until both writes succeed.
+See [workshop dashboard](install.md#workshop-dashboard) for recovery after
+an interrupted upload.
+
 ### Browser authentication
 
 Each signed-in browser is one device. A person can use a synced passkey

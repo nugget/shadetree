@@ -139,7 +139,9 @@ network. Keep PostgreSQL on a separate internal network. Set
 IPv6. These binds accept traffic on every interface in that family.
 Never publish the plain HTTP port to the internet.
 
-Forward only `/api/v1/` on the HTTPS hostname. Preserve the public `Host`
+Forward only `/api/v1/` on the HTTPS hostname. This includes the dashboard.
+For a shorter bookmark, the proxy can redirect the exact root `/` to
+`/api/v1/app/`. Keep `/healthz` local. Preserve the public `Host`
 including any nondefault port, `Origin`, `Sec-Fetch-Site` and authentication
 headers. Keep `Authorization`, `Cookie`, `Set-Cookie`, `X-Shadetree-Provision`,
 query strings, request bodies and enrollment responses out of proxy logs.
@@ -178,6 +180,11 @@ are public**, even when browser access is off. Leave them unset to use
 Shadetree and its bundled icon. Any signed-in account can read the
 workshop's contact information. Only administrators can edit settings
 and publish images.
+
+In the [dashboard](#workshop-dashboard), open **Site settings**. Clear a
+field to remove its saved value. Save the form and publish each PNG separately.
+**Reset** restores an inherited image. To change settings through the API,
+use the following steps.
 
 1. Open the [API reference](#interactive-api-reference) and enter an
    administrator token. Under **Workshop identity**, run **Read workshop
@@ -227,8 +234,15 @@ settings and published images. Keep your source art separately.
 Create the first administrator with `user add NAME --admin`. Give that
 administrator a [passkey invitation](#browser-sign-in) or issue a bearer
 token for an API client. After that, routine account management needs no
-shell or database access. The built-in page handles sign-in. Use a client
-for the [admin API](design.md#user-administration) to manage users.
+shell or database access.
+
+In **Accounts**, choose **New account**, enter a username and select a role.
+After creation, choose **Issue invitation**. Copy the link before closing
+the dialog. **Manage** lets you edit a profile, replace or cancel a link,
+disable access or restore a disabled account. Disabling someone preserves
+their history and revokes sessions, tokens and pending links. Restoring them
+allows fresh sign-ins with retained passkeys. To automate account management,
+use the [admin API](design.md#user-administration).
 
 1. POST `/api/v1/admin/users` with a new UUID in `Idempotency-Key` and a
    profile such as `{"username":"alex","display_name":"Alex","role":"member"}`.
@@ -273,10 +287,11 @@ once and supersedes any previous link for the account. Cancel an outstanding
 link with `archive exec -T shadetree /shadetree passkey revoke-link ID`.
 
 Open the link in a current browser, name the passkey and browser, and
-follow the passkey provider's prompts. For later sign-ins and sign-out,
-open `/api/v1/auth/` on the same host. A passkey synced through a provider
+follow the passkey provider's prompts. Registration opens the dashboard.
+For later sign-ins, open `/api/v1/app/` on the same host. Choose **Sign out**
+in the header to end the session. A passkey synced through a provider
 such as 1Password can sign in on a new browser without an invitation.
-The page handles sign-in and sign-out. The [browser API](design.md#browser-authentication)
+The [browser API](design.md#browser-authentication)
 provides device and passkey management for clients.
 
 | Browser choice | Idle limit | Maximum lifetime | Cookie |
@@ -293,7 +308,8 @@ Use a single server process. Restarting interrupts
 unfinished sign-ins. Established sessions survive a restart.
 
 For a lost passkey, first verify the person's identity. Sign in as a
-different administrator with a passkey and POST
+different administrator with a passkey. Within five minutes choose
+**Accounts → Manage → Issue recovery link** or POST
 `/api/v1/admin/users/{id}/recover` with the user's current `If-Match`
 and no body. Use the same browser session within five minutes of verification.
 A bearer token cannot issue a recovery link. If no other administrator can
@@ -302,6 +318,27 @@ The account must already have a passkey. Old keys and sessions keep working unti
 registration succeeds. Success revokes all previous passkeys and sessions
 and signs in the new browser. Bearer tokens are separate. Revoke any
 affected token with `token revoke ID`.
+
+### Workshop dashboard
+
+Open `/api/v1/app/` with JavaScript enabled. **Dashboard** lists active
+vehicles in your preferred order. Switch to **Retired vehicles** to view
+earlier history. The appearance menu saves your choice for your account.
+**System** follows each device. If a session expires or changes in another
+tab, choose **Check sign-in** and review the saved records before retrying.
+
+Select a vehicle to read its logbook and download its attached originals.
+Members and administrators can use **Add note** to record a dated observation
+or **Add files** to keep photos, scans and exports. The source and caption
+apply to every selected file. Each file can be up to 128 MiB. An export from
+Road Trip or LubeLogger stays intact for later transcription or import.
+The dashboard does not parse it into individual records.
+
+Keep the page open during an upload. The browser saves each original, then
+links it to the vehicle. **Retry remaining files** reuses the same request
+keys on that page. Stopping a batch or leaving the page can leave a saved
+original without a link. Administrators can check the upload list through
+`GET /api/v1/media` before uploading another copy.
 
 ### Interactive API reference
 

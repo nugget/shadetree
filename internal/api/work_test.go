@@ -202,7 +202,7 @@ func TestWorkshopExamples(t *testing.T) {
 		return strings.NewReplacer(replacements...).Replace(op.RequestBody.Content["application/json"].Example.String())
 	}
 	resources := map[string]string{}
-	for _, name := range []string{"/services", "/workshops", "/squawks", "/work-records"} {
+	for _, name := range []string{"/services", "/workshops", "/squawks", "/service-schedules", "/work-records"} {
 		post := paths[name]["post"]
 		id := createdID(t, h, "/api/v1"+name, member, post.example("header", "Idempotency-Key"), example(post))
 		detail := paths[name+"/{id}"]

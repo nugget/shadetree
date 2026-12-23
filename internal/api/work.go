@@ -73,3 +73,17 @@ func visitPage(rows []store.WorkEntry, next *int) visitsResponse { return visits
 func creditPage(rows []store.ServiceCredit, next *int) creditsResponse {
 	return creditsResponse{rows, next}
 }
+
+type schedulesResponse struct {
+	Schedules  []store.ScheduleEntry `json:"schedules"`
+	NextOffset *int                  `json:"next_offset,omitempty"`
+}
+
+type remindersResponse struct {
+	Reminders []store.ServiceReminder `json:"reminders"`
+}
+
+func schedulePage(rows []store.ScheduleEntry, next *int) schedulesResponse {
+	return schedulesResponse{rows, next}
+}
+func reminders(rows []store.ServiceReminder) remindersResponse { return remindersResponse{rows} }

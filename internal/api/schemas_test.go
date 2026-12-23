@@ -216,7 +216,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 			switch field.Type {
 			case reflect.TypeFor[measurement.Observation](), reflect.TypeFor[measurement.Set](), reflect.TypeFor[measurement.Metric](), reflect.TypeFor[measurement.Result]():
 				continue
-			case reflect.TypeFor[work.Report](), reflect.TypeFor[work.Request](), reflect.TypeFor[work.Squawk](), reflect.TypeFor[work.Record](), reflect.TypeFor[work.Visit]():
+			case reflect.TypeFor[work.Schedule](), reflect.TypeFor[work.Deadline](), reflect.TypeFor[work.Report](), reflect.TypeFor[work.Request](), reflect.TypeFor[work.Squawk](), reflect.TypeFor[work.Record](), reflect.TypeFor[work.Visit]():
 				continue
 			case reflect.TypeFor[vehicle.Registration](), reflect.TypeFor[fuel.Fill](), reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[media.Metadata](), reflect.TypeFor[media.HistoryAttachment]():
 				continue
@@ -230,7 +230,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		if slices.Contains(omit, name) {
 			continue
 		}
-		defaulted := direction == requestSchema && (name == "partial" || name == "fuel_economy_reset")
+		defaulted := direction == requestSchema && (name == "partial" || name == "fuel_economy_reset" || name == "enabled")
 		if option == "" && !defaulted {
 			required = append(required, name)
 		}
@@ -258,7 +258,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 	schema := map[string]any{"type": "object", "additionalProperties": false, "required": required, "properties": properties}
 	if typ == reflect.TypeFor[media.HistoryAttachment]() || typ == reflect.TypeFor[store.AttachmentEntry]() {
 		var targets []any
-		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id"} {
+		for _, name := range []string{"vehicle_id", "odometer_reading_id", "fuel_fill_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id"} {
 			targets = append(targets, map[string]any{"required": []string{name}, "properties": map[string]any{name: map[string]string{"type": "string"}}})
 		}
 		schema["oneOf"] = targets
@@ -289,6 +289,8 @@ func propertySchema(t *testing.T, name string, typ reflect.Type) map[string]any 
 		prop = map[string]any{"type": "integer", "minimum": 0}
 	case reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[fuel.Meter]():
 		prop = objectSchema(t, requestSchema, typ)
+	case reflect.TypeFor[int64]():
+		prop = map[string]any{"type": "integer", "format": "int64"}
 	case reflect.TypeFor[int32]():
 		prop = map[string]any{"type": "integer", "format": "int32"}
 	case reflect.TypeFor[[]measurement.Reading]():
@@ -404,6 +406,10 @@ func decimalSchema(t *testing.T, name string) map[string]any {
 		return map[string]any{"type": "number", "description": "Exact decimal in the original unit. Keep the recorded precision, including zeros."}
 	case "volume":
 		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 100000
+	case "first_distance", "interval_distance":
+		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 10000000000
+	case "due_odometer":
+		prop["description"] = "Absolute target in distance_unit, rounded to four decimal places after conversion."
 	case "reading", "cost", "review_odometer":
 		prop["minimum"], prop["exclusiveMaximum"] = 0, 10000000000
 		if name == "cost" {

@@ -5,10 +5,12 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/store"
+	"github.com/nugget/shadetree/internal/work"
 )
 
 func TestUpgradeAsLocalOwner(t *testing.T) {
@@ -347,6 +349,64 @@ func TestMeasurementUpgrade(t *testing.T) {
 		"UPDATE measurement_sets SET added_by=NULL WHERE false",
 		"SELECT notes FROM events", "SELECT name FROM tires",
 		"DELETE FROM measurements WHERE false",
+	} {
+		_, err := app.Exec(ctx, q)
+		var pe *pgconn.PgError
+		if !errors.As(err, &pe) || pe.Code != "42501" {
+			t.Errorf("expected insufficient privileges for %s, got %v", q, err)
+		}
+	}
+}
+
+func TestScheduleUpgrade(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	app := dbtest.OpenPool(t, a.AppURL)
+	owner := dbtest.OpenPool(t, a.OwnerURL)
+	versions, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.RunMigrations(ctx, app, versions[:10], discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, `WITH car AS (INSERT INTO vehicles(display_name) VALUES('Example') RETURNING id),
+		task AS (INSERT INTO services(name) VALUES('Inspection') RETURNING id),
+		job AS (INSERT INTO work_records(vehicle_id,provider_kind,summary,completed_on)
+			SELECT car.id,'external','Completed',CURRENT_DATE FROM car RETURNING id)
+		INSERT INTO work_record_services(work_record_id,service_id,notes) SELECT job.id,task.id,'Earlier' FROM job,task`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, app, discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CheckAccess(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	var actor, key pgtype.UUID
+	if err := owner.QueryRow(ctx, "INSERT INTO users(username) VALUES ('member') RETURNING id,uuidv7()").Scan(&actor, &key); err != nil {
+		t.Fatal(err)
+	}
+	months := int32(6)
+	rule := work.Schedule{Source: "owner", ScheduleKind: "rolling", IntervalMonths: &months, Enabled: true}
+	if err := app.QueryRow(ctx, `SELECT w.vehicle_id,l.service_id FROM work_record_services l
+		JOIN work_records w ON w.id=l.work_record_id WHERE l.notes='Earlier'`).Scan(&rule.VehicleID, &rule.ServiceID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.CreateSchedule(ctx, app, actor, key, rule); err != nil {
+		t.Fatal(err)
+	}
+	reminders, err := store.ServiceReminders(ctx, app)
+	if err != nil || len(reminders) != 1 || reminders[0].Status != "upcoming" || reminders[0].CompletedOn == nil || reminders[0].DueOn == nil {
+		t.Fatalf("missing earlier service credit: %v, %v", reminders, err)
+	}
+	for _, q := range []string{
+		"UPDATE service_schedules SET vehicle_id=NULL WHERE false",
+		"UPDATE service_schedules SET service_id=NULL WHERE false",
+		"UPDATE media_attachments SET service_schedule_id=NULL WHERE false",
+		"UPDATE work_record_services SET work_record_id=NULL WHERE false",
+		"DELETE FROM service_schedules WHERE false",
 	} {
 		_, err := app.Exec(ctx, q)
 		var pe *pgconn.PgError

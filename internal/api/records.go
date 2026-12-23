@@ -147,7 +147,7 @@ func decodeID(data []byte, id *pgtype.UUID) error {
 	return nil
 }
 
-// An omitted fill flag defaults to false. Explicit null is only meaningful
+// An omitted boolean flag defaults to false. Explicit null is only meaningful
 // on optional pointers such as card_present, which the decoder clears first.
 func decodeFlag(data []byte, value *bool) error {
 	if string(data) == "null" {

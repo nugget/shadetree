@@ -51,10 +51,14 @@ type Visit struct {
 }
 
 // Performed records work actually done. Recommendations belong in notes.
-// Only completed visits contribute to service history.
+// Only completed visits contribute to service history. To credit a fixed
+// or one-time milestone, include its schedule and one-based occurrence.
+// Rolling intervals use the service ID alone.
 type Performed struct {
-	ServiceID pgtype.UUID `json:"service_id"`
-	Notes     string      `json:"notes,omitempty"`
+	ServiceID         pgtype.UUID  `json:"service_id"`
+	Notes             string       `json:"notes,omitempty"`
+	ServiceScheduleID *pgtype.UUID `json:"service_schedule_id,omitempty"`
+	Occurrence        *int32       `json:"occurrence,omitempty"`
 }
 
 // Attempt records one visit's outcome for a squawk. A failed attempt
@@ -106,6 +110,15 @@ func (r Record) Validate() error {
 		!unique(r.Services, func(s Performed) pgtype.UUID { return s.ServiceID }) ||
 		!unique(r.Squawks, func(a Attempt) pgtype.UUID { return a.SquawkID }) {
 		return validation.Error("supply each service, technician and squawk ID once")
+	}
+	for _, service := range r.Services {
+		if service.ServiceScheduleID == nil && service.Occurrence == nil {
+			continue
+		}
+		if r.CompletedOn == nil || service.ServiceScheduleID == nil || !service.ServiceScheduleID.Valid ||
+			service.Occurrence == nil || *service.Occurrence < 1 {
+			return validation.Error("supply a schedule and positive occurrence together on completed work")
+		}
 	}
 	return validation.Cost(r.Cost, r.Currency)
 }

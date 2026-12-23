@@ -17,7 +17,7 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 		'public.users'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
 		'public.metrics'::regclass,'public.measurement_sets'::regclass,'public.measurements'::regclass,
         'public.events'::regclass,'public.tires'::regclass,
-        'public.services'::regclass,'public.workshops'::regclass,'public.technicians'::regclass,
+        'public.service_schedules'::regclass,'public.services'::regclass,'public.workshops'::regclass,'public.technicians'::regclass,
         'public.work_records'::regclass,'public.work_record_services'::regclass,'public.work_record_technicians'::regclass,
         'public.work_record_squawks'::regclass,'public.squawks'::regclass,'public.squawk_updates'::regclass,
         'public.vehicle_restrictions'::regclass,'public.registrations'::regclass, 'public.registration_renewals'::regclass,

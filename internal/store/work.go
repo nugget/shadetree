@@ -24,7 +24,8 @@ type WorkEntry struct {
 // Read all three lists in the same statement as the visit. A stable order
 // keeps the version independent of query plans and insertion order.
 const visitLinks = `,
-    (SELECT jsonb_agg(jsonb_build_object('service_id',service_id,'notes',notes) ORDER BY service_id)
+    (SELECT jsonb_agg(jsonb_build_object('service_id',service_id,'notes',notes,
+            'service_schedule_id',service_schedule_id,'occurrence',occurrence) ORDER BY service_id)
         FROM public.work_record_services WHERE work_record_id=w.id AND deleted IS NULL),
     (SELECT jsonb_agg(user_id ORDER BY user_id)
         FROM public.work_record_technicians WHERE work_record_id=w.id AND deleted IS NULL),
@@ -52,26 +53,29 @@ func WorkHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, o
 
 // ServiceCredit identifies one performance on a completed visit. The meter
 // ID refers to the outgoing reading when present, otherwise the intake.
+// An explicit schedule and occurrence identify a fixed or one-time milestone.
 type ServiceCredit struct {
 	WorkRecordID      pgtype.UUID  `json:"work_record_id"`
 	ServiceID         pgtype.UUID  `json:"service_id"`
 	CompletedOn       pgtype.Date  `json:"completed_on"`
 	OdometerReadingID *pgtype.UUID `json:"odometer_reading_id,omitempty"`
 	Notes             string       `json:"notes,omitempty"`
+	ServiceScheduleID *pgtype.UUID `json:"service_schedule_id,omitempty"`
+	Occurrence        *int32       `json:"occurrence,omitempty"`
 }
 
 // ServiceCredits lists up to [HistoryPageSize] performances by completion
 // date, newest first. Retiring a service preserves past credit. A nil next
 // offset marks the last page.
 func ServiceCredits(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]ServiceCredit, *int, error) {
-	const query = `SELECT w.id,s.service_id,w.completed_on,coalesce(w.odometer_out_id,w.odometer_in_id),s.notes
+	const query = `SELECT w.id,s.service_id,w.completed_on,coalesce(w.odometer_out_id,w.odometer_in_id),s.notes,s.service_schedule_id,s.occurrence
         FROM public.work_records w JOIN public.vehicles v ON v.id=w.vehicle_id
         JOIN public.work_record_services s ON s.work_record_id=w.id
         WHERE w.vehicle_id=$1 AND w.completed_on IS NOT NULL AND w.deleted IS NULL AND v.deleted IS NULL AND s.deleted IS NULL
         ORDER BY w.completed_on DESC,w.id DESC,s.service_id LIMIT $2 OFFSET $3`
 	return historyPage(ctx, db, vehicleID, offset, query, func(row pgx.CollectableRow) (ServiceCredit, error) {
 		var c ServiceCredit
-		err := row.Scan(&c.WorkRecordID, &c.ServiceID, &c.CompletedOn, &c.OdometerReadingID, &c.Notes)
+		err := row.Scan(&c.WorkRecordID, &c.ServiceID, &c.CompletedOn, &c.OdometerReadingID, &c.Notes, &c.ServiceScheduleID, &c.Occurrence)
 		return c, err
 	})
 }
@@ -161,8 +165,8 @@ func saveVisit(ctx context.Context, tx pgx.Tx, id pgtype.UUID, previous *work.Re
 	return saveLinks(ctx, tx, id, old, r)
 }
 
-// ReassignWorkRecord moves a visit without meter or squawk links to another
-// vehicle at the version from [WorkRecord]. Its files and credits follow.
+// ReassignWorkRecord moves a visit without meter, milestone or squawk links
+// at the version from [WorkRecord]. Its files and service tags follow.
 func ReassignWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, move vehicle.Reassignment) error {
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
 		old, current, err := visit(ctx, tx, id, true)

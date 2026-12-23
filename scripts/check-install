@@ -151,6 +151,39 @@ case "$measurements" in
     *'"value":6.30'*'"value":6.10'*) ;;
     *) echo "missing or rounded measurements" >&2; exit 1 ;;
 esac
+define_service() {
+    request services -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000008' --data '{"name":"Inspection"}'
+}
+service_receipt=$(define_service)
+service=$(record_id "$service_receipt")
+test -n "$service"
+schedule_service() {
+    request service-schedules -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000009' \
+        --data '{"vehicle_id":"'"$vehicle"'","service_id":"'"$service"'","source":"manufacturer",
+            "schedule_kind":"fixed","first_distance":30000,"interval_distance":20000,"distance_unit":"mi","enabled":true}'
+}
+schedule_receipt=$(schedule_service)
+schedule=$(record_id "$schedule_receipt")
+test -n "$schedule"
+record_service() {
+    request work-records -H 'Content-Type: application/json' \
+        -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000010' \
+        --data '{"vehicle_id":"'"$vehicle"'","summary":"Inspection","provider_kind":"external","completed_on":"2025-01-01",
+            "services":[{"service_id":"'"$service"'","service_schedule_id":"'"$schedule"'","occurrence":1}]}'
+}
+visit_receipt=$(record_service)
+visit=$(record_id "$visit_receipt")
+test -n "$visit"
+check_milestone() {
+    reminders=$(request service-reminders)
+    case "$reminders" in
+        *'"service_schedule_id":"'"$schedule"'"'*'"work_record_id":"'"$visit"'"'*'"occurrence":2'*'"due_odometer":50000.0000'*) ;;
+        *) echo "missing next service milestone" >&2; exit 1 ;;
+    esac
+}
+check_milestone
 # A backup must preserve a downgrade even when the token and receipt predate it.
 compose fresh exec -T shadetree /shadetree user set-role editor --viewer >/dev/null
 compose fresh exec -T postgres pg_dump -U postgres -Fc shadetree > "$work/archive.dump"
@@ -165,6 +198,7 @@ compose restore exec -T postgres pg_restore -U postgres --exit-on-error \
 start restore
 test "$(request vehicles)" = "$fleet"
 check_renewal
+check_milestone
 test "$(request "measurement-sets/$set_id")" = "$measurements"
 denied=$(create --no-fail --output /dev/null --write-out '%{http_code}')
 if [ "$denied" != 403 ]; then
@@ -179,6 +213,9 @@ replayed_link=$(attach)
 replayed_registration=$(register_vehicle)
 replayed_metric=$(define_metric)
 replayed_set=$(measure_pads)
+replayed_service=$(define_service)
+replayed_schedule=$(schedule_service)
+replayed_visit=$(record_service)
 restored_registrations=$(request "vehicles/$vehicle/registrations")
 restored_attachments=$(request "vehicles/$vehicle/media-attachments")
 request "media/$media/content" > "$work/restored.bin"
@@ -190,9 +227,11 @@ if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
    [ "$replayed_purchase" != "$purchase_receipt" ] || [ "$restored_fills" != "$fills" ] ||
    [ "$replayed_upload" != "$upload_receipt" ] || [ "$replayed_link" != "$link_receipt" ] ||
    [ "$replayed_registration" != "$registration_receipt" ] || [ "$restored_registrations" != "$registrations" ] ||
+   [ "$replayed_service" != "$service_receipt" ] ||
+   [ "$replayed_schedule" != "$schedule_receipt" ] || [ "$replayed_visit" != "$visit_receipt" ] ||
    [ "$replayed_metric" != "$metric_receipt" ] || [ "$replayed_set" != "$set_receipt" ] ||
    [ "$restored_attachments" != "$attachments" ] || [ "$restored_readings" != "$readings" ]; then
     echo "restored vehicle, history, attachment or retry receipts differ" >&2
     exit 1
 fi
-echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, registration deadline, measurements, original file, attachment and retry receipts."
+echo "Fresh install and restore preserved the account role, token, vehicle, linked fuel history, registration deadline, measurements, service milestone, original file, attachment and retry receipts."

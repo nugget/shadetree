@@ -55,6 +55,8 @@ cover terms, the renewal view and attachments to a term.
 add work history, squawks and a limited technician directory.
 [Measurement grants](../internal/database/migrations/0010_measurement_access.sql)
 cover metrics, sets, individual readings and evidence for both levels.
+[Schedule grants](../internal/database/migrations/0011_service_schedules.sql)
+cover vehicle rules, service milestone credits and handbook attachments.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -342,6 +344,7 @@ in `If-Match` and no request body. Each URL starts with `/api/v1`.
 | Record | Effect |
 | --- | --- |
 | `/services/{id}`, `/workshops/{id}` and `/metrics/{id}` | Retires a definition. Its name and past uses remain visible. |
+| `/service-schedules/{id}` | Hides the rule and its attachments. Active milestone credit blocks withdrawal. Disable the rule to keep the credit. |
 | `/work-records/{id}` | Hides the visit, its service credit and its attachments. Correct linked measurements first. Odometer readings and squawks remain. |
 | `/squawks/{id}` | Hides the report and its attachments. Release any hold and correct active visit and measurement links first. |
 | `/measurement-sets/{id}` | Hides the observation, all readings and their attachments. |
@@ -590,7 +593,93 @@ first. GET `/vehicles/{id}/service-credits` for services performed on
 completed jobs. A credit links the visit, service, completion date and
 outgoing reading, falling back to intake. Follow `next_offset` on
 vehicle histories as for [fuel fills](#vehicle-history-api).
-The API does not yet calculate the next service or allocate invoice costs.
+The API does not yet allocate invoice costs.
+
+## Service schedules
+
+Use `GET /api/v1/service-reminders` to see the next service targets for
+the active fleet. Each enabled rule produces a reminder unless the service
+has retired or its one-time milestone is complete. Reading this list never
+creates a squawk. To request work, [file a squawk](#squawks) with
+`origin` set to `schedule`.
+
+### Define a vehicle rule
+
+Use the [usual creation key and version headers](#vehicle-profiles).
+POST `/api/v1/service-schedules` with an active service and vehicle.
+For example, to keep a factory schedule with a first milestone at 30,000
+miles and another every 20,000 miles, send this request.
+
+```json
+{
+  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+  "service_id": "01947b6a-cb00-7000-8000-000000000020",
+  "source": "manufacturer",
+  "schedule_kind": "fixed",
+  "first_distance": 30000,
+  "interval_distance": 20000,
+  "distance_unit": "mi",
+  "enabled": true
+}
+```
+
+Keep `manufacturer` and `owner` rules separately. Each defaults to
+disabled. Enable the ones you follow. Attach the handbook or other source
+using `service_schedule_id` and keep the page number in `notes`.
+
+Use positive whole months and positive distances. Include `distance_unit`
+(`mi` or `km`) only with distances. If either `first_months` or
+`first_distance` is set, only the specified first limits apply on the
+initial cycle. Otherwise use the regular intervals. Calendar targets
+start at `anchor_on` or the vehicle’s `first_in_service_on`. Clamp to the
+last day of a short month. The acquisition date never starts a schedule.
+
+| Kind | How to credit it | Next target |
+| --- | --- | --- |
+| `rolling` | Include the matching `service_id` on completed work. | Add `interval_months` to completion and `interval_distance` to the outgoing reading, falling back to intake. An oil change at 9,200 miles resets a 5,000-mile interval to 14,200 miles. |
+| `fixed` | Include the rule ID and one-based occurrence on the performed service. | Advance from the original targets by the highest credited occurrence, even if performed early or entered out of order. |
+| `one_time` | Credit occurrence 1. | Use first limits only. The reminder disappears on completion. |
+
+For the example above, include the following entry in a completed visit’s
+`services` list. This moves the target to 50,000 miles even if the
+visit ended at 29,000. A rolling rule for the same service also gets
+credit. A visit can specify one milestone per service. Another retained
+visit cannot claim the same occurrence.
+
+```json
+{
+  "service_id": "01947b6a-cb00-7000-8000-000000000020",
+  "service_schedule_id": "01947b6a-cb00-7000-8000-000000000040",
+  "occurrence": 1
+}
+```
+
+GET `/api/v1/vehicles/{id}/service-schedules` lists up to 50 rules in
+`schedules`, enabled first. Follow `next_offset`. GET and PUT
+`/api/v1/service-schedules/{id}` to read and replace a rule on its
+original vehicle and service. Disable a rule with milestone credit
+before switching to a new policy. Credited targets cannot be rewritten.
+To correct a credit, PUT the complete work record with the corrected
+pair, or omit both fields to remove only that milestone attribution.
+
+### Read the reminder list
+
+`reminders` is ordered by vehicle name and ID, then service name and rule
+ID. `as_of` is the database day. Only completed visits and observations
+through that day count. Use intake only when the visit has no outgoing
+reading. A future-dated outgoing reading leaves the rolling distance
+target unknown while the completion date still sets the calendar target.
+`due_on` is a local date. `due_odometer` uses
+the schedule unit. Check `observed_on` for the age of the latest meter
+reading, which retains its original unit. Comparisons use exactly
+1.609344 kilometres per mile before rounding displayed targets.
+
+A reached limit is `due` and a passed limit is `overdue`. Either a date
+or a distance suffices. Otherwise the status is `upcoming` when all
+applicable limits can be checked, or `unknown` when evidence is missing.
+Conflicting readings with no known order leave mileage unknown. A rolling
+rule with no completed work needs explicit first limits or an anchor to
+establish a first cycle. An incomplete archive alone cannot do that.
 
 ## Measurement records
 
@@ -686,7 +775,8 @@ as for vehicle history.
    ```
 
    For other targets, use `registration_id`, `odometer_reading_id`, `vehicle_id`,
-   `work_record_id`, `squawk_id`, `measurement_set_id` or `measurement_id`.
+   `work_record_id`, `squawk_id`, `service_schedule_id`, `measurement_set_id`
+   or `measurement_id`.
    Use the set ID for a shared report or the reading ID for a detail photo.
    Each link has its own optional caption. A second active link for
    the same pair returns 422.

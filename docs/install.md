@@ -65,9 +65,10 @@ or a production server for these tests.
 
 Run `just install-check` to try first boot and recovery with disposable
 data. It builds the local amd64 image, issues a member token and
-creates a vehicle, a registration, a pad check, a fill with a reading
-and an attached file over HTTP. It compares the sticker deadline, reading
-IDs and exact measurement values before and after recovery.
+creates a vehicle, a registration, a pad check, a scheduled inspection,
+a fill with a reading and an attached file over HTTP. It compares the
+sticker deadline, next service milestone, reading IDs and exact
+measurement values before and after recovery.
 It changes the account to viewer, restores a dump into a second project
 with fresh database passwords and verifies that the token can read but
 cannot repeat a write. It restores member access, retries the writes with
@@ -180,6 +181,11 @@ link that ID and the services performed. Replace the sample IDs with
 values from the archive. After saving the visit, read the squawk again
 for its current ETag and use **Add a finding or record a decision**.
 
+For [maintenance reminders](design.md#service-schedules), use **Define a
+service schedule** with an existing vehicle and service. Set `enabled` to
+true and use **Check fleet service reminders**. A rolling rule without
+known work or an explicit first cycle shows `unknown`.
+
 For a [pad check](design.md#measurement-records), use **List measurement
 metrics** to find the thickness metric or **Define a measurement metric**
 to create one with `result_kind` set to `numeric`. In **Record a measurement
@@ -286,7 +292,8 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
 **Review existing tokens before upgrading.** Every enabled account can
 download original files, including receipt details and embedded photo
 locations. Tokens also grant access to full profiles, odometer readings,
-fuel fills, registrations, workshop history, measurements and attachments.
+fuel fills, registrations, workshop history, schedules, measurements and
+attachments.
 Revoke tokens whose holders should have less access. There is no
 summary-only token scope.
 
@@ -294,6 +301,14 @@ New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0011` grants access to service schedules, their attachments
+and milestone links on work records. Existing work can count toward rolling
+intervals. The migration creates no rules and assigns no milestones.
+Clients editing a visit should retain `service_schedule_id` and `occurrence`
+on each credited service unless correcting that credit. Allow the new
+service schedule and reminder routes through the proxy. No new settings
+are required.
 
 Migration `0010` grants the application login access to metrics, observations,
 readings and both measurement attachment targets. It allows reference checks

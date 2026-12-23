@@ -83,6 +83,16 @@
             "required": [
               "measurement_set_id"
             ]
+          },
+          {
+            "properties": {
+              "service_schedule_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "service_schedule_id"
+            ]
           }
         ],
         "properties": {
@@ -110,6 +120,10 @@
             "type": "string"
           },
           "registration_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "service_schedule_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -213,6 +227,16 @@
             "required": [
               "measurement_set_id"
             ]
+          },
+          {
+            "properties": {
+              "service_schedule_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "service_schedule_id"
+            ]
           }
         ],
         "properties": {
@@ -247,6 +271,10 @@
             "$ref": "#/components/schemas/Original"
           },
           "registration_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "service_schedule_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -372,6 +400,16 @@
             "required": [
               "measurement_set_id"
             ]
+          },
+          {
+            "properties": {
+              "service_schedule_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "service_schedule_id"
+            ]
           }
         ],
         "properties": {
@@ -411,6 +449,13 @@
             ]
           },
           "registration_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "service_schedule_id": {
             "format": "uuid",
             "type": [
               "string",
@@ -2493,9 +2538,51 @@
           "notes": {
             "type": "string"
           },
+          "occurrence": {
+            "description": "One-based milestone number. One-time schedules use 1. Rolling rules omit this field.",
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
           "service_id": {
             "format": "uuid",
             "type": "string"
+          },
+          "service_schedule_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id"
+        ],
+        "type": "object"
+      },
+      "PerformedInput": {
+        "additionalProperties": false,
+        "properties": {
+          "notes": {
+            "type": "string"
+          },
+          "occurrence": {
+            "description": "One-based milestone number. One-time schedules use 1. Rolling rules omit this field.",
+            "format": "int32",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "service_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "service_schedule_id": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -3004,6 +3091,205 @@
         ],
         "type": "object"
       },
+      "ScheduleEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor_on": {
+            "description": "Calendar origin for the first limit. Otherwise use the vehicle’s first day in service.",
+            "format": "date",
+            "type": "string"
+          },
+          "distance_unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
+          "enabled": {
+            "default": false,
+            "description": "Include this rule in fleet reminders.",
+            "type": "boolean"
+          },
+          "first_distance": {
+            "exclusiveMaximum": 10000000000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "first_months": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "interval_distance": {
+            "exclusiveMaximum": 10000000000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "interval_months": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "schedule_kind": {
+            "enum": [
+              "rolling",
+              "fixed",
+              "one_time"
+            ],
+            "type": "string"
+          },
+          "service_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "owner",
+              "manufacturer"
+            ],
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "service_id",
+          "source",
+          "schedule_kind",
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "ScheduleHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "schedules": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "schedules"
+        ],
+        "type": "object"
+      },
+      "ScheduleInput": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor_on": {
+            "description": "Calendar origin for the first limit. Otherwise use the vehicle’s first day in service.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distance_unit": {
+            "enum": [
+              "mi",
+              "km",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "default": false,
+            "description": "Include this rule in fleet reminders.",
+            "type": "boolean"
+          },
+          "first_distance": {
+            "exclusiveMaximum": 10000000000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "first_months": {
+            "format": "int32",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "interval_distance": {
+            "exclusiveMaximum": 10000000000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "interval_months": {
+            "format": "int32",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          },
+          "schedule_kind": {
+            "enum": [
+              "rolling",
+              "fixed",
+              "one_time"
+            ],
+            "type": "string"
+          },
+          "service_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "owner",
+              "manufacturer"
+            ],
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "service_id",
+          "source",
+          "schedule_kind"
+        ],
+        "type": "object"
+      },
       "Service": {
         "additionalProperties": false,
         "properties": {
@@ -3031,11 +3317,21 @@
           "notes": {
             "type": "string"
           },
+          "occurrence": {
+            "description": "One-based milestone number. One-time schedules use 1. Rolling rules omit this field.",
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
           "odometer_reading_id": {
             "format": "uuid",
             "type": "string"
           },
           "service_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "service_schedule_id": {
             "format": "uuid",
             "type": "string"
           },
@@ -3048,6 +3344,214 @@
           "work_record_id",
           "service_id",
           "completed_on"
+        ],
+        "type": "object"
+      },
+      "ServiceReminder": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "type": "string"
+          },
+          "completed_on": {
+            "description": "Last day of the visit. Omit while open. Only completed work earns credit.",
+            "format": "date",
+            "type": "string"
+          },
+          "display_name": {
+            "description": "Include at least one non-space character.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "distance_unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
+          "due_odometer": {
+            "description": "Absolute target in distance_unit, rounded to four decimal places after conversion.",
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "due_on": {
+            "description": "Calendar target for the next service.",
+            "format": "date",
+            "type": "string"
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "occurrence": {
+            "description": "One-based milestone number. One-time schedules use 1. Rolling rules omit this field.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "reading": {
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "schedule_kind": {
+            "enum": [
+              "rolling",
+              "fixed",
+              "one_time"
+            ],
+            "type": "string"
+          },
+          "service_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "service_name": {
+            "type": "string"
+          },
+          "service_schedule_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "owner",
+              "manufacturer"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "overdue",
+              "due",
+              "upcoming",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "work_record_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_schedule_id",
+          "vehicle_id",
+          "display_name",
+          "service_id",
+          "service_name",
+          "source",
+          "schedule_kind",
+          "as_of",
+          "status"
+        ],
+        "type": "object"
+      },
+      "ServiceReminders": {
+        "additionalProperties": false,
+        "properties": {
+          "reminders": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceReminder"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "reminders"
+        ],
+        "type": "object"
+      },
+      "ServiceSchedule": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor_on": {
+            "description": "Calendar origin for the first limit. Otherwise use the vehicle’s first day in service.",
+            "format": "date",
+            "type": "string"
+          },
+          "distance_unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
+          "enabled": {
+            "default": false,
+            "description": "Include this rule in fleet reminders.",
+            "type": "boolean"
+          },
+          "first_distance": {
+            "exclusiveMaximum": 10000000000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "first_months": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "interval_distance": {
+            "exclusiveMaximum": 10000000000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "interval_months": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "notes": {
+            "type": "string"
+          },
+          "schedule_kind": {
+            "enum": [
+              "rolling",
+              "fixed",
+              "one_time"
+            ],
+            "type": "string"
+          },
+          "service_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "owner",
+              "manufacturer"
+            ],
+            "type": "string"
+          },
+          "vehicle_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "vehicle_id",
+          "service_id",
+          "source",
+          "schedule_kind",
+          "enabled"
         ],
         "type": "object"
       },
@@ -4081,7 +4585,7 @@
           },
           "services": {
             "items": {
-              "$ref": "#/components/schemas/Performed"
+              "$ref": "#/components/schemas/PerformedInput"
             },
             "type": "array"
           },
@@ -4763,6 +5267,34 @@
             }
           }
         }
+      },
+      "InvalidSchedule": {
+        "description": "Check source, units and limits. A credited rule keeps its targets.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "a recurring schedule needs an interval in months or distance"
+            }
+          }
+        }
+      },
+      "ScheduleInUse": {
+        "description": "Disable the rule or correct the linked milestone credits first.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Unprocessable Entity",
+              "detail": "another active record still references this entry"
+            }
+          }
+        }
       }
     }
   },
@@ -4813,12 +5345,16 @@
       "description": "Record in-house jobs and third-party visits, including their actual services, participants and outcomes. Attach invoices and photos using work_record_id."
     },
     {
+      "name": "Service schedules",
+      "description": "Keep factory and owner rules side by side. Enable the ones to follow. Attach handbook pages using service_schedule_id."
+    },
+    {
       "name": "Measurements",
       "description": "Choose site metrics, then submit one or more readings taken together. Attach a report to the set or a photo to an individual reading."
     },
     {
       "name": "Media",
-      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading, registration, work record, squawk, measurement set or result it supports. Use a separate creation key for each request."
+      "description": "Upload an original once. Attach its ID to each vehicle, fill, reading, registration, work record, squawk, service schedule, measurement set or result it supports. Use a separate creation key for each request."
     }
   ],
   "paths": {
@@ -8100,7 +8636,9 @@
                       "work_record_id": "01947b6a-cb00-7000-8000-000000000024",
                       "completed_on": "2026-04-16",
                       "service_id": "01947b6a-cb00-7000-8000-000000000020",
-                      "notes": "Filter replaced"
+                      "notes": "Filter replaced",
+                      "service_schedule_id": "01947b6a-cb00-7000-8000-000000000040",
+                      "occurrence": 1
                     }
                   ]
                 }
@@ -8132,7 +8670,7 @@
           "Work records"
         ],
         "summary": "Record a job or shop visit",
-        "description": "Choose in_house with optional technician IDs, external with an optional workshop ID, or unknown. List each performed service and attempted squawk once. Link existing readings on the vehicle for intake and return. Include completed_on for a finished visit.\n\nMinimum role is **member**.",
+        "description": "Choose in_house with optional technician IDs, external with an optional workshop ID, or unknown. List each performed service and attempted squawk once. Link existing readings on the vehicle for intake and return. Include completed_on for a finished visit. On a completed visit, include service_schedule_id and occurrence together for each fixed or one-time milestone. Rolling rules use service_id alone.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -8304,7 +8842,7 @@
           "Work records"
         ],
         "summary": "Correct or complete a visit",
-        "description": "Use the individual GET and quoted ETag. Keep the vehicle ID. Replace all fields together. Repeat existing lists or send [] to clear them. A completed visit earns credit for listed services. It leaves squawk closure and release to separate decisions.\n\nMinimum role is **member**.",
+        "description": "Use the individual GET and quoted ETag. Keep the vehicle ID. Replace all fields together. Repeat existing lists or send [] to clear them. A completed visit earns credit for listed services. It leaves squawk closure and release to separate decisions. On a completed visit, include service_schedule_id and occurrence together for each fixed or one-time milestone. Rolling rules use service_id alone.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -8352,7 +8890,9 @@
                 "services": [
                   {
                     "service_id": "01947b6a-cb00-7000-8000-000000000020",
-                    "notes": "Filter replaced"
+                    "notes": "Filter replaced",
+                    "service_schedule_id": "01947b6a-cb00-7000-8000-000000000040",
+                    "occurrence": 1
                   }
                 ],
                 "squawks": [
@@ -9002,7 +9542,7 @@
           "Media"
         ],
         "summary": "Attach a file to a record",
-        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id, registration_id, work_record_id, squawk_id, measurement_set_id or measurement_id. Use measurement_set_id for a lab report or measurement_id for a single result. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
+        "description": "Use the media ID from an upload. Supply exactly one of vehicle_id, odometer_reading_id, fuel_fill_id, registration_id, work_record_id, squawk_id, service_schedule_id, measurement_set_id or measurement_id. Use measurement_set_id for a lab report or measurement_id for a single result. Attach a notice to the expiring term and a receipt to the confirmed renewal. A file can have a different caption on each record.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -10395,6 +10935,473 @@
           },
           "422": {
             "$ref": "#/components/responses/LastMeasurement"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/service-reminders": {
+      "get": {
+        "operationId": "listServiceReminders",
+        "tags": [
+          "Service schedules"
+        ],
+        "summary": "Check fleet service reminders",
+        "description": "One entry per enabled rule on an active vehicle and service, excluding completed one-time work. Either limit can make work due or overdue. Unknown means a comparison lacks evidence and no known limit is due. Use as_of and observed_on to judge freshness. Sorted by vehicle name and ID, service name and schedule ID.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "responses": {
+          "200": {
+            "description": "Check fleet service reminders.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceReminders"
+                },
+                "example": {
+                  "reminders": [
+                    {
+                      "service_schedule_id": "01947b6a-cb00-7000-8000-000000000040",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "display_name": "Example",
+                      "service_id": "01947b6a-cb00-7000-8000-000000000020",
+                      "service_name": "Oil change",
+                      "source": "manufacturer",
+                      "schedule_kind": "fixed",
+                      "as_of": "2026-06-15",
+                      "work_record_id": "01947b6a-cb00-7000-8000-000000000024",
+                      "completed_on": "2026-04-16",
+                      "reading": 32010,
+                      "unit": "mi",
+                      "observed_on": "2026-06-14",
+                      "distance_unit": "mi",
+                      "status": "upcoming",
+                      "occurrence": 2,
+                      "due_odometer": 50000
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/service-schedules": {
+      "get": {
+        "operationId": "listServiceSchedules",
+        "tags": [
+          "Service schedules"
+        ],
+        "summary": "List vehicle service schedules",
+        "description": "Includes disabled rules. Up to 50 per page, enabled first, then by service ID and schedule ID. Continue with next_offset.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List vehicle service schedules.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScheduleHistory"
+                },
+                "example": {
+                  "schedules": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000040",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "service_id": "01947b6a-cb00-7000-8000-000000000020",
+                      "source": "manufacturer",
+                      "schedule_kind": "fixed",
+                      "first_distance": 30000,
+                      "interval_distance": 20000,
+                      "distance_unit": "mi",
+                      "enabled": true
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/service-schedules": {
+      "post": {
+        "operationId": "createServiceSchedule",
+        "tags": [
+          "Service schedules"
+        ],
+        "summary": "Define a service schedule",
+        "description": "Pick an active service and vehicle. Rolling intervals restart after completed work. Fixed milestones count from the original targets. One-time rules use first limits only. A first limit replaces both recurring limits on the first cycle. With no completed work a rolling rule needs an explicit first limit or anchor to establish that cycle. Enable each rule to include it in reminders.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000140"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "service_id": "01947b6a-cb00-7000-8000-000000000020",
+                "source": "manufacturer",
+                "schedule_kind": "fixed",
+                "first_distance": 30000,
+                "interval_distance": 20000,
+                "distance_unit": "mi",
+                "enabled": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/service-schedules/01947b6a-cb00-7000-8000-000000000040"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000040"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidSchedule"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/service-schedules/{id}": {
+      "get": {
+        "operationId": "getServiceSchedule",
+        "tags": [
+          "Service schedules"
+        ],
+        "summary": "Read a service schedule",
+        "description": "Save the rule and its quoted ETag for correction or withdrawal.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000040"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a service schedule.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceSchedule"
+                },
+                "example": {
+                  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                  "service_id": "01947b6a-cb00-7000-8000-000000000020",
+                  "source": "manufacturer",
+                  "schedule_kind": "fixed",
+                  "first_distance": 30000,
+                  "interval_distance": 20000,
+                  "distance_unit": "mi",
+                  "enabled": true
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "replaceServiceSchedule",
+        "tags": [
+          "Service schedules"
+        ],
+        "summary": "Correct a service schedule",
+        "description": "Send the entire rule with its quoted ETag. Keep vehicle_id and service_id. To change the targets of a credited milestone, disable the old rule and create a new one.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000040"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScheduleInput"
+              },
+              "example": {
+                "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                "service_id": "01947b6a-cb00-7000-8000-000000000020",
+                "source": "manufacturer",
+                "schedule_kind": "fixed",
+                "first_distance": 30000,
+                "interval_distance": 20000,
+                "distance_unit": "mi",
+                "enabled": true,
+                "notes": "See the maintenance booklet."
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidSchedule"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawServiceSchedule",
+        "tags": [
+          "Service schedules"
+        ],
+        "summary": "Withdraw a service schedule",
+        "description": "Send the quoted ETag and no body. Hides the rule and its attachment links. Disable a rule with milestone credits to keep its history.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000040"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/ScheduleInUse"
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"

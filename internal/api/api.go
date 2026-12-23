@@ -109,6 +109,13 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"DELETE /api/v1/workshops/{id}": {store.Admin, withdrawRecord(s, workshops.Retire)},
 		"GET /api/v1/technicians":       {store.Viewer, listRecords(s, store.Technicians, directory)},
 
+		"GET /api/v1/service-reminders":               {store.Viewer, listRecords(s, store.ServiceReminders, reminders)},
+		"GET /api/v1/vehicles/{id}/service-schedules": {store.Viewer, listHistory(s, store.ScheduleHistory, schedulePage)},
+		"POST /api/v1/service-schedules":              {store.Member, createRecord(s, store.CreateSchedule)},
+		"GET /api/v1/service-schedules/{id}":          {store.Viewer, readRecord(s, store.Schedule)},
+		"PUT /api/v1/service-schedules/{id}":          {store.Member, editRecord(s, store.ReplaceSchedule)},
+		"DELETE /api/v1/service-schedules/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawSchedule)},
+
 		"GET /api/v1/vehicles/{id}/work-records":    {store.Viewer, listHistory(s, store.WorkHistory, visitPage)},
 		"GET /api/v1/vehicles/{id}/service-credits": {store.Viewer, listHistory(s, store.ServiceCredits, creditPage)},
 		"POST /api/v1/work-records":                 {store.Member, createRecord(s, store.CreateWorkRecord)},

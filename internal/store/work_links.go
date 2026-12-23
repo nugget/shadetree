@@ -1,7 +1,9 @@
 package store
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -17,7 +19,19 @@ import (
 func saveLinks(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, r work.Record) error {
 	services := make([]pgtype.UUID, len(r.Services))
 	notes := make([]string, len(r.Services))
-	for i, s := range r.Services {
+	rules := make([]*pgtype.UUID, len(r.Services))
+	occurrences := make([]*int32, len(r.Services))
+	// Visits can credit several rules. Lock them in service order even
+	// when two clients supply their lists in a different order.
+	performed := slices.Clone(r.Services)
+	slices.SortFunc(performed, func(a, b work.Performed) int { return bytes.Compare(a.ServiceID.Bytes[:], b.ServiceID.Bytes[:]) })
+	for i, s := range performed {
+		if s.ServiceScheduleID != nil {
+			if err := checkMilestone(ctx, tx, id, r.VehicleID, s); err != nil {
+				return err
+			}
+			rules[i], occurrences[i] = s.ServiceScheduleID, s.Occurrence
+		}
 		services[i], notes[i] = s.ServiceID, s.Notes
 	}
 	previous := make([]pgtype.UUID, len(old.Services))
@@ -49,10 +63,14 @@ func saveLinks(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, r work.Recor
 		if _, err := tx.Exec(ctx, `WITH removed AS (
             UPDATE public.work_record_services SET deleted=now()
             WHERE work_record_id=$1 AND deleted IS NULL AND service_id<>ALL($2::uuid[]))
-            INSERT INTO public.work_record_services AS link (work_record_id,service_id,notes)
-            SELECT $1,k,n FROM unnest($2::uuid[],$3::text[]) AS items(k,n)
-            ON CONFLICT(work_record_id,service_id) DO UPDATE SET deleted=NULL,notes=excluded.notes
-            WHERE link.deleted IS NOT NULL OR link.notes<>excluded.notes`, id, services, notes); err != nil {
+            INSERT INTO public.work_record_services AS link (work_record_id,service_id,notes,service_schedule_id,occurrence,schedule_vehicle_id)
+            SELECT $1,k,n,p,o,CASE WHEN p IS NOT NULL THEN $6::uuid END
+            FROM unnest($2::uuid[],$3::text[],$4::uuid[],$5::integer[]) AS items(k,n,p,o)
+            ON CONFLICT(work_record_id,service_id) DO UPDATE SET deleted=NULL,notes=excluded.notes,
+                service_schedule_id=excluded.service_schedule_id,occurrence=excluded.occurrence,
+                schedule_vehicle_id=excluded.schedule_vehicle_id
+            WHERE link.deleted IS NOT NULL OR (link.notes,link.service_schedule_id,link.occurrence)
+                IS DISTINCT FROM (excluded.notes,excluded.service_schedule_id,excluded.occurrence)`, id, services, notes, rules, occurrences, r.VehicleID); err != nil {
 			return recordError(err)
 		}
 	}
@@ -102,6 +120,32 @@ func checkTargets(ctx context.Context, tx pgx.Tx, query string, old, next []pgty
 	}
 	if len(ids) != len(added) {
 		return validation.Error("use active services and accounts and visible squawks on this vehicle")
+	}
+	return nil
+}
+
+// Check against the locked rule before assigning credit. A withdrawn visit
+// frees its milestone without losing the original attribution.
+func checkMilestone(ctx context.Context, tx pgx.Tx, visit, vehicle pgtype.UUID, s work.Performed) error {
+	var kind string
+	err := tx.QueryRow(ctx, `SELECT schedule_kind FROM public.service_schedules
+        WHERE id=$1 AND vehicle_id=$2 AND service_id=$3 AND deleted IS NULL FOR NO KEY UPDATE`,
+		s.ServiceScheduleID, vehicle, s.ServiceID).Scan(&kind)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return validation.Error("use a retained schedule for this vehicle and service")
+	}
+	if err != nil {
+		return recordError(err)
+	}
+	if kind != "fixed" && (kind != "one_time" || *s.Occurrence != 1) {
+		return validation.Error("credit a fixed milestone or occurrence 1 of a one-time schedule")
+	}
+	var duplicate bool
+	if err := tx.QueryRow(ctx, "SELECT EXISTS("+activeMilestones+" AND l.occurrence=$2 AND w.id<>$3)", s.ServiceScheduleID, s.Occurrence, visit).Scan(&duplicate); err != nil {
+		return recordError(err)
+	}
+	if duplicate {
+		return validation.Error("another visit already credits this milestone")
 	}
 	return nil
 }

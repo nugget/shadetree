@@ -31,6 +31,7 @@ func TestWritableShape(t *testing.T) {
 		reflect.TypeFor[pgtype.UUID](): "uuid",
 		reflect.TypeFor[pgtype.Date](): "date",
 		reflect.TypeFor[time.Time]():   "timestamp with time zone",
+		reflect.TypeFor[int32]():       "integer",
 		reflect.TypeFor[int16]():       "smallint",
 		reflect.TypeFor[bool]():        "boolean",
 		reflect.TypeFor[string]():      "text",
@@ -38,6 +39,7 @@ func TestWritableShape(t *testing.T) {
 	}
 	// pgtype.Numeric carries the value but does not declare column precision.
 	numerics := map[string]string{
+		"first_distance": "numeric(14,4)", "interval_distance": "numeric(14,4)",
 		"review_odometer": "numeric(14,4)", "reading": "numeric(14,4)", "value": "numeric",
 		"volume": "numeric(9,4)", "cost": "numeric(14,4)",
 		"latitude": "numeric(9,6)", "longitude": "numeric(9,6)",
@@ -48,6 +50,8 @@ func TestWritableShape(t *testing.T) {
 		table string
 		typ   reflect.Type
 	}{
+		{"service_schedules", reflect.TypeFor[work.Schedule]()},
+		{"work_record_services", reflect.TypeFor[work.Performed]()},
 		{"services", reflect.TypeFor[work.Service]()},
 		{"workshops", reflect.TypeFor[work.Workshop]()},
 		{"work_records", reflect.TypeFor[work.Visit]()},
@@ -94,6 +98,7 @@ func TestWritableShape(t *testing.T) {
    FROM pg_attribute WHERE attrelid=$1::regclass AND attnum>0 AND NOT attisdropped
    AND attgenerated = ''
    AND attname NOT IN ('id','added','changed','deleted','added_by','changed_by')
+   AND NOT ($1::regclass='public.work_record_services'::regclass AND attname IN ('work_record_id','schedule_vehicle_id'))
    AND NOT ($2::boolean AND attname='measurement_set_id')
    AND NOT ($1::regclass='public.squawks'::regclass AND attname IN ('event_id','event_phase'))`, "public."+tt.table, tt.table == "measurements")
 			if err != nil {

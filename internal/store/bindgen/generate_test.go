@@ -57,10 +57,11 @@ import (
 		{"registration", "registrations", "g", reflect.TypeFor[vehicle.Registration](), []string{"vehicle_id"}},
 		{"renewal", "", "n", reflect.TypeFor[vehicle.RegistrationRenewal](), nil},
 		{"metadata", "media", "m", reflect.TypeFor[media.Metadata](), nil},
-		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id"}},
+		{"attachment", "media_attachments", "a", reflect.TypeFor[media.HistoryAttachment](), []string{"media_id", "vehicle_id", "fuel_fill_id", "odometer_reading_id", "registration_id", "work_record_id", "squawk_id", "measurement_id", "measurement_set_id", "service_schedule_id"}},
 		{"metric", "metrics", "k", reflect.TypeFor[measurement.Metric](), []string{"result_kind"}},
 		{"observation", "measurement_sets", "s", reflect.TypeFor[measurement.Observation](), []string{"vehicle_id"}},
 		{"result", "measurements", "m", reflect.TypeFor[measurement.Result](), nil},
+		{"schedule", "service_schedules", "p", reflect.TypeFor[work.Schedule](), []string{"vehicle_id", "service_id"}},
 		{"service", "services", "s", reflect.TypeFor[work.Service](), nil},
 		{"workshop", "workshops", "w", reflect.TypeFor[work.Workshop](), nil},
 		{"visit", "work_records", "w", reflect.TypeFor[work.Visit](), []string{"vehicle_id"}},
@@ -74,7 +75,7 @@ import (
 	// These child rows are written in sets under their parent's version.
 	// PostgreSQL assigns their IDs. Timeline entries are append-only.
 	grants.WriteString(`
-        {"public.work_record_services", []string{"work_record_id","service_id","notes"}, []string{"notes","deleted"}},
+        {"public.work_record_services", []string{"work_record_id","service_id","notes","service_schedule_id","occurrence","schedule_vehicle_id"}, []string{"notes","deleted","service_schedule_id","occurrence","schedule_vehicle_id"}},
         {"public.work_record_squawks", []string{"work_record_id","vehicle_id","squawk_id","outcome"}, []string{"outcome","deleted"}},
         {"public.work_record_technicians", []string{"work_record_id","user_id"}, []string{"deleted"}},
         {"public.squawk_updates", []string{"squawk_id","user_id","kind","notes"}, nil},`)
@@ -191,7 +192,7 @@ func %sArgs(id pgtype.UUID, v %s) []any {
 	}
 	// Withdrawal is a separate operation, never a client-writable field.
 	switch b.table {
-	case "fuel_fills", "odometer_readings", "registrations", "media", "media_attachments", "workshops", "services", "work_records", "squawks", "measurement_sets", "metrics", "measurements":
+	case "fuel_fills", "odometer_readings", "registrations", "media", "media_attachments", "workshops", "services", "work_records", "squawks", "measurement_sets", "metrics", "measurements", "service_schedules":
 		writable = append(writable, "deleted")
 	}
 	fmt.Fprintf(grants, "{%q, %#v, %#v},\n", "public."+b.table, insert, writable)

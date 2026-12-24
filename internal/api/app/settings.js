@@ -1,4 +1,5 @@
-import {$, Notice, read, report, request, start} from './shell.js';
+import {$, Notice, read, report, request} from './shell.js';
+import {startSettings} from './vehicles.js';
 import {colorField, previewAccent} from './color.js';
 
 const form = $('#settings');
@@ -63,7 +64,7 @@ function imageEditor(key) {
 
 const editors = [];
 
-start(async () => {
+startSettings(async () => {
   let {data, version} = await read('site/settings');
   const inputs = form.querySelectorAll('input[name]');
   function populate() {

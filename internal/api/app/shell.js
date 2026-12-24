@@ -158,24 +158,12 @@ export function rememberContext(user, id) {
   }
 }
 
-async function returnLink(user) {
-  const back = $('#return');
-  back.hidden = false;
+export function rememberedContext(user) {
   const key = 'shadetree.context.' + user.id;
-  let id;
   try {
-    id = sessionStorage.getItem(key) ?? localStorage.getItem(key);
+    return sessionStorage.getItem(key) ?? localStorage.getItem(key);
   } catch {
-    return;
-  }
-  if (!/^[a-f0-9-]{36}$/.test(id)) return;
-  try {
-    const {data} = await read('vehicles/' + id);
-    back.href = '/app/vehicle/' + id;
-    back.querySelector('.mark').hidden = true;
-    back.querySelector('span').textContent = data.display_name;
-  } catch {
-    // Leave the fleet link intact if the previous vehicle is unavailable.
+    return '';
   }
 }
 
@@ -183,7 +171,6 @@ function navigation(user) {
   if (location.pathname === '/') rememberContext(user, '');
   const settings = $('.settings');
   if (!settings) return;
-  returnLink(user);
   const section = [...document.querySelectorAll('.sections a')].find(a => a.pathname === location.pathname);
   if (section) {
     section.setAttribute('aria-current', 'page');

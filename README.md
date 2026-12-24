@@ -16,9 +16,10 @@ trace the last oil change back to the invoice and see when the next one is due.
 
 With [browser access](docs/install.md#browser-sign-in) enabled, open the
 workshop's HTTPS address, such as `https://garage.example/`, to sign in
-with a passkey and browse the fleet. Switch vehicles in the header or
-select the workshop name to return to the fleet. Adjust the vehicle
-picker's row colors separately in each browser. Each vehicle has a logbook
+with a passkey and browse the fleet. Switch vehicles from any page,
+including settings, or select the workshop name to return to the fleet.
+Adjust the vehicle picker's row colors separately in each browser.
+Each vehicle has a logbook
 and downloadable originals. Members and administrators can add dated
 notes and attach photos, scans and exports.
 Uploading an export preserves the file. It does not create fuel or service records.

@@ -1,4 +1,5 @@
-import {$, applyAppearance, read, request, start} from './shell.js';
+import {$, applyAppearance, read, request} from './shell.js';
+import {startSettings} from './vehicles.js';
 
 export function accessSummary(browsers, keys) {
   const summary = $('#access-summary');
@@ -22,7 +23,7 @@ function summarize(data) {
 }
 
 export function startPersonal(show) {
-  start(async (user, preferences) => {
+  startSettings(async (user, preferences, header) => {
     for (const name of document.querySelectorAll('[data-person]')) name.textContent = $('#person').textContent;
     for (const role of document.querySelectorAll('[data-role]')) role.textContent = $('#role').textContent;
     summarize(preferences.data);
@@ -30,7 +31,7 @@ export function startPersonal(show) {
     access().catch(() => {
       // Counts are optional outside Security. Leave the descriptive label in place.
     });
-    return show(user, preferences);
+    return show(user, preferences, header);
   });
 }
 

@@ -1,4 +1,5 @@
-import {$, creator, element, read, report, request, setPerson, start} from './shell.js';
+import {$, creator, element, read, report, request, setPerson} from './shell.js';
+import {startSettings} from './vehicles.js';
 
 const list = 'admin/users';
 const editor = $('#editor');
@@ -53,7 +54,7 @@ async function run(operation) {
   }
 }
 
-start(async actor => {
+startSettings(async actor => {
   async function refresh() {
     const {data} = await read(list);
     $('#users').replaceChildren(...data.users.map(user => {

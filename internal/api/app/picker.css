@@ -30,7 +30,7 @@
   .vehicle-choices small { font-size: var(--caption); line-height: 1.25; margin-top: .1rem; color: var(--detail, var(--quiet)); }
 
   /* One vehicle supplies its own fill and text colors. The check stays
-     independent of the preview, so it always identifies the current page. */
+     independent of the preview, so it always identifies the selection. */
   .vehicle-choices a:is(:active, :focus-visible, .preview, .sample), .picker[data-all] .vehicle-choices .colored {
     background: var(--fill, var(--highlight)); color: var(--text, var(--ink)); --detail: var(--meta);
   }

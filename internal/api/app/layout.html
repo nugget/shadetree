@@ -22,7 +22,7 @@
     <div class="toolbar">
       <div id="workspace" class="workspace compact-thumbs" hidden>
         <button id="switcher" class="context switcher" popovertarget="picker" hidden>
-          <span class="sr-only">Switch vehicle, current view </span>
+          <span class="sr-only">Switch vehicle, selected </span>
           <img class="mark" src="{{.LogomarkURL}}" alt="">
           <span id="context" class="context-label">Fleet</span>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -56,10 +56,6 @@
           </div>
           <div id="choices" class="vehicle-choices"></div>
         </nav>
-        <a id="return" class="context" href="/" hidden>
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
-          <img class="mark" src="{{.LogomarkURL}}" alt=""><span class="context-label">Fleet</span>
-        </a>
       </div>
       <a class="brand" href="/" title="{{.Name}} home">
         <strong>{{.Name}}</strong><span>{{.ShortName}}</span>

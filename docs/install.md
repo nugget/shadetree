@@ -398,7 +398,8 @@ their places when they return to service.
 
 Administrators also see **Site settings**.
 On phones, choose a section from the list and use the settings link above it
-to return to the list. The header links back to your vehicle or the fleet.
+to return to the list. The header keeps your vehicle or fleet selected.
+Open the picker to return to that selection or switch to another vehicle.
 The engine outline reserves space for notifications. It has no live status.
 
 If you open a bookmark while signed out, sign in to continue to that page.

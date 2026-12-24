@@ -196,9 +196,10 @@ func browserArea(t *testing.T, area string) {
 	pin := sha256.Sum256(server.Certificate().RawSubjectPublicKeyInfo)
 	ctx, cancel := context.WithTimeout(t.Context(), 75*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", "../../scripts/browser/"+area+".mjs")
+	cmd := exec.CommandContext(ctx, "node", "../../scripts/browser/run.mjs")
 	cmd.Stdin = strings.NewReader(link.URL)
-	cmd.Env = append(os.Environ(), "TEST_PROFILE="+t.TempDir(), "TEST_CERT="+base64.StdEncoding.EncodeToString(pin[:]))
+	cmd.Env = append(os.Environ(), "TEST_AREA="+area, "TEST_PROFILE="+t.TempDir(),
+		"TEST_CERT="+base64.StdEncoding.EncodeToString(pin[:]))
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("browser workflow failed: %v", err)

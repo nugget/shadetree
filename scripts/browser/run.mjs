@@ -1,0 +1,11 @@
+// The test server selects exactly one workflow for this disposable profile.
+const workflows = {
+  preferences: () => import('./preferences.mjs'),
+  timeline: () => import('./timeline.mjs'),
+  fillups: () => import('./fillups.mjs'),
+  media: () => import('./media.mjs'),
+  administration: () => import('./administration.mjs')
+};
+const area = process.env.TEST_AREA;
+if (!Object.hasOwn(workflows, area)) throw new Error('Unknown browser area');
+await workflows[area]();

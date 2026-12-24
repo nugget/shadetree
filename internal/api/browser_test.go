@@ -18,23 +18,6 @@ import (
 	"github.com/nugget/shadetree/internal/store"
 )
 
-var browserPagePaths = []string{
-	"/{$}", "/app/vehicle/{id}", "/app/media/{id}", "/app/media.js", "/app/file.js", "/app/reader.js",
-	"/app/vehicle/{id}/fuel", "/app/vehicle/{id}/fuel/new",
-	"/app/work/{id}", "/app/work.js", "/app/work.css",
-	"/app/vehicle/{id}/timeline", "/app/timeline.js", "/app/overview.js", "/app/activity.js", "/app/activity.css",
-	"/app/fuel.js", "/app/fuel-history.js", "/app/fillup.js", "/app/fuel.css",
-	"/app/exifr.js", "/app/fill-draft.js", "/app/fill-photos.js", "/app/photo-data.js", "/app/fill-stop.js",
-	"/app/fill-map.js", "/app/street-map.js", "/app/fill-checks.js",
-	"/app/maplibre-gl.mjs", "/app/maplibre-gl-worker.mjs", "/app/maplibre/LICENSE",
-	"/app/preferences", "/app/preferences/profile", "/app/preferences/appearance", "/app/preferences/security",
-	"/app/preferences/vehicles", "/app/profile.js", "/app/personal.js", "/app/order.js", "/app/reorder.js", "/app/settings.css",
-	"/app/settings", "/app/settings/identity", "/app/settings/contact", "/app/settings/defaults", "/app/settings/accounts",
-	"/app/vehicles.js", "/app/picker.js", "/app/picker.css", "/app/appearance.js", "/app/color.js", "/app/image.js",
-	"/app/format.js", "/app/session.js", "/app/shell.js", "/app/vehicle.js", "/app/fleet.js",
-	"/app/preferences.js", "/app/accounts.js", "/app/settings.js", "/app/styles.css",
-}
-
 func TestBrowserPages(t *testing.T) {
 	t.Parallel()
 	b, owner, _ := webFixture(t)
@@ -43,7 +26,7 @@ func TestBrowserPages(t *testing.T) {
 		t.Fatal(err)
 	}
 	off := New(nil, slog.New(slog.DiscardHandler))
-	for _, pattern := range browserPagePaths {
+	for pattern := range (server{}).browserRoutes() {
 		path := strings.NewReplacer("{id}", carID, "{$}", "").Replace(pattern)
 		request(t, off, 404, "GET", path, "", "", "")
 		rec := request(t, b.h, 200, "GET", path, "", "", "")
@@ -68,6 +51,12 @@ func TestBrowserPages(t *testing.T) {
 			}
 			continue
 		}
+		if path == "/app/exifr/LICENSE" {
+			if rec.Body.Len() == 0 {
+				t.Fatal("missing exifr license")
+			}
+			continue
+		}
 		if path == "/app/maplibre/LICENSE" {
 			if !strings.Contains(rec.Body.String(), "MapLibre contributors") {
 				t.Fatal("missing MapLibre license")
@@ -77,7 +66,15 @@ func TestBrowserPages(t *testing.T) {
 		if strings.HasSuffix(path, ".js") || strings.HasSuffix(path, ".css") {
 			continue
 		}
-		if h.Get("Cache-Control") != "no-store" || !strings.Contains(rec.Body.String(), "<main hidden>") ||
+		fuel := strings.HasPrefix(path, "/app/vehicle/") && !strings.HasSuffix(path, "/timeline")
+		if strings.Contains(rec.Body.String(), `href="/app/fuel.css"`) != fuel {
+			t.Fatalf("wrong fuel stylesheet dependency at %s", path)
+		}
+		main := "<main hidden>"
+		if path == "/api/v1/auth/" {
+			main = "<main class="
+		}
+		if h.Get("Cache-Control") != "no-store" || !strings.Contains(rec.Body.String(), main) ||
 			strings.Contains(rec.Body.String(), "private-reader") || strings.Contains(rec.Body.String(), carID) {
 			t.Fatalf("unexpected public content at %s", path)
 		}

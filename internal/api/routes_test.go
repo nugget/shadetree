@@ -54,13 +54,10 @@ func checkRegisteredRoutes(t *testing.T, s server) {
 		for pattern := range s.webRoutes() {
 			want[pattern] = true
 		}
-		for _, path := range browserPagePaths {
+		for path := range s.browserRoutes() {
 			want["GET "+path] = true
 		}
 		want["GET /app/accounts"] = true
-		want["GET /app/exifr/LICENSE"] = true
-		want["GET /api/v1/auth/{$}"] = true
-		want["GET /api/v1/auth/auth.js"] = true
 	}
 	for _, pattern := range s.routes().patterns {
 		if !want[pattern] {

@@ -81,6 +81,27 @@
 }
 
 @layer components {
+  .compact-status [role=status] { padding: 0; }
+  .disclosure { cursor: pointer; list-style: none; font-size: var(--label); }
+  .disclosure::-webkit-details-marker { display: none; }
+  .disclosure:hover { background: var(--subtle); }
+  .disclosure::after {
+    content: ''; width: .45rem; height: .45rem; border: solid var(--quiet);
+    border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg);
+  }
+  details[open] > .disclosure::after { transform: rotate(45deg); }
+
+  .record-fields {
+    display: grid; grid-template-columns: minmax(5rem, 9rem) 1fr; align-items: baseline;
+    gap: var(--tight) var(--gap); font-size: var(--label); font-variant-numeric: tabular-nums;
+    padding: 0 var(--tight) var(--space);
+  }
+  .record-fields dt { font-size: var(--small); color: var(--quiet); }
+  .record-fields dd { white-space: pre-wrap; }
+  @media (max-width: 60rem) {
+    .record-fields { grid-template-columns: 32% 1fr; padding-inline: 0; }
+  }
+
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .wrap { max-width: 76rem; padding-inline: var(--gutter); margin: auto; }
   .row, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--gap); }
@@ -117,6 +138,14 @@
     flex: none; width: var(--icon-size, 1.25rem); height: var(--icon-size, 1.25rem);
     fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
   }
+
+  .section-link {
+    display: inline-flex; gap: .25rem; align-items: center; justify-self: start;
+    min-height: 1.5rem; font-weight: var(--strong); text-decoration: none; color: var(--ink);
+  }
+  .section-link:hover { text-decoration: underline; }
+  .section-link .icon { color: var(--quiet); }
+
   .avatar {
     display: grid; place-items: center; overflow: hidden; flex: none;
     height: var(--touch); width: var(--touch); padding: 0; border-radius: 50%;
@@ -155,7 +184,6 @@
   .file-button input { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .dropping { outline: 2px dashed var(--ink); outline-offset: 3px; border-radius: var(--radius); }
   .image-editor { overscroll-behavior: contain; }
-  .image-editor [role=status] { padding: 0; }
   .crop { gap: var(--gap); }
   .crop canvas {
     display: block; justify-self: center; width: 100%; height: auto;
@@ -314,10 +342,10 @@
     .file-detail { grid-template-columns: minmax(0, 1fr) minmax(17rem, 30%); }
   }
   .file-metadata dd { font-variant-numeric: tabular-nums; }
-  .preview { overflow: auto; border-radius: var(--radius); }
-  .preview img { display: block; max-width: 100%; margin-inline: auto; }
-  .preview.actual { max-height: 75dvh; }
-  .preview.actual img { max-width: none; }
+  .file-preview { overflow: auto; border-radius: var(--radius); }
+  .file-preview img { display: block; max-width: 100%; margin-inline: auto; }
+  .file-preview.actual { max-height: 75dvh; }
+  .file-preview.actual img { max-width: none; }
 
   .reader { display: grid; gap: var(--gap); }
   .reader-controls { gap: var(--tight); font-variant-numeric: tabular-nums; }
@@ -351,7 +379,7 @@
   .signin .brand img { max-height: 3rem; max-width: min(9rem, 35%); object-fit: contain; border-radius: .35rem; }
   .signin h1 { font-size: 1.35rem; letter-spacing: -.025em; }
   .signin .primary { padding-block: .8rem; font-size: 1rem; }
-  .signin [role=status] { color: var(--quiet); padding: 0; }
+  .signin [role=status] { color: var(--quiet); }
   .signin section { border-top: 1px solid var(--line); padding-top: var(--space); gap: var(--gap); }
   .signin summary { cursor: pointer; font-size: var(--label); color: var(--link); font-weight: var(--medium); }
   .signin details p { margin-top: var(--gap); font-size: var(--label); }

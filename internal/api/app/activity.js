@@ -120,7 +120,7 @@ async function detail(item, vehicle, filters) {
     if (item.reading != null && (item.reading !== reading.reading || item.unit !== reading.unit ||
       item.observed_on !== reading.observed_on)) return changed();
   }
-  const fields = element('dl', null, 'fill-detail');
+  const fields = element('dl', null, 'record-fields');
   function add(label, value) {
     if (value == null || value === '') return;
     fields.append(element('dt', label), element('dd', value));
@@ -192,7 +192,7 @@ async function detail(item, vehicle, filters) {
 export function disclosure(item, vehicle, summary, filters) {
   const row = element('details');
   row.append(summary);
-  const body = element('div', null, 'record-body stack');
+  const body = element('div', null, 'record-body stack compact-status');
   row.append(body);
   let pending;
   row.ontoggle = async () => {
@@ -219,7 +219,7 @@ export function disclosure(item, vehicle, summary, filters) {
 
 export function activityRow(item, vehicle, added = false, filters) {
   const work = item.kind === 'work';
-  const summary = element(work ? 'a' : 'summary', null, 'activity-row');
+  const summary = element(work ? 'a' : 'summary', null, 'activity-row disclosure');
   const when = element('span', added ? instant(item.recorded_at) : calendar(item.day), 'activity-date');
   const type = element('span', kinds[item.kind][0], 'activity-kind');
   const info = element('span', null, 'activity-label');

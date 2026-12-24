@@ -557,7 +557,7 @@ async function checkFilePage() {
   await visible('#switcher .thumb img');
   await checkPage('file preview');
   await click('#zoom');
-  await visible('.preview.actual');
+  await visible('.file-preview.actual');
   await checkPage('actual size');
   await click('#zoom');
   // Keep the system clipboard untouched. Exercise both clipboard outcomes.

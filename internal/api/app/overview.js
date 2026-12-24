@@ -10,7 +10,7 @@ function stat(target, label, value, detail, href) {
 
 export function squawk(item, vehicle, outcome) {
   const held = ['restricted', 'grounded'].includes(item.impact) && !(item.released && item.released_by);
-  const summary = element('summary', null, 'report-row');
+  const summary = element('summary', null, 'report-row disclosure');
   const info = element('span');
   if (held) {
     const state = item.impact === 'grounded' ? 'Grounded' : 'Restricted';

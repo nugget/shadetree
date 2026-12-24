@@ -29,57 +29,64 @@ var mapPolicy = strings.Replace(referencePolicy, "connect-src 'self'", "connect-
 // A page navigation carries no session ID. Render only public identity here.
 // Each page loads its data through the same protected API as other clients.
 func (s server) browserPages(mux *routeMux) {
-	mux.HandleFunc("GET /{$}", s.appPage("app/fleet.html"))
-	mux.HandleFunc("GET /api/v1/auth/{$}", s.browserPage("signin/index.html", "signin/form.html"))
-	mux.HandleFunc("GET /app/vehicle/{id}", s.appPage("app/vehicle.html", "app/color.html", "app/image.html", "app/fuel.html"))
-	mux.HandleFunc("GET /app/vehicle/{id}/timeline", s.appPage("app/timeline.html", "app/fuel.html"))
-	mux.HandleFunc("GET /app/vehicle/{id}/fuel", s.appPage("app/fuel-history.html", "app/fuel.html"))
-	mux.HandleFunc("GET /app/vehicle/{id}/fuel/new", s.appPage("app/fillup.html", "app/fuel.html"))
-
-	mux.HandleFunc("GET /app/work/{id}", s.appPage("app/work.html", "app/fuel.html"))
-	mux.HandleFunc("GET /app/media/{id}", s.appPage("app/file.html"))
-
-	profile := s.appPage("app/sections.html", "app/personal.html", "app/profile.html", "app/image.html")
-	mux.HandleFunc("GET /app/preferences", profile)
-	mux.HandleFunc("GET /app/preferences/profile", profile)
-	for _, section := range []string{"appearance", "vehicles", "security"} {
-		mux.HandleFunc("GET /app/preferences/"+section, s.appPage("app/sections.html", "app/personal.html", "app/"+section+".html"))
+	for path, handler := range s.browserRoutes() {
+		mux.HandleFunc("GET "+path, handler)
 	}
-	identity := s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/identity.html", "app/color.html", "app/image.html")
-	mux.HandleFunc("GET /app/settings", identity)
-	mux.HandleFunc("GET /app/settings/identity", identity)
-	for _, section := range []string{"contact", "defaults"} {
-		mux.HandleFunc("GET /app/settings/"+section, s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/"+section+".html"))
-	}
-	mux.HandleFunc("GET /app/settings/accounts", s.appPage("app/sections.html", "app/site.html", "app/accounts.html"))
 	mux.HandleFunc("GET /app/accounts", s.public(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/app/settings/accounts", http.StatusPermanentRedirect)
 	}))
+}
 
-	mux.HandleFunc("GET /api/v1/auth/auth.js", browserAsset("signin/auth.js", "text/javascript"))
-	mux.HandleFunc("GET /app/exifr.js", browserAsset("exifr/lite.esm.js", "text/javascript"))
-	mux.HandleFunc("GET /app/exifr/LICENSE", browserAsset("exifr/LICENSE", "text/plain; charset=utf-8"))
-	mux.HandleFunc("GET /app/maplibre-gl.mjs", s.compressedScript(mapLibrary, referencePolicy))
-	mux.HandleFunc("GET /app/maplibre-gl-worker.mjs", s.compressedScript(mapWorker, mapPolicy))
-	mux.HandleFunc("GET /app/maplibre/LICENSE", browserAsset("maplibre/LICENSE.txt", "text/plain; charset=utf-8"))
-	mux.HandleFunc("GET /app/styles.css", browserAsset("app/styles.css", "text/css"))
-	mux.HandleFunc("GET /app/work.css", browserAsset("app/work.css", "text/css"))
-	mux.HandleFunc("GET /app/activity.css", browserAsset("app/activity.css", "text/css"))
-	mux.HandleFunc("GET /app/fuel.css", browserAsset("app/fuel.css", "text/css"))
-	mux.HandleFunc("GET /app/picker.css", browserAsset("app/picker.css", "text/css"))
-	mux.HandleFunc("GET /app/settings.css", browserAsset("app/settings.css", "text/css"))
+// Keep the public page and asset allowlist explicit. Embedding a new file
+// does not make it reachable until its route is registered here.
+func (s server) browserRoutes() map[string]http.HandlerFunc {
+	profile := s.appPage("app/sections.html", "app/personal.html", "app/profile.html", "app/image.html")
+	identity := s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/identity.html", "app/color.html", "app/image.html")
+	routes := map[string]http.HandlerFunc{
+		"/{$}":                       s.appPage("app/fleet.html"),
+		"/api/v1/auth/{$}":           s.browserPage("signin/index.html", "signin/form.html"),
+		"/app/vehicle/{id}":          s.appPage("app/vehicle.html", "app/color.html", "app/image.html", "app/fuel.html"),
+		"/app/vehicle/{id}/timeline": s.appPage("app/timeline.html"),
+		"/app/vehicle/{id}/fuel":     s.appPage("app/fuel-history.html", "app/fuel.html"),
+		"/app/vehicle/{id}/fuel/new": s.appPage("app/fillup.html", "app/fuel.html"),
+		"/app/work/{id}":             s.appPage("app/work.html"),
+		"/app/media/{id}":            s.appPage("app/file.html"),
+		"/app/preferences":           profile,
+		"/app/preferences/profile":   profile,
+		"/app/settings":              identity,
+		"/app/settings/identity":     identity,
+		"/app/settings/accounts":     s.appPage("app/sections.html", "app/site.html", "app/accounts.html"),
+
+		"/api/v1/auth/auth.js":        browserAsset("signin/auth.js", "text/javascript"),
+		"/app/exifr.js":               browserAsset("exifr/lite.esm.js", "text/javascript"),
+		"/app/exifr/LICENSE":          browserAsset("exifr/LICENSE", "text/plain; charset=utf-8"),
+		"/app/maplibre-gl.mjs":        s.compressedScript(mapLibrary, referencePolicy),
+		"/app/maplibre-gl-worker.mjs": s.compressedScript(mapWorker, mapPolicy),
+		"/app/maplibre/LICENSE":       browserAsset("maplibre/LICENSE.txt", "text/plain; charset=utf-8"),
+	}
+	for _, section := range []string{"appearance", "vehicles", "security"} {
+		routes["/app/preferences/"+section] = s.appPage("app/sections.html", "app/personal.html", "app/"+section+".html")
+	}
+	for _, section := range []string{"contact", "defaults"} {
+		routes["/app/settings/"+section] = s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/"+section+".html")
+	}
+	for _, name := range []string{"styles", "work", "activity", "fuel", "picker", "settings"} {
+		path := "app/" + name + ".css"
+		routes["/"+path] = browserAsset(path, "text/css")
+	}
 	for _, name := range []string{
 		"format", "session", "shell", "vehicles", "picker", "fleet", "vehicle", "activity", "overview", "timeline", "work", "file", "reader", "media", "personal", "profile",
 		"appearance", "preferences", "order", "reorder", "accounts", "settings", "color", "image",
 		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map", "street-map", "fill-checks",
 	} {
 		path := "app/" + name + ".js"
-		mux.HandleFunc("GET /"+path, browserAsset(path, "text/javascript"))
+		routes["/"+path] = browserAsset(path, "text/javascript")
 	}
+	return routes
 }
 
 func (s server) appPage(files ...string) http.HandlerFunc {
-	return s.browserPage(append([]string{"app/layout.html", "signin/form.html"}, files...)...)
+	return s.browserPage(append([]string{"app/layout.html", "app/components.html", "app/icons.html", "signin/form.html"}, files...)...)
 }
 
 func browserAsset(path, contentType string) http.HandlerFunc {

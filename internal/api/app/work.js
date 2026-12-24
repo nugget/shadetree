@@ -114,7 +114,7 @@ function evidence(item) {
 
 function expandable(label, description, notes) {
   const row = element('details');
-  const summary = element('summary', null, 'report-row');
+  const summary = element('summary', null, 'report-row disclosure');
   const title = element('span');
   title.append(element('strong', label), element('small', description));
   summary.append(title);

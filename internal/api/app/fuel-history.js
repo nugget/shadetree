@@ -12,7 +12,7 @@ function cell(label, value, detail) {
 }
 
 function details(fill) {
-  const list = element('dl', null, 'fill-detail');
+  const list = element('dl', null, 'record-fields');
   const meter = fill.odometer_reading;
   for (const [label, value] of [
     ['Tank', fill.partial ? 'Partial fill' : 'Full tank'],
@@ -69,7 +69,7 @@ function evidence(item, id) {
 function row(fill) {
   const info = describeFill(fill);
   const item = element('details');
-  const summary = element('summary', null, 'fill-row');
+  const summary = element('summary', null, 'fill-row disclosure');
   const flags = [fill.partial && 'Partial', fill.fuel_economy_reset && 'Reset'].filter(Boolean).join(' · ');
   summary.append(
     cell('Date', info.day, flags), cell('Station', info.station || '—', fill.fuel_grade),

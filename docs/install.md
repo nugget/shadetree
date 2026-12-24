@@ -470,9 +470,10 @@ For photos, **Actual size** shows the preview at its pixel dimensions.
 
 **Open PDF** loads the whole original into a new tab, even without the
 renderer. Use the browser's viewer to search or copy embedded text and
-print. Browser settings may send PDFs to a download instead. **Download
-original** saves the complete file in its original format. This also works
-for files without previews, such as exports.
+print. Keep the file page open if you need to reload the PDF tab. Bookmark
+the file page to return later. Browser settings may send PDFs to a
+download instead. **Download original** saves the complete file in its
+original format. This also works for files without previews, such as exports.
 
 **Copy for agent** copies the media ID, SHA-256 digest and links to the
 file page, metadata and original. Paste this reference into a session

@@ -422,6 +422,14 @@ async function checkPDF() {
   await text('#context', 'Fleet');
   await visible('#switcher .mark');
   await checkPage('shared PDF without renderer');
+  await evaluate(`{
+    const revoke = URL.revokeObjectURL;
+    window.released = new Set();
+    URL.revokeObjectURL = url => {
+      window.released.add(url);
+      revoke(url);
+    };
+  }`);
   await click('#open-pdf');
   await visible('#open-pdf');
   const deadline = Date.now() + 8000;
@@ -435,11 +443,43 @@ async function checkPDF() {
   try {
     ({sessionId} = await call('Target.attachToTarget', {targetId: tab.targetId, flatten: true}));
     await until('document.contentType === "application/pdf" && !window.opener', 'native PDF tab');
+    await evaluate('window.beforeReload = true');
+    await call('Page.reload');
+    await until('!window.beforeReload && document.contentType === "application/pdf"', 'reloaded PDF');
   } finally {
     sessionId = workshop;
     await call('Target.closeTarget', {targetId: tab.targetId});
   }
+  await until('window.released.has(' + JSON.stringify(tab.url) + ')', 'closed PDF URL cleanup');
   await call('Emulation.setDeviceMetricsOverride', {width: 375, height: 812, deviceScaleFactor: 1, mobile: true});
+}
+
+// File metadata can arrive before the picker is ready. Leave for settings
+// after a failed active list or while the retired list is still pending.
+async function checkInterruptedPicker(file, list, expected) {
+  const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: `{
+      const list = ${JSON.stringify(list)};
+      const original = window.fetch;
+      window.fetch = async (path, options) => {
+        if (path !== '/api/v1/vehicles?status=' + list) return original(path, options);
+        window.interrupted = true;
+        if (list === 'active') return new Response(null, {status: 503});
+        return new Promise((_, reject) => {
+          options.signal.addEventListener('abort', () => reject(options.signal.reason), {once: true});
+        });
+      };
+    }`
+  });
+  await navigate(file);
+  await until('window.interrupted', 'interrupted fleet lookup');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
+  await visible('#filename');
+  if (list === 'active') await text('#status', 'Could not confirm');
+  await profile('a[href="/app/preferences"]');
+  await visible('.sections');
+  await visible('#switcher');
+  await text('#context', expected);
 }
 
 async function checkFilePage() {
@@ -503,6 +543,7 @@ async function checkFilePage() {
     return (await response.json()).id;
   })`);
   const file = origin + '/app/media/' + upload;
+  await checkInterruptedPicker(file, 'active', 'Fleet');
   await navigate(file);
   await text('#filename', 'notes.txt');
   await visible('#switcher .mark');
@@ -511,6 +552,7 @@ async function checkFilePage() {
     const [truck] = (await read('vehicles?status=retired')).data.vehicles;
     await creator('media-attachments')({vehicle_id: truck.id, media_id: location.pathname.split('/').pop()});
   })`);
+  await checkInterruptedPicker(file, 'retired', 'Retired support truck');
   await navigate(file);
   await text('#context', 'Retired support truck');
   await click('#switcher');

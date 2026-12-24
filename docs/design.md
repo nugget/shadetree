@@ -1439,7 +1439,10 @@ Each original has a browser page at `/app/media/{id}`. The metadata
 response includes `X-Shadetree-Vehicle-ID` when the file appears in
 exactly one vehicle's attachment history. Count distinct vehicles, including
 retired ones, across direct links, linked records and tire installations.
-The picker selects that vehicle or the fleet if the header is absent.
+The file page remembers that vehicle or the fleet if the header is absent.
+It saves the selection before fetching the picker list so that settings
+inherit it even if the lookup fails or navigation interrupts it. If both
+active and retired lists omit the selected vehicle, use the fleet.
 Links can change independently of the metadata ETag.
 The handoff carries only archive identifiers, the checksum and URLs.
 Submitted text never becomes part of the agent reference.
@@ -1448,7 +1451,9 @@ Submitted text never becomes part of the agent reference.
 in the original bytes, independent of names, MIME types and preview
 availability. **Open PDF** fetches the original with the page's session,
 checks the signature again and opens a temporary PDF blob URL in a new
-tab. The content route still serves only binary attachments.
+tab. The file page keeps the URL available for reloads until the viewer
+closes or the file page's session ends. Leaving the file page can also
+release the URL. The content route still serves only binary attachments.
 
 All three roles can request `GET /api/v1/media/{id}/thumbnail` (320 pixels)
 and `GET /api/v1/media/{id}/preview` (2048 pixels by default). The size

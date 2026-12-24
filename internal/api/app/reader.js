@@ -15,15 +15,23 @@ export function openPDF(path) {
     tab.addEventListener('pagehide', () => { pending = false; }, {once: true});
     waiting.title = waiting.body.textContent = 'Opening PDF…';
     button.disabled = true;
+    let url;
     try {
       const file = await (await request(path + '/content')).blob();
       if (await file.slice(0, 5).text() !== '%PDF-') throw new Notice('The original has no PDF signature.');
       if (!pending || tab.closed) return;
       if (!button.isConnected) return tab.close();
-      const url = URL.createObjectURL(file.slice(0, file.size, 'application/pdf'));
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      url = URL.createObjectURL(file.slice(0, file.size, 'application/pdf'));
       tab.location.replace(url);
+      // The native viewer needs the URL on reload. Its navigation replaces
+      // the waiting document, so watch the tab itself for closure.
+      const timer = setInterval(() => {
+        if (!tab.closed && button.isConnected) return;
+        clearInterval(timer);
+        URL.revokeObjectURL(url);
+      }, 1000);
     } catch (error) {
+      if (url) URL.revokeObjectURL(url);
       if (pending && !tab.closed) tab.close();
       report(error);
     } finally {

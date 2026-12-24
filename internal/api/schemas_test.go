@@ -94,6 +94,7 @@ func TestOpenAPISchemas(t *testing.T) {
 	}
 	addAccountSchemas(t, schemas)
 	addSiteSchemas(t, schemas)
+	schemas["About"] = objectSchema(t, responseSchema, reflect.TypeFor[aboutResponse]())
 	addWebSchemas(t, schemas)
 	addWorkSchemas(t, schemas)
 	addEventSchemas(t, schemas)
@@ -185,6 +186,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		describeAccountField(name, prop, direction)
 		describeUserField(typ, name, prop)
 		describeSiteField(typ, name, prop)
+		describeAboutField(typ, name, prop)
 		describeWorkshopField(typ, name, prop, direction)
 		describeEventField(typ, name, prop)
 		if name == "kind" && (typ == reflect.TypeFor[store.ActivityEntry]() || typ == reflect.TypeFor[store.ActivityCount]()) {

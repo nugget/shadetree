@@ -82,5 +82,17 @@ export function count(n, label) {
   return n == null ? '' : quantity(n) + ' ' + label + (n === 1 ? '' : 's');
 }
 
+// Two units are precise enough for an uptime and short enough to scan.
+export function duration(seconds) {
+  if (seconds == null) return '';
+  const parts = [[86400, 'day'], [3600, 'hour'], [60, 'minute']]
+    .map(([size, label]) => [Math.floor(seconds / size), label, size]);
+  const first = parts.findIndex(([n]) => n > 0);
+  if (first < 0) return 'less than a minute';
+  const [n, label, size] = parts[first];
+  const next = parts[first + 1];
+  const rest = next && Math.floor((seconds - n * size) / next[2]);
+  return count(n, label) + (rest ? ', ' + count(rest, next[1]) : '');
+}
 export const fileSize = bytes => count(bytes, 'byte');
 export const rangeLabel = (first, last, total) => quantity(first) + '–' + quantity(last) + ' of ' + quantity(total);

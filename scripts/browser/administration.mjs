@@ -178,6 +178,10 @@ async function workshopSettings() {
   await section('contact');
   if (await evaluate(selector(contactEmail) + '.value') !== 'workshop@example.com') throw new Error('Lost workshop email');
   await click('.settings-home');
+  await section('about');
+  await text('#about', 'Running since');
+  await checkPage('about');
+  await click('.settings-home');
   await section('identity');
   // Simulate a second administrator editing the settings after this page loaded.
   await evaluate(`import('/app/shell.js').then(async ({request, read}) => {

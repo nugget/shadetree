@@ -1,6 +1,69 @@
 {
   "components": {
     "schemas": {
+      "About": {
+        "additionalProperties": false,
+        "properties": {
+          "branch": {
+            "type": "string"
+          },
+          "build_date": {
+            "description": "When the binary was built, in UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "commit_url": {
+            "format": "uri",
+            "type": "string"
+          },
+          "go_version": {
+            "type": "string"
+          },
+          "modified": {
+            "description": "True when the build's working tree had uncommitted changes.",
+            "type": "boolean"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "release_url": {
+            "format": "uri",
+            "type": "string"
+          },
+          "revision": {
+            "description": "Full ID of the commit that was built.",
+            "type": "string"
+          },
+          "source_url": {
+            "format": "uri",
+            "type": "string"
+          },
+          "started_at": {
+            "description": "When this server process started serving, in UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "uptime_seconds": {
+            "description": "Whole seconds since started_at by the server's clock.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "version": {
+            "description": "Release tag, sha- followed by the commit for an image built from main, a git describe name for a local build, or dev when the build recorded none.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "modified",
+          "go_version",
+          "platform",
+          "started_at",
+          "uptime_seconds"
+        ],
+        "type": "object"
+      },
       "Account": {
         "additionalProperties": false,
         "properties": {
@@ -8826,6 +8889,10 @@
     {
       "name": "Workshop identity",
       "description": "Names, accent and PNGs are public. Sign in to read receipt details and defaults. Administrators manage the installation separately from outside shops."
+    },
+    {
+      "name": "Server",
+      "description": "Administrators can see which build is running, how long it has run and where its source and release notes are published."
     },
     {
       "name": "Odometer",
@@ -21101,6 +21168,58 @@
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/admin/about": {
+      "get": {
+        "operationId": "getAbout",
+        "tags": [
+          "Server"
+        ],
+        "summary": "Identify the running server",
+        "description": "Report the build's version, commit and toolchain, when the process started and links to its source, commit and release notes. Links need a build stamped with its source address. Release notes exist only for release tags such as v1.2.3.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "responses": {
+          "200": {
+            "description": "The running build.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/About"
+                },
+                "example": {
+                  "version": "v1.2.3",
+                  "revision": "0123456789abcdef0123456789abcdef01234567",
+                  "branch": "main",
+                  "modified": false,
+                  "build_date": "2026-06-16T15:00:00Z",
+                  "go_version": "go1.27.5",
+                  "platform": "linux/amd64",
+                  "started_at": "2026-06-17T09:30:00Z",
+                  "uptime_seconds": 86400,
+                  "source_url": "https://forge.example.test/owner/shadetree",
+                  "release_url": "https://forge.example.test/owner/shadetree/releases/tag/v1.2.3",
+                  "commit_url": "https://forge.example.test/owner/shadetree/commit/0123456789abcdef0123456789abcdef01234567"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"

@@ -49,12 +49,13 @@ export function fuelSummary(id, onHistory) {
   $('#fuel-history').href = '/app/vehicle/' + id + '/fuel';
   const target = $('#last-fill');
   const status = $('#history-status') || $('#summary-status');
+  const destination = $('#reading') || $('#fuel-history');
   const load = sectionLoader(status, 'recent fillups', () => fillPage(id), ({data}) => {
     onHistory?.(data.fills);
     const fill = data.fills[0];
     if (!fill) {
       target.replaceChildren(element('p', 'No fillups recorded yet.', 'muted'));
-      return;
+      return destination;
     }
     const info = describeFill(fill);
     const list = element('dl', null, 'fuel-stats');
@@ -69,6 +70,7 @@ export function fuelSummary(id, onHistory) {
     if (info.station) list.firstChild.lastChild.append(element('small', info.station));
     if (fill.partial) list.children[2].lastChild.append(element('small', 'Partial fill'));
     target.replaceChildren(list);
+    return destination;
   }, () => onHistory?.(null));
   load();
 }

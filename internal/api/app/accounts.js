@@ -71,6 +71,7 @@ startWithPicker(async actor => {
       row.append(label, element('span', roles[user.role]), element('span', access(user)), manage);
       return row;
     }));
+    return $('#users button') || $('#add');
   });
 
   const open = pageAction(async id => {

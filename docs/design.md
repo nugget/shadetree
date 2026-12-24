@@ -330,9 +330,11 @@ attachment until both writes succeed.
 
 Once the browser identifies the vehicle, the overview, activity, files,
 logbook and fuel summary load independently. Each section owns its retry
-control. A refresh after a save supersedes an earlier read, including a
-late failure. On the fillup form only a successful history read can
-establish that there are no earlier purchases.
+control. While a retry is pending, the button keeps keyboard focus and
+ignores repeat activation. On success, focus moves to the recovered section
+only if it was still on the button. A refresh after a save supersedes an
+earlier read, including a late failure. On the fillup form only a successful
+history read can establish that there are no earlier purchases.
 
 The account list retries independently of account changes. Opening an
 account cannot clear a failed list refresh. A download error belongs to

@@ -13,6 +13,7 @@ start((user, preferences) => {
   }, (list, selection) => {
     displayFleet(user, list, selection);
     tiles.hidden = false;
+    return tiles.querySelector('a') || menu;
   });
   menu.onchange = () => display(menu.value);
   display(menu.value).finally(() => { menu.disabled = false; });

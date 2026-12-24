@@ -48,6 +48,7 @@ export function pageAction(action, key = () => action) {
 
 // A section owns its loading and retry state. A refresh after a write
 // supersedes any earlier read, including a failed request for an older page.
+// Render returns the focus destination for a successful keyboard retry.
 export function sectionLoader(status, label, fetchData, render, unavailable) {
   const feedback = element('div', null, 'actions');
   const retry = element('button', 'Retry');
@@ -62,18 +63,23 @@ export function sectionLoader(status, label, fetchData, render, unavailable) {
     if (pageSignal.aborted) return;
     const attempt = current = {};
     feedback.hidden = false;
-    retry.hidden = true;
+    // Hiding or disabling the button would drop focus on another failure.
+    retry.onclick = null;
+    retry.setAttribute('aria-disabled', 'true');
     setStatus(status, 'Checking ' + label + '…');
     try {
       const result = await fetchData(...args);
       if (attempt !== current || pageSignal.aborted) return;
-      render(result, ...args);
+      const destination = render(result, ...args);
       setStatus(status);
+      if (document.activeElement === retry) destination.focus();
+      retry.hidden = true;
       feedback.hidden = true;
     } catch (error) {
       if (attempt !== current || pageSignal.aborted) return;
       setStatus(status, error instanceof Notice ? error.message : 'Could not check ' + label + '.', true);
       retry.onclick = () => load(...args);
+      retry.removeAttribute('aria-disabled');
       retry.hidden = false;
       unavailable?.();
     }

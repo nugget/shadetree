@@ -78,6 +78,7 @@ function addButton(button, form) {
 
 function entry(item) {
   const row = element('article');
+  row.tabIndex = -1;
   row.append(element('strong', item.title || 'Logbook entry'), element('small', item.occurred_on));
   if (item.body) row.append(element('p', item.body, 'entry'));
   return row;
@@ -94,10 +95,12 @@ function history(path, field, label, name, render) {
       clearThumbnails(list);
       list.replaceChildren();
     }
-    list.append(...data[field].map(render));
+    const rows = data[field].map(render);
+    list.append(...rows);
     if (!list.childElementCount) list.textContent = 'Nothing recorded yet.';
     more.hidden = data.next_offset == null;
     more.onclick = () => load(data.next_offset);
+    return rows[0]?.querySelector('a') || rows[0] || list;
   });
   return load;
 }

@@ -490,6 +490,8 @@ the hold. Expand the report for notes and decisions.
 You can start a fillup, add a note or attach files while the sections
 load. Choose **Retry** in a failed section to fetch just that data.
 If an older page of files or notes fails, the earlier results stay visible.
+If the retry fails, press Space or Enter again without tabbing back to
+the button. On success, focus moves to the first new file or note.
 
 Choose **View timeline** for the full history, or choose a year, work
 records or registration on the overview. Filter by year and record type.

@@ -57,7 +57,7 @@
     <label>Notes<textarea name="body" required rows="4"></textarea></label>
     <div class="actions"><button>Save note</button><p role="status"></p></div>
   </form>
-  <section aria-label="Vehicle overview" class="panel overview" id="overview">
+  <section aria-label="Vehicle overview" class="panel overview" id="overview" tabindex="-1">
     <div id="meter"></div>
     <a id="last-work"></a>
     <a id="coverage"></a>
@@ -96,13 +96,13 @@
   <div class="history">
     <section class="panel stack">
       <h2>Original files</h2>
-      <div class="list" id="files"></div>
+      <div class="list" id="files" tabindex="-1"></div>
       <p role="status" id="files-status"></p>
       <button id="older-files" hidden>Show older files</button>
     </section>
     <section class="panel stack">
       <h2>Logbook</h2>
-      <div class="list" id="entries"></div>
+      <div class="list" id="entries" tabindex="-1"></div>
       <p role="status" id="entries-status"></p>
       <button id="older-entries" hidden>Show older notes</button>
     </section>

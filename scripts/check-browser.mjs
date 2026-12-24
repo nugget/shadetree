@@ -199,7 +199,9 @@ async function openSettingsPicker(name, image) {
 
 async function press(key, code) {
   for (const type of ['keyDown', 'keyUp']) {
-    await call('Input.dispatchKeyEvent', {type, key, code: key, windowsVirtualKeyCode: code});
+    // Native buttons activate on Enter's keypress, which needs character data.
+    const text = key === 'Enter' && type === 'keyDown' ? '\r' : '';
+    await call('Input.dispatchKeyEvent', {type, key, code: key, windowsVirtualKeyCode: code, text});
   }
 }
 
@@ -829,16 +831,25 @@ async function checkVehicleRecovery() {
     source: `{
       const send = window.fetch;
       const failed = new Set();
+      window.fileRetries = 0;
       window.fetch = async (path, options) => {
-        if (path.endsWith('/logbook-entries?offset=0')) {
+        if (path.endsWith('/logbook-entries?offset=0') && !window.releaseLogbook) {
           await new Promise(resolve => { window.releaseLogbook = resolve; });
+          return new Response(null, {status: 503});
         }
         if (path.includes('/media-attachments?offset=') || path.endsWith('/overview')) {
           if (!failed.has(path)) {
             failed.add(path);
             return new Response(null, {status: 503});
           }
+          if (path.endsWith('/overview')) {
+            await new Promise(resolve => { window.releaseOverview = resolve; });
+          }
           if (path.endsWith('?offset=0')) {
+            if (++window.fileRetries === 1) {
+              await new Promise(resolve => { window.failFiles = resolve; });
+              return new Response(null, {status: 503});
+            }
             const data = await (await send(path, options)).json();
             window.linkCount = data.attachments.length;
             return Response.json({attachments: data.attachments.slice(0, 1), next_offset: 1});
@@ -857,21 +868,43 @@ async function checkVehicleRecovery() {
   await text('#files-status.error', 'original files');
   await text('#overview-status.error', 'vehicle status');
   await checkPage('vehicle with interrupted sections');
-  await click('#overview-status + button');
+  await evaluate('document.querySelector("#overview-status + button").focus()');
+  await press('Enter', 13);
+  await until('!!window.releaseOverview', 'pending overview retry');
+  await evaluate('document.querySelector("#log-fillup").focus(); window.releaseOverview()');
   await text('#meter', '12,000 mi');
   await text('#squawks', 'No track use');
+  await visible('#log-fillup:focus');
   await evaluate('document.querySelector("#files-status + button").focus()');
   await press(' ', 32);
+  await until('!!window.failFiles', 'pending file retry');
+  if (!await evaluate('document.activeElement.matches("#files-status + button[aria-disabled=true]")')) {
+    throw new Error('Retry lost keyboard focus while checking files');
+  }
+  await press('Enter', 13);
+  await checkPage('pending file retry');
+  if (await evaluate('window.fileRetries') !== 1) throw new Error('Retry duplicated a pending request');
+  await evaluate('window.failFiles()');
+  await text('#files-status.error', 'original files');
+  await visible('#files-status + button:focus:not([aria-disabled=true])');
+  await press(' ', 32);
   await visible('#older-files');
+  await visible('#files .file-link:focus');
   await click('#older-files');
   await text('#files-status.error', 'original files');
   if (await evaluate('document.querySelectorAll("#files .file-link").length') !== 1) {
     throw new Error('Failed pagination removed the first file');
   }
-  await click('#files-status + button');
+  await evaluate('document.querySelector("#files-status + button").focus()');
+  await press(' ', 32);
   await until('window.linkCount > 1 && document.querySelectorAll("#files .file-link").length === window.linkCount', 'recovered file page');
+  await visible('#files > :nth-child(2) .file-link:focus');
   await evaluate('window.releaseLogbook()');
+  await text('#entries-status.error', 'logbook entries');
+  await evaluate('document.querySelector("#entries-status + button").focus()');
+  await press('Enter', 13);
   await text('#entries', 'Nothing recorded');
+  await visible('#entries:focus');
   if (await evaluate('document.querySelector(".error[role=status], #status:not(:empty), #older-files:not([hidden])") !== null')) {
     throw new Error('Vehicle retained a failed section after retry');
   }
@@ -1028,8 +1061,10 @@ async function checkFuelHistory() {
     throw new Error('Unavailable history looked empty or blocked entry');
   }
   await checkPage('unavailable recent fuel history');
-  await click('#history-status + button');
+  await evaluate('document.querySelector("#history-status + button").focus()');
+  await press('Enter', 13);
   await text('#trip', '250 mi');
+  await visible('#reading:focus');
   await until('document.querySelector("#history-status:empty:not(.error)") && document.querySelector("#history-status + button").hidden', 'cleared fillup retry');
   await text('#money-unit', 'CAD');
   await text('#pump-unit', 'US gal');
@@ -1653,6 +1688,7 @@ async function checkAccountRefresh(manage) {
   await evaluate('document.querySelector("#users-status + button").focus()');
   await press(' ', 32);
   await text('#users', 'Disabled');
+  await visible('#users button:focus');
   await visible('#status.error');
   await click(manage);
   await text('#toggle', 'Restore account');
@@ -1702,8 +1738,10 @@ async function checkRetired() {
   await text('#fleet-status.error', 'vehicle list');
   if (!await evaluate(selector('#vehicles') + '.hidden')) throw new Error('Active fleet shown as retired');
   await checkPage('interrupted fleet');
+  await evaluate('document.querySelector("#fleet-status + button").focus()');
   await click('#fleet-status + button');
   await text('#vehicles', 'Retired support truck');
+  await visible('#vehicles a:focus');
   if (!await evaluate(`document.querySelector('#fleet-status:empty:not(.error)') &&
     document.querySelector('#status:empty:not(.error)') && document.querySelector('#fleet-status + button').hidden`)) {
     throw new Error('Fleet retained an error after retry');

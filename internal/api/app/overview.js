@@ -41,6 +41,7 @@ export function overview(id) {
     const queue = $('#squawks');
     if (!data.squawks.length) queue.append(element('p', 'No open reports or active holds.', 'muted'));
     else queue.replaceChildren(...data.squawks.map(item => squawk(item, id)));
+    return $('#overview');
   });
   load();
 }
@@ -82,5 +83,6 @@ export function activityLoader(id) {
     const recent = $('#recent-activity');
     recent.replaceChildren(...data.activity.slice(0, 5).map(item => activityRow(item, id)));
     if (!n) recent.append(element('p', 'No activity recorded yet.', 'muted'));
+    return $('#timeline');
   });
 }

@@ -1,5 +1,5 @@
 import {$, creator, element, read, report, request, setPerson} from './shell.js';
-import {startSettings} from './vehicles.js';
+import {startWithPicker} from './vehicles.js';
 
 const list = 'admin/users';
 const editor = $('#editor');
@@ -54,7 +54,7 @@ async function run(operation) {
   }
 }
 
-startSettings(async actor => {
+startWithPicker(async actor => {
   async function refresh() {
     const {data} = await read(list);
     $('#users').replaceChildren(...data.users.map(user => {

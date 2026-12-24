@@ -291,6 +291,61 @@ async function checkTintStorage() {
   await atHome('#vehicles a');
 }
 
+async function checkFilePage() {
+  const vehicle = await evaluate('location.href');
+  const link = '#files .file-link';
+  await visible(link + ' img');
+  const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: `{
+      const fetchFile = window.fetch;
+      window.fetch = async (path, options) => {
+        if (path.endsWith('/preview')) {
+          window.fetch = fetchFile;
+          return new Response('', {status: 503});
+        }
+        return fetchFile(path, options);
+      };
+    }`
+  });
+  await evaluate(selector(link) + '.focus()');
+  await press('Enter', 13);
+  await visible('#retry-preview');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
+  await visible('#download');
+  await checkPage('renderer unavailable');
+  await click('#retry-preview');
+  await visible('#preview img');
+  await text('#context', 'Test coupe');
+  await visible('#switcher .thumb img');
+  await checkPage('file preview');
+  await click('#zoom');
+  await visible('.preview.actual');
+  await checkPage('actual size');
+  await click('#zoom');
+  // Keep the system clipboard untouched. Exercise both clipboard outcomes.
+  await evaluate(`Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{
+    writeText: async value => { window.copiedReference = value; }
+  }}); void 0`);
+  await evaluate("history.replaceState(null, '', '#excluded')");
+  await click('#copy-reference');
+  await text('#copy-status', 'copied');
+  if (!await evaluate(`(() => {
+    const id = location.pathname.split('/').pop();
+    const path = location.origin + '/api/v1/media/' + id;
+    return window.copiedReference === [
+      'Shadetree media ID ' + id,
+      'SHA-256 ' + document.querySelector('#metadata div:last-child dd').textContent,
+      'Metadata GET ' + path, 'Original GET ' + path + '/content', 'File page ' + location.origin + location.pathname
+    ].join('\\n');
+  })()`)) throw new Error('Unexpected agent handoff');
+  await evaluate("Object.defineProperty(navigator, 'clipboard', {value: null}); void 0");
+  await click('#copy-reference');
+  await visible('#manual-copy textarea:focus');
+  await checkPage('manual handoff');
+  await navigate(vehicle);
+  await visible('#files .file-link img');
+}
+
 async function checkPicker() {
   await checkEdge();
   await visible('#switcher .mark');
@@ -320,6 +375,7 @@ async function checkPicker() {
     e.name.includes('/api/v1/media/') && e.name.endsWith('/content')).length`);
   if (downloads !== 1) throw new Error('Expected one thumbnail download');
   await fits('selected vehicle');
+  await checkFilePage();
   await click('#switcher');
   await visible('#picker:popover-open #tune[aria-expanded=false]');
   await checkTint('All rows', 100, 'rgb(121, 77, 225)');
@@ -1138,6 +1194,17 @@ async function check() {
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
   if (await evaluate("document.querySelectorAll('#files button').length") !== 4) throw new Error('Duplicate attachment');
+  const file = '#files .file-link';
+  const car = await evaluate('location.href');
+  await evaluate(selector(file) + '.scrollIntoView({block: "center"})');
+  await touch('touchStart', file);
+  await touch('touchEnd');
+  await text('#filename', 'b.txt');
+  await text('#preview-status', 'No preview');
+  await visible('#download');
+  await checkPage('phone file without preview');
+  await navigate(car);
+  await visible('#files .file-link');
   await click('#switcher');
   await click('#tune');
   await visible('#picker-drawer:not([inert]) #tint');

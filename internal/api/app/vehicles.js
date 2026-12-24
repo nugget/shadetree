@@ -148,7 +148,7 @@ async function findVehicle(id, active, user, preferences) {
   return retired.find(v => v.id === id);
 }
 
-async function settingsPicker(user, preferences) {
+async function contextPicker(user, preferences) {
   const id = rememberedContext(user);
   const vehicles = await fleet(user, preferences);
   const current = /^[a-f0-9-]{36}$/.test(id) ? await findVehicle(id, vehicles, user, preferences) : null;
@@ -156,11 +156,11 @@ async function settingsPicker(user, preferences) {
   return {vehicles, reorderPicker: picker(user, vehicles, current)};
 }
 
-// Only Vehicle order needs to wait for the fleet. Other settings stay
+// Only Vehicle order needs to wait for the fleet. Other pages stay
 // usable while the header loads or if its request fails.
-export function startSettings(show, admin = false) {
+export function startWithPicker(show, admin = false) {
   start((user, preferences) => {
-    const header = settingsPicker(user, preferences.data);
+    const header = contextPicker(user, preferences.data);
     header.catch(error => report(error));
     return show(user, preferences, header);
   }, admin);

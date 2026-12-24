@@ -21,12 +21,16 @@ const pending = new Map();
 let incoming = '';
 let seq = 0;
 let sessionId;
-function call(method, params = {}) {
+async function call(method, params = {}) {
   const id = ++seq;
-  return new Promise((resolve, reject) => {
-    pending.set(id, {resolve, reject});
+  const reply = await new Promise(resolve => {
+    pending.set(id, resolve);
     browser.stdio[3].write(JSON.stringify({id, method, params, sessionId}) + '\0');
   });
+  // Throw at the call site so CI shows the failing workflow step without
+  // printing the command parameters.
+  if (reply.error) throw new Error(method + ': ' + reply.error.message);
+  return reply.result;
 }
 
 browser.stdio[4].setEncoding('utf8').on('data', data => {
@@ -44,8 +48,7 @@ browser.stdio[4].setEncoding('utf8').on('data', data => {
     const listener = pending.get(event.id);
     if (!listener) continue;
     pending.delete(event.id);
-    if (event.error) listener.reject(new Error(event.error.message));
-    else listener.resolve(event.result);
+    listener(event);
   }
 });
 
@@ -61,7 +64,10 @@ async function until(expression, description) {
     try {
       if (await evaluate(expression)) return;
     } catch (error) {
-      if (!error.message.includes('context')) throw error;
+      // A navigation can interrupt a probe before the new document is
+      // ready. Only repeat the probe, never the action that started it.
+      if (!error.message.includes('context') &&
+        error.message !== 'Runtime.evaluate: Inspected target navigated or closed') throw error;
     }
     await delay(40);
   }

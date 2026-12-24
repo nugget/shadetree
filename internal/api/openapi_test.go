@@ -247,6 +247,10 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"PATCH " + settingsPath:                         {input: "SitePatch", requestHeader: "If-Match", success: "204", errors: []int{412, 413, 415, 422, 428}},
 		"PUT " + imagePath + "{asset}":                  edit("SiteImage"),
 		"DELETE " + imagePath + "{asset}":               withdraw,
+		"GET " + picturePath:                            {success: "200", output: "ProfilePicture", responseHeader: "ETag"},
+		"GET /api/v1/users/{id}/picture":                get("ProfilePicture"),
+		pictureUploadPattern:                            {input: "ProfilePicture", requestHeader: "If-Match", success: "204", errors: []int{412, 413, 415, 422, 428}},
+		"DELETE " + picturePath:                         {requestHeader: "If-Match", success: "204", errors: []int{412, 428}},
 		"GET " + mePath:                                 {success: "200", output: "Account"},
 		"GET " + preferencesPath:                        {success: "200", output: "Preferences", responseHeader: "ETag"},
 		"PATCH " + preferencesPath:                      {input: "PreferencePatch", requestHeader: "If-Match", success: "204", errors: []int{412, 413, 415, 422, 428}},
@@ -453,17 +457,12 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		t.Errorf("missing %s header on %s", want.responseHeader, pattern)
 	}
 	statuses := append([]int{400, 401, 500, 503}, want.errors...)
-	minimum := store.Viewer
-	if strings.HasPrefix(pattern, "DELETE ") || strings.Contains(pattern, " "+usersPath) || pattern == "GET "+mediaPath || pattern == "PATCH "+settingsPath || pattern == "PUT "+imagePath+"{asset}" {
-		minimum = store.Admin
-	} else if want.input != "" && pattern != "PATCH "+preferencesPath {
-		minimum = store.Member
-	}
+	minimum := expectedMinimum(pattern, want.input)
 	statuses = append(statuses, http.StatusForbidden)
 	if op.Minimum != minimum {
 		t.Errorf("%s minimum role is %q, want %q", pattern, op.Minimum, minimum)
 	}
-	if len(op.Responses) != len(statuses)+1 {
+	if len(op.Responses) != len(statuses)+1+pictureResponses(t, pattern, op) {
 		t.Errorf("unexpected response count for %s", pattern)
 	}
 	for _, status := range statuses {

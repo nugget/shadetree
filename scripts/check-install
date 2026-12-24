@@ -340,10 +340,16 @@ if grep -q '"pending_link":' "$work/new-user"; then
 fi
 # A backup must preserve a downgrade even when the token and receipt predate it.
 compose fresh exec -T shadetree /shadetree user set-role editor --viewer >/dev/null
+picture_tag=$(request me/picture --output /dev/null --write-out '%header{etag}')
+test -n "$picture_tag"
+request me/picture -X PUT -H 'Content-Type: image/png' -H "If-Match: $picture_tag" \
+    --data-binary "@$work/icon.png"
+request me/picture > "$work/picture.png"
+test -s "$work/picture.png"
 account=$(request me)
 case "$account" in
-    *'"role":"viewer"'*) ;;
-    *) echo "expected viewer role after downgrade" >&2; exit 1 ;;
+    *'"role":"viewer"'*'"picture_url":"/api/v1/users/'*'/picture"'*) ;;
+    *) echo "expected viewer role and picture after downgrade" >&2; exit 1 ;;
 esac
 tag=$(request me/preferences --output /dev/null --write-out '%header{etag}')
 test -n "$tag"
@@ -361,6 +367,8 @@ compose restore exec -T postgres pg_restore -U postgres --exit-on-error \
     --single-transaction -d shadetree < "$work/archive.dump"
 start restore
 test "$(request me)" = "$account"
+request me/picture > "$work/retained-picture.png"
+cmp "$work/picture.png" "$work/retained-picture.png"
 test "$(request me/preferences)" = "$preferences"
 test "$(request vehicles)" = "$fleet"
 test "$(request site/settings)" = "$settings"
@@ -419,4 +427,4 @@ if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
     echo "restored vehicle, history, attachment or retry receipts differ" >&2
     exit 1
 fi
-echo "Fresh install and restore preserved workshop settings and artwork, the account ID, role, preferences, token, vehicle, display color, thumbnail, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, work costs, expense, tire mileage, original file, attachment and retry receipts."
+echo "Fresh install and restore preserved workshop settings and artwork, the account ID, role, profile picture, preferences, token, vehicle, display color, thumbnail, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, work costs, expense, tire mileage, original file, attachment and retry receipts."

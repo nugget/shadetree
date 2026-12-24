@@ -45,9 +45,9 @@ type errorResponse struct {
 // five minutes for the file and a separate five seconds to fetch it or
 // recheck access and save it.
 // Every enabled account with a token can read the archive, download originals
-// and edit its own preferences. Only members and administrators can create or
-// edit archive records and upload files. Only administrators can list uploads
-// or withdraw records. Administrators can also manage accounts, site settings
+// and edit its own preferences and profile picture. Members and administrators
+// can create or edit archive records and upload originals. Only administrators
+// can list uploads, withdraw records or manage accounts, site settings
 // and artwork. Issuing enrollment links requires [NewWithSite] and an origin.
 // Site names, the accent color, public images and the API reference require
 // no token. Workshop contact details require authentication.
@@ -112,6 +112,11 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"PATCH /api/v1/site/settings":        {store.Admin, s.editSettings},
 		siteUploadPattern:                    {store.Admin, s.editAsset},
 		"DELETE /api/v1/site/assets/{asset}": {store.Admin, s.editAsset},
+
+		"GET /api/v1/users/{id}/picture": {store.Viewer, s.picture},
+		"GET /api/v1/me/picture":         {store.Viewer, s.picture},
+		pictureUploadPattern:             {store.Viewer, s.editPicture},
+		"DELETE /api/v1/me/picture":      {store.Viewer, s.editPicture},
 
 		"GET /api/v1/me":               {store.Viewer, s.me},
 		"GET /api/v1/me/preferences":   {store.Viewer, s.preferences},
@@ -307,7 +312,7 @@ func apiHandler(next http.Handler) http.HandlerFunc {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		// Transfers have independent socket and database budgets.
 		switch r.Pattern {
-		case uploadPattern, downloadPattern, siteUploadPattern:
+		case uploadPattern, downloadPattern, siteUploadPattern, pictureUploadPattern:
 		default:
 			ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
 			defer cancel()

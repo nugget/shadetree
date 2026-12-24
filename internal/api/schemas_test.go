@@ -430,7 +430,7 @@ func matchesSchema(content map[string]mediaType, name string) bool {
 		typ = "multipart/form-data"
 	case "FileContent":
 		typ = "application/octet-stream"
-	case "SiteImage":
+	case "SiteImage", "ProfilePicture":
 		typ = "image/png"
 	}
 	return len(content) == 1 && content[typ].Schema.Ref == "#/components/schemas/"+name

@@ -38,10 +38,10 @@ func TestPreferencesUpgrade(t *testing.T) {
 	}
 	var ok bool
 	err = app.QueryRow(ctx, `SELECT
-		(SELECT preferences='{"temperature_unit":"C","appearance":"light"}'::jsonb FROM users)
+		(SELECT profile_picture IS NULL AND preferences='{"temperature_unit":"C","appearance":"light"}'::jsonb FROM users)
 		AND (SELECT bool_and(
-			has_column_privilege(attrelid,attnum,'SELECT') = (attname IN ('id','username','display_name','role','disabled','preferences','passkey_handle'))
-			AND has_column_privilege(attrelid,attnum,'UPDATE') = (attname IN ('username','display_name','role','disabled','preferences'))
+			has_column_privilege(attrelid,attnum,'SELECT') = (attname IN ('id','username','display_name','role','disabled','preferences','profile_picture','passkey_handle'))
+			AND has_column_privilege(attrelid,attnum,'UPDATE') = (attname IN ('username','display_name','role','disabled','preferences','profile_picture'))
 			AND has_column_privilege(attrelid,attnum,'INSERT') = (attname IN ('id','username','display_name','role')))
 			FROM pg_attribute WHERE attrelid='public.users'::regclass AND attnum>0 AND NOT attisdropped)
 		AND NOT has_table_privilege('public.users','DELETE')
@@ -54,14 +54,14 @@ func TestPreferencesUpgrade(t *testing.T) {
 		t.Fatal("preference changes require an authenticated actor")
 	}
 	login := pgx.Identifier{a.Login}.Sanitize()
-	for _, permission := range []string{"SELECT", "UPDATE"} {
-		if _, err := owner.Exec(ctx, "REVOKE "+permission+" (preferences) ON users FROM "+login); err != nil {
+	for _, permission := range []string{"SELECT (preferences)", "UPDATE (preferences)", "SELECT (profile_picture)", "UPDATE (profile_picture)"} {
+		if _, err := owner.Exec(ctx, "REVOKE "+permission+" ON users FROM "+login); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.CheckAccess(ctx, app); err == nil {
-			t.Errorf("startup accepted missing %s on users.preferences", permission)
+			t.Errorf("startup accepted missing %s on users", permission)
 		}
-		if _, err := owner.Exec(ctx, "GRANT "+permission+" (preferences) ON users TO "+login); err != nil {
+		if _, err := owner.Exec(ctx, "GRANT "+permission+" ON users TO "+login); err != nil {
 			t.Fatal(err)
 		}
 	}

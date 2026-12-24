@@ -202,7 +202,7 @@ func %sDest(v *%s) []any {
 		// Accounts use disabled instead of deleted. Access and personal
 		// choices have dedicated operations outside profile replacement.
 		predicates = []string{"id=$1"}
-		writable = append(writable, "disabled", "preferences")
+		writable = append(writable, "disabled", "preferences", "profile_picture")
 	case "measurements":
 		// The first argument identifies the set on insert and the reading
 		// on update. PostgreSQL supplies each new reading ID.

@@ -405,7 +405,7 @@ func fillArgs(id pgtype.UUID, v fuel.Fill) []any {
 
 func archiveGrants() []writeGrants {
 	return []writeGrants{
-		{"public.users", []string{"id", "username", "display_name", "role"}, []string{"username", "display_name", "role", "disabled", "preferences"}},
+		{"public.users", []string{"id", "username", "display_name", "role"}, []string{"username", "display_name", "role", "disabled", "preferences", "profile_picture"}},
 		{"public.site_settings", nil, []string{"name", "short_name", "accent_color", "address_line_1", "address_line_2", "city", "region", "postal_code", "country", "phone", "email", "url", "time_zone", "registration_warning_days", "logo", "logomark", "favicon", "app_icon"}},
 		{"public.vehicles", []string{"id", "display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit", "display_color", "thumbnail_attachment_id"}, []string{"display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit", "display_color", "thumbnail_attachment_id"}},
 		{"public.odometer_readings", []string{"id", "vehicle_id", "observed_on", "reading", "unit", "observed_at", "time_zone"}, []string{"observed_on", "reading", "unit", "observed_at", "time_zone", "vehicle_id", "deleted"}},

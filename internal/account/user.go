@@ -22,13 +22,15 @@ type Profile struct {
 
 // User is the administrator's view of a local account. A nil Disabled
 // means enabled. Only an outstanding, unexpired link is shown. A passkey
-// remains registered while the account is disabled.
+// remains registered while the account is disabled. PictureURL is a protected
+// path, omitted when the picture is unset or the account is disabled.
 type User struct {
 	ID pgtype.UUID `json:"id"`
 	Profile
 	Disabled    *time.Time   `json:"disabled,omitempty"`
 	HasPasskey  bool         `json:"has_passkey"`
 	PendingLink *PendingLink `json:"pending_link,omitempty"`
+	PictureURL  string       `json:"picture_url,omitempty"`
 }
 
 // PendingLink identifies a pending invitation or recovery without exposing

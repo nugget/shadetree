@@ -16,16 +16,18 @@ import (
 
 // DirectoryEntry supplies a label for an ID in work history. Keep inactive
 // names visible for earlier jobs. Only active entries accept new links.
+// PictureURL is present only for enabled technicians with a profile picture.
 type DirectoryEntry struct {
-	ID       pgtype.UUID `json:"id"`
-	Name     string      `json:"name"`
-	Inactive bool        `json:"inactive"`
+	ID         pgtype.UUID `json:"id"`
+	Name       string      `json:"name"`
+	Inactive   bool        `json:"inactive"`
+	PictureURL string      `json:"picture_url,omitempty"`
 }
 
 // Technicians lists participant accounts by display name (falling back to
 // username) and ID. Disabled accounts remain identifiable in older work.
 func Technicians(ctx context.Context, db *pgxpool.Pool) ([]DirectoryEntry, error) {
-	return directory(ctx, db, `SELECT id,name,inactive FROM public.technicians ORDER BY name COLLATE "C",id`)
+	return directory(ctx, db, `SELECT id,name,inactive,has_picture FROM public.technicians ORDER BY name COLLATE "C",id`)
 }
 
 func directory(ctx context.Context, db *pgxpool.Pool, query string) ([]DirectoryEntry, error) {
@@ -35,7 +37,9 @@ func directory(ctx context.Context, db *pgxpool.Pool, query string) ([]Directory
 	}
 	entries, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (DirectoryEntry, error) {
 		var e DirectoryEntry
-		err := row.Scan(&e.ID, &e.Name, &e.Inactive)
+		var hasPicture bool
+		err := row.Scan(&e.ID, &e.Name, &e.Inactive, &hasPicture)
+		e.PictureURL = pictureURL(e.ID, hasPicture)
 		return e, err
 	})
 	return entries, recordError(err)
@@ -100,7 +104,7 @@ func MetricDirectory(ctx context.Context, db *pgxpool.Pool) ([]MetricEntry, erro
 
 // List returns the directory including retired names, ordered by name and ID.
 func (c Catalog[T]) List(ctx context.Context, db *pgxpool.Pool) ([]DirectoryEntry, error) {
-	return directory(ctx, db, "SELECT id,name,deleted IS NOT NULL FROM "+c.table+` ORDER BY name COLLATE "C",id`)
+	return directory(ctx, db, "SELECT id,name,deleted IS NOT NULL,false AS has_picture FROM "+c.table+` ORDER BY name COLLATE "C",id`)
 }
 
 // Create adds a named definition. A retry with the same actor, key and

@@ -1,13 +1,8 @@
 package api
 
 import (
-	"bytes"
 	"context"
-	"errors"
-	"io"
-	"mime"
 	"net/http"
-	"time"
 
 	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/store"
@@ -58,11 +53,8 @@ func (s server) asset(w http.ResponseWriter, r *http.Request) {
 		s.recordError(w, r, "read_site_image", err)
 		return
 	}
-	w.Header().Set("Content-Type", "image/png")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
-	w.Header().Set("ETag", `"`+version+`"`)
-	http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
+	servePNG(w, r, data, version)
 }
 
 func (s server) settings(w http.ResponseWriter, r *http.Request, _ store.Actor) {
@@ -117,56 +109,7 @@ func (s server) editAsset(w http.ResponseWriter, r *http.Request, actor store.Ac
 		s.fail(r.Context(), w, http.StatusNotFound)
 		return
 	}
-	version, ok := s.matchVersion(w, r)
-	if !ok {
-		return
-	}
-	var data []byte
-	if r.Method == http.MethodPut {
-		data, ok = s.readPNG(w, r)
-		if !ok {
-			return
-		}
-		// Small PNGs use the ordinary socket deadline. Give the access
-		// recheck and write their own budget after the upload completes.
-		ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
-		defer cancel()
-		r = r.WithContext(ctx)
-		current, err := s.access.Recheck(r, store.Admin)
-		if err != nil {
-			s.deny(w, r, err)
-			return
-		}
-		actor = current
-	} else if !s.emptyRequest(w, r) {
-		return
-	}
-	if err := store.UpdateSiteAsset(r.Context(), s.db, actor.ID, asset, version, data); err != nil {
-		s.recordError(w, r, "edit_site_image", err)
-		return
-	}
-	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s server) readPNG(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
-	if r.URL.RawQuery != "" {
-		s.fail(r.Context(), w, http.StatusBadRequest)
-		return nil, false
-	}
-	typ, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if err != nil || typ != "image/png" || len(r.Header.Values("Content-Type")) != 1 || len(r.Header.Values("Content-Encoding")) != 0 {
-		s.fail(r.Context(), w, http.StatusUnsupportedMediaType)
-		return nil, false
-	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, site.MaxImageBytes))
-	var large *http.MaxBytesError
-	if errors.As(err, &large) {
-		s.fail(r.Context(), w, http.StatusRequestEntityTooLarge)
-		return nil, false
-	}
-	if err != nil || len(data) == 0 {
-		s.fail(r.Context(), w, http.StatusBadRequest)
-		return nil, false
-	}
-	return data, true
+	s.editPNG(w, r, actor, store.Admin, "edit_site_image", func(ctx context.Context, version string, data []byte) error {
+		return store.UpdateSiteAsset(ctx, s.db, actor.ID, asset, version, data)
+	})
 }

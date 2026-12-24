@@ -177,7 +177,10 @@ commit messages, pull requests, issues, and release notes.
   Use the workshop name for passkey display and the configured origin
   for verification. A rename must preserve existing credentials.
 - Scope `/me` to the authenticated actor. All roles can edit their own
-  preferences. Preserve omitted and unrelated keys on PATCH and reset
+  profile picture and preferences. Reuse the site PNG checks for square
+  profile pictures. Keep reads authenticated and hide disabled users'
+  pictures. Require the picture's own ETag for replacement and removal.
+  Preserve omitted and unrelated preference keys on PATCH and reset
   explicit nulls. Keep the complete custom vehicle order across fleet
   changes. Selection history and the last context stay on the device.
   Keep picker tint local to the workshop's browser profile, shared across

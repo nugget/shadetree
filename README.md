@@ -45,8 +45,9 @@ The [fleet list](docs/design.md#fleet-api) shows active vehicles by
 default. Use `?status=retired` to find a former vehicle and its history.
 [Viewers](docs/design.md#account-roles) have read-only access to the archive.
 Everyone can save their own [color scheme and vehicle order](docs/design.md#personal-preferences)
-across clients.
-Through the API, members and administrators can also create and edit
+across clients. Through the API, everyone can set a
+[profile picture](docs/design.md#profile-pictures) visible to signed-in users.
+Members and administrators can also create and edit
 [vehicle profiles](docs/design.md#vehicle-profiles),
 [odometer readings](docs/design.md#vehicle-history-api),
 [fuel fills](docs/design.md#vehicle-history-api)
@@ -121,7 +122,7 @@ issue an invitation and disable the account. It creates a test vehicle with an i
 a track day, a logbook entry, a pad check, a scheduled service with a split
 bill, a warranty expense, a mounted tire, a fill with an odometer reading
 and an attached file. It restores a backup into a second database,
-checks workshop settings and artwork, the viewer's preferences and
+checks workshop settings and artwork, the viewer's picture, preferences and
 read-only fleet access, retries the
 archive writes as a member and compares both downloaded files byte for byte.
 It removes both stacks and their volumes when it finishes.
@@ -151,9 +152,10 @@ retry an uncertain submission and find the evidence again.
    registrations, events, logbook entries, workshop history, squawks,
    measurements, wheels, tires, expenses, work costs and attachments.
    It shows the required role for each operation. Clients can identify the
-   current account and save its display preferences. Fleet summaries include
-   the vehicle's selected thumbnail IDs and chart color. Service schedules use
-   completed work to calculate the next deadlines across the fleet.
+   current account and update its profile picture and display preferences.
+   Fleet summaries include the vehicle's selected thumbnail IDs and chart
+   color. Service schedules use completed work to calculate the next
+   deadlines across the fleet.
    The API lets each person manage their own passkeys and sessions.
    Administrators can list, create, edit, disable and restore local accounts
    and issue or cancel enrollment and recovery links.

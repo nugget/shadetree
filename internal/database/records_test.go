@@ -83,6 +83,9 @@ func TestWritableShape(t *testing.T) {
 	} {
 		t.Run(tt.table, func(t *testing.T) {
 			fields, columns := map[string]shape{}, map[string]shape{}
+			if tt.table == "users" {
+				fields["profile_picture"] = shape{"bytea", true}
+			}
 			if tt.table == "site_settings" {
 				for _, slot := range []string{"logo", "logomark", "favicon", "app_icon"} {
 					fields[slot] = shape{"bytea", true}

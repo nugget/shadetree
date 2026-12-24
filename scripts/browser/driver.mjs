@@ -78,7 +78,13 @@ export async function until(expression, description) {
 export const selector = css => 'document.querySelector(' + JSON.stringify(css) + ')';
 export const visible = css => until(selector(css) + '?.getClientRects().length && !' + selector(css) + '.disabled', css);
 export const click = async css => {
-  await visible(css);
+  // A link can occupy layout space before its section supplies the URL.
+  // Wait for an actionable target, then dispatch the click exactly once.
+  await until(`(() => {
+    const target = ${selector(css)};
+    return target?.getClientRects().length && !target.closest('[inert]') &&
+      !target.matches(':disabled, [aria-disabled=true], a:not([href])');
+  })()`, css);
   await evaluate(selector(css) + '.click()');
 };
 export const fill = (css, value) => evaluate(selector(css) + '.value = ' + JSON.stringify(value));

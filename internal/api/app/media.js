@@ -1,3 +1,4 @@
+import {fileSize} from './format.js';
 import {displayImage, element, pageAction, request} from './shell.js';
 
 export async function uploadOriginal(file, key, source) {
@@ -53,7 +54,7 @@ export function fileLink(item) {
   const label = element('span');
   label.append(element('strong', item.caption || original.original_filename || 'Original file'));
   label.append(element('small', [item.caption && original.original_filename, original.source,
-    original.source_reference, original.byte_size.toLocaleString() + ' bytes'].filter(Boolean).join(' · ')));
+    original.source_reference, fileSize(original.byte_size)].filter(Boolean).join(' · ')));
   link.append(thumb, label);
   return link;
 }

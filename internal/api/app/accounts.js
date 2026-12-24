@@ -1,3 +1,4 @@
+import {roles, timestamp} from './format.js';
 import {$, creator, element, pageAction, read, report, request, sectionLoader, setPerson, setStatus} from './shell.js';
 import {startWithPicker} from './vehicles.js';
 
@@ -6,7 +7,6 @@ const editor = $('#editor');
 const form = $('#profile');
 const delivery = $('#delivery');
 const message = $('#editor [role=status]');
-const roles = {admin: 'Administrator', member: 'Member', viewer: 'Viewer'};
 let busy = false;
 
 function access(user) {
@@ -19,7 +19,7 @@ function deliver(user, link) {
   editor.close();
   $('#link-heading').textContent = (user.has_passkey ? 'Recovery for ' : 'Invitation for ') + user.username;
   $('#secret').value = link.url;
-  $('#expiry').textContent = 'Expires ' + new Date(link.expires).toLocaleString();
+  $('#expiry').textContent = 'Expires ' + timestamp(link.expires);
   $('#delivery [role=status]').textContent = '';
   delivery.showModal();
 }
@@ -89,7 +89,7 @@ startWithPicker(async actor => {
     $('#save').textContent = id ? 'Save changes' : 'Create account';
     $('#save').hidden = !!user.disabled;
     $('#access').hidden = !id;
-    $('#state').textContent = access(user) + (pending ? ' · expires ' + new Date(pending.expires).toLocaleString() : '');
+    $('#state').textContent = access(user) + (pending ? ' · expires ' + timestamp(pending.expires) : '');
     $('#issue').hidden = me || !!user.disabled;
     $('#issue').textContent = (pending ? 'Replace ' : 'Issue ') + (user.has_passkey ? 'recovery link' : 'invitation');
     $('#cancel').hidden = !pending;

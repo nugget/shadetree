@@ -1,5 +1,6 @@
+import {calendar, count, meter, quantity} from './format.js';
 import {$, element, read, sectionLoader} from './shell.js';
-import {activityRow, calendar, disclosure, meter, total} from './activity.js';
+import {activityRow, disclosure, total} from './activity.js';
 
 function stat(target, label, value, detail, href) {
   const box = $(target);
@@ -9,7 +10,7 @@ function stat(target, label, value, detail, href) {
 
 export function squawk(item, vehicle, outcome) {
   const held = ['restricted', 'grounded'].includes(item.impact) && !(item.released && item.released_by);
-  const summary = element('summary', null, 'report-row');
+  const summary = element('summary', null, 'report-row disclosure');
   const info = element('span');
   if (held) {
     const state = item.impact === 'grounded' ? 'Grounded' : 'Restricted';
@@ -37,7 +38,7 @@ export function overview(id) {
     const coverage = {current: 'Current', expired: 'Expired', upcoming: 'Upcoming', unknown: 'Incomplete', no_record: 'None recorded'};
     const renewal = data.renew_by ? 'Renew by ' + calendar(data.renew_by) : 'Registration history';
     stat('#coverage', 'Registration', coverage[data.coverage_status] || 'Not tracked', renewal, timeline + '#kind=registration');
-    $('#active-count').textContent = '(' + data.squawks.length + ')';
+    $('#active-count').textContent = '(' + quantity(data.squawks.length) + ')';
     const queue = $('#squawks');
     if (!data.squawks.length) queue.append(element('p', 'No open reports or active holds.', 'muted'));
     else queue.replaceChildren(...data.squawks.map(item => squawk(item, id)));
@@ -56,14 +57,14 @@ function historyYears(counts, timeline) {
   const span = ordered.length > 1 ? ordered.at(-1) + '–' + ordered[0] : ordered[0];
   if (years.has('undated')) ordered.push('undated');
   for (const year of ordered) {
-    const count = years.get(year);
+    const size = years.get(year);
     const label = year === 'undated' ? 'Undated' : year;
     const link = element('a', label + ' ');
     link.href = timeline + '#year=' + year;
     const bar = element('span');
-    bar.style.width = 100 * count / peak + '%';
-    const number = element('strong', count.toLocaleString());
-    number.append(element('span', count === 1 ? ' record' : ' records', 'sr-only'));
+    bar.style.width = 100 * size / peak + '%';
+    const number = element('strong', quantity(size));
+    link.setAttribute('aria-label', label + ', ' + count(size, 'record'));
     link.append(bar, number);
     nav.append(link);
   }
@@ -79,7 +80,7 @@ export function activityLoader(id) {
   return sectionLoader(status, 'recent activity', () => read('vehicles/' + id + '/activity'), ({data}) => {
     const n = total(data.counts);
     const span = historyYears(data.counts, timeline);
-    stat('#record-count', 'Activity', n.toLocaleString() + (n === 1 ? ' record' : ' records'), span || 'View timeline', timeline);
+    stat('#record-count', 'Activity', count(n, 'record'), span || 'View timeline', timeline);
     const recent = $('#recent-activity');
     recent.replaceChildren(...data.activity.slice(0, 5).map(item => activityRow(item, id)));
     if (!n) recent.append(element('p', 'No activity recorded yet.', 'muted'));

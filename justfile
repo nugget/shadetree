@@ -133,6 +133,10 @@ web-lint: _web-tools
     tools/_web/node_modules/.bin/eslint --config tools/_web/eslint.config.mjs --max-warnings 0 internal/api/app internal/api/signin scripts/*.mjs tools/_web/*.mjs
     tools/_web/node_modules/.bin/stylelint --config tools/_web/stylelint.config.mjs --max-warnings 0 'internal/api/{app,signin}/**/*.css'
 
+# Test formatting across local day boundaries with a known browser locale.
+web-test:
+    LANG=en_US.UTF-8 TZ=America/Los_Angeles node --test tools/_web/*.test.mjs
+
 # Exercise the embedded pages using a disposable profile and virtual passkey.
 browser-check chrome=(env("SHADETREE_TEST_CHROME", "")): _web-tools db-up
     #!/bin/sh
@@ -384,4 +388,4 @@ build-check:
     CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=true -o dist/linux-arm64/ ./...
 
 # Identical full gate for developers and GitHub Actions.
-ci: check publish-check compose-check fmt-check mod-tidy-check mod-verify lint-config-check web-lint vet lint test browser-check vuln build-check image-check preview-check
+ci: check publish-check compose-check fmt-check mod-tidy-check mod-verify lint-config-check web-lint web-test vet lint test browser-check vuln build-check image-check preview-check

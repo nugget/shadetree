@@ -1,3 +1,4 @@
+import {roles} from './format.js';
 import {discover, options} from './session.js';
 
 export const $ = selector => document.querySelector(selector);
@@ -262,7 +263,7 @@ export async function start(show, admin = false) {
     sessionID = session.session_id;
     const {data: user} = await read('me');
     role = user.role;
-    $('#role').textContent = {viewer: 'Viewer', member: 'Member', admin: 'Administrator'}[user.role];
+    $('#role').textContent = roles[user.role];
     $('#logout').onclick = signOut;
     $('#site-link').hidden = role !== 'admin';
     $('#workspace').hidden = $('#identity').hidden = false;

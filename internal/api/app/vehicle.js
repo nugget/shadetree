@@ -1,3 +1,4 @@
+import {calendar, count} from './format.js';
 import {attachment, clearThumbnails, uploadOriginal} from './media.js';
 import {$, creator, element, Notice, pageAction, read, report, request, sectionLoader, setStatus, start} from './shell.js';
 import {selectedVehicle, updatePickerColor, updatePickerThumbnail} from './vehicles.js';
@@ -79,7 +80,7 @@ function addButton(button, form) {
 function entry(item) {
   const row = element('article');
   row.tabIndex = -1;
-  row.append(element('strong', item.title || 'Logbook entry'), element('small', item.occurred_on));
+  row.append(element('strong', item.title || 'Logbook entry'), element('small', calendar(item.occurred_on)));
   if (item.body) row.append(element('p', item.body, 'entry'));
   return row;
 }
@@ -221,7 +222,7 @@ function uploads() {
         await attach(queue[0], source.value.trim(), caption.value.trim());
         queue.shift();
       }
-      status.textContent = chosen.length === 1 ? 'File attached.' : chosen.length + ' files attached.';
+      status.textContent = chosen.length === 1 ? 'File attached.' : count(chosen.length, 'file') + ' attached.';
       reset();
     } catch (error) {
       const detail = error instanceof Notice ? error.message : 'Could not confirm the upload or attachment.';

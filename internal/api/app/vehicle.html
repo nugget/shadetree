@@ -1,5 +1,8 @@
 {{define "title"}}Vehicle{{end}}
-{{define "extra-styles"}}<link rel="stylesheet" href="/app/activity.css">{{end}}
+{{define "styles"}}
+<link rel="stylesheet" href="/app/fuel.css">
+<link rel="stylesheet" href="/app/activity.css">
+{{end}}
 {{define "module"}}<script type="module" src="/app/vehicle.js"></script>{{end}}
 {{define "content"}}
 <div class="stack">
@@ -84,8 +87,8 @@
     <section class="panel stack recent">
       <div class="row">
         <h2>Recent activity</h2>
-        <a id="timeline" class="fuel-link">View timeline
-          <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+        <a id="timeline" class="section-link">View timeline
+          {{template "icon-next"}}
         </a>
       </div>
       <div id="recent-activity" class="activity-list"></div>

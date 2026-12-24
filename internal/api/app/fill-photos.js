@@ -1,3 +1,4 @@
+import {calendar, count as formatCount, quantity, sourceInstant} from './format.js';
 import {$, element, Notice, pageSignal, report} from './shell.js';
 import {photoData} from './photo-data.js';
 
@@ -18,13 +19,13 @@ export function deselect(draft, name) {
 
 function suggestion(name, value) {
   if (name === 'date') {
-    if (!value.filled_at) return 'Use date only · ' + value.filled_on;
-    return 'Use ' + value.filled_on + ' at ' + value.filled_at.slice(11, 19) + ' UTC' + value.time_zone;
+    if (!value.filled_at) return 'Use date only · ' + calendar(value.filled_on);
+    return 'Use ' + sourceInstant(value.filled_at, value.time_zone);
   }
-  if (name === 'temperature') return 'Use ' + value.temperature_c + ' °C';
+  if (name === 'temperature') return 'Use ' + quantity(value.temperature_c, '°C');
   let label = 'Use GPS · ' + value.latitude + ', ' + value.longitude;
-  if (value.location_accuracy_m != null) label += ' ±' + value.location_accuracy_m + ' m';
-  if (value.elevation_m != null) label += ' · elevation ' + value.elevation_m + ' m';
+  if (value.location_accuracy_m != null) label += ' ±' + quantity(value.location_accuracy_m, 'm');
+  if (value.elevation_m != null) label += ' · elevation ' + quantity(value.elevation_m, 'm');
   return label;
 }
 
@@ -118,7 +119,7 @@ export function setupPhotos(draft, changed) {
     if (count) {
       latest.hidden = false;
       latest.src = urls.get(draft.photos[count - 1].key);
-      const label = count + (count === 1 ? ' photo' : ' photos');
+      const label = formatCount(count, 'photo');
       $('#latest-photo span').textContent = label;
       $('#latest-photo').setAttribute('aria-label', label + ', review latest photo');
     } else latest.removeAttribute('src');

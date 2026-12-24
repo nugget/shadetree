@@ -1,3 +1,4 @@
+import {rangeLabel} from './format.js';
 import {$, element, Notice, report} from './shell.js';
 import {savePreferences, startPersonal} from './personal.js';
 import {describeVehicle, sortVehicles} from './vehicles.js';
@@ -28,7 +29,7 @@ function range() {
   const count = list.childElementCount;
   const first = Math.floor(list.scrollTop / height) + 1;
   const last = Math.min(count, Math.ceil((list.scrollTop + list.clientHeight) / height));
-  $('#range').textContent = first + '–' + last + ' of ' + count;
+  $('#range').textContent = rangeLabel(first, last, count);
 }
 
 function vehicleRow(vehicle) {

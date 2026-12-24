@@ -1,11 +1,11 @@
 {{define "title"}}Work record{{end}}
-{{define "extra-styles"}}
+{{define "styles"}}
 <link rel="stylesheet" href="/app/activity.css">
 <link rel="stylesheet" href="/app/work.css">
 {{end}}
 {{define "module"}}<script type="module" src="/app/work.js"></script>{{end}}
 {{define "content"}}
-<article class="stack work">
+<article class="stack work compact-status">
   <nav class="row" aria-label="Vehicle history">
     {{template "vehicle-link"}}
     <a id="work-timeline">Activity timeline</a>

@@ -43,7 +43,7 @@
   .work-bill .job-ledger > div { grid-template-columns: 1fr fit-content(50%); }
   .work-bill .job-ledger dd { font-weight: var(--strong); }
   .work-gallery:empty { display: none; }
-  .work [role=status] { padding-block: 0; color: var(--quiet); }
+  .work [role=status] { color: var(--quiet); }
   @media (max-width: 54rem) {
     .work-layout { grid-template-columns: 1fr; }
     .work-main, .work-aside { display: contents; }

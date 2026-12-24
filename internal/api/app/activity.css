@@ -36,29 +36,22 @@
   .activity-list h2:not(:first-child) { margin-top: var(--space); }
   .activity-list > :is(details, .activity-row):not(:first-child) { border-top: 1px solid var(--line); }
   .activity-row, .report-row {
-    cursor: pointer; list-style: none; align-items: center; gap: var(--gap);
-    min-height: var(--touch); padding-block: var(--gap); font-size: var(--label);
+    align-items: center; gap: var(--gap);
+    min-height: var(--touch); padding-block: var(--gap);
   }
   .activity-row {
     display: grid; grid-template-columns: 7rem 6rem 1fr auto .6rem; text-decoration: none;
   }
-  .activity-row::-webkit-details-marker, .report-row::-webkit-details-marker { display: none; }
-  .activity-row:hover, .report-row:hover { background: var(--subtle); }
-  .activity-row::after, .report-row::after {
-    content: ''; width: .45rem; height: .45rem; border: solid var(--quiet);
-    border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); margin-right: .25rem;
-  }
-  details[open] > :is(.activity-row, .report-row)::after { transform: rotate(45deg); }
+  .activity-row::after, .report-row::after { margin-right: .25rem; }
   .activity-date, .activity-kind, .activity-label small, .activity-values small { font-size: var(--meta-size); }
   .activity-kind { color: var(--quiet); }
   .activity-label strong { display: block; line-height: 1.4; }
   .activity-values { display: grid; text-align: right; }
   .record-body { padding-block: var(--tight) var(--space); }
-  .record-body .fill-detail { padding: 0; font-size: var(--small); grid-template-columns: minmax(5rem, 30%) 1fr; }
-  .record-body .fill-detail dt { font-size: inherit; }
-  .record-body .fill-detail dt::first-letter { text-transform: uppercase; }
+  .record-body .record-fields { padding: 0; font-size: var(--small); grid-template-columns: minmax(5rem, 30%) 1fr; }
+  .record-body .record-fields dt { font-size: inherit; }
+  .record-body .record-fields dt::first-letter { text-transform: uppercase; }
   .record-body .actions { font-size: var(--small); }
-  .record-body [role=status] { padding: 0; }
   .timeline-layout { grid-template-columns: minmax(12rem, 14rem) 1fr; }
   .kind-list { gap: .125rem; }
   .kind-list a {

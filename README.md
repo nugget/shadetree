@@ -194,6 +194,8 @@ retry an uncertain submission and find the evidence again.
    notes. The vehicle overview shows active restrictions, recent activity
    and counts by year. Open work records from recent activity or the
    timeline. Expand other timeline records for details and evidence.
+   Wheel changes show the wheel at each position. Recorded source times
+   keep their offsets when viewed in another time zone.
    The vehicle page links to fuel history and the entry form. At the pump,
    compare trip distance and unit price as you type. Use device location
    to find nearby past purchases and adjust the pin on an OpenFreeMap
@@ -235,6 +237,8 @@ These tools run only during development and CI.
   [route coverage](docs/design.md#api-reference) and
   [archive coverage](docs/design.md#record-bindings).
 - `just web-lint` checks JavaScript and CSS with ESLint and Stylelint.
+- `just web-test` checks shared browser formatting, including source dates
+  near midnight and numeric precision.
 - `just preview-check` tests HEIC, JPEG orientation, PNG and multi-page PDF
   rendering in the isolated amd64 container.
 - `just browser-check` exercises the workshop with a virtual passkey,

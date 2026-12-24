@@ -13,7 +13,6 @@
   <link rel="stylesheet" href="/app/styles.css">
   <link rel="stylesheet" href="/app/picker.css">
   {{block "styles" .}}{{end}}
-  {{block "extra-styles" .}}{{end}}
   {{template "accent" .}}
   {{template "module"}}
 </head>
@@ -74,7 +73,7 @@
             Personal settings
           </a>
           <a id="site-link" href="/app/settings" hidden>
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>
+            {{template "icon-settings"}}
             Site settings
           </a>
           <hr>

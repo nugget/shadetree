@@ -1,3 +1,4 @@
+import {fileSize} from './format.js';
 import {$, displayImage, element, Notice, report, request, start} from './shell.js';
 import {documentReader, openPDF} from './reader.js';
 import {contextPicker} from './vehicles.js';
@@ -39,7 +40,7 @@ function details(original) {
   const metadata = $('#metadata');
   for (const [label, value] of [
     ['Source', original.source], ['Source reference', original.source_reference],
-    ['File type', original.content_type], ['Size', original.byte_size.toLocaleString() + ' bytes'],
+    ['File type', original.content_type], ['Size', fileSize(original.byte_size)],
     ['Media ID', id], ['SHA-256', original.sha256]
   ]) {
     if (!value) continue;

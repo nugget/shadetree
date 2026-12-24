@@ -1,3 +1,4 @@
+import {monthHeading, quantity, rangeLabel} from './format.js';
 import {$, element, pageSignal, read, report} from './shell.js';
 import {startVehiclePage} from './vehicles.js';
 import {activityRow, kinds, total} from './activity.js';
@@ -38,7 +39,7 @@ function controls(counts, params) {
   const ordered = [...years].filter(y => y !== 'undated').sort().reverse();
   if (years.has('undated')) ordered.push('undated');
   year.replaceChildren(new Option('All years', ''));
-  for (const y of ordered) year.add(new Option((y === 'undated' ? 'Undated' : y) + ' (' + total(counts, selectedKind, y) + ')', y));
+  for (const y of ordered) year.add(new Option((y === 'undated' ? 'Undated' : y) + ' (' + quantity(total(counts, selectedKind, y)) + ')', y));
   year.value = selectedYear;
   const sidebar = $('#kind-list');
   sidebar.replaceChildren();
@@ -49,10 +50,10 @@ function controls(counts, params) {
     if (key && count === 0 && key !== selectedKind) continue;
     const option = element('a', label);
     option.href = link(params, 'kind', key);
-    option.append(element('span', count.toLocaleString()));
+    option.append(element('span', quantity(count)));
     if (key === selectedKind) option.setAttribute('aria-current', 'true');
     sidebar.append(option);
-    kind.add(new Option(label + ' (' + count + ')', key));
+    kind.add(new Option(label + ' (' + quantity(count) + ')', key));
   }
   kind.value = selectedKind;
   sort.value = params.get('sort') || 'newest';
@@ -63,15 +64,12 @@ function show(data, params, id) {
   const count = total(data.counts, params.get('kind'), params.get('year'));
   const end = offset + data.activity.length;
   controls(data.counts, params);
-  range.textContent = data.activity.length ? (offset + 1).toLocaleString() + '–' + end.toLocaleString() +
-    ' of ' + count.toLocaleString() : 'No matching records';
+  range.textContent = data.activity.length ? rangeLabel(offset + 1, end, count) : 'No matching records';
   const added = params.get('sort') === 'added';
   list.replaceChildren();
   let section;
   for (const item of data.activity) {
-    const date = added ? new Date(item.recorded_at) : item.day ? new Date(item.day) : null;
-    const month = date ? date.toLocaleDateString(undefined, {year: 'numeric', month: 'long',
-      timeZone: added ? undefined : 'UTC'}) : 'Undated';
+    const month = monthHeading(added ? item.recorded_at : item.day, added);
     if (month !== section) {
       section = month;
       list.append(element('h2', (added ? 'Added in ' : '') + month));

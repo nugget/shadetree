@@ -1,3 +1,4 @@
+import {calendar, quantity, sourceInstant} from './format.js';
 import {startVehiclePage} from './vehicles.js';
 import {attachment} from './media.js';
 import {$, element, read, report, setStatus} from './shell.js';
@@ -11,20 +12,20 @@ function cell(label, value, detail) {
 }
 
 function details(fill) {
-  const list = element('dl', null, 'fill-detail');
+  const list = element('dl', null, 'record-fields');
   const meter = fill.odometer_reading;
   for (const [label, value] of [
     ['Tank', fill.partial ? 'Partial fill' : 'Full tank'],
     ['Fuel economy', fill.fuel_economy_reset ? 'Break before this fillup' : null],
     ['Brand', fill.brand], ['Grade', fill.fuel_grade],
     ['Currency', fill.currency || (fill.cost != null ? 'Unknown' : null)],
-    ['Instant (UTC)', fill.filled_at?.replace('T', ' ')], ['Source zone', fill.time_zone],
-    ['Odometer date', meter?.observed_on],
+    ['Instant', sourceInstant(fill.filled_at, fill.time_zone)], ['Source zone', fill.time_zone],
+    ['Odometer date', meter && calendar(meter.observed_on)],
     ['Coordinates', fill.latitude != null ? fill.latitude + ', ' + fill.longitude : null],
     ['Location source', fill.location_source],
-    ['GPS accuracy', fill.location_accuracy_m != null ? '±' + fill.location_accuracy_m + ' m' : null],
-    ['Elevation', fill.elevation_m != null ? fill.elevation_m + ' m' : null],
-    ['Temperature', fill.temperature_c != null ? fill.temperature_c + ' °C' : null],
+    ['GPS accuracy', fill.location_accuracy_m != null ? '±' + quantity(fill.location_accuracy_m, 'm') : null],
+    ['Elevation', fill.elevation_m != null ? quantity(fill.elevation_m, 'm') : null],
+    ['Temperature', fill.temperature_c != null ? quantity(fill.temperature_c, '°C') : null],
     ['Payment', [fill.payment_source, fill.payment_wallet].filter(Boolean).join(' · ')],
     ['Notes', fill.notes]
   ]) {
@@ -68,7 +69,7 @@ function evidence(item, id) {
 function row(fill) {
   const info = describeFill(fill);
   const item = element('details');
-  const summary = element('summary', null, 'fill-row');
+  const summary = element('summary', null, 'fill-row disclosure');
   const flags = [fill.partial && 'Partial', fill.fuel_economy_reset && 'Reset'].filter(Boolean).join(' · ');
   summary.append(
     cell('Date', info.day, flags), cell('Station', info.station || '—', fill.fuel_grade),

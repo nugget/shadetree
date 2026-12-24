@@ -1,3 +1,4 @@
+import {quantity} from './format.js';
 import {$, pageSignal} from './shell.js';
 import {streetMap} from './street-map.js';
 
@@ -80,7 +81,7 @@ export function positionMap(recent, place) {
       draw(tile.querySelector('canvas'), points(), fix, fix, previewGrid, mapped);
     } else {
       draw(canvas, points(), center, fix, levels[level], mapped);
-      $('#map-scale').value = mapped ? 6 * levels[level] + ' m across' : levels[level] + ' m per square';
+      $('#map-scale').value = mapped ? quantity(6 * levels[level], 'm') + ' across' : quantity(levels[level], 'm') + ' per square';
     }
   }
 
@@ -96,7 +97,7 @@ export function positionMap(recent, place) {
     $('#closer').disabled = level === 0;
     $('#farther').disabled = level === levels.length - 1;
     $('#pin').textContent = center.latitude.toFixed(6) + ', ' + center.longitude.toFixed(6) +
-      ' · ' + Math.round(Math.hypot(...offset(center, fix))) + ' m from original';
+      ' · ' + quantity(Math.round(Math.hypot(...offset(center, fix))), 'm') + ' from original';
     $('#place').disabled = center.latitude.toFixed(6) === fix.latitude.toFixed(6) &&
       center.longitude.toFixed(6) === fix.longitude.toFixed(6);
   }

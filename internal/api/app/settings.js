@@ -1,3 +1,4 @@
+import {timeZones} from './format.js';
 import {$, read, report, request} from './shell.js';
 import {startWithPicker} from './vehicles.js';
 import {colorField, previewAccent} from './color.js';
@@ -102,7 +103,7 @@ startWithPicker(async () => {
   }
   const zones = $('#zones');
   if (zones) {
-    for (const zone of Intl.supportedValuesOf?.('timeZone') || []) zones.append(new Option(zone));
+    for (const zone of timeZones()) zones.append(new Option(zone));
   }
   form.oninput = form.onreset = () => { message.textContent = ''; };
   form.onsubmit = async event => {

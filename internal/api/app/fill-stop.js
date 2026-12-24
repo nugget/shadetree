@@ -1,3 +1,4 @@
+import {browserZone, count, quantity, stopTime} from './format.js';
 import {$, element} from './shell.js';
 import {describeFill} from './fuel.js';
 import {deselect, observations} from './fill-photos.js';
@@ -9,7 +10,7 @@ export function now() {
   const pad = n => String(n).padStart(2, '0');
   const suffix = (offset < 0 ? '-' : '+') + pad(Math.floor(Math.abs(offset) / 60)) + ':' + pad(Math.abs(offset) % 60);
   const local = new Date(+date + offset * 60000).toISOString();
-  const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = browserZone();
   return {filled_on: local.slice(0, 10), filled_at: local.slice(0, 19) + suffix, time_zone: zone || suffix};
 }
 
@@ -18,9 +19,6 @@ function setupTime(draft, changed) {
   const form = dialog.querySelector('form');
   const {day, clock, offset} = form.elements;
   const display = $('#when time');
-  const formatter = options => new Intl.DateTimeFormat(undefined, {...options, timeZone: 'UTC'});
-  const dayFormat = formatter({dateStyle: 'medium'});
-  const timeFormat = formatter({timeStyle: 'short'});
   let original;
   function apply(value) {
     deselect(draft, 'date');
@@ -68,8 +66,7 @@ function setupTime(draft, changed) {
   return ({filled_on, filled_at, time_zone}) => {
     // Render the source's wall clock even if the browser is elsewhere.
     display.dateTime = filled_at || filled_on;
-    display.textContent = dayFormat.format(new Date(filled_on)) + (filled_at ?
-      ' · ' + timeFormat.format(new Date(filled_at.slice(0, 19) + 'Z')) : '');
+    display.textContent = stopTime(filled_on, filled_at);
     display.title = !filled_at ? 'Date only' : /^[+-]/.test(time_zone) ? 'UTC' + time_zone : time_zone;
   };
 }
@@ -133,7 +130,7 @@ function details(fields, recent, changed) {
       hint(fuel_grade, $('#grade-hint'), $('#grade-value'), grade);
       const fromPhoto = data.temperature_c != null;
       const value = fromPhoto ? data.temperature_c : temperature.value;
-      $('#temp-value').textContent = value === '' ? 'Add' : value + ' °' + (fromPhoto ? 'C' : temp_unit.value);
+      $('#temp-value').textContent = value === '' ? 'Add' : quantity(value, '°' + (fromPhoto ? 'C' : temp_unit.value));
     }
   };
 }
@@ -144,8 +141,7 @@ function history(matches, select) {
   const list = $('#stations');
   list.replaceChildren();
   if (!matches.length) return;
-  box.querySelector('summary').textContent = matches.length +
-    (matches.length === 1 ? ' recent fillup' : ' recent fillups') + ' within 100 m';
+  box.querySelector('summary').textContent = count(matches.length, 'recent fillup') + ' within 100 m';
   for (const {fill, distance} of matches) {
     const info = describeFill(fill);
     const item = element('div');
@@ -158,7 +154,7 @@ function history(matches, select) {
       };
       item.append(button);
     } else item.append(element('span', info.station || 'Unknown station'));
-    item.append(element('small', info.day + ' · ' + distance + ' m'),
+    item.append(element('small', info.day + ' · ' + quantity(distance, 'm')),
       element('small', [fill.fuel_grade, info.volume, info.unitPrice].filter(Boolean).join(' · ')));
     list.append(item);
   }
@@ -234,9 +230,9 @@ export function setupStop(fields, draft, recent, changed) {
       history(matches, detail.select);
       nearest = matches.filter(m => m.fill.station).sort((a, b) => a.distance - b.distance)[0];
       const source = {device: 'Device', photo: 'Photo', manual: 'Manual pin'}[data.location_source];
-      const accuracy = data.location_accuracy_m != null ? ' ±' + data.location_accuracy_m + ' m' : '';
+      const accuracy = data.location_accuracy_m != null ? ' ±' + quantity(data.location_accuracy_m, 'm') : '';
       $('#position').textContent = pending ? 'Finding your location…' : !fix ? 'No location yet' :
-        nearest ? nearest.distance + ' m from ' + nearest.fill.station : 'Location set';
+        nearest ? quantity(nearest.distance, 'm') + ' from ' + nearest.fill.station : 'Location set';
       $('#accuracy').textContent = failed ? (fix ? 'GPS unavailable. Kept prior location.' : 'GPS unavailable. Try a photo.') :
         fix ? source + accuracy + ' · ' + data.latitude + ', ' + data.longitude : 'GPS or photo';
     }

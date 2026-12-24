@@ -1,3 +1,4 @@
+import {count as formatCount} from './format.js';
 import {startVehiclePage} from './vehicles.js';
 import {$, Notice, report, request} from './shell.js';
 import {describeFill, fuelSummary} from './fuel.js';
@@ -96,7 +97,7 @@ function saved(vehicle, draft) {
   box.hidden = false;
   const info = describeFill(draft.submission.value);
   const count = draft.photos.length;
-  const attached = count ? ' Attached ' + count + (count === 1 ? ' photo.' : ' photos.') : '';
+  const attached = count ? ' Attached ' + formatCount(count, 'photo') + '.' : '';
   box.querySelector('[role=status]').textContent = 'Saved ' + info.volume + ' for ' + vehicle.display_name + ' on ' + info.day + '.' + attached;
   box.querySelector('a').focus();
 }

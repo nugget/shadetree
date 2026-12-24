@@ -185,6 +185,13 @@ commit messages, pull requests, issues, and release notes.
   views from those classes before adding view rules. Use IDs for script
   and label targets. Apply `.icon` only to icons so charts keep their own
   sizing. Keep the neutral canvas independent of branding and vehicle colors.
+  Use `app/components.html` and `app/icons.html` for shared markup. List
+  each page's stylesheets in its `styles` block. Register embedded pages
+  and assets in `server.browserRoutes`. Revalidate public static assets
+  with content ETags. Keep rendered workshop pages under `no-store`.
+  Use `app/format.js` for dates, quantities, money, counts and role labels.
+  Keep it independent of page code. Preserve the source day and offset
+  for observations and use the browser zone for filing times.
   Render only public identity in embedded browser pages. Load private data
   through the protected API with the session ID discovered for that page.
   Stop pending work on a session change. Never replay it under a new login.
@@ -330,7 +337,7 @@ commit messages, pull requests, issues, and release notes.
   Both recipes require a passing result from the named test.
 - `just preview-check` runs the native renderer tests in the isolated
   image as part of `just ci`. Keep both Dockerfile Go builders aligned.
-- `just ci` includes `just web-lint` and `just browser-check`. Use Node.js
+- `just ci` includes `just web-lint`, `just web-test` and `just browser-check`. Use Node.js
   with npm and Chrome or Chromium. Set `SHADETREE_TEST_CHROME` to select
   the executable. Keep locked browser tools under `tools/_web`.
   Cover new page states with the browser workflow's `checkPage` helper

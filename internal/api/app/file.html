@@ -23,12 +23,12 @@
         <div class="row reader-controls" hidden>
           <div class="actions">
             <button type="button" id="previous-page" aria-label="Previous page" title="Previous page">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+              {{template "icon-back"}}
             </button>
             <input id="page-number" aria-label="Page number" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" value="1">
             <span class="muted">of <span id="page-count"></span></span>
             <button type="button" id="next-page" aria-label="Next page" title="Next page">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+              {{template "icon-next"}}
             </button>
           </div>
           <div class="actions">
@@ -47,14 +47,14 @@
               <option value="400">400%</option>
             </select>
             <button id="zoom-in" aria-label="Zoom in" title="Zoom in">
-              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+              {{template "icon-add"}}
             </button>
             <button id="expand" aria-label="Expand reader" title="Expand reader">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
             </button>
           </div>
         </div>
-        <div class="preview" id="preview" hidden></div>
+        <div class="file-preview" id="preview" hidden></div>
       </div>
       <dialog class="reader-dialog" aria-label="PDF reader"></dialog>
       <button id="retry-preview" hidden>Retry preview</button>

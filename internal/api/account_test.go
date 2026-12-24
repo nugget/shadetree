@@ -10,6 +10,7 @@ import (
 
 const (
 	mePath             = "/api/v1/me"
+	picturePath        = mePath + "/picture"
 	preferencesPath    = mePath + "/preferences"
 	defaultPreferences = `{"appearance":"system","vehicle_sort":"alphabetical","vehicle_order":[]}`
 )

@@ -10,6 +10,7 @@ import (
 
 func addAccountSchemas(t *testing.T, schemas map[string]any) {
 	t.Helper()
+	schemas["ProfilePicture"] = fileSchema()
 	schemas["Account"] = objectSchema(t, responseSchema, reflect.TypeFor[accountResponse]())
 	schemas["Preferences"] = objectSchema(t, responseSchema, reflect.TypeFor[account.Preferences]())
 	schemas["PreferencePatch"] = objectSchema(t, requestSchema, reflect.TypeFor[account.Patch]())
@@ -18,6 +19,26 @@ func addAccountSchemas(t *testing.T, schemas map[string]any) {
 	schemas["UserList"] = objectSchema(t, responseSchema, reflect.TypeFor[userList]())
 	schemas["PendingLink"] = objectSchema(t, responseSchema, reflect.TypeFor[account.PendingLink]())
 	schemas["ProvisionedLink"] = objectSchema(t, responseSchema, reflect.TypeFor[store.ProvisionedLink]())
+}
+
+// Both PNG reads support revalidation. The owner also needs a version
+// before the first upload, even though there are no bytes to return.
+func pictureResponses(t *testing.T, pattern string, op operation) int {
+	t.Helper()
+	if pattern != "GET "+picturePath && pattern != "GET /api/v1/users/{id}/picture" {
+		return 0
+	}
+	if op.Responses["304"].Description == "" || op.Responses["304"].Content != nil {
+		t.Errorf("missing revalidation response for %s", pattern)
+	}
+	if pattern == "GET "+picturePath {
+		empty := op.Responses["204"]
+		if !empty.Headers["ETag"].Required || empty.Content != nil {
+			t.Error("missing empty picture ETag")
+		}
+		return 2
+	}
+	return 1
 }
 
 func describeUserField(typ reflect.Type, name string, prop map[string]any) {
@@ -56,6 +77,9 @@ func describeUserField(typ reflect.Type, name string, prop map[string]any) {
 
 func describeAccountField(name string, prop map[string]any, direction schemaDirection) {
 	switch name {
+	case "picture_url":
+		prop["format"] = "uri-reference"
+		prop["description"] = "Same-origin path to an enabled user's profile PNG. Requires authentication. Omitted when unavailable."
 	case "role":
 		prop["enum"] = []any{store.Viewer, store.Member, store.Admin}
 	case "appearance":

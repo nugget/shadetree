@@ -75,12 +75,13 @@ reading IDs and exact measurements before and after recovery.
 It grants administrator access to set workshop details and publish a mark.
 It creates a second user through the API, issues a passkey invitation and
 checks that disabling the user cancels it.
-It changes the account to viewer, saves personal preferences and restores
-a dump into a second project with fresh database passwords. It checks the
-workshop settings, artwork, account and preferences and verifies the viewer cannot repeat an archive
-write. It restores member access, retries the writes with
-the original token and keys, compares the histories and checks both files
-byte for byte. It removes both projects and their volumes on exit.
+It changes the account to viewer, saves a profile picture and preferences,
+then restores a dump into a second project with fresh database passwords.
+It checks the workshop settings, artwork, account, picture and preferences
+and verifies the viewer cannot repeat an archive write. It restores
+member access, retries the writes with the original token and keys,
+compares the histories and checks both archive files byte for byte.
+It removes both projects and their volumes on exit.
 It leaves the legacy stack and its files alone.
 
 For a persistent development archive, use the
@@ -178,7 +179,7 @@ receives it during registration. A rename preserves existing passkeys.
 The sign-in page uses the new name on its next load. A passkey provider
 can keep its original label.
 
-**The full and abbreviated names, accent color and presentation images
+**The full and abbreviated names, accent color and workshop images
 are public**, even when browser access is off. Leave them unset to use
 Shadetree and its bundled icon. Any signed-in account can read the
 workshop's contact information. Only administrators can edit settings
@@ -363,7 +364,7 @@ of them.
 
 1. [Issue a token](#local-fleet-api) and enter just the token under
    **Authentication**. A viewer has read-only fleet access and can change
-   its own display preferences.
+   its own [profile picture](design.md#profile-pictures) and display preferences.
 2. Open **List fleet vehicles**, select **Test Request** and send it.
    Leave `status` at `active` or select `retired` to find a former vehicle.
    The response includes the ID to use for a profile request.
@@ -523,6 +524,13 @@ New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0023` adds [profile pictures](design.md#profile-pictures).
+Existing accounts start without a picture. Anyone signed in, including a
+viewer, can see pictures and update their own by token or browser session.
+The standard proxy rule covers `/api/v1/me/picture` and
+`/api/v1/users/{id}/picture`. PostgreSQL backups include the pictures.
+No new configuration is required.
 
 Migration `0022` lets the application login update the display name of a
 browser session. Existing names and sessions are preserved. No new

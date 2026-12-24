@@ -168,18 +168,7 @@ func TestPublicArtwork(t *testing.T) {
 	request(t, h, 404, "GET", imagePath+"media", "", "", "")
 	put := func(status int, kind, token, version, typ string, data []byte, before func()) {
 		t.Helper()
-		r := httptest.NewRequestWithContext(t.Context(), "PUT", imagePath+kind, bytes.NewReader(data))
-		r.Header.Set("Authorization", "Bearer "+token)
-		r.Header.Set("If-Match", version)
-		r.Header.Set("Content-Type", typ)
-		if before != nil {
-			r.Body = &beforeRead{r.Body, before}
-		}
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, r)
-		if w.Code != status {
-			t.Fatalf("image %s returned %d, want %d", kind, w.Code, status)
-		}
+		putPNG(t, h, status, imagePath+kind, token, version, typ, data, before)
 	}
 	tag := func(kind string) string { return read(kind).Header().Get("ETag") }
 	logoTag, markTag := tag("logo"), tag("logomark")

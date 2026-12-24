@@ -153,7 +153,8 @@ browser-check chrome=(env("SHADETREE_TEST_CHROME", "")): _web-tools db-up
         exit 1
     fi
     "$chrome" --version
-    SHADETREE_TEST_CHROME="$chrome" go test -race -count=1 -timeout=2m -run '^TestBrowserWorkflow$' ./internal/api
+    SHADETREE_TEST_CHROME="$chrome" scripts/require-test TestBrowserWorkflow \
+        go test -race -count=1 -timeout=2m ./internal/api
 
 # Regenerate typed SQL bindings without compiling the store.
 bindings:
@@ -221,11 +222,12 @@ preview-image:
 preview-check: preview-image
     mkdir -p dist/linux-amd64
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o dist/linux-amd64/preview.test ./cmd/shadetree-preview
-    docker run --rm --platform linux/amd64 --network none --read-only --cap-drop ALL \
+    scripts/require-test TestNativeRenderer \
+        docker run --rm --platform linux/amd64 --network none --read-only --cap-drop ALL \
         --security-opt no-new-privileges:true --pids-limit 128 --cpus 2 --memory 1g --memory-swap 1g \
         --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
         --mount "type=bind,src=$PWD/dist/linux-amd64/preview.test,dst=/test,readonly" \
-        --entrypoint /test -e SHADETREE_TEST_RENDERER=1 shadetree-preview:dev -test.run '^TestNativeRenderer$' -test.v
+        --entrypoint /test -e SHADETREE_TEST_RENDERER=1 shadetree-preview:dev
 
 # A broken Dockerfile should fail the gate, not a release, and the Go image
 # it builds with must match go.mod.

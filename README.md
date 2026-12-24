@@ -114,7 +114,9 @@ together. Attach a photo to one reading or a lab report to the set.
 Log a fill and its odometer reading in one request, even when the pump
 uses litres and the vehicle counts miles. If you picked the wrong vehicle,
 [move the fill and reading together](docs/design.md#correcting-the-vehicle)
-without losing the receipt.
+without losing the receipt. Withdrawing a fill keeps the reading by
+default. If both were entered by mistake, an administrator can withdraw
+them together when no other record uses the reading.
 
 [Upload receipts and photos](docs/design.md#media-and-attachments) up to
 128 MiB each. Attach one original to every record it supports and download
@@ -173,6 +175,9 @@ retry an uncertain submission and find the evidence again.
 4. **API.** The interactive reference covers the fleet, fuel, odometer,
    registrations, events, logbook entries, workshop history, squawks,
    measurements, wheels, tires, expenses, work costs and attachments.
+   For imports, the API names the field to correct when a reference is
+   unavailable or an [actual date](docs/design.md#local-dates-and-times)
+   falls outside the accepted range.
    It shows the required role for each operation. Clients can identify the
    current account and update its profile picture and display preferences.
    Fleet summaries include the vehicle's selected thumbnail IDs and chart

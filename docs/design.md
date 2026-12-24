@@ -704,9 +704,10 @@ creates a new link that must be selected separately.
 ### Vehicle history API
 
 All roles can read history, including records for retired vehicles.
-Members and administrators can add or correct entries. A withdrawn
-vehicle or record returns 404. Use the same JSON, authentication,
-retry and version rules as for profiles.
+Members and administrators can add or correct entries. A missing or
+withdrawn record in the URL returns 404. An unavailable reference in
+the submitted record returns 422 and names the field to correct. Use
+the same JSON, authentication, retry and version rules as for profiles.
 
 | Action | Odometer | Fuel |
 | --- | --- | --- |
@@ -906,10 +907,19 @@ in `If-Match` and no request body. Each URL starts with `/api/v1`.
 | `/wheel-sets/{id}`, `/wheels/{id}`, `/tires/{id}` and `/tire-mountings/{id}` | Hides an unused record and its attachments. Retire used wheels and tires with PUT. |
 | `/wheel-changes/{id}` | Undoes the latest swap on that vehicle. The previous assemblies must still be available. |
 | `/registrations/{id}` | Hides the term and its attachments. The renewal list reflects the remaining terms. |
-| `/fuel-fills/{id}` | Hides the purchase and its attachments. The reading stays available for another fill on that vehicle. |
+| `/fuel-fills/{id}` | Hides the purchase and its attachments. Keeps the reading by default. |
 | `/odometer-readings/{id}` | Hides the reading and its attachments. An active fill, vehicle checkpoint or other record using the value blocks withdrawal with 422. Correct that record first. |
 | `/media-attachments/{id}` | Hides one link. The original remains downloadable and can be attached again. |
 | `/media/{id}` | Hides the original and every use of it. Subsequent downloads return 404. |
+
+When a fill has a linked reading, the default DELETE returns its ID in
+`Retained-Odometer-Reading-ID`. That reading still counts toward mileage.
+If both entries were mistakes, GET both records and send
+`DELETE /api/v1/fuel-fills/{id}?withdraw_odometer=true` with the fill's
+quoted ETag in `If-Match` and the reading's quoted ETag in
+`If-Match-Odometer`. Send no body. If there is no linked reading or
+another active record uses it, the request returns 422. A failed request
+leaves both entries intact.
 
 A successful withdrawal returns 204. A missing tag returns 428 and a stale
 tag returns 412. An unknown or already withdrawn record returns 404.
@@ -926,11 +936,18 @@ Vehicles still use retirement to leave the active fleet.
 If a record was filed under the wrong vehicle, PATCH its individual URL
 with `Content-Type: application/json` and its current quoted ETag in
 `If-Match`. Members and administrators can make this correction. Send only
-`{"vehicle_id":"01947b6a-cb00-7000-8000-000000000009"}` for a registration, an
+`{"vehicle_id":"01947b6a-cb00-7000-8000-000000000009"}` for a registration, a
 standalone reading, a fill without a reading or an unlinked work record,
 measurement set, event, logbook entry or expense.
 A [squawk](#squawks) uses a reassignment decision with notes. Vehicle-specific
 links can prevent a move even when the linked record has been withdrawn.
+
+To separate a visit from its squawks, PUT the visit with `"squawks": []`.
+The visit and reports can then move independently if no other links block
+them. An attempt from a withdrawn visit also allows the report to move.
+The archive keeps the earlier attempt and its outcome on the original
+vehicle. Linking the same visit and report on another vehicle records a
+separate attempt.
 
 For a linked pair, GET the fill and its `odometer_reading_id` record.
 PATCH the **fill** using the fill’s ETag in the header. Include the
@@ -956,6 +973,16 @@ receipts survive the correction. Each moved record gets a new ETag. A
 stale version returns 412. Read both records again before retrying.
 
 ### Local dates and times
+
+For new and replacement records, dates of actual work, purchases and
+observations must fall between January 1, 1885 and tomorrow in the workshop
+time zone, inclusive. The extra day allows for travel. The same rule covers
+acquisition, first use, registration issue, actual event dates, tire
+mounting and wheel or tire retirement. Plans, registration coverage,
+expiration dates, reminders and scheduled vehicle retirement can extend
+further into the future. A 422 response names the date to correct.
+Existing records and exact retries of earlier creates keep their original
+dates.
 
 Use the local day on the receipt or observation. If the clock time is
 unknown, omit `filled_at`, `observed_at` or `occurred_at`. An explicit midnight

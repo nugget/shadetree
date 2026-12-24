@@ -102,6 +102,11 @@ commit messages, pull requests, issues, and release notes.
   and zero values. Keep unknown values distinct. Check local dates and
   optional instants with `validation.ObservationTime`. Preserve the original
   input for retry receipts when filling in an omitted source offset.
+  Check actual dates with `checkActualDays` and `validation.ActualDate`
+  inside the write, after receipt lookup. Exempt plans and expirations
+  from the limit on future dates.
+- Use `requireLink` or `linkError` with a fixed field name for unavailable
+  submitted references. Return 422 and reserve 404 for missing URL targets.
 - Use domain types for the API. Check their writable fields against the
   database catalog and test representative JSON round trips. Keep domain
   packages independent of the store. Register records and fixed columns in
@@ -227,6 +232,9 @@ commit messages, pull requests, issues, and release notes.
   Keep the vehicle fixed on PUT. Use PATCH for history reassignment.
   Keep fill and reading dates independent and check both versions before
   editing or moving a pair in one transaction.
+  Keep a fill's reading on withdrawal and return its ID unless the caller
+  explicitly requests both withdrawals with both versions. Check other
+  active uses before withdrawing the reading.
   Use `workshop_calendar` for today's date, with UTC as the fallback.
   Use `latest_odometer` for the overview, service reminders and open
   tire installations. Use the higher value to break a tie only for
@@ -268,6 +276,8 @@ commit messages, pull requests, issues, and release notes.
 - Keep squawk decisions and timeline entries in one transaction. A visit
   never closes a request. Closure never releases a restriction. Require
   explicit release before withdrawing a restricted or grounded report.
+  Enforce a shared vehicle for active visit attempts. Preserve the
+  original vehicle and outcome after unlinking so either parent can move.
 - Record each confirmed registration as a separate term. Attach notices to
   the expiring term and receipts to the new term. Use `registration_renewals`
   for fleet deadlines. A sticker without a start can extend the renewal

@@ -168,18 +168,26 @@ async function press(key, code) {
 }
 
 async function checkTint(mode, percent, color) {
-  if (!await evaluate(`(() => {
-    const row = document.querySelector('#choices .colored');
-    return document.querySelector('#tint-mode span').textContent === '${mode}' &&
-      document.querySelector('#tint').valueAsNumber === ${percent} &&
-      document.querySelector('#picker output').value === '${percent}%' &&
-      getComputedStyle(row).backgroundColor === '${color}';
-  })()`)) throw new Error('Unexpected picker tint for ' + mode + ' at ' + percent);
+  const actual = await evaluate(`({
+    mode: document.querySelector('#tint-mode span').textContent,
+    percent: document.querySelector('#tint').valueAsNumber,
+    output: document.querySelector('#picker output').value,
+    color: getComputedStyle(document.querySelector('#choices .colored')).backgroundColor
+  })`);
+  if (actual.mode !== mode || actual.percent !== percent || actual.output !== percent + '%' || actual.color !== color) {
+    throw new Error(`Expected ${mode} at ${percent}% (${color}), got ${JSON.stringify(actual)}`);
+  }
 }
 
 async function checkDrawer() {
   await click('#tune');
   await visible('#picker-drawer:not([inert]) #tint');
+  // Headless Chrome can report no hover even at desktop dimensions.
+  // Check its input-based default before exercising both modes.
+  if (!await evaluate("matchMedia('(hover: hover)').matches")) {
+    await checkTint('All rows', 100, 'rgb(121, 77, 225)');
+    await click('#tint-mode');
+  }
   await checkTint('On hover', 44, 'rgb(196, 177, 242)');
   await fill('#tint', '63');
   await evaluate(`for (const type of ['input', 'change']) document.querySelector('#tint').dispatchEvent(new Event(type))`);

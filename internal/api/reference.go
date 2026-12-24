@@ -32,7 +32,7 @@ const referencePolicy = "default-src 'none'; base-uri 'none'; frame-ancestors 'n
 	"script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; " +
 	"img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:"
 
-func (s server) reference(mux *http.ServeMux) {
+func (s server) reference(mux *routeMux) {
 	mux.HandleFunc("GET /api/v1/openapi.json", static("application/json", openAPI))
 	mux.HandleFunc("GET /api/v1/docs/{$}", static("text/html; charset=utf-8", referencePage))
 	mux.HandleFunc("GET /api/v1/docs/init.js", static("text/javascript", referenceInit))

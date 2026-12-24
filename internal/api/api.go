@@ -78,7 +78,27 @@ func NewWithPreviews(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site, 
 		s.web = newWebAuth(site)
 	}
 	s.access = auth.New(db, origin, databaseTimeout, s.deny)
-	mux := http.NewServeMux()
+	return s.recoverPanics(s.routes().dispatch)
+}
+
+// Keep the ServeMux private so page and reference handlers register through
+// the same pattern inventory as the authenticated API.
+type routeMux struct {
+	dispatch *http.ServeMux
+	patterns []string
+}
+
+func (m *routeMux) Handle(pattern string, handler http.Handler) {
+	m.dispatch.Handle(pattern, handler)
+	m.patterns = append(m.patterns, pattern)
+}
+
+func (m *routeMux) HandleFunc(pattern string, handler http.HandlerFunc) {
+	m.Handle(pattern, handler)
+}
+
+func (s server) routes() *routeMux {
+	mux := &routeMux{dispatch: http.NewServeMux()}
 	mux.HandleFunc("GET /healthz", s.health)
 	s.reference(mux)
 	for pattern, handle := range s.publicRoutes() {
@@ -93,7 +113,7 @@ func NewWithPreviews(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site, 
 			mux.Handle(pattern, s.protect(route.mode, route.minimum, route.handle))
 		}
 	}
-	return s.recoverPanics(mux)
+	return mux
 }
 
 type archiveHandler func(http.ResponseWriter, *http.Request, store.Actor)

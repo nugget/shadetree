@@ -1259,7 +1259,7 @@
         "additionalProperties": false,
         "properties": {
           "finished_on": {
-            "description": "Actual last local day, inclusive.",
+            "description": "Actual last local day, inclusive. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -1311,6 +1311,7 @@
             ]
           },
           "started_on": {
+            "description": "Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -1535,7 +1536,7 @@
             ]
           },
           "incurred_on": {
-            "description": "Local transaction date, even when coverage starts later.",
+            "description": "Local transaction date, even when coverage starts later. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": "string"
           },
@@ -1812,7 +1813,7 @@
             ]
           },
           "filled_on": {
-            "description": "Local calendar day at the vehicle.",
+            "description": "Local calendar day at the vehicle. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": "string"
           },
@@ -1878,7 +1879,7 @@
                 ]
               },
               "observed_on": {
-                "description": "Local calendar day at the vehicle.",
+                "description": "Local calendar day at the vehicle. Use 1885 through tomorrow on the workshop calendar.",
                 "format": "date",
                 "type": "string"
               },
@@ -2459,7 +2460,7 @@
             ]
           },
           "occurred_on": {
-            "description": "Local calendar day at the vehicle.",
+            "description": "Local calendar day at the vehicle. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": "string"
           },
@@ -2943,7 +2944,7 @@
             ]
           },
           "observed_on": {
-            "description": "Local calendar day at the vehicle.",
+            "description": "Local calendar day at the vehicle. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": "string"
           },
@@ -3299,7 +3300,7 @@
             ]
           },
           "filled_on": {
-            "description": "Local calendar day at the vehicle.",
+            "description": "Local calendar day at the vehicle. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": "string"
           },
@@ -3609,7 +3610,7 @@
             ]
           },
           "observed_on": {
-            "description": "Local calendar day at the vehicle.",
+            "description": "Local calendar day at the vehicle. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": "string"
           },
@@ -3729,7 +3730,7 @@
             ]
           },
           "observed_on": {
-            "description": "Local calendar day at the vehicle.",
+            "description": "Local calendar day at the vehicle. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -3834,6 +3835,7 @@
         "additionalProperties": false,
         "properties": {
           "acquired_on": {
+            "description": "Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -3854,7 +3856,7 @@
             "type": "string"
           },
           "first_in_service_on": {
-            "description": "First day in service. This may precede acquisition.",
+            "description": "First day in service. This may precede acquisition. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -4359,7 +4361,7 @@
             ]
           },
           "observed_on": {
-            "description": "Local calendar day at the vehicle.",
+            "description": "Local calendar day at the vehicle. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": "string"
           },
@@ -4617,7 +4619,7 @@
             ]
           },
           "issued_on": {
-            "description": "Date of issue, which can precede the effective date.",
+            "description": "Date of issue, which can precede the effective date. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -5616,7 +5618,7 @@
             ]
           },
           "observed_on": {
-            "description": "Local calendar day at the vehicle.",
+            "description": "Local calendar day at the vehicle. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -6271,7 +6273,7 @@
             "type": "string"
           },
           "retired_on": {
-            "description": "Last day of use. Finish installations and dismount the tire first.",
+            "description": "Last day of use. Finish installations and dismount the tire first. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -6420,6 +6422,7 @@
         "additionalProperties": false,
         "properties": {
           "dismounted_on": {
+            "description": "Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -6427,6 +6430,7 @@
             ]
           },
           "mounted_on": {
+            "description": "Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -6751,6 +6755,7 @@
         "additionalProperties": false,
         "properties": {
           "acquired_on": {
+            "description": "Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -6771,7 +6776,7 @@
             "type": "string"
           },
           "first_in_service_on": {
-            "description": "First day in service. This may precede acquisition.",
+            "description": "First day in service. This may precede acquisition. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -7151,7 +7156,7 @@
             ]
           },
           "performed_on": {
-            "description": "Local calendar day at the vehicle.",
+            "description": "Local calendar day at the vehicle. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": "string"
           },
@@ -7268,7 +7273,7 @@
             "type": "string"
           },
           "retired_on": {
-            "description": "Last day of use. Finish installations and dismount the tire first.",
+            "description": "Last day of use. Finish installations and dismount the tire first. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -7627,7 +7632,7 @@
             ]
           },
           "completed_on": {
-            "description": "Last day of the visit. Omit while open. Only completed work earns credit.",
+            "description": "Last day of the visit. Omit while open. Only completed work earns credit. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -7724,6 +7729,7 @@
             "type": "array"
           },
           "started_on": {
+            "description": "Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": [
               "string",
@@ -8779,7 +8785,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** POST, PUT, PATCH and DELETE change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Each account can change its own display preferences and profile picture. Only signed-in users can see profile pictures. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Only administrators can manage users, change site settings and artwork, list uploads and withdraw records. Reload the page to clear the token from the explorer.\n\nBrowser clients can instead use a session cookie with X-Shadetree-Session set to the current session UUID. Browser writes require the configured HTTPS Origin. Use exactly one authentication scheme."
+    "description": "**Requests run against this archive.** POST, PUT, PATCH and DELETE change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Each account can change its own display preferences and profile picture. Only signed-in users can see profile pictures. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Only administrators can manage users, change site settings and artwork, list uploads and withdraw records. Reload the page to clear the token from the explorer.\n\nBrowser clients can instead use a session cookie with X-Shadetree-Session set to the current session UUID. Browser writes require the configured HTTPS Origin. Use exactly one authentication scheme.\n\nA missing archive record in the URL returns 404. An unavailable reference submitted in a field returns 422 with the field name. Use actual dates from 1885 through tomorrow on the workshop calendar. Planned dates, registration terms and scheduled fleet retirement can be later."
   },
   "servers": [
     {
@@ -10886,9 +10892,6 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -11395,9 +11398,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
@@ -12035,9 +12035,6 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -12396,9 +12393,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
@@ -13118,9 +13112,6 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -13526,9 +13517,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
@@ -14153,9 +14141,6 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -14745,9 +14730,6 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -15326,9 +15308,6 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -15822,9 +15801,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
@@ -17110,9 +17086,6 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -17800,9 +17773,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           },
           "409": {
             "$ref": "#/components/responses/Conflict"
@@ -19313,9 +19283,6 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -20209,9 +20176,6 @@
           "403": {
             "$ref": "#/components/responses/Forbidden"
           },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
-          },
           "409": {
             "$ref": "#/components/responses/Conflict"
           },
@@ -20891,9 +20855,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
-          },
-          "404": {
-            "$ref": "#/components/responses/NotFound"
           },
           "409": {
             "$ref": "#/components/responses/Conflict"

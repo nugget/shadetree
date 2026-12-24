@@ -123,6 +123,9 @@ func changeSet(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, ver
 }
 
 func saveSet(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, s measurement.Set, query string) error {
+	if err := checkActualDays(ctx, tx, actualDay{"observed_on", &s.ObservedOn}); err != nil {
+		return err
+	}
 	if err := checkReadingLink(ctx, tx, s.VehicleID, old.OdometerReadingID, s.OdometerReadingID, "odometer_reading_id"); err != nil {
 		return err
 	}

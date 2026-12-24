@@ -71,8 +71,8 @@ func (f Fill) Validate() error {
 // zone. Check numeric bounds before encoding a retry receipt. Use [Fill.Validate]
 // for a full check when no previous receipt can apply.
 func (f Fill) ValidateFields() error {
-	if !f.VehicleID.Valid || !f.FilledOn.Valid || f.FilledOn.InfinityModifier != pgtype.Finite {
-		return validation.Error("fuel fill needs a vehicle and local day")
+	if !f.VehicleID.Valid || !validation.FiniteDates(&f.FilledOn) {
+		return validation.Error("supply vehicle_id and a finite filled_on")
 	}
 	if f.OdometerReadingID != nil && !f.OdometerReadingID.Valid {
 		return validation.Error("invalid odometer reading ID")

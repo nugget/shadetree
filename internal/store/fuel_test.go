@@ -106,6 +106,16 @@ func TestFillHistory(t *testing.T) {
 // receipt without writing another row or applying today's entry rules.
 func TestReplayBeforeTimeValidation(t *testing.T) {
 	t.Parallel()
+	for _, input := range []string{
+		`{"filled_on":"2026-01-01","filled_at":"1999-01-01T12:00:00Z","volume":25,"volume_unit":"L"}`,
+		`{"filled_on":"0026-01-01","volume":25,"volume_unit":"L"}`,
+	} {
+		checkPriorFillReceipt(t, input)
+	}
+}
+
+func checkPriorFillReceipt(t *testing.T, input string) {
+	t.Helper()
 	db := dbtest.NewPool(t)
 	ctx := t.Context()
 	var actor, car, key, next pgtype.UUID
@@ -114,7 +124,7 @@ func TestReplayBeforeTimeValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := decode[fuel.Purchase](t, `{"filled_on":"2026-01-01","filled_at":"1999-01-01T12:00:00Z","volume":25,"volume_unit":"L"}`)
+	p := decode[fuel.Purchase](t, input)
 	p.VehicleID = car
 	id, err := database.CreateRecord(ctx, db, actor, key, "POST /api/v1/fuel-fills", p, func(tx pgx.Tx, id pgtype.UUID) error {
 		_, err := tx.Exec(ctx, fillInsert, fillArgs(id, p.Fill)...)

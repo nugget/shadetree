@@ -190,6 +190,9 @@ func checkWheelSet(ctx context.Context, tx pgx.Tx, id *pgtype.UUID) error {
 }
 
 func checkWheel(ctx context.Context, tx pgx.Tx, id pgtype.UUID, _, v wheel.Wheel) error {
+	if err := checkActualDays(ctx, tx, actualDay{"retired_on", v.RetiredOn}); err != nil {
+		return err
+	}
 	if err := checkWheelSet(ctx, tx, v.WheelSetID); err != nil {
 		return err
 	}
@@ -204,6 +207,9 @@ func checkWheel(ctx context.Context, tx pgx.Tx, id pgtype.UUID, _, v wheel.Wheel
 }
 
 func checkTire(ctx context.Context, tx pgx.Tx, id pgtype.UUID, _, v wheel.Tire) error {
+	if err := checkActualDays(ctx, tx, actualDay{"retired_on", v.RetiredOn}); err != nil {
+		return err
+	}
 	if v.RetiredOn == nil {
 		return nil
 	}
@@ -224,6 +230,9 @@ func rejectWheelConflict(ctx context.Context, tx pgx.Tx, query string, detail va
 }
 
 func checkMounting(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, m wheel.Mounting) error {
+	if err := checkActualDays(ctx, tx, actualDay{"mounted_on", m.MountedOn}, actualDay{"dismounted_on", m.DismountedOn}); err != nil {
+		return err
+	}
 	if old.WheelID.Valid && (old.WheelID != m.WheelID || old.TireID != m.TireID) {
 		return validation.Error("a different wheel or tire requires a new mounting")
 	}

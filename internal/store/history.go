@@ -190,3 +190,29 @@ func editHistory[T any](ctx context.Context, db *pgxpool.Pool, actor, id pgtype.
 		return change(tx, old)
 	})
 }
+
+type actualDay struct {
+	field string
+	day   *pgtype.Date
+}
+
+// Only check new writes, inside the receipt callback for creates. A retry
+// of an older entry must still return its original ID. Undated records
+// need no calendar read.
+func checkActualDays(ctx context.Context, tx pgx.Tx, days ...actualDay) error {
+	var today pgtype.Date
+	for _, d := range days {
+		if d.day == nil {
+			continue
+		}
+		if !today.Valid {
+			if err := tx.QueryRow(ctx, "SELECT evaluated_on FROM public.workshop_calendar").Scan(&today); err != nil {
+				return recordError(err)
+			}
+		}
+		if err := validation.ActualDate(d.field, *d.day, today); err != nil {
+			return err
+		}
+	}
+	return nil
+}

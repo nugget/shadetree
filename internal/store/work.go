@@ -151,6 +151,9 @@ func ReplaceWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.U
 }
 
 func saveVisit(ctx context.Context, tx pgx.Tx, id pgtype.UUID, previous *work.Record, r work.Record) error {
+	if err := checkActualDays(ctx, tx, actualDay{"started_on", r.StartedOn}, actualDay{"completed_on", r.CompletedOn}); err != nil {
+		return err
+	}
 	var old work.Record
 	query := visitInsert
 	if previous != nil {

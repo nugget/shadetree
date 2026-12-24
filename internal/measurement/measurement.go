@@ -60,8 +60,8 @@ type Observation struct {
 // Validate checks shared context before any metric lookups. Result validation
 // also requires the stored metric kind. See [Result.ValidateResult].
 func (s Set) Validate() error {
-	if !s.VehicleID.Valid || !s.ObservedOn.Valid || s.ObservedOn.InfinityModifier != pgtype.Finite {
-		return validation.Error("supply a vehicle and observation day")
+	if !s.VehicleID.Valid || !validation.FiniteDates(&s.ObservedOn) {
+		return validation.Error("supply vehicle_id and a finite observed_on")
 	}
 	if len(s.Readings) == 0 {
 		return validation.Error("include at least one reading")

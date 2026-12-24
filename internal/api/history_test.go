@@ -326,6 +326,8 @@ func TestPairedPurchaseCorrection(t *testing.T) {
 		{422, fillTag, strings.Replace(both, meterID, otherID, 1)},
 		{422, fillTag, base + strings.Replace(reading, carID, otherID, 1) + etag + "}"},
 		{422, fillTag, strings.Replace(both, "2026-01-03T", "2026-02-01T", 1)},
+		{422, fillTag, strings.ReplaceAll(both, "2026-01-03", "2099-01-03")},
+		{422, fillTag, strings.ReplaceAll(both, "2026-01-04", "0026-01-04")},
 		{412, get.Header().Get("ETag"), both},
 		{412, fillTag, base + reading + `,"odometer_reading_etag":"stale"}`},
 		// PostgreSQL rejects the fill after the reading has been written.

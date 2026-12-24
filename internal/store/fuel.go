@@ -34,6 +34,9 @@ func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p
 		}
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/fuel-fills", p, func(tx pgx.Tx, id pgtype.UUID) error {
+		if err := checkActualDays(ctx, tx, actualDay{"filled_on", &f.FilledOn}); err != nil {
+			return err
+		}
 		// Existing receipts predate the clock checks. Validate the shared
 		// instant only for a new write, keeping the original request intact.
 		if err := validation.ObservationTime(f.FilledOn, f.FilledAt, f.TimeZone); err != nil {
@@ -152,6 +155,9 @@ func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, v
 		}
 		if old.VehicleID != f.VehicleID {
 			return validation.Error("use PATCH to change vehicle_id")
+		}
+		if err := checkActualDays(ctx, tx, actualDay{"filled_on", &f.FilledOn}); err != nil {
+			return err
 		}
 		if edit.OdometerReading != nil {
 			if old.OdometerReadingID == nil || !sameID(old.OdometerReadingID, f.OdometerReadingID) {

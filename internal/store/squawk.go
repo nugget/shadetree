@@ -136,6 +136,9 @@ func CreateSquawk(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID,
 }
 
 func prepareReport(ctx context.Context, tx pgx.Tx, old work.Report, r *work.Report) error {
+	if err := checkActualDays(ctx, tx, actualDay{"observed_on", r.ObservedOn}); err != nil {
+		return err
+	}
 	if r.Origin == "" {
 		r.Origin = "operator"
 	}

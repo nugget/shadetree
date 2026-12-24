@@ -156,11 +156,8 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	get := func(output string) contract {
 		return contract{success: "200", output: output, responseHeader: "ETag", errors: []int{404}}
 	}
-	post := func(input string, links bool) contract {
+	post := func(input string) contract {
 		codes := []int{409, 413, 415, 422}
-		if links {
-			codes = append(codes, 404)
-		}
 		return contract{input: input, requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt", responseHeader: "Location", errors: codes}
 	}
 	edit := func(input string) contract {
@@ -169,7 +166,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	withdraw := contract{requestHeader: "If-Match", success: "204", errors: []int{404, 412, 428}}
 	want, ok := map[string]contract{
 		"GET " + usersPath:                              {success: "200", output: "UserList"},
-		"POST " + usersPath:                             post("UserProfile", false),
+		"POST " + usersPath:                             post("UserProfile"),
 		"GET " + usersPath + "/{id}":                    get("User"),
 		"PUT " + usersPath + "/{id}":                    {input: "UserProfile", requestHeader: "If-Match", success: "204", errors: []int{404, 409, 412, 413, 415, 422, 428}},
 		"DELETE " + usersPath + "/{id}":                 {requestHeader: "If-Match", success: "204", errors: []int{404, 409, 412, 428}},
@@ -189,26 +186,26 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"PATCH " + preferencesPath:                      {input: "PreferencePatch", requestHeader: "If-Match", success: "204", errors: []int{412, 413, 415, 422, 428}},
 
 		"GET " + wheelSetsPath:                           {success: "200", output: "WheelSets"},
-		"POST " + wheelSetsPath:                          post("WheelSetInput", true),
+		"POST " + wheelSetsPath:                          post("WheelSetInput"),
 		"GET " + wheelSetsPath + "/{id}":                 get("WheelSet"),
 		"PUT " + wheelSetsPath + "/{id}":                 edit("WheelSetInput"),
 		"DELETE " + wheelSetsPath + "/{id}":              {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
 		"GET " + wheelsPath:                              {success: "200", output: "Wheels"},
-		"POST " + wheelsPath:                             post("WheelInput", true),
+		"POST " + wheelsPath:                             post("WheelInput"),
 		"GET " + wheelsPath + "/{id}":                    get("Wheel"),
 		"PUT " + wheelsPath + "/{id}":                    edit("WheelInput"),
 		"DELETE " + wheelsPath + "/{id}":                 {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
 		"GET " + tiresPath:                               {success: "200", output: "Tires"},
-		"POST " + tiresPath:                              post("TireInput", false),
+		"POST " + tiresPath:                              post("TireInput"),
 		"GET " + tiresPath + "/{id}":                     get("Tire"),
 		"PUT " + tiresPath + "/{id}":                     edit("TireInput"),
 		"DELETE " + tiresPath + "/{id}":                  {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
 		"GET " + mountingsPath:                           {success: "200", output: "TireMountings"},
-		"POST " + mountingsPath:                          post("TireMountingInput", true),
+		"POST " + mountingsPath:                          post("TireMountingInput"),
 		"GET " + mountingsPath + "/{id}":                 get("TireMounting"),
 		"PUT " + mountingsPath + "/{id}":                 edit("TireMountingInput"),
 		"DELETE " + mountingsPath + "/{id}":              {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
-		"POST " + changesPath:                            post("WheelChangeInput", true),
+		"POST " + changesPath:                            post("WheelChangeInput"),
 		"GET " + changesPath + "/{id}":                   get("WheelChange"),
 		"PUT " + changesPath + "/{id}":                   edit("WheelChangeInput"),
 		"DELETE " + changesPath + "/{id}":                {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
@@ -218,20 +215,20 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"GET " + mileagePath:                             {success: "200", output: "TireMileageList"},
 
 		"GET " + fleetPath + "/{id}/events":          {success: "200", output: "EventHistory", errors: []int{404}},
-		"POST " + eventsPath:                         post("EventInput", true),
+		"POST " + eventsPath:                         post("EventInput"),
 		"GET " + eventsPath + "/{id}":                get("Event"),
 		"PUT " + eventsPath + "/{id}":                edit("EventInput"),
 		"PATCH " + eventsPath + "/{id}":              edit("HistoryReassignment"),
 		"DELETE " + eventsPath + "/{id}":             {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
 		"GET " + eventsPath + "/{id}/fuel-fills":     {success: "200", output: "FillHistory", errors: []int{404}},
 		"GET " + fleetPath + "/{id}/expenses":        {success: "200", output: "ExpenseHistory", errors: []int{404}},
-		"POST " + expensePath:                        post("ExpenseInput", true),
+		"POST " + expensePath:                        post("ExpenseInput"),
 		"GET " + expensePath + "/{id}":               get("Expense"),
 		"PUT " + expensePath + "/{id}":               edit("ExpenseInput"),
 		"PATCH " + expensePath + "/{id}":             edit("HistoryReassignment"),
 		"DELETE " + expensePath + "/{id}":            withdraw,
 		"GET " + fleetPath + "/{id}/logbook-entries": {success: "200", output: "LogbookHistory", errors: []int{404}},
-		"POST " + logbookPath:                        post("LogbookInput", true),
+		"POST " + logbookPath:                        post("LogbookInput"),
 		"GET " + logbookPath + "/{id}":               get("LogbookEntry"),
 		"PUT " + logbookPath + "/{id}":               edit("LogbookInput"),
 		"PATCH " + logbookPath + "/{id}":             edit("HistoryReassignment"),
@@ -239,12 +236,12 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 
 		"GET " + metricsPath:                                 {success: "200", output: "MetricDirectory"},
 		"GET " + metricsPath + "/{id}":                       get("Metric"),
-		"POST " + metricsPath:                                post("Metric", false),
+		"POST " + metricsPath:                                post("Metric"),
 		"PUT " + metricsPath + "/{id}":                       edit("Metric"),
 		"DELETE " + metricsPath + "/{id}":                    withdraw,
 		"GET " + fleetPath + "/{id}/measurement-sets":        {success: "200", output: "MeasurementHistory", errors: []int{404}},
 		"GET " + setsPath + "/{id}":                          get("MeasurementSet"),
-		"POST " + setsPath:                                   post("NewMeasurementSet", true),
+		"POST " + setsPath:                                   post("NewMeasurementSet"),
 		"PUT " + setsPath + "/{id}":                          edit("MeasurementReplacement"),
 		"PATCH " + setsPath + "/{id}":                        edit("MeasurementReassignment"),
 		"DELETE " + setsPath + "/{id}":                       withdraw,
@@ -252,7 +249,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 
 		"GET " + remindersPath:                         {success: "200", output: "ServiceReminders"},
 		"GET " + fleetPath + "/{id}/service-schedules": {success: "200", output: "ScheduleHistory", errors: []int{404}},
-		"POST " + schedulesPath:                        post("ScheduleInput", true),
+		"POST " + schedulesPath:                        post("ScheduleInput"),
 		"GET " + schedulesPath + "/{id}":               get("ServiceSchedule"),
 		"PUT " + schedulesPath + "/{id}":               edit("ScheduleInput"),
 		"DELETE " + schedulesPath + "/{id}":            {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
@@ -275,10 +272,10 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"GET " + workPath + "/{id}/tire-mountings":     {success: "200", output: "MountingHistory", errors: []int{404}},
 		"GET " + workPath + "/{id}":                    get("WorkRecord"),
 		"GET " + squawkPath + "/{id}":                  get("SquawkDetail"),
-		"POST " + servicesPath:                         post("Service", false),
-		"POST " + shopsPath:                            post("Workshop", false),
-		"POST " + workPath:                             post("WorkInput", true),
-		"POST " + squawkPath:                           post("NewSquawk", true),
+		"POST " + servicesPath:                         post("Service"),
+		"POST " + shopsPath:                            post("Workshop"),
+		"POST " + workPath:                             post("WorkInput"),
+		"POST " + squawkPath:                           post("NewSquawk"),
 		"PUT " + servicesPath + "/{id}":                edit("Service"),
 		"PUT " + shopsPath + "/{id}":                   edit("Workshop"),
 		"PUT " + workPath + "/{id}":                    edit("WorkInput"),
@@ -294,7 +291,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"GET " + registrationPath + "/{id}":            {success: "200", output: "Registration", responseHeader: "ETag", errors: []int{404}},
 		"POST " + registrationPath: {
 			input: "RegistrationInput", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt",
-			responseHeader: "Location", errors: []int{404, 409, 413, 415, 422},
+			responseHeader: "Location", errors: []int{409, 413, 415, 422},
 		},
 		"PUT " + registrationPath + "/{id}": {
 			input: "RegistrationInput", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428},
@@ -329,11 +326,11 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"GET " + fillPath + "/{id}/media-attachments":  {success: "200", output: "AttachmentHistory", errors: []int{404}},
 		"POST " + readingPath: {
 			input: "ReadingInput", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt",
-			responseHeader: "Location", errors: []int{404, 409, 413, 415, 422},
+			responseHeader: "Location", errors: []int{409, 413, 415, 422},
 		},
 		"POST " + fillPath: {
 			input: "NewFill", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt",
-			responseHeader: "Location", errors: []int{404, 409, 413, 415, 422},
+			responseHeader: "Location", errors: []int{409, 413, 415, 422},
 		},
 		"POST " + mediaPath: {
 			input: "MediaUpload", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt", responseHeader: "Location", errors: []int{409, 413, 415, 422},
@@ -345,7 +342,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"GET " + mediaPath + "/{id}/content":           {success: "200", output: "FileContent", responseHeader: "Content-Disposition", errors: []int{404}},
 		"GET " + fleetPath + "/{id}/media-attachments": {success: "200", output: "AttachmentHistory", errors: []int{404}},
 		"POST " + attachmentPath: {
-			input: "AttachmentInput", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt", responseHeader: "Location", errors: []int{404, 409, 413, 415, 422},
+			input: "AttachmentInput", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt", responseHeader: "Location", errors: []int{409, 413, 415, 422},
 		},
 		"GET " + attachmentPath + "/{id}": {success: "200", output: "Attachment", responseHeader: "ETag", errors: []int{404}},
 		"PUT " + attachmentPath + "/{id}": {input: "AttachmentInput", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428}},

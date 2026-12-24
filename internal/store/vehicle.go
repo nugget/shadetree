@@ -42,6 +42,9 @@ func CreateVehicle(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID
 	}
 	v.DisplayColor = canonicalDisplayColor(v.DisplayColor)
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/vehicles", v, func(tx pgx.Tx, id pgtype.UUID) error {
+		if err := checkActualDays(ctx, tx, actualDay{"first_in_service_on", v.FirstInServiceOn}, actualDay{"acquired_on", v.AcquiredOn}); err != nil {
+			return err
+		}
 		_, err := tx.Exec(ctx, profileInsert, profileArgs(id, v)...)
 		return recordError(err)
 	})
@@ -98,6 +101,9 @@ func ReplaceVehicle(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID
 		}
 		if current != version {
 			return ErrStaleRecord
+		}
+		if err := checkActualDays(ctx, tx, actualDay{"first_in_service_on", v.FirstInServiceOn}, actualDay{"acquired_on", v.AcquiredOn}); err != nil {
+			return err
 		}
 		if v.ThumbnailAttachmentID != nil && !sameID(old.ThumbnailAttachmentID, v.ThumbnailAttachmentID) {
 			if err := checkThumbnail(ctx, tx, thumbnail); err != nil {

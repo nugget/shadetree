@@ -20,6 +20,9 @@ func CreateReading(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID
 		return pgtype.UUID{}, err
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/odometer-readings", r, func(tx pgx.Tx, id pgtype.UUID) error {
+		if err := checkActualDays(ctx, tx, actualDay{"observed_on", &r.ObservedOn}); err != nil {
+			return err
+		}
 		r.TimeZone = sourceZone(r.ObservedAt, r.TimeZone)
 		if err := validation.ObservationTime(r.ObservedOn, r.ObservedAt, r.TimeZone); err != nil {
 			return err
@@ -122,6 +125,9 @@ func replaceReading(ctx context.Context, tx pgx.Tx, id pgtype.UUID, etag string,
 	}
 	if old.VehicleID != r.VehicleID {
 		return validation.Error("use PATCH to change vehicle_id")
+	}
+	if err := checkActualDays(ctx, tx, actualDay{"observed_on", &r.ObservedOn}); err != nil {
+		return err
 	}
 	_, err = tx.Exec(ctx, readingUpdate, readingArgs(id, r)...)
 	return recordError(err)

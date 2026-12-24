@@ -70,6 +70,9 @@ func CreateEvent(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, 
 }
 
 func saveEvent(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, e vehicle.Event, query string) error {
+	if err := checkActualDays(ctx, tx, actualDay{"started_on", e.StartedOn}, actualDay{"finished_on", e.FinishedOn}); err != nil {
+		return err
+	}
 	if err := checkReadingLink(ctx, tx, e.VehicleID, old.OdometerInID, e.OdometerInID, "odometer_in_id"); err != nil {
 		return err
 	}

@@ -263,7 +263,14 @@ func TestReminderIgnoresFutureCheckpoint(t *testing.T) {
 	id := createdID(t, h, schedulesPath, member, workKey(2), rule)
 	in := createdID(t, h, readingPath, member, workKey(3), workVehicle+`"observed_on":"`+yesterday+`","reading":9100,"unit":"mi"}`)
 	checkout := workVehicle + `"observed_on":"` + future + `","reading":9200,"unit":"mi"}`
-	out := createdID(t, h, readingPath, member, workKey(4), checkout)
+	// Preserve the reporting and correction checks for an existing
+	// future reading. A new submission with that date must fail.
+	request(t, h, 422, "POST", readingPath, member, workKey(4), checkout)
+	var out string
+	if err := db.QueryRow(t.Context(), `INSERT INTO odometer_readings(vehicle_id,observed_on,reading,unit)
+		VALUES ($1,$2,9200,'mi') RETURNING id::text`, carID, future).Scan(&out); err != nil {
+		t.Fatal(err)
+	}
 	visit := simpleVisit + `,"completed_on":"` + today + `","odometer_in_id":"` + in + `","odometer_out_id":"` + out + `","services":[{"service_id":"` + service + `"}]}`
 	job := createdID(t, h, workPath, member, workKey(5), visit)
 

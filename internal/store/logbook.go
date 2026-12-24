@@ -68,6 +68,9 @@ func CreateLogbookEntry(ctx context.Context, db *pgxpool.Pool, actor, key pgtype
 }
 
 func saveLogbook(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, e vehicle.LogbookEntry, query string) error {
+	if err := checkActualDays(ctx, tx, actualDay{"occurred_on", &e.OccurredOn}); err != nil {
+		return err
+	}
 	if err := checkReadingLink(ctx, tx, e.VehicleID, old.OdometerReadingID, e.OdometerReadingID, "odometer_reading_id"); err != nil {
 		return err
 	}

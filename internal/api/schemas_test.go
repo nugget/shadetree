@@ -191,6 +191,10 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 			prop["enum"] = activityKinds
 		}
 		describeWheelField(typ, name, prop, direction)
+		if direction == requestSchema && actualDateField(typ, name) {
+			description, _ := prop["description"].(string)
+			prop["description"] = strings.TrimSpace(description + " Use 1885 through tomorrow on the workshop calendar.")
+		}
 		if name == "unit" && (typ == reflect.TypeFor[measurement.Result]() || typ == reflect.TypeFor[measurement.Reading]()) {
 			delete(prop, "enum")
 			prop["description"] = "Original unit for a numeric result, such as mm, ppm or Shore A."
@@ -229,6 +233,17 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		schema["oneOf"] = targets
 	}
 	return schema
+}
+
+func actualDateField(typ reflect.Type, name string) bool {
+	switch name {
+	case "filled_on", "observed_on", "occurred_on", "performed_on", "incurred_on", "issued_on",
+		"started_on", "finished_on", "completed_on", "mounted_on", "dismounted_on", "first_in_service_on", "acquired_on":
+		return true
+	case "retired_on":
+		return typ == reflect.TypeFor[wheel.Wheel]() || typ == reflect.TypeFor[wheel.Tire]()
+	}
+	return false
 }
 
 // Describe the JSON representation of each supported type explicitly.

@@ -100,6 +100,9 @@ func CreateWheelChange(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.
 }
 
 func saveCheckpoint(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, c wheel.Checkpoint, query string) error {
+	if err := checkActualDays(ctx, tx, actualDay{"performed_on", &c.PerformedOn}); err != nil {
+		return err
+	}
 	if err := checkReadingLink(ctx, tx, c.VehicleID, old.OdometerReadingID, c.OdometerReadingID, "odometer_reading_id"); err != nil {
 		return err
 	}

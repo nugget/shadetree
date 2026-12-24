@@ -38,10 +38,8 @@ func (r Registration) Validate() error {
 	if !r.VehicleID.Valid {
 		return validation.Error("registration needs a vehicle")
 	}
-	for _, d := range []*pgtype.Date{r.IssuedOn, r.StartsOn, r.ExpiresOn, r.RemindOn} {
-		if d != nil && !validDate(*d) {
-			return validation.Error("registration dates must be finite calendar dates")
-		}
+	if !validation.FiniteDates(r.IssuedOn, r.StartsOn, r.ExpiresOn, r.RemindOn) {
+		return validation.Error("issued_on, starts_on, expires_on and remind_on must be finite calendar dates")
 	}
 	if r.StartsOn != nil && r.ExpiresOn != nil && r.ExpiresOn.Time.Format(time.DateOnly) < r.StartsOn.Time.Format(time.DateOnly) {
 		return validation.Error("registration expiration precedes its start")

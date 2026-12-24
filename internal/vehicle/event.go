@@ -32,16 +32,14 @@ func (e Event) Validate() error {
 	if !e.VehicleID.Valid || strings.TrimSpace(e.Name) == "" || strings.TrimSpace(e.Kind) == "" {
 		return validation.Error("event needs a vehicle, kind and name")
 	}
-	for _, d := range []*pgtype.Date{e.PlannedStartOn, e.PlannedFinishOn, e.StartedOn, e.FinishedOn} {
-		if d != nil && !validDate(*d) {
-			return validation.Error("event dates must be finite calendar dates")
-		}
+	if !validation.FiniteDates(e.PlannedStartOn, e.PlannedFinishOn, e.StartedOn, e.FinishedOn) {
+		return validation.Error("planned_start_on, planned_finish_on, started_on and finished_on must be finite calendar dates")
 	}
 	if e.PlannedStartOn != nil && e.PlannedFinishOn != nil && e.PlannedFinishOn.Time.Format(time.DateOnly) < e.PlannedStartOn.Time.Format(time.DateOnly) {
 		return validation.Error("planned finish precedes planned start")
 	}
 	if e.StartedOn != nil && e.FinishedOn != nil && e.FinishedOn.Time.Format(time.DateOnly) < e.StartedOn.Time.Format(time.DateOnly) {
-		return validation.Error("event finish precedes its start")
+		return validation.Error("finished_on precedes started_on")
 	}
 	return nil
 }
@@ -65,8 +63,8 @@ type LogbookEntry struct {
 // Validate requires a vehicle and local day. A known instant must agree
 // with that day in the source time zone.
 func (e LogbookEntry) Validate() error {
-	if !e.VehicleID.Valid || !validDate(e.OccurredOn) {
-		return validation.Error("logbook entry needs a vehicle and a finite local date")
+	if !e.VehicleID.Valid || !validation.FiniteDates(&e.OccurredOn) {
+		return validation.Error("supply vehicle_id and a finite occurred_on")
 	}
 	return validation.ObservationTime(e.OccurredOn, e.OccurredAt, e.TimeZone)
 }

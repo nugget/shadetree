@@ -13,10 +13,12 @@ Use the instructions and stack from the version you run, such as the
 Keep the legacy database and its file volume together. A database dump
 alone cannot recover the old application's attachments.
 
-The [Compose example](../deploy/compose.yaml) and `just backup-check FILE`
-still describe the legacy service. A Git stack can track a branch for its
-Compose file and a separate tag for its image. Check both references before
-changing either. The maintainer's release workflow can move `:release`.
+The [legacy stack](../deploy/compose.yaml) and `just backup-check FILE`
+support releases through v0.0.8. Use the
+[rewrite stack](../deploy/compose.rewrite.yaml) for new installations.
+
+Check both the Compose file and the image before updating a Git stack.
+Pin legacy images by digest. The moving `:release` tag now selects the rewrite.
 To identify a published image, `just verify-release vX.Y.Z` checks the tag
 against your trusted signing keys, the immutable release and the image
 attestation, then prints the digest reference.

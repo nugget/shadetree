@@ -1109,7 +1109,8 @@ async function check() {
   await visible('#settings');
   await checkPage('settings');
   await checkAccent();
-  await evaluate('document.querySelector("#art").scrollIntoView()');
+  // Keep the save buttons above the artwork clear of the sticky toolbar.
+  await evaluate('document.querySelector("#settings .actions").scrollIntoView()');
   await visible('#art .asset:not([inert]) input');
   await until('document.querySelectorAll("#art .asset:not([inert])").length === 4', 'workshop images');
   await fill('[name=name]', 'Test workshop');
@@ -1192,6 +1193,13 @@ async function check() {
   await checkThumbnail();
   await click('#note button');
   await text('#entries', 'A note from the workshop');
+
+  // Linux Chromium can suppress the next tap after the crop drag. Start
+  // the upload in a fresh document and tap the new rows without reloading.
+  const car = await evaluate('location.href');
+  await navigate(car);
+  await click('#write[aria-expanded=false]');
+  await text('#entries', 'A note from the workshop');
   await click('#attach');
   await checkPage('vehicle');
   await evaluate(`{
@@ -1219,7 +1227,6 @@ async function check() {
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
   if (await evaluate("document.querySelectorAll('#files button').length") !== 5) throw new Error('Duplicate attachment');
-  const car = await evaluate('location.href');
   await tapAttachment('b.txt');
   await text('#preview-status', 'No preview');
   await visible('#download');

@@ -139,3 +139,31 @@ func noEnv(string) string { panic("unexpected environment lookup") }
 type failingWriter struct{ err error }
 
 func (writer failingWriter) Write([]byte) (int, error) { return 0, writer.err }
+
+// TestStartupLogsBuild checks that start and serve name the build in their
+// first event, before a configuration check can refuse startup.
+func TestStartupLogsBuild(t *testing.T) {
+	t.Parallel()
+	for _, command := range []string{"start", "serve"} {
+		var logs bytes.Buffer
+		getenv := func(key string) string {
+			if key == "SHADETREE_LISTEN" {
+				return "192.0.2.1:8080"
+			}
+			return ""
+		}
+		if err := runme(t.Context(), io.Discard, &logs, []string{command}, getenv); err == nil {
+			t.Fatalf("%s accepted a remote listener", command)
+		}
+		var event struct {
+			Message string         `json:"msg"`
+			Build   buildinfo.Info `json:"build"`
+		}
+		if err := json.NewDecoder(&logs).Decode(&event); err != nil {
+			t.Fatalf("decode %s startup event: %v", command, err)
+		}
+		if event.Message != "starting" || event.Build != buildinfo.Read() {
+			t.Fatalf("%s startup event = %+v, want the build identity %+v", command, event, buildinfo.Read())
+		}
+	}
+}

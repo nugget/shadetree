@@ -615,6 +615,52 @@ async function chooseFilter(css, value) {
   await evaluate(selector(css) + '.dispatchEvent(new Event("change"))');
 }
 
+async function checkActivityCorrection() {
+  const {vehicle, fill, meter} = await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
+    const vehicle = (await read('vehicles')).data.vehicles.find(v => v.display_name === 'Truck 0').id;
+    const id = await creator('fuel-fills')({vehicle_id: vehicle, station: 'Original stop',
+      filled_on: '2025-01-01', volume: 10, volume_unit: 'L', odometer: {reading: 100, unit: 'mi'}});
+    const fill = 'fuel-fills/' + id;
+    const meter = 'odometer-readings/' + (await read(fill)).data.odometer_reading_id;
+    return {vehicle, fill, meter};
+  })`);
+  const correct = (path, changes) => evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const path = ${JSON.stringify(path)};
+    const {data, version} = await read(path);
+    await request(path, {method: 'PUT', version, value: {...data, ...${JSON.stringify(changes)}}});
+  })`);
+  await navigate(origin + '/app/vehicle/' + vehicle + '/timeline');
+  await text('#activity', 'Original stop');
+  await click('#activity summary');
+  await text('#activity .record-body', '100 mi');
+  await click('#activity summary');
+  await correct(meter, {reading: 125});
+  await click('#activity summary');
+  await text('#activity .record-body', 'This record changed');
+  await checkPage('corrected checkpoint');
+  await click('#refresh-activity');
+  await text('#activity summary', '125 mi');
+  await correct(fill, {station: 'Corrected stop', filled_on: '2025-01-02', filled_at: '2025-01-02T12:00:00Z'});
+  await click('#activity summary');
+  await text('#activity .record-body', 'This record changed');
+  if (await evaluate('!!document.querySelector("#activity dd")')) throw new Error('Mixed stale and current fillup details');
+  await click('#activity .record-body button');
+  await text('#activity', 'Corrected stop');
+  await click('#activity summary');
+  for (const value of ['2025-01-02T12:00:00Z', '2025-01-01', '125 mi', 'Corrected stop']) {
+    await text('#activity .record-body', value);
+  }
+  await click('#kind-list a[href*="kind=odometer"]');
+  await text('#activity', 'Odometer reading');
+  await correct(meter, {reading: 130});
+  await click('#activity summary');
+  await text('#activity .record-body', 'This record changed');
+  await click('#refresh-activity');
+  await text('#activity summary', '130 mi');
+  await click('#activity summary');
+  await text('#activity .record-body', '130 mi');
+}
+
 async function checkActivity() {
   await text('#meter', '12,000 mi');
   await text('#record-count', '57 records');
@@ -666,7 +712,9 @@ async function checkActivity() {
   await text('#activity-range', '1–50 of 57');
   await chooseFilter('#activity-sort', 'oldest');
   await text('#activity h2', '2024');
-  await click('#vehicle-link');
+  const vehicle = await evaluate('document.querySelector("#vehicle-link").href');
+  await checkActivityCorrection();
+  await navigate(vehicle);
   await text('#vehicle', 'Test coupe');
   await visible('#fuel-history[href]');
 }

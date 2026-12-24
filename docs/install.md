@@ -471,8 +471,13 @@ always uses the record's local date. **Undated** keeps records with
 missing dates visible. Bookmark the filtered page to return to it.
 **Refresh** picks up new imports. Changes can shift the records on a page.
 
-Expand a record to inspect it and open linked originals. **Copy for agent**
-on a record copies the vehicle ID and the API address of that record.
+Expand a record to inspect it and open linked originals. Each expansion
+checks the record and any linked odometer reading. If a date or reading
+has changed, refresh the page to see the corrected history. Measurement
+details retain the original decimal digits, including trailing zeros.
+Older browsers that cannot preserve those digits ask you to upgrade.
+
+**Copy for agent** on a record copies the vehicle ID and its API address.
 The agent needs its own authenticated access. The vehicle page also keeps
 the logbook and original files, including files attached directly to the
 vehicle without a dated record.

@@ -21,8 +21,8 @@ function squawk(item, vehicle) {
   const scheduled = item.scheduled_for && 'Scheduled ' + calendar(item.scheduled_for);
   info.append(element('small', [item.status.replaceAll('_', ' '), due, scheduled].filter(Boolean).join(' · ')));
   summary.append(info);
-  return disclosure({kind: 'squawk', id: item.id, day: item.observed_on, at: item.observed_at, recorded_at: item.added},
-    vehicle, summary);
+  return disclosure({kind: 'squawk', id: item.id, day: item.observed_on, at: item.observed_at,
+    recorded_at: item.added, reading_id: item.odometer_reading_id}, vehicle, summary);
 }
 
 export async function overview(id) {

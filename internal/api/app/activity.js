@@ -88,20 +88,52 @@ function reference(path, id) {
   return box;
 }
 
-// Read the source only on disclosure. Posting an import can move or withdraw
-// an entry between loading the timeline and inspecting it.
+// Match the source day and checkpoint chosen by the activity index. A
+// correction can move the record to another page or change its mileage.
+function sourceDay(kind, record) {
+  if (kind === 'work') return record.completed_on ?? record.started_on;
+  if (kind === 'event') return record.started_on ?? record.finished_on ?? record.planned_start_on ?? record.planned_finish_on;
+  if (kind === 'registration') return record.starts_on ?? record.expires_on ?? record.issued_on;
+  return record.filled_on ?? record.observed_on ?? record.occurred_on ?? record.incurred_on ?? record.performed_on;
+}
+
+function checkpoint(kind, record) {
+  if (kind === 'work') return record.odometer_out_id ?? record.odometer_in_id;
+  if (kind === 'event') return record.odometer_in_id ?? record.odometer_out_id;
+  return record.odometer_reading_id;
+}
+
+function changed() {
+  const refresh = element('button', 'Refresh page');
+  refresh.onclick = () => location.reload();
+  return [element('p', 'This record changed. Refresh to see its current details and position.'), refresh];
+}
+
 async function detail(item, vehicle) {
   const path = kinds[item.kind][2] + '/' + item.id;
   const data = item.kind === 'measurement' ? await measurementSet(path) : (await read(path)).data;
   if (data.vehicle_id !== vehicle) throw new Notice('This record moved to another vehicle. Refresh the timeline.');
+  const day = sourceDay(item.kind, data);
+  const at = data.filled_at ?? data.observed_at ?? data.occurred_at ?? data.performed_at;
+  const readingID = item.kind === 'odometer' ? item.id : checkpoint(item.kind, data);
+  if (day !== item.day || at !== item.at || readingID !== item.reading_id) return changed();
+
+  let reading;
+  if (readingID) {
+    reading = item.kind === 'odometer' ? data : (await read('odometer-readings/' + readingID)).data;
+    if (reading.vehicle_id !== vehicle) return changed();
+    // Active squawks have a checkpoint link but no meter in their summary.
+    if (item.reading != null && (item.reading !== reading.reading || item.unit !== reading.unit ||
+      item.observed_on !== reading.observed_on)) return changed();
+  }
   const fields = element('dl', null, 'fill-detail');
   function add(label, value) {
     if (value == null || value === '') return;
     fields.append(element('dt', label), element('dd', value));
   }
   add('Recorded', instant.format(new Date(item.recorded_at)));
-  add('Source date', item.day);
-  add('Instant', item.at);
+  add('Source date', day);
+  add('Instant', at);
   add('Source zone', data.time_zone);
   add('Title', data.title || data.name);
   add('Summary', data.summary || data.description);
@@ -123,8 +155,10 @@ async function detail(item, vehicle) {
   add('Disposition', words(data.disposition));
   add('Restriction', data.restriction);
   add('Released', data.released);
-  add('Odometer', meter(item));
-  if (item.observed_on !== item.day) add('Reading date', item.observed_on);
+  if (reading) {
+    add('Odometer', meter(reading));
+    if (reading.observed_on !== day) add('Reading date', reading.observed_on);
+  }
   add('Station', data.station);
   add('Brand', data.brand);
   add('Fuel grade', data.fuel_grade);
@@ -165,19 +199,23 @@ export function disclosure(item, vehicle, summary) {
   row.append(summary);
   const body = element('div', null, 'record-body stack');
   row.append(body);
+  let pending;
   row.ontoggle = async () => {
-    if (!row.open || body.hasChildNodes()) return;
+    if (!row.open) {
+      pending = undefined;
+      body.replaceChildren();
+      return;
+    }
     body.textContent = 'Loading record…';
+    const load = pending = detail(item, vehicle);
     try {
-      const children = await detail(item, vehicle);
-      if (row.isConnected) body.replaceChildren(...children);
+      const children = await load;
+      if (load === pending && row.isConnected && row.open) body.replaceChildren(...children);
     } catch (error) {
+      if (load !== pending || !row.isConnected || !row.open) return;
       body.textContent = error instanceof Notice ? error.message : 'Record unavailable. Refresh or try again.';
       const retry = element('button', 'Retry');
-      retry.onclick = () => {
-        body.replaceChildren();
-        row.ontoggle();
-      };
+      retry.onclick = row.ontoggle;
       body.append(retry);
     }
   };

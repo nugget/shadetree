@@ -97,9 +97,9 @@ func (r Record) Validate() error {
 	if len(r.Technicians) > 0 && r.ProviderKind != "in_house" {
 		return validation.Error("only in-house work can credit technicians")
 	}
-	if !datesValid(r.StartedOn, r.CompletedOn) || r.StartedOn != nil && r.CompletedOn != nil &&
+	if !validation.FiniteDates(r.StartedOn, r.CompletedOn) || r.StartedOn != nil && r.CompletedOn != nil &&
 		r.CompletedOn.Time.Format(time.DateOnly) < r.StartedOn.Time.Format(time.DateOnly) {
-		return validation.Error("use finite dates with completion on or after the start")
+		return validation.Error("use finite dates with completed_on on or after started_on")
 	}
 	if r.WorkKind != nil {
 		switch *r.WorkKind {
@@ -136,15 +136,6 @@ func unique[T any](items []T, key func(T) pgtype.UUID) bool {
 			return false
 		}
 		seen[id] = true
-	}
-	return true
-}
-
-func datesValid(dates ...*pgtype.Date) bool {
-	for _, d := range dates {
-		if d != nil && (!d.Valid || d.InfinityModifier != pgtype.Finite) {
-			return false
-		}
 	}
 	return true
 }

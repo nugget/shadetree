@@ -714,6 +714,12 @@ quoted `ETag` into `If-Match` on the corresponding DELETE request. Withdrawing
 an attachment leaves its original downloadable. Withdraw the original to
 stop all future downloads of that file.
 
+Withdrawing a fill keeps its reading and returns the linked ID in
+`Retained-Odometer-Reading-ID`. To withdraw both, add
+`?withdraw_odometer=true` and send the reading's quoted ETag in
+`If-Match-Odometer` alongside the fill's `If-Match`. Another active use
+of the reading blocks the whole request.
+
 ### Local fleet API
 
 Use a fresh PostgreSQL 19 database and synthetic records. The image and
@@ -802,10 +808,18 @@ schedules, measurements, wheels, tires, expenses, work costs and attachments.
 Revoke tokens whose holders should have less access. There is no
 summary-only token scope.
 
-New and replacement fills and readings must have [consistent local dates
-and times](design.md#local-dates-and-times). Existing rows stay unchanged.
-If a replacement returns 422, check the original date and source zone.
-An exact retry of a previous creation still returns its original receipt.
+Migration `0026` preserves earlier squawk attempts when a visit or report
+moves to another vehicle. Allow time during startup for PostgreSQL to lock
+and rewrite `work_record_squawks` and validate its foreign keys. Stop older
+writers before migrating. They use the previous unique key when saving
+visit outcomes. No new configuration is required.
+
+Update import clients to handle 422 for unavailable references in submitted
+fields. A missing record in the URL still returns 404. New and replacement
+records must have [consistent local dates and times](design.md#local-dates-and-times).
+Actual dates must be in 1885 or later and at most one day ahead of the
+workshop date. An upgrade leaves saved dates unchanged. An exact retry
+of a previous creation still returns its original receipt.
 
 Migration `0024` uses the workshop day for fleet status and reminders.
 Check **Site settings → Defaults** after upgrading. A confirmed sticker

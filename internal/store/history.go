@@ -98,12 +98,25 @@ func recordError(err error) error {
 	return fmt.Errorf("%w: %w", detail, err)
 }
 
+// A missing URL target is a 404. An unavailable reference in a submitted
+// field is a validation error. Keep driver failures on the normal error path.
+func linkError(err error, detail validation.Error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return detail
+	}
+	return recordError(err)
+}
+
+func requireLink(row pgx.Row, detail validation.Error) error {
+	var found int
+	return linkError(row.Scan(&found), detail)
+}
+
 // A foreign key alone would allow a concurrent withdrawal while adding
 // history. Hold the vehicle until the write commits. Retirement is allowed.
 func lockVehicle(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
-	var found int
-	return recordError(tx.QueryRow(ctx,
-		"SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL FOR SHARE", id).Scan(&found))
+	return requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL FOR SHARE", id),
+		"vehicle_id must identify an available vehicle")
 }
 
 // PostgreSQL normalizes the instant, losing the submitted offset. Keep
@@ -176,4 +189,30 @@ func editHistory[T any](ctx context.Context, db *pgxpool.Pool, actor, id pgtype.
 		}
 		return change(tx, old)
 	})
+}
+
+type actualDay struct {
+	field string
+	day   *pgtype.Date
+}
+
+// Only check new writes, inside the receipt callback for creates. A retry
+// of an older entry must still return its original ID. Undated records
+// need no calendar read.
+func checkActualDays(ctx context.Context, tx pgx.Tx, days ...actualDay) error {
+	var today pgtype.Date
+	for _, d := range days {
+		if d.day == nil {
+			continue
+		}
+		if !today.Valid {
+			if err := tx.QueryRow(ctx, "SELECT evaluated_on FROM public.workshop_calendar").Scan(&today); err != nil {
+				return recordError(err)
+			}
+		}
+		if err := validation.ActualDate(d.field, *d.day, today); err != nil {
+			return err
+		}
+	}
+	return nil
 }

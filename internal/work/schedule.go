@@ -33,8 +33,8 @@ func (s Schedule) Validate() error {
 	if s.Source != "owner" && s.Source != "manufacturer" {
 		return validation.Error("source must be manufacturer or owner")
 	}
-	if !datesValid(s.AnchorOn) {
-		return validation.Error("use a finite anchor date")
+	if !validation.FiniteDates(s.AnchorOn) {
+		return validation.Error("anchor_on must be a finite date")
 	}
 	if s.FirstMonths != nil && *s.FirstMonths <= 0 || s.IntervalMonths != nil && *s.IntervalMonths <= 0 {
 		return validation.Error("month limits must be positive")

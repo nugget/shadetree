@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -101,22 +100,21 @@ func CreateWheelChange(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.
 }
 
 func saveCheckpoint(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, c wheel.Checkpoint, query string) error {
-	if err := checkReadingLink(ctx, tx, c.VehicleID, old.OdometerReadingID, c.OdometerReadingID); err != nil {
+	if err := checkActualDays(ctx, tx, actualDay{"performed_on", &c.PerformedOn}); err != nil {
+		return err
+	}
+	if err := checkReadingLink(ctx, tx, c.VehicleID, old.OdometerReadingID, c.OdometerReadingID, "odometer_reading_id"); err != nil {
 		return err
 	}
 	if err := checkWheelSet(ctx, tx, c.WheelSetID); err != nil {
 		return err
 	}
 	if c.WorkRecordID != nil {
-		var found int
-		err := tx.QueryRow(ctx, `SELECT 1 FROM public.work_records w JOIN public.work_record_services s ON s.work_record_id=w.id
+		if err := requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.work_records w JOIN public.work_record_services s ON s.work_record_id=w.id
             WHERE w.id=$1 AND w.vehicle_id=$2 AND s.service_id=$3 AND w.deleted IS NULL AND s.deleted IS NULL
-            FOR SHARE OF w,s`, c.WorkRecordID, c.VehicleID, c.ServiceID).Scan(&found)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return validation.Error("link a performed service on this vehicle")
-		}
-		if err != nil {
-			return recordError(err)
+            FOR SHARE OF w,s`, c.WorkRecordID, c.VehicleID, c.ServiceID),
+			"work_record_id and service_id must identify a performed service on this vehicle"); err != nil {
+			return err
 		}
 	}
 	c.TimeZone = sourceZone(c.PerformedAt, c.TimeZone)
@@ -243,19 +241,15 @@ func fitPositions(ctx context.Context, tx pgx.Tx, id pgtype.UUID, c wheel.Change
 		if p.Remove {
 			continue
 		}
-		var found int
-		err := tx.QueryRow(ctx, `SELECT 1 FROM public.wheels w
+		if err := requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.wheels w
             LEFT JOIN public.tire_mountings m ON m.wheel_id=w.id AND m.dismounted_on IS NULL AND m.deleted IS NULL
             WHERE w.id=$1 AND w.retired_on IS NULL AND w.deleted IS NULL
             AND m.id IS NOT DISTINCT FROM $2::uuid AND ($3::uuid IS NULL OR w.wheel_set_id=$3)`,
-			p.WheelID, p.TireMountingID, c.WheelSetID).Scan(&found)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return validation.Error("check the active wheel, its current mounting and selected wheel set")
+			p.WheelID, p.TireMountingID, c.WheelSetID),
+			"check wheel_id, its current tire_mounting_id and the selected wheel_set_id"); err != nil {
+			return err
 		}
-		if err != nil {
-			return recordError(err)
-		}
-		_, err = tx.Exec(ctx, `INSERT INTO public.wheel_installations(vehicle_id,position,wheel_id,tire_mounting_id,installed_change_id)
+		_, err := tx.Exec(ctx, `INSERT INTO public.wheel_installations(vehicle_id,position,wheel_id,tire_mounting_id,installed_change_id)
             VALUES($1,$2,$3,$4,$5)`, c.VehicleID, p.Position, p.WheelID, p.TireMountingID, id)
 		if err != nil {
 			return recordError(err)

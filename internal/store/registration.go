@@ -41,6 +41,9 @@ func CreateRegistration(ctx context.Context, db *pgxpool.Pool, actor, key pgtype
 		return pgtype.UUID{}, err
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/registrations", r, func(tx pgx.Tx, id pgtype.UUID) error {
+		if err := checkActualDays(ctx, tx, actualDay{"issued_on", r.IssuedOn}); err != nil {
+			return err
+		}
 		if err := lockVehicle(ctx, tx, r.VehicleID); err != nil {
 			return err
 		}
@@ -107,6 +110,9 @@ func ReplaceRegistration(ctx context.Context, db *pgxpool.Pool, actor, id pgtype
 		}
 		if old.VehicleID != r.VehicleID {
 			return validation.Error("use PATCH to change vehicle_id")
+		}
+		if err := checkActualDays(ctx, tx, actualDay{"issued_on", r.IssuedOn}); err != nil {
+			return err
 		}
 		_, err = tx.Exec(ctx, registrationUpdate, registrationArgs(id, r)...)
 		return recordError(err)

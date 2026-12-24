@@ -42,6 +42,9 @@ func CreateVehicle(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID
 	}
 	v.DisplayColor = canonicalDisplayColor(v.DisplayColor)
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/vehicles", v, func(tx pgx.Tx, id pgtype.UUID) error {
+		if err := checkActualDays(ctx, tx, actualDay{"first_in_service_on", v.FirstInServiceOn}, actualDay{"acquired_on", v.AcquiredOn}); err != nil {
+			return err
+		}
 		_, err := tx.Exec(ctx, profileInsert, profileArgs(id, v)...)
 		return recordError(err)
 	})
@@ -99,15 +102,18 @@ func ReplaceVehicle(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID
 		if current != version {
 			return ErrStaleRecord
 		}
+		if err := checkActualDays(ctx, tx, actualDay{"first_in_service_on", v.FirstInServiceOn}, actualDay{"acquired_on", v.AcquiredOn}); err != nil {
+			return err
+		}
 		if v.ThumbnailAttachmentID != nil && !sameID(old.ThumbnailAttachmentID, v.ThumbnailAttachmentID) {
 			if err := checkThumbnail(ctx, tx, thumbnail); err != nil {
 				return err
 			}
 		}
-		if err := checkReadingLink(ctx, tx, id, old.OdometerInID, v.OdometerInID); err != nil {
+		if err := checkReadingLink(ctx, tx, id, old.OdometerInID, v.OdometerInID, "odometer_in_id"); err != nil {
 			return err
 		}
-		if err := checkReadingLink(ctx, tx, id, old.OdometerOutID, v.OdometerOutID); err != nil {
+		if err := checkReadingLink(ctx, tx, id, old.OdometerOutID, v.OdometerOutID, "odometer_out_id"); err != nil {
 			return err
 		}
 		return saveProfile(ctx, tx, id, v)
@@ -135,7 +141,7 @@ func lockThumbnail(ctx context.Context, tx pgx.Tx, vehicleID pgtype.UUID, attach
 // Original bytes are immutable. Only fetch and decode a new selection.
 func checkThumbnail(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
 	if !id.Valid {
-		return validation.Error("choose an active attachment directly on this vehicle")
+		return validation.Error("thumbnail_attachment_id must identify an active attachment directly on this vehicle")
 	}
 	var data []byte
 	err := tx.QueryRow(ctx, "SELECT content FROM public.media WHERE id=$1 AND byte_size<=$2", id, media.MaxThumbnailBytes).Scan(&data)

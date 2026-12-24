@@ -89,7 +89,7 @@ func TestScheduleAPI(t *testing.T) {
 	request(t, h, 204, "DELETE", path, admin, saved.Header().Get("ETag"), "")
 	request(t, h, 404, "GET", path, member, "", "")
 	request(t, h, 404, "GET", linkPath, member, "", "")
-	request(t, h, 404, "POST", attachmentPath, admin, workKey(5), link)
+	request(t, h, 422, "POST", attachmentPath, admin, workKey(5), link)
 	request(t, h, 200, "GET", mediaPath+"/"+file+"/content", member, "", "")
 	if len(fleetReminders(t, h, admin)) != 0 {
 		t.Fatal("withdrawn rule still active")
@@ -246,7 +246,7 @@ func TestServiceBaselines(t *testing.T) {
 	if len(fleetReminders(t, h, member)) != 0 {
 		t.Fatal("retired service remained actionable")
 	}
-	request(t, h, 404, "POST", schedulesPath, member, workKey(7), rule)
+	request(t, h, 422, "POST", schedulesPath, member, workKey(7), rule)
 	request(t, h, 200, "GET", schedulesPath+"/"+id, member, "", "")
 }
 
@@ -263,7 +263,14 @@ func TestReminderIgnoresFutureCheckpoint(t *testing.T) {
 	id := createdID(t, h, schedulesPath, member, workKey(2), rule)
 	in := createdID(t, h, readingPath, member, workKey(3), workVehicle+`"observed_on":"`+yesterday+`","reading":9100,"unit":"mi"}`)
 	checkout := workVehicle + `"observed_on":"` + future + `","reading":9200,"unit":"mi"}`
-	out := createdID(t, h, readingPath, member, workKey(4), checkout)
+	// Preserve the reporting and correction checks for an existing
+	// future reading. A new submission with that date must fail.
+	request(t, h, 422, "POST", readingPath, member, workKey(4), checkout)
+	var out string
+	if err := db.QueryRow(t.Context(), `INSERT INTO odometer_readings(vehicle_id,observed_on,reading,unit)
+		VALUES ($1,$2,9200,'mi') RETURNING id::text`, carID, future).Scan(&out); err != nil {
+		t.Fatal(err)
+	}
 	visit := simpleVisit + `,"completed_on":"` + today + `","odometer_in_id":"` + in + `","odometer_out_id":"` + out + `","services":[{"service_id":"` + service + `"}]}`
 	job := createdID(t, h, workPath, member, workKey(5), visit)
 

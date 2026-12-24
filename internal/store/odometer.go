@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -21,6 +20,9 @@ func CreateReading(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID
 		return pgtype.UUID{}, err
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/odometer-readings", r, func(tx pgx.Tx, id pgtype.UUID) error {
+		if err := checkActualDays(ctx, tx, actualDay{"observed_on", &r.ObservedOn}); err != nil {
+			return err
+		}
 		r.TimeZone = sourceZone(r.ObservedAt, r.TimeZone)
 		if err := validation.ObservationTime(r.ObservedOn, r.ObservedAt, r.TimeZone); err != nil {
 			return err
@@ -124,21 +126,20 @@ func replaceReading(ctx context.Context, tx pgx.Tx, id pgtype.UUID, etag string,
 	if old.VehicleID != r.VehicleID {
 		return validation.Error("use PATCH to change vehicle_id")
 	}
+	if err := checkActualDays(ctx, tx, actualDay{"observed_on", &r.ObservedOn}); err != nil {
+		return err
+	}
 	_, err = tx.Exec(ctx, readingUpdate, readingArgs(id, r)...)
 	return recordError(err)
 }
 
 // The composite key enforces vehicle identity, but a withdrawn reading
 // still has a key. Prevent new links while preserving earlier evidence.
-func checkReadingLink(ctx context.Context, tx pgx.Tx, vehicleID pgtype.UUID, old, next *pgtype.UUID) error {
+func checkReadingLink(ctx context.Context, tx pgx.Tx, vehicleID pgtype.UUID, old, next *pgtype.UUID, field validation.Error) error {
 	if next == nil || sameID(old, next) {
 		return nil
 	}
-	var found int
-	err := tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings
-		WHERE vehicle_id=$1 AND id=$2 AND deleted IS NULL FOR SHARE`, vehicleID, next).Scan(&found)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return validation.Error("link an existing, non-withdrawn odometer reading on this vehicle")
-	}
-	return database.Redact(err)
+	return requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings
+		WHERE vehicle_id=$1 AND id=$2 AND deleted IS NULL FOR SHARE`, vehicleID, next),
+		field+" must identify a retained reading on this vehicle")
 }

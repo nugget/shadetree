@@ -2,8 +2,11 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/nugget/shadetree/internal/store"
 )
@@ -128,7 +131,7 @@ func TestWorkshopEvidence(t *testing.T) {
 		}
 		request(t, h, 204, "DELETE", resource, admin, workTag(t, h, resource, admin), "")
 		request(t, h, 404, "GET", link, member, "", "")
-		request(t, h, 404, "POST", attachmentPath, member, workKey(7+i), body)
+		request(t, h, 422, "POST", attachmentPath, member, workKey(7+i), body)
 		request(t, h, 200, "GET", mediaPath+"/"+file+"/content", member, "", "")
 	}
 }
@@ -175,7 +178,7 @@ func TestSquawkFields(t *testing.T) {
 	if _, err := db.Exec(t.Context(), "UPDATE users SET disabled=now() WHERE username='editor'"); err != nil {
 		t.Fatal(err)
 	}
-	request(t, h, 404, "POST", squawkPath, member, workKey(18), updated+hold)
+	request(t, h, 422, "POST", squawkPath, member, workKey(18), updated+hold)
 	request(t, h, 422, "POST", workPath, member, workKey(18), simpleVisit+`,"technicians":["`+editor+`"]}`)
 	request(t, h, 204, "PUT", path, member, check(updated), simpleReport+`,"reason":"Cleared plan"}`)
 	cleared := fields(t, request(t, h, 200, "GET", path, member, "", "").Body.Bytes())
@@ -184,4 +187,55 @@ func TestSquawkFields(t *testing.T) {
 			t.Errorf("failed to clear %s", key)
 		}
 	}
+}
+
+func TestMoveAfterUnlinkingSquawk(t *testing.T) {
+	t.Parallel()
+	h, db, member, admin := adminFixture(t)
+	report := createdID(t, h, squawkPath, member, workKey(1), simpleReport+"}")
+	linked := simpleVisit + `,"squawks":[{"squawk_id":"` + report + `","outcome":"Checked"}]}`
+	job := createdID(t, h, workPath, member, workKey(2), linked)
+	visit, squawk := workPath+"/"+job, squawkPath+"/"+report
+	file := sendFile(t, h, 201, member, workKey(3), "file", "synthetic")
+	link := createdID(t, h, attachmentPath, member, workKey(4),
+		`{"media_id":"`+file+`","work_record_id":"`+job+`"}`)
+	change := func(status int, method, path, body string) {
+		t.Helper()
+		request(t, h, status, method, path, member, workTag(t, h, path, member), body)
+	}
+	move := `{"vehicle_id":"` + otherID + `"}`
+	reassign := `{"kind":"reassignment","notes":"Wrong car","vehicle_id":"` + otherID + `"}`
+	change(422, "PATCH", visit, move)
+	change(422, "PATCH", squawk, reassign)
+	change(204, "PUT", visit, simpleVisit+`,"squawks":[]}`)
+	change(204, "PATCH", visit, move)
+	// Even a writer bypassing the API cannot reactivate a cross-vehicle link.
+	_, err := db.Exec(t.Context(), `UPDATE work_record_squawks SET deleted=NULL
+		WHERE work_record_id=$1 AND squawk_id=$2`, job, report)
+	var foreignKey *pgconn.PgError
+	if !errors.As(err, &foreignKey) || foreignKey.Code != "23503" {
+		t.Fatalf("expected a foreign key violation on restore, got %v", err)
+	}
+	for _, car := range []string{carID, otherID} {
+		files := request(t, h, 200, "GET", fleetPath+"/"+car+"/media-attachments", member, "", "")
+		if strings.Contains(files.Body.String(), link) != (car == otherID) {
+			t.Fatal("visit attachment did not follow the reassignment")
+		}
+	}
+	corrected := strings.Replace(linked, carID, otherID, 1)
+	change(422, "PUT", visit, corrected)
+	change(204, "PATCH", squawk, reassign)
+	change(204, "PUT", visit, corrected)
+	var preserved bool
+	err = db.QueryRow(t.Context(), `SELECT count(*)=2 AND
+		bool_or(vehicle_id=$3 AND deleted IS NOT NULL AND outcome='Checked' AND added_by IS NOT NULL) AND
+		bool_or(vehicle_id=$4 AND deleted IS NULL)
+		FROM work_record_squawks WHERE work_record_id=$1 AND squawk_id=$2`, job, report, carID, otherID).Scan(&preserved)
+	if err != nil || !preserved {
+		t.Fatalf("lost earlier attempt or failed to relink on the new vehicle: %v", err)
+	}
+	back := strings.Replace(reassign, otherID, carID, 1)
+	change(422, "PATCH", squawk, back)
+	request(t, h, 204, "DELETE", visit, admin, workTag(t, h, visit, admin), "")
+	change(204, "PATCH", squawk, back)
 }

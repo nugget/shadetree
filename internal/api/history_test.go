@@ -194,8 +194,8 @@ func TestHistoryLinks(t *testing.T) {
 	for _, url := range []string{fillList, readingList, fillPath + "/" + id} {
 		request(t, h, 404, "GET", url, tech, "", "")
 	}
-	request(t, h, 404, "POST", fillPath, tech, carID, minimalFill+"}")
-	request(t, h, 404, "POST", readingPath, tech, carID, standalone)
+	request(t, h, 422, "POST", fillPath, tech, carID, minimalFill+"}")
+	request(t, h, 422, "POST", readingPath, tech, carID, standalone)
 	if again := createdID(t, h, fillPath, tech, fillKey, link); again != id {
 		t.Fatal("withdrawal lost receipt")
 	}
@@ -326,6 +326,8 @@ func TestPairedPurchaseCorrection(t *testing.T) {
 		{422, fillTag, strings.Replace(both, meterID, otherID, 1)},
 		{422, fillTag, base + strings.Replace(reading, carID, otherID, 1) + etag + "}"},
 		{422, fillTag, strings.Replace(both, "2026-01-03T", "2026-02-01T", 1)},
+		{422, fillTag, strings.ReplaceAll(both, "2026-01-03", "2099-01-03")},
+		{422, fillTag, strings.ReplaceAll(both, "2026-01-04", "0026-01-04")},
 		{412, get.Header().Get("ETag"), both},
 		{412, fillTag, base + reading + `,"odometer_reading_etag":"stale"}`},
 		// PostgreSQL rejects the fill after the reading has been written.
@@ -348,5 +350,29 @@ func TestPairedPurchaseCorrection(t *testing.T) {
 		JOIN users u ON u.username='editor' WHERE f.id=$1`, id, meterID).Scan(&ok)
 	if err != nil || !ok {
 		t.Fatalf("lost independent dates, offsets or attribution: %v", err)
+	}
+}
+
+func TestUnavailableEditReferences(t *testing.T) {
+	t.Parallel()
+	h, _, member, _ := historyFixture(t)
+	for i, tc := range []struct{ path, initial, edit, field string }{
+		{squawkPath, simpleReport, simpleReport + `,"reason":"Assign"`, "assigned_to"},
+		{squawkPath, simpleReport, simpleReport + `,"reason":"Route"`, "workshop_id"},
+		{squawkPath, simpleReport, simpleReport + `,"reason":"Trip"`, "event_id"},
+		{logbookPath, dayNote, dayNote, "author_id"},
+		{wheelsPath, `{"name":"Front"`, `{"name":"Front"`, "wheel_set_id"},
+		{workPath, simpleVisit, simpleVisit, "odometer_in_id"},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			path := tc.path + "/" + createdID(t, h, tc.path, member, workKey(500+i), tc.initial+"}")
+			version := workTag(t, h, path, member)
+			body := tc.edit + `,"` + tc.field + `":"` + nextKey + `"}`
+			err := request(t, h, 422, "PUT", path, member, version, body)
+			if !strings.Contains(err.Body.String(), tc.field) || version != workTag(t, h, path, member) {
+				t.Fatal("invalid link must name the field and leave the record unchanged")
+			}
+			request(t, h, 404, "PUT", tc.path+"/"+testKey, member, version, body)
+		})
 	}
 }

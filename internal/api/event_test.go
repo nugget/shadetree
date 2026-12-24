@@ -159,7 +159,7 @@ func TestLogbookEvidence(t *testing.T) {
 	if _, err := db.Exec(ctx, "UPDATE users SET disabled=now() WHERE id=$1", author); err != nil {
 		t.Fatal(err)
 	}
-	request(t, h, 404, "POST", logbookPath, member, workKey(5), note)
+	request(t, h, 422, "POST", logbookPath, member, workKey(5), note)
 	edit := strings.NewReplacer("First trip", "Winter tour", "Day two", "Arrival").Replace(note)
 	request(t, h, 204, "PUT", path, admin, tag, edit)
 	var ok bool
@@ -204,7 +204,7 @@ func TestLogbookEvidence(t *testing.T) {
 		record := target.route + "/" + target.id
 		request(t, h, 204, "DELETE", record, admin, workTag(t, h, record, admin), "")
 		request(t, h, 404, "GET", url, member, "", "")
-		request(t, h, 404, "POST", attachmentPath, member, workKey(10+i), body)
+		request(t, h, 422, "POST", attachmentPath, member, workKey(10+i), body)
 		request(t, h, 200, "GET", mediaPath+"/"+file+"/content", member, "", "")
 	}
 }

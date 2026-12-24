@@ -61,13 +61,11 @@ func validateItem(name string, retired *pgtype.Date) error {
 	if strings.TrimSpace(name) == "" {
 		return validation.Error("supply a nonblank name")
 	}
-	if retired != nil && !finite(*retired) {
+	if !validation.FiniteDates(retired) {
 		return validation.Error("retired_on must be a finite date")
 	}
 	return nil
 }
-
-func finite(day pgtype.Date) bool { return day.Valid && day.InfinityModifier == pgtype.Finite }
 
 // Validate requires a name even for a set without an assigned vehicle.
 func (s Set) Validate() error { return validateItem(s.Name, nil) }
@@ -83,11 +81,11 @@ func (m Mounting) Validate() error {
 	if !m.WheelID.Valid || !m.TireID.Valid {
 		return validation.Error("a mounting needs wheel_id and tire_id")
 	}
-	if m.MountedOn != nil && !finite(*m.MountedOn) || m.DismountedOn != nil && !finite(*m.DismountedOn) {
-		return validation.Error("use finite mounting dates")
+	if !validation.FiniteDates(m.MountedOn, m.DismountedOn) {
+		return validation.Error("mounted_on and dismounted_on must be finite calendar dates")
 	}
 	if m.MountedOn != nil && m.DismountedOn != nil && m.MountedOn.Time.Format(time.DateOnly) > m.DismountedOn.Time.Format(time.DateOnly) {
-		return validation.Error("dismount precedes mounting")
+		return validation.Error("dismounted_on precedes mounted_on")
 	}
 	return nil
 }
@@ -128,7 +126,7 @@ type Change struct {
 // and wheels. Position names use lowercase identifiers such as left_front
 // or right_rear_outer to accommodate vehicles with more than four wheels.
 func (c Change) Validate() error {
-	if !c.VehicleID.Valid || !finite(c.PerformedOn) {
+	if !c.VehicleID.Valid || !validation.FiniteDates(&c.PerformedOn) {
 		return validation.Error("supply vehicle_id and a finite performed_on")
 	}
 	if err := validation.ObservationTime(c.PerformedOn, c.PerformedAt, c.TimeZone); err != nil {

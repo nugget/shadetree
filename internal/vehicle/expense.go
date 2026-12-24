@@ -31,8 +31,8 @@ type Expense struct {
 // Validate requires a vehicle, a local day and a nonblank description.
 // The category is a garage label. The store checks any event link.
 func (e Expense) Validate() error {
-	if !e.VehicleID.Valid || !validDate(e.IncurredOn) || strings.TrimSpace(e.Description) == "" {
-		return validation.Error("expense needs a vehicle, a finite local date and a description")
+	if !e.VehicleID.Valid || !validation.FiniteDates(&e.IncurredOn) || strings.TrimSpace(e.Description) == "" {
+		return validation.Error("supply vehicle_id, a finite incurred_on and a description")
 	}
 	if e.Category != nil && strings.TrimSpace(*e.Category) == "" {
 		return validation.Error("omit category or supply a nonblank label")

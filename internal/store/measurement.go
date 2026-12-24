@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -124,29 +123,25 @@ func changeSet(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, ver
 }
 
 func saveSet(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, s measurement.Set, query string) error {
-	if err := checkReadingLink(ctx, tx, s.VehicleID, old.OdometerReadingID, s.OdometerReadingID); err != nil {
+	if err := checkActualDays(ctx, tx, actualDay{"observed_on", &s.ObservedOn}); err != nil {
+		return err
+	}
+	if err := checkReadingLink(ctx, tx, s.VehicleID, old.OdometerReadingID, s.OdometerReadingID, "odometer_reading_id"); err != nil {
 		return err
 	}
 	if err := checkEventLink(ctx, tx, s.VehicleID, old.EventID, s.EventID); err != nil {
 		return err
 	}
-	for _, link := range []struct {
-		before, after *pgtype.UUID
-		query         string
-	}{
-		{old.WorkRecordID, s.WorkRecordID, "SELECT 1 FROM public.work_records WHERE id=$1 AND vehicle_id=$2 AND deleted IS NULL FOR SHARE"},
-		{old.SquawkID, s.SquawkID, "SELECT 1 FROM public.squawks WHERE id=$1 AND vehicle_id=$2 AND deleted IS NULL FOR SHARE"},
-	} {
-		if link.after == nil || sameID(link.before, link.after) {
-			continue
+	if s.WorkRecordID != nil && !sameID(old.WorkRecordID, s.WorkRecordID) {
+		if err := requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.work_records WHERE id=$1 AND vehicle_id=$2 AND deleted IS NULL FOR SHARE",
+			s.WorkRecordID, s.VehicleID), "work_record_id must identify a retained visit on this vehicle"); err != nil {
+			return err
 		}
-		var found int
-		err := tx.QueryRow(ctx, link.query, link.after, s.VehicleID).Scan(&found)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return validation.Error("link only visible work records and squawks on this vehicle")
-		}
-		if err != nil {
-			return recordError(err)
+	}
+	if s.SquawkID != nil && !sameID(old.SquawkID, s.SquawkID) {
+		if err := requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.squawks WHERE id=$1 AND vehicle_id=$2 AND deleted IS NULL FOR SHARE",
+			s.SquawkID, s.VehicleID), "squawk_id must identify a retained squawk on this vehicle"); err != nil {
+			return err
 		}
 	}
 	s.TimeZone = sourceZone(s.ObservedAt, s.TimeZone)
@@ -195,28 +190,21 @@ func saveResults(ctx context.Context, tx pgx.Tx, setID pgtype.UUID, old, next []
 		def, ok := metrics[r.MetricID]
 		if !ok {
 			err := tx.QueryRow(ctx, "SELECT result_kind,deleted IS NOT NULL FROM public.metrics WHERE id=$1 FOR SHARE", r.MetricID).Scan(&def.kind, &def.inactive)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return validation.Error("unknown metric_id")
-			}
 			if err != nil {
-				return recordError(err)
+				return linkError(err, "unknown metric_id")
 			}
 			metrics[r.MetricID] = def
 		}
 		if def.inactive && previous.MetricID != r.MetricID {
-			return validation.Error("use an active metric for a new result")
+			return validation.Error("metric_id must identify an active metric for a new result")
 		}
 		if err := r.ValidateResult(def.kind); err != nil {
 			return err
 		}
 		if r.TireID != nil && !sameID(previous.TireID, r.TireID) {
-			var found int
-			err := tx.QueryRow(ctx, "SELECT 1 FROM public.tires WHERE id=$1 AND deleted IS NULL FOR SHARE", r.TireID).Scan(&found)
-			if errors.Is(err, pgx.ErrNoRows) {
-				return validation.Error("link an existing tire")
-			}
-			if err != nil {
-				return recordError(err)
+			if err := requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.tires WHERE id=$1 AND deleted IS NULL FOR SHARE", r.TireID),
+				"tire_id must identify an available tire"); err != nil {
+				return err
 			}
 		}
 		if _, err := tx.Exec(ctx, query, resultArgs(key, r.Result)...); err != nil {

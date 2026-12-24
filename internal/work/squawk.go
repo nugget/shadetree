@@ -92,8 +92,8 @@ func (r Report) Validate() error {
 	default:
 		return validation.Error("origin must be operator, vehicle, maintenance or schedule")
 	}
-	if !datesValid(r.ObservedOn, r.ScheduledFor, r.DueOn, r.ReviewOn) {
-		return validation.Error("use finite calendar dates")
+	if !validation.FiniteDates(r.ObservedOn, r.ScheduledFor, r.DueOn, r.ReviewOn) {
+		return validation.Error("observed_on, scheduled_for, due_on and review_on must be finite dates")
 	}
 	var day pgtype.Date
 	if r.ObservedOn != nil {

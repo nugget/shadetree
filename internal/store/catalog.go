@@ -173,6 +173,6 @@ func checkWorkshop(ctx context.Context, tx pgx.Tx, old, next *pgtype.UUID) error
 	if next == nil || sameID(old, next) {
 		return nil
 	}
-	var found int
-	return recordError(tx.QueryRow(ctx, "SELECT 1 FROM public.workshops WHERE id=$1 AND deleted IS NULL FOR SHARE", next).Scan(&found))
+	return requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.workshops WHERE id=$1 AND deleted IS NULL FOR SHARE", next),
+		"workshop_id must identify an active workshop")
 }

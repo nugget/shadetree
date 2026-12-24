@@ -69,6 +69,9 @@ func CreateExpense(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID
 }
 
 func saveExpense(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, e vehicle.Expense, query string) error {
+	if err := checkActualDays(ctx, tx, actualDay{"incurred_on", &e.IncurredOn}); err != nil {
+		return err
+	}
 	if err := checkEventLink(ctx, tx, e.VehicleID, old.EventID, e.EventID); err != nil {
 		return err
 	}

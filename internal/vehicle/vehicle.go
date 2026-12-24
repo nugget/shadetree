@@ -89,14 +89,12 @@ func (v Vehicle) Validate() error {
 	if v.ThumbnailAttachmentID != nil && !v.ThumbnailAttachmentID.Valid {
 		return validation.Error("invalid thumbnail attachment ID")
 	}
-	for _, d := range []*pgtype.Date{v.FirstInServiceOn, v.AcquiredOn, v.RetiredOn} {
-		if d != nil && !validDate(*d) {
-			return validation.Error("vehicle dates must be finite calendar dates")
-		}
+	if !validation.FiniteDates(v.FirstInServiceOn, v.AcquiredOn, v.RetiredOn) {
+		return validation.Error("first_in_service_on, acquired_on and retired_on must be finite calendar dates")
 	}
 	if v.AcquiredOn != nil && v.RetiredOn != nil &&
 		v.RetiredOn.Time.Format(time.DateOnly) < v.AcquiredOn.Time.Format(time.DateOnly) {
-		return validation.Error("retirement precedes acquisition")
+		return validation.Error("retired_on precedes acquired_on")
 	}
 	if (v.OdometerInID != nil && !v.OdometerInID.Valid) || (v.OdometerOutID != nil && !v.OdometerOutID.Valid) {
 		return validation.Error("invalid odometer checkpoint ID")
@@ -130,8 +128,8 @@ func (r OdometerReading) Validate() error {
 // ValidateFields checks the vehicle, day, reading and unit before encoding
 // a retry receipt. Use [OdometerReading.Validate] to check the clock too.
 func (r OdometerReading) ValidateFields() error {
-	if !r.VehicleID.Valid || !validDate(r.ObservedOn) {
-		return validation.Error("odometer reading needs a vehicle and observation day")
+	if !r.VehicleID.Valid || !validation.FiniteDates(&r.ObservedOn) {
+		return validation.Error("supply vehicle_id and a finite observed_on")
 	}
 	if !validUnit(r.Unit) {
 		return validation.Error("odometer reading unit must be mi or km")
@@ -149,10 +147,6 @@ func (r OdometerReading) ValidateFields() error {
 
 func validUnit(unit string) bool {
 	return unit == "mi" || unit == "km"
-}
-
-func validDate(d pgtype.Date) bool {
-	return d.Valid && d.InfinityModifier == pgtype.Finite
 }
 
 // Reassignment identifies the destination vehicle for a history record.

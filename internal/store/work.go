@@ -151,6 +151,9 @@ func ReplaceWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.U
 }
 
 func saveVisit(ctx context.Context, tx pgx.Tx, id pgtype.UUID, previous *work.Record, r work.Record) error {
+	if err := checkActualDays(ctx, tx, actualDay{"started_on", r.StartedOn}, actualDay{"completed_on", r.CompletedOn}); err != nil {
+		return err
+	}
 	var old work.Record
 	query := visitInsert
 	if previous != nil {
@@ -160,10 +163,10 @@ func saveVisit(ctx context.Context, tx pgx.Tx, id pgtype.UUID, previous *work.Re
 	if err := checkWorkshop(ctx, tx, old.WorkshopID, r.WorkshopID); err != nil {
 		return err
 	}
-	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerInID, r.OdometerInID); err != nil {
+	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerInID, r.OdometerInID, "odometer_in_id"); err != nil {
 		return err
 	}
-	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerOutID, r.OdometerOutID); err != nil {
+	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerOutID, r.OdometerOutID, "odometer_out_id"); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, query, visitArgs(id, r.Visit)...); err != nil {

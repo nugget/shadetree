@@ -66,13 +66,14 @@ func historyRecords(t *testing.T, h http.Handler, member string) map[string]hist
 	data, _ := readSet(t, h, setsPath+"/"+set, member)
 	service := add(6, servicesPath, `{"name":"Inspection"}`)
 	schedule := add(7, schedulesPath, workVehicle+`"service_id":"`+service+`","source":"owner","schedule_kind":"rolling","interval_months":12}`)
+	report := add(12, squawkPath, simpleReport+"}")
 	return map[string]historyRecord{
 		"fuel_fills":        {add(8, fillPath, minimalFill+"}"), "fuel"},
-		"work_records":      {add(9, workPath, simpleVisit+"}"), "work"},
+		"work_records":      {add(9, workPath, simpleVisit+`,"squawks":[{"squawk_id":"`+report+`"}]}`), "work"},
 		"events":            {add(10, eventsPath, trackPlan), "event"},
 		"logbook_entries":   {add(11, logbookPath, dayNote+`,"body":"Test drive"}`), "logbook"},
 		"measurement_sets":  {set, "measurement"},
-		"squawks":           {add(12, squawkPath, simpleReport+"}"), "squawk"},
+		"squawks":           {report, "squawk"},
 		"expenses":          {add(13, expensePath, workVehicle+`"incurred_on":"2026-01-02","description":"Entry fee","cost":0}`), "expense"},
 		"registrations":     {add(14, registrationPath, workVehicle+`"expires_on":"2026-01-03"}`), "registration"},
 		"wheel_changes":     {add(15, changesPath, wheelSwap(4, "", a.fitted("left_front"))), "wheels"},
@@ -102,6 +103,8 @@ func TestVehicleRecordCoverage(t *testing.T) {
 		case "media_attachments": // Links supply evidence to their targets.
 			continue
 		case "wheel_installations": // The wheel change represents all its installation periods.
+			continue
+		case "work_record_squawks": // Each outcome belongs to the visit that recorded it.
 			continue
 		case "wheel_sets": // A named grouping of wheels has no occurrence date or evidence.
 			continue

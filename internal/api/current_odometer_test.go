@@ -62,7 +62,11 @@ func TestCurrentOdometer(t *testing.T) {
 	add(7, readingPath, workVehicle+`"observed_on":"2026-01-01","reading":1000,"unit":"mi"}`)
 	checkMileage(t, h, member, a.tire, "", true, true)
 	wheelMeter(t, h, member, 2, 2000)
-	add(8, readingPath, workVehicle+`"observed_on":"2062-01-01","reading":2100,"unit":"mi"}`)
+	// Existing archives can contain dates that new entries now reject.
+	if _, err := db.Exec(t.Context(), `INSERT INTO odometer_readings(vehicle_id,observed_on,reading,unit)
+		VALUES ($1,'2062-01-01',2100,'mi')`, carID); err != nil {
+		t.Fatal(err)
+	}
 	check(2000, "upcoming")
 	add(9, readingPath, workVehicle+`"observed_on":"2026-01-02","reading":2000,"unit":"mi"}`)
 	check(2000, "upcoming")

@@ -136,11 +136,14 @@ func CreateSquawk(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID,
 }
 
 func prepareReport(ctx context.Context, tx pgx.Tx, old work.Report, r *work.Report) error {
+	if err := checkActualDays(ctx, tx, actualDay{"observed_on", r.ObservedOn}); err != nil {
+		return err
+	}
 	if r.Origin == "" {
 		r.Origin = "operator"
 	}
 	r.TimeZone = sourceZone(r.ObservedAt, r.TimeZone)
-	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerReadingID, r.OdometerReadingID); err != nil {
+	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerReadingID, r.OdometerReadingID, "odometer_reading_id"); err != nil {
 		return err
 	}
 	if err := checkEventLink(ctx, tx, r.VehicleID, old.EventID, r.EventID); err != nil {
@@ -150,8 +153,8 @@ func prepareReport(ctx context.Context, tx pgx.Tx, old work.Report, r *work.Repo
 		return err
 	}
 	if r.AssignedTo != nil && !sameID(old.AssignedTo, r.AssignedTo) {
-		var found int
-		return recordError(tx.QueryRow(ctx, "SELECT 1 FROM public.users WHERE id=$1 AND disabled IS NULL", r.AssignedTo).Scan(&found))
+		return requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.users WHERE id=$1 AND disabled IS NULL", r.AssignedTo),
+			"assigned_to must identify an enabled account")
 	}
 	return nil
 }
@@ -194,6 +197,13 @@ func UpdateSquawk(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, 
 		kind, notes := update.Kind, update.Notes
 		switch update.Kind {
 		case "reassignment":
+			// A withdrawn visit no longer appears in the report. Retain its
+			// attempt on the original vehicle when moving the report.
+			if _, err := tx.Exec(ctx, `UPDATE public.work_record_squawks a SET deleted=now()
+				FROM public.work_records w WHERE a.squawk_id=$1 AND a.deleted IS NULL
+				AND w.id=a.work_record_id AND w.deleted IS NOT NULL`, id); err != nil {
+				return recordError(err)
+			}
 			if err := moveLinkedRecord(ctx, tx, id, d.VehicleID, next.VehicleID, "UPDATE public.squawks SET vehicle_id=$1 WHERE id=$2"); err != nil {
 				return err
 			}

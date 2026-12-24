@@ -31,25 +31,32 @@ func CreateAttachment(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.U
 // Foreign keys survive withdrawal. Hold both endpoints and the vehicle
 // through commit so an edit cannot reach a newly hidden record.
 func lockEndpoints(ctx context.Context, tx pgx.Tx, a media.HistoryAttachment) error {
-	var found int
-	if err := tx.QueryRow(ctx, `SELECT 1 FROM public.media WHERE id=$1 AND deleted IS NULL FOR SHARE`, a.MediaID).Scan(&found); err != nil {
-		return recordError(err)
+	if err := requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.media WHERE id=$1 AND deleted IS NULL FOR SHARE`, a.MediaID),
+		"media_id must identify an available original"); err != nil {
+		return err
 	}
 	switch {
 	case a.TireID != nil:
-		return recordError(tx.QueryRow(ctx, "SELECT 1 FROM public.tires WHERE id=$1 AND deleted IS NULL FOR SHARE", a.TireID).Scan(&found))
+		return requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.tires WHERE id=$1 AND deleted IS NULL FOR SHARE", a.TireID),
+			"tire_id must identify an available record")
 	case a.TireMountingID != nil:
-		return recordError(tx.QueryRow(ctx, "SELECT 1 FROM public.tire_mountings WHERE id=$1 AND deleted IS NULL FOR SHARE", a.TireMountingID).Scan(&found))
+		return requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.tire_mountings WHERE id=$1 AND deleted IS NULL FOR SHARE", a.TireMountingID),
+			"tire_mounting_id must identify an available record")
 	case a.ExpenseID != nil:
-		return recordError(tx.QueryRow(ctx, "SELECT 1"+visibleExpense+" AND x.id=$1 FOR SHARE", a.ExpenseID).Scan(&found))
+		return requireLink(tx.QueryRow(ctx, "SELECT 1"+visibleExpense+" AND x.id=$1 FOR SHARE", a.ExpenseID),
+			"expense_id must identify an available record")
 	case a.EventID != nil:
-		return recordError(tx.QueryRow(ctx, "SELECT 1"+visibleEvents+" AND e.id=$1 FOR SHARE", a.EventID).Scan(&found))
+		return requireLink(tx.QueryRow(ctx, "SELECT 1"+visibleEvents+" AND e.id=$1 FOR SHARE", a.EventID),
+			"event_id must identify an available record")
 	case a.LogbookEntryID != nil:
-		return recordError(tx.QueryRow(ctx, "SELECT 1"+visibleLogbook+" AND l.id=$1 FOR SHARE", a.LogbookEntryID).Scan(&found))
+		return requireLink(tx.QueryRow(ctx, "SELECT 1"+visibleLogbook+" AND l.id=$1 FOR SHARE", a.LogbookEntryID),
+			"logbook_entry_id must identify an available record")
 	case a.ServiceScheduleID != nil:
-		return recordError(tx.QueryRow(ctx, "SELECT 1"+visibleSchedules+" AND p.id=$1 FOR SHARE", a.ServiceScheduleID).Scan(&found))
+		return requireLink(tx.QueryRow(ctx, "SELECT 1"+visibleSchedules+" AND p.id=$1 FOR SHARE", a.ServiceScheduleID),
+			"service_schedule_id must identify an available record")
 	case a.MeasurementSetID != nil:
-		return recordError(tx.QueryRow(ctx, "SELECT 1"+visibleSets+" AND s.id=$1 FOR SHARE", a.MeasurementSetID).Scan(&found))
+		return requireLink(tx.QueryRow(ctx, "SELECT 1"+visibleSets+" AND s.id=$1 FOR SHARE", a.MeasurementSetID),
+			"measurement_set_id must identify an available record")
 	case a.MeasurementID != nil:
 		// Corrections and withdrawals lock the set first. Check the reading
 		// in a fresh snapshot in case it was withdrawn while we waited.
@@ -58,30 +65,36 @@ func lockEndpoints(ctx context.Context, tx pgx.Tx, a media.HistoryAttachment) er
             AND s.id=(SELECT measurement_set_id FROM public.measurements WHERE id=$1)
             FOR SHARE OF s,v`, a.MeasurementID).Scan(&setID)
 		if err != nil {
-			return recordError(err)
+			return linkError(err, "measurement_id must identify an available reading")
 		}
-		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.measurements
-            WHERE id=$1 AND measurement_set_id=$2 AND deleted IS NULL FOR SHARE`, a.MeasurementID, setID).Scan(&found))
+		return requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.measurements
+            WHERE id=$1 AND measurement_set_id=$2 AND deleted IS NULL FOR SHARE`, a.MeasurementID, setID),
+			"measurement_id must identify an available reading")
 	case a.FuelFillID != nil:
-		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.fuel_fills f
+		return requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.fuel_fills f
             JOIN public.vehicles v ON v.id=f.vehicle_id
-            WHERE f.id=$1 AND f.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.FuelFillID).Scan(&found))
+            WHERE f.id=$1 AND f.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.FuelFillID),
+			"fuel_fill_id must identify an available record")
 	case a.WorkRecordID != nil:
-		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.work_records w
+		return requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.work_records w
             JOIN public.vehicles v ON v.id=w.vehicle_id
-            WHERE w.id=$1 AND w.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.WorkRecordID).Scan(&found))
+            WHERE w.id=$1 AND w.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.WorkRecordID),
+			"work_record_id must identify an available record")
 	case a.SquawkID != nil:
-		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.squawks q
+		return requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.squawks q
             JOIN public.vehicles v ON v.id=q.vehicle_id
-            WHERE q.id=$1 AND q.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.SquawkID).Scan(&found))
+            WHERE q.id=$1 AND q.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.SquawkID),
+			"squawk_id must identify an available record")
 	case a.RegistrationID != nil:
-		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.registrations g
+		return requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.registrations g
             JOIN public.vehicles v ON v.id=g.vehicle_id
-            WHERE g.id=$1 AND g.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.RegistrationID).Scan(&found))
+            WHERE g.id=$1 AND g.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.RegistrationID),
+			"registration_id must identify an available record")
 	case a.OdometerReadingID != nil:
-		return recordError(tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings r
+		return requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings r
             JOIN public.vehicles v ON v.id=r.vehicle_id
-            WHERE r.id=$1 AND r.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.OdometerReadingID).Scan(&found))
+            WHERE r.id=$1 AND r.deleted IS NULL AND v.deleted IS NULL FOR SHARE`, a.OdometerReadingID),
+			"odometer_reading_id must identify an available record")
 	default:
 		return lockVehicle(ctx, tx, *a.VehicleID)
 	}

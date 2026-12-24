@@ -28,7 +28,7 @@ func TestReassignIndependentRecords(t *testing.T) {
 		request(t, h, 400, "PATCH", path, editor, tag, tc.body)
 		request(t, h, 422, "PATCH", path, editor, tag, "{}")
 		request(t, h, 422, "PATCH", path, editor, tag, strings.Replace(destination, otherID, carID, 1))
-		request(t, h, 404, "PATCH", path, editor, tag, strings.Replace(destination, otherID, nextKey, 1))
+		request(t, h, 422, "PATCH", path, editor, tag, strings.Replace(destination, otherID, nextKey, 1))
 		request(t, h, 422, "PUT", path, editor, tag, strings.Replace(old.Body.String(), carID, otherID, 1))
 		if tc.collection == fillPath {
 			request(t, h, 422, "PATCH", path, editor, tag, `{"vehicle_id":"`+otherID+`","odometer_reading_etag":"unexpected"}`)
@@ -49,7 +49,7 @@ func TestReassignIndependentRecords(t *testing.T) {
 	id := createdID(t, h, readingPath, tech, testKey, standalone)
 	path := readingPath + "/" + id
 	tag := request(t, h, 200, "GET", path, editor, "", "").Header().Get("ETag")
-	request(t, h, 404, "PATCH", path, editor, tag, strings.Replace(destination, otherID, carID, 1))
+	request(t, h, 422, "PATCH", path, editor, tag, strings.Replace(destination, otherID, carID, 1))
 }
 
 func TestReassignPurchase(t *testing.T) {

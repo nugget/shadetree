@@ -59,7 +59,8 @@ async function until(expression, description) {
   const deadline = Date.now() + 8000;
   while (Date.now() < deadline) {
     try {
-      if (await evaluate(expression)) return;
+      const result = await evaluate(expression);
+      if (result) return result;
     } catch (error) {
       if (!error.message.includes('context')) throw error;
     }
@@ -254,21 +255,24 @@ async function touch(type, css) {
 }
 
 async function tapAttachment(name) {
-  // The upload redraws the list. Let Chrome paint the scrolled row before
-  // dispatching a physical tap, and check which link will receive it.
-  const target = await evaluate(`(async () => {
+  // Other sections can still move the file list after it first appears.
+  // Reacquire the named link until its label stays put and wins the hit
+  // test. Dispatch exactly one physical tap.
+  const target = await until(`(async () => {
     const label = [...document.querySelectorAll('#files .file-link strong')]
       .find(node => node.textContent === ${JSON.stringify(name)});
     if (!label) return null;
     const link = label.closest('a');
     link.scrollIntoView({block: 'center', behavior: 'instant'});
+    const before = label.getBoundingClientRect();
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const r = label.getBoundingClientRect();
+    if (!label.isConnected || !r.width || !r.height ||
+      before.x !== r.x || before.y !== r.y || before.width !== r.width || before.height !== r.height) return null;
     const point = {x: r.left + r.width / 2, y: r.top + r.height / 2};
     if (!link.contains(document.elementFromPoint(point.x, point.y))) return null;
     return {point, path: link.pathname};
-  })()`);
-  if (!target) throw new Error('Attachment name is not a visible touch target');
+  })()`, 'a stable touch target for ' + name);
   await call('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [target.point]});
   await touch('touchEnd');
   await until('location.pathname === ' + JSON.stringify(target.path), 'attachment navigation');

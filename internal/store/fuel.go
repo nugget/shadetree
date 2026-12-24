@@ -34,6 +34,9 @@ func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p
 		}
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/fuel-fills", p, func(tx pgx.Tx, id pgtype.UUID) error {
+		if err := checkActualDays(ctx, tx, actualDay{"filled_on", &f.FilledOn}); err != nil {
+			return err
+		}
 		// Existing receipts predate the clock checks. Validate the shared
 		// instant only for a new write, keeping the original request intact.
 		if err := validation.ObservationTime(f.FilledOn, f.FilledAt, f.TimeZone); err != nil {
@@ -48,7 +51,7 @@ func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p
 				return err
 			}
 			f.OdometerReadingID = &meter
-		} else if err := checkReadingLink(ctx, tx, f.VehicleID, nil, f.OdometerReadingID); err != nil {
+		} else if err := checkReadingLink(ctx, tx, f.VehicleID, nil, f.OdometerReadingID, "odometer_reading_id"); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, fillInsert, fillArgs(id, f)...)
@@ -153,6 +156,9 @@ func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, v
 		if old.VehicleID != f.VehicleID {
 			return validation.Error("use PATCH to change vehicle_id")
 		}
+		if err := checkActualDays(ctx, tx, actualDay{"filled_on", &f.FilledOn}); err != nil {
+			return err
+		}
 		if edit.OdometerReading != nil {
 			if old.OdometerReadingID == nil || !sameID(old.OdometerReadingID, f.OdometerReadingID) {
 				return validation.Error("keep the current odometer_reading_id when editing both records")
@@ -160,7 +166,7 @@ func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, v
 			if err := replaceReading(ctx, tx, *old.OdometerReadingID, *edit.OdometerReadingETag, *edit.OdometerReading); err != nil {
 				return err
 			}
-		} else if err := checkReadingLink(ctx, tx, f.VehicleID, old.OdometerReadingID, f.OdometerReadingID); err != nil {
+		} else if err := checkReadingLink(ctx, tx, f.VehicleID, old.OdometerReadingID, f.OdometerReadingID, "odometer_reading_id"); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, fillUpdate, fillArgs(id, f)...)

@@ -136,13 +136,37 @@
   .position strong { font-size: var(--label); }
   .position small, .album small { font-size: var(--meta-size); }
   .position .quiet-action { margin-left: auto; flex: none; }
-  .map-tile { padding: 0; overflow: hidden; flex: none; width: 4.5rem; }
-  .map-tile canvas, .local-map {
-    display: block; width: 100%; background: var(--subtle); color: var(--ink);
-    border-color: var(--line); outline-color: var(--quiet);
+  .map-view { position: relative; display: grid; }
+  .map-tile, .local-map, .streets {
+    grid-area: 1 / 1 / 2 / 2; width: 100%; border-radius: var(--radius);
   }
-  .local-map { cursor: crosshair; touch-action: none; border-radius: var(--radius); }
+  .map-view:not(.mapped) :is(.map-tile, .local-map) { background: var(--subtle); }
+  .map-tile, .local-map {
+    position: relative; display: block; padding: 0; background: transparent; border: none;
+  }
+  .map-tile:hover { background: transparent; box-shadow: 0 0 0 1px var(--edge); }
+  .map-tile .icon {
+    position: absolute; right: .5rem; top: .5rem; background: var(--surface);
+    padding: .2rem; border-radius: var(--tight); --icon-size: 1.5rem;
+  }
+  .map-tile canvas, .local-map {
+    display: block; width: 100%; color: var(--ink); border-color: var(--line);
+    outline-color: var(--quiet); border-radius: var(--radius);
+  }
+  .local-map { cursor: crosshair; touch-action: none; }
+  .local-map:focus-visible { outline-color: var(--ink); }
+  .streets { contain: size; pointer-events: none; overflow: hidden; visibility: hidden; }
+  .streets canvas { display: block; }
+  /* Hold the map and its controls still while street tiles load. */
+  .map-credit, .map-local {
+    grid-area: 2 / 1; align-self: center; text-align: center; text-wrap: balance;
+    font-size: var(--caption); margin-top: var(--tight);
+  }
+  .map-credit a { color: inherit; }
+  .map-view:not(.mapped) .map-credit, .mapped .map-local { visibility: hidden; }
+  .mapped .streets { visibility: visible; }
   .fillup .zoom { justify-content: center; }
+  .fillup .zoom output { min-width: 16ch; text-align: center; }
   .stop .nearby summary { padding: .125rem 0; }
   .nearby .list { max-height: 14rem; overflow: auto; margin-top: var(--gap); }
   .nearby button { text-align: left; padding: 0; text-decoration: underline; border: 0; }

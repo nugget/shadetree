@@ -242,5 +242,5 @@ export function setupStop(fields, draft, recent, changed) {
     }
     detail.update(nearest, data);
   }
-  return update;
+  return {update, close: () => map(null)};
 }

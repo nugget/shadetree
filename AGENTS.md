@@ -223,6 +223,10 @@ commit messages, pull requests, issues, and release notes.
   photos intact, preserve separate retry keys for the purchase, uploads
   and links, and resume writes only on explicit action. Let the user
   choose photo metadata and never invent a missing capture offset.
+  Keep fillup pin editing independent of street tiles. Load MapLibre
+  locally only for a selected position. Limit external requests to
+  OpenFreeMap tiles and glyphs without credentials or a referrer.
+  Use synthetic vector tiles in browser checks.
   Preserve the opening time and source zone across draft restores.
   Retain a fresh revision after completion or discard to block stale
   tabs. Exclude trips touching a fillup with ambiguous ordering.

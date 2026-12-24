@@ -11,7 +11,7 @@ const desktop = {width: 2560, height: 1440, deviceScaleFactor: 2, mobile: false}
 const invitation = readFileSync(0, 'utf8');
 const {origin} = new URL(invitation);
 const browser = spawn(process.env.SHADETREE_TEST_CHROME, [
-  '--headless', '--remote-debugging-pipe', '--no-first-run', '--disable-background-networking',
+  '--headless', '--enable-unsafe-swiftshader', '--remote-debugging-pipe', '--no-first-run', '--disable-background-networking',
   '--no-proxy-server', '--host-resolver-rules=MAP garage.example 127.0.0.1, MAP * ~NOTFOUND',
   '--ignore-certificate-errors-spki-list=' + process.env.TEST_CERT,
   '--user-data-dir=' + process.env.TEST_PROFILE
@@ -34,6 +34,7 @@ browser.stdio[4].setEncoding('utf8').on('data', data => {
   incoming = messages.pop();
   for (const message of messages) {
     const event = JSON.parse(message);
+    if (event.method === 'Fetch.requestPaused') serveMap(event.params);
     if (event.method === 'Runtime.exceptionThrown') {
       const {url, lineNumber, columnNumber} = event.params.exceptionDetails;
       const file = url?.match(/\/([a-z-]+\.js)$/)?.[1] || 'page';
@@ -713,9 +714,75 @@ async function checkFuelHistory() {
 // 0.5 north, 1.25 west, 4.25 m accuracy, -3.5 m elevation and 12.5 °C.
 const pumpExif = '/+EBFkV4aWYAAElJKgAIAAAAAgBphwQAAQAAACYAAAAliAQAAQAAAFAAAAAAAAAAAwADkAIAFAAAAKoAAAARkAIABwAAAL4AAAAAlAoAAQAAAMYAAAAAAAAABwABAAIAAgAAAE4AAAACAAUAAwAAAM4AAAADAAIAAgAAAFcAAAAEAAUAAwAAAOYAAAAFAAEAAQAAAAEAAAAGAAUAAQAAAP4AAAAfAAUAAQAAAAYBAAAAAAAAMjAyNjowMTowMiAyMzoxMjowNAAtMDY6MDAAABkAAAACAAAAAAAAAAEAAAAeAAAAAQAAAAAAAAABAAAAAQAAAAEAAAAPAAAAAQAAAAAAAAABAAAABwAAAAIAAAARAAAABAAAAA==';
 
+// Feed the real renderer and its worker a synthetic vector tile with one
+// building covering the entire tile. External DNS stays disabled.
+const tiles = 'https://tiles.openfreemap.org';
+function serveMap({requestId, request}) {
+  const headers = Object.keys(request.headers).map(name => name.toLowerCase());
+  if (headers.some(name => ['referer', 'cookie', 'authorization', 'x-shadetree-session'].includes(name))) {
+    failures.add('Private headers sent to the map provider');
+  }
+  const metadata = request.url === tiles + '/planet';
+  if (!metadata && !/^\/test\/\d+\/\d+\/\d+\.pbf$/.test(new URL(request.url).pathname)) {
+    failures.add('Unexpected map resource');
+  }
+  const body = metadata ? Buffer.from(JSON.stringify({
+    tilejson: '3.0.0', tiles: [tiles + '/test/{z}/{x}/{y}.pbf'], maxzoom: 14
+  })).toString('base64') : 'GiMKCGJ1aWxkaW5nEhIYAyIOCQAAGoBAAACAQP8/AA8ogCB4Ag==';
+  call('Fetch.fulfillRequest', {requestId, responseCode: 200, body, responseHeaders: [
+    {name: 'Access-Control-Allow-Origin', value: '*'},
+    {name: 'Content-Type', value: metadata ? 'application/json' : 'application/x-protobuf'}
+  ]});
+}
+
+async function mapped(page, overlay) {
+  await visible('.mapped .map-credit a');
+  await until(`(() => {
+    const base = document.querySelector('.mapped .streets canvas')?.getBoundingClientRect();
+    const pin = ${selector(overlay)}.getBoundingClientRect();
+    const credit = document.querySelector('.mapped .map-credit').getBoundingClientRect();
+    return base && ['x', 'y', 'width', 'height'].every(k => Math.abs(base[k] - pin[k]) < 1) &&
+      pin.bottom <= credit.top && document.querySelectorAll('.streets').length === 1;
+  })()`, page + ' alignment');
+  await checkPage(page);
+}
+
+async function checkStreets() {
+  if (await evaluate("!!document.querySelector('.streets') || performance.getEntriesByType('resource').some(r => r.name.includes('maplibre'))")) {
+    throw new Error('Loaded street tiles before a location was available');
+  }
+  await call('Fetch.enable', {patterns: [{urlPattern: tiles + '/*'}]});
+  await click('#here');
+  await mapped('location preview', '#map canvas');
+  await touch('touchStart', '#map');
+  await touch('touchEnd');
+  await mapped('street editor', '.local-map');
+  await text('#map-scale', '120 m across');
+  await press('ArrowRight', 39);
+  await text('#pin', '4 m from original');
+  await click('#closer');
+  await text('#map-scale', '60 m across');
+  const point = await evaluate(`(() => {
+    const r = document.querySelector('.local-map').getBoundingClientRect();
+    return {x: r.left + r.width * .75, y: r.top + r.height / 2};
+  })()`);
+  await touch('touchStart', '.local-map');
+  await call('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[point]});
+  await touch('touchEnd');
+  await text('#pin', '11 m from original');
+  await press('Escape', 27);
+  await mapped('cancelled position', '#map canvas');
+  await text('#device', 'Device ±7 m');
+  await click('#clear-fix');
+  await until("!document.querySelector('.streets')", 'release street map');
+  await call('Fetch.disable');
+}
+
 async function checkPhotoDraft() {
   await call('Browser.grantPermissions', {origin, permissions: ['geolocation']});
   await call('Emulation.setGeolocationOverride', {latitude: 0.5001, longitude: -1.25, accuracy: 7});
+  await checkStreets();
+  // The provider is now unreachable. Pin editing must still work.
   await click('#here');
   await text('#device', '±7 m');
   await text('#stations', 'Example Stop');
@@ -730,7 +797,7 @@ async function checkPhotoDraft() {
   await press('ArrowRight', 39);
   await text('#pin', '4 m from original');
   await click('#closer');
-  await text('#map-scale', '10 m');
+  await text('#map-scale', '10 m per square');
   await checkPage('adjust location');
   await click('#place');
   await text('#device', 'Manual pin');
@@ -899,6 +966,9 @@ async function checkFuelEntry() {
   await input('[name=currency]', 'cad');
   await input('[name=unit]', 'km');
   await click('[name=partial]');
+  // Return from the totals to the stop before opening its fields. Otherwise
+  // focusing a field mid-scroll can strand a button under the fixed header.
+  await evaluate("document.querySelector('.stop').scrollIntoView({block:'start'})");
   await click('[aria-controls=station-edit]');
   await input('[name=station]', 'Service stop with a long name');
   await click('[aria-controls=grade-edit]');

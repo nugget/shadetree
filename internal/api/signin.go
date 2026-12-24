@@ -6,14 +6,25 @@ import (
 	"math"
 	"net/http"
 	"path"
+	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/store"
 )
 
-//go:embed signin/* app/*.html app/*.css app/*.js exifr/*
+//go:embed signin/* app/*.html app/*.css app/*.js exifr/* maplibre/LICENSE.txt
 var browserFiles embed.FS
+
+//go:embed maplibre/maplibre-gl.mjs.gz
+var mapLibrary string
+
+//go:embed maplibre/maplibre-gl-worker.mjs.gz
+var mapWorker string
+
+// Only the fillup document and its dedicated worker may fetch street tiles.
+var mapPolicy = strings.Replace(referencePolicy, "connect-src 'self'", "connect-src 'self' https://tiles.openfreemap.org", 1)
 
 // A page navigation carries no session ID. Render only public identity here.
 // Each page loads its data through the same protected API as other clients.
@@ -46,6 +57,9 @@ func (s server) browserPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/auth/auth.js", browserAsset("signin/auth.js", "text/javascript"))
 	mux.HandleFunc("GET /app/exifr.js", browserAsset("exifr/lite.esm.js", "text/javascript"))
 	mux.HandleFunc("GET /app/exifr/LICENSE", browserAsset("exifr/LICENSE", "text/plain; charset=utf-8"))
+	mux.HandleFunc("GET /app/maplibre-gl.mjs", s.compressedScript(mapLibrary, referencePolicy))
+	mux.HandleFunc("GET /app/maplibre-gl-worker.mjs", s.compressedScript(mapWorker, mapPolicy))
+	mux.HandleFunc("GET /app/maplibre/LICENSE", browserAsset("maplibre/LICENSE.txt", "text/plain; charset=utf-8"))
 	mux.HandleFunc("GET /app/styles.css", browserAsset("app/styles.css", "text/css"))
 	mux.HandleFunc("GET /app/fuel.css", browserAsset("app/fuel.css", "text/css"))
 	mux.HandleFunc("GET /app/picker.css", browserAsset("app/picker.css", "text/css"))
@@ -53,7 +67,7 @@ func (s server) browserPages(mux *http.ServeMux) {
 	for _, name := range []string{
 		"session", "shell", "vehicles", "picker", "fleet", "vehicle", "file", "reader", "media", "personal", "profile",
 		"appearance", "preferences", "order", "reorder", "accounts", "settings", "color", "image",
-		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map", "fill-checks",
+		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map", "street-map", "fill-checks",
 	} {
 		path := "app/" + name + ".js"
 		mux.HandleFunc("GET /"+path, browserAsset(path, "text/javascript"))
@@ -73,6 +87,10 @@ func browserAsset(path, contentType string) http.HandlerFunc {
 }
 
 func (s server) browserPage(files ...string) http.HandlerFunc {
+	policy := referencePolicy
+	if slices.Contains(files, "app/fillup.html") {
+		policy = mapPolicy
+	}
 	pageName := path.Base(files[0])
 	page := template.Must(template.New(pageName).Funcs(template.FuncMap{
 		"foreground":    foreground,
@@ -84,7 +102,7 @@ func (s server) browserPage(files ...string) http.HandlerFunc {
 			s.databaseError(w, r, "read_site_identity", err)
 			return
 		}
-		referenceHeaders(w, "text/html; charset=utf-8")
+		staticHeaders(w, "text/html; charset=utf-8", policy)
 		w.Header().Set("Cache-Control", "no-store")
 		if err := page.Execute(w, publicSite(v)); err != nil {
 			s.log.ErrorContext(r.Context(), "write browser page failed")

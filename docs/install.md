@@ -522,9 +522,17 @@ After a photo, tap **Enter totals** to jump to the pump volume.
 **Use GPS** requests one location fix and leaves the arrival time alone.
 Expand the nearby list to see past purchases within 100 m from
 this vehicle's latest 50 fillups. Tap a station to use its name. Tap the
-position thumbnail to adjust the pin on a local grid. It shows previous
-stops without street tiles. Moving the pin replaces GPS accuracy with a
-manual position. **Clear** removes the position from the purchase.
+map to adjust the pin. Tap a point, drag the map or use the arrow keys,
+then select **Use pin**. This replaces GPS accuracy with a manual
+position. **Clear** removes the position from the purchase.
+
+When a fillup has a position, including when you resume a draft, the
+browser requests tiles directly from `https://tiles.openfreemap.org`.
+The provider sees the browser's IP address and the area being viewed.
+The pin coordinates, past fillups and photos stay out of tile requests.
+No API key or server configuration is needed. If the browser cannot reach
+the provider or use WebGL, the pin and past stops still work on a local
+grid. You can save without waiting for the map.
 
 While the pump runs, tap a suggestion or enter a grade, station or
 temperature. Once it stops, enter the volume and optional total.

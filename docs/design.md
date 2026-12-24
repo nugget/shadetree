@@ -975,9 +975,26 @@ response must not replace a later user choice.
 The browser uses the vehicle's expected odometer unit first, then the
 most recent linked reading. Pump units and currency come from recent
 purchases when available. Suggestions for station and grade require a tap.
-Nearby history and the position grid use the latest 50 purchases. The
+Nearby history and the position overlay use the latest 50 purchases. The
 browser ignores known accuracy radii over 100 m for nearby matches.
-It loads no map tiles and calls no station lookup service.
+Station suggestions come only from these purchases.
+
+After a position is available, the thumbnail and pin editor share one
+MapLibre renderer. Its north-up map uses OpenFreeMap vector tiles and
+glyphs. Only the fillup page and map worker allow connections to
+`https://tiles.openfreemap.org`. The browser omits credentials and
+referrers. Keep the provider and style in `street-map.js`. The local
+overlay owns distances, accuracy, history and editing, including while
+tiles load or when only the grid is available.
+
+To update [MapLibre GL JS 6.23.1](https://www.npmjs.com/package/maplibre-gl/v/6.23.1),
+verify the npm tarball against its published `dist.integrity`. Copy
+`LICENSE.txt` and compress the unmodified `dist/maplibre-gl.mjs` and
+`dist/maplibre-gl-worker.mjs` with `gzip -n -9` into
+[`internal/api/maplibre`](../internal/api/maplibre). Update the SHA-256
+checks for both uncompressed modules in `browser_test.go`. Run the
+browser workflow with its synthetic tile and check both themes with live
+tiles before shipping an update.
 
 Trip distance uses the immediately preceding fillup in that page.
 Skip a missing or differently dated reading. Same-day purchases need

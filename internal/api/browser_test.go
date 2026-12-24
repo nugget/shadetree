@@ -31,7 +31,8 @@ func TestBrowserPages(t *testing.T) {
 		"/app/vehicle/" + carID + "/fuel", "/app/vehicle/" + carID + "/fuel/new",
 		"/app/fuel.js", "/app/fuel-history.js", "/app/fillup.js", "/app/fuel.css",
 		"/app/exifr.js", "/app/fill-draft.js", "/app/fill-photos.js", "/app/photo-data.js", "/app/fill-stop.js",
-		"/app/fill-map.js", "/app/fill-checks.js",
+		"/app/fill-map.js", "/app/street-map.js", "/app/fill-checks.js",
+		"/app/maplibre-gl.mjs", "/app/maplibre-gl-worker.mjs", "/app/maplibre/LICENSE",
 		"/app/preferences", "/app/preferences/profile", "/app/preferences/appearance", "/app/preferences/security",
 		"/app/preferences/vehicles", "/app/profile.js", "/app/personal.js", "/app/order.js", "/app/reorder.js", "/app/settings.css",
 		"/app/settings", "/app/settings/identity", "/app/settings/contact", "/app/settings/defaults", "/app/settings/accounts",
@@ -44,6 +45,29 @@ func TestBrowserPages(t *testing.T) {
 		h := rec.Header()
 		if h.Get("Referrer-Policy") != "no-referrer" || !strings.Contains(h.Get("Content-Security-Policy"), "frame-ancestors 'none'") {
 			t.Fatalf("missing page protections at %s", path)
+		}
+		policy := referencePolicy
+		if strings.HasSuffix(path, "/fuel/new") || path == "/app/maplibre-gl-worker.mjs" {
+			policy = strings.Replace(referencePolicy, "connect-src 'self';", "connect-src 'self' https://tiles.openfreemap.org;", 1)
+		}
+		if h.Get("Content-Security-Policy") != policy {
+			t.Fatalf("unexpected external access at %s", path)
+		}
+		if strings.HasSuffix(path, ".mjs") {
+			want := "f99eb3be858d8282bb7d02c7b5523e733b5a1dbd2ed9fcd80ca0439d9ee2b2f5"
+			if path == "/app/maplibre-gl-worker.mjs" {
+				want = "e3fcb6ebf12f6192267019387b9d430c84303a78102e8270340f5366099dbd57"
+			}
+			if h.Get("Content-Type") != "text/javascript" || fmt.Sprintf("%x", sha256.Sum256(rec.Body.Bytes())) != want {
+				t.Fatalf("unexpected MapLibre module at %s", path)
+			}
+			continue
+		}
+		if path == "/app/maplibre/LICENSE" {
+			if !strings.Contains(rec.Body.String(), "MapLibre contributors") {
+				t.Fatal("missing MapLibre license")
+			}
+			continue
 		}
 		if strings.HasSuffix(path, ".js") || strings.HasSuffix(path, ".css") {
 			continue

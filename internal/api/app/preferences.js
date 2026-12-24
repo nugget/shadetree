@@ -1,3 +1,4 @@
+import {recentTime, timestamp} from './format.js';
 import {$, element, report, request, setStatus} from './shell.js';
 import {accessSummary, startPersonal} from './personal.js';
 
@@ -10,15 +11,10 @@ const cancel = $('#rename [type=button]');
 cancel.onclick = () => dialog.close();
 dialog.oncancel = event => { if (save.disabled) event.preventDefault(); };
 
-function timestamp(label, value) {
-  const date = new Date(value);
-  const now = new Date();
-  const day = date.toDateString() === now.toDateString() ? 'today' : date.toLocaleDateString(undefined, {
-    month: 'short', day: 'numeric', year: date.getFullYear() === now.getFullYear() ? undefined : 'numeric'
-  });
-  const time = element('time', day + ', ' + date.toLocaleTimeString(undefined, {timeStyle: 'short'}));
+function sessionTime(label, value) {
+  const time = element('time', recentTime(value));
   time.dateTime = value;
-  time.title = date.toLocaleString();
+  time.title = timestamp(value);
   const line = element('small', label + ' ');
   line.append(time);
   return line;
@@ -64,11 +60,11 @@ function entry(item, browser) {
   if (browser) {
     const type = item.personal ? 'Personal' : 'Shared';
     details.append(item.current ? element('small', 'This browser · ' + type, 'current') : element('small', type));
-    details.append(timestamp('Signed in', item.added));
-    if (!item.current) details.append(timestamp('Last active', item.last_active_at));
+    details.append(sessionTime('Signed in', item.added));
+    if (!item.current) details.append(sessionTime('Last active', item.last_active_at));
   } else {
     if (item.current) details.append(element('small', 'Used for this sign-in', 'current'));
-    details.append(item.last_used_at ? timestamp('Last used', item.last_used_at) : timestamp('Added', item.added));
+    details.append(item.last_used_at ? sessionTime('Last used', item.last_used_at) : sessionTime('Added', item.added));
   }
 
   const path = (browser ? 'me/sessions/' : 'me/passkeys/') + item.id;
@@ -78,7 +74,7 @@ function entry(item, browser) {
   row.append(details, button);
   button.onclick = async () => {
     if (!remote) return rename(path, label, button, browser);
-    if (!confirm('Sign out ' + item.name + ' (signed in ' + new Date(item.added).toLocaleString() + ')?')) return;
+    if (!confirm('Sign out ' + item.name + ' (signed in ' + timestamp(item.added) + ')?')) return;
     button.disabled = true;
     try {
       await request(path, {method: 'DELETE'});

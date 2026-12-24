@@ -649,7 +649,7 @@ async function checkActivityCorrection() {
   await click('#activity .record-body button');
   await text('#activity', 'Corrected stop');
   await click('#activity summary');
-  for (const value of ['2025-01-02T12:00:00Z', '2025-01-01', '125 mi', 'Corrected stop']) {
+  for (const value of ['Jan 2, 2025', '12:00:00', 'UTC', 'Jan 1, 2025', '125 mi', 'Corrected stop']) {
     await text('#activity .record-body', value);
   }
   await click('#kind-list a[href*="kind=odometer"]');
@@ -687,6 +687,7 @@ async function checkActivityCorrection() {
     const mounting = await creator('tire-mountings')({wheel_id: wheel, tire_id: tire,
       work_record_service_id: data.credits[0].work_record_service_id, mounted_on: '2025-01-04', notes: 'Balanced'});
     await creator('wheel-changes')({vehicle_id: '${vehicle}', performed_on: '2025-01-04',
+      performed_at: '2025-01-04T23:30:00-06:00', time_zone: '-06:00',
       work_record_id: '${job}', service_id: '${service}',
       positions: [{position: 'left_front', wheel_id: wheel, tire_mounting_id: mounting}]});
   })`);
@@ -699,6 +700,14 @@ async function checkActivityCorrection() {
   await click('#work-mountings summary');
   await text('#work-mountings', 'Balanced');
   await checkPage('wheel service');
+  await navigate(origin + '/app/vehicle/' + vehicle + '/timeline#kind=wheels');
+  await text('#activity .activity-kind', 'Wheels');
+  await click('#activity summary');
+  await text('#activity .record-body', 'Front rim');
+  await text('#activity .record-body', 'Jan 4, 2025');
+  await text('#activity .record-body', '11:30:00');
+  await text('#activity .record-body', 'UTC-06:00');
+  await checkPage('wheel change in timeline');
 }
 
 async function checkActivity() {
@@ -1236,7 +1245,9 @@ async function checkPhotoDraft() {
   })`)) throw new Error('Photo without an offset acquired a time zone');
   await text('#latest-photo', '1 photo');
   await click('#latest-photo');
-  await text('#metadata', '2026-01-02 at 23:12:04 UTC-06:00');
+  await text('#metadata', 'Jan 2, 2026');
+  await text('#metadata', '11:12:04');
+  await text('#metadata', 'UTC-06:00');
   await text('#metadata', '0.5, -1.25 ±4.25 m');
   await text('#metadata', '-3.5 m');
   await text('#metadata', '12.5 °C');

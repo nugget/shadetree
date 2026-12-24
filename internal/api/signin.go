@@ -69,7 +69,7 @@ func (s server) browserPages(mux *routeMux) {
 	mux.HandleFunc("GET /app/picker.css", browserAsset("app/picker.css", "text/css"))
 	mux.HandleFunc("GET /app/settings.css", browserAsset("app/settings.css", "text/css"))
 	for _, name := range []string{
-		"session", "shell", "vehicles", "picker", "fleet", "vehicle", "activity", "overview", "timeline", "work", "file", "reader", "media", "personal", "profile",
+		"format", "session", "shell", "vehicles", "picker", "fleet", "vehicle", "activity", "overview", "timeline", "work", "file", "reader", "media", "personal", "profile",
 		"appearance", "preferences", "order", "reorder", "accounts", "settings", "color", "image",
 		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map", "street-map", "fill-checks",
 	} {

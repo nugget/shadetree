@@ -1,10 +1,10 @@
+import {count} from './format.js';
 import {$, applyAppearance, read, request} from './shell.js';
 import {startWithPicker} from './vehicles.js';
 
 export function accessSummary(browsers, keys) {
   const summary = $('#access-summary');
   if (!summary) return;
-  const count = (n, label) => n + ' ' + label + (n === 1 ? '' : 's');
   summary.textContent = count(browsers, 'browser') + ' · ' + count(keys, 'passkey');
 }
 

@@ -1,5 +1,5 @@
+import {calendar, count, instant, meter, money, sourceInstant, volume} from './format.js';
 import {element, Notice, read, request} from './shell.js';
-import {units} from './fuel.js';
 
 export const kinds = {
   work: ['Work', 'Work records', 'work-records'],
@@ -14,24 +14,11 @@ export const kinds = {
   wheels: ['Wheels', 'Wheel changes', 'wheel-changes']
 };
 
-const day = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeZone: 'UTC'});
-const instant = new Intl.DateTimeFormat(undefined, {dateStyle: 'medium', timeStyle: 'short'});
-const quantity = new Intl.NumberFormat(undefined, {maximumFractionDigits: 4});
-const amount = new Intl.NumberFormat(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 4});
-export const calendar = date => date ? day.format(new Date(date)) : 'Undated';
 const words = text => text?.replaceAll('_', ' ');
 const join = (...parts) => parts.filter(Boolean).join(' · ');
 
 export function total(counts, kind, year) {
   return counts.reduce((n, c) => (!kind || c.kind === kind) && (!year || c.year === year) ? n + c.count : n, 0);
-}
-
-export function meter(item) {
-  return item.reading != null ? quantity.format(item.reading) + ' ' + item.unit : '';
-}
-
-export function charge(item) {
-  return item.cost != null ? amount.format(item.cost) + (item.currency ? ' ' + item.currency : '') : '';
 }
 
 // Measurements can exceed Number's precision. Keep the archive's decimal
@@ -62,6 +49,11 @@ export async function directory(path) {
     }));
   }
   return directories.get(path);
+}
+
+export async function wheelPositions(positions) {
+  const wheels = positions.some(slot => !slot.remove) && await directory('wheels');
+  return positions.map(slot => [words(slot.position), slot.remove ? 'Removed' : wheels.get(slot.wheel_id) || 'Wheel']);
 }
 
 export function recordReference(path, id) {
@@ -133,51 +125,54 @@ async function detail(item, vehicle, filters) {
     if (value == null || value === '') return;
     fields.append(element('dt', label), element('dd', value));
   }
-  add('Recorded', instant.format(new Date(item.recorded_at)));
-  add('Source date', day);
-  add('Instant', at);
+  add('Recorded', instant(item.recorded_at));
+  const addDay = (label, value) => add(label, value && calendar(value));
+  addDay('Source date', day);
+  add('Instant', sourceInstant(at, data.time_zone));
   add('Source zone', data.time_zone);
   add('Title', data.title || data.name);
   add('Summary', data.summary || data.description);
   add('Type', words(data.kind || data.category));
-  add('Planned start', data.planned_start_on);
-  add('Planned finish', data.planned_finish_on);
-  add('Started', data.started_on);
-  add('Finished', data.finished_on);
-  add('Issued', data.issued_on);
-  add('Starts', data.starts_on);
-  add('Expires', data.expires_on);
+  addDay('Planned start', data.planned_start_on);
+  addDay('Planned finish', data.planned_finish_on);
+  addDay('Started', data.started_on);
+  addDay('Finished', data.finished_on);
+  addDay('Issued', data.issued_on);
+  addDay('Starts', data.starts_on);
+  addDay('Expires', data.expires_on);
   add('Plate', data.plate);
   add('Jurisdiction', data.jurisdiction);
   add('Status', words(data.status));
-  add('Due', data.due_on);
-  add('Scheduled', data.scheduled_for);
-  add('Review', data.review_on);
+  addDay('Due', data.due_on);
+  addDay('Scheduled', data.scheduled_for);
+  addDay('Review', data.review_on);
   add('Disposition', words(data.disposition));
   add('Restriction', data.restriction);
-  add('Released', data.released);
+  add('Released', instant(data.released));
   if (reading) {
     add('Odometer', meter(reading));
-    if (reading.observed_on !== day) add('Reading date', reading.observed_on);
+    if (reading.observed_on !== day) addDay('Reading date', reading.observed_on);
   }
   add('Station', data.station);
   add('Brand', data.brand);
   add('Fuel grade', data.fuel_grade);
   if (data.volume != null) {
-    add('Fuel', join(quantity.format(data.volume) + ' ' + units[data.volume_unit],
+    add('Fuel', join(volume(data),
       data.partial ? 'Partial' : 'Full', data.fuel_economy_reset && 'Gap in history'));
   }
   if (data.workshop_id) add('Workshop', (await directory('workshops')).get(data.workshop_id));
   add('Vendor', data.vendor);
-  add('Cost', charge(data));
+  add('Cost', money(data.cost, data.currency));
   add('Payment', join(data.payment_source, data.payment_wallet));
   if (data.readings?.length) {
     const metrics = await directory('metrics');
     for (const reading of data.readings) add(metrics.get(reading.metric_id) || 'Reading', readingResult(reading));
   }
-  for (const position of data.positions || []) add(words(position.position), position.remove ? 'Removed' : position.wheel_id);
+  if (data.positions) {
+    for (const [label, value] of await wheelPositions(data.positions)) add(label, value);
+  }
   add('Notes', data.body || data.notes);
-  for (const update of data.updates || []) add(words(update.kind), join(instant.format(new Date(update.added)), update.notes));
+  for (const update of data.updates || []) add(words(update.kind), join(instant(update.added), update.notes));
   add('Record ID', item.id);
   const links = element('div', null, 'actions');
   for (const [index, id] of (item.media_ids || []).entries()) {
@@ -225,18 +220,18 @@ export function disclosure(item, vehicle, summary, filters) {
 export function activityRow(item, vehicle, added = false, filters) {
   const work = item.kind === 'work';
   const summary = element(work ? 'a' : 'summary', null, 'activity-row');
-  const when = element('span', added ? instant.format(new Date(item.recorded_at)) : calendar(item.day), 'activity-date');
+  const when = element('span', added ? instant(item.recorded_at) : calendar(item.day), 'activity-date');
   const type = element('span', kinds[item.kind][0], 'activity-kind');
   const info = element('span', null, 'activity-label');
   const title = item.heading || (item.kind === 'odometer' ? 'Odometer reading' : kinds[item.kind][0]);
   info.append(element('strong', title));
   const details = join(added && calendar(item.day), words(item.kind === 'event' || item.kind === 'squawk' ? item.detail : null) ||
-    item.detail, item.volume != null && quantity.format(item.volume) + ' ' + units[item.volume_unit],
-    item.media_ids?.length && (item.media_ids.length === 1 ? '1 file' : item.media_ids.length + ' files'));
+    item.detail, volume(item),
+    item.media_ids?.length && count(item.media_ids.length, 'file'));
   if (details) info.append(element('small', details));
   const values = element('span', null, 'activity-values');
-  if (meter(item)) values.append(element('span', meter(item)));
-  if (charge(item)) values.append(element('small', charge(item)));
+  if (item.reading != null) values.append(element('span', meter(item)));
+  if (item.cost != null) values.append(element('small', money(item.cost, item.currency)));
   summary.append(when, type, info, values);
   if (work) {
     summary.href = workLink(item.id, filters);

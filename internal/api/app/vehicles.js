@@ -1,3 +1,4 @@
+import {quantity} from './format.js';
 import {
   $, displayImage, element, Notice, read, rememberContext, rememberedContext, report, request, start
 } from './shell.js';
@@ -131,7 +132,7 @@ function picker(user, list, current) {
   }
   selected.setAttribute('aria-current', selected.pathname === location.pathname ? 'page' : 'true');
   selected.append(check);
-  $('#vehicle-count').textContent = '· ' + list.length;
+  $('#vehicle-count').textContent = '· ' + quantity(list.length);
   $('#tune').hidden = !$('#choices .colored');
   if (button.hidden) {
     setupPicker();

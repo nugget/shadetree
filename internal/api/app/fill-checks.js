@@ -1,7 +1,6 @@
+import {quantity, units, unitPrice} from './format.js';
 import {$} from './shell.js';
-import {describeFill, units, unitPrice} from './fuel.js';
-
-const distance = new Intl.NumberFormat(undefined, {maximumFractionDigits: 2});
+import {describeFill} from './fuel.js';
 
 function reading(fill, unit) {
   const meter = fill?.odometer_reading;
@@ -47,7 +46,7 @@ export function tripCheck(recent, date, unit, value, gap, typing = false) {
   if (!last) return {baseline: 'Previous fillups have no clear order.'};
   const previous = reading(last, unit);
   if (previous == null) return {baseline: unit ? 'No matching odometer at the previous fillup.' : 'Choose a distance unit below.'};
-  const format = value => distance.format(value) + ' ' + unit;
+  const format = value => quantity(value, unit);
   const median = typical(ordered, unit);
   const baseline = 'Last fill ' + format(previous) + (median ? ' · Typical trip ' + format(median) : ' · ' + describeFill(last).day);
   // Avoid announcing a rollback on each of the first few keystrokes.

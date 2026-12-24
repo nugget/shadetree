@@ -1,6 +1,7 @@
+import {calendar, meter, money, sourceInstant} from './format.js';
 import {$, element, Notice, pageSignal, read, start} from './shell.js';
 import {selectedVehicle} from './vehicles.js';
-import {calendar, charge, directory, measurementData, meter, readingResult, recordReference} from './activity.js';
+import {directory, measurementData, readingResult, recordReference, wheelPositions} from './activity.js';
 import {squawk} from './overview.js';
 import {fileLink} from './media.js';
 
@@ -28,9 +29,9 @@ function billing(job) {
   field(list, 'Payment', join(job.payment_source, job.payment_wallet));
   if (job.card_present != null) field(list, 'Card present', job.card_present ? 'Yes' : 'No');
   for (const share of job.splits || []) {
-    field(list, classification(share) || 'Unclassified', charge({cost: share.amount, currency: job.currency}));
+    field(list, classification(share) || 'Unclassified', money(share.amount, job.currency));
   }
-  if (job.splits?.length) field(list, 'Total', charge(job));
+  if (job.splits?.length) field(list, 'Total', money(job.cost, job.currency));
   list.parentElement.hidden = !list.childElementCount;
 }
 
@@ -71,7 +72,7 @@ async function header(job, crew) {
     const reading = result.value;
     if (reading) field(facts, label, meter(reading), reading.observed_on !== date && calendar(reading.observed_on));
   }
-  field(facts, 'Total', charge(job));
+  field(facts, 'Total', money(job.cost, job.currency));
   facts.hidden = !facts.childElementCount;
 }
 
@@ -127,20 +128,18 @@ async function observation(set) {
   const names = set.readings.map(r => metrics.get(r.metric_id) || 'Reading');
   const row = expandable(calendar(set.observed_on), [...new Set(names)].join(', '), set.notes);
   const readings = element('dl', null, 'job-ledger');
-  if (set.observed_at) field(readings, 'Instant', set.observed_at, set.time_zone);
+  if (set.observed_at) field(readings, 'Instant', sourceInstant(set.observed_at, set.time_zone), set.time_zone);
   for (const [i, reading] of set.readings.entries()) field(readings, names[i], readingResult(reading));
   row.append(readings, recordReference('measurement-sets/' + set.id, set.vehicle_id));
   return row;
 }
 
 async function wheelChange(change) {
-  const [wheels, services] = await Promise.all([directory('wheels'), directory('services')]);
+  const [positions, services] = await Promise.all([wheelPositions(change.positions), directory('services')]);
   const row = expandable(calendar(change.performed_on), services.get(change.service_id) || 'Wheel change', change.notes);
   const list = element('dl', null, 'job-ledger');
-  if (change.performed_at) field(list, 'Instant', change.performed_at, change.time_zone);
-  for (const slot of change.positions) {
-    field(list, slot.position.replaceAll('_', ' '), slot.remove ? 'Removed' : wheels.get(slot.wheel_id) || 'Wheel');
-  }
+  if (change.performed_at) field(list, 'Instant', sourceInstant(change.performed_at, change.time_zone), change.time_zone);
+  for (const [label, value] of positions) field(list, label, value);
   row.append(list, recordReference('wheel-changes/' + change.id, change.vehicle_id));
   return row;
 }

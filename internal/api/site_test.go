@@ -126,7 +126,7 @@ func TestSitePasskeys(t *testing.T) {
 	b.send(t, r, 204)
 	for _, path := range []string{"/", "/api/v1/auth/"} {
 		page := request(t, b.h, 200, "GET", path, "", "", "").Body.String()
-		for _, text := range []string{"Example &lt;/title&gt;", `content="Shop"`, "--accent: #ffffee", "color: black", imagePath + "favicon", imagePath + "app-icon", imagePath + "logo"} {
+		for _, text := range []string{"Example &lt;/title&gt;", `content="Shop"`, "--accent: #ffffee", "--on-accent: black", imagePath + "favicon", imagePath + "app-icon", imagePath + "logo"} {
 			if !strings.Contains(page, text) {
 				t.Errorf("%s missing safe branding %q", path, text)
 			}

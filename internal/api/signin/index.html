@@ -11,10 +11,7 @@
   <link rel="icon" type="image/png" href="{{.FaviconURL}}">
   <link rel="apple-touch-icon" href="{{.AppIconURL}}">
   <link rel="stylesheet" href="/app/styles.css">
-  <style>
-    :root { --accent: {{.AccentColor}}; }
-    .primary { color: {{foreground .AccentColor}}; }
-  </style>
+  {{template "accent" .}}
   <script type="module" src="./auth.js"></script>
 </head>
 <body class="signin">

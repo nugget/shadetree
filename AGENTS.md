@@ -160,6 +160,14 @@ commit messages, pull requests, issues, and release notes.
   manage passkeys or sessions.
   Serve sign-in and the dashboard at the exact root `/`. Keep other UI
   pages under `/app/` and enrollment links at `/api/v1/auth/`.
+  Keep the workshop name linked to `/`. Group personal settings under
+  `/app/preferences` and administrator settings under `/app/settings`.
+  Use the same section navigation for both groups. Join the selected
+  row to the pane on wide screens and show a separate index on phones.
+  Keep CSS defaults and shared components in `app/styles.css`. Compose
+  views from those classes before adding view rules. Use IDs for script
+  and label targets. Apply `.icon` only to icons so charts keep their own
+  sizing. Keep the neutral canvas independent of branding and vehicle colors.
   Render only public identity in embedded browser pages. Load private data
   through the protected API with the session ID discovered for that page.
   Stop pending work on a session change. Never replay it under a new login.
@@ -180,15 +188,20 @@ commit messages, pull requests, issues, and release notes.
   pictures. Require the picture's own ETag for replacement and removal.
   Preserve omitted and unrelated preference keys on PATCH and reset
   explicit nulls. Keep the complete custom vehicle order across fleet
-  changes. Selection history and the last context stay on the device.
+  changes. Keep hidden IDs in their saved slots when reordering active
+  vehicles. Selection history and the last context stay on the device.
+  Keep picker tint local to the workshop's browser profile, shared across
+  accounts. Never include vehicle or account data in that setting.
 - Keep normal API writes under the login's own grants.
   Update grants to `SESSION_USER` in numbered migrations and check them
   with a real restricted login when changing queries.
 - Use `database.CreateRecord` for retryable creates and `database.Write`
   for attributed edits. A full vehicle replacement requires the current
   profile version. Never build a replacement from the fleet summary.
-  Keep display color independent of paint. Normalize validated sRGB hex
-  to lowercase before retry hashing and storage. Select only a validated image
+  Keep display color independent of paint. Share the color field between
+  workshop and vehicle editors. Keep an empty color distinct from black.
+  Normalize validated sRGB hex to lowercase before retry hashing and
+  storage. Select only a validated image
   attached directly to the vehicle. Hide both thumbnail IDs when the link
   or original is withdrawn. Keep cropping in the client.
   Keep the vehicle fixed on PUT. Use PATCH for history reassignment.

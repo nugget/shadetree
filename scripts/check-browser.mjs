@@ -66,11 +66,17 @@ const click = async css => {
   await evaluate(selector(css) + '.click()');
 };
 const fill = (css, value) => evaluate(selector(css) + '.value = ' + JSON.stringify(value));
+async function input(css, value) {
+  await fill(css, value);
+  await evaluate(selector(css) + '.dispatchEvent(new Event("input", {bubbles:true}))');
+}
 const navigate = url => call('Page.navigate', {url});
 const text = (css, value) => until(selector(css) + '?.textContent.includes(' + JSON.stringify(value) + ')', css);
 
 async function fits(page) {
-  if (await evaluate('document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll("dialog[open]")].some(d => d.scrollWidth > d.clientWidth)')) {
+  if (await evaluate(`document.documentElement.scrollWidth > innerWidth ||
+    [...document.querySelectorAll("dialog[open], :popover-open")].some(d =>
+      d.scrollWidth > d.clientWidth || d.getBoundingClientRect().right > innerWidth)`)) {
     throw new Error('Horizontal overflow in ' + page);
   }
 }
@@ -90,9 +96,505 @@ async function signin(personal = false) {
   await atHome('#vehicles a');
 }
 
+async function profile(item) {
+  await click('#avatar');
+  await visible('#user-menu:popover-open');
+  await fits('profile');
+  await click('#user-menu ' + item);
+}
+
+async function section(name) {
+  await click('.sections a[href$="/' + name + '"]');
+  await until('location.pathname.endsWith("/' + name + '")', name);
+  await visible('.detail');
+}
+
+async function security() {
+  await profile('a[href="/app/preferences"]');
+  await section('security');
+}
+
+async function checkEdge() {
+  await visible('#switcher');
+  if (!await evaluate(`Math.abs(document.querySelector('.toolbar .brand').getBoundingClientRect().x * 2 +
+      document.querySelector('.toolbar .brand').offsetWidth - document.documentElement.clientWidth) < 2`)) {
+    throw new Error('Workshop name is off center');
+  }
+  if (!await evaluate(`[1, 32, 64].every(y => document.elementFromPoint(0, y)?.closest('#switcher'))`)) {
+    throw new Error('Vehicle picker missed the left edge');
+  }
+}
+
+async function checkCurrentRow() {
+  await visible('#picker:popover-open [aria-current] #picker-check');
+  if (!await evaluate(`(() => {
+    const mark = document.querySelector('#picker-check');
+    const box = mark.getBoundingClientRect();
+    const row = mark.closest('a').getBoundingClientRect();
+    const center = rect => rect.top + rect.height / 2;
+    return document.querySelectorAll('#picker-check').length === 1 &&
+      Math.abs(center(box) - center(row)) < 1 && box.height > parseFloat(getComputedStyle(mark).fontSize) &&
+      getComputedStyle(mark).stroke === getComputedStyle(mark.closest('a')).color;
+  })()`)) throw new Error('Misaligned or mismatched picker check mark');
+}
+
+async function press(key, code) {
+  for (const type of ['keyDown', 'keyUp']) {
+    await call('Input.dispatchKeyEvent', {type, key, code: key, windowsVirtualKeyCode: code});
+  }
+}
+
+async function checkTint(mode, percent, color) {
+  if (!await evaluate(`(() => {
+    const row = document.querySelector('#choices .colored');
+    return document.querySelector('#tint-mode span').textContent === '${mode}' &&
+      document.querySelector('#tint').valueAsNumber === ${percent} &&
+      document.querySelector('#picker output').value === '${percent}%' &&
+      getComputedStyle(row).backgroundColor === '${color}';
+  })()`)) throw new Error('Unexpected picker tint for ' + mode + ' at ' + percent);
+}
+
+async function checkDrawer() {
+  await click('#tune');
+  await visible('#picker-drawer:not([inert]) #tint');
+  await checkTint('On hover', 44, 'rgb(196, 177, 242)');
+  await fill('#tint', '63');
+  await evaluate(`for (const type of ['input', 'change']) document.querySelector('#tint').dispatchEvent(new Event(type))`);
+  await click('#tint-mode');
+  await checkTint('All rows', 100, 'rgb(121, 77, 225)');
+  await click('#tune');
+  await visible('#picker:popover-open #tune[aria-expanded=false]');
+  await click('#tune');
+  await press('Escape', 27);
+  await visible('#picker:popover-open #tune[aria-expanded=false]:focus');
+  if (!await evaluate(`(() => {
+    const saved = JSON.parse(localStorage.getItem('shadetree.picker.tint'));
+    return document.querySelector('#picker-drawer').inert && Object.keys(saved).length === 3 &&
+      saved.mode === 'all' && saved.hover === 63 && saved.all === 100;
+  })()`)) throw new Error('Unexpected picker state');
+  await press('Escape', 27);
+  await until('!document.querySelector(":popover-open")', 'dismissed vehicle picker');
+}
+
+async function touch(type, css) {
+  const point = css && await evaluate(`(() => {
+    const r = ${selector(css)}.getBoundingClientRect();
+    return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+  })()`);
+  await call('Input.dispatchTouchEvent', {type, touchPoints: point ? [point] : []});
+}
+
+async function checkTouchPicker() {
+  await touch('touchStart', '#switcher');
+  await touch('touchEnd');
+  await visible('#picker:popover-open');
+  await touch('touchStart', '#tune');
+  await touch('touchEnd');
+  await visible('#picker-drawer:not([inert]) #tint');
+  await until('document.querySelector("#picker-drawer").offsetHeight >= 63', 'expanded drawer');
+  await checkTint('All rows', 100, 'rgb(121, 77, 225)');
+  await fits('touch picker');
+  await checkCurrentRow();
+  if (!await evaluate(`(() => {
+    const [, white, black] = document.querySelectorAll('#choices .colored');
+    return getComputedStyle(white).color === 'rgb(23, 23, 23)' &&
+      getComputedStyle(black).color === 'rgb(232, 232, 232)' &&
+      document.querySelector('#choices').scrollHeight > document.querySelector('#choices').clientHeight;
+  })()`)) throw new Error('Expected readable light and dark rows in a scrolling list');
+  await touch('touchStart', '#switcher');
+  await touch('touchMove', '#tint');
+  await touch('touchEnd');
+  await visible('#picker:popover-open a[aria-current][href="/"]');
+  await touch('touchStart', '#switcher');
+  const bottom = await evaluate(`document.querySelector('#choices').getBoundingClientRect().bottom - 10`);
+  await call('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: 85, y: bottom}]});
+  await visible('#choices a:last-child.preview');
+  await touch('touchCancel');
+  await until('document.querySelector("#choices").scrollTop === 0 && !document.querySelector(".preview")', 'canceled drag');
+  await touch('touchStart', '#switcher');
+  await touch('touchMove', '#choices .colored');
+  await visible('#choices .colored.preview');
+  await visible('#switcher .preview canvas');
+  if (!await evaluate(`document.querySelector('#switcher canvas').getContext('2d').getImageData(0, 0, 1, 1).data[3] &&
+      performance.getEntriesByType('resource').filter(e => e.name.endsWith('/content')).length === 1`)) {
+    throw new Error('Drag preview did not reuse the decoded thumbnail');
+  }
+  await touch('touchEnd');
+  await text('#vehicle', 'Test coupe');
+  await click('.masthead .brand');
+  await atHome('#vehicles a');
+}
+
+async function checkTintStorage() {
+  // Malformed values and denied storage must leave the picker usable.
+  await evaluate("localStorage.setItem('shadetree.picker.tint', '{')");
+  await navigate(origin + '/');
+  await atHome('#vehicles a');
+  await click('#switcher');
+  await checkTint('All rows', 100, 'rgb(121, 77, 225)');
+  await evaluate("localStorage.removeItem('shadetree.picker.tint')");
+  const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: "Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('blocked', 'SecurityError'); }})"
+  });
+  await navigate(origin + '/');
+  await atHome('#vehicles a');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
+  await click('#switcher');
+  await click('#tune');
+  await click('#tint-mode');
+  await checkTint('On hover', 44, 'rgb(71, 52, 117)');
+  await click('#choices .colored');
+  await text('#vehicle', 'Test coupe');
+  await click('.masthead .brand');
+  await atHome('#vehicles a');
+}
+
+async function checkPicker() {
+  await checkEdge();
+  await visible('#switcher .mark');
+  await visible('.toolbar .brand strong');
+  await evaluate("document.querySelector('#switcher').focus()");
+  await click('#switcher');
+  await visible('#picker .mark');
+  await visible('#picker:popover-open .thumb img');
+  await fits('vehicle picker');
+  if (!await evaluate(`[...document.querySelectorAll('#vehicles a')].every((link, i) =>
+    link.href === document.querySelectorAll('#choices a')[i]?.href)`)) throw new Error('Picker order differs from fleet');
+  await checkDrawer();
+  await press('ArrowDown', 40);
+  await visible('#picker a[aria-current]:focus');
+  await press('End', 35);
+  await visible('#choices a:last-child:focus');
+  await press('Home', 36);
+  await visible('#picker a[href="/"]:focus');
+  await click('#choices a:has(img)');
+  await text('#vehicle', 'Test coupe');
+  await visible('#switcher .thumb img');
+  await text('#context', 'Test coupe');
+  if (!await evaluate(`document.querySelector('#switcher .thumb img').offsetWidth ===
+    document.querySelector('#switcher .thumb').offsetWidth`)) throw new Error('Cropped header thumbnail');
+  if (!await evaluate("document.title.startsWith('Test coupe · ')")) throw new Error('Vehicle title');
+  const downloads = await evaluate(`performance.getEntriesByType('resource').filter(e =>
+    e.name.includes('/api/v1/media/') && e.name.endsWith('/content')).length`);
+  if (downloads !== 1) throw new Error('Expected one thumbnail download');
+  await fits('selected vehicle');
+  await click('#switcher');
+  await visible('#picker:popover-open #tune[aria-expanded=false]');
+  await checkTint('All rows', 100, 'rgb(121, 77, 225)');
+  await checkCurrentRow();
+  await click('#tune');
+  await click('#tint-mode');
+  await checkTint('On hover', 63, 'rgb(171, 143, 236)');
+  await click('#choices a:not([aria-current])');
+  await text('#vehicle', 'Test van');
+  await visible('main');
+  await security();
+  await text('#return', 'Test van');
+  await click('#return');
+  await text('#vehicle', 'Test van');
+  await click('#switcher');
+  await click('#picker a[href="/"]');
+  await atHome('#vehicles a');
+}
+
+async function checkAccent() {
+  const picker = '#settings [type=color]';
+  const matches = (background, ink) => `(() => {
+    const style = getComputedStyle(document.querySelector('#settings .primary'));
+    return style.backgroundColor === '${background}' && style.color === '${ink}';
+  })()`;
+  await input('#accent_color', '#abc');
+  await visible('#accent_color:invalid');
+  await input('#accent_color', '#FFFFEE');
+  await until(matches('rgb(255, 255, 238)', 'rgb(0, 0, 0)'), 'pale accent preview');
+  if (await evaluate(selector(picker) + '.value') !== '#ffffee') throw new Error('Hex did not change swatch');
+  await input(picker, '#000000');
+  await until(matches('rgb(0, 0, 0)', 'rgb(255, 255, 255)'), 'black accent preview');
+  await click('#settings [type=reset]');
+  await until(matches('rgb(31, 74, 56)', 'rgb(255, 255, 255)'), 'discarded accent preview');
+  await input(picker, '#ffffee');
+  if (await evaluate(selector('#accent_color') + '.value') !== '#ffffee') throw new Error('Swatch did not change hex');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) =>
+    !(await read('site/settings')).data.accent_color)`)) throw new Error('Preview published an accent');
+}
+
+async function checkVehicleColor() {
+  const picker = '#vehicle-color [type=color]';
+  const open = async () => {
+    await click('#edit-color');
+    await visible('#vehicle-color[open] #display_color');
+  };
+  const save = async () => {
+    await click('#vehicle-color .primary');
+    await until('!document.querySelector("#vehicle-color").open', 'vehicle color saved');
+  };
+  const record = () => evaluate(`import('/app/shell.js').then(async ({read}) =>
+    (await read('vehicles/' + location.pathname.split('/').pop())).data)`);
+  const original = await record();
+  if (!original.notes || !original.thumbnail_attachment_id) throw new Error('Expected full profile fixture');
+  await open();
+  await fits('vehicle color editor');
+  await input(picker, '#000000');
+  await click('#cancel-color');
+  await open();
+  if (await evaluate(selector(picker) + '.value') !== original.display_color) throw new Error('Color cancel');
+  await input(picker, '#000000');
+  await save();
+  await click('#switcher');
+  await visible('#choices .colored[aria-current]');
+  if (await evaluate(`document.querySelector('#choices [aria-current]').style.getPropertyValue('--vehicle-color')`)
+      !== '#000000') throw new Error('Picker lost black');
+  await press('Escape', 27);
+  await open();
+  await click('#vehicle-color .color-field button');
+  await save();
+  const cleared = await record();
+  if ('display_color' in cleared || await evaluate('!!document.querySelector("#choices .colored[aria-current]")')) {
+    throw new Error('Color was not cleared');
+  }
+  await open();
+  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const path = 'vehicles/' + location.pathname.split('/').pop();
+    const {data, version} = await read(path);
+    await request(path, {method:'PUT', version, value:{...data, notes:'Concurrent edit'}});
+  })`);
+  await input('#display_color', '#AABBCC');
+  await click('#vehicle-color .primary');
+  await text('#vehicle-color [role=status]', 'changed');
+  await click('#cancel-color');
+  await open();
+  await input('#display_color', original.display_color.toUpperCase());
+  await save();
+  if (JSON.stringify(await record()) !== JSON.stringify({...original, notes:'Concurrent edit'})) {
+    throw new Error('Editing the display color changed another profile field');
+  }
+  if (await evaluate(selector('#note textarea') + '.value') !== 'A note from the workshop') {
+    throw new Error('Color change discarded the note draft');
+  }
+}
+
+async function checkRetired() {
+  await fill('#fleet', 'retired');
+  await evaluate('document.querySelector("#fleet").dispatchEvent(new Event("change"))');
+  await text('#vehicles', 'Retired support truck');
+  await click('#vehicles a');
+  await visible('main');
+  await text('#context', 'Retired support truck');
+  await fits('long vehicle name');
+  await checkEdge();
+  await click('#switcher');
+  await text('#choices [aria-current] small', 'Retired');
+  await checkCurrentRow();
+  await visible('#choices .thumb img');
+  await fits('retired vehicle picker');
+  await click('#choices a:has(img)');
+  await text('#vehicle', 'Test coupe');
+  await visible('main');
+  await click('.masthead .brand');
+  await atHome('#vehicles a');
+}
+
+async function selectPNG(css, width, height = width) {
+  await evaluate(`{
+    const canvas = document.createElement('canvas');
+    canvas.width = ${width};
+    canvas.height = ${height};
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#315b97';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    const bytes = Uint8Array.from(atob(canvas.toDataURL().split(',')[1]), c => c.charCodeAt(0));
+    for (const input of document.querySelectorAll(${JSON.stringify(css)})) {
+      const selected = new DataTransfer();
+      selected.items.add(new File([bytes], 'picture.png', {type: 'image/png'}));
+      input.files = selected.files;
+      input.dispatchEvent(new Event('change'));
+    }
+  }`);
+}
+
+async function savePicture(size) {
+  await visible('#profile-picture input:enabled');
+  await selectPNG('#profile-picture input', size);
+  await click('#profile-picture .primary');
+  await text('#profile-picture [role=status]', 'Picture saved');
+  if (!await evaluate(`['#avatar', '#profile-picture'].every(selector =>
+    document.querySelector(selector + ' img')?.naturalWidth === ${size})`)) throw new Error('Missing updated picture');
+}
+
+async function checkPictureEditor() {
+  await visible('#profile-picture input:enabled');
+  await selectPNG('#profile-picture input', 24, 36);
+  await click('#profile-picture .primary');
+  await text('#profile-picture [role=status]', 'square PNG');
+  await savePicture(32);
+  await savePicture(64);
+  await click('#profile-picture .danger');
+  await text('#profile-picture [role=status]', 'Picture removed');
+  if (!await evaluate(`!document.querySelector('.avatar img') && document.querySelector('#avatar').textContent ===
+    document.querySelector('#person').textContent[0].toUpperCase()`)) throw new Error('Missing initial after removal');
+  await savePicture(48);
+  // An edit in another client must not be overwritten by the open form.
+  await evaluate(`import('/app/shell.js').then(async ({request}) => {
+    const current = await request('me/picture');
+    await request('me/picture', {method: 'DELETE', version: current.headers.get('ETag')});
+  })`);
+  await selectPNG('#profile-picture input', 32);
+  await click('#profile-picture .primary');
+  await text('#profile-picture [role=status]', 'changed');
+  await navigate(origin + '/app/preferences/profile');
+  await visible('#profile-picture input:enabled');
+  if (await evaluate('!!document.querySelector(".avatar img")')) throw new Error('Stale picture saved');
+  await savePicture(96);
+}
+
+async function checkJoined() {
+  if (!await evaluate(`(() => {
+    const current = document.querySelector('.sections a[aria-current]');
+    const pane = document.querySelector('.detail');
+    return Math.abs(current.getBoundingClientRect().right - pane.getBoundingClientRect().left - 1) < 1 &&
+      getComputedStyle(current).backgroundColor === getComputedStyle(pane).backgroundColor &&
+      getComputedStyle(current).boxShadow === 'none';
+  })()`)) throw new Error('Selected settings section does not join its pane');
+}
+
+// Reuse the real control outside the settings pane with a different option
+// count. An inline chart inside the pane must keep its own dimensions.
+async function checkComponents() {
+  if (!await evaluate(`(() => {
+    const group = document.querySelector('#modes').cloneNode(true);
+    group.removeAttribute('id');
+    group.lastElementChild.remove();
+    for (const input of group.querySelectorAll('input')) input.name = 'sample';
+    const chart = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    chart.setAttribute('width', '160');
+    chart.setAttribute('height', '72');
+    document.querySelector('.detail').append(chart);
+    document.querySelector('main').append(group);
+    const [a, b] = group.querySelectorAll('label');
+    const ok = chart.getBoundingClientRect().width === 160 && chart.getBoundingClientRect().height === 72 &&
+      a.offsetTop === b.offsetTop && Math.abs(a.offsetWidth - b.offsetWidth) <= 1 &&
+      b.offsetWidth > .45 * group.clientWidth;
+    group.remove();
+    chart.remove();
+    return ok;
+  })()`)) throw new Error('Segmented controls or SVG sizing depend on the wrong container');
+}
+
+const grip = n => '#order-list li:nth-child(' + n + ') button';
+const ordered = (n, name) => text('#order-list:not([inert]) li:nth-child(' + n + ') strong', name);
+async function mode(value) {
+  await click('#modes input[value=' + value + ']');
+  await visible('#modes:enabled input[value=' + value + ']:checked');
+}
+
+async function checkOrder() {
+  await section('vehicles');
+  await checkJoined();
+  await checkComponents();
+  await ordered(1, 'Test van');
+  await visible('#order-list .thumb img');
+  await fits('wide vehicle order');
+  await mode('alphabetical');
+  await ordered(1, 'Test coupe');
+  await mode('custom');
+  await ordered(1, 'Test coupe');
+  await ordered(3, 'Truck 0');
+
+  await click(grip(1));
+  await click('#positions:popover-open button:last-child');
+  await ordered(11, 'Test coupe');
+  await click('#undo');
+  await ordered(1, 'Test coupe');
+  await evaluate(selector(grip(1)) + '.focus()');
+  await press('ArrowDown', 40);
+  await ordered(2, 'Test coupe');
+  await visible(grip(2) + ':focus');
+  await press('Home', 36);
+  await ordered(1, 'Test coupe');
+
+  const mouse = async (type, n) => {
+    const point = await evaluate(`(() => {
+      const rect = ${selector(grip(n))}.getBoundingClientRect();
+      return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+    })()`);
+    await call('Input.dispatchMouseEvent', {type, ...point, button: 'left', clickCount: 1,
+      buttons: type === 'mouseReleased' ? 0 : 1});
+    return point;
+  };
+  await mouse('mousePressed', 1);
+  const point = await mouse('mouseMoved', 3);
+  await visible('#order-list .lift');
+  await call('Input.dispatchMouseEvent', {type: 'mouseReleased', ...point, button: 'left', clickCount: 1});
+  await ordered(3, 'Test coupe');
+  if (await evaluate('!!document.querySelector("#positions:popover-open")')) throw new Error('Drag opened position chooser');
+  await mode('recent');
+  await ordered(1, 'Test van');
+  await mode('custom');
+  await ordered(3, 'Test coupe');
+  await click('.brand');
+  await atHome('#vehicles a');
+  await text('#vehicles a:nth-child(3)', 'Test coupe');
+  await text('#choices a:nth-child(3)', 'Test coupe');
+  // A retired vehicle retains its slot while the active fleet changes around it.
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const saved = (await read('me/preferences')).data;
+    const retired = (await read('vehicles?status=retired')).data.vehicles[0].id;
+    const ids = [...document.querySelectorAll('#vehicles a')].map(a => a.pathname.split('/').pop());
+    ids.splice(1, 0, retired);
+    return saved.appearance === 'dark' && saved.vehicle_sort === 'custom' &&
+      JSON.stringify(ids) === JSON.stringify(saved.vehicle_order);
+  })`)) throw new Error('Custom order lost hidden IDs, unranked vehicles or appearance');
+
+  await profile('a[href="/app/preferences"]');
+  await section('vehicles');
+  await ordered(3, 'Test coupe');
+  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const {version} = await read('me/preferences');
+    await request('me/preferences', {method: 'PATCH', version, value: {vehicle_sort: 'recent'}});
+  })`);
+  await click(grip(1));
+  await click('#positions button:nth-child(2)');
+  await text('#order-status', 'changed');
+  await ordered(1, 'Test van');
+}
+
+async function checkTouchOrder() {
+  await profile('a[href="/app/preferences"]');
+  await text('#order-summary', 'Recent');
+  await section('vehicles');
+  await mode('custom');
+  await ordered(3, 'Test coupe');
+  await fits('phone vehicle order');
+  const edge = await evaluate(`(() => {
+    const rect = document.querySelector('#order-list').getBoundingClientRect();
+    return {x: rect.right - 20, y: Math.min(rect.bottom, innerHeight) - 5};
+  })()`);
+  await touch('touchStart', grip(1));
+  await call('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [edge]});
+  await until('document.querySelector("#order-list").scrollTop > 50', 'scroll during drag');
+  await touch('touchCancel');
+  await until('!document.querySelector("#order-list .lift")', 'cancelled drag');
+  await evaluate('document.querySelector("#order-list").scrollTop = 0');
+  await ordered(1, 'Test van');
+  await touch('touchStart', grip(1));
+  await touch('touchMove', grip(3));
+  await visible('#order-list .lift');
+  await touch('touchEnd');
+  await ordered(3, 'Test van');
+  await touch('touchStart', grip(3));
+  await touch('touchEnd');
+  await visible('#positions:popover-open');
+  await fits('phone position chooser');
+  await click('#positions button:first-child');
+  await ordered(1, 'Test van');
+  await mode('recent');
+  await ordered(1, 'Test coupe');
+  await click('.settings-home');
+  await text('#order-summary', 'Recent');
+}
+
 async function checkPreferences() {
-  const preferences = 'a[href$="/preferences"]';
-  await click(preferences);
+  await security();
   await text('#browsers', 'This browser');
   await text('#browsers', 'Shared');
   await text('#browsers', 'Safari on iPhone');
@@ -119,16 +621,17 @@ async function checkPreferences() {
   await navigate(origin + '/');
   await atHome('#personal');
   await signin(true);
-  await click(preferences);
+  await security();
   await text('#browsers > div:first-child', 'Personal');
   await text('#browsers > div:first-child', 'Chrome');
   await text('#browsers > div:last-child', 'Lift 2');
   await text('#passkeys', 'Workshop key');
   await click('[aria-label="Sign out Lift 2"]');
   await text('#status', 'Signed out Lift 2');
-  await click('nav a');
+  await text('#access-summary', '1 browser · 1 passkey');
+  await click('.masthead .brand');
   await atHome('#vehicles a');
-  await click(preferences);
+  await security();
   await text('#browsers', 'This browser');
   if (await evaluate('document.querySelectorAll("#browsers > div").length') !== 1) throw new Error('Remote session retained');
   await text('#passkeys', 'Workshop key');
@@ -138,6 +641,8 @@ async function check() {
   const {targetId} = await call('Target.createTarget', {url: 'about:blank'});
   ({sessionId} = await call('Target.attachToTarget', {targetId, flatten: true}));
   await call('Page.enable');
+  await call('Emulation.setDeviceMetricsOverride', {width: 2560, height: 1440, deviceScaleFactor: 2, mobile: false});
+  await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: 'light'}]});
   await call('WebAuthn.enable');
   await call('WebAuthn.addVirtualAuthenticator', {options: {
     protocol: 'ctap2', transport: 'internal', hasResidentKey: true,
@@ -150,10 +655,10 @@ async function check() {
   await text('form button', 'Create passkey');
   if (await evaluate('!!location.hash')) throw new Error('Link remained visible');
   await signin();
-  await visible('.thumb img');
+  await visible('#vehicles .thumb img');
   // Keep this dashboard open across selections, as with opening links in new tabs.
   const keptBoth = await evaluate(`(() => {
-    const links = [...document.querySelectorAll('#vehicles a')];
+    const links = [...document.querySelectorAll('#vehicles a')].slice(0, 2);
     for (const link of links) {
       link.addEventListener('click', event => event.preventDefault(), {once: true});
       link.dispatchEvent(new MouseEvent('click', {cancelable: true, ctrlKey: true}));
@@ -163,12 +668,36 @@ async function check() {
     return links.length === 2 && localStorage.getItem(key) === JSON.stringify(expected);
   })()`);
   if (!keptBoth) throw new Error('Lost recent vehicle selections');
-  await fill('#appearance', 'dark');
-  await evaluate('document.querySelector("#appearance").dispatchEvent(new Event("change"))');
+  // Another client selects recent order. Both surfaces should use the
+  // history recorded on this device before that preference changed.
+  await evaluate(`import('/app/shell.js').then(async ({request, read}) => {
+    const {version} = await read('me/preferences');
+    const [coupe, van] = (await read('vehicles?status=active')).data.vehicles;
+    const [truck] = (await read('vehicles?status=retired')).data.vehicles;
+    await request('me/preferences', {method: 'PATCH', version,
+      value: {vehicle_sort: 'recent', vehicle_order: [coupe.id, truck.id, van.id]}});
+  })`);
+  await click('.masthead .brand');
+  await text('#vehicles a', 'Test van');
+  await visible('#vehicles .thumb img');
+  await checkPicker();
+  await profile('a[href="/app/preferences"]');
+  await visible('.sections');
+  await visible('#profile-picture');
+  await fits('wide settings');
+  await checkJoined();
+  await checkPictureEditor();
+  await section('appearance');
+  await checkJoined();
+  await click('#appearance input[value=dark]');
+  await text('#theme-summary', 'Dark');
   await until('document.documentElement.style.colorScheme === "dark"', 'dark appearance');
-  await click('#logout');
+  await checkOrder();
+  await evaluate("localStorage.removeItem('shadetree.picker.tint')");
+  await profile('#logout');
   await atHome('#personal');
   await call('Emulation.setDeviceMetricsOverride', {width: 375, height: 812, deviceScaleFactor: 1, mobile: true});
+  await call('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
   await fits('sign-in');
   await text('form button', 'Sign in with a passkey');
   await click('#help summary');
@@ -177,10 +706,22 @@ async function check() {
   await call('Emulation.setUserAgentOverride', {userAgent: 'Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari/604.1'});
   await signin();
   await fits('fleet');
+  await visible('#avatar img');
+  if (!await evaluate(`document.querySelector('#avatar img').naturalWidth === 96 &&
+    performance.getEntriesByType('resource').filter(e => e.name.endsWith('/me/picture')).length === 1`)) {
+    throw new Error('Missing or duplicate profile picture after signing in again');
+  }
   if (await evaluate('document.documentElement.style.colorScheme') !== 'dark') throw new Error('Lost appearance');
 
+  await checkTouchPicker();
+  await checkTintStorage();
+  await checkRetired();
+  await checkTouchOrder();
   await checkPreferences();
-  await click('a[href$="/accounts"]');
+  await profile('#site-link');
+  await visible('.sections');
+  if (await evaluate(selector('.detail') + '.offsetWidth')) throw new Error('Mobile index exposed detail');
+  await section('accounts');
   await click('#add');
   await fill('[name=username]', 'helper');
   await fill('[name=role]', 'member');
@@ -212,37 +753,51 @@ async function check() {
   const invite = await evaluate(selector('#secret') + '.value');
   await click('#done');
 
-  await click('a[href$="/settings"]');
+  await click('.settings-home');
+  await section('identity');
   await visible('#settings');
   await fits('settings');
+  await checkAccent();
+  await evaluate('document.querySelector("#art").scrollIntoView()');
+  await visible('#art .asset:not([inert]) input');
+  await until('document.querySelectorAll("#art .asset:not([inert])").length === 4', 'workshop images');
   await fill('[name=name]', 'Test workshop');
-  const contactEmail = '#settings input[name=email][type=email][data-1p-ignore]';
-  await fill(contactEmail, 'workshop@example.com');
-  await evaluate(`{
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 16;
-    const bytes = Uint8Array.from(atob(canvas.toDataURL().split(',')[1]), c => c.charCodeAt(0));
-    for (const input of document.querySelectorAll('#art input')) {
-      const selected = new DataTransfer();
-      selected.items.add(new File([bytes], 'mark.png', {type: 'image/png'}));
-      input.files = selected.files;
-    }
-  }`);
+  await selectPNG('#art input', 16);
   await click('#art button');
   await text('#art', 'published');
-  await until('document.querySelector(".brand img").naturalWidth === 16', 'inherited logo');
+  await until('document.querySelector("#return .mark").naturalWidth === 16', 'header mark');
   await click('#art [type=button]');
   await text('#art', 'reset');
   if (await evaluate('document.querySelectorAll("#art input:valid").length') !== 3) throw new Error('Lost staged images');
-  await fill('[name=registration_warning_days]', '0');
   await click('#settings .primary');
   await text('.brand', 'Test workshop');
   await visible('#settings');
-  if (await evaluate(selector(contactEmail) + '.value') !== 'workshop@example.com') throw new Error('Lost workshop email');
+  await until(`document.querySelector('meta[name=theme-color]').content === '#ffffee' &&
+    getComputedStyle(document.querySelector('#settings .primary')).color === 'rgb(0, 0, 0)'`, 'saved accent');
+  await click('#settings .color-field button');
+  await click('#settings .primary');
+  await until(`document.querySelector('meta[name=theme-color]')?.content === '#1f4a38'`, 'cleared accent');
+  await visible('#settings');
+  await click('.settings-home');
+  await section('contact');
+  const contactEmail = '#settings input[name=email][type=email][data-1p-ignore]';
+  await fill(contactEmail, 'workshop@example.com');
+  await click('#settings .primary');
+  await text('#settings [role=status]', 'saved');
+  await click('.settings-home');
+  await section('defaults');
+  await fill('[name=registration_warning_days]', '0');
+  await click('#settings .primary');
+  await text('#settings [role=status]', 'saved');
   if (await evaluate(selector('[name=registration_warning_days]') + '.value') !== '0') throw new Error('Lost zero');
   await fill('[name=registration_warning_days]', '');
   await click('#settings .primary');
   await text('#settings [role=status]', 'saved');
+  await click('.settings-home');
+  await section('contact');
+  if (await evaluate(selector(contactEmail) + '.value') !== 'workshop@example.com') throw new Error('Lost workshop email');
+  await click('.settings-home');
+  await section('identity');
   // Simulate a second administrator editing the settings after this page loaded.
   await evaluate(`import('/app/shell.js').then(async ({request, read}) => {
     const {version} = await read('site/settings');
@@ -251,13 +806,17 @@ async function check() {
   await fill('[name=short_name]', 'Conflict');
   await click('#settings .primary');
   await text('#settings [role=status]', 'changed');
-  await click('nav a');
+  await click('.masthead .brand');
   await until('document.querySelector("meta[name=application-name]")?.content === "Bay"', 'preserved concurrent settings');
   await atHome('#vehicles a');
+  await visible('.toolbar .brand span');
+  await text('.toolbar .brand span', 'Bay');
+  if (await evaluate('document.querySelector(".toolbar .brand strong").offsetWidth')) throw new Error('Long name on phone');
   await click('#vehicles a');
   await click('#write');
   await fill('[name=occurred_on]', '2026-01-05');
   await fill('[name=body]', 'A note from the workshop');
+  await checkVehicleColor();
   await click('#note button');
   await text('#entries', 'A note from the workshop');
   await click('#attach');
@@ -284,7 +843,14 @@ async function check() {
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
   if (await evaluate("document.querySelectorAll('#files button').length") !== 3) throw new Error('Duplicate attachment');
-  await click('#logout');
+  await click('#switcher');
+  await click('#tune');
+  await visible('#picker-drawer:not([inert]) #tint');
+  await until('document.querySelector("#picker-drawer").offsetHeight >= 63', 'touch slider');
+  await touch('touchStart', '#tint');
+  await touch('touchEnd');
+  await until('document.querySelector("#tint").valueAsNumber === 50', 'touch tint adjustment');
+  await profile('#logout');
   await atHome('#personal');
   await text('.brand', 'Test workshop');
   await call('Emulation.setUserAgentOverride', {userAgent: 'Unknown test browser'});
@@ -293,31 +859,54 @@ async function check() {
   await text('form button', 'Create passkey');
   await signin();
   await text('#role', 'Viewer');
-  await click('a[href$="/preferences"]');
+  if (await evaluate('!!document.querySelector("#avatar img")')) throw new Error('Previous account picture persisted');
+  // Device tint survives a change of account. The viewer uses the light canvas.
+  await click('#switcher');
+  await checkTint('All rows', 50, 'rgb(188, 166, 240)');
+  await profile('a[href="/app/preferences"]');
+  await section('vehicles');
+  await text('#order-summary', 'Alphabetical');
+  await mode('recent');
+  await ordered(1, 'Test coupe');
+  await click('.settings-home');
+  await text('#order-summary', 'Recent');
+  await section('profile');
+  await savePicture(128);
+  await fits('viewer profile picture');
+  await security();
+  await visible('#avatar img');
   await text('#browsers', 'Shared');
   await text('#browsers', 'Web browser');
   await text('#passkeys', 'Used for this sign-in');
   if (await evaluate('document.querySelector("main").textContent.includes("Workshop key")')) throw new Error('Another account’s passkey shown');
-  await click('nav a');
-  if (await evaluate(selector('a[href$="/accounts"]') + '.getClientRects().length')) throw new Error('Viewer admin link');
+  await click('.masthead .brand');
+  await atHome('#vehicles a');
+  if (!await evaluate(selector('#site-link') + '.hidden')) throw new Error('Viewer admin link');
   await click('#vehicles a');
   await text('#files', 'b.txt');
   await text('#entries', 'A note from the workshop');
   await visible('main');
-  if (await evaluate('document.querySelector("#attach").offsetWidth || document.querySelector("#write").offsetWidth')) {
+  if (await evaluate(`['#attach', '#write', '#edit-color'].some(css => document.querySelector(css).offsetWidth)`)) {
     throw new Error('Viewer write control');
   }
   await navigate(origin + '/app/accounts');
   await text('#status', 'Only administrators');
+  if (await evaluate('location.pathname') !== '/app/settings/accounts') throw new Error('Lost Accounts redirect');
   // Revoke the session outside the UI, as if signed out in another tab.
   await evaluate("import('/app/shell.js').then(async ({request}) => { await request('auth/logout', {method:'POST'}); })");
-  await click('#logout');
+  await profile('#logout');
   await visible('#continue');
-  if (await evaluate("document.querySelector('main').childElementCount || document.querySelector('#person').textContent")) {
+  if (await evaluate("document.querySelector('main > *, #identity > *, #workspace > *') !== null")) {
     throw new Error('Private page survived a stale session');
   }
   await click('#continue');
   await atHome('#personal');
+  await navigate(origin + '/app/preferences/security');
+  await atHome('#personal');
+  await click('form button');
+  await visible('#passkeys');
+  if (!await evaluate("document.title.startsWith('Sign-in and security · Personal settings · ')")) throw new Error('Section title');
+  if (await evaluate('location.pathname') !== '/app/preferences/security') throw new Error('Lost sign-in destination');
 }
 
 try {

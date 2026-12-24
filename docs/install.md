@@ -185,10 +185,20 @@ Shadetree and its bundled icon. Any signed-in account can read the
 workshop's contact information. Only administrators can edit settings
 and publish images.
 
-In the [dashboard](#workshop-dashboard), open **Site settings**. Clear a
-field to remove its saved value. Save the form and publish each PNG separately.
-**Reset** restores an inherited image. To change settings through the API,
-use the following steps.
+In the [dashboard](#workshop-dashboard), open the profile menu and choose
+**Site settings**. Use **Workshop identity** for names, color and images,
+**Address and contact** for workshop details and **Defaults** for the time
+zone and registration warning. Save each section before leaving it. Clear a
+field to remove its saved value. Publish each PNG separately.
+**Reset** restores an inherited image.
+
+To try a workshop accent, select the swatch or type a hex color such as
+`#1f4a38`. **Save settings** previews the color with contrasting text.
+Select **Discard changes** to cancel your edits. Clear the accent and
+save to restore the default. The accent applies to primary actions in
+both light and dark mode.
+
+To change settings through the API, use the following steps.
 
 1. Open the [API reference](#interactive-api-reference) and enter an
    administrator token. Under **Workshop identity**, run **Read workshop
@@ -240,7 +250,8 @@ administrator a [passkey invitation](#browser-sign-in) or issue a bearer
 token for an API client. After that, routine account management needs no
 shell or database access.
 
-In **Accounts**, choose **New account**, enter a username and select a role.
+Open the profile menu and choose **Site settings → Accounts**.
+Choose **New account**, enter a username and select a role.
 After creation, choose **Issue invitation**. Copy the link before closing
 the dialog. **Manage** lets you edit a profile, replace or cancel a link,
 disable access or restore a disabled account. Disabling someone preserves
@@ -303,15 +314,16 @@ to the browser you are opening, even if you approve the sign-in on a phone.
 | Shared (default) | 15 minutes | 12 hours | Browser session |
 | Personal (opt in) | 30 days | 90 days | Persistent |
 
-Choose **Sign out** in the header before handing over a shared computer.
+Choose **Sign out** in the profile menu before handing over a shared computer.
 Browser session restoration can retain cookies. If another tab changed
 the session, check which account is active before signing out again.
 Signing out revokes the session on the server. The next sign-in replaces
 the unusable cookie.
 
-Open **Preferences** to see signed-in browsers and passkeys. The page lists
-this browser first. Rename it to help identify it from another browser,
-where you can sign it out. The name lasts until this sign-in ends.
+Open **Personal settings → Sign-in and security** in the profile menu
+to see signed-in browsers and passkeys. The page lists this browser first.
+Rename it to help identify it from another browser, where you can sign it
+out. The name lasts until this sign-in ends.
 Passkey names stay with your account across sign-ins. Renaming one leaves
 the name in your passkey provider unchanged. See the
 [browser API](design.md#browser-authentication) for passkey revocation.
@@ -321,7 +333,7 @@ unfinished sign-ins. Established sessions survive a restart.
 
 For a lost passkey, first verify the person's identity. Sign in as a
 different administrator with a passkey. Within five minutes choose
-**Accounts → Manage → Issue recovery link** or POST
+**Site settings → Accounts → Manage → Issue recovery link** or POST
 `/api/v1/admin/users/{id}/recover` with the user's current `If-Match`
 and no body. Use the same browser session within five minutes of verification.
 A bearer token cannot issue a recovery link. If no other administrator can
@@ -334,13 +346,58 @@ affected token with `token revoke ID`.
 ### Workshop dashboard
 
 Open the workshop's HTTPS address at `/` with JavaScript enabled.
-**Dashboard** lists active vehicles in your preferred order. Switch to
-**Retired vehicles** to view
-earlier history. The appearance menu saves your choice for your account.
-**System** follows each device. If a session expires or changes in another
-tab, choose **Check sign-in** and review the saved records before retrying.
+Select **Fleet** or the current vehicle in the upper left to switch vehicles.
+The workshop mark in the picker represents **All vehicles**. The centered
+workshop name opens the fleet and uses the short name on narrow screens.
+The picker follows your saved order. Use **Retired vehicles** on the fleet
+page to view earlier history.
+
+Tap a row to open it, or drag down from the switcher and release on a row.
+Release outside the list to cancel. If a vehicle has a display color, the
+sliders button beside **All vehicles** opens the tint controls. Choose
+**On hover** or **All rows**, adjust **Tint**, then use the same button to
+hide the controls. Keyboard focus also previews the row color.
+
+The picker starts at 44% on hover when the primary input supports hover.
+Otherwise it starts at 100% on all rows. The browser remembers the mode
+and a separate percentage for each mode. These choices apply to everyone
+using this workshop in the same browser profile. Clearing site data
+resets them. If the browser blocks storage, changes last for this page.
+
+Select your picture or initial in the upper right to open the profile menu.
+Open **Personal settings** and select your name to change your
+[profile picture](design.md#profile-pictures). Choose a square PNG up to
+2 MiB and 2048 pixels per side, then select **Save picture**. Anyone
+signed in to the workshop can see it. **Remove picture** restores your
+initial. Under **Appearance**, choose **Light**, **Dark** or **System**.
+**System** follows each device.
+
+**Vehicle order** controls both the picker and the fleet. Choose
+**Alphabetical**, **Recent** or **Custom**. The mode and custom order
+follow your account. **Recent** uses the vehicles you opened in this
+browser, including selections made in other modes.
+
+In **Custom**, drag a handle or tap it to choose a numbered position.
+With the handle focused, use the up and down arrow keys or Home and End.
+Changes save immediately. Use **Undo** before leaving the page to reverse
+a change. Switching modes keeps your custom order. Retired vehicles keep
+their places when they return to service.
+
+Administrators also see **Site settings**.
+On phones, choose a section from the list and use the settings link above it
+to return to the list. The header links back to your vehicle or the fleet.
+The engine outline reserves space for notifications. It has no live status.
+
+If you open a bookmark while signed out, sign in to continue to that page.
+If a session expires or changes in another tab, choose **Check sign-in**
+and review the saved records before retrying.
 
 Select a vehicle to read its logbook and download its attached originals.
+Members and administrators can choose **Edit color** to set the vehicle's
+display color for everyone. Select the swatch or enter a six-digit hex
+color, then choose **Save color**. To remove it, choose **Clear color**
+and save. This leaves the workshop accent and your browser's tint alone.
+
 Members and administrators can use **Add note** to record a dated observation
 or **Add files** to keep photos, scans and exports. The source and caption
 apply to every selected file. Each file can be up to 128 MiB. An export from

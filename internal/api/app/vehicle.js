@@ -1,9 +1,69 @@
 import {$, creator, element, Notice, read, report, request, start} from './shell.js';
+import {selectedVehicle, updatePickerColor} from './vehicles.js';
+import {colorField} from './color.js';
 
 const id = location.pathname.split('/').pop();
 const vehicle = 'vehicles/' + id;
 const note = $('#note');
 const upload = $('#upload');
+
+function editColor(current) {
+  const button = $('#edit-color');
+  const dialog = $('#vehicle-color');
+  const form = dialog.querySelector('form');
+  const status = form.querySelector('[role=status]');
+  const input = form.elements.display_color;
+  const sync = colorField(input);
+  let profile;
+  button.hidden = false;
+  button.style.setProperty('--vehicle-color', current.display_color || '');
+
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      // PUT replaces the whole profile. The fleet summary omits private fields.
+      profile = await read(vehicle);
+      if (!dialog.isConnected) return;
+      $('#display_color-label').textContent = profile.data.display_name;
+      input.value = profile.data.display_color || '';
+      sync();
+      status.textContent = '';
+      dialog.showModal();
+    } catch (error) {
+      report(error);
+    } finally {
+      button.disabled = false;
+    }
+  };
+  $('#cancel-color').onclick = () => dialog.close();
+  dialog.oncancel = event => { if (form.inert) event.preventDefault(); };
+  // A queued close event can arrive after the editor has reopened.
+  dialog.onclose = () => {
+    if (dialog.open) return;
+    profile = null;
+    button.focus({preventScroll: true});
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (!dialog.open || !profile || form.inert) return;
+    const color = input.value.toLowerCase();
+    form.inert = true;
+    try {
+      if (color !== (profile.data.display_color || '')) {
+        await request(vehicle, {method: 'PUT', version: profile.version,
+          value: {...profile.data, display_color: color || null}});
+      }
+      if (!dialog.isConnected) return;
+      updatePickerColor(color);
+      button.style.setProperty('--vehicle-color', color);
+      dialog.close();
+    } catch (error) {
+      report(error, status);
+    } finally {
+      form.inert = false;
+    }
+  };
+}
 
 function addButton(button, form) {
   button.hidden = false;
@@ -163,12 +223,13 @@ function uploads() {
   };
 }
 
-start(async user => {
-  if (!/^[a-f0-9-]{36}$/.test(id)) throw new Notice('Invalid vehicle.');
-  const {data} = await read(vehicle);
+start(async (user, preferences) => {
+  const data = await selectedVehicle(id, user, preferences.data);
+  document.title = data.display_name + ' · ' + $('.brand strong').textContent;
   $('#vehicle').textContent = data.display_name;
   $('#model').textContent = [data.model_year, data.make, data.model, data.trim].filter(Boolean).join(' ');
   if (user.role !== 'viewer') {
+    editColor(data);
     notes();
     uploads();
   }

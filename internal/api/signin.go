@@ -8,6 +8,7 @@ import (
 	"path"
 	"strconv"
 
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -17,19 +18,42 @@ var browserFiles embed.FS
 // A page navigation carries no session ID. Render only public identity here.
 // Each page loads its data through the same protected API as other clients.
 func (s server) browserPages(mux *http.ServeMux) {
-	mux.HandleFunc("GET /{$}", s.browserPage("app/layout.html", "app/fleet.html", "signin/form.html"))
+	mux.HandleFunc("GET /{$}", s.appPage("app/fleet.html"))
 	mux.HandleFunc("GET /api/v1/auth/{$}", s.browserPage("signin/index.html", "signin/form.html"))
-	for path, name := range map[string]string{
-		"vehicle/{id}": "vehicle", "preferences": "preferences", "accounts": "accounts", "settings": "settings",
-	} {
-		mux.HandleFunc("GET /app/"+path, s.browserPage("app/layout.html", "app/"+name+".html"))
+	mux.HandleFunc("GET /app/vehicle/{id}", s.appPage("app/vehicle.html", "app/color.html"))
+
+	profile := s.appPage("app/sections.html", "app/personal.html", "app/profile.html")
+	mux.HandleFunc("GET /app/preferences", profile)
+	mux.HandleFunc("GET /app/preferences/profile", profile)
+	for _, section := range []string{"appearance", "vehicles", "security"} {
+		mux.HandleFunc("GET /app/preferences/"+section, s.appPage("app/sections.html", "app/personal.html", "app/"+section+".html"))
 	}
+	identity := s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/identity.html", "app/color.html")
+	mux.HandleFunc("GET /app/settings", identity)
+	mux.HandleFunc("GET /app/settings/identity", identity)
+	for _, section := range []string{"contact", "defaults"} {
+		mux.HandleFunc("GET /app/settings/"+section, s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/"+section+".html"))
+	}
+	mux.HandleFunc("GET /app/settings/accounts", s.appPage("app/sections.html", "app/site.html", "app/accounts.html"))
+	mux.HandleFunc("GET /app/accounts", s.public(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/app/settings/accounts", http.StatusPermanentRedirect)
+	}))
+
 	mux.HandleFunc("GET /api/v1/auth/auth.js", browserAsset("signin/auth.js", "text/javascript"))
 	mux.HandleFunc("GET /app/styles.css", browserAsset("app/styles.css", "text/css"))
-	for _, name := range []string{"session", "shell", "fleet", "vehicle", "preferences", "accounts", "settings"} {
+	mux.HandleFunc("GET /app/picker.css", browserAsset("app/picker.css", "text/css"))
+	mux.HandleFunc("GET /app/settings.css", browserAsset("app/settings.css", "text/css"))
+	for _, name := range []string{
+		"session", "shell", "vehicles", "picker", "fleet", "vehicle", "personal", "profile",
+		"appearance", "preferences", "order", "reorder", "accounts", "settings", "color",
+	} {
 		path := "app/" + name + ".js"
 		mux.HandleFunc("GET /"+path, browserAsset(path, "text/javascript"))
 	}
+}
+
+func (s server) appPage(files ...string) http.HandlerFunc {
+	return s.browserPage(append([]string{"app/layout.html", "signin/form.html"}, files...)...)
 }
 
 func browserAsset(path, contentType string) http.HandlerFunc {
@@ -42,7 +66,10 @@ func browserAsset(path, contentType string) http.HandlerFunc {
 
 func (s server) browserPage(files ...string) http.HandlerFunc {
 	pageName := path.Base(files[0])
-	page := template.Must(template.New(pageName).Funcs(template.FuncMap{"foreground": foreground}).ParseFS(browserFiles, files...))
+	page := template.Must(template.New(pageName).Funcs(template.FuncMap{
+		"foreground":    foreground,
+		"defaultAccent": func() string { return site.Settings{}.Public().AccentColor },
+	}).ParseFS(browserFiles, files...))
 	return s.public(func(w http.ResponseWriter, r *http.Request) {
 		v, err := store.SiteIdentity(r.Context(), s.db)
 		if err != nil {

@@ -16,35 +16,42 @@ trace the last oil change back to the invoice and see when the next one is due.
 
 With [browser access](docs/install.md#browser-sign-in) enabled, open the
 workshop's HTTPS address, such as `https://garage.example/`, to sign in
-with a passkey and browse the fleet. Select a vehicle to read its logbook
-and download original files. Members and administrators can add dated
+with a passkey and browse the fleet. Switch vehicles in the header or
+select the workshop name to return to the fleet. Adjust the vehicle
+picker's row colors separately in each browser. Each vehicle has a logbook
+and downloadable originals. Members and administrators can add dated
 notes and attach photos, scans and exports.
 Uploading an export preserves the file. It does not create fuel or service records.
 
 Administrators can [name the workshop](docs/install.md#workshop-identity),
-publish a logo and app icons, and choose an accent color in **Site settings**. The dashboard
-and new passkey registrations use the workshop name. Signed-in clients
+publish a logo and app icons, and preview an accent color in **Site settings**.
+Members and administrators can choose **Edit color** on a vehicle to
+identify it in the picker and fleet. The dashboard and new passkey
+registrations use the workshop name. Signed-in clients
 can read the workshop address and contact details for work receipts.
 
-Sign in without typing a username or naming a browser. In **Preferences**,
-rename your current browser session or a passkey and sign out other browsers
-individually. A synced passkey can sign in on a new browser. Revoking the
-passkey through the API signs out every browser using it. Integrations can
-keep using bearer tokens.
+Sign in without typing a username or naming a browser. Open the profile
+menu for **Personal settings**. Select your name to set a
+[profile picture](docs/design.md#profile-pictures) visible to everyone
+signed in to the workshop. Choose your color scheme under **Appearance**.
+Use **Vehicle order** to sort the picker and fleet alphabetically, by
+recent use in this browser or in your own order.
+Under **Sign-in and security**, rename your current browser or a passkey
+and sign out other browsers individually. A synced passkey can sign in on a
+new browser. Revoking the passkey through the API signs out every browser
+using it. Integrations can keep using bearer tokens.
 
 After [first-admin setup](docs/install.md#fresh-compose-install), administrators
 can [manage accounts](docs/install.md#managing-users) and issue passkey invitations
-through **Accounts** or the API. Recovering another user's passkeys requires a recent passkey
-sign-in on the administrator's browser.
+through **Site settings → Accounts** or the API. Recovery requires a recent
+passkey sign-in on the administrator's browser.
 
 Everyone signed in can read the shared fleet and download original files.
 The [fleet list](docs/design.md#fleet-api) shows active vehicles by
 default. Use `?status=retired` to find a former vehicle and its history.
 [Viewers](docs/design.md#account-roles) have read-only access to the archive.
-Everyone can save their own [appearance and vehicle picker preferences](docs/design.md#personal-preferences)
-across clients. Through the API, everyone can set a
-[profile picture](docs/design.md#profile-pictures) visible to signed-in users.
-Members and administrators can also create and edit
+Everyone can save their own [color scheme and vehicle order](docs/design.md#personal-preferences)
+across clients. Through the API, members and administrators can also create and edit
 [vehicle profiles](docs/design.md#vehicle-profiles),
 [odometer readings](docs/design.md#vehicle-history-api),
 [fuel fills](docs/design.md#vehicle-history-api)
@@ -159,9 +166,12 @@ retry an uncertain submission and find the evidence again.
    Clients can load public workshop branding before sign-in and fetch
    [contact details and defaults](docs/design.md#workshop-identity) afterward.
 5. **Browser.** The [dashboard](docs/install.md#workshop-dashboard) supports
-   enrollment, sign-in, sign-out, browser and passkey labels, fleet browsing,
-   original files and notes.
-   Administrators can manage accounts, workshop settings and public artwork.
+   enrollment, sign-in, sign-out, vehicle switching, original files and
+   notes. Members and administrators can set a vehicle's display color.
+   The picker remembers its tint in this browser. Personal settings cover
+   profile pictures, color schemes, vehicle order, signed-in browsers and
+   passkeys. Administrators can also manage accounts, workshop settings
+   and public artwork under site settings.
 6. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.

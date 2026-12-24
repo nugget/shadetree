@@ -1,13 +1,17 @@
 import {discover, options} from '/app/session.js';
 
-// The home page already checked the session. Only the dedicated enrollment
+// Workshop pages already checked the session. Only the dedicated enrollment
 // URL can carry an invitation or recovery secret.
-const home = document.querySelector('#signin');
-const link = home ? '' : location.hash.slice(1);
-if (home) {
+const signin = document.querySelector('#signin');
+const link = signin ? '' : location.hash.slice(1);
+// Remember only the path of an actual workshop page. Never carry a query,
+// fragment or pending edit through sign-in.
+const destination = signin && location.pathname.startsWith('/app/') ? location.pathname : '/';
+if (signin) {
+  history.replaceState(null, '', '/');
   document.title = document.querySelector('.brand strong').textContent + ' · Sign in';
   document.body.className = 'signin';
-  document.body.replaceChildren(home.content);
+  document.body.replaceChildren(signin.content);
 } else {
   history.replaceState(null, '', location.pathname);
   // Opening another enrollment link in this tab can be a same-document navigation.
@@ -21,7 +25,7 @@ const button = form.querySelector('button');
 const statusLine = document.querySelector('[role=status]');
 const operation = link ? 'enroll' : 'login';
 async function initialize() {
-  if (!home && !link) {
+  if (!signin && !link) {
     const session = await discover();
     if (session) return location.replace('/');
   }
@@ -88,7 +92,7 @@ form.addEventListener('submit', async event => {
     const body = {device, credential: credential.toJSON()};
     if (link) body.name = 'Passkey · ' + new Date().toLocaleDateString('en', {dateStyle: 'medium'});
     await post('finish', body);
-    location.replace('/');
+    location.replace(destination);
   } catch {
     statusLine.textContent = link
       ? 'Registration did not complete. Try again or ask your administrator for a new link.'

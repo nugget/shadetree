@@ -1,0 +1,27 @@
+{{define "module"}}<script type="module" src="/app/appearance.js"></script>{{end}}
+{{define "section"}}
+<section class="stack">
+  <h2>Appearance</h2>
+  <p class="muted">Choose a color scheme for your account.</p>
+  <fieldset class="segments icons-above" id="appearance">
+    <legend class="sr-only">Color scheme</legend>
+    <label>
+      <input type="radio" name="appearance" value="system">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18z"/></svg>
+      System
+    </label>
+    <label>
+      <input type="radio" name="appearance" value="light">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg>
+      Light
+    </label>
+    <label>
+      <input type="radio" name="appearance" value="dark">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13A9 9 0 0 1 11 3.1a9 9 0 1 0 9.9 9.9z"/></svg>
+      Dark
+    </label>
+  </fieldset>
+  <p class="muted">System follows each device’s light or dark setting.</p>
+  <p id="appearance-status" role="status"></p>
+</section>
+{{end}}

@@ -1,9 +1,8 @@
-{{define "title"}}Accounts{{end}}
 {{define "module"}}<script type="module" src="/app/accounts.js"></script>{{end}}
-{{define "content"}}
+{{define "section"}}
 <div class="stack">
-  <div class="row"><h1>Accounts</h1><button class="primary" id="add">New account</button></div>
-  <div class="panel list" id="users"></div>
+  <div class="row"><h2>Accounts</h2><button class="primary" id="add">New account</button></div>
+  <div class="list account-list" id="users"></div>
 </div>
 <dialog id="editor" aria-labelledby="account-heading">
   <div class="stack">

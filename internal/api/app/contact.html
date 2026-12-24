@@ -1,0 +1,19 @@
+{{define "fields"}}
+<section class="stack">
+  <h2>Address and contact</h2>
+  <p class="muted">Visible to signed-in users. Clear a field to remove its saved value.</p>
+  <div class="fields">
+    <label>Address<input name="address_line_1" maxlength="256"></label>
+    <label>Address line 2<input name="address_line_2" maxlength="256"></label>
+  </div>
+  <div class="fields">
+    <label>City<input name="city" maxlength="256"></label>
+    <label>State or region<input name="region" maxlength="256"></label>
+    <label>Postal code<input name="postal_code" maxlength="256"></label>
+    <label>Country<input name="country" maxlength="256"></label>
+    <label>Phone<input name="phone" type="tel" maxlength="256"></label>
+    <label>Email<input name="email" type="email" maxlength="256" data-1p-ignore></label>
+    <label>Website<input name="url" type="url" maxlength="2048"></label>
+  </div>
+</section>
+{{end}}

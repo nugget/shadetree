@@ -1,0 +1,11 @@
+{{define "fields"}}
+<section class="stack">
+  <h2>Defaults</h2>
+  <div class="fields">
+    <label>Time zone<input name="time_zone" maxlength="256" list="zones" placeholder="America/Chicago"></label>
+    <datalist id="zones"></datalist>
+    <label>Registration warning (days)<input name="registration_warning_days" type="number" min="0" max="2147483647" step="1" placeholder="Use client default">
+      <small>Enter 0 to warn on the deadline.</small></label>
+  </div>
+</section>
+{{end}}

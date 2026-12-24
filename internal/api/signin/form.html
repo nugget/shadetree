@@ -1,3 +1,8 @@
+{{define "accent"}}
+<style>
+  :root { --accent: {{.AccentColor}}; --on-accent: {{foreground .AccentColor}}; }
+</style>
+{{end -}}
 <main class="stack">
   <header class="brand"><img src="{{.LogoURL}}" alt=""><h1>{{.Name}}</h1></header>
   <noscript>Enable JavaScript to use passkeys.</noscript>

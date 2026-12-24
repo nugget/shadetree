@@ -297,8 +297,10 @@ When `SHADETREE_WEB_ORIGIN` is set, the Go server embeds the
 They use Go templates, CSS and JavaScript modules with no client build step.
 `GET /` serves the workshop directly. The page checks the browser session
 and shows either the passkey form or the fleet dashboard at the same URL.
-Signing out returns to `/`. The dedicated `/api/v1/auth/` page still handles
-invitation and recovery links and returns to `/` after enrollment.
+A signed-out visit to a workshop page shows sign-in at `/`. After sign-in
+the browser reopens just that page's path. Signing out returns to `/`.
+The dedicated `/api/v1/auth/` page handles invitation and recovery links
+and returns to `/` after enrollment.
 
 Page requests carry no explicit session ID. Render only public workshop
 identity into HTML. The [page script](../internal/api/app/shell.js) discovers
@@ -306,12 +308,53 @@ the session once per page, checks `/me` and reads protected data through the
 API. It removes private content on sign-out or session rejection. Navigation
 reflects the account role. The API authorizes every operation.
 
-The dashboard applies the user's appearance and vehicle order. It stores
-recent vehicle IDs locally by account. All roles can manage their own
-browser sessions and passkey labels at `/app/preferences`. Administrators
-use `/app/accounts` and `/app/settings` for versioned edits. The vehicle page at
+The workshop name opens the fleet at `/`. Narrow screens use the short
+name. The picker at the left edge shows the workshop mark for the fleet
+and a thumbnail or initials for a vehicle. The fleet and header picker
+share vehicle order, thumbnails and selection history. The vehicle page at
 `/app/vehicle/{id}` keeps separate retry keys for each original and its
 attachment until both writes succeed.
+
+The canvas stays neutral in both color schemes. One workshop accent marks
+primary actions. The public page templates pair `--accent` with black or
+white `--on-accent` text, whichever has higher contrast. The settings
+preview applies the same rule locally to the save button. Vehicle colors
+and status indicators stay independent of the workshop accent.
+
+A vehicle's display color surrounds its fleet tile image
+and tints its picker row. The picker chooses text colors against the
+blended row background. A check identifies the current destination
+independently of color.
+
+The [shared stylesheet](../internal/api/app/styles.css) orders the cascade
+in three layers. `base` sets named colors, type, spacing and native control
+defaults. `components` supplies classes such as `.stack`, `.fields`, `.panel`,
+`.segments` and `.icon`. A segmented fieldset gives each labeled radio an
+equal column. Apply `.icon` to individual SVG icons so charts keep their
+own dimensions. The `views` layer positions these pieces on each page.
+The header, vehicle picker and settings each keep their layout rules there.
+
+The picker saves its mode and two tint percentages in `localStorage` under
+`shadetree.picker.tint`. The browser profile shares these values across
+accounts on this origin. Only an explicit adjustment writes the key.
+Vehicle order and account appearance remain [personal preferences](#personal-preferences).
+
+The profile menu opens two groups of settings. Each section has its own URL.
+On wide screens the selected row joins the section pane. Opening a group
+selects its first section. Phones show the index first and open each
+section on its own. The header links back to the vehicle or fleet in this tab.
+The browser stores the vehicle ID locally by account and reads the current
+name through the authenticated API. The engine outline has no data source yet.
+
+| Group | Section paths |
+| --- | --- |
+| Personal settings · `/app/preferences` | `/profile`, `/appearance`, `/vehicles`, `/security` |
+| Site settings · `/app/settings` (administrators) | `/identity`, `/contact`, `/defaults`, `/accounts` |
+
+Append the section path to its group path. The old `/app/accounts` link
+redirects to `/app/settings/accounts`. Each workshop form sends only the
+changed fields in its section with the version of the full settings record.
+
 See [workshop dashboard](install.md#workshop-dashboard) for recovery after
 an interrupted upload.
 
@@ -394,6 +437,11 @@ another tab. The next sign-in replaces the unusable cookie.
 ### Profile pictures
 
 All roles can set their own profile picture. Anyone signed in can see it.
+The header shows the account's initial until the picture loads. Select
+your name in **Personal settings** to edit the picture. The header,
+settings index and editor share one authenticated read of `/me/picture`
+and refresh after a change.
+
 When a picture is available, `GET /api/v1/me`, the technician directory and
 the administrator's user list and detail responses include `picture_url`.
 Fetch this same-origin path (`/api/v1/users/{id}/picture`) with the usual
@@ -464,6 +512,10 @@ result. Append unranked vehicles in fleet order. A supplied `vehicle_order`
 replaces the whole sequence. When dragging visible vehicles, keep hidden
 IDs in their saved slots. For example, if B is retired and the saved
 sequence is A, B, C, swapping A and C saves C, B, A.
+
+**Personal settings → Vehicle order** saves each mode change or move
+immediately. **Undo** is available while the page stays open. It uses
+the same version check as a move. Switching modes preserves the custom order.
 
 Remember the last context (the workshop or a vehicle) on the device
 across restarts. Also keep a local list of explicit vehicle selections,
@@ -551,6 +603,13 @@ retry receipts and ETags. The color is optional and independent of paint.
 Use an opaque color picker. Convert wide-gamut selections to sRGB before
 rounding each channel to eight bits. Apply opacity and contrast adjustments
 in the client so different charts can share the same base color.
+
+The workshop and vehicle editors share a color field. Its text input
+distinguishes an empty value from black. Clearing an accent restores the
+workshop default. Clearing a display color removes it. **Edit color**
+reads the full vehicle and replaces it with its current ETag, changing
+only `display_color`. The picker updates in place to preserve work in
+other forms on the page.
 
 1. [Upload an image and attach it](#media-and-attachments) using the
    vehicle's `vehicle_id`. Choose a JPEG or PNG up to 2 MiB, at most

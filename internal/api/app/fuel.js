@@ -1,3 +1,4 @@
+import {field} from './records.js';
 import {calendar, meter, money, unitPrice, volume} from './format.js';
 import {$, element, read, sectionLoader} from './shell.js';
 import {hasDraft} from './fill-draft.js';
@@ -43,16 +44,11 @@ export function fuelSummary(id, onHistory) {
     }
     const info = describeFill(fill);
     const list = element('dl', null, 'fuel-stats');
-    for (const [title, value] of [
-      ['Last fillup', info.day], ['Odometer', info.odometer], ['Volume', info.volume],
-      ['Unit price', info.unitPrice], ['Total', info.total]
-    ]) {
-      const group = element('div');
-      group.append(element('dt', title), element('dd', value));
-      list.append(group);
-    }
-    if (info.station) list.firstChild.lastChild.append(element('small', info.station));
-    if (fill.partial) list.children[2].lastChild.append(element('small', 'Partial fill'));
+    field(list, 'Last fillup', info.day, info.station);
+    field(list, 'Odometer', info.odometer);
+    field(list, 'Volume', info.volume, fill.partial && 'Partial fill');
+    field(list, 'Unit price', info.unitPrice);
+    field(list, 'Total', info.total);
     target.replaceChildren(list);
     return destination;
   }, () => onHistory?.(null));

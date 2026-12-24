@@ -1,0 +1,61 @@
+import {calendar, quantity} from './format.js';
+
+function reading(fill, unit) {
+  const meter = fill?.odometer_reading;
+  if (!meter || meter.observed_on !== fill.filled_on || !unit) return;
+  if (meter.unit === unit) return meter.reading;
+  return unit === 'km' ? meter.reading * 1.609344 : meter.reading / 1.609344;
+}
+
+function ambiguous(a, b) {
+  return a.filled_on === b.filled_on &&
+    (!a.filled_at || !b.filled_at || Date.parse(a.filled_at) === Date.parse(b.filled_at));
+}
+
+// The median keeps a single transcription error from setting expectations
+// for the next several stops.
+function typical(fills, unit) {
+  const trips = [];
+  for (let i = 1; i < fills.length && trips.length < 12; i++) {
+    const newer = fills[i - 1], older = fills[i];
+    if (!newer || !older || newer.partial || older.partial || newer.fuel_economy_reset) continue;
+    const trip = reading(newer, unit) - reading(older, unit);
+    if (trip > 0) trips.push(trip);
+  }
+  if (trips.length < 3) return;
+  trips.sort((a, b) => a - b);
+  const mid = Math.floor(trips.length / 2);
+  return trips.length % 2 ? trips[mid] : (trips[mid - 1] + trips[mid]) / 2;
+}
+
+export function tripCheck(recent, date, unit, value, gap, typing = false) {
+  if (!recent) return {baseline: ''};
+  const past = recent.filter(fill => fill.filled_on <= date.filled_on);
+  if (past.some(fill => ambiguous(date, fill))) {
+    return {baseline: 'Same-day fillups need times to compare.'};
+  }
+  const fills = past.filter(fill => fill.filled_on < date.filled_on || Date.parse(fill.filled_at) < Date.parse(date.filled_at));
+  if (!fills.length) return {baseline: 'No earlier fillup in recent history.'};
+  // Keep an empty slot for each ambiguous purchase. Neither neighboring
+  // trip has a reliable endpoint, and dropping the slots would bridge them.
+  const ordered = fills.map((fill, i) =>
+    fills.some((other, j) => i !== j && ambiguous(fill, other)) ? null : fill);
+  const last = ordered[0];
+  if (!last) return {baseline: 'Previous fillups have no clear order.'};
+  const previous = reading(last, unit);
+  if (previous == null) return {baseline: unit ? 'No matching odometer at the previous fillup.' : 'Choose a distance unit below.'};
+  const format = value => quantity(value, unit);
+  const median = typical(ordered, unit);
+  const baseline = 'Last fill ' + format(previous) + (median ? ' · Typical trip ' + format(median) : ' · ' + calendar(last.filled_on));
+  // Avoid announcing a rollback on each of the first few keystrokes.
+  if (!Number.isFinite(value) || (typing && value < 10 ** Math.floor(Math.log10(previous)))) return {baseline};
+  const delta = +(value - previous).toFixed(4);
+  let warning = '';
+  if (delta < 0) warning = 'Below the previous reading. Check the vehicle, digits and unit.';
+  else if (!delta) warning = 'Same reading as the last fillup. Check for a duplicate.';
+  else if (!gap && median && (delta > median * 2 || (!last.partial && delta < median / 4))) {
+    warning = delta > median ? 'Unusually long trip. Check the reading or mark a gap in history.' :
+      'Unusually short trip. Check the reading.';
+  }
+  return {baseline, trip: format(delta), warning};
+}

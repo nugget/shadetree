@@ -1,3 +1,4 @@
+import {copyText, field} from './records.js';
 import {calendar, count, instant, meter, money, sourceInstant, volume} from './format.js';
 import {element, Notice, read, request} from './shell.js';
 
@@ -62,21 +63,12 @@ export function recordReference(path, id) {
   const status = element('small');
   status.setAttribute('role', 'status');
   const text = 'Shadetree vehicle ID ' + id + '\nRecord GET ' + location.origin + '/api/v1/' + path;
-  button.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      status.textContent = 'Record reference copied.';
-    } catch {
-      const field = element('textarea');
-      field.readOnly = true;
-      field.value = text;
-      field.setAttribute('aria-label', 'Record reference');
-      box.replaceChildren(field);
-      field.focus();
-      field.select();
-    }
-  };
-  box.append(button, status);
+  const input = element('textarea');
+  input.hidden = input.readOnly = true;
+  input.value = text;
+  input.setAttribute('aria-label', 'Record reference');
+  box.append(button, status, input);
+  copyText(button, status, input, 'Record reference copied.', 'Copy the selected reference manually.', input);
   return box;
 }
 
@@ -121,10 +113,7 @@ async function detail(item, vehicle, filters) {
       item.observed_on !== reading.observed_on)) return changed();
   }
   const fields = element('dl', null, 'record-fields');
-  function add(label, value) {
-    if (value == null || value === '') return;
-    fields.append(element('dt', label), element('dd', value));
-  }
+  const add = (label, value) => field(fields, label, value);
   add('Recorded', instant(item.recorded_at));
   const addDay = (label, value) => add(label, value && calendar(value));
   addDay('Source date', day);

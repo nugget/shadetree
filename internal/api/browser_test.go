@@ -100,6 +100,23 @@ func TestBrowserWorkflow(t *testing.T) {
 	if os.Getenv("SHADETREE_TEST_CHROME") == "" {
 		t.Skip("use just browser-check to exercise the browser")
 	}
+	selected := os.Getenv("SHADETREE_TEST_AREA")
+	ran := false
+	for _, area := range []string{"preferences", "timeline", "fillups", "media", "administration"} {
+		if selected != "" && selected != area {
+			continue
+		}
+		ran = true
+		t.Run(area, func(t *testing.T) { browserArea(t, area) })
+	}
+	if !ran {
+		t.Fatalf("unknown browser area %q", selected)
+	}
+}
+
+// Each area gets a new database, server, enrollment and browser profile.
+// A failed workflow cannot change the starting state of the next one.
+func browserArea(t *testing.T, area string) {
 	server := httptest.NewUnstartedServer(nil)
 	defer server.Close()
 	_, port, err := net.SplitHostPort(server.Listener.Addr().String())
@@ -179,14 +196,19 @@ func TestBrowserWorkflow(t *testing.T) {
 	pin := sha256.Sum256(server.Certificate().RawSubjectPublicKeyInfo)
 	ctx, cancel := context.WithTimeout(t.Context(), 75*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "node", "../../scripts/check-browser.mjs")
+	cmd := exec.CommandContext(ctx, "node", "../../scripts/browser/run.mjs")
 	cmd.Stdin = strings.NewReader(link.URL)
-	cmd.Env = append(os.Environ(), "TEST_PROFILE="+t.TempDir(), "TEST_CERT="+base64.StdEncoding.EncodeToString(pin[:]))
+	cmd.Env = append(os.Environ(), "TEST_AREA="+area, "TEST_PROFILE="+t.TempDir(),
+		"TEST_CERT="+base64.StdEncoding.EncodeToString(pin[:]))
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("browser workflow failed: %v", err)
 	}
-	if users := listUsers(t, b.h, token); len(users) != 3 {
-		t.Fatal("expected one additional account")
+	want := 2
+	if area == "administration" {
+		want++
+	}
+	if users := listUsers(t, b.h, token); len(users) != want {
+		t.Errorf("got %d accounts, want %d", len(users), want)
 	}
 }

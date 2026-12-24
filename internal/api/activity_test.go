@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -59,6 +60,15 @@ func TestVehicleActivity(t *testing.T) {
 	media := sendFile(t, h, 201, member, workKey(10), "file", thumbnailPNG(t))
 	add(11, attachmentPath, `{"media_id":"`+media+`","measurement_id":"`+data.Readings[0].ID.String()+`"}`)
 	all := activityPage(t, h, viewer, "")
+	if all.PreviousOffset != nil {
+		t.Fatal("first page has a previous offset")
+	}
+	for offset, want := range map[int]int{1: 0, store.HistoryPageSize: 0, store.HistoryPageSize + 7: 7} {
+		page := activityPage(t, h, viewer, "?offset="+strconv.Itoa(offset))
+		if page.PreviousOffset == nil || *page.PreviousOffset != want {
+			t.Errorf("offset %d should link to %d", offset, want)
+		}
+	}
 	if len(all.Activity) != 7 || len(all.Counts) != 7 || all.Activity[0].Heading != "Concentration · 0 ppm" ||
 		len(all.Activity[0].MediaIDs) != 1 || all.Activity[0].MediaIDs[0].String() != media || all.Activity[6].Day != nil {
 		t.Fatal("missing measurement evidence, duplicate odometer or incorrect dates")

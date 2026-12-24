@@ -1,3 +1,4 @@
+import {onSave} from './forms.js';
 import {$, Notice, report} from './shell.js';
 
 // Source coordinates stay independent of the preview size and screen density.
@@ -102,7 +103,6 @@ async function edit(file, {title, description, action, shape, limit, save}) {
   dialog.querySelector('.muted').textContent = description;
   button.textContent = action;
   dialog.querySelector('.cancel').onclick = () => dialog.close();
-  dialog.oncancel = event => { if (form.inert) event.preventDefault(); };
   dialog.onclose = () => dialog.remove();
   $('main').append(dialog);
   dialog.showModal();
@@ -129,11 +129,7 @@ async function edit(file, {title, description, action, shape, limit, save}) {
 
   // If a write was interrupted, keep identical bytes for the retry.
   let prepared;
-  form.onsubmit = async event => {
-    event.preventDefault();
-    if (form.inert || !dialog.open) return;
-    form.inert = true;
-    status.classList.remove('error');
+  onSave(form, status, async () => {
     status.textContent = 'Preparing image…';
     try {
       prepared ??= await encode(limit);
@@ -151,11 +147,9 @@ async function edit(file, {title, description, action, shape, limit, save}) {
           button.textContent = 'Retry';
         }
       }
-      report(error, status);
-    } finally {
-      form.inert = false;
+      throw error;
     }
-  };
+  });
 }
 
 // Use the same local editor for a file picker selection and a dropped file.

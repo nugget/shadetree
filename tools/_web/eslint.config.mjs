@@ -8,7 +8,7 @@ export default [
     languageOptions: {globals: globals.browser},
   },
   {
-    files: ['scripts/*.mjs', 'tools/_web/*.mjs'],
+    files: ['scripts/browser/*.mjs', 'tools/_web/*.mjs'],
     languageOptions: {globals: globals.nodeBuiltin},
   },
 ];

@@ -1,0 +1,311 @@
+import {atHome, call, checkPage, click, coupe, evaluate, interceptOnce, fill, fits, input, navigate,
+  origin, phone, press, profile, run, section, security, selector, signin, text,
+  touch, until, visible} from './driver.mjs';
+import {checkTint, closeCrop, mode, openSettingsPicker, ordered, saveCrop, savePicture, selectImage} from './controls.mjs';
+
+async function checkAccent() {
+  const picker = '#settings [type=color]';
+  const matches = (background, ink) => `(() => {
+    const style = getComputedStyle(document.querySelector('#settings .primary'));
+    return style.backgroundColor === '${background}' && style.color === '${ink}';
+  })()`;
+  await input('#accent_color', '#abc');
+  await visible('#accent_color:invalid');
+  await input('#accent_color', '#FFFFEE');
+  await until(matches('rgb(255, 255, 238)', 'rgb(0, 0, 0)'), 'pale accent preview');
+  if (await evaluate(selector(picker) + '.value') !== '#ffffee') throw new Error('Hex did not change swatch');
+  await input(picker, '#000000');
+  await until(matches('rgb(0, 0, 0)', 'rgb(255, 255, 255)'), 'black accent preview');
+  await click('#settings [type=reset]');
+  await until(matches('rgb(31, 74, 56)', 'rgb(255, 255, 255)'), 'discarded accent preview');
+  await input(picker, '#ffffee');
+  if (await evaluate(selector('#accent_color') + '.value') !== '#ffffee') throw new Error('Swatch did not change hex');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) =>
+    !(await read('site/settings')).data.accent_color)`)) throw new Error('Preview published an accent');
+}
+
+async function checkAccountRefresh(manage) {
+  // Let the disable commit, then fail the next list and detail reads.
+  await evaluate(`{
+    const send = window.fetch;
+    let failList = true;
+    window.fetch = async (path, options) => {
+      if (options?.method === 'GET' && path === '/api/v1/admin/users' && failList) {
+        failList = false;
+        return new Response(null, {status: 503});
+      }
+      if (options?.method === 'GET' && path.startsWith('/api/v1/admin/users/')) {
+        window.fetch = send;
+        return new Response(null, {status: 503});
+      }
+      return send(path, options);
+    };
+  }`);
+  await click('#toggle');
+  await text('#users-status.error', 'account list');
+  await click(manage);
+  await visible('#status.error');
+  await click('#users button:not([aria-label="Manage helper"])');
+  await click('#close');
+  await visible('#status.error');
+  await visible('#users-status.error');
+  await checkPage('interrupted account reads');
+  await evaluate('document.querySelector("#users-status + button").focus()');
+  await press(' ', 32);
+  await text('#users', 'Disabled');
+  await visible('#users button:focus');
+  await visible('#status.error');
+  await click(manage);
+  await text('#toggle', 'Restore account');
+  if (!await evaluate(`document.querySelector('#status:empty:not(.error)') &&
+    document.querySelector('#users-status:empty:not(.error)') && document.querySelector('#users-status + button').hidden`)) {
+    throw new Error('Account retries left stale errors');
+  }
+}
+
+async function inviteViewer() {
+  await profile('#site-link');
+  await visible('.sections');
+  await openSettingsPicker('Fleet', '.mark');
+  await click('#switcher');
+  if (await evaluate(selector('.detail') + '.offsetWidth')) throw new Error('Mobile index exposed detail');
+  await section('accounts');
+  await click('#add');
+  await fill('[name=username]', 'helper');
+  await fill('[name=role]', 'member');
+  await evaluate(interceptOnce('/admin/users/', {hold: true, fail: false}));
+  await click('#save');
+  await until('window.requestCount === 1', 'loading newly created account');
+  if (!await evaluate('!!document.querySelector("#add").closest("[inert]")')) {
+    throw new Error('Account list unlocked while opening the new profile');
+  }
+  await evaluate('window.releaseRequest()');
+  await text('#account-heading', 'helper');
+  await checkPage('account editor');
+  await fill('[name=display_name]', 'Helper');
+  await fill('[name=role]', 'viewer');
+  await click('#save');
+  await text('#users', 'Helper');
+  const manage = '[aria-label="Manage helper"]';
+  await click(manage);
+  await checkAccountRefresh(manage);
+  await click('#toggle');
+  await until('!document.querySelector("#editor").open && !document.querySelector("#users").textContent.includes("Disabled")', 'restored account');
+  await click(manage);
+  await click('#issue');
+  await visible('#secret');
+  await fits('link dialog');
+  await evaluate("Object.defineProperty(navigator, 'clipboard', {value: null}); void 0");
+  await click('#copy');
+  await visible('#secret:focus');
+  await text('#delivery [role=status]', 'manually');
+  await click('#done');
+  await click(manage);
+  await click('#cancel');
+  await until('!document.querySelector("#editor").open && !' + selector(manage) + '.parentElement.textContent.includes("Invited")', 'link cancellation');
+  await click(manage);
+  await click('#issue');
+  await visible('#secret');
+  const invite = await evaluate(selector('#secret') + '.value');
+  await click('#done');
+  return invite;
+}
+
+async function workshopSettings() {
+  await click('.settings-home');
+  await section('identity');
+  await visible('#settings');
+  await checkPage('settings');
+  await checkAccent();
+  // Keep the save buttons above the artwork clear of the sticky toolbar.
+  await evaluate('document.querySelector("#settings .actions").scrollIntoView()');
+  await visible('#art .asset:not([inert]) input');
+  await until('document.querySelectorAll("#art .asset:not([inert])").length === 4', 'workshop images');
+  await fill('[name=name]', 'Test workshop');
+  const logo = '#art .asset:nth-child(2)';
+  await selectImage(logo + ' input', 2400, 600, true);
+  await checkPage('phone logo crop');
+  await saveCrop();
+  await closeCrop();
+  await selectImage('#art input', 16, 32);
+  await saveCrop();
+  await closeCrop();
+  await checkPage('unpublished artwork');
+  await click('#art .primary');
+  await text('#art', 'published');
+  await until('document.querySelector("#switcher .mark").naturalWidth === 16', 'header mark');
+  if (!await evaluate(`(() => {
+    const context = document.createElement('canvas').getContext('2d');
+    context.drawImage(document.querySelector('#switcher .mark'), 0, 0);
+    return context.getImageData(0, 0, 1, 1).data[3] === 0 && context.getImageData(9, 0, 1, 1).data[3] === 255;
+  })()`)) throw new Error('Workshop mark lost transparency');
+  // The newly inherited mark changes the logo's ETag while its draft stays put.
+  await visible(logo + ' .primary');
+  await until(selector(logo + ' img') + '.naturalWidth === 16', 'inherited mark with a staged logo');
+  await click(logo + ' .primary');
+  await text(logo, 'published');
+  await until(selector(logo + ' img') + '.naturalWidth === 2048 && ' +
+    selector(logo + ' img') + '.naturalHeight === 512', 'published logo proportions');
+  await click(logo + ' [type=button]');
+  await text(logo, 'reset');
+  await click('#art [type=button]');
+  await text('#art .asset:first-child', 'reset');
+  await click('#settings .primary');
+  await text('.brand', 'Test workshop');
+  await visible('#settings');
+  await until(`document.querySelector('meta[name=theme-color]').content === '#ffffee' &&
+    getComputedStyle(document.querySelector('#settings .primary')).color === 'rgb(0, 0, 0)'`, 'saved accent');
+  await click('#settings .color-field button');
+  await click('#settings .primary');
+  await until(`document.querySelector('meta[name=theme-color]')?.content === '#1f4a38'`, 'cleared accent');
+  await visible('#settings');
+  await click('.settings-home');
+  await section('contact');
+  const contactEmail = '#settings input[name=email][type=email][data-1p-ignore]';
+  await fill(contactEmail, 'workshop@example.com');
+  await click('#settings .primary');
+  await text('#settings [role=status]', 'saved');
+  await click('.settings-home');
+  await section('defaults');
+  await fill('[name=registration_warning_days]', '0');
+  await click('#settings .primary');
+  await text('#settings [role=status]', 'saved');
+  if (await evaluate(selector('[name=registration_warning_days]') + '.value') !== '0') throw new Error('Lost zero');
+  await fill('[name=registration_warning_days]', '');
+  await click('#settings .primary');
+  await text('#settings [role=status]', 'saved');
+  await click('.settings-home');
+  await section('contact');
+  if (await evaluate(selector(contactEmail) + '.value') !== 'workshop@example.com') throw new Error('Lost workshop email');
+  await click('.settings-home');
+  await section('identity');
+  // Simulate a second administrator editing the settings after this page loaded.
+  await evaluate(`import('/app/shell.js').then(async ({request, read}) => {
+    const {version} = await read('site/settings');
+    await request('site/settings', {method: 'PATCH', version, value: {short_name: 'Bay'}});
+  })`);
+  await fill('[name=short_name]', 'Conflict');
+  await click('#settings .primary');
+  await text('#settings [role=status]', 'changed');
+  await click('.masthead .brand');
+  await until('document.querySelector("meta[name=application-name]")?.content === "Bay"', 'preserved concurrent settings');
+  await atHome('#vehicles a');
+  await visible('.toolbar .brand span');
+  await text('.toolbar .brand span', 'Bay');
+  if (await evaluate('document.querySelector(".toolbar .brand strong").offsetWidth')) throw new Error('Long name on phone');
+}
+
+async function viewer(invite) {
+  await profile('#logout');
+  await atHome('#personal');
+  await text('.brand', 'Test workshop');
+  await call('Emulation.setUserAgentOverride', {userAgent: 'Unknown test browser'});
+  await navigate(invite);
+  await visible('#recovery');
+  await text('form button', 'Create passkey');
+  await signin();
+  await text('#role', 'Viewer');
+  if (await evaluate('!!document.querySelector("#avatar img")')) throw new Error('Previous account picture persisted');
+  // Device tint survives a change of account. The viewer uses the light canvas.
+  await click('#switcher');
+  await checkTint('All rows', 50, 'rgb(188, 166, 240)');
+  await profile('a[href="/app/preferences"]');
+  await section('vehicles');
+  await text('#order-summary', 'Alphabetical');
+  await mode('recent');
+  await ordered(1, 'Test coupe');
+  await click('.settings-home');
+  await text('#order-summary', 'Recent');
+  await section('profile');
+  await savePicture(128);
+  await checkPage('viewer profile picture');
+  await security();
+  await visible('#avatar img');
+  await text('#browsers', 'Shared');
+  await text('#browsers', 'Web browser');
+  await text('#passkeys', 'Used for this sign-in');
+  if (await evaluate('document.querySelector("main").textContent.includes("Workshop key")')) throw new Error('Another account’s passkey shown');
+  await click('.masthead .brand');
+  await atHome('#vehicles a');
+  if (!await evaluate(selector('#site-link') + '.hidden')) throw new Error('Viewer admin link');
+  await click('#vehicles a');
+  await text('#files', 'b.txt');
+  await text('#entries', 'A note from the workshop');
+  await visible('main');
+  if (await evaluate(`['#attach', '#write', '#customize', '#edit-color', '#edit-thumbnail', '#log-fillup'].some(css => document.querySelector(css).offsetWidth)`)) {
+    throw new Error('Viewer write control');
+  }
+  await click('#last-work');
+  await text('#activity', 'Winter service');
+  await click('#activity a.activity-row');
+  await text('#work-files', 'Workshop invoice');
+  await text('#work-state', 'Complete');
+  await checkPage('viewer work record');
+  await click('#vehicle-link');
+  await visible('#fuel-history[href]');
+  await click('#fuel-history');
+  await text('#fills', 'CAD');
+  await visible('main');
+  if (!await evaluate(selector('#log-fillup') + '.hidden')) throw new Error('Viewer can log a fillup');
+  await navigate(await evaluate('location.href') + '/new');
+  await text('#status', 'Only members');
+  if (await evaluate(selector('#fillup') + '.offsetWidth')) throw new Error('Viewer saw the fillup form');
+  await navigate(origin + '/app/accounts');
+  await text('#status', 'Only administrators');
+  if (await evaluate('location.pathname') !== '/app/settings/accounts') throw new Error('Lost Accounts redirect');
+  // Revoke the session outside the UI, as if signed out in another tab.
+  await evaluate("import('/app/shell.js').then(async ({request}) => { await request('auth/logout', {method:'POST'}); })");
+  await profile('#logout');
+  await visible('#continue');
+  if (await evaluate("document.querySelector('main > *, #identity > *, #workspace > *') !== null")) {
+    throw new Error('Private page survived a stale session');
+  }
+  await click('#continue');
+  await atHome('#personal');
+  await navigate(origin + '/app/preferences/security');
+  await atHome('#personal');
+  await click('form button');
+  await visible('#passkeys');
+  if (!await evaluate("document.title.startsWith('Sign-in and security · Personal settings · ')")) throw new Error('Section title');
+  if (await evaluate('location.pathname') !== '/app/preferences/security') throw new Error('Lost sign-in destination');
+}
+
+await run(async () => {
+  await phone();
+  await profile('a[href="/app/preferences"]');
+  await section('profile');
+  await savePicture(96);
+  await security();
+  await click('#passkeys button');
+  await fill('#label', 'Workshop key');
+  await click('#rename .primary');
+  await text('#passkeys', 'Workshop key');
+  await click('.settings-home');
+  await section('appearance');
+  await click('#appearance input[value=dark]');
+  await text('#theme-summary', 'Dark');
+  await until('document.documentElement.style.colorScheme === "dark"', 'dark appearance');
+  const invite = await inviteViewer();
+  await workshopSettings();
+  await coupe();
+  // Write fresh evidence before changing accounts. The viewer can read
+  // this vehicle's history without being offered any write controls.
+  await evaluate(`import('/app/shell.js').then(async ({creator, request}) => {
+    const vehicle_id = location.pathname.split('/').pop();
+    const body = new FormData();
+    body.set('file', new File(['sample'], 'b.txt'));
+    const response = await request('media', {method: 'POST', key: crypto.randomUUID(), body});
+    await creator('media-attachments')({vehicle_id, media_id: (await response.json()).id});
+    await creator('fuel-fills')({vehicle_id, filled_on: '2026-01-02', volume: 25, volume_unit: 'L',
+      currency: 'CAD', cost: 10});
+    await creator('logbook-entries')({vehicle_id, occurred_on: '2026-01-05', body: 'A note from the workshop'});
+  })`);
+  await click('#switcher');
+  await click('#tune');
+  await visible('#picker-drawer:not([inert]) #tint');
+  await until('document.querySelector("#picker-drawer").offsetHeight >= 63', 'touch slider');
+  await touch('touchStart', '#tint');
+  await touch('touchEnd');
+  await until('document.querySelector("#tint").valueAsNumber === 50', 'touch tint adjustment');
+  await viewer(invite);
+});

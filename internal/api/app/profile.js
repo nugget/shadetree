@@ -1,4 +1,5 @@
-import {$, Notice, refreshPicture, report, request} from './shell.js';
+import {runSave} from './forms.js';
+import {$, Notice, refreshPicture, report, request, setStatus} from './shell.js';
 import {startPersonal} from './personal.js';
 import {imagePicker} from './image.js';
 
@@ -17,7 +18,7 @@ startPersonal(() => {
       version = picture.version;
       remove.hidden = !picture.present;
       fields.disabled = false;
-      status.textContent = message;
+      setStatus(status, message);
       return version;
     } catch {
       report(new Notice(message ? message + ' Reload to see the current picture.' :
@@ -29,8 +30,7 @@ startPersonal(() => {
     if (!version || fields.disabled) return;
     if (!file && !confirm('Remove your profile picture?')) return;
     fields.disabled = true;
-    status.textContent = '';
-    status.classList.remove('error');
+    setStatus(status);
     try {
       await request('me/picture', {
         method: file ? 'PUT' : 'DELETE', version, body: file
@@ -57,6 +57,6 @@ startPersonal(() => {
     title: 'Profile picture', description: 'Your picture is saved as a square and shown in a circle.',
     action: 'Save picture', shape: 'avatar', limit: 640, save: change, status
   });
-  remove.onclick = () => change().catch(error => report(error, status));
+  remove.onclick = () => runSave(form, status, () => change());
   refresh();
 });

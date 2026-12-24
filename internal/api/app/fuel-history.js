@@ -1,7 +1,8 @@
+import {field, pagedList} from './records.js';
 import {calendar, quantity, sourceInstant} from './format.js';
 import {startVehiclePage} from './vehicles.js';
-import {attachment} from './media.js';
-import {$, element, read, report, setStatus} from './shell.js';
+import {attachment, fileThumbnails} from './media.js';
+import {$, element, read} from './shell.js';
 import {describeFill, fillPage, logLink} from './fuel.js';
 
 function cell(label, value, detail) {
@@ -29,8 +30,7 @@ function details(fill) {
     ['Payment', [fill.payment_source, fill.payment_wallet].filter(Boolean).join(' · ')],
     ['Notes', fill.notes]
   ]) {
-    if (!value) continue;
-    list.append(element('dt', label), element('dd', value));
+    field(list, label, value);
   }
   return list;
 }
@@ -41,28 +41,14 @@ function evidence(item, id) {
   const more = element('button', 'Show older files');
   const status = element('p');
   status.setAttribute('role', 'status');
-  let offset = 0;
-  async function load() {
-    setStatus(status, 'Checking for attachments…');
-    more.disabled = true;
-    try {
-      const {data} = await read('fuel-fills/' + id + '/media-attachments?offset=' + offset);
-      list.append(...data.attachments.map(attachment));
-      offset = data.next_offset;
-      setStatus(status);
-      more.textContent = 'Show older files';
-      more.hidden = offset == null;
-    } catch (error) {
-      report(error, status);
-      more.hidden = false;
-      more.textContent = 'Retry files';
-    } finally {
-      more.disabled = false;
-    }
-  }
   more.hidden = true;
-  more.onclick = load;
   item.append(list, status, more);
+  const load = pagedList({
+    list, status, more, label: 'fillup files', empty: 'No files attached.',
+    ...fileThumbnails,
+    fetchPage: offset => read('fuel-fills/' + id + '/media-attachments?offset=' + offset),
+    rows: data => data.attachments.map(attachment)
+  });
   load();
 }
 
@@ -87,31 +73,11 @@ function row(fill) {
 
 startVehiclePage(async ({id}, user) => {
   logLink(id, user);
-  const list = $('#fills');
-  const more = $('#older-fills');
-  const status = $('#fuel-status');
-  let offset = 0;
-  async function load() {
-    more.disabled = true;
-    setStatus(status);
-    try {
-      const {data} = await fillPage(id, offset);
-      const rows = data.fills.map(row);
-      list.append(...rows);
-      $('.fill-heading').hidden = !list.childElementCount;
-      if (!list.childElementCount) list.append(element('p', 'No fillups recorded yet.', 'muted'));
-      if (offset) rows[0]?.querySelector('summary').focus();
-      offset = data.next_offset;
-      more.hidden = offset == null;
-      more.textContent = 'Show older fillups';
-    } catch (error) {
-      report(error, status);
-      more.hidden = false;
-      more.textContent = 'Retry';
-    } finally {
-      more.disabled = false;
-    }
-  }
-  more.onclick = load;
+  const load = pagedList({
+    list: $('#fills'), more: $('#older-fills'), status: $('#fuel-status'), label: 'fuel history',
+    fetchPage: offset => fillPage(id, offset), rows: data => data.fills.map(row),
+    empty: 'No fillups recorded yet.',
+    rendered(data, hasRows) { $('.fill-heading').hidden = !hasRows; }
+  });
   await load();
 });

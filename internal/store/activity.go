@@ -51,11 +51,13 @@ type ActivityCount struct {
 
 // ActivityPage contains up to [HistoryPageSize] matching entries. Counts
 // always describe the entire visible history in the same database snapshot.
-// A nil NextOffset indicates the last page.
+// PreviousOffset and NextOffset are absent at the beginning and end,
+// respectively. A previous offset of zero links back to the first page.
 type ActivityPage struct {
-	Activity   []ActivityEntry `json:"activity"`
-	Counts     []ActivityCount `json:"counts"`
-	NextOffset *int            `json:"next_offset,omitempty"`
+	Activity       []ActivityEntry `json:"activity"`
+	Counts         []ActivityCount `json:"counts"`
+	PreviousOffset *int            `json:"previous_offset,omitempty"`
+	NextOffset     *int            `json:"next_offset,omitempty"`
 }
 
 // Keep this index narrow. Scan a vehicle's dates and IDs once, then enrich
@@ -180,6 +182,10 @@ func VehicleActivity(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID, filt
 		filter.Sort, HistoryPageSize+1, filter.Offset).Scan(&result.Activity, &result.Counts)
 	if err != nil {
 		return ActivityPage{}, recordError(err)
+	}
+	if filter.Offset > 0 {
+		previous := max(0, filter.Offset-HistoryPageSize)
+		result.PreviousOffset = &previous
 	}
 	result.Activity, result.NextOffset, err = page(result.Activity, filter.Offset)
 	// PostgreSQL's JSON aggregate bypasses the UTC timestamp codec used by

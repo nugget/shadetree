@@ -1,5 +1,6 @@
+import {pagedList} from './records.js';
 import {monthHeading, quantity, rangeLabel} from './format.js';
-import {$, element, pageSignal, read, report} from './shell.js';
+import {$, element, pageSignal, read} from './shell.js';
 import {startVehiclePage} from './vehicles.js';
 import {activityRow, kinds, total} from './activity.js';
 
@@ -59,55 +60,62 @@ function controls(counts, params) {
   sort.value = params.get('sort') || 'newest';
 }
 
-function show(data, params, id) {
-  const offset = Number(params.get('offset'));
-  const count = total(data.counts, params.get('kind'), params.get('year'));
-  const end = offset + data.activity.length;
-  controls(data.counts, params);
-  range.textContent = data.activity.length ? rangeLabel(offset + 1, end, count) : 'No matching records';
+function activityRows(data, params, id) {
   const added = params.get('sort') === 'added';
-  list.replaceChildren();
+  const rows = [];
   let section;
   for (const item of data.activity) {
     const month = monthHeading(added ? item.recorded_at : item.day, added);
     if (month !== section) {
       section = month;
-      list.append(element('h2', (added ? 'Added in ' : '') + month));
+      rows.push(element('h2', (added ? 'Added in ' : '') + month));
     }
-    list.append(activityRow(item, id, added, params));
+    rows.push(activityRow(item, id, added, params));
   }
-  if (!data.activity.length) {
-    const all = element('a', 'Show all activity');
-    all.href = '#';
-    list.append(all);
+  return rows;
+}
+
+function show(data, hasRows, params) {
+  const offset = Number(params.get('offset'));
+  const count = total(data.counts, params.get('kind'), params.get('year'));
+  controls(data.counts, params);
+  range.textContent = hasRows ? rangeLabel(offset + 1, offset + data.activity.length, count) : 'No matching records';
+  for (const [selector, cursor] of [['#prev-page', data.previous_offset], ['#next-page', data.next_offset]]) {
+    $(selector).hidden = cursor == null;
+    $(selector).href = link(params, 'offset', cursor);
   }
-  $('#prev-page').hidden = !offset;
-  $('#prev-page').href = link(params, 'offset', Math.max(0, offset - 50));
-  $('#next-page').hidden = data.next_offset == null;
-  $('#next-page').href = link(params, 'offset', data.next_offset);
 }
 
 startVehiclePage(async ({id}) => {
-  let current;
-  async function load() {
-    const params = filters();
-    const moving = document.activeElement.closest('.paging, .kind-list, .activity-list');
-    const pending = current = read('vehicles/' + id + '/activity?' + params);
-    list.replaceChildren();
-    range.textContent = '';
-    status.classList.remove('error');
-    status.textContent = 'Loading activity…';
-    $('#prev-page').hidden = $('#next-page').hidden = true;
-    try {
-      const {data} = await pending;
-      if (pending !== current || pageSignal.aborted) return;
-      show(data, params, id);
+  let showing;
+  let moving;
+  const page = pagedList({
+    list, status, label: 'activity',
+    fetchPage(params) {
+      moving = document.activeElement.closest('.paging, .kind-list, .activity-list');
+      // Keep the last page during a retry, but never show another filter's results.
+      const selection = link(params, 'offset', null);
+      if (selection !== showing) {
+        list.replaceChildren();
+        range.textContent = '';
+      }
+      showing = selection;
+      $('#prev-page').hidden = $('#next-page').hidden = true;
+      return read('vehicles/' + id + '/activity?' + params);
+    },
+    rows: (data, params) => activityRows(data, params, id),
+    empty() {
+      const all = element('a', 'Show all activity');
+      all.href = '#';
+      return all;
+    },
+    rendered(data, hasRows, params) {
+      show(data, hasRows, params);
       if (moving && document.activeElement === document.body) range.focus({preventScroll: true});
-      status.textContent = '';
-    } catch (error) {
-      if (pending === current) report(error, status);
+      return range;
     }
-  }
+  });
+  const load = () => page(filters());
   for (const [select, key] of [[year, 'year'], [kind, 'kind'], [sort, 'sort']]) {
     select.onchange = () => { location.hash = link(filters(), key, select.value); };
   }

@@ -82,7 +82,7 @@ export function sectionLoader(status, label, fetchData, render, unavailable) {
       retry.onclick = () => load(...args);
       retry.removeAttribute('aria-disabled');
       retry.hidden = false;
-      unavailable?.();
+      unavailable?.(retry);
     }
   };
 }

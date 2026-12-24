@@ -1,5 +1,7 @@
+import {copyText} from './records.js';
+import {onSave, runSave} from './forms.js';
 import {roles, timestamp} from './format.js';
-import {$, creator, element, pageAction, read, report, request, sectionLoader, setPerson, setStatus} from './shell.js';
+import {$, creator, element, pageAction, read, request, sectionLoader, setPerson, setStatus} from './shell.js';
 import {startWithPicker} from './vehicles.js';
 
 const list = 'admin/users';
@@ -7,7 +9,7 @@ const editor = $('#editor');
 const form = $('#profile');
 const delivery = $('#delivery');
 const message = $('#editor [role=status]');
-let busy = false;
+const controls = form.parentElement;
 
 function access(user) {
   if (user.disabled) return 'Disabled';
@@ -24,35 +26,11 @@ function deliver(user, link) {
   delivery.showModal();
 }
 
-$('#copy').onclick = async () => {
-  const status = $('#delivery [role=status]');
-  try {
-    await navigator.clipboard.writeText($('#secret').value);
-    status.textContent = 'Copied.';
-  } catch {
-    $('#secret').select();
-    status.textContent = 'Copy the selected link manually.';
-  }
-};
+copyText($('#copy'), $('#delivery [role=status]'), $('#secret'), 'Copied.', 'Copy the selected link manually.');
 $('#done').onclick = () => delivery.close();
 delivery.onclose = () => { $('#secret').value = ''; };
 $('#close').onclick = () => editor.close();
-editor.oncancel = event => { if (busy) event.preventDefault(); };
-
-async function run(operation) {
-  if (busy) return;
-  busy = true;
-  const buttons = document.querySelectorAll('main button:not(:disabled)');
-  buttons.forEach(button => { button.disabled = true; });
-  try {
-    await operation();
-  } catch (error) {
-    report(error, editor.open ? message : undefined);
-  } finally {
-    buttons.forEach(button => { button.disabled = false; });
-    busy = false;
-  }
-}
+const run = operation => runSave(controls, message, operation);
 
 startWithPicker(async actor => {
   const refresh = sectionLoader($('#users-status'), 'the account list', () => read(list), ({data}) => {
@@ -67,13 +45,14 @@ startWithPicker(async actor => {
       }
       const manage = element('button', 'Manage');
       manage.setAttribute('aria-label', 'Manage ' + user.username);
-      manage.onclick = () => run(() => open(user.id));
+      manage.onclick = () => manageAccount(user.id);
       row.append(label, element('span', roles[user.role]), element('span', access(user)), manage);
       return row;
     }));
     return $('#users button') || $('#add');
   });
 
+  const manageAccount = id => runSave($('#users').parentElement, undefined, () => open(id));
   const open = pageAction(async id => {
     const path = list + '/' + id;
     const {data: user, version} = id ? await read(path) : {data: {}};
@@ -99,24 +78,22 @@ startWithPicker(async actor => {
 
     async function change(method, suffix, value) {
       await request(path + suffix, {method, version, value});
-      editor.close();
       await refresh();
+      editor.close();
     }
 
-    form.onsubmit = event => {
-      event.preventDefault();
+    onSave(form, message, async () => {
       const {username, display_name, role} = form.elements;
       const value = {username: username.value.trim(), display_name: display_name.value.trim(), role: role.value};
       if (pending && (value.username !== user.username || value.role !== user.role) &&
           !confirm('Changing the username or role cancels the outstanding link. Continue?')) return;
-      run(async () => {
-        if (id) return change('PUT', '', value);
-        const created = await create(value);
-        editor.close();
-        await refresh();
-        if (editor.isConnected) await open(created);
-      });
-    };
+      if (id) return change('PUT', '', value);
+      const created = await create(value);
+      await refresh();
+      editor.close();
+      // Keep the account list locked during the handoff to the new profile.
+      if (editor.isConnected) await manageAccount(created);
+    }, controls);
     $('#toggle').onclick = () => {
       const action = user.disabled ? 'Restore access for ' + user.username + '?' :
         'Disable ' + user.username + '? This revokes all sessions, tokens and pending links. Work history is preserved.';
@@ -133,11 +110,13 @@ startWithPicker(async actor => {
       run(async () => {
         const response = await request(path + (user.has_passkey ? '/recover' : '/invite'), {method: 'POST', version});
         deliver(user, await response.json());
-        await refresh();
+        // The delivery dialog can close before the list reloads. Release
+        // the old editor now so another account can use it immediately.
+        refresh();
       });
     };
     editor.showModal();
   }, id => 'account:' + id);
-  $('#add').onclick = () => run(() => open());
+  $('#add').onclick = () => manageAccount();
   await refresh();
 }, true);

@@ -139,6 +139,14 @@ types and nullability. The [grant test](../internal/store/grants_test.go)
 compares actual insert and update permissions with the generated lists.
 Exercise new fields through both the API and a direct read by column name.
 
+The [archive checks](../internal/store/coverage_test.go) compare the startup
+ownership list with the migrated tables and views. For each foreign key to
+an odometer reading or event, they check the columns used by the active
+reference view. The [vehicle history test](../internal/api/activity_coverage_test.go)
+uses vehicle and attachment foreign keys to exercise timeline rows and
+their evidence. Add a synthetic record for each new source. Explain any
+exceptions in the test.
+
 Preserve the order and JSON encoding of existing Go fields. Retry receipts
 and ETags depend on the encoded values, including field order. Reordering
 keys in a client request is safe because the API decodes it first.
@@ -573,6 +581,11 @@ request excludes odometer and thumbnail links. JSON requests allow explicit
 `null` for pointer fields. Responses omit those fields when their values are unknown.
 `just test` compares the documented operations with the registered routes
 and submits the write examples to the handlers against PostgreSQL.
+The [route test](../internal/api/routes_test.go) checks both server modes.
+Only the listed pages, assets, reference files and local probe can bypass
+the route maps. Every JSON write must reject oversized bodies (413) and
+unsupported content types (415). Versioned writes must also reject a
+missing `If-Match` (428).
 
 The binary embeds the document and [Scalar explorer](install.md#interactive-api-reference).
 Requests use the current origin. The page disables credential persistence
@@ -1648,6 +1661,10 @@ images, native decoder tests and both Compose configurations. Run `just install-
 to exercise a fresh install and restore. The Go version in `go.mod`
 must match the pinned Docker builder. Lint and vulnerability tooling live in
 separate modules under `tools/`.
+
+The browser and renderer checks require a passing result from
+`TestBrowserWorkflow` and `TestNativeRenderer`, respectively. A skipped
+test or an empty selection fails the gate.
 
 The same gate runs `just web-lint` and `just browser-check`. Keep the
 required GitHub check named **Go CI**. The [web tools](../tools/_web)

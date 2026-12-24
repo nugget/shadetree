@@ -110,9 +110,11 @@ commit messages, pull requests, issues, and release notes.
 - Declare archive roles in `server.archiveRoutes`, browser authentication
   modes and roles in `server.webRoutes` and public identity reads in
   `server.publicRoutes`. Update
-  `internal/api/openapi.json` with synthetic examples in the same PR. Run
-  `just openapi` after changing wire types or route permissions. Keep the public Scalar reference
-  self-hosted, same-origin and free of saved credentials.
+  `internal/api/openapi.json` with synthetic examples in the same PR.
+  Register all handlers through `routeMux`. List new public pages and assets
+  in the route tests. Run `just openapi` after changing wire types or route
+  permissions. Keep the public Scalar reference self-hosted, same-origin
+  and free of saved credentials.
 - Keep original bytes separate from metadata. Serve downloads as binary
   attachments. Keep client-supplied names and types out of response headers.
   Preserve original bytes and attachment destinations on correction.
@@ -222,7 +224,9 @@ commit messages, pull requests, issues, and release notes.
   Keep the vehicle overview consistent with the reminder meter rules,
   registration coverage and the active squawk queue. Keep source dates
   separate from filing times. Count an odometer reading shown with a
-  same-day record only once in the activity timeline.
+  same-day record only once in the activity timeline. Add a synthetic
+  fixture for new vehicle records and evidence targets in
+  `internal/api/activity_coverage_test.go`. Explain exceptions in the tests.
   Open work rows at `/app/work/{id}`. Keep the timeline filters on return.
   Follow explicit links for visit evidence. Distinguish each visit's
   squawk outcomes from the current restrictions on the vehicle.
@@ -302,6 +306,8 @@ commit messages, pull requests, issues, and release notes.
   before every push. Do not rely on GitHub CI to find what can be caught locally.
 - Run `just install-check` for changes to first boot, the rewrite stack or
   recovery. It creates and removes two disposable Compose projects.
+- Keep the test names in `browser-check` and `preview-check` current.
+  Both recipes require a passing result from the named test.
 - `just preview-check` runs the native renderer tests in the isolated
   image as part of `just ci`. Keep both Dockerfile Go builders aligned.
 - `just ci` includes `just web-lint` and `just browser-check`. Use Node.js

@@ -265,7 +265,7 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 
 		"GET /api/v1/media":         {store.Admin, s.uploads},
 		uploadPattern:               {uploadRole, s.upload},
-		"GET /api/v1/media/{id}":    {store.Viewer, readRecord(s, store.Media)},
+		"GET /api/v1/media/{id}":    {store.Viewer, s.readMedia},
 		"PUT /api/v1/media/{id}":    {store.Member, editRecord(s, store.ReplaceMetadata)},
 		"DELETE /api/v1/media/{id}": {store.Admin, withdrawRecord(s, store.WithdrawMedia)},
 		downloadPattern:             {store.Viewer, s.download},

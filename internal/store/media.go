@@ -41,10 +41,27 @@ type Original struct {
 	SHA256   string `json:"sha256"`
 }
 
-// Media returns a visible original's description and version for
-// [ReplaceMetadata]. Use [Content] for a separate download.
-func Media(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (Original, string, error) {
-	return original(ctx, db, id, false)
+// MediaInfo combines the original metadata with the first five bytes for
+// signature detection and the sole vehicle in whose history it appears.
+// VehicleID is invalid for zero or multiple vehicles.
+type MediaInfo struct {
+	Original
+	Prefix    []byte      `json:"-"`
+	VehicleID pgtype.UUID `json:"-"`
+}
+
+// Media returns a visible file and the version used by [ReplaceMetadata].
+// Link changes do not invalidate metadata edits. Use [Content] to download.
+func Media(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (MediaInfo, string, error) {
+	const query = "SELECT " + originalColumns + `,substring(m.content FROM 1 FOR 5),(` +
+		singleMediaVehicle + `) FROM public.media m WHERE m.id=$1 AND m.deleted IS NULL`
+	var info MediaInfo
+	dest := append(originalDest(&info.Original), &info.Prefix, &info.VehicleID)
+	if err := db.QueryRow(ctx, query, id).Scan(dest...); err != nil {
+		return MediaInfo{}, "", recordError(err)
+	}
+	version, err := recordVersion(id, info.Original)
+	return info, version, err
 }
 
 const originalColumns = metadataColumns + ",m.byte_size,encode(m.sha256,'hex')"

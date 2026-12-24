@@ -33,6 +33,15 @@ func post(t *testing.T, h http.Handler, path, body string, status int) []byte {
 	if status != 200 && rec.Body.Len() != 0 {
 		t.Fatal("renderer disclosed error details")
 	}
+	if status == 200 && strings.HasPrefix(body, "%PDF-") && path != "/render/320" {
+		page := "1"
+		if strings.HasSuffix(path, "?page=2") {
+			page = "2"
+		}
+		if rec.Header().Get(preview.PageHeader) != page || rec.Header().Get(preview.PagesHeader) != "2" {
+			t.Fatal("wrong PDF page or total count")
+		}
+	}
 	return rec.Body.Bytes()
 }
 
@@ -40,7 +49,9 @@ func TestRendererInputs(t *testing.T) {
 	t.Parallel()
 	h := handler(slog.New(slog.DiscardHandler))
 	post(t, h, "/render/321", "data", 400)
-	post(t, h, "/render/320?page=2", "data", 400)
+	for _, path := range []string{"/render/320?page=2", "/render/2048?page=0", "/render/2048?page=2&page=3", "/render/2048?page=2,foo", "/render/4096?size=1"} {
+		post(t, h, path, "data", 400)
+	}
 	post(t, h, "/render/320", "", 422)
 	post(t, h, "/render/2048", "<svg></svg>", 422)
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/render/320", nil)
@@ -128,6 +139,9 @@ func TestNativeRenderer(t *testing.T) {
 	if err := png.Encode(&pngData, pixels); err != nil {
 		t.Fatal(err)
 	}
+	post(t, h, "/render/2048?page=3", twoPages(), 422)
+	post(t, h, "/render/2048?page=2", pngData.String(), 422)
+	post(t, h, "/render/4096", jpg.String(), 422)
 	// Little-endian EXIF with orientation 6 (rotate 90 degrees clockwise).
 	const orientation = "\xff\xe1\x00\x22Exif\x00\x00II\x2a\x00\x08\x00\x00\x00\x01\x00\x12\x01\x03\x00\x01\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00\x00"
 	rotated := jpg.String()[:2] + orientation + jpg.String()[2:]
@@ -136,6 +150,8 @@ func TestNativeRenderer(t *testing.T) {
 		width, height        int
 	}{
 		{"PDF detail", "/render/2048", twoPages(), 1583, 2048},
+		{"PDF second page", "/render/2048?page=2", twoPages(), 2048, 2048},
+		{"PDF zoom", "/render/4096?page=2", twoPages(), 4096, 4096},
 		{"PDF thumbnail", "/render/320", twoPages(), 247, 320},
 		{"rotated JPEG", "/render/320", rotated, 160, 320},
 		{"HEIC", "/render/2048", string(heic), 64, 32},
@@ -152,7 +168,11 @@ func TestNativeRenderer(t *testing.T) {
 			}
 			if strings.HasPrefix(tc.name, "PDF") {
 				r, g, b, _ := img.At(20, 20).RGBA()
-				if r < 60000 || g > 1000 || b > 1000 {
+				if strings.HasSuffix(tc.path, "?page=2") {
+					if r < 60000 || g < 60000 || b < 60000 {
+						t.Fatal("expected the blank second page")
+					}
+				} else if r < 60000 || g > 1000 || b > 1000 {
 					t.Fatal("expected the red first page")
 				}
 			}

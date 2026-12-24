@@ -5,6 +5,7 @@
   <div class="row">
     <h1 id="filename">Original file</h1>
     <div class="actions">
+      <button id="open-pdf" class="primary" hidden>Open PDF <span aria-hidden="true">↗</span><span class="sr-only"> in a new tab</span></button>
       <button id="download" class="primary">Download original</button>
       <button id="copy-reference">Copy for agent</button>
     </div>
@@ -18,7 +19,44 @@
         <button id="zoom" aria-controls="preview" hidden>Actual size</button>
       </div>
       <p id="preview-status" class="muted" role="status">Loading preview…</p>
-      <div class="preview" id="preview" hidden></div>
+      <div class="reader" id="reader">
+        <div class="row reader-controls" hidden>
+          <div class="actions">
+            <button type="button" id="previous-page" aria-label="Previous page" title="Previous page">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+            </button>
+            <input id="page-number" aria-label="Page number" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" value="1">
+            <span class="muted">of <span id="page-count"></span></span>
+            <button type="button" id="next-page" aria-label="Next page" title="Next page">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+            </button>
+          </div>
+          <div class="actions">
+            <button id="zoom-out" aria-label="Zoom out" title="Zoom out">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg>
+            </button>
+            <select id="scale" aria-label="Page zoom">
+              <option value="width">Fit width</option>
+              <option value="page">Fit page</option>
+              <option value="50">50%</option>
+              <option value="75">75%</option>
+              <option value="125">125%</option>
+              <option value="150">150%</option>
+              <option value="200">200%</option>
+              <option value="300">300%</option>
+              <option value="400">400%</option>
+            </select>
+            <button id="zoom-in" aria-label="Zoom in" title="Zoom in">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+            </button>
+            <button id="expand" aria-label="Expand reader" title="Expand reader">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="preview" id="preview" hidden></div>
+      </div>
+      <dialog class="reader-dialog" aria-label="PDF reader"></dialog>
       <button id="retry-preview" hidden>Retry preview</button>
     </section>
     <section class="panel stack" aria-labelledby="original-title">

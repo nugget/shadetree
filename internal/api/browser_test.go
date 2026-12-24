@@ -20,10 +20,14 @@ import (
 
 func TestBrowserPages(t *testing.T) {
 	t.Parallel()
-	b, _, _ := webFixture(t)
+	b, owner, _ := webFixture(t)
+	// Use a distinctive marker that cannot match the public PDF reader controls.
+	if _, err := store.AddUser(t.Context(), owner, "private-reader", store.Viewer); err != nil {
+		t.Fatal(err)
+	}
 	off := New(nil, slog.New(slog.DiscardHandler))
 	for _, path := range []string{
-		"/", "/app/vehicle/" + carID, "/app/media/" + carID, "/app/media.js", "/app/file.js",
+		"/", "/app/vehicle/" + carID, "/app/media/" + carID, "/app/media.js", "/app/file.js", "/app/reader.js",
 		"/app/preferences", "/app/preferences/profile", "/app/preferences/appearance", "/app/preferences/security",
 		"/app/preferences/vehicles", "/app/profile.js", "/app/personal.js", "/app/order.js", "/app/reorder.js", "/app/settings.css",
 		"/app/settings", "/app/settings/identity", "/app/settings/contact", "/app/settings/defaults", "/app/settings/accounts",
@@ -41,7 +45,7 @@ func TestBrowserPages(t *testing.T) {
 			continue
 		}
 		if h.Get("Cache-Control") != "no-store" || !strings.Contains(rec.Body.String(), "<main hidden>") ||
-			strings.Contains(rec.Body.String(), "reader") || strings.Contains(rec.Body.String(), carID) {
+			strings.Contains(rec.Body.String(), "private-reader") || strings.Contains(rec.Body.String(), carID) {
 			t.Fatalf("unexpected public content at %s", path)
 		}
 	}

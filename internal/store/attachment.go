@@ -95,7 +95,7 @@ type AttachmentEntry struct {
 	Original Original `json:"original"`
 }
 
-const visibleAttachments = `
+const attachmentSources = `
     FROM public.media_attachments a
     JOIN public.media m ON m.id=a.media_id
     LEFT JOIN public.expenses ex ON ex.id=a.expense_id AND ex.deleted IS NULL
@@ -111,8 +111,29 @@ const visibleAttachments = `
     LEFT JOIN public.measurement_sets s ON s.id=coalesce(a.measurement_set_id,x.measurement_set_id) AND s.deleted IS NULL
     LEFT JOIN public.tire_mountings tm ON tm.id=a.tire_mounting_id AND tm.deleted IS NULL
     LEFT JOIN public.tires t ON t.id=coalesce(a.tire_id,tm.tire_id) AND t.deleted IS NULL
-    LEFT JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id,g.vehicle_id,w.vehicle_id,q.vehicle_id,s.vehicle_id,p.vehicle_id,e.vehicle_id,l.vehicle_id,ex.vehicle_id)
+    LEFT JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id,g.vehicle_id,w.vehicle_id,q.vehicle_id,s.vehicle_id,p.vehicle_id,e.vehicle_id,l.vehicle_id,ex.vehicle_id)`
+
+const attachmentVisibility = `
     WHERE (t.id IS NOT NULL OR (v.id IS NOT NULL AND v.deleted IS NULL)) AND a.deleted IS NULL AND m.deleted IS NULL`
+
+const visibleAttachments = attachmentSources + attachmentVisibility
+
+// A tire follows every vehicle that used it. A mounting follows only
+// installations of that pairing. Share the rule in both directions.
+const tireVehicles = `SELECT car.id FROM public.wheel_installations i
+    JOIN public.tire_mountings b ON b.id=i.tire_mounting_id
+    JOIN public.vehicles car ON car.id=i.vehicle_id
+    WHERE car.deleted IS NULL AND i.deleted IS NULL AND b.deleted IS NULL
+    AND b.tire_id=t.id AND (a.tire_id IS NOT NULL OR b.id=a.tire_mounting_id)`
+
+// Stop once the file is ambiguous. Repeated links on one car count once.
+const singleMediaVehicle = `SELECT any_value(id) FROM (
+    SELECT DISTINCT linked.id` + attachmentSources + `
+    CROSS JOIN LATERAL (
+        SELECT v.id WHERE v.id IS NOT NULL
+        UNION ALL ` + tireVehicles + `
+    ) linked` + attachmentVisibility + ` AND a.media_id=$1 LIMIT 2
+) vehicles HAVING count(*)=1`
 
 const attachmentList = "SELECT a.id," + attachmentColumns + "," + originalColumns + visibleAttachments
 const attachmentOrder = " ORDER BY a.added DESC,a.id DESC LIMIT $2 OFFSET $3"
@@ -128,11 +149,8 @@ func scanAttachment(row pgx.CollectableRow) (AttachmentEntry, error) {
 // first. Tire and mounting evidence appears once per link on each vehicle
 // that used it. A nil next offset ends the [HistoryPageSize] pages.
 func AttachmentHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]AttachmentEntry, *int, error) {
-	const query = attachmentList + ` AND (v.id=$1 OR (t.id IS NOT NULL AND EXISTS(
-        SELECT FROM public.wheel_installations i JOIN public.tire_mountings b ON b.id=i.tire_mounting_id
-        JOIN public.vehicles car ON car.id=i.vehicle_id
-        WHERE car.id=$1 AND car.deleted IS NULL AND i.deleted IS NULL AND b.deleted IS NULL
-        AND b.tire_id=t.id AND (a.tire_id IS NOT NULL OR b.id=a.tire_mounting_id))))` + attachmentOrder
+	const query = attachmentList + ` AND (v.id=$1 OR (t.id IS NOT NULL AND EXISTS(` +
+		tireVehicles + ` AND car.id=$1)))` + attachmentOrder
 	return historyPage(ctx, db, vehicleID, offset, query, scanAttachment)
 }
 

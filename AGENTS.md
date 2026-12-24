@@ -121,7 +121,10 @@ commit messages, pull requests, issues, and release notes.
   from the database budget. Start the database write deadline after
   receiving the body.
 - Keep previews optional and authenticated. Check visibility before using
-  cached JPEGs and recheck access after rendering. Keep native decoders
+  cached JPEGs and recheck access after rendering. Key previews by digest,
+  size and page. Keep thumbnails on page one. Identify PDFs by signature.
+  On a file page select the sole vehicle in whose visible history the file
+  appears, otherwise select the fleet. Keep native decoders
   and temporary originals in the private renderer. Give it no archive
   credentials, persistent storage, proxy route or published port.
   Keep agent references free of credentials and submitted text.

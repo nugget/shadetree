@@ -313,6 +313,189 @@ async function checkTintStorage() {
   await atHome('#vehicles a');
 }
 
+// Give the browser's own viewer a valid document. The fixture renderer
+// separately supplies an 80-page response for the inline reader.
+function samplePDF() {
+  const pages = Array.from({length: 80}, (_, i) => (i + 3) + ' 0 R');
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [' + pages.join(' ') + '] /Count 80 >>',
+    ...pages.map((_, i) => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' +
+      (i === 1 || i === 77 ? '792 396' : '594 792') + '] /Resources << >> >>')
+  ];
+  let pdf = '%PDF-1.4\n';
+  let table = 'xref\n0 83\n0000000000 65535 f \n';
+  for (const [i, entry] of objects.entries()) {
+    table += String(pdf.length).padStart(10, '0') + ' 00000 n \n';
+    pdf += (i + 1) + ' 0 obj\n' + entry + '\nendobj\n';
+  }
+  return pdf + table + 'trailer\n<< /Size 83 /Root 1 0 R >>\nstartxref\n' + pdf.length + '\n%%EOF\n';
+}
+
+async function checkPDF() {
+  const file = await evaluate('location.href');
+  await visible('#preview img');
+  await text('#page-count', '80');
+  await visible('#open-pdf');
+  await checkPage('phone PDF with generic metadata');
+  if (await evaluate(`performance.getEntriesByType('resource').some(e =>
+    e.name.endsWith(location.pathname.replace('/app/', '/api/v1/') + '/content') ||
+    e.name.includes('/preview?page=80'))`)) throw new Error('Reader eagerly fetched the original or final page');
+  await click('#expand');
+  await visible('dialog[open] #preview:focus');
+  await touch('touchStart', '#next-page');
+  await touch('touchEnd');
+  await until('document.querySelector("#page-number").value === "2"', 'next page by touch');
+  await visible('[data-page="2"] img');
+  await touch('touchStart', '#zoom-in');
+  await touch('touchEnd');
+  await until('document.querySelector("#preview").scrollWidth > document.querySelector("#preview").clientWidth', 'touch zoom');
+  await checkPage('expanded PDF');
+  await evaluate('document.querySelector("#preview").focus()');
+  await press('PageDown', 34);
+  await until('document.querySelector("#page-number").value === "3"', 'page down');
+  await press('PageUp', 33);
+  await until('document.querySelector("#page-number").value === "2"', 'page up');
+  await press('Escape', 27);
+  await visible('#expand:focus');
+  // Interrupt just the last page. The rest of the document stays usable.
+  await evaluate(`{
+    const original = window.fetch;
+    window.fetch = (path, options) => {
+      if (path.includes('/preview?page=80&')) {
+        window.fetch = original;
+        return Promise.resolve(new Response(null, {status: 503}));
+      }
+      return original(path, options);
+    };
+    document.querySelector('#page-number').focus();
+  }`);
+  await call('Input.insertText', {text: '80'});
+  await press('Enter', 13);
+  await visible('[data-page="80"] button');
+  await checkPage('interrupted page');
+  await click('[data-page="80"] button');
+  await visible('[data-page="80"] img');
+  await until('document.querySelector("#next-page").disabled', 'last page');
+  // Hold the next prefetch until the viewport moves. Its decode can
+  // finish before the browser delivers the corresponding scroll event.
+  await visible('[data-page="79"] img');
+  await evaluate(`{
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = async function () {
+      await decode.call(this);
+      if (this.alt !== 'Page 78 of 80') return;
+      HTMLImageElement.prototype.decode = decode;
+      await new Promise(resolve => { window.finishDecode = resolve; });
+    };
+  }`);
+  await click('#previous-page');
+  await until('document.querySelector("#page-number").value === "79"', 'previous page');
+  await until('!!window.finishDecode', 'prefetch of page 78');
+  await evaluate(`{
+    const stage = document.querySelector('#preview');
+    stage.scrollTop = stage.querySelector('[data-page="61"]').offsetTop;
+    window.finishDecode();
+  }`);
+  await until('document.querySelector("#page-number").value === "61"', 'scroll across page window');
+  await visible('[data-page="61"] img');
+  if (await evaluate('document.querySelectorAll("#preview img").length > 6')) throw new Error('Distant images were retained');
+  await evaluate(`{
+    const scale = document.querySelector('#scale');
+    scale.value = 'page';
+    scale.dispatchEvent(new Event('change'));
+  }`);
+  await checkPage('fit page');
+
+  // Follow a bookmark from the fleet, then share the same file with a
+  // second car and revisit it with the first car selected.
+  await navigate(origin + '/');
+  await atHome('#vehicles a');
+  await call('Emulation.setDeviceMetricsOverride', desktop);
+  await navigate(file);
+  await text('#context', 'Test coupe');
+  await text('#switcher .thumb', 'Te');
+  await click('#zoom-in');
+  await click('#zoom-in');
+  await visible('[data-page="1"][data-size="4096"] img');
+  await checkPage('desktop PDF zoom');
+  await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
+    const van = (await read('vehicles?status=active')).data.vehicles.find(v => v.display_name === 'Test van');
+    await creator('media-attachments')({vehicle_id: van.id, media_id: location.pathname.split('/').pop()});
+  })`);
+  const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: `{
+      const fetchFile = window.fetch;
+      window.fetch = (path, options) => path.endsWith('/preview') ?
+        Promise.resolve(new Response(null, {status: 204})) : fetchFile(path, options);
+    }`
+  });
+  await navigate(file);
+  await text('#preview-status', 'Open PDF');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
+  await text('#context', 'Fleet');
+  await visible('#switcher .mark');
+  await checkPage('shared PDF without renderer');
+  await evaluate(`{
+    const revoke = URL.revokeObjectURL;
+    window.released = new Set();
+    URL.revokeObjectURL = url => {
+      window.released.add(url);
+      revoke(url);
+    };
+  }`);
+  await click('#open-pdf');
+  await visible('#open-pdf');
+  const deadline = Date.now() + 8000;
+  let tab;
+  while (!tab && Date.now() < deadline) {
+    tab = (await call('Target.getTargets')).targetInfos.find(t => t.type === 'page' && t.url.startsWith('blob:' + origin + '/'));
+    if (!tab) await delay(40);
+  }
+  if (!tab) throw new Error('Browser did not open the original as a private PDF');
+  const workshop = sessionId;
+  try {
+    ({sessionId} = await call('Target.attachToTarget', {targetId: tab.targetId, flatten: true}));
+    await until('document.contentType === "application/pdf" && !window.opener', 'native PDF tab');
+    await evaluate('window.beforeReload = true');
+    await call('Page.reload');
+    await until('!window.beforeReload && document.contentType === "application/pdf"', 'reloaded PDF');
+  } finally {
+    sessionId = workshop;
+    await call('Target.closeTarget', {targetId: tab.targetId});
+  }
+  await until('window.released.has(' + JSON.stringify(tab.url) + ')', 'closed PDF URL cleanup');
+  await call('Emulation.setDeviceMetricsOverride', {width: 375, height: 812, deviceScaleFactor: 1, mobile: true});
+}
+
+// File metadata can arrive before the picker is ready. Leave for settings
+// after a failed active list or while the retired list is still pending.
+async function checkInterruptedPicker(file, list, expected) {
+  const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: `{
+      const list = ${JSON.stringify(list)};
+      const original = window.fetch;
+      window.fetch = async (path, options) => {
+        if (path !== '/api/v1/vehicles?status=' + list) return original(path, options);
+        window.interrupted = true;
+        if (list === 'active') return new Response(null, {status: 503});
+        return new Promise((_, reject) => {
+          options.signal.addEventListener('abort', () => reject(options.signal.reason), {once: true});
+        });
+      };
+    }`
+  });
+  await navigate(file);
+  await until('window.interrupted', 'interrupted fleet lookup');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
+  await visible('#filename');
+  if (list === 'active') await text('#status', 'Could not confirm');
+  await profile('a[href="/app/preferences"]');
+  await visible('.sections');
+  await visible('#switcher');
+  await text('#context', expected);
+}
+
 async function checkFilePage() {
   const vehicle = await evaluate('location.href');
   const link = '#files .file-link';
@@ -364,6 +547,34 @@ async function checkFilePage() {
   await click('#copy-reference');
   await visible('#manual-copy textarea:focus');
   await checkPage('manual handoff');
+
+  // Open an unlinked upload while a car is selected, then link it to
+  // a retired vehicle. The new context must follow us to settings.
+  const upload = await evaluate(`import('/app/shell.js').then(async ({request}) => {
+    const body = new FormData();
+    body.set('file', new File(['sample'], 'notes.txt'));
+    const response = await request('media', {method: 'POST', key: crypto.randomUUID(), body});
+    return (await response.json()).id;
+  })`);
+  const file = origin + '/app/media/' + upload;
+  await checkInterruptedPicker(file, 'active', 'Fleet');
+  await navigate(file);
+  await text('#filename', 'notes.txt');
+  await visible('#switcher .mark');
+  await text('#context', 'Fleet');
+  await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
+    const [truck] = (await read('vehicles?status=retired')).data.vehicles;
+    await creator('media-attachments')({vehicle_id: truck.id, media_id: location.pathname.split('/').pop()});
+  })`);
+  await checkInterruptedPicker(file, 'retired', 'Retired support truck');
+  await navigate(file);
+  await text('#context', 'Retired support truck');
+  await click('#switcher');
+  await text('#choices [aria-current] small', 'Retired');
+  await click('#switcher');
+  await profile('a[href="/app/preferences"]');
+  await visible('.sections');
+  await text('#context', 'Retired support truck');
   await navigate(vehicle);
   await visible('#files .file-link img');
 }
@@ -1206,7 +1417,7 @@ async function check() {
     const transfer = new DataTransfer();
     for (const n of ['a', 'b']) transfer.items.add(new File([n], n + '.txt', {type: 'text/plain'}));
     // The test renderer accepts the PDF signature even with generic upload metadata.
-    transfer.items.add(new File(['%PDF-1.7'], 'receipt.bin', {type: 'application/octet-stream'}));
+    transfer.items.add(new File([${JSON.stringify(samplePDF())}], 'receipt.bin', {type: 'application/octet-stream'}));
     document.querySelector('#upload input').files = transfer.files;
     // Lose the first success response after the server saved the attachment.
     const original = window.fetch;
@@ -1234,9 +1445,7 @@ async function check() {
   await navigate(car);
   await visible('#files .file-link');
   await tapAttachment('receipt.bin');
-  await visible('#preview img');
-  await text('#preview-status', 'First page only');
-  await checkPage('phone PDF with generic metadata');
+  await checkPDF();
   await navigate(car);
   await visible('#files .file-link');
   await click('#switcher');

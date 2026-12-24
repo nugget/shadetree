@@ -17968,6 +17968,22 @@
                   "type": "string"
                 },
                 "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              },
+              "X-Shadetree-Vehicle-ID": {
+                "description": "Present when the visible attachment history identifies exactly one vehicle, including retired vehicles. Links can change without changing the metadata ETag.",
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "example": "01947b6a-cb00-7000-8000-000000000001"
+              },
+              "X-Shadetree-Original-Format": {
+                "description": "Present when the original starts with the PDF signature. This is a format hint, independent of the submitted name, type and renderer availability.",
+                "schema": {
+                  "type": "string",
+                  "const": "pdf"
+                },
+                "example": "pdf"
               }
             },
             "content": {
@@ -18226,7 +18242,7 @@
           "Media"
         ],
         "summary": "Get a thumbnail of an original",
-        "description": "Returns a JPEG up to 320 pixels on the long edge. PDFs show the first page only. Download the original for all pages, embedded metadata and the full resolution. If rendering fails temporarily, retry later.\n\nMinimum role is **viewer**.",
+        "description": "Returns a JPEG up to 320 pixels on the long edge. PDFs show the first page only. Use the preview route for other pages. If rendering fails temporarily, retry later.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -18292,8 +18308,8 @@
         "tags": [
           "Media"
         ],
-        "summary": "Get a preview of an original",
-        "description": "Returns a JPEG up to 2048 pixels on the long edge. PDFs show the first page only. Download the original for all pages, embedded metadata and the full resolution. If rendering fails temporarily, retry later.\n\nMinimum role is **viewer**.",
+        "summary": "Preview an image or a PDF page",
+        "description": "Returns a JPEG of the image or the requested PDF page. Omit both parameters for a standard preview. Retry temporary renderer failures later.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -18306,6 +18322,32 @@
               "format": "uuid"
             },
             "example": "01947b6a-cb00-7000-8000-000000000005"
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "One-based PDF page number in decimal without leading zeros. Images accept page 1 only.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "default": 1
+            },
+            "example": 2
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "Maximum long edge in pixels. The larger size is available for PDFs only.",
+            "schema": {
+              "type": "integer",
+              "enum": [
+                2048,
+                4096
+              ],
+              "default": 2048
+            },
+            "example": 4096
           }
         ],
         "responses": {
@@ -18313,12 +18355,20 @@
             "description": "Rendered JPEG with embedded metadata removed.",
             "headers": {
               "X-Shadetree-Preview-Page": {
-                "description": "Present for PDFs only. The preview shows just this page of the original.",
+                "description": "One-based page number for PDFs.",
                 "schema": {
                   "type": "string",
-                  "const": "1"
+                  "pattern": "^[1-9][0-9]*$"
                 },
-                "example": "1"
+                "example": "2"
+              },
+              "X-Shadetree-Preview-Pages": {
+                "description": "Total PDF page count when reported by the renderer.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]*$"
+                },
+                "example": "4"
               }
             },
             "content": {
@@ -18330,7 +18380,7 @@
             }
           },
           "204": {
-            "description": "Rendering is disabled or this original has no usable preview."
+            "description": "Rendering is disabled or no preview is available for this file, page or size."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"

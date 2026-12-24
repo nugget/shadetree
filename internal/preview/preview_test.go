@@ -104,10 +104,10 @@ func TestRendererFailure(t *testing.T) {
 				t.Fatal(err)
 			}
 			load := func(context.Context) ([]byte, error) { return []byte("%PDF-1.7"), nil }
-			if data, err := c.Get(t.Context(), "id", Thumbnail, load); data != nil || (tc.code == 422 && err != nil) || (tc.code != 422 && !errors.Is(err, ErrUnavailable)) {
+			if data, err := c.Get(t.Context(), "id", View{Thumbnail, 1}, load); data != nil || (tc.code == 422 && err != nil) || (tc.code != 422 && !errors.Is(err, ErrUnavailable)) {
 				t.Errorf("unexpected renderer response %v", err)
 			}
-			if data, err := c.Get(t.Context(), "id", Thumbnail, load); err != nil || data == nil || !data.FirstPage || string(data.JPEG) != good {
+			if data, err := c.Get(t.Context(), "id", View{Thumbnail, 1}, load); err != nil || data == nil || data.Page != 1 || data.Pages != 0 || string(data.JPEG) != good {
 				t.Error("failed request poisoned cache")
 			}
 		})
@@ -132,11 +132,11 @@ func TestConcurrentReads(t *testing.T) {
 	var group sync.WaitGroup
 	for range 12 {
 		group.Go(func() {
-			got, err := c.Get(t.Context(), "same", Detail, func(context.Context) ([]byte, error) {
+			got, err := c.Get(t.Context(), "same", View{Detail, 1}, func(context.Context) ([]byte, error) {
 				loads.Add(1)
 				return []byte(data), nil
 			})
-			if err != nil || got == nil || got.FirstPage || string(got.JPEG) != data {
+			if err != nil || got == nil || got.Page != 0 || string(got.JPEG) != data {
 				t.Error("missing preview")
 			}
 		})
@@ -148,7 +148,7 @@ func TestConcurrentReads(t *testing.T) {
 	c.slot <- struct{}{}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := c.Get(ctx, "new", Thumbnail, nil); !errors.Is(err, ErrUnavailable) {
+	if _, err := c.Get(ctx, "new", View{Thumbnail, 1}, nil); !errors.Is(err, ErrUnavailable) {
 		t.Error("did not cancel queued job")
 	}
 	<-c.slot
@@ -161,16 +161,43 @@ func TestCacheLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range maxEntries + 1 {
-		c.remember(key{strconv.Itoa(i), Thumbnail}, &Image{JPEG: []byte{1}})
+		c.remember(key{strconv.Itoa(i), View{Thumbnail, 1}}, &Image{JPEG: []byte{1}})
 	}
-	if len(c.images) != maxEntries || c.Cached("0", Thumbnail) != nil {
+	if len(c.images) != maxEntries || c.Cached("0", View{Thumbnail, 1}) != nil {
 		t.Error("entry limit not enforced")
 	}
 	backing := make([]byte, MaxJPEG)
 	for i := range maxBytes/MaxJPEG + 1 {
-		c.remember(key{strconv.Itoa(i), Detail}, &Image{JPEG: backing[:1]})
+		c.remember(key{strconv.Itoa(i), View{Detail, 1}}, &Image{JPEG: backing[:1]})
 	}
-	if c.used != maxBytes || len(c.images) != maxBytes/MaxJPEG || c.Cached("0", Detail) != nil {
+	if c.used != maxBytes || len(c.images) != maxBytes/MaxJPEG || c.Cached("0", View{Detail, 1}) != nil {
 		t.Error("memory limit not enforced")
+	}
+}
+
+func TestPDFPageIdentity(t *testing.T) {
+	t.Parallel()
+	data := testJPEG(t, 30)
+	for _, tc := range []struct{ page, pages string }{
+		{"", ""}, {"1", "3"}, {"2", ""}, {"", "3"}, {"2", "1"}, {"2", "03"}, {"2", "2147483648"},
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "image/jpeg")
+			w.Header().Set(PageHeader, tc.page)
+			w.Header().Set(PagesHeader, tc.pages)
+			if _, err := io.WriteString(w, data); err != nil {
+				t.Error(err)
+			}
+		}))
+		c, err := New(server.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		view := View{Detail, 2}
+		img, err := c.Get(t.Context(), "pdf", view, func(context.Context) ([]byte, error) { return []byte("%PDF-1.7"), nil })
+		server.Close()
+		if !errors.Is(err, ErrUnavailable) || img != nil || c.Cached("pdf", view) != nil {
+			t.Errorf("accepted inconsistent page headers %+v", tc)
+		}
 	}
 }

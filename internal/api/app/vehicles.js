@@ -148,11 +148,14 @@ async function findVehicle(id, active, user, preferences) {
   return retired.find(v => v.id === id);
 }
 
-async function contextPicker(user, preferences) {
-  const id = rememberedContext(user);
+export async function contextPicker(user, preferences, selection) {
+  const id = selection ?? rememberedContext(user);
+  // A file sets the tab's context even if we leave before its picker loads.
+  if (selection !== undefined) rememberContext(user, id);
   const vehicles = await fleet(user, preferences);
   const current = /^[a-f0-9-]{36}$/.test(id) ? await findVehicle(id, vehicles, user, preferences) : null;
   if (!$('#switcher')) return;
+  if (selection && !current) rememberContext(user, '');
   return {vehicles, reorderPicker: picker(user, vehicles, current)};
 }
 

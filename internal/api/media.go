@@ -199,6 +199,28 @@ func readPart(part *multipart.Part, limit int) ([]byte, error) {
 	return data, part.Close()
 }
 
+// Derived context belongs outside the metadata representation and its ETag.
+func (s server) readMedia(w http.ResponseWriter, r *http.Request, _ store.Actor) {
+	var id pgtype.UUID
+	if !readID(r, &id) {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return
+	}
+	info, version, err := store.Media(r.Context(), s.db, id)
+	if err != nil {
+		s.recordError(w, r, "read", err)
+		return
+	}
+	if info.VehicleID.Valid {
+		w.Header().Set("X-Shadetree-Vehicle-ID", info.VehicleID.String())
+	}
+	if preview.IsPDF(info.Prefix) {
+		w.Header().Set("X-Shadetree-Original-Format", "pdf")
+	}
+	w.Header().Set("ETag", `"`+version+`"`)
+	s.write(r.Context(), w, http.StatusOK, info.Original)
+}
+
 func (s server) download(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 	var id pgtype.UUID
 	if !readID(r, &id) {

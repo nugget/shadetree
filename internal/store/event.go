@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"errors"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -71,10 +70,10 @@ func CreateEvent(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, 
 }
 
 func saveEvent(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, e vehicle.Event, query string) error {
-	if err := checkReadingLink(ctx, tx, e.VehicleID, old.OdometerInID, e.OdometerInID); err != nil {
+	if err := checkReadingLink(ctx, tx, e.VehicleID, old.OdometerInID, e.OdometerInID, "odometer_in_id"); err != nil {
 		return err
 	}
-	if err := checkReadingLink(ctx, tx, e.VehicleID, old.OdometerOutID, e.OdometerOutID); err != nil {
+	if err := checkReadingLink(ctx, tx, e.VehicleID, old.OdometerOutID, e.OdometerOutID, "odometer_out_id"); err != nil {
 		return err
 	}
 	_, err := tx.Exec(ctx, query, eventArgs(id, e)...)
@@ -119,11 +118,7 @@ func checkEventLink(ctx context.Context, tx pgx.Tx, vehicleID pgtype.UUID, old, 
 	if next == nil || sameID(old, next) {
 		return nil
 	}
-	var found int
-	err := tx.QueryRow(ctx, `SELECT 1 FROM public.events
-        WHERE vehicle_id=$1 AND id=$2 AND deleted IS NULL FOR SHARE`, vehicleID, next).Scan(&found)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return validation.Error("link an existing, non-withdrawn event on this vehicle")
-	}
-	return recordError(err)
+	return requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.events
+        WHERE vehicle_id=$1 AND id=$2 AND deleted IS NULL FOR SHARE`, vehicleID, next),
+		"event_id must identify a retained event on this vehicle")
 }

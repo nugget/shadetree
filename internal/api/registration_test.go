@@ -161,7 +161,7 @@ func TestRegistrationCorrections(t *testing.T) {
         "issued_on":"2026-03-02","starts_on":"2026-04-01","expires_on":"2027-03-31","remind_on":"2027-02-15",
         "cost":58.1234,"currency":"CAD","payment_source":"demo","payment_wallet":"example","card_present":true,"notes":"corrected"}`
 	request(t, h, 422, "POST", registrationPath, member, testKey, termInput+`"starts_on":"2027-12-12","expires_on":"2026-01-01"}`)
-	request(t, h, 404, "POST", registrationPath, member, testKey, strings.Replace(original, otherID, nextKey, 1))
+	request(t, h, 422, "POST", registrationPath, member, testKey, strings.Replace(original, otherID, nextKey, 1))
 	id := createdID(t, h, registrationPath, member, testKey, original)
 	path := registrationPath + "/" + id
 	request(t, h, 409, "POST", registrationPath, member, testKey, edit)
@@ -214,7 +214,7 @@ func TestRegistrationCorrections(t *testing.T) {
 	request(t, h, 204, "DELETE", path, admin, moved, "")
 	request(t, h, 404, "GET", path, member, "", "")
 	request(t, h, 404, "GET", link, member, "", "")
-	request(t, h, 404, "POST", attachmentPath, member, carID, linkBody)
+	request(t, h, 422, "POST", attachmentPath, member, carID, linkBody)
 	request(t, h, 200, "GET", mediaPath+"/"+file+"/content", member, "", "")
 	if createdID(t, h, registrationPath, member, testKey, original) != id {
 		t.Fatal("withdrawal lost the original retry receipt")

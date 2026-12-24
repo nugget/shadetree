@@ -173,7 +173,7 @@ func TestLabPanel(t *testing.T) {
 	request(t, h, 404, "DELETE", path+"/readings/"+otherID, admin, tag, "")
 	request(t, h, 204, "DELETE", resultPath, admin, tag, "")
 	request(t, h, 404, "GET", onePath, member, "", "")
-	request(t, h, 404, "POST", attachmentPath, member, workKey(11), single)
+	request(t, h, 422, "POST", attachmentPath, member, workKey(11), single)
 	request(t, h, 200, "GET", attachmentPath+"/"+whole, member, "", "")
 	left, version := readSet(t, h, path, admin)
 	if len(left.Readings) != 1 || version == tag {
@@ -182,7 +182,7 @@ func TestLabPanel(t *testing.T) {
 	request(t, h, 422, "DELETE", path+"/readings/"+left.Readings[0].ID.String(), admin, version, "")
 	request(t, h, 204, "DELETE", path, admin, version, "")
 	request(t, h, 404, "GET", attachmentPath+"/"+whole, member, "", "")
-	request(t, h, 404, "POST", attachmentPath, member, workKey(12), full)
+	request(t, h, 422, "POST", attachmentPath, member, workKey(12), full)
 	request(t, h, 200, "GET", mediaPath+"/"+report+"/content", member, "", "")
 	var ok bool
 	if err := db.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM media_attachments WHERE media_id=$1)=2 AND

@@ -48,7 +48,7 @@ func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p
 				return err
 			}
 			f.OdometerReadingID = &meter
-		} else if err := checkReadingLink(ctx, tx, f.VehicleID, nil, f.OdometerReadingID); err != nil {
+		} else if err := checkReadingLink(ctx, tx, f.VehicleID, nil, f.OdometerReadingID, "odometer_reading_id"); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, fillInsert, fillArgs(id, f)...)
@@ -160,7 +160,7 @@ func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, v
 			if err := replaceReading(ctx, tx, *old.OdometerReadingID, *edit.OdometerReadingETag, *edit.OdometerReading); err != nil {
 				return err
 			}
-		} else if err := checkReadingLink(ctx, tx, f.VehicleID, old.OdometerReadingID, f.OdometerReadingID); err != nil {
+		} else if err := checkReadingLink(ctx, tx, f.VehicleID, old.OdometerReadingID, f.OdometerReadingID, "odometer_reading_id"); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, fillUpdate, fillArgs(id, f)...)

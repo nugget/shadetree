@@ -185,8 +185,8 @@ func checkWheelSet(ctx context.Context, tx pgx.Tx, id *pgtype.UUID) error {
 	if id == nil {
 		return nil
 	}
-	var found int
-	return recordError(tx.QueryRow(ctx, "SELECT 1 FROM public.wheel_sets WHERE id=$1 AND deleted IS NULL", id).Scan(&found))
+	return requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.wheel_sets WHERE id=$1 AND deleted IS NULL", id),
+		"wheel_set_id must identify an available wheel set")
 }
 
 func checkWheel(ctx context.Context, tx pgx.Tx, id pgtype.UUID, _, v wheel.Wheel) error {
@@ -228,20 +228,28 @@ func checkMounting(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, m wheel.
 		return validation.Error("a different wheel or tire requires a new mounting")
 	}
 	if m.WorkRecordServiceID != nil && !sameID(m.WorkRecordServiceID, old.WorkRecordServiceID) {
-		var found int
-		err := tx.QueryRow(ctx, `SELECT 1 FROM public.work_record_services s JOIN public.work_records w ON w.id=s.work_record_id
-            WHERE s.id=$1 AND w.deleted IS NULL AND s.deleted IS NULL FOR SHARE OF w,s`, m.WorkRecordServiceID).Scan(&found)
-		if err != nil {
-			return recordError(err)
+		if err := requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.work_record_services s JOIN public.work_records w ON w.id=s.work_record_id
+            WHERE s.id=$1 AND w.deleted IS NULL AND s.deleted IS NULL FOR SHARE OF w,s`, m.WorkRecordServiceID),
+			"work_record_service_id must identify a retained performed service"); err != nil {
+			return err
 		}
 	}
-	var usable bool
-	err := tx.QueryRow(ctx, `SELECT (w.retired_on IS NULL OR coalesce($3::date,'infinity')<=w.retired_on)
-        AND (t.retired_on IS NULL OR coalesce($3::date,'infinity')<=t.retired_on)
-        FROM public.wheels w,public.tires t WHERE w.id=$1 AND t.id=$2 AND w.deleted IS NULL AND t.deleted IS NULL`,
-		m.WheelID, m.TireID, m.DismountedOn).Scan(&usable)
+	var wheelOK, tireOK, usable bool
+	err := tx.QueryRow(ctx, `SELECT w.id IS NOT NULL, t.id IS NOT NULL,
+		(w.retired_on IS NULL OR coalesce($3::date,'infinity')<=w.retired_on)
+		AND (t.retired_on IS NULL OR coalesce($3::date,'infinity')<=t.retired_on)
+		FROM (VALUES ($1::uuid,$2::uuid)) AS input(wheel_id,tire_id)
+		LEFT JOIN public.wheels w ON w.id=input.wheel_id AND w.deleted IS NULL
+		LEFT JOIN public.tires t ON t.id=input.tire_id AND t.deleted IS NULL`,
+		m.WheelID, m.TireID, m.DismountedOn).Scan(&wheelOK, &tireOK, &usable)
 	if err != nil {
 		return recordError(err)
+	}
+	if !wheelOK {
+		return validation.Error("wheel_id must identify an available wheel")
+	}
+	if !tireOK {
+		return validation.Error("tire_id must identify an available tire")
 	}
 	if !usable {
 		return validation.Error("mounting extends past retirement")

@@ -140,7 +140,7 @@ func prepareReport(ctx context.Context, tx pgx.Tx, old work.Report, r *work.Repo
 		r.Origin = "operator"
 	}
 	r.TimeZone = sourceZone(r.ObservedAt, r.TimeZone)
-	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerReadingID, r.OdometerReadingID); err != nil {
+	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerReadingID, r.OdometerReadingID, "odometer_reading_id"); err != nil {
 		return err
 	}
 	if err := checkEventLink(ctx, tx, r.VehicleID, old.EventID, r.EventID); err != nil {
@@ -150,8 +150,8 @@ func prepareReport(ctx context.Context, tx pgx.Tx, old work.Report, r *work.Repo
 		return err
 	}
 	if r.AssignedTo != nil && !sameID(old.AssignedTo, r.AssignedTo) {
-		var found int
-		return recordError(tx.QueryRow(ctx, "SELECT 1 FROM public.users WHERE id=$1 AND disabled IS NULL", r.AssignedTo).Scan(&found))
+		return requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.users WHERE id=$1 AND disabled IS NULL", r.AssignedTo),
+			"assigned_to must identify an enabled account")
 	}
 	return nil
 }

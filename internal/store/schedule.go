@@ -44,9 +44,9 @@ func CreateSchedule(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUI
 		if err := lockVehicle(ctx, tx, s.VehicleID); err != nil {
 			return err
 		}
-		var found int
-		if err := tx.QueryRow(ctx, "SELECT 1 FROM public.services WHERE id=$1 AND deleted IS NULL FOR SHARE", s.ServiceID).Scan(&found); err != nil {
-			return recordError(err)
+		if err := requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.services WHERE id=$1 AND deleted IS NULL FOR SHARE", s.ServiceID),
+			"service_id must identify an active service"); err != nil {
+			return err
 		}
 		_, err := tx.Exec(ctx, scheduleInsert, scheduleArgs(id, s)...)
 		return recordError(err)

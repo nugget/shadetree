@@ -19,6 +19,7 @@ import (
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/media"
+	"github.com/nugget/shadetree/internal/validation"
 )
 
 func TestOriginals(t *testing.T) {
@@ -272,7 +273,7 @@ func TestMeasurementAttachmentWaitsForSet(t *testing.T) {
 		return err
 	})
 	wg.Wait()
-	if err != nil || !errors.Is(attachErr, ErrRecordNotFound) {
+	if err != nil || !errors.Is(attachErr, validation.Error("measurement_id must identify an available reading")) {
 		t.Fatalf("withdrawal: %v, attachment: %v", err, attachErr)
 	}
 }

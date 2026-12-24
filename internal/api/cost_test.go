@@ -66,7 +66,7 @@ func TestExpenseEvidence(t *testing.T) {
 	request(t, h, 204, "DELETE", path, admin, tag, "")
 	request(t, h, 404, "GET", path, member, "", "")
 	request(t, h, 404, "GET", url, member, "", "")
-	request(t, h, 404, "POST", attachmentPath, member, workKey(5), body)
+	request(t, h, 422, "POST", attachmentPath, member, workKey(5), body)
 	request(t, h, 200, "GET", mediaPath+"/"+file+"/content", member, "", "")
 	if createdID(t, h, expensePath, member, workKey(2), linked) != id {
 		t.Fatal("lost expense retry receipt after withdrawal")

@@ -89,7 +89,7 @@ func TestScheduleAPI(t *testing.T) {
 	request(t, h, 204, "DELETE", path, admin, saved.Header().Get("ETag"), "")
 	request(t, h, 404, "GET", path, member, "", "")
 	request(t, h, 404, "GET", linkPath, member, "", "")
-	request(t, h, 404, "POST", attachmentPath, admin, workKey(5), link)
+	request(t, h, 422, "POST", attachmentPath, admin, workKey(5), link)
 	request(t, h, 200, "GET", mediaPath+"/"+file+"/content", member, "", "")
 	if len(fleetReminders(t, h, admin)) != 0 {
 		t.Fatal("withdrawn rule still active")
@@ -246,7 +246,7 @@ func TestServiceBaselines(t *testing.T) {
 	if len(fleetReminders(t, h, member)) != 0 {
 		t.Fatal("retired service remained actionable")
 	}
-	request(t, h, 404, "POST", schedulesPath, member, workKey(7), rule)
+	request(t, h, 422, "POST", schedulesPath, member, workKey(7), rule)
 	request(t, h, 200, "GET", schedulesPath+"/"+id, member, "", "")
 }
 

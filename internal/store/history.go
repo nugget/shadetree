@@ -98,12 +98,25 @@ func recordError(err error) error {
 	return fmt.Errorf("%w: %w", detail, err)
 }
 
+// A missing URL target is a 404. An unavailable reference in a submitted
+// field is a validation error. Keep driver failures on the normal error path.
+func linkError(err error, detail validation.Error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return detail
+	}
+	return recordError(err)
+}
+
+func requireLink(row pgx.Row, detail validation.Error) error {
+	var found int
+	return linkError(row.Scan(&found), detail)
+}
+
 // A foreign key alone would allow a concurrent withdrawal while adding
 // history. Hold the vehicle until the write commits. Retirement is allowed.
 func lockVehicle(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
-	var found int
-	return recordError(tx.QueryRow(ctx,
-		"SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL FOR SHARE", id).Scan(&found))
+	return requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL FOR SHARE", id),
+		"vehicle_id must identify an available vehicle")
 }
 
 // PostgreSQL normalizes the instant, losing the submitted offset. Keep

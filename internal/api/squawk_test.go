@@ -131,7 +131,7 @@ func TestWorkshopEvidence(t *testing.T) {
 		}
 		request(t, h, 204, "DELETE", resource, admin, workTag(t, h, resource, admin), "")
 		request(t, h, 404, "GET", link, member, "", "")
-		request(t, h, 404, "POST", attachmentPath, member, workKey(7+i), body)
+		request(t, h, 422, "POST", attachmentPath, member, workKey(7+i), body)
 		request(t, h, 200, "GET", mediaPath+"/"+file+"/content", member, "", "")
 	}
 }
@@ -178,7 +178,7 @@ func TestSquawkFields(t *testing.T) {
 	if _, err := db.Exec(t.Context(), "UPDATE users SET disabled=now() WHERE username='editor'"); err != nil {
 		t.Fatal(err)
 	}
-	request(t, h, 404, "POST", squawkPath, member, workKey(18), updated+hold)
+	request(t, h, 422, "POST", squawkPath, member, workKey(18), updated+hold)
 	request(t, h, 422, "POST", workPath, member, workKey(18), simpleVisit+`,"technicians":["`+editor+`"]}`)
 	request(t, h, 204, "PUT", path, member, check(updated), simpleReport+`,"reason":"Cleared plan"}`)
 	cleared := fields(t, request(t, h, 200, "GET", path, member, "", "").Body.Bytes())

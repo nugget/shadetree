@@ -3,7 +3,6 @@ package store
 import (
 	"bytes"
 	"context"
-	"errors"
 	"slices"
 
 	"github.com/jackc/pgx/v5"
@@ -39,11 +38,11 @@ func saveLinks(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, r work.Recor
 		previous[i] = s.ServiceID
 	}
 	if err := checkTargets(ctx, tx, `SELECT id FROM public.services WHERE id=ANY($1) AND deleted IS NULL FOR SHARE`,
-		previous, services); err != nil {
+		"service_id must identify an active service", previous, services); err != nil {
 		return err
 	}
 	if err := checkTargets(ctx, tx, `SELECT id FROM public.users WHERE id=ANY($1) AND disabled IS NULL`,
-		old.Technicians, r.Technicians); err != nil {
+		"technicians must identify enabled accounts", old.Technicians, r.Technicians); err != nil {
 		return err
 	}
 	attempts := make([]pgtype.UUID, len(r.Squawks))
@@ -56,7 +55,7 @@ func saveLinks(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, r work.Recor
 		previous[i] = a.SquawkID
 	}
 	if err := checkTargets(ctx, tx, `SELECT id FROM public.squawks WHERE id=ANY($1)
-        AND vehicle_id=$2 AND deleted IS NULL FOR SHARE`, previous, attempts, r.VehicleID); err != nil {
+        AND vehicle_id=$2 AND deleted IS NULL FOR SHARE`, "squawk_id must identify a retained squawk on this vehicle", previous, attempts, r.VehicleID); err != nil {
 		return err
 	}
 	if len(old.Services) > 0 {
@@ -113,7 +112,7 @@ func saveLinks(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, r work.Recor
 }
 
 // Inputs are unique within each list. Validate them in one query per kind.
-func checkTargets(ctx context.Context, tx pgx.Tx, query string, old, next []pgtype.UUID, extra ...any) error {
+func checkTargets(ctx context.Context, tx pgx.Tx, query string, detail validation.Error, old, next []pgtype.UUID, extra ...any) error {
 	var added []pgtype.UUID
 	for _, id := range next {
 		if !slices.Contains(old, id) {
@@ -132,7 +131,7 @@ func checkTargets(ctx context.Context, tx pgx.Tx, query string, old, next []pgty
 		return recordError(err)
 	}
 	if len(ids) != len(added) {
-		return validation.Error("use active services and accounts and visible squawks on this vehicle")
+		return detail
 	}
 	return nil
 }
@@ -144,11 +143,8 @@ func checkMilestone(ctx context.Context, tx pgx.Tx, visit, vehicle pgtype.UUID, 
 	err := tx.QueryRow(ctx, `SELECT schedule_kind FROM public.service_schedules
         WHERE id=$1 AND vehicle_id=$2 AND service_id=$3 AND deleted IS NULL FOR NO KEY UPDATE`,
 		s.ServiceScheduleID, vehicle, s.ServiceID).Scan(&kind)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return validation.Error("use a retained schedule for this vehicle and service")
-	}
 	if err != nil {
-		return recordError(err)
+		return linkError(err, "service_schedule_id must identify a retained schedule for this vehicle and service")
 	}
 	if kind != "fixed" && (kind != "one_time" || *s.Occurrence != 1) {
 		return validation.Error("credit a fixed milestone or occurrence 1 of a one-time schedule")

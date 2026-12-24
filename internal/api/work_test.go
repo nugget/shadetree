@@ -162,7 +162,7 @@ func TestExternalVisit(t *testing.T) {
 	request(t, h, 204, "PUT", path, member, check(receipt), edit)
 	check(edit)
 	request(t, h, 204, "DELETE", shopsPath+"/"+shop, admin, workTag(t, h, shopsPath+"/"+shop, admin), "")
-	request(t, h, 404, "POST", workPath, member, workKey(9), receipt)
+	request(t, h, 422, "POST", workPath, member, workKey(9), receipt)
 	request(t, h, 204, "PUT", path, member, check(edit), receipt)
 	check(receipt)
 }

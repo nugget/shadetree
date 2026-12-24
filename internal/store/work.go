@@ -160,10 +160,10 @@ func saveVisit(ctx context.Context, tx pgx.Tx, id pgtype.UUID, previous *work.Re
 	if err := checkWorkshop(ctx, tx, old.WorkshopID, r.WorkshopID); err != nil {
 		return err
 	}
-	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerInID, r.OdometerInID); err != nil {
+	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerInID, r.OdometerInID, "odometer_in_id"); err != nil {
 		return err
 	}
-	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerOutID, r.OdometerOutID); err != nil {
+	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerOutID, r.OdometerOutID, "odometer_out_id"); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, query, visitArgs(id, r.Visit)...); err != nil {

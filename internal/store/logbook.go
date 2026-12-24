@@ -68,16 +68,16 @@ func CreateLogbookEntry(ctx context.Context, db *pgxpool.Pool, actor, key pgtype
 }
 
 func saveLogbook(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, e vehicle.LogbookEntry, query string) error {
-	if err := checkReadingLink(ctx, tx, e.VehicleID, old.OdometerReadingID, e.OdometerReadingID); err != nil {
+	if err := checkReadingLink(ctx, tx, e.VehicleID, old.OdometerReadingID, e.OdometerReadingID, "odometer_reading_id"); err != nil {
 		return err
 	}
 	if err := checkEventLink(ctx, tx, e.VehicleID, old.EventID, e.EventID); err != nil {
 		return err
 	}
 	if e.AuthorID != nil && !sameID(old.AuthorID, e.AuthorID) {
-		var found int
-		if err := tx.QueryRow(ctx, "SELECT 1 FROM public.users WHERE id=$1 AND disabled IS NULL", e.AuthorID).Scan(&found); err != nil {
-			return recordError(err)
+		if err := requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.users WHERE id=$1 AND disabled IS NULL", e.AuthorID),
+			"author_id must identify an enabled account"); err != nil {
+			return err
 		}
 	}
 	e.TimeZone = sourceZone(e.OccurredAt, e.TimeZone)

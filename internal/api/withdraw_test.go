@@ -172,7 +172,7 @@ func TestWithdrawEvidence(t *testing.T) {
 	for _, hidden := range []string{path, path + "/content", attachmentPath + "/" + other, attachmentPath + "/" + second} {
 		request(t, h, 404, "GET", hidden, member, "", "")
 	}
-	request(t, h, 404, "POST", attachmentPath, member, carID, body)
+	request(t, h, 422, "POST", attachmentPath, member, carID, body)
 	if got := request(t, h, 200, "GET", mediaPath, admin, "", ""); strings.TrimSpace(got.Body.String()) != `{"media":[]}` {
 		t.Fatal("withdrawn original listed")
 	}

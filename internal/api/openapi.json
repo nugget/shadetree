@@ -28,6 +28,172 @@
         ],
         "type": "object"
       },
+      "ActivityCount": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "work",
+              "event",
+              "measurement",
+              "squawk",
+              "logbook",
+              "odometer",
+              "fuel",
+              "expense",
+              "registration",
+              "wheels"
+            ],
+            "type": "string"
+          },
+          "year": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "year",
+          "count"
+        ],
+        "type": "object"
+      },
+      "ActivityEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "cost": {
+            "description": "Total paid in major units of the recorded currency.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "day": {
+            "format": "date",
+            "type": "string"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "heading": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "work",
+              "event",
+              "measurement",
+              "squawk",
+              "logbook",
+              "odometer",
+              "fuel",
+              "expense",
+              "registration",
+              "wheels"
+            ],
+            "type": "string"
+          },
+          "media_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "reading": {
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "recorded_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
+          "volume": {
+            "exclusiveMaximum": 100000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "volume_unit": {
+            "enum": [
+              "L",
+              "gal_us",
+              "gal_imperial"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "recorded_at"
+        ],
+        "type": "object"
+      },
+      "ActivityHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityCount"
+            },
+            "type": "array"
+          },
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "activity",
+          "counts"
+        ],
+        "type": "object"
+      },
       "Attachment": {
         "additionalProperties": false,
         "oneOf": [
@@ -6477,6 +6643,72 @@
         },
         "required": [
           "display_name"
+        ],
+        "type": "object"
+      },
+      "VehicleOverview": {
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "format": "date",
+            "type": "string"
+          },
+          "coverage_status": {
+            "description": "Current requires a dated term covering today. Unknown means incomplete dates. No_record means no registration on file.",
+            "enum": [
+              "current",
+              "expired",
+              "upcoming",
+              "unknown",
+              "no_record"
+            ],
+            "type": "string"
+          },
+          "current_expires_on": {
+            "description": "Last day of the most recently started term covering today.",
+            "format": "date",
+            "type": "string"
+          },
+          "last_work_on": {
+            "format": "date",
+            "type": "string"
+          },
+          "last_work_summary": {
+            "type": "string"
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "reading": {
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "renew_by": {
+            "description": "Last day of continuous recorded coverage from today, or the known deadline when coverage is uncertain. Check coverage_status.",
+            "format": "date",
+            "type": "string"
+          },
+          "squawks": {
+            "items": {
+              "$ref": "#/components/schemas/SquawkEntry"
+            },
+            "type": "array"
+          },
+          "unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "as_of",
+          "squawks"
         ],
         "type": "object"
       },
@@ -21079,6 +21311,198 @@
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/overview": {
+      "get": {
+        "operationId": "getVehicleOverview",
+        "tags": [
+          "Vehicles"
+        ],
+        "summary": "Read the current vehicle state and active squawks",
+        "description": "Current odometer when unambiguous, latest completed work date, registration coverage when applicable, and open squawks including closed reports with unreleased holds.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read the current vehicle state and active squawks",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleOverview"
+                },
+                "example": {
+                  "as_of": "2026-02-06",
+                  "last_work_on": "2026-01-03",
+                  "coverage_status": "no_record",
+                  "squawks": []
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/activity": {
+      "get": {
+        "operationId": "listVehicleActivity",
+        "tags": [
+          "Vehicles"
+        ],
+        "summary": "Audit vehicle history across record types",
+        "description": "Up to 50 records per page. Counts cover all visible records by kind and year. Sort by local day or filing time. Unknown local dates sort last in day order. A reading on the same day as its parent appears with the parent. Use kind and id to fetch the complete record. Heading and detail may be shortened.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "example": "work",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "work",
+                "event",
+                "measurement",
+                "squawk",
+                "logbook",
+                "odometer",
+                "fuel",
+                "expense",
+                "registration",
+                "wheels"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "year",
+            "required": false,
+            "example": "2026",
+            "schema": {
+              "type": "string",
+              "pattern": "^(?!0000)([0-9]{4}|undated)$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "example": "newest",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "oldest",
+                "added"
+              ],
+              "default": "newest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Audit vehicle history across record types",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityHistory"
+                },
+                "example": {
+                  "activity": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000003",
+                      "kind": "work",
+                      "day": "2026-01-03",
+                      "recorded_at": "2026-02-06T19:10:00Z",
+                      "heading": "Oil service",
+                      "detail": "Completed"
+                    }
+                  ],
+                  "counts": [
+                    {
+                      "year": "2026",
+                      "kind": "work",
+                      "count": 1
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"

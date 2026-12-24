@@ -34,9 +34,7 @@ type ServiceReminder struct {
 // Like wheel mileage, compare timed readings by instant and date-only
 // readings by day. An import order cannot break a tie. Identical readings
 // on the same day are sufficient even if their order is unknown.
-// Group same-day rolling credits so conflicting meter values leave only
-// the calendar baseline. Fixed credit follows the highest milestone.
-const reminderQuery = `WITH meters AS (
+const latestMeter = `WITH meters AS (
     SELECT vehicle_id,observed_on,observed_at,reading,unit,
         max(observed_at) OVER by_car AS last_instant,
         max(observed_on) FILTER (WHERE observed_at IS NULL) OVER by_car AS untimed_day,
@@ -48,7 +46,11 @@ const reminderQuery = `WITH meters AS (
     FROM meters WHERE (observed_at=last_instant AND (untimed_day IS NULL OR observed_on>=untimed_day))
         OR (observed_at IS NULL AND observed_on=untimed_day AND (timed_day IS NULL OR observed_on>=timed_day))
     GROUP BY vehicle_id HAVING count(DISTINCT (reading,unit))=1
-)
+)`
+
+// Group same-day rolling credits so conflicting meter values leave only
+// the calendar baseline. Fixed credit follows the highest milestone.
+const reminderQuery = latestMeter + `
 SELECT p.id,` + scheduleColumns + `,v.display_name,k.name,CURRENT_DATE,v.first_in_service_on,
     credit.id,credit.completed_on,credit.occurrence,credit.reading,credit.unit,m.reading,m.unit,m.observed_on
 FROM public.service_schedules p

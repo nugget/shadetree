@@ -57,12 +57,17 @@ func scanSquawk(row pgx.CollectableRow) (SquawkEntry, error) {
 // a vehicle. Groundings sort first, then restrictions, then advisories.
 // Within each group the earliest deadline and oldest filing come first.
 func SquawkQueue(ctx context.Context, db *pgxpool.Pool) ([]SquawkEntry, error) {
-	const query = listSquawks + ` AND (q.closed IS NULL OR (q.impact IN ('grounded','restricted')
+	return activeQueue(ctx, db, pgtype.UUID{})
+}
+
+func activeQueue(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID) ([]SquawkEntry, error) {
+	const query = listSquawks + ` AND ($1::uuid IS NULL OR q.vehicle_id=$1)
+        AND (q.closed IS NULL OR (q.impact IN ('grounded','restricted')
         AND (q.released IS NULL OR q.released_by IS NULL)))
         ORDER BY CASE WHEN q.released IS NOT NULL AND q.released_by IS NOT NULL THEN 2
             WHEN q.impact='grounded' THEN 0 WHEN q.impact='restricted' THEN 1 ELSE 2 END,
             q.due_on NULLS LAST,q.added,q.id`
-	rows, err := db.Query(ctx, query, numericText())
+	rows, err := db.Query(ctx, query, numericText(), vehicleID)
 	if err != nil {
 		return nil, recordError(err)
 	}

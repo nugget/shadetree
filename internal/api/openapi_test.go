@@ -327,6 +327,8 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"GET " + shopsPath:                             {success: "200", output: "Directory"},
 		"GET " + crewPath:                              {success: "200", output: "Directory"},
 		"GET " + squawkPath:                            {success: "200", output: "SquawkQueue"},
+		"GET " + fleetPath + "/{id}/overview":          {success: "200", output: "VehicleOverview", errors: []int{404}},
+		"GET " + fleetPath + "/{id}/activity":          {success: "200", output: "ActivityHistory", errors: []int{404}},
 		"GET " + fleetPath + "/{id}/work-records":      {success: "200", output: "WorkHistory", errors: []int{404}},
 		"GET " + fleetPath + "/{id}/squawks":           {success: "200", output: "SquawkHistory", errors: []int{404}},
 		"GET " + fleetPath + "/{id}/work-costs":        {success: "200", output: "WorkCostHistory", errors: []int{404}},
@@ -429,6 +431,9 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	hasOffset, hasStatus := false, false
 	for _, p := range op.Parameters {
+		if want.output == "ActivityHistory" && p.In == "query" && !p.Required && (p.Name == "year" || p.Name == "kind" || p.Name == "sort") {
+			continue
+		}
 		if pattern == previewPattern && p.In == "query" && !p.Required && (p.Name == "page" || p.Name == "size") {
 			continue
 		}

@@ -59,6 +59,10 @@ func TestOpenAPISchemas(t *testing.T) {
 		"ReadingInput":             objectSchema(t, requestSchema, reflect.TypeFor[vehicle.OdometerReading]()),
 		"OdometerReading":          objectSchema(t, responseSchema, reflect.TypeFor[vehicle.OdometerReading]()),
 		"ReadingEntry":             objectSchema(t, responseSchema, reflect.TypeFor[store.ReadingEntry]()),
+		"VehicleOverview":          objectSchema(t, responseSchema, reflect.TypeFor[store.Overview]()),
+		"ActivityHistory":          objectSchema(t, responseSchema, reflect.TypeFor[store.ActivityPage]()),
+		"ActivityEntry":            objectSchema(t, responseSchema, reflect.TypeFor[store.ActivityEntry]()),
+		"ActivityCount":            objectSchema(t, responseSchema, reflect.TypeFor[store.ActivityCount]()),
 		"ReadingHistory":           objectSchema(t, responseSchema, reflect.TypeFor[readingsResponse]()),
 		"RegistrationInput":        objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Registration]()),
 		"Registration":             objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Registration]()),
@@ -183,6 +187,9 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		describeSiteField(typ, name, prop)
 		describeWorkshopField(typ, name, prop, direction)
 		describeEventField(typ, name, prop)
+		if name == "kind" && (typ == reflect.TypeFor[store.ActivityEntry]() || typ == reflect.TypeFor[store.ActivityCount]()) {
+			prop["enum"] = activityKinds
+		}
 		describeWheelField(typ, name, prop, direction)
 		if name == "unit" && (typ == reflect.TypeFor[measurement.Result]() || typ == reflect.TypeFor[measurement.Reading]()) {
 			delete(prop, "enum")
@@ -271,6 +278,10 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/RegistrationEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]vehicle.RegistrationRenewal]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/RegistrationRenewal"}}
+	case reflect.TypeFor[[]store.ActivityEntry]():
+		return map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/ActivityEntry"}, "maxItems": store.HistoryPageSize}
+	case reflect.TypeFor[[]store.ActivityCount]():
+		return map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/ActivityCount"}}
 	case reflect.TypeFor[[]store.ReadingEntry]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/ReadingEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[store.Original]():

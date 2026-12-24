@@ -136,6 +136,9 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"GET /api/v1/vehicles/{id}": {store.Viewer, readRecord(s, store.VehicleProfile)},
 		"PUT /api/v1/vehicles/{id}": {store.Member, editRecord(s, store.ReplaceVehicle)},
 
+		"GET /api/v1/vehicles/{id}/overview": {store.Viewer, s.overview},
+		"GET /api/v1/vehicles/{id}/activity": {store.Viewer, s.activity},
+
 		"GET /api/v1/vehicles/{id}/odometer-readings": {store.Viewer, s.readings},
 		"POST /api/v1/odometer-readings":              {store.Member, createRecord(s, store.CreateReading)},
 		"GET /api/v1/odometer-readings/{id}":          {store.Viewer, readRecord(s, store.OdometerReading)},

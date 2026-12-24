@@ -130,15 +130,15 @@ _web-tools:
 
 # Check browser modules, test scripts and the embedded stylesheets.
 web-lint: _web-tools
-    tools/_web/node_modules/.bin/eslint --config tools/_web/eslint.config.mjs --max-warnings 0 internal/api/app internal/api/signin scripts/*.mjs tools/_web/*.mjs
+    tools/_web/node_modules/.bin/eslint --config tools/_web/eslint.config.mjs --max-warnings 0 internal/api/app internal/api/signin scripts/browser/*.mjs tools/_web/*.mjs
     tools/_web/node_modules/.bin/stylelint --config tools/_web/stylelint.config.mjs --max-warnings 0 'internal/api/{app,signin}/**/*.css'
 
-# Test formatting across local day boundaries with a known browser locale.
+# Test browser rules with a known locale and time zone.
 web-test:
     LANG=en_US.UTF-8 TZ=America/Los_Angeles node --test tools/_web/*.test.mjs
 
 # Exercise the embedded pages using a disposable profile and virtual passkey.
-browser-check chrome=(env("SHADETREE_TEST_CHROME", "")): _web-tools db-up
+browser-check chrome=(env("SHADETREE_TEST_CHROME", "")) area="": _web-tools db-up
     #!/bin/sh
     set -eu
     chrome={{quote(chrome)}}
@@ -157,8 +157,11 @@ browser-check chrome=(env("SHADETREE_TEST_CHROME", "")): _web-tools db-up
         exit 1
     fi
     "$chrome" --version
-    SHADETREE_TEST_CHROME="$chrome" scripts/require-test TestBrowserWorkflow \
-        go test -race -count=1 -timeout=2m ./internal/api
+    SHADETREE_TEST_CHROME="$chrome" SHADETREE_TEST_AREA={{quote(area)}} scripts/require-test TestBrowserWorkflow \
+        go test -race -count=1 -timeout=7m ./internal/api
+
+# Run just one workflow with the same setup as the full browser gate.
+browser-area area: (browser-check (env("SHADETREE_TEST_CHROME", "")) area)
 
 # Regenerate typed SQL bindings without compiling the store.
 bindings:

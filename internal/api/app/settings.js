@@ -1,5 +1,6 @@
+import {onSave, runSave} from './forms.js';
 import {timeZones} from './format.js';
-import {$, read, report, request} from './shell.js';
+import {$, read, report, request, setStatus} from './shell.js';
 import {startWithPicker} from './vehicles.js';
 import {colorField, previewAccent} from './color.js';
 import {imagePicker} from './image.js';
@@ -26,14 +27,14 @@ function imageEditor(key) {
     target.onload = target.onerror = () => URL.revokeObjectURL(url);
     target.src = url;
   }
+  const previewStatus = () => setStatus(status, staged ? 'Preview only. Publish to show this image to everyone.' : '');
   function stage(file) {
     staged = file;
     if (file) show(preview, file);
     else preview.removeAttribute('src');
     publish.hidden = preview.hidden = arrow.hidden = !file;
     reset.textContent = file ? 'Discard' : 'Reset';
-    status.classList.remove('error');
-    status.textContent = file ? 'Preview only. Publish to show this image to everyone.' : '';
+    previewStatus();
   }
   imagePicker(row, {
     title: assets[key], action: 'Use image', shape: key, limit: 2048, status,
@@ -45,8 +46,7 @@ function imageEditor(key) {
     // Inherited artwork can change with another slot. Show the new public
     // image alongside any local preview before accepting a publish.
     row.inert = true;
-    if (!staged) status.textContent = '';
-    status.classList.remove('error');
+    previewStatus();
     try {
       const response = await request(path);
       version = response.headers.get('ETag');
@@ -65,18 +65,13 @@ function imageEditor(key) {
 
   async function change(file) {
     if (!confirm((file ? 'Publish ' : 'Reset ') + assets[key].toLowerCase() + ' for everyone?')) return;
-    $('main').inert = true;
-    try {
+    return runSave($('main'), status, async () => {
       await request(path, {method: file ? 'PUT' : 'DELETE', version, body: file});
       stage(null);
       // Several slots can inherit this image.
       await Promise.all(editors.map(refresh => refresh()));
       if (!status.textContent) status.textContent = assets[key] + (file ? ' published.' : ' reset.');
-    } catch (error) {
-      report(error, status);
-    } finally {
-      $('main').inert = false;
-    }
+    });
   }
   row.onsubmit = event => {
     event.preventDefault();
@@ -105,9 +100,8 @@ startWithPicker(async () => {
   if (zones) {
     for (const zone of timeZones()) zones.append(new Option(zone));
   }
-  form.oninput = form.onreset = () => { message.textContent = ''; };
-  form.onsubmit = async event => {
-    event.preventDefault();
+  form.oninput = form.onreset = () => setStatus(message);
+  onSave(form, message, async () => {
     const patch = {};
     for (const input of inputs) {
       if (input.value === input.defaultValue) continue;
@@ -115,27 +109,18 @@ startWithPicker(async () => {
       patch[input.name] = text === '' ? null : input.type === 'number' ? input.valueAsNumber : text;
     }
     if (!Object.keys(patch).length) {
-      message.classList.remove('error');
-      message.textContent = 'No changes to save.';
+      setStatus(message, 'No changes to save.');
       return;
     }
     const branding = ['name', 'short_name', 'accent_color'].some(key => key in patch);
     if (branding && $('#art .primary:not([hidden])') &&
         !confirm('Saving the workshop identity reloads this page. Discard unpublished image selections?')) return;
-    $('main').inert = true;
-    try {
-      await request('site/settings', {method: 'PATCH', version, value: patch});
-      if (branding) return location.reload();
-      ({data, version} = await read('site/settings'));
-      populate();
-      message.classList.remove('error');
-      message.textContent = 'Settings saved.';
-    } catch (error) {
-      report(error, message);
-    } finally {
-      $('main').inert = false;
-    }
-  };
+    await request('site/settings', {method: 'PATCH', version, value: patch});
+    if (branding) return location.reload();
+    ({data, version} = await read('site/settings'));
+    populate();
+    setStatus(message, 'Settings saved.');
+  }, $('main'));
   if (!$('#art')) return;
   // The phone index lists sections only. Avoid downloading every public
   // image until the workshop identity panel is actually on screen.

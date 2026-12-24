@@ -1,6 +1,7 @@
+import {onSave} from './forms.js';
 import {calendar, count} from './format.js';
 import {attachment, clearThumbnails, uploadOriginal} from './media.js';
-import {$, creator, element, Notice, pageAction, read, report, request, sectionLoader, setStatus, start} from './shell.js';
+import {$, creator, element, Notice, pageAction, read, request, sectionLoader, setStatus, start} from './shell.js';
 import {selectedVehicle, updatePickerColor, updatePickerThumbnail} from './vehicles.js';
 import {colorField} from './color.js';
 import {imagePicker} from './image.js';
@@ -39,33 +40,24 @@ function editColor(current) {
     }
   });
   $('#cancel-color').onclick = () => dialog.close();
-  dialog.oncancel = event => { if (form.inert) event.preventDefault(); };
   // A queued close event can arrive after the editor has reopened.
   dialog.onclose = () => {
     if (dialog.open) return;
     profile = null;
     button.focus({preventScroll: true});
   };
-  form.onsubmit = async event => {
-    event.preventDefault();
-    if (!dialog.open || !profile || form.inert) return;
+  onSave(form, status, async () => {
+    if (!profile) return;
     const color = input.value.toLowerCase();
-    form.inert = true;
-    try {
-      if (color !== (profile.data.display_color || '')) {
-        await request(vehicle, {method: 'PUT', version: profile.version,
-          value: {...profile.data, display_color: color || null}});
-      }
-      if (!dialog.isConnected) return;
-      updatePickerColor(color);
-      button.style.setProperty('--vehicle-color', color);
-      dialog.close();
-    } catch (error) {
-      report(error, status);
-    } finally {
-      form.inert = false;
+    if (color !== (profile.data.display_color || '')) {
+      await request(vehicle, {method: 'PUT', version: profile.version,
+        value: {...profile.data, display_color: color || null}});
     }
-  };
+    if (!dialog.isConnected) return;
+    updatePickerColor(color);
+    button.style.setProperty('--vehicle-color', color);
+    dialog.close();
+  });
 }
 
 function addButton(button, form) {
@@ -113,24 +105,16 @@ function notes(recentActivity) {
   addButton($('#write'), note);
   let create = creator('logbook-entries');
   const status = note.querySelector('[role=status]');
-  note.onsubmit = async event => {
-    event.preventDefault();
+  onSave(note, status, async () => {
     const {title, body, occurred_on} = note.elements;
-    if (!body.value.trim()) return report(new Notice('Enter a note.'), status);
-    note.inert = true;
-    try {
-      await create({vehicle_id: id, occurred_on: occurred_on.value, title: title.value.trim() || undefined, body: body.value});
-      create = creator('logbook-entries');
-      note.reset();
-      setStatus(status, 'Note saved.');
-      entries();
-      recentActivity();
-    } catch (error) {
-      report(error, status);
-    } finally {
-      note.inert = false;
-    }
-  };
+    if (!body.value.trim()) throw new Notice('Enter a note.');
+    await create({vehicle_id: id, occurred_on: occurred_on.value, title: title.value.trim() || undefined, body: body.value});
+    create = creator('logbook-entries');
+    note.reset();
+    setStatus(status, 'Note saved.');
+    entries();
+    recentActivity();
+  });
 }
 
 // Uploads and attachments have separate retry receipts. Keep each original
@@ -149,7 +133,7 @@ function editThumbnail(current) {
     title: 'Vehicle thumbnail', action: 'Save thumbnail', limit: 512, status,
     description: 'Only the crop is attached to this vehicle. Use Add files to keep the full photo.',
     async save(blob) {
-      status.textContent = '';
+      setStatus(status);
       // Each crop has its own upload and attachment receipts. Keep both
       // across retries, even if the profile update lost its response.
       if (pending?.blob !== blob) {
@@ -204,18 +188,15 @@ function uploads() {
     reset();
     setStatus(status);
   };
-  upload.onsubmit = async event => {
-    event.preventDefault();
+  onSave(upload, status, async () => {
     const {files: picker, source, caption} = upload.elements;
     const chosen = [...picker.files];
     if (chosen.some(file => file.size > 128 * 1024 * 1024)) {
-      return report(new Notice('Each file must be 128 MiB or smaller.'), status);
+      throw new Notice('Each file must be 128 MiB or smaller.');
     }
     queue ??= chosen.map(file => ({file, key: crypto.randomUUID(), link: creator('media-attachments')}));
-    button.disabled = true;
     discard.hidden = true;
     inputs.forEach(input => { input.disabled = true; });
-    status.classList.remove('error');
     try {
       while (queue.length) {
         status.textContent = 'Attaching ' + (chosen.length - queue.length + 1) + ' of ' + chosen.length + '…';
@@ -227,14 +208,13 @@ function uploads() {
     } catch (error) {
       const detail = error instanceof Notice ? error.message : 'Could not confirm the upload or attachment.';
       const saved = queue[0].mediaID ? ' The current original is saved but its attachment is unconfirmed.' : '';
-      report(new Notice((chosen.length - queue.length) + ' attached. ' + detail + saved + ' Retry here to resume.'), status);
       button.textContent = 'Retry remaining files';
       discard.hidden = false;
+      throw new Notice((chosen.length - queue.length) + ' attached. ' + detail + saved + ' Retry here to resume.');
     } finally {
-      button.disabled = false;
       files();
     }
-  };
+  });
 }
 
 start(async (user, preferences) => {

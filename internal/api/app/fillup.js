@@ -1,3 +1,4 @@
+import {onSave, runSave} from './forms.js';
 import {count as formatCount} from './format.js';
 import {startVehiclePage} from './vehicles.js';
 import {$, Notice, report, request} from './shell.js';
@@ -227,23 +228,16 @@ startVehiclePage(async (vehicle, user) => {
     if (history !== undefined && fields.reading.value && !fields.unit.value) $('.fill-options').open = true;
     changed();
   };
-  $('#discard-draft').onclick = async () => {
+  $('#discard-draft').onclick = () => {
     if (!confirm('Discard this draft and unsent photos? Anything already saved in the archive will remain.')) return;
-    form.inert = true;
-    try {
+    return runSave(form, status, async () => {
       await storage.save(null);
       location.reload();
-    } catch (error) {
-      form.inert = false;
-      report(error, status);
-    }
+    });
   };
 
-  form.onsubmit = async event => {
-    event.preventDefault();
-    if (form.inert || button.disabled) return;
-    form.inert = true;
-    status.classList.remove('error');
+  onSave(form, status, async () => {
+    if (button.disabled) return;
     const firstAttempt = !draft.submission;
     if (firstAttempt) {
       snapshot();
@@ -255,10 +249,8 @@ startVehiclePage(async (vehicle, user) => {
       // No network request was made. Leave an unsubmitted draft editable
       // so a photo can be removed if local storage ran out of space.
       if (firstAttempt) delete draft.submission;
-      form.inert = false;
-      report(error instanceof Notice ? error :
-        new Notice('Could not save the draft. Check available storage before retrying.'), status);
-      return;
+      throw error instanceof Notice ? error :
+        new Notice('Could not save the draft. Check available storage before retrying.');
     }
     try {
       await submit(draft, async value => storage?.save(value), status);
@@ -268,12 +260,12 @@ startVehiclePage(async (vehicle, user) => {
       saved(vehicle, draft);
     } catch (error) {
       if (!form.isConnected) return;
-      form.inert = false;
       stage();
       if (draft.submission?.id) {
         const detail = error instanceof Notice ? error.message : 'Retry to finish this fillup.';
-        report(new Notice('Fillup saved. ' + detail), status);
-      } else report(error, status);
+        throw new Notice('Fillup saved. ' + detail);
+      }
+      throw error;
     }
-  };
+  });
 });

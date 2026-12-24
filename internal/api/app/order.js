@@ -1,5 +1,6 @@
+import {runSave} from './forms.js';
 import {rangeLabel} from './format.js';
-import {$, element, Notice, report} from './shell.js';
+import {$, element, Notice, setStatus} from './shell.js';
 import {savePreferences, startPersonal} from './personal.js';
 import {describeVehicle, sortVehicles} from './vehicles.js';
 import {reorder} from './reorder.js';
@@ -96,40 +97,34 @@ startPersonal(async (user, preferences, header) => {
     range();
   }
 
-  async function save(patch, focus, reverting = false) {
-    if (modes.disabled) return;
-    const before = preferences.data;
-    const next = {...before, ...patch};
-    const previous = {};
-    for (const key of Object.keys(patch)) previous[key] = before[key];
-    status.textContent = '';
-    status.classList.remove('error');
-    modes.disabled = undo.disabled = true;
-    list.inert = true;
-    if (patch.vehicle_sort) list.scrollTop = 0;
-    render(next);
-    try {
-      preferences = await savePreferences(preferences.version, patch);
-      const current = preferences.data;
-      // Another client can write between our PATCH and the version refresh.
-      // Never use that client's version to undo a change we didn't make.
-      if (current.vehicle_sort !== next.vehicle_sort ||
-          JSON.stringify(current.vehicle_order) !== JSON.stringify(next.vehicle_order)) {
-        history.length = 0;
-        throw new Notice('Vehicle order changed elsewhere. Review the latest order before editing.');
+  function save(patch, focus, reverting = false) {
+    return runSave($('#order'), status, async () => {
+      const before = preferences.data;
+      const next = {...before, ...patch};
+      const previous = {};
+      for (const key of Object.keys(patch)) previous[key] = before[key];
+      if (patch.vehicle_sort) list.scrollTop = 0;
+      render(next);
+      try {
+        preferences = await savePreferences(preferences.version, patch);
+        const current = preferences.data;
+        // Another client can write between our PATCH and the version refresh.
+        // Never use that client's version to undo a change we didn't make.
+        if (current.vehicle_sort !== next.vehicle_sort ||
+            JSON.stringify(current.vehicle_order) !== JSON.stringify(next.vehicle_order)) {
+          history.length = 0;
+          throw new Notice('Vehicle order changed elsewhere. Review the latest order before editing.');
+        }
+        if (reverting) history.pop();
+        else history.push(previous);
+        setStatus(status, reverting ? 'Change undone.' : 'Vehicle order saved.');
+      } catch (error) {
+        if (list.isConnected) render(preferences.data);
+        throw error;
+      } finally {
+        undo.hidden = !history.length;
       }
-      if (reverting) history.pop();
-      else history.push(previous);
-      status.textContent = reverting ? 'Change undone.' : 'Vehicle order saved.';
-    } catch (error) {
-      if (!list.isConnected) return;
-      render(preferences.data);
-      report(error, status);
-    } finally {
-      undo.hidden = !history.length;
-      modes.disabled = undo.disabled = list.inert = false;
-      if (document.activeElement === document.body) focus?.focus({preventScroll: true});
-    }
+    }, focus);
   }
 
   function move(from, to) {

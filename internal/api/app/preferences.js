@@ -1,15 +1,14 @@
+import {onSave, runSave} from './forms.js';
 import {recentTime, timestamp} from './format.js';
-import {$, element, report, request, setStatus} from './shell.js';
+import {$, element, Notice, request, setStatus} from './shell.js';
 import {accessSummary, startPersonal} from './personal.js';
 
 const dialog = $('#rename');
 const form = $('#rename form');
 const input = $('#label');
 const message = $('#rename [role=status]');
-const save = $('#rename .primary');
 const cancel = $('#rename [type=button]');
 cancel.onclick = () => dialog.close();
-dialog.oncancel = event => { if (save.disabled) event.preventDefault(); };
 
 function sessionTime(label, value) {
   const time = element('time', recentTime(value));
@@ -26,28 +25,17 @@ function rename(path, label, button, browser) {
     ? 'This name lasts until you sign out or the session expires.'
     : 'This changes the name shown here. Your passkey provider keeps its own name.';
   input.value = label.textContent;
-  message.textContent = '';
-  form.onsubmit = async event => {
-    event.preventDefault();
-    if (save.disabled) return;
+  setStatus(message);
+  onSave(form, message, async () => {
     const name = input.value.trim();
     if (!name || [...name].length > 100 || /[\p{Cc}\p{Cs}]/u.test(name)) {
-      message.textContent = 'Enter a name of 1 to 100 characters without control characters.';
-      input.focus();
-      return;
+      throw new Notice('Enter a name of 1 to 100 characters without control characters.');
     }
-    input.disabled = save.disabled = cancel.disabled = true;
-    try {
-      await request(path, {method: 'PATCH', value: {name}});
-      label.textContent = name;
-      button.setAttribute('aria-label', 'Rename ' + name);
-      dialog.close();
-    } catch (error) {
-      report(error, message);
-    } finally {
-      input.disabled = save.disabled = cancel.disabled = false;
-    }
-  };
+    await request(path, {method: 'PATCH', value: {name}});
+    label.textContent = name;
+    button.setAttribute('aria-label', 'Rename ' + name);
+    dialog.close();
+  });
   dialog.showModal();
   input.select();
 }
@@ -75,17 +63,13 @@ function entry(item, browser) {
   button.onclick = async () => {
     if (!remote) return rename(path, label, button, browser);
     if (!confirm('Sign out ' + item.name + ' (signed in ' + timestamp(item.added) + ')?')) return;
-    button.disabled = true;
-    try {
+    await runSave(row, $('#status'), async () => {
       await request(path, {method: 'DELETE'});
       if (!row.isConnected) return;
       row.remove();
       accessSummary($('#browsers').childElementCount, $('#passkeys').childElementCount);
       setStatus($('#status'), 'Signed out ' + item.name + '.');
-    } catch (error) {
-      report(error);
-      button.disabled = false;
-    }
+    });
   };
   return row;
 }

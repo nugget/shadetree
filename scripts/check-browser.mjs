@@ -89,6 +89,25 @@ async function input(css, value) {
 const navigate = url => call('Page.navigate', {url});
 const text = (css, value) => until(selector(css) + '?.textContent.includes(' + JSON.stringify(value) + ')', css);
 
+// Install in the current document or on the next navigation. A held
+// request counts duplicate attempts until the test explicitly releases it.
+function failOnce(fragment, method = 'GET', hold = false) {
+  return `{
+    const send = window.fetch;
+    const gate = ${hold} ? new Promise(resolve => { window.releaseRequest = resolve; }) : null;
+    window.requestCount = 0;
+    window.fetch = async (url, options) => {
+      if (!String(url).includes(${JSON.stringify(fragment)}) || (options?.method || 'GET') !== '${method}') {
+        return send(url, options);
+      }
+      window.requestCount++;
+      if (gate) await gate;
+      window.fetch = send;
+      return new Response(null, {status: 503});
+    };
+  }`;
+}
+
 async function fits(page) {
   if (await evaluate(`document.documentElement.scrollWidth > innerWidth ||
     [...document.querySelectorAll("dialog[open], :popover-open")].some(d => {
@@ -402,17 +421,8 @@ async function checkPDF() {
   await press('Escape', 27);
   await visible('#expand:focus');
   // Interrupt just the last page. The rest of the document stays usable.
-  await evaluate(`{
-    const original = window.fetch;
-    window.fetch = (path, options) => {
-      if (path.includes('/preview?page=80&')) {
-        window.fetch = original;
-        return Promise.resolve(new Response(null, {status: 503}));
-      }
-      return original(path, options);
-    };
-    document.querySelector('#page-number').focus();
-  }`);
+  await evaluate(failOnce('/preview?page=80&'));
+  await evaluate('document.querySelector("#page-number").focus()');
   await call('Input.insertText', {text: '80'});
   await press('Enter', 13);
   await visible('[data-page="80"] button');
@@ -1573,14 +1583,7 @@ async function checkPicker() {
   await click('#cancel-fillup');
   await text('#log-fillup', 'Resume');
   const unavailable = await call('Page.addScriptToEvaluateOnNewDocument', {
-    source: `{
-      const send = window.fetch;
-      window.fetch = async (path, options) => {
-        if (!path.endsWith('/fuel-fills?offset=0')) return send(path, options);
-        window.fetch = send;
-        return new Response(null, {status: 503});
-      };
-    }`
+    source: failOnce('/fuel-fills?offset=0')
   });
   await click('#log-fillup');
   await text('#draft-state', 'restored');
@@ -1650,7 +1653,23 @@ async function checkVehicleColor() {
   await open();
   if (await evaluate(selector(picker) + '.value') !== original.display_color) throw new Error('Color cancel');
   await input(picker, '#000000');
+  await evaluate(failOnce('/api/v1/vehicles/', 'PUT', true));
+  await evaluate(`{
+    const submit = document.querySelector('#vehicle-color .primary');
+    submit.focus();
+    submit.click();
+    submit.form.requestSubmit(submit);
+  }`);
+  await until('window.requestCount === 1', 'one pending save');
+  await press('Escape', 27);
+  await visible('#vehicle-color[open] form[inert]');
+  if (await evaluate('window.requestCount') !== 1) throw new Error('Duplicate vehicle save');
+  await evaluate('window.releaseRequest()');
+  await visible('#vehicle-color .error');
+  await visible('#vehicle-color .primary:focus');
+  await checkPage('vehicle save failed');
   await save();
+  await until('!!document.querySelector("#vehicle-color [role=status]:empty:not(.error)")', 'save error cleared');
   await click('#switcher');
   await visible('#choices .colored[aria-current]');
   if (await evaluate(`document.querySelector('#choices [aria-current]').style.getPropertyValue('--vehicle-color')`)
@@ -1725,14 +1744,7 @@ async function checkAccountRefresh(manage) {
 
 async function checkInitialFleetFailure() {
   const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
-    source: `{
-      const send = window.fetch;
-      window.fetch = async (path, options) => {
-        if (path !== '/api/v1/vehicles?status=active') return send(path, options);
-        window.fetch = send;
-        return new Response(null, {status: 503});
-      };
-    }`
+    source: failOnce('/api/v1/vehicles?status=active')
   });
   await navigate(origin + '/');
   await text('#fleet-status.error', 'vehicle list');
@@ -2075,7 +2087,7 @@ async function checkComponents() {
 }
 
 const grip = n => '#order-list li:nth-child(' + n + ') button';
-const ordered = (n, name) => text('#order-list:not([inert]) li:nth-child(' + n + ') strong', name);
+const ordered = (n, name) => text('#order:not([inert]) #order-list li:nth-child(' + n + ') strong', name);
 async function mode(value) {
   await click('#modes input[value=' + value + ']');
   await visible('#modes:enabled input[value=' + value + ']:checked');

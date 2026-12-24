@@ -1,3 +1,4 @@
+import {sortVehicles} from './vehicle-order.js';
 import {quantity} from './format.js';
 import {
   $, displayImage, element, Notice, read, rememberContext, rememberedContext, report, request, start
@@ -16,15 +17,12 @@ function recent(key) {
 
 export async function fleet(user, preferences, status = 'active') {
   const {data} = await read('vehicles?status=' + status);
-  return sortVehicles(data.vehicles, user, preferences);
+  return orderedVehicles(data.vehicles, user, preferences);
 }
 
-export function sortVehicles(vehicles, user, preferences) {
-  const order = preferences.vehicle_sort === 'custom' ? preferences.vehicle_order :
-    preferences.vehicle_sort === 'recent' ? recent('shadetree.recent.' + user.id) : [];
-  const rank = new Map(order.map((id, i) => [id, i]));
-  return [...vehicles].sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) ||
-    a.display_name.localeCompare(b.display_name));
+export function orderedVehicles(vehicles, user, preferences) {
+  const history = preferences.vehicle_sort === 'recent' ? recent('shadetree.recent.' + user.id) : [];
+  return sortVehicles(vehicles, preferences, history);
 }
 
 function thumbnail(vehicle) {

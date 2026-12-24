@@ -1,25 +1,7 @@
+import {movePoint, offset} from './fill-distance.js';
 import {quantity} from './format.js';
 import {$, pageSignal} from './shell.js';
 import {streetMap} from './street-map.js';
-
-// Keep distances and editing independent of tile availability.
-const meters = 111200;
-const longitude = degrees => (degrees + 540) % 360 - 180;
-const eastScale = center => meters * Math.cos(center.latitude * Math.PI / 180);
-
-function offset(center, point) {
-  return [longitude(point.longitude - center.longitude) * eastScale(center),
-    (center.latitude - point.latitude) * meters];
-}
-
-export function neighbors(recent, center) {
-  if (center.latitude == null || center.location_accuracy_m > 100) return [];
-  return recent.flatMap(fill => {
-    if (fill.latitude == null || fill.location_accuracy_m > 100) return [];
-    const distance = Math.hypot(...offset(center, fill));
-    return distance <= 100 ? [{fill, distance: Math.round(distance)}] : [];
-  });
-}
 
 function draw(canvas, points, center, fix, grid, mapped) {
   const ctx = canvas.getContext('2d');
@@ -103,10 +85,7 @@ export function positionMap(recent, place) {
   }
   function move(start, dx, dy) {
     const scale = 6 * levels[level] / canvas.getBoundingClientRect().width;
-    center = {
-      latitude: Math.max(-89.9, Math.min(89.9, start.latitude - dy * scale / meters)),
-      longitude: longitude(start.longitude + dx * scale / eastScale(start))
-    };
+    center = movePoint(start, dx * scale, dy * scale);
     update();
   }
   tile.onclick = () => {

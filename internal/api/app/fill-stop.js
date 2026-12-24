@@ -2,7 +2,8 @@ import {browserZone, count, quantity, stopTime} from './format.js';
 import {$, element} from './shell.js';
 import {describeFill} from './fuel.js';
 import {deselect, observations} from './fill-photos.js';
-import {neighbors, positionMap} from './fill-map.js';
+import {neighbors} from './fill-distance.js';
+import {positionMap} from './fill-map.js';
 
 export function now() {
   const date = new Date();

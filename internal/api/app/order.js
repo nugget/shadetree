@@ -1,8 +1,9 @@
+import {mergeOrder} from './vehicle-order.js';
 import {runSave} from './forms.js';
 import {rangeLabel} from './format.js';
 import {$, element, Notice, setStatus} from './shell.js';
 import {savePreferences, startPersonal} from './personal.js';
-import {describeVehicle, sortVehicles} from './vehicles.js';
+import {describeVehicle, orderedVehicles} from './vehicles.js';
 import {reorder} from './reorder.js';
 
 const list = $('#order-list');
@@ -14,15 +15,6 @@ const help = {
   recent: 'Vehicles you’ve opened in this browser come first.',
   custom: 'Drag a handle or tap it to choose a position.'
 };
-
-// Only active vehicles can move. Keep every absent ID in its original slot,
-// then append any remaining active vehicles, including newly ranked ones.
-function mergeOrder(saved, visible) {
-  const active = new Set(visible);
-  let index = 0;
-  const merged = saved.map(id => active.has(id) ? visible[index++] : id);
-  return merged.concat(visible.slice(index));
-}
 
 function range() {
   const height = list.firstElementChild?.offsetHeight;
@@ -79,7 +71,7 @@ startPersonal(async (user, preferences, header) => {
     const hint = $('#order-help');
     hint.textContent = vehicles.length ? help[mode] : 'No active vehicles on file.';
     hint.hidden = mode === 'custom' && vehicles.length === 1;
-    ordered = sortVehicles(vehicles, user, value);
+    ordered = orderedVehicles(vehicles, user, value);
     reorderPicker(ordered);
     list.hidden = !ordered.length;
     // In custom mode the handles already let keyboard users reach each row.

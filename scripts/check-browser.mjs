@@ -493,6 +493,64 @@ async function savePicture(size) {
     document.querySelector(selector + ' img')?.naturalWidth === ${size})`)) throw new Error('Missing updated picture');
 }
 
+async function checkInterruptedPicture() {
+  // Lose one response after commit, then interrupt the next save before
+  // it reaches the server. Only the latter should offer another PUT.
+  await evaluate(`{
+    const original = window.fetch;
+    let writes = 0;
+    window.fetch = async (path, options) => {
+      if (path === '/api/v1/me/picture' && options.method === 'PUT') {
+        writes++;
+        if (writes === 1) {
+          const response = await original(path, options);
+          if (response.ok) throw new TypeError('Lost picture response');
+          return response;
+        }
+        window.fetch = original;
+        throw new TypeError('Interrupted picture upload');
+      }
+      return original(path, options);
+    };
+  }`);
+  await selectImage('#picture-file', 32);
+  await saveCrop();
+  await closeCrop();
+  await text('#profile-picture [role=status]', 'current picture');
+  if (!await evaluate('document.querySelector("#avatar img")?.naturalWidth === 32')) {
+    throw new Error('Lost response left the old picture visible');
+  }
+  await selectImage('#picture-file', 64);
+  await saveCrop();
+  await text(crop + ' .primary', 'Retry');
+  await checkPage('interrupted profile picture');
+  await saveCrop();
+  await closeCrop();
+  await text('#profile-picture [role=status]', 'Picture saved');
+  if (!await evaluate('document.querySelector("#avatar img")?.naturalWidth === 64')) {
+    throw new Error('Picture retry did not save the new crop');
+  }
+
+  // Stay offline through the follow-up read. The old version is unusable
+  // until a page load can establish the current picture again.
+  await evaluate(`{
+    const original = window.fetch;
+    window.fetch = async (path, options) => {
+      if (path === '/api/v1/me/picture') throw new TypeError('Offline');
+      return original(path, options);
+    };
+  }`);
+  await selectImage('#picture-file', 72);
+  await saveCrop();
+  await closeCrop();
+  await text('#profile-picture [role=status]', 'Reload');
+  if (!await evaluate('document.querySelector("#picture-file").matches(":disabled")')) {
+    throw new Error('Picture writes enabled without a confirmed version');
+  }
+  await navigate(origin + '/app/preferences/profile');
+  await visible('#picture-file:enabled');
+}
+
 async function checkPictureEditor() {
   await visible('#profile-picture input:enabled');
   await evaluate(`{
@@ -528,8 +586,7 @@ async function checkPictureEditor() {
     return image.naturalWidth === 640 && image.naturalHeight === 640 &&
       context.getImageData(49, 50, 1, 1).data[0] > 200;
   })()`)) throw new Error('JPEG was not resized and positioned with the keyboard');
-  await savePicture(32);
-  await savePicture(64);
+  await checkInterruptedPicture();
   await click('#profile-picture .danger');
   await text('#profile-picture [role=status]', 'Picture removed');
   if (!await evaluate(`!document.querySelector('.avatar img') && document.querySelector('#avatar').textContent ===

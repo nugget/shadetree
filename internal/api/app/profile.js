@@ -18,6 +18,7 @@ startPersonal(() => {
       remove.hidden = !picture.present;
       fields.disabled = false;
       status.textContent = message;
+      return version;
     } catch {
       report(new Notice(message ? message + ' Reload to see the current picture.' :
         'Could not load your profile picture. Reload to try again.'), status);
@@ -35,6 +36,17 @@ startPersonal(() => {
         method: file ? 'PUT' : 'DELETE', version, body: file
       });
     } catch (error) {
+      // A lost response can hide a committed change. Only offer the same
+      // write again after confirming its original precondition still holds.
+      if (!(error instanceof Notice)) {
+        const attempted = version;
+        const current = await refresh('Could not confirm the change.');
+        if (!current) return;
+        if (current !== attempted) {
+          status.textContent = 'The picture changed. Check the current picture before editing again.';
+          return;
+        }
+      }
       fields.disabled = false;
       throw error;
     }

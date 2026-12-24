@@ -452,7 +452,10 @@ All roles can set their own profile picture. Anyone signed in can see it.
 The header shows the account's initial until the picture loads. Select
 your name in **Personal settings** to edit the picture. The header,
 settings index and editor share one authenticated read of `/me/picture`
-and refresh after a change.
+and refresh after a change. If a write loses its response, the editor
+reads the picture again. It offers a retry only if the ETag still matches.
+If the version changed, review the current image. If the read fails,
+reload the page before editing again.
 
 When a picture is available, `GET /api/v1/me`, the technician directory and
 the administrator's user list and detail responses include `picture_url`.

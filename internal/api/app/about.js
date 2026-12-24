@@ -28,7 +28,9 @@ function render({data}) {
   ].filter(Boolean);
   $('#about-links').replaceChildren(...links);
   $('#about-links').hidden = !links.length;
-  return links[0] || $('.sections a[aria-current]') || $('.settings-home');
+  // The section index is hidden on phones, so fall back to the list itself.
+  list.tabIndex = -1;
+  return links[0] || list;
 }
 
 startWithPicker(() => sectionLoader($('#about-status'), 'the server', () => read('admin/about'), render)(), true);

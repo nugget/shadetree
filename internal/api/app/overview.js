@@ -1,4 +1,4 @@
-import {$, element, pageSignal, read, report} from './shell.js';
+import {$, element, read, sectionLoader} from './shell.js';
 import {activityRow, calendar, disclosure, meter, total} from './activity.js';
 
 function stat(target, label, value, detail, href) {
@@ -26,13 +26,11 @@ export function squawk(item, vehicle, outcome) {
     recorded_at: item.added, reading_id: item.odometer_reading_id}, vehicle, summary);
 }
 
-export async function overview(id) {
+export function overview(id) {
   const timeline = '/app/vehicle/' + id + '/timeline';
   const status = $('#overview-status');
   $('#squawk-history').href = timeline + '#kind=squawk';
-  try {
-    const {data} = await read('vehicles/' + id + '/overview');
-    if (pageSignal.aborted) return;
+  const load = sectionLoader(status, 'vehicle status and active squawks', () => read('vehicles/' + id + '/overview'), ({data}) => {
     stat('#meter', 'Odometer', meter(data) || 'Unknown', data.observed_on ? calendar(data.observed_on) : 'No clear latest reading');
     stat('#last-work', 'Last completed work', data.last_work_on ? calendar(data.last_work_on) : 'None recorded',
       data.last_work_summary || 'Work records', timeline + '#kind=work');
@@ -43,10 +41,8 @@ export async function overview(id) {
     const queue = $('#squawks');
     if (!data.squawks.length) queue.append(element('p', 'No open reports or active holds.', 'muted'));
     else queue.replaceChildren(...data.squawks.map(item => squawk(item, id)));
-    status.textContent = '';
-  } catch (error) {
-    report(error, status);
-  }
+  });
+  load();
 }
 
 function historyYears(counts, timeline) {
@@ -75,23 +71,16 @@ function historyYears(counts, timeline) {
   return span;
 }
 
-let current;
-export async function recentActivity(id) {
+export function activityLoader(id) {
   const timeline = '/app/vehicle/' + id + '/timeline';
   $('#timeline').href = timeline;
   const status = $('#activity-status');
-  const request = current = read('vehicles/' + id + '/activity');
-  try {
-    const {data} = await request;
-    if (pageSignal.aborted || request !== current) return;
+  return sectionLoader(status, 'recent activity', () => read('vehicles/' + id + '/activity'), ({data}) => {
     const n = total(data.counts);
     const span = historyYears(data.counts, timeline);
     stat('#record-count', 'Activity', n.toLocaleString() + (n === 1 ? ' record' : ' records'), span || 'View timeline', timeline);
     const recent = $('#recent-activity');
     recent.replaceChildren(...data.activity.slice(0, 5).map(item => activityRow(item, id)));
     if (!n) recent.append(element('p', 'No activity recorded yet.', 'muted'));
-    status.textContent = '';
-  } catch (error) {
-    if (request === current) report(error, status);
-  }
+  });
 }

@@ -1,4 +1,4 @@
-import {$, element, read, report} from './shell.js';
+import {$, element, read, sectionLoader} from './shell.js';
 import {hasDraft} from './fill-draft.js';
 
 export const units = {L: 'L', gal_us: 'US gal', gal_imperial: 'imp gal'};
@@ -45,14 +45,15 @@ export function fillPage(id, offset = 0) {
   return read('vehicles/' + id + '/fuel-fills?offset=' + offset);
 }
 
-export async function fuelSummary(id) {
+export function fuelSummary(id, onHistory) {
   $('#fuel-history').href = '/app/vehicle/' + id + '/fuel';
   const target = $('#last-fill');
-  try {
-    const {data} = await fillPage(id);
+  const status = $('#history-status') || $('#summary-status');
+  const load = sectionLoader(status, 'recent fillups', () => fillPage(id), ({data}) => {
+    onHistory?.(data.fills);
     const fill = data.fills[0];
     if (!fill) {
-      target.append(element('p', 'No fillups recorded yet.', 'muted'));
+      target.replaceChildren(element('p', 'No fillups recorded yet.', 'muted'));
       return;
     }
     const info = describeFill(fill);
@@ -67,10 +68,7 @@ export async function fuelSummary(id) {
     }
     if (info.station) list.firstChild.lastChild.append(element('small', info.station));
     if (fill.partial) list.children[2].lastChild.append(element('small', 'Partial fill'));
-    target.append(list);
-    return data.fills;
-  } catch (error) {
-    // A failed history read must not hide the vehicle or block manual entry.
-    report(error, target);
-  }
+    target.replaceChildren(list);
+  }, () => onHistory?.(null));
+  load();
 }

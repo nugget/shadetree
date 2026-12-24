@@ -102,7 +102,11 @@ func editRecord[T any](s server, edit func(context.Context, *pgxpool.Pool, pgtyp
 // A wildcard or a list of alternatives would let an editor change a version
 // other than the one they inspected. Require one strong tag on all changes.
 func (s server) matchVersion(w http.ResponseWriter, r *http.Request) (string, bool) {
-	tags := r.Header.Values("If-Match")
+	return s.matchHeader(w, r, "If-Match")
+}
+
+func (s server) matchHeader(w http.ResponseWriter, r *http.Request, name string) (string, bool) {
+	tags := r.Header.Values(name)
 	if len(tags) == 0 {
 		s.fail(r.Context(), w, http.StatusPreconditionRequired)
 		return "", false
@@ -112,6 +116,39 @@ func (s server) matchVersion(w http.ResponseWriter, r *http.Request) (string, bo
 		return "", false
 	}
 	return tags[0][1 : len(tags[0])-1], true
+}
+
+// Require both signals so a dropped header or an older server that rejects
+// query parameters cannot silently turn a paired withdrawal into a single one.
+func (s server) withdrawFill(w http.ResponseWriter, r *http.Request, actor store.Actor) {
+	const header = "If-Match-Odometer"
+	var id pgtype.UUID
+	paired := r.URL.RawQuery == "withdraw_odometer=true"
+	if !parseID(r.PathValue("id"), &id) || r.ContentLength != 0 || len(r.TransferEncoding) != 0 ||
+		!paired && (r.URL.RawQuery != "" || len(r.Header.Values(header)) != 0) {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return
+	}
+	version, ok := s.matchVersion(w, r)
+	if !ok {
+		return
+	}
+	var meter string
+	if paired {
+		meter, ok = s.matchHeader(w, r, header)
+		if !ok {
+			return
+		}
+	}
+	retained, err := store.WithdrawFill(r.Context(), s.db, actor.ID, id, version, meter)
+	if err != nil {
+		s.recordError(w, r, "withdraw", err)
+		return
+	}
+	if retained.Valid {
+		w.Header().Set("Retained-Odometer-Reading-ID", retained.String())
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type action func(context.Context, *pgxpool.Pool, pgtype.UUID, pgtype.UUID, string) error

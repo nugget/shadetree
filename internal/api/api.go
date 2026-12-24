@@ -171,7 +171,7 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"POST /api/v1/fuel-fills":                       {store.Member, createRecord(s, store.CreateFill)},
 		"GET /api/v1/fuel-fills/{id}":                   {store.Viewer, readRecord(s, store.FuelFill)},
 		"PUT /api/v1/fuel-fills/{id}":                   {store.Member, editRecord(s, store.ReplaceFill)},
-		"DELETE /api/v1/fuel-fills/{id}":                {store.Admin, withdrawRecord(s, store.WithdrawFill)},
+		"DELETE /api/v1/fuel-fills/{id}":                {store.Admin, s.withdrawFill},
 		"PATCH /api/v1/fuel-fills/{id}":                 {store.Member, editRecord(s, store.ReassignFill)},
 
 		"GET /api/v1/vehicles/{id}/events":   {store.Viewer, listHistory(s, store.EventHistory, eventPage)},

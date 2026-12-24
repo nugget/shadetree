@@ -305,7 +305,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"DELETE " + registrationPath + "/{id}": withdraw,
 		"GET " + mediaPath:                     {success: "200", output: "MediaList"},
 		"DELETE " + readingPath + "/{id}":      {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
-		"DELETE " + fillPath + "/{id}":         withdraw,
+		"DELETE " + fillPath + "/{id}":         {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
 		"DELETE " + mediaPath + "/{id}":        withdraw,
 		"DELETE " + attachmentPath + "/{id}":   withdraw,
 		"GET " + fleetPath: {
@@ -368,7 +368,18 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		t.Fatalf("add contract checks for %s", pattern)
 	}
 	hasOffset, hasStatus := false, false
+	var pairOption, readingTag bool
 	for _, p := range op.Parameters {
+		if op.ID == "withdrawFill" && !p.Required {
+			if p.In == "query" && p.Name == "withdraw_odometer" && p.Example == true {
+				pairOption = true
+				continue
+			}
+			if p.In == "header" && p.Name == "If-Match-Odometer" && op.example(p.In, p.Name) != "" {
+				readingTag = true
+				continue
+			}
+		}
 		if want.output == "ActivityHistory" && p.In == "query" && !p.Required && (p.Name == "year" || p.Name == "kind" || p.Name == "sort") {
 			continue
 		}
@@ -399,6 +410,9 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		t.Errorf("%s has the wrong request body", pattern)
 	}
 	result := op.Responses[want.success]
+	if pattern == "DELETE "+fillPath+"/{id}" && (!pairOption || !readingTag || result.Headers["Retained-Odometer-Reading-ID"].Example == "") {
+		t.Error("missing paired withdrawal parameters or retained reading header")
+	}
 	if result.Description == "" || !matchesSchema(result.Content, want.output) {
 		t.Errorf("incorrect %s response for %s", want.success, pattern)
 	}

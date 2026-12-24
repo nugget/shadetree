@@ -11770,7 +11770,7 @@
           "Fuel"
         ],
         "summary": "Withdraw a fuel fill",
-        "description": "Hide this purchase and its attachments. Its reading remains available for another fill on the same vehicle. Supply the current quoted ETag in If-Match and send no body.\n\nMinimum role is **admin**.",
+        "description": "Withdraw the purchase and its attachments. By default, the linked reading stays available and its ID is returned in Retained-Odometer-Reading-ID. To withdraw both, set withdraw_odometer=true and send If-Match-Odometer with the reading’s quoted ETag. Another use blocks both withdrawals. Always send the fill ETag in If-Match and no body.\n\nMinimum role is **admin**.",
         "x-shadetree-minimum-role": "admin",
         "parameters": [
           {
@@ -11793,11 +11793,45 @@
               "type": "string"
             },
             "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          },
+          {
+            "name": "withdraw_odometer",
+            "in": "query",
+            "required": false,
+            "description": "Set to true only with If-Match-Odometer. Omit both to retain the reading.",
+            "schema": {
+              "type": "boolean",
+              "enum": [
+                true
+              ]
+            },
+            "example": true
+          },
+          {
+            "name": "If-Match-Odometer",
+            "in": "header",
+            "required": false,
+            "description": "One strong quoted ETag from GET /odometer-readings/{id}. Required only with withdraw_odometer=true.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6b6\""
           }
         ],
         "responses": {
           "204": {
-            "description": "Withdrawn. The archive retains the record and its relationships."
+            "description": "Withdrawn. The archive retains the record and its relationships.",
+            "headers": {
+              "Retained-Odometer-Reading-ID": {
+                "description": "ID of the linked reading kept after withdrawing only the purchase.",
+                "required": false,
+                "schema": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "example": "01947b6a-cb00-7000-8000-000000000004"
+              }
+            }
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"
@@ -11813,6 +11847,9 @@
           },
           "412": {
             "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidHistory"
           },
           "428": {
             "$ref": "#/components/responses/PreconditionRequired"

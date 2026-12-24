@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -45,7 +46,10 @@ func TestWithdrawPurchase(t *testing.T) {
 	request(t, h, 400, "DELETE", path+"?force=1", admin, version, "")
 	request(t, h, 403, "DELETE", path, member, version, "")
 	request(t, h, 422, "DELETE", meter, admin, tag(meter), "")
-	request(t, h, 204, "DELETE", path, admin, version, "")
+	removed := request(t, h, 204, "DELETE", path, admin, version, "")
+	if removed.Header().Get("Retained-Odometer-Reading-ID") != reading {
+		t.Fatal("fill withdrawal omitted the retained reading")
+	}
 	request(t, h, 404, "DELETE", path, admin, version, "")
 	request(t, h, 404, "GET", path, member, "", "")
 	request(t, h, 404, "PUT", path, member, version, body)
@@ -76,6 +80,66 @@ func TestWithdrawPurchase(t *testing.T) {
 	request(t, h, 204, "DELETE", meter, admin, tag(meter), "")
 	request(t, h, 404, "GET", meter, member, "", "")
 	request(t, h, 422, "POST", fillPath, member, otherID, body)
+}
+
+func TestWithdrawFillAndReading(t *testing.T) {
+	t.Parallel()
+	h, db, member, admin := adminFixture(t)
+	meter := createdID(t, h, readingPath, member, testKey, standalone)
+	body := minimalFill + `,"odometer_reading_id":"` + meter + `"}`
+	fill := createdID(t, h, fillPath, member, fillKey, body)
+	path, reading := fillPath+"/"+fill, readingPath+"/"+meter
+	tag := func(path string) string { return workTag(t, h, path, admin) }
+	fv, rv := tag(path), tag(reading)
+	const paired = "?withdraw_odometer=true"
+	remove := func(status int, url, token, version string, tags ...string) {
+		t.Helper()
+		r := httptest.NewRequestWithContext(t.Context(), "DELETE", url, nil)
+		r.Header.Set("Authorization", "Bearer "+token)
+		r.Header.Set("If-Match", version)
+		for _, v := range tags {
+			r.Header.Add("If-Match-Odometer", v)
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != status || w.Header().Get("Retained-Odometer-Reading-ID") != "" {
+			t.Fatalf("paired withdrawal returned %d, want %d and no retained reading", w.Code, status)
+		}
+	}
+	remove(403, path+paired, member, fv, rv)
+	remove(400, path, admin, fv, rv)
+	remove(400, path+paired+"&withdraw_odometer=true", admin, fv, rv)
+	remove(428, path+paired, admin, fv)
+	remove(400, path+paired, admin, fv, "*")
+	remove(400, path+paired, admin, fv, rv, rv)
+	remove(412, path+paired, admin, `"stale"`, rv)
+	remove(412, path+paired, admin, fv, `"stale"`)
+	unlinked := fillPath + "/" + createdID(t, h, fillPath, member, nextKey, minimalFill+"}")
+	remove(422, unlinked+paired, admin, tag(unlinked), rv)
+	remove(204, unlinked, admin, tag(unlinked))
+
+	car := fleetPath + "/" + carID
+	request(t, h, 204, "PUT", car, member, tag(car), `{"display_name":"Existing","odometer_in_id":"`+meter+`"}`)
+	remove(422, path+paired, admin, fv, rv)
+	if tag(path) != fv || tag(reading) != rv {
+		t.Fatal("blocked withdrawal changed the pair")
+	}
+	request(t, h, 204, "PUT", car, member, tag(car), `{"display_name":"Existing"}`)
+	remove(204, path+paired, admin, fv, rv)
+	for _, resource := range []string{path, reading} {
+		request(t, h, 404, "GET", resource, member, "", "")
+	}
+	if createdID(t, h, fillPath, member, fillKey, body) != fill || createdID(t, h, readingPath, member, testKey, standalone) != meter {
+		t.Fatal("paired withdrawal lost a receipt")
+	}
+	var attributed bool
+	err := db.QueryRow(t.Context(), `SELECT f.deleted IS NOT NULL AND f.deleted=r.deleted AND
+		f.changed_by=r.changed_by AND r.changed_by=(SELECT id FROM users WHERE username='editor')
+		FROM fuel_fills f JOIN odometer_readings r ON r.id=f.odometer_reading_id
+		WHERE f.id=$1 AND r.id=$2`, fill, meter).Scan(&attributed)
+	if err != nil || !attributed {
+		t.Fatalf("lost linked records or attribution: %v", err)
+	}
 }
 
 func TestWithdrawEvidence(t *testing.T) {

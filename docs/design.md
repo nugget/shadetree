@@ -316,6 +316,10 @@ identity into HTML. The [page script](../internal/api/app/shell.js) discovers
 the session once per page, checks `/me` and reads protected data through the
 API. It removes private content on sign-out or session rejection. Navigation
 reflects the account role. The API authorizes every operation.
+When a visible tab regains connectivity or a tab becomes visible, the
+browser checks `/me` with the same session ID. A failed connection leaves
+the current form and scroll position alone. A rejected session or changed
+role locks the page. Reconnecting never submits a write.
 
 The workshop name opens the fleet at `/`. Narrow screens use the short
 name. The picker at the left edge shows the workshop mark for the fleet
@@ -323,6 +327,19 @@ and a thumbnail or initials for a vehicle. The fleet and header picker
 share vehicle order, thumbnails and selection history. The vehicle page at
 `/app/vehicle/{id}` keeps separate retry keys for each original and its
 attachment until both writes succeed.
+
+Once the browser identifies the vehicle, the overview, activity, files,
+logbook and fuel summary load independently. Each section owns its retry
+control. While a retry is pending, the button keeps keyboard focus and
+ignores repeat activation. On success, focus moves to the recovered section
+only if it was still on the button. A refresh after a save supersedes an
+earlier read, including a late failure. On the fillup form only a successful
+history read can establish that there are no earlier purchases.
+
+The account list retries independently of account changes. Opening an
+account cannot clear a failed list refresh. A download error belongs to
+the original's media ID and survives a list refresh until that download
+succeeds or a new page message replaces it.
 
 The [image editor](../internal/api/app/image.js) accepts files the browser
 can decode. It draws the chosen region to a canvas and sends only the

@@ -330,8 +330,11 @@ After creation, choose **Issue invitation**. Copy the link before closing
 the dialog. **Manage** lets you edit a profile, replace or cancel a link,
 disable access or restore a disabled account. Disabling someone preserves
 their history and revokes sessions, tokens and pending links. Restoring them
-allows fresh sign-ins with retained passkeys. To automate account management,
-use the [admin API](design.md#user-administration).
+allows fresh sign-ins with retained passkeys.
+
+If the account list fails to refresh after a change, choose **Retry**
+beside the list. This reads the latest accounts without repeating the
+change. To automate account management, use the [admin API](design.md#user-administration).
 
 1. POST `/api/v1/admin/users` with a new UUID in `Idempotency-Key` and a
    profile such as `{"username":"alex","display_name":"Alex","role":"member"}`.
@@ -472,7 +475,10 @@ The engine outline reserves space for notifications. It has no live status.
 
 If you open a bookmark while signed out, sign in to continue to that page.
 If a session expires or changes in another tab, choose **Check sign-in**
-and review the saved records before retrying.
+and review the saved records before retrying. When you return to an open
+tab without a connection, the page keeps your place. It checks your
+account again when the browser reconnects. A change in permissions or
+an ended session still requires you to check sign-in.
 
 ### Vehicle history
 
@@ -480,6 +486,12 @@ Select a vehicle to check the latest unambiguous odometer reading, last
 completed work, registration and active squawks. A closed squawk can
 still restrict or ground the vehicle until someone explicitly releases
 the hold. Expand the report for notes and decisions.
+
+You can start a fillup, add a note or attach files while the sections
+load. Choose **Retry** in a failed section to fetch just that data.
+If an older page of files or notes fails, the earlier results stay visible.
+If the retry fails, press Space or Enter again without tabbing back to
+the button. On success, focus moves to the first new file or note.
 
 Choose **View timeline** for the full history, or choose a year, work
 records or registration on the overview. Filter by year and record type.
@@ -574,6 +586,11 @@ or supply a time and UTC offset.
 Enter the odometer. **Trip** shows the distance from the preceding
 fillup when the readings are comparable. Check an unusual distance
 before saving. You can still record a short trip or a gap in history.
+
+If the form cannot check recent fillups, choose **Retry** below the
+odometer or enter the units and amounts manually. You can save without
+the trip check. A successful retry restores suggestions and leaves your
+edits in place.
 
 Use **Camera**, **Library** or **Use GPS** just below the odometer.
 After a photo, tap **Enter totals** to jump to the pump volume.

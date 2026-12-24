@@ -71,7 +71,7 @@
   button, .button { font-size: var(--label); font-weight: var(--medium); border-color: var(--line); }
   a.button { display: inline-flex; align-items: center; justify-content: center; gap: var(--tight); text-decoration: none; }
   button:hover, .button:hover { background: var(--highlight); border-color: var(--edge); }
-  :disabled { opacity: .6; cursor: default; }
+  :disabled, button[aria-disabled=true] { opacity: .6; cursor: default; }
   :focus-visible { outline: var(--focus); outline-offset: 3px; }
   [role=status] { padding: .8rem 0; font-size: var(--label); }
   [hidden], [role=status]:empty { display: none !important; }

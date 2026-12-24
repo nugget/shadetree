@@ -108,14 +108,13 @@ startVehiclePage(async (vehicle, user) => {
   const status = $('#fill-status');
   const state = $('#draft-state');
   const button = form.querySelector('[type=submit]');
-  const history = fuelSummary(vehicle.id);
   const storage = await openDraft(user.id, vehicle.id).catch(error => {
     if (error?.name === 'SecurityError' || !('indexedDB' in window)) return null;
     throw new Notice('Could not open the local draft. Reload before starting another fillup.');
   });
   const draft = storage?.draft || {photos: []};
   const recent = [];
-  let loading = true;
+  let history;
   const edited = new Set();
   if (!form.isConnected) return;
   restore(fields, draft, vehicle);
@@ -152,9 +151,9 @@ startVehiclePage(async (vehicle, user) => {
   function refresh() {
     if (!form.isConnected) return;
     stop.update();
-    instruments(fields, loading ? null : recent, observations(draft));
+    instruments(fields, history, observations(draft));
     if (draft.submission) {
-      $('#baseline').textContent = 'Values locked for retry.';
+      $('#trip-baseline').textContent = 'Values locked for retry.';
       $('#trip').value = '—';
       $('#trip-alert').textContent = '';
     }
@@ -178,21 +177,23 @@ startVehiclePage(async (vehicle, user) => {
   refresh();
   // The operator can start typing while history is in flight. A late
   // default must never replace a choice, including a cleared currency.
-  history.then(fills => {
-    if (!form.isConnected || form.inert || draft.submission) return;
-    loading = false;
-    recent.push(...(fills || []));
-    if (!storage?.draft) {
+  fuelSummary(vehicle.id, fills => {
+    // Only a successful read can establish that this is the first fillup.
+    // Keep the same array for the station suggestions and position map.
+    history = fills;
+    if (fills) recent.splice(0, recent.length, ...fills);
+    if (form.inert || draft.submission) return;
+    if (fills && !storage?.draft) {
       if (!edited.has('volume_unit')) fields.volume_unit.value = recent[0]?.volume_unit || '';
       if (!edited.has('currency')) fields.currency.value = recent.find(fill => fill.currency)?.currency || '';
       if (!fields.unit.value && !edited.has('unit')) {
         fields.unit.value = recent.find(fill => fill.odometer_reading)?.odometer_reading.unit || '';
       }
-      if (!fields.volume_unit.value || (fields.reading.value && !fields.unit.value)) $('.fill-options').open = true;
     }
-    if (latest) changed();
+    if (!fields.volume_unit.value || (fields.reading.value && !fields.unit.value)) $('.fill-options').open = true;
+    if (fills && latest) changed();
     else refresh();
-  }).catch(error => report(error, status));
+  });
   fields.reading.onblur = refresh;
   for (const field of [fields.reading, fields.volume, fields.cost]) {
     field.onkeydown = event => {
@@ -222,7 +223,7 @@ startVehiclePage(async (vehicle, user) => {
     edited.add(event.target.name);
     if (event.target === fields.currency) draft.currencyEdited = true;
     if (event.target === fields.temperature || event.target === fields.temp_unit) deselect(draft, 'temperature');
-    if (!loading && fields.reading.value && !fields.unit.value) $('.fill-options').open = true;
+    if (history !== undefined && fields.reading.value && !fields.unit.value) $('.fill-options').open = true;
     changed();
   };
   $('#discard-draft').onclick = async () => {

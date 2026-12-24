@@ -1,17 +1,20 @@
-import {$, report, start} from './shell.js';
+import {$, sectionLoader, start} from './shell.js';
 import {displayFleet, fleet} from './vehicles.js';
 
-start(async (user, preferences) => {
+start((user, preferences) => {
   const menu = $('#fleet');
-  const display = async () => {
-    menu.disabled = true;
-    try {
-      const list = await fleet(user, preferences.data, menu.value);
-      displayFleet(user, list, menu.value);
-    } finally {
-      menu.disabled = false;
-    }
-  };
-  menu.onchange = () => display().catch(error => report(error));
-  await display();
+  // The first active list also supplies the header picker.
+  menu.disabled = true;
+  const tiles = $('#vehicles');
+  const display = sectionLoader($('#fleet-status'), 'the vehicle list', selection => {
+    // Never show active vehicles under the retired heading, or vice versa.
+    tiles.hidden = true;
+    return fleet(user, preferences.data, selection);
+  }, (list, selection) => {
+    displayFleet(user, list, selection);
+    tiles.hidden = false;
+    return tiles.querySelector('a') || menu;
+  });
+  menu.onchange = () => display(menu.value);
+  display(menu.value).finally(() => { menu.disabled = false; });
 });

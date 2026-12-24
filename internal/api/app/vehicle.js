@@ -1,10 +1,10 @@
 import {attachment, clearThumbnails, uploadOriginal} from './media.js';
-import {$, creator, element, Notice, read, report, request, start} from './shell.js';
+import {$, creator, element, Notice, pageAction, read, report, request, sectionLoader, setStatus, start} from './shell.js';
 import {selectedVehicle, updatePickerColor, updatePickerThumbnail} from './vehicles.js';
 import {colorField} from './color.js';
 import {imagePicker} from './image.js';
 import {fuelSummary, logLink} from './fuel.js';
-import {overview, recentActivity} from './overview.js';
+import {activityLoader, overview} from './overview.js';
 
 const id = location.pathname.split('/').pop();
 const vehicle = 'vehicles/' + id;
@@ -22,7 +22,7 @@ function editColor(current) {
   button.hidden = false;
   button.style.setProperty('--vehicle-color', current.display_color || '');
 
-  button.onclick = async () => {
+  button.onclick = pageAction(async () => {
     button.disabled = true;
     try {
       // PUT replaces the whole profile. The fleet summary omits private fields.
@@ -31,14 +31,12 @@ function editColor(current) {
       $('#display_color-label').textContent = profile.data.display_name;
       input.value = profile.data.display_color || '';
       sync();
-      status.textContent = '';
+      setStatus(status);
       dialog.showModal();
-    } catch (error) {
-      report(error);
     } finally {
       button.disabled = false;
     }
-  };
+  });
   $('#cancel-color').onclick = () => dialog.close();
   dialog.oncancel = event => { if (form.inert) event.preventDefault(); };
   // A queued close event can arrive after the editor has reopened.
@@ -80,40 +78,37 @@ function addButton(button, form) {
 
 function entry(item) {
   const row = element('article');
+  row.tabIndex = -1;
   row.append(element('strong', item.title || 'Logbook entry'), element('small', item.occurred_on));
   if (item.body) row.append(element('p', item.body, 'entry'));
   return row;
 }
 
-function history(path, field, list, more, render) {
-  let next, current;
-  async function load(offset = 0) {
-    const pending = read(vehicle + '/' + path + '?offset=' + offset);
-    current = pending;
-    more.disabled = true;
-    try {
-      const {data} = await pending;
-      if (pending !== current) return;
-      if (!offset) {
-        clearThumbnails(list);
-        list.replaceChildren();
-      }
-      list.append(...data[field].map(render));
-      if (!list.childElementCount) list.textContent = 'Nothing recorded yet.';
-      next = data.next_offset;
-      more.hidden = next == null;
-    } finally {
-      if (pending === current) more.disabled = false;
+function history(path, field, label, name, render) {
+  const list = $('#' + name);
+  const more = $('#older-' + name);
+  const load = sectionLoader($('#' + name + '-status'), label, (offset = 0) => {
+    more.hidden = true;
+    return read(vehicle + '/' + path + '?offset=' + offset);
+  }, ({data}, offset) => {
+    if (!offset) {
+      clearThumbnails(list);
+      list.replaceChildren();
     }
-  }
-  more.onclick = () => load(next).catch(error => report(error));
+    const rows = data[field].map(render);
+    list.append(...rows);
+    if (!list.childElementCount) list.textContent = 'Nothing recorded yet.';
+    more.hidden = data.next_offset == null;
+    more.onclick = () => load(data.next_offset);
+    return rows[0]?.querySelector('a') || rows[0] || list;
+  });
   return load;
 }
 
-const files = history('media-attachments', 'attachments', $('#files'), $('#older-files'), attachment);
-const entries = history('logbook-entries', 'logbook_entries', $('#entries'), $('#older-entries'), entry);
+const files = history('media-attachments', 'attachments', 'original files', 'files', attachment);
+const entries = history('logbook-entries', 'logbook_entries', 'logbook entries', 'entries', entry);
 
-function notes() {
+function notes(recentActivity) {
   addButton($('#write'), note);
   let create = creator('logbook-entries');
   const status = note.querySelector('[role=status]');
@@ -126,9 +121,9 @@ function notes() {
       await create({vehicle_id: id, occurred_on: occurred_on.value, title: title.value.trim() || undefined, body: body.value});
       create = creator('logbook-entries');
       note.reset();
-      status.classList.remove('error');
-      status.textContent = 'Note saved.';
-      await Promise.all([entries(), recentActivity(id)]).catch(error => report(error));
+      setStatus(status, 'Note saved.');
+      entries();
+      recentActivity();
     } catch (error) {
       report(error, status);
     } finally {
@@ -177,15 +172,14 @@ function editThumbnail(current) {
         }
         throw error;
       } finally {
-        if (pending.mediaID) await files().catch(error => report(error));
+        if (pending.mediaID) files();
       }
       if (!button.isConnected) return;
       current.thumbnail_attachment_id = pending.attachmentID;
       current.thumbnail_media_id = pending.mediaID;
       pending = null;
       updatePickerThumbnail(current);
-      status.classList.remove('error');
-      status.textContent = 'Thumbnail saved.';
+      setStatus(status, 'Thumbnail saved.');
     }
   });
 }
@@ -207,7 +201,7 @@ function uploads() {
   discard.onclick = () => {
     if (!confirm('Stop this batch? Files already saved will remain in the archive.')) return;
     reset();
-    status.textContent = '';
+    setStatus(status);
   };
   upload.onsubmit = async event => {
     event.preventDefault();
@@ -237,7 +231,7 @@ function uploads() {
       discard.hidden = false;
     } finally {
       button.disabled = false;
-      await files().catch(error => report(error));
+      files();
     }
   };
 }
@@ -247,6 +241,7 @@ start(async (user, preferences) => {
   document.title = data.display_name + ' · ' + $('.brand strong').textContent;
   $('#vehicle').textContent = data.display_name;
   $('#model').textContent = [data.model_year, data.make, data.model, data.trim].filter(Boolean).join(' ');
+  const recentActivity = activityLoader(id);
   if (user.role !== 'viewer') {
     const customize = $('#customize');
     const appearance = $('#vehicle-style');
@@ -257,9 +252,13 @@ start(async (user, preferences) => {
     };
     editColor(data);
     editThumbnail(data);
-    notes();
+    notes(recentActivity);
     uploads();
   }
   logLink(id, user);
-  await Promise.all([overview(id), recentActivity(id), files(), entries(), fuelSummary(id)]);
+  overview(id);
+  recentActivity();
+  files();
+  entries();
+  fuelSummary(id);
 });

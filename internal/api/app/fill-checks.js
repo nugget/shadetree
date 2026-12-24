@@ -32,7 +32,7 @@ function typical(fills, unit) {
 }
 
 export function tripCheck(recent, date, unit, value, gap, typing = false) {
-  if (!recent) return {baseline: 'Checking recent fillups…'};
+  if (!recent) return {baseline: ''};
   const past = recent.filter(fill => fill.filled_on <= date.filled_on);
   if (past.some(fill => ambiguous(date, fill))) {
     return {baseline: 'Same-day fillups need times to compare.'};
@@ -71,7 +71,7 @@ export function instruments(fields, recent, date) {
   $('#money-unit').textContent = currency.value.toUpperCase();
   const {baseline, trip, warning} = tripCheck(recent, date, unit.value, reading.valueAsNumber,
     fuel_economy_reset.checked, document.activeElement === reading);
-  $('#baseline').textContent = baseline;
+  $('#trip-baseline').textContent = baseline;
   $('#trip').value = trip || '—';
   $('#trip-alert').textContent = warning || '';
   $('#trip').classList.toggle('error', !!warning);

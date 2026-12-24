@@ -1,5 +1,6 @@
-import {$, displayImage, element, Notice, read, request} from './shell.js';
-import {startWithPicker} from './vehicles.js';
+import {$, displayImage, element, Notice, report, request, start} from './shell.js';
+import {documentReader, openPDF} from './reader.js';
+import {contextPicker} from './vehicles.js';
 import {download} from './media.js';
 
 const id = location.pathname.split('/').pop();
@@ -48,7 +49,7 @@ function details(original) {
   }
 }
 
-async function preview(name) {
+async function preview(name, pdf) {
   const target = $('#preview');
   const status = $('#preview-status');
   const zoom = $('#zoom');
@@ -58,14 +59,20 @@ async function preview(name) {
   try {
     const response = await request(path + '/preview');
     if (response.status === 204) {
-      status.textContent = 'No preview available. Download the original to open this file.';
+      status.textContent = pdf ? 'No preview available. Choose Open PDF to read the original.' :
+        'No preview available. Download the original to open this file.';
       return;
     }
     await displayImage(response, [target], 'Preview of ' + name);
     if (!target.isConnected) return;
     target.hidden = false;
-    status.textContent = response.headers.get('X-Shadetree-Preview-Page') === '1' ?
-      'First page only. Download the original for all pages.' : '';
+    const pages = Number(response.headers.get('X-Shadetree-Preview-Pages'));
+    if (pdf && pages > 0) {
+      status.textContent = '';
+      documentReader(path, pages);
+      return;
+    }
+    status.textContent = pdf ? 'First page only. Choose Open PDF to read the entire document.' : '';
     const image = target.querySelector('img');
     const width = new ResizeObserver(() => {
       if (!target.isConnected) return width.disconnect();
@@ -91,15 +98,24 @@ async function preview(name) {
       status.textContent = error.message;
       return;
     }
-    status.textContent = 'Preview temporarily unavailable. You can still download the original.';
+    status.textContent = pdf ? 'Preview temporarily unavailable. Choose Open PDF to read the original.' :
+      'Preview temporarily unavailable. You can still download the original.';
     retry.hidden = false;
-    retry.onclick = () => preview(name);
+    retry.onclick = () => preview(name, pdf);
   }
 }
 
-startWithPicker(async () => {
-  if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)) throw new Notice('Invalid file ID.');
-  const {data} = await read(path);
+start(async (user, preferences) => {
+  let response;
+  try {
+    if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id)) throw new Notice('Invalid file ID.');
+    response = await request(path);
+  } finally {
+    // A direct link has its own context, including an explicit fleet fallback.
+    const vehicle = response?.headers.get('X-Shadetree-Vehicle-ID') || '';
+    if ($('#switcher')) contextPicker(user, preferences.data, vehicle).catch(error => report(error));
+  }
+  const data = await response.json();
   const heading = $('#filename');
   if (!heading) return;
   const name = data.original_filename || 'Original file';
@@ -109,5 +125,7 @@ startWithPicker(async () => {
   details(data);
   handoff(data);
   // Keep a slow renderer independent of the download and handoff actions.
-  void preview(name);
+  const pdf = response.headers.get('X-Shadetree-Original-Format') === 'pdf';
+  if (pdf) openPDF(path);
+  void preview(name, pdf);
 });

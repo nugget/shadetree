@@ -24,7 +24,10 @@ and downloadable originals. Members and administrators can add dated
 notes and attach photos, scans and exports. Select a file for its source,
 checksum, download and **Copy for agent** reference. The optional
 [preview renderer](docs/install.md#photo-and-pdf-previews) shows photographs
-and the first page of PDFs, including existing uploads.
+and lets you scroll and zoom through PDF pages. **Open PDF** sends the
+original to your browser's viewer even when previews are off. A file
+linked to exactly one vehicle selects it in the picker. Other files select
+the fleet.
 Uploading an export preserves the file. It does not create fuel or service records.
 
 Administrators can [name the workshop](docs/install.md#workshop-identity),
@@ -174,8 +177,9 @@ retry an uncertain submission and find the evidence again.
 5. **Browser.** The [dashboard](docs/install.md#workshop-dashboard) supports
    enrollment, sign-in, sign-out, vehicle switching, original files and
    notes. Each file has a linkable page. Authenticated clients can request
-   a thumbnail or large JPEG preview. Members and administrators can set a vehicle's thumbnail and display
-   color. The browser crops and sizes pictures before upload.
+   a thumbnail, photo preview or individual PDF page. Members and
+   administrators can set a vehicle's thumbnail and display color.
+   The browser crops and sizes pictures before upload.
    The picker remembers its tint in this browser. Personal settings cover
    profile pictures, color schemes, vehicle order, signed-in browsers and
    passkeys. Administrators can also manage accounts, workshop settings
@@ -205,7 +209,7 @@ These tools run only during development and CI.
 - `just version` builds the command and prints its identity as JSON.
 - `just test` starts PostgreSQL and runs the race-enabled tests.
 - `just web-lint` checks JavaScript and CSS with ESLint and Stylelint.
-- `just preview-check` tests HEIC, JPEG orientation, PNG and first-page PDF
+- `just preview-check` tests HEIC, JPEG orientation, PNG and multi-page PDF
   rendering in the isolated amd64 container.
 - `just browser-check` exercises the workshop with a virtual passkey,
   a disposable profile and synthetic records on a local HTTPS test server.

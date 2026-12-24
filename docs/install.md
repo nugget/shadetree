@@ -74,7 +74,8 @@ For a private Compose deployment, follow these steps.
    Retain the read-only filesystem, dropped capabilities, 256 MiB temporary
    filesystem, 128-process limit, two CPUs and 1 GiB memory limit.
 4. Recreate both containers. Open a known photo and PDF in **Original files**.
-   Check the thumbnail and large preview, then download the original.
+   Check the thumbnail, turn to page two of a multi-page PDF, zoom in
+   and try **Open PDF**. Check **Download original** separately.
    If the renderer stops, uncached requests can fail while the archive
    stays available. Check the renderer logs and container memory limit.
    Remove `SHADETREE_PREVIEW_URL` and restart Shadetree to disable previews.
@@ -457,10 +458,21 @@ If a session expires or changes in another tab, choose **Check sign-in**
 and review the saved records before retrying.
 
 Select a vehicle to read its logbook and download its attached originals.
-Select a file name or thumbnail to open its own page. **Actual size** zooms
-to the preview's pixels. Use **Download original** for all PDF pages or
-the full photograph. For unsupported files such as exports, only the
-original is available.
+Select a file name or thumbnail to open its own page. The picker selects
+the vehicle if the file appears in exactly one vehicle's history. Otherwise
+it selects the fleet, even when you follow a bookmark.
+
+With previews enabled, scroll through a PDF or enter a page number. Use
+**Fit width**, **Fit page** or the zoom buttons to read the fine print.
+**Expand reader** fills the browser window. Press Escape to return. With
+the pages in focus, Page Up and Page Down change pages and + and − zoom.
+For photos, **Actual size** shows the preview at its pixel dimensions.
+
+**Open PDF** loads the whole original into a new tab, even without the
+renderer. Use the browser's viewer to search or copy embedded text and
+print. Browser settings may send PDFs to a download instead. **Download
+original** saves the complete file in its original format. This also works
+for files without previews, such as exports.
 
 **Copy for agent** copies the media ID, SHA-256 digest and links to the
 file page, metadata and original. Paste this reference into a session

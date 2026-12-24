@@ -46,7 +46,7 @@ func (s server) browserPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /app/picker.css", browserAsset("app/picker.css", "text/css"))
 	mux.HandleFunc("GET /app/settings.css", browserAsset("app/settings.css", "text/css"))
 	for _, name := range []string{
-		"session", "shell", "vehicles", "picker", "fleet", "vehicle", "file", "media", "personal", "profile",
+		"session", "shell", "vehicles", "picker", "fleet", "vehicle", "file", "reader", "media", "personal", "profile",
 		"appearance", "preferences", "order", "reorder", "accounts", "settings", "color", "image",
 	} {
 		path := "app/" + name + ".js"

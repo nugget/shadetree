@@ -1435,27 +1435,43 @@ as for vehicle history.
 
 ### Authenticated previews
 
-Each original has a browser page at `/app/media/{id}`. The page retains
-the picker context without assuming the file belongs to that vehicle.
+Each original has a browser page at `/app/media/{id}`. The metadata
+response includes `X-Shadetree-Vehicle-ID` when the file appears in
+exactly one vehicle's attachment history. Count distinct vehicles, including
+retired ones, across direct links, linked records and tire installations.
+The picker selects that vehicle or the fleet if the header is absent.
+Links can change independently of the metadata ETag.
 The handoff carries only archive identifiers, the checksum and URLs.
 Submitted text never becomes part of the agent reference.
 
+`X-Shadetree-Original-Format: pdf` on metadata identifies a PDF signature
+in the original bytes, independent of names, MIME types and preview
+availability. **Open PDF** fetches the original with the page's session,
+checks the signature again and opens a temporary PDF blob URL in a new
+tab. The content route still serves only binary attachments.
+
 All three roles can request `GET /api/v1/media/{id}/thumbnail` (320 pixels)
-and `GET /api/v1/media/{id}/preview` (2048 pixels). The size limits the long
-edge. Return a JPEG with metadata stripped and the first page for PDFs.
-A PDF preview includes `X-Shadetree-Preview-Page: 1`. Determine this from
-the original bytes and cache the page flag with the JPEG. Clients can
-warn readers even if the file name and MIME type are incorrect.
+and `GET /api/v1/media/{id}/preview` (2048 pixels by default). The size
+limits the long edge of a JPEG with embedded metadata removed. PDF
+thumbnails always show page one. A preview can select a one-based page
+and request higher resolution, for example `?page=2&size=4096`. Omit
+`page` for page one. Only PDFs support later pages and the larger size.
+
+`X-Shadetree-Preview-Page` identifies the PDF page. Full previews also
+carry `X-Shadetree-Preview-Pages` with the total. During upgrades an
+older renderer can still provide page one without the count. The browser
+labels this case and offers the full original. With a count, the reader
+loads pages near the viewport and requests sharper pages as needed.
 A small photo keeps its dimensions. Original downloads stay byte for byte.
 
 - **204** means no preview is available, including disabled rendering,
-  unsupported formats and files the decoder cannot read.
+  unsupported formats, unavailable pages or sizes and unreadable files.
 - **404** means the original is absent or withdrawn.
 - **503** indicates a temporary failure. A client can retry or download
   the original independently.
 
 Authenticate and check the original's visibility even on a cache hit.
-Cache successful JPEGs in the application by digest and size. Evict the
+Cache successful JPEGs in the application by digest, page and size. Evict the
 oldest entries at 512 items or 32 MiB of buffers. Restart Shadetree to
 invalidate the cache after a renderer upgrade. Serialize misses before
 loading the original. Recheck access and visibility after waiting or
@@ -1463,10 +1479,11 @@ rendering. Allow up to 20 seconds for the request's work, with separate
 five-second database deadlines.
 
 The [private renderer](install.md#photo-and-pdf-previews) receives only
-original bytes and the size. It checks file signatures, runs a fresh
-`vips thumbnail` process with a ten-second deadline and removes its
-temporary files. It accepts one job at a time. The archive checks the
-JPEG type, size and dimensions before serving it. The app never sends
+original bytes, size and page. It checks signatures and uses `vipsheader`
+to count PDF pages for full previews. The count and `vips thumbnail` share
+a ten-second deadline. The renderer removes its temporary files and
+accepts one job at a time. The archive checks the JPEG type, size and
+dimensions before serving it. The app never sends
 cookies or API credentials, follows redirects or uses an environment
 proxy for rendering.
 

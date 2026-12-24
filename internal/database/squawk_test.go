@@ -3,6 +3,9 @@ package database_test
 import (
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 )
@@ -52,5 +55,29 @@ func TestSquawkAttemptUpgrade(t *testing.T) {
 		JOIN squawks s ON s.id=a.squawk_id`).Scan(&ok)
 	if err != nil || !ok {
 		t.Fatalf("upgrade changed the earlier attempts or their vehicle constraints: %v", err)
+	}
+
+	// A BEFORE trigger sees the old generated vehicle ID but not the new
+	// one. Only a change to a stored fact should receive a new editor.
+	var actor pgtype.UUID
+	if err := owner.QueryRow(ctx, "SELECT id FROM users WHERE username='tech'").Scan(&actor); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		outcome string
+		edited  bool
+	}{
+		{"Checked Rattle", false},
+		{"Adjusted bracket", true},
+	} {
+		var unchanged, edited bool
+		err := database.Write(ctx, app, actor, func(tx pgx.Tx) error {
+			return tx.QueryRow(ctx, `UPDATE work_record_squawks SET outcome=$1 WHERE deleted IS NULL
+				RETURNING changed=added AND changed_by IS NULL,
+					changed>added AND changed_by IS NOT DISTINCT FROM $2::uuid`, tc.outcome, actor).Scan(&unchanged, &edited)
+		})
+		if err != nil || unchanged == tc.edited || edited != tc.edited {
+			t.Fatalf("attempt attribution for %q: unchanged=%t edited=%t: %v", tc.outcome, unchanged, edited, err)
+		}
 	}
 }

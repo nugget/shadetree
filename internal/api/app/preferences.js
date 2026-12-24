@@ -1,4 +1,4 @@
-import {$, element, report, request} from './shell.js';
+import {$, element, report, request, setStatus} from './shell.js';
 import {accessSummary, startPersonal} from './personal.js';
 
 const dialog = $('#rename');
@@ -85,8 +85,7 @@ function entry(item, browser) {
       if (!row.isConnected) return;
       row.remove();
       accessSummary($('#browsers').childElementCount, $('#passkeys').childElementCount);
-      $('#status').classList.remove('error');
-      $('#status').textContent = 'Signed out ' + item.name + '.';
+      setStatus($('#status'), 'Signed out ' + item.name + '.');
     } catch (error) {
       report(error);
       button.disabled = false;

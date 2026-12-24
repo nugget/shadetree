@@ -7,6 +7,7 @@ const lifetime = new AbortController();
 export const pageSignal = lifetime.signal;
 let sessionID;
 let role;
+let pageError;
 
 export function element(name, text, className) {
   const node = document.createElement(name);
@@ -17,11 +18,65 @@ export function element(name, text, className) {
 
 export class Notice extends Error {}
 
+export function setStatus(target, text = '', failed = false) {
+  if (pageSignal.aborted) return;
+  if (target === status) pageError = null;
+  target.classList.toggle('error', failed);
+  target.textContent = text;
+}
+
 export function report(error, target = status) {
-  if (lifetime.signal.aborted) return;
-  target.textContent = error instanceof Notice ? error.message : 'Could not confirm the request. Check your connection and try again.';
-  target.classList.add('error');
+  if (pageSignal.aborted) return;
+  setStatus(target, error instanceof Notice ? error.message : 'Could not confirm the request. Check your connection and try again.', true);
   target.scrollIntoView({block: 'nearest'});
+}
+
+// Only the action that reported a page error may clear it on success.
+// An unrelated download or background read can finish in the meantime.
+export function pageAction(action) {
+  return async (...args) => {
+    try {
+      await action(...args);
+      if (pageError === action) setStatus(status);
+    } catch (error) {
+      report(error);
+      pageError = action;
+    }
+  };
+}
+
+// A section owns its loading and retry state. A refresh after a write
+// supersedes any earlier read, including a failed request for an older page.
+export function sectionLoader(status, label, fetchData, render, unavailable) {
+  const feedback = element('div', null, 'actions');
+  const retry = element('button', 'Retry');
+  retry.type = 'button';
+  retry.setAttribute('aria-label', 'Retry ' + label);
+  retry.hidden = true;
+  status.replaceWith(feedback);
+  feedback.append(status, retry);
+  feedback.hidden = true;
+  let current;
+  return async function load(...args) {
+    if (pageSignal.aborted) return;
+    const attempt = current = {};
+    feedback.hidden = false;
+    retry.hidden = true;
+    setStatus(status, 'Checking ' + label + '…');
+    try {
+      const result = await fetchData(...args);
+      if (attempt !== current || pageSignal.aborted) return;
+      render(result, ...args);
+      setStatus(status);
+      feedback.hidden = true;
+    } catch (error) {
+      if (attempt !== current || pageSignal.aborted) return;
+      setStatus(status, error instanceof Notice ? error.message : 'Could not check ' + label + '.', true);
+      retry.onclick = () => load(...args);
+      retry.hidden = false;
+      unavailable?.();
+    }
+  };
 }
 
 function lock(message) {
@@ -34,6 +89,7 @@ function lock(message) {
     group.replaceChildren();
     group.hidden = true;
   }
+  status.classList.remove('error');
   status.textContent = message;
   $('#continue').hidden = false;
 }
@@ -230,10 +286,19 @@ window.addEventListener('pagehide', () => {
 window.addEventListener('pageshow', event => {
   if (event.persisted) location.reload();
 });
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && role && !lifetime.signal.aborted) {
-    read('me').then(({data}) => {
-      if (data.role !== role) lock('Your permissions changed. Check sign-in to continue.');
-    }).catch(error => report(error));
+// A transport failure on wake says nothing about the account. Leave the
+// current form, focus and scroll position alone. Auth rejections still lock
+// in request(), and a changed role invalidates the page even on reconnect.
+async function checkSession() {
+  if (document.visibilityState !== 'visible' || !role || pageSignal.aborted) return;
+  let account;
+  try {
+    account = await read('me');
+  } catch {
+    // Try again on reconnect or the next wake. Never replay a write.
+    return;
   }
-});
+  if (account.data.role !== role) lock('Your permissions changed. Check sign-in to continue.');
+}
+document.addEventListener('visibilitychange', checkSession);
+window.addEventListener('online', checkSession);

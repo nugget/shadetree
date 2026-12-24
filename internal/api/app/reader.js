@@ -1,4 +1,4 @@
-import {$, displayImage, element, Notice, report, request} from './shell.js';
+import {$, displayImage, element, Notice, pageAction, request} from './shell.js';
 
 // Keep the original behind the session-bound download route. Reserve the
 // tab during the click, before waiting for the authenticated transfer.
@@ -6,9 +6,9 @@ export function openPDF(path) {
   const button = $('#open-pdf');
   button.hidden = false;
   $('#download').classList.remove('primary');
-  button.onclick = async () => {
+  button.onclick = pageAction(async () => {
     const tab = window.open('about:blank', '_blank');
-    if (!tab) return report(new Notice('Allow a new tab for this site to open the PDF.'));
+    if (!tab) throw new Notice('Allow a new tab for this site to open the PDF.');
     tab.opener = null;
     const waiting = tab.document;
     let pending = true;
@@ -33,11 +33,11 @@ export function openPDF(path) {
     } catch (error) {
       if (url) URL.revokeObjectURL(url);
       if (pending && !tab.closed) tab.close();
-      report(error);
+      throw error;
     } finally {
       button.disabled = false;
     }
-  };
+  });
 }
 
 export function documentReader(path, count) {

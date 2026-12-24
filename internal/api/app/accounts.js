@@ -1,4 +1,4 @@
-import {$, creator, element, read, report, request, setPerson} from './shell.js';
+import {$, creator, element, pageAction, read, report, request, setPerson} from './shell.js';
 import {startWithPicker} from './vehicles.js';
 
 const list = 'admin/users';
@@ -39,7 +39,7 @@ delivery.onclose = () => { $('#secret').value = ''; };
 $('#close').onclick = () => editor.close();
 editor.oncancel = event => { if (busy) event.preventDefault(); };
 
-async function run(operation) {
+const run = pageAction(async operation => {
   if (busy) return;
   busy = true;
   const buttons = document.querySelectorAll('main button:not(:disabled)');
@@ -47,12 +47,13 @@ async function run(operation) {
   try {
     await operation();
   } catch (error) {
-    report(error, editor.open ? message : $('#status'));
+    if (!editor.open) throw error;
+    report(error, message);
   } finally {
     buttons.forEach(button => { button.disabled = false; });
     busy = false;
   }
-}
+});
 
 startWithPicker(async actor => {
   async function refresh() {

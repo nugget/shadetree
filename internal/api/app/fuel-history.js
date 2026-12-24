@@ -1,6 +1,6 @@
 import {startVehiclePage} from './vehicles.js';
 import {attachment} from './media.js';
-import {$, element, read, report} from './shell.js';
+import {$, element, read, report, setStatus} from './shell.js';
 import {describeFill, fillPage, logLink} from './fuel.js';
 
 function cell(label, value, detail) {
@@ -42,13 +42,14 @@ function evidence(item, id) {
   status.setAttribute('role', 'status');
   let offset = 0;
   async function load() {
-    status.textContent = 'Checking for attachments…';
+    setStatus(status, 'Checking for attachments…');
     more.disabled = true;
     try {
       const {data} = await read('fuel-fills/' + id + '/media-attachments?offset=' + offset);
       list.append(...data.attachments.map(attachment));
       offset = data.next_offset;
-      status.textContent = '';
+      setStatus(status);
+      more.textContent = 'Show older files';
       more.hidden = offset == null;
     } catch (error) {
       report(error, status);
@@ -91,7 +92,7 @@ startVehiclePage(async ({id}, user) => {
   let offset = 0;
   async function load() {
     more.disabled = true;
-    status.textContent = '';
+    setStatus(status);
     try {
       const {data} = await fillPage(id, offset);
       const rows = data.fills.map(row);

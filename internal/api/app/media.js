@@ -1,4 +1,4 @@
-import {displayImage, element, report, request} from './shell.js';
+import {displayImage, element, pageAction, request} from './shell.js';
 
 export async function uploadOriginal(file, key, source) {
   const body = new FormData();
@@ -9,7 +9,7 @@ export async function uploadOriginal(file, key, source) {
 }
 
 export function download(button, id, original) {
-  button.onclick = async () => {
+  button.onclick = pageAction(async () => {
     button.disabled = true;
     try {
       const response = await request('media/' + id + '/content');
@@ -19,12 +19,10 @@ export function download(button, id, original) {
       link.download = original.original_filename || 'original';
       if (button.isConnected) link.click();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (error) {
-      report(error);
     } finally {
       button.disabled = false;
     }
-  };
+  });
 }
 
 const thumbnails = new IntersectionObserver(entries => {

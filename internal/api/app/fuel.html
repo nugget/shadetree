@@ -1,0 +1,27 @@
+{{define "styles"}}<link rel="stylesheet" href="/app/fuel.css">{{end}}
+
+{{define "log-link"}}
+<a class="button" id="log-fillup" hidden>
+  <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+  Log fillup
+</a>
+{{end}}
+
+{{define "fuel-summary"}}
+<section class="panel stack fuel-summary">
+  <div class="row">
+    <h2><a class="fuel-link" id="fuel-history">Fuel history
+      <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+    </a></h2>
+    {{if .}}{{template "log-link"}}{{end}}
+  </div>
+  <div id="last-fill"></div>
+</section>
+{{end}}
+
+{{define "vehicle-link"}}
+<a id="vehicle-link" class="fuel-link">
+  <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg>
+  <span></span>
+</a>
+{{end}}

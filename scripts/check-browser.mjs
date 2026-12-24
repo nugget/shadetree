@@ -609,6 +609,203 @@ async function checkFilePage() {
   await visible('#files .file-link img');
 }
 
+async function checkFuelHistory() {
+  await text('#last-fill', 'US gal');
+  await text('#last-fill', 'USD');
+  await checkPage('vehicle with fuel');
+  await click('#fuel-history');
+  await visible('#older-fills');
+  await text('#context', 'Test coupe');
+  await visible('#switcher .thumb img');
+  if (!await evaluate(`document.querySelectorAll('#fills details').length === 50 &&
+    document.querySelector('#fills summary').textContent.includes('mi') &&
+    !performance.getEntriesByType('resource').some(r => r.name.includes('/odometer-readings'))`)) {
+    throw new Error('Expected one page of fillups with linked mileage');
+  }
+  await checkPage('fuel history');
+  await click('#older-fills');
+  await visible('#fills details:nth-child(51) summary:focus');
+  await press(' ', 32);
+  await visible('#fills details:last-child[open]');
+  await text('#fills details:last-child', 'Earlier receipt');
+  if (!await evaluate(`document.querySelector('#older-fills').hidden &&
+    document.querySelector('#fills details:last-child summary').textContent.includes('imp gal') &&
+    document.querySelector('#fills details:last-child summary').textContent.match(/—/g)?.length === 4`)) {
+    throw new Error('Unknown fillup values or pagination changed');
+  }
+  await checkPage('older fillup');
+  await click('#log-fillup');
+  await visible('#fillup');
+  await checkPage('log fillup');
+  if (!await evaluate(`import('/app/fill-draft.js').then(async ({openDraft, hasDraft}) => {
+    const first = await openDraft('one', 'car');
+    const second = await openDraft('one', 'car');
+    await first.save({photos: []});
+    if (await hasDraft('two', 'car') || await hasDraft('one', 'van')) return false;
+    try {
+      await second.save({photos: []});
+      return false;
+    } catch (error) {
+      if (!error.message.includes('another tab')) throw error;
+    }
+    await first.save(null);
+    return !await hasDraft('one', 'car');
+  })`)) throw new Error('Fillup draft isolation failed');
+  await click('#cancel-fillup');
+  await text('#vehicle', 'Test coupe');
+  await visible('#files .file-link img');
+}
+
+// Synthetic JPEG APP1. The camera recorded Jan 2 at 23:12:04 -06:00,
+// 0.5 north, 1.25 west, 4.25 m accuracy, -3.5 m elevation and 12.5 °C.
+const pumpExif = '/+EBFkV4aWYAAElJKgAIAAAAAgBphwQAAQAAACYAAAAliAQAAQAAAFAAAAAAAAAAAwADkAIAFAAAAKoAAAARkAIABwAAAL4AAAAAlAoAAQAAAMYAAAAAAAAABwABAAIAAgAAAE4AAAACAAUAAwAAAM4AAAADAAIAAgAAAFcAAAAEAAUAAwAAAOYAAAAFAAEAAQAAAAEAAAAGAAUAAQAAAP4AAAAfAAUAAQAAAAYBAAAAAAAAMjAyNjowMTowMiAyMzoxMjowNAAtMDY6MDAAABkAAAACAAAAAAAAAAEAAAAeAAAAAQAAAAAAAAABAAAAAQAAAAEAAAAPAAAAAQAAAAAAAAABAAAABwAAAAIAAAARAAAABAAAAA==';
+
+async function checkPhotoDraft() {
+  await call('Browser.grantPermissions', {origin, permissions: ['geolocation']});
+  await call('Emulation.setGeolocationOverride', {latitude: 0.5001, longitude: -1.25, accuracy: 7});
+  await click('#here');
+  await text('#device', '±7 m');
+  await text('#stations', 'Example Stop');
+  await click('#stations button');
+  if (await evaluate(selector('[name=station]') + '.value') !== 'Example Stop') throw new Error('Station suggestion lost');
+  await evaluate(`(async () => {
+    const file = await new Promise(resolve => document.createElement('canvas').toBlob(resolve, 'image/jpeg'));
+    const tags = Uint8Array.from(atob('${pumpExif}'), b => b.charCodeAt(0));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([file.slice(0, 2), tags, file.slice(2)], 'pump.jpg', {type:'image/jpeg'}));
+    const picker = document.querySelector('#camera');
+    picker.files = transfer.files;
+    picker.dispatchEvent(new Event('change'));
+  })()`);
+  await text('#photos', '2026-01-02 at 23:12:04 UTC-06:00');
+  await text('#photos', '0.5, -1.25 ±4.25 m');
+  await text('#photos', '-3.5 m');
+  await text('#photos', '12.5 °C');
+  await evaluate(`{
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['example'], 'without-exif.jpg', {type:'image/jpeg'}));
+    const picker = document.querySelector('#library');
+    picker.files = transfer.files;
+    picker.dispatchEvent(new Event('change'));
+  }`);
+  await text('#photos .fill-photo:last-child', 'No usable photo data');
+  await click('#photos .fill-photo:last-child .row button');
+  if (await evaluate('document.querySelectorAll(".fill-photo").length') !== 1) throw new Error('Photo removal failed');
+  if (!await evaluate(`document.querySelectorAll('#device :checked').length === 2 &&
+    !document.querySelector('#photos :checked')`)) throw new Error('EXIF changed device choices');
+  await click('#photos button[aria-label]');
+  await visible('#photo-preview[open]');
+  await checkPage('pump photo');
+  await press('Escape', 27);
+  await click('#photos label:nth-of-type(1) input');
+  await click('#photos label:nth-of-type(2) input');
+  await click('#photos label:nth-of-type(3) input');
+  await text('#draft-state', 'Draft saved');
+  await click('#cancel-fillup');
+  await text('#log-fillup', 'Resume');
+  await click('#log-fillup');
+  await visible('#fillup');
+  await text('#draft-state', 'restored');
+  if (!await evaluate(`document.querySelectorAll('#photos :checked').length === 3 &&
+      document.querySelector('[name=filled_on]').value === '2026-01-02' &&
+      document.querySelector('[name=reading]').value === '0' && !document.querySelector('#device :checked')`)) {
+    throw new Error('Wrong fillup draft or photo choices');
+  }
+  await checkPage('restored photo draft');
+}
+
+async function checkFuelEntry() {
+  await visible('#log-fillup');
+  const vehicle = await evaluate('location.pathname');
+  await touch('touchStart', '#log-fillup');
+  await touch('touchEnd');
+  await visible('#fillup');
+  if (!await evaluate(`(() => {
+    const f = document.querySelector('#fillup').elements;
+    return f.filled_on.value && !f.volume.value && !f.reading.value && !f.cost.value &&
+      f.volume_unit.value === 'gal_us' && f.currency.value === 'USD' && f.unit.value === 'mi';
+  })()`)) throw new Error('Unexpected prior fill defaults');
+  await checkPage('phone log fillup');
+  await input('[name=reading]', '0');
+  await checkPhotoDraft();
+  await fill('[name=volume]', '25.1234');
+  await fill('[name=volume_unit]', 'L');
+  await fill('[name=cost]', '0');
+  await fill('[name=currency]', 'cad');
+  await fill('[name=unit]', 'km');
+  await click('[name=partial]');
+  await fill('[name=station]', 'Service stop with a long name');
+  await fill('[name=fuel_grade]', 'Regular');
+  await fill('[name=notes]', 'Paper receipt');
+  await click('[name=fuel_economy_reset]');
+  await checkPage('phone fillup details');
+
+  // Lose the first reply after commit. A retry must use the original key.
+  await evaluate(`{
+    const send = window.fetch;
+    window.fetch = async (url, options) => {
+      const response = await send(url, options);
+      if (url.endsWith('/fuel-fills') && options.method === 'POST' && response.ok) {
+        window.fetch = send;
+        throw new Error('lost reply');
+      }
+      return response;
+    };
+  }`);
+  await click('#fillup [type=submit]');
+  await text('#fillup [role=status]', 'Could not confirm');
+  await navigate(origin + vehicle + '/fuel/new');
+  await visible('#fillup');
+  await text('#fillup [type=submit]', 'Retry save');
+  await evaluate(`{
+    const send = window.fetch;
+    window.fetch = async (url, options) => {
+      const response = await send(url, options);
+      if (url.endsWith('/media-attachments') && options.method === 'POST' && response.ok) {
+        window.fetch = send;
+        throw new Error('lost attachment reply');
+      }
+      return response;
+    };
+  }`);
+  await click('#fillup [type=submit]');
+  await text('#fillup [type=submit]', 'Resume attachments');
+  await navigate(origin + vehicle + '/fuel/new');
+  await visible('#fillup');
+  await text('#fillup [type=submit]', 'Resume attachments');
+  await click('#fillup [type=submit]');
+  await visible('#saved-fill a');
+  await checkPage('saved fillup');
+  if (!await evaluate(`Promise.all([import('/app/shell.js'), import('/app/fill-draft.js')])
+    .then(async ([{read}, {hasDraft}]) => !await hasDraft((await read('me')).data.id, location.pathname.split('/')[3]))`)) {
+    throw new Error('Saved fillup retained a draft');
+  }
+  await click('#saved-fill a');
+  await visible('#fills summary');
+  await click('#fills summary');
+  await text('#fills details[open]', 'Paper receipt');
+  await text('#fills .file-link', 'pump.jpg');
+  if (await evaluate('document.querySelectorAll("#fills .file-link").length') !== 1) throw new Error('Duplicate receipt');
+  await text('#fills summary', '0 km');
+  await text('#fills summary', 'CAD/L');
+  await text('#fills summary', 'Partial');
+  await text('#fills summary', 'Reset');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const id = location.pathname.split('/')[3];
+    const {data: {fills: [saved, previous]}} = await read('vehicles/' + id + '/fuel-fills');
+    return saved.filled_on === '2026-01-02' && previous.filled_on === '2025-12-01' &&
+      saved.cost === 0 && saved.volume === 25.1234 && saved.odometer_reading.reading === 0 &&
+      saved.odometer_reading.unit === 'km' && saved.filled_at === '2026-01-03T05:12:04Z' &&
+      saved.time_zone === '-06:00' && saved.currency === 'CAD' && saved.location_source === 'photo' &&
+      saved.latitude === 0.5 && saved.longitude === -1.25 && saved.temperature_c === 12.5 &&
+      saved.elevation_m === -3.5 && saved.location_accuracy_m === 4.25;
+  })`)) throw new Error('Duplicate or incorrect fuel purchase');
+  await checkPage('phone fuel history');
+  await click('#vehicle-link');
+  await text('#last-fill', 'CAD');
+  if (await evaluate('location.pathname') !== vehicle) throw new Error('Wrong vehicle after fillup');
+}
+
 async function checkPicker() {
   await checkEdge();
   await visible('#switcher .mark');
@@ -645,7 +842,7 @@ async function checkPicker() {
   const downloads = await evaluate(`performance.getEntriesByType('resource').filter(e =>
     e.name.includes('/api/v1/media/') && e.name.endsWith('/content')).length`);
   if (downloads !== 1) throw new Error('Expected one thumbnail download');
-  await fits('selected vehicle');
+  await checkFuelHistory();
   await checkFilePage();
   await click('#switcher');
   await visible('#picker:popover-open #tune[aria-expanded=false]');
@@ -664,6 +861,10 @@ async function checkPicker() {
   await click('#choices a:not([aria-current])');
   await text('#vehicle', 'Test van');
   await visible('main');
+  await text('#last-fill', 'No fillups');
+  await click('#fuel-history');
+  await text('#fills', 'No fillups');
+  await checkPage('empty fuel history');
   await security();
   await openSettingsPicker('Test van', '.thumb');
   await text('#switcher .thumb', 'Te');
@@ -989,7 +1190,7 @@ async function checkThumbnail() {
     throw new Error('Thumbnail discarded note draft');
   }
   await text('#files', 'thumbnail.png');
-  if (await evaluate("document.querySelectorAll('#files button').length") !== 2) throw new Error('Duplicate thumbnail');
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 3) throw new Error('Duplicate thumbnail');
 
   // A concurrent removal must not let this page silently install another crop.
   await selectImage('#edit-thumbnail input', 32);
@@ -1435,6 +1636,7 @@ async function check() {
   await text('.toolbar .brand span', 'Bay');
   if (await evaluate('document.querySelector(".toolbar .brand strong").offsetWidth')) throw new Error('Long name on phone');
   await click('#vehicles a');
+  await checkFuelEntry();
   await click('#write');
   await fill('[name=occurred_on]', '2026-01-05');
   await fill('[name=body]', 'A note from the workshop');
@@ -1475,7 +1677,7 @@ async function check() {
   await text('#files', 'receipt.bin');
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
-  if (await evaluate("document.querySelectorAll('#files button').length") !== 5) throw new Error('Duplicate attachment');
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 6) throw new Error('Duplicate attachment');
   await tapAttachment('b.txt');
   await text('#preview-status', 'No preview');
   await visible('#download');
@@ -1529,9 +1731,16 @@ async function check() {
   await text('#files', 'b.txt');
   await text('#entries', 'A note from the workshop');
   await visible('main');
-  if (await evaluate(`['#attach', '#write', '#edit-color', '#edit-thumbnail'].some(css => document.querySelector(css).offsetWidth)`)) {
+  if (await evaluate(`['#attach', '#write', '#edit-color', '#edit-thumbnail', '#log-fillup'].some(css => document.querySelector(css).offsetWidth)`)) {
     throw new Error('Viewer write control');
   }
+  await click('#fuel-history');
+  await text('#fills', 'CAD');
+  await visible('main');
+  if (!await evaluate(selector('#log-fillup') + '.hidden')) throw new Error('Viewer can log a fillup');
+  await navigate(await evaluate('location.href') + '/new');
+  await text('#status', 'Only members');
+  if (await evaluate(selector('#fillup') + '.offsetWidth')) throw new Error('Viewer saw the fillup form');
   await navigate(origin + '/app/accounts');
   await text('#status', 'Only administrators');
   if (await evaluate('location.pathname') !== '/app/settings/accounts') throw new Error('Lost Accounts redirect');

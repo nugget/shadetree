@@ -1,8 +1,9 @@
-import {attachment, clearThumbnails} from './media.js';
+import {attachment, clearThumbnails, uploadOriginal} from './media.js';
 import {$, creator, element, Notice, read, report, request, start} from './shell.js';
 import {selectedVehicle, updatePickerColor, updatePickerThumbnail} from './vehicles.js';
 import {colorField} from './color.js';
 import {imagePicker} from './image.js';
+import {fuelSummary, logLink} from './fuel.js';
 
 const id = location.pathname.split('/').pop();
 const vehicle = 'vehicles/' + id;
@@ -138,13 +139,7 @@ function notes() {
 // Uploads and attachments have separate retry receipts. Keep each original
 // at the head of the queue until its link has been confirmed too.
 async function attach(item, source, caption) {
-  if (!item.mediaID) {
-    const body = new FormData();
-    body.set('file', item.file);
-    if (source) body.set('source', source);
-    const response = await request('media', {method: 'POST', body, key: item.key});
-    item.mediaID = (await response.json()).id;
-  }
+  item.mediaID ??= await uploadOriginal(item.file, item.key, source);
   return item.link({vehicle_id: id, media_id: item.mediaID, caption: caption || undefined});
 }
 
@@ -257,5 +252,6 @@ start(async (user, preferences) => {
     notes();
     uploads();
   }
-  await Promise.all([files(), entries()]);
+  logLink(id, user);
+  await Promise.all([files(), entries(), fuelSummary(id)]);
 });

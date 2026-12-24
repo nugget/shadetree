@@ -4,6 +4,7 @@ export const $ = selector => document.querySelector(selector);
 const status = $('#status');
 const publicTitle = document.title;
 const lifetime = new AbortController();
+export const pageSignal = lifetime.signal;
 let sessionID;
 let role;
 

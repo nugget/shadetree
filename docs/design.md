@@ -941,10 +941,29 @@ edited reading as `odometer_reading` and its quoted ETag as
 `odometer_reading_etag`. A stale version returns 412 and neither edit
 is saved. Omit both extra fields for a normal fill edit.
 
-Each fill history entry includes the derived `unit_price` rounded to four
-decimal places when cost is known. Use the fill ID to [attach a pump
-receipt](#media-and-attachments). Fuel economy calculations remain outside
-this API.
+Vehicle and event fill histories include the derived `unit_price` rounded
+to four decimal places when cost is known. A linked `odometer_reading`
+includes its own date, time and unit. GET the individual fill for its
+writable fields and version. Use the fill ID to [attach a pump
+receipt](#media-and-attachments). GET `/api/v1/fuel-fills/{id}/media-attachments`
+to page through the files linked directly to this purchase, newest link
+first. Fuel economy calculations remain outside this API.
+
+The vehicle page links to `/app/vehicle/{id}/fuel` for history and
+`/app/vehicle/{id}/fuel/new` for entry. The browser keeps one draft per
+account and vehicle in IndexedDB. File objects live separately from the
+fields so each keystroke writes only the smaller record. A revision check
+prevents a stale tab from overwriting a newer draft. Before submitting,
+the browser saves the purchase and separate retry keys for the fill, each
+original and each link. A retry after a lost response reuses those keys.
+Reopening a draft never submits it. The fill and its optional reading
+commit together. File transfers and attachments can finish later.
+
+The browser reads capture metadata locally with [exifr 7.1.3](https://www.npmjs.com/package/exifr/v/7.1.3).
+To refresh it, verify the pinned npm tarball against its published
+`dist.integrity`. Copy `dist/lite.esm.js` and `LICENSE` unchanged into
+[`internal/api/exifr`](../internal/api/exifr). Test camera dates, offsets
+and GPS fields in the browser workflow before shipping an update.
 
 ## Workshop history
 

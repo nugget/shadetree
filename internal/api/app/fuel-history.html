@@ -1,0 +1,19 @@
+{{define "title"}}Fuel history{{end}}
+{{define "module"}}<script type="module" src="/app/fuel-history.js"></script>{{end}}
+{{define "content"}}
+<div class="stack">
+  {{template "vehicle-link"}}
+  <div class="row">
+    <h1>Fuel history</h1>
+    {{template "log-link"}}
+  </div>
+  <section class="panel ledger" aria-label="Fillups">
+    <div class="fill-row fill-heading" aria-hidden="true" hidden>
+      <span>Date</span><span>Station</span><span>Odometer</span><span>Volume</span><span>Unit price</span><span>Total</span>
+    </div>
+    <div id="fills"></div>
+    <p role="status" id="fuel-status"></p>
+    <button id="older-fills" hidden>Show older fillups</button>
+  </section>
+</div>
+{{end}}

@@ -219,6 +219,10 @@ commit messages, pull requests, issues, and release notes.
   Keep the vehicle fixed on PUT. Use PATCH for history reassignment.
   Keep fill and reading dates independent and check both versions before
   editing or moving a pair in one transaction.
+  Scope browser fillup drafts to the account and vehicle. Keep original
+  photos intact, preserve separate retry keys for the purchase, uploads
+  and links, and resume writes only on explicit action. Let the user
+  choose photo metadata and never invent a missing capture offset.
 - A visit owns its performed services, participating accounts and squawk
   outcomes. Save them together. Credit only completed work. Preserve retired
   service names and disabled technician attributions in history.

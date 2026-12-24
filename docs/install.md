@@ -504,6 +504,32 @@ keys on that page. Stopping a batch or leaving the page can leave a saved
 original without a link. Administrators can check the upload list through
 `GET /api/v1/media` before uploading another copy.
 
+### Logging a fillup
+
+Choose **Fuel history** on a vehicle and open any row to see details
+and receipts. Members and administrators can choose **Log fillup** on
+either page. Enter the odometer while it is in view. **Here & now** takes
+the device time and requests its current location once. Review the
+accuracy or uncheck either value. Nearby station suggestions use only
+this vehicle's latest 50 fillups.
+
+Use **Camera** or **Photos** to add pump and receipt photos. The browser
+controls which pickers appear and which metadata reaches the page.
+Select any suggested date, coordinates or ambient temperature to use.
+Without a recorded UTC offset a photo supplies only the day. Review
+the pump unit, enter the volume and add the total and currency if known.
+Check **Partial fill** if you left space in the tank. **Save fillup**
+saves the purchase and reading first, then uploads and attaches each
+original. Open **Fuel history** to check the result.
+
+**Resume fillup** reopens the draft for this account and vehicle in the
+same browser. Text and photos stay in browser storage across sign-out
+until saved or discarded. Use **Discard draft** before leaving a shared
+device if you do not want that local copy. Clearing site data or browser
+eviction can also remove it. If storage is unavailable, keep the page open.
+After an interruption, retry from the draft to finish the same purchase.
+Discarding it cannot undo a confirmed write or remove an uploaded file.
+
 ### Interactive API reference
 
 Open `/api/v1/docs/` on the archive's HTTPS hostname or use

@@ -1,5 +1,13 @@
 import {displayImage, element, report, request} from './shell.js';
 
+export async function uploadOriginal(file, key, source) {
+  const body = new FormData();
+  body.set('file', file);
+  if (source) body.set('source', source);
+  const response = await request('media', {method: 'POST', body, key});
+  return (await response.json()).id;
+}
+
 export function download(button, id, original) {
   button.onclick = async () => {
     button.disabled = true;

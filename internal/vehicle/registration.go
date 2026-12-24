@@ -49,10 +49,10 @@ func (r Registration) Validate() error {
 	return validation.Cost(r.Cost, r.Currency)
 }
 
-// RegistrationRenewal summarizes an active vehicle on the database calendar.
+// RegistrationRenewal summarizes an active vehicle on the workshop calendar.
 // CoverageStatus is current, expired, upcoming, unknown or no_record.
-// Plate comes from the vehicle profile. A continuous series of confirmed
-// terms can put RenewBy later than CurrentExpiresOn.
+// Plate comes from the vehicle profile. A confirmed renewal can extend
+// RenewBy beyond CurrentExpiresOn even when a start date is unknown.
 // DaysUntilRenewal is negative after the deadline, zero on the last day and
 // nil without a known deadline. Missing evidence cannot establish a lapse.
 type RegistrationRenewal struct {

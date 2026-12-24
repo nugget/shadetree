@@ -46,7 +46,8 @@ func historyWithPreviews(t *testing.T, previews *preview.Client) (http.Handler, 
 	if err := database.Migrate(ctx, db, logger); err != nil {
 		t.Fatal(err)
 	}
-	owner := dbtest.OpenPool(t, a.OwnerURL)
+	// Fixture dates use CURRENT_DATE to match the unset workshop's UTC day.
+	owner := dbtest.OpenPool(t, dbtest.WithSetting(t, a.OwnerURL, "TimeZone", "UTC"))
 	if _, err := owner.Exec(ctx, `INSERT INTO users(username) VALUES ('tech'),('editor');
 		INSERT INTO vehicles(id,display_name,retired_on) VALUES ('`+carID+`','Car','2026-02-01'),('`+otherID+`','Other',NULL)`); err != nil {
 		t.Fatal(err)

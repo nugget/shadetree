@@ -24,12 +24,12 @@ const visibleVehicles = `
     WHERE v.deleted IS NULL`
 
 const fleetQuery = "SELECT " + summaryColumns + visibleVehicles + `
-        AND ($1::text='all' OR $1=CASE WHEN retired_on <= CURRENT_DATE THEN 'retired' ELSE 'active' END)
+        AND ($1::text='all' OR $1=CASE WHEN retired_on <= (SELECT evaluated_on FROM public.workshop_calendar) THEN 'retired' ELSE 'active' END)
     ORDER BY v.display_name COLLATE "C",v.id`
 
 // Fleet returns active, retired or all vehicle summaries ordered by display
 // name and then ID. Supply "active", "retired" or "all". Retirement takes
-// effect on the database calendar date, as in registration_renewals.
+// effect on the workshop calendar date, as in registration_renewals.
 // Withdrawn vehicles never appear. An empty result is a non-nil slice.
 func Fleet(ctx context.Context, db *pgxpool.Pool, status string) ([]vehicle.Summary, error) {
 	rows, err := db.Query(ctx, fleetQuery, status)

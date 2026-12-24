@@ -15,7 +15,7 @@ import (
 
 // RegistrationRenewals lists every active vehicle by renewal deadline,
 // earliest first, then by display name and ID. Unknown deadlines sort last.
-// The database computes coverage and days remaining as of CURRENT_DATE.
+// The database computes coverage and days remaining as of the workshop day.
 func RegistrationRenewals(ctx context.Context, db *pgxpool.Pool) ([]vehicle.RegistrationRenewal, error) {
 	const query = "SELECT " + renewalColumns + ` FROM public.registration_renewals n
         ORDER BY n.renew_by ASC NULLS LAST, n.display_name COLLATE "C", n.vehicle_id`

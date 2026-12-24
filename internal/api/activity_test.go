@@ -106,7 +106,8 @@ func TestVehicleOverview(t *testing.T) {
 		t.Fatal("incorrect meter, work date or active queue")
 	}
 	request(t, h, 204, "PATCH", path, member, workTag(t, h, path, member), `{"kind":"release","notes":"Checked"}`)
-	createdID(t, h, readingPath, member, workKey(7), strings.Replace(standalone, `"reading":0`, `"reading":9`, 1))
+	createdID(t, h, readingPath, member, workKey(7),
+		strings.Replace(standalone, `"reading":0`, `"reading":9,"observed_at":"2026-01-01T09:00:00Z"`, 1))
 	if view = get(); view.Reading != nil || len(view.Squawks) != 1 || view.Squawks[0].VehicleImpact != nil {
 		t.Fatal("ambiguous meter or released hold still shown")
 	}

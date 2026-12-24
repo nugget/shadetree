@@ -15,6 +15,7 @@ import (
 
 // Settings holds the saved values visible to authenticated clients. Nil
 // means unspecified. A zero warning period means the renewal day itself.
+// TimeZone sets the workshop calendar. A nil zone uses UTC.
 // The website is display information and never determines a sign-in origin.
 type Settings struct {
 	Name                    *string `json:"name,omitempty"`

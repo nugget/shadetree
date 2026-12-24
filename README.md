@@ -76,7 +76,8 @@ and [registrations](docs/design.md#registration-renewals).
 Choose a [thumbnail and chart color](docs/design.md#vehicle-icons-and-colors)
 for each vehicle. The fleet list includes both when set.
 Check sticker deadlines across the active fleet, including renewals
-completed before the current term expires.
+recorded from a sticker with no start date. Fleet status and reminders
+use the workshop time zone, or UTC if unset.
 
 [File a squawk](docs/design.md#squawks) when a driver spots a problem
 or a service light comes on. Record an [in-house job or outside visit](docs/design.md#work-records)
@@ -176,7 +177,8 @@ retry an uncertain submission and find the evidence again.
    current account and update its profile picture and display preferences.
    Fleet summaries include the vehicle's selected thumbnail IDs and chart
    color. Service schedules use completed work to calculate the next
-   deadlines across the fleet.
+   deadlines across the fleet. The vehicle overview, service reminders and
+   open tire installations share the [current odometer](docs/design.md#current-odometer).
    The API lets each person manage their own passkeys and sessions.
    Administrators can list, create, edit, disable and restore local accounts
    and issue or cancel enrollment and recovery links.

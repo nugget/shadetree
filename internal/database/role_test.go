@@ -234,7 +234,8 @@ func TestRegistrationUpgrade(t *testing.T) {
 	}
 	if _, err := owner.Exec(ctx, `WITH car AS (INSERT INTO vehicles(display_name) VALUES ('Existing') RETURNING id),
         term AS (INSERT INTO registrations(vehicle_id,starts_on,expires_on)
-                 SELECT id,CURRENT_DATE-10,CURRENT_DATE+15 FROM car RETURNING id),
+                 SELECT id,today-10,today+15 FROM car,
+                     (SELECT (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date AS today) d RETURNING id),
         receipt AS (INSERT INTO media(content,content_type) VALUES ('synthetic','text/plain') RETURNING id)
         INSERT INTO media_attachments(registration_id,media_id) SELECT term.id,receipt.id FROM term,receipt`); err != nil {
 		t.Fatal(err)
@@ -374,7 +375,7 @@ func TestScheduleUpgrade(t *testing.T) {
 	if _, err := owner.Exec(ctx, `WITH car AS (INSERT INTO vehicles(display_name) VALUES('Example') RETURNING id),
 		task AS (INSERT INTO services(name) VALUES('Inspection') RETURNING id),
 		job AS (INSERT INTO work_records(vehicle_id,provider_kind,summary,completed_on)
-			SELECT car.id,'external','Completed',CURRENT_DATE FROM car RETURNING id)
+			SELECT car.id,'external','Completed',(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date FROM car RETURNING id)
 		INSERT INTO work_record_services(work_record_id,service_id,notes) SELECT job.id,task.id,'Earlier' FROM job,task`); err != nil {
 		t.Fatal(err)
 	}

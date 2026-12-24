@@ -227,10 +227,14 @@ commit messages, pull requests, issues, and release notes.
   Keep the vehicle fixed on PUT. Use PATCH for history reassignment.
   Keep fill and reading dates independent and check both versions before
   editing or moving a pair in one transaction.
-  Keep the vehicle overview consistent with the reminder meter rules,
-  registration coverage and the active squawk queue. Keep source dates
-  separate from filing times. Count an odometer reading shown with a
-  same-day record only once in the activity timeline. Add a synthetic
+  Use `workshop_calendar` for today's date, with UTC as the fallback.
+  Use `latest_odometer` for the overview, service reminders and open
+  tire installations. Use the higher value to break a tie only for
+  same-day date-only readings in one unit after checking linked visits
+  and events. Keep registration coverage and the active squawk queue
+  consistent across views. Return activity instants in UTC.
+  Keep source dates separate from filing times. Count an odometer reading
+  shown with a same-day record only once in the timeline. Add a synthetic
   fixture for new vehicle records and evidence targets in
   `internal/api/activity_coverage_test.go`. Explain exceptions in the tests.
   Open work rows at `/app/work/{id}`. Keep the timeline filters on return.
@@ -266,8 +270,8 @@ commit messages, pull requests, issues, and release notes.
   explicit release before withdrawing a restricted or grounded report.
 - Record each confirmed registration as a separate term. Attach notices to
   the expiring term and receipts to the new term. Use `registration_renewals`
-  for fleet deadlines. Keep a known sticker expiration even when the start
-  date is unknown.
+  for fleet deadlines. A sticker without a start can extend the renewal
+  deadline. It cannot prove current coverage or erase a recorded gap.
 - Keep planned event dates separate from actual dates. Derive fill matches
   only from both actual local dates. Squawks, measurements and logbook
   entries link explicitly even outside that range. Event edits never act on

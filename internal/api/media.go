@@ -96,7 +96,7 @@ func (s server) readUpload(w http.ResponseWriter, r *http.Request, u *media.Uplo
 		s.fail(r.Context(), w, http.StatusInternalServerError)
 		return false
 	}
-	body := http.MaxBytesReader(w, r.Body, maxUpload)
+	body := limitedBody(w, r.Body, maxUpload)
 	err = parseUpload(multipart.NewReader(body, params["boundary"]), u)
 	if err == nil {
 		// The final boundary may precede an epilogue. Count the whole request.

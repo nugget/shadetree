@@ -93,7 +93,7 @@ func NewWithPreviews(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site, 
 			mux.Handle(pattern, s.protect(route.mode, route.minimum, route.handle))
 		}
 	}
-	return mux
+	return s.recoverPanics(mux)
 }
 
 type archiveHandler func(http.ResponseWriter, *http.Request, store.Actor)
@@ -326,11 +326,15 @@ func (s server) protect(mode auth.Mode, minimum store.Role, h http.Handler) http
 	}))
 }
 
+func apiHeaders(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+}
+
 func apiHandler(next http.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
+		apiHeaders(w)
 		// Transfers have independent socket and database budgets.
 		switch r.Pattern {
 		case uploadPattern, downloadPattern, thumbnailPattern, previewPattern, siteUploadPattern, pictureUploadPattern:

@@ -218,6 +218,8 @@ network access. The API ignores forwarded identity headers. The local
 `/shadetree health` command probes `GET /healthz` over loopback. It succeeds
 only when the running server can reach PostgreSQL.
 
+### Request failures
+
 For a database failure, check the application log for `route`, `operation`,
 `status` and, when available, PostgreSQL's `sqlstate`. The route uses a
 template such as `GET /api/v1/vehicles/{id}/fuel-fills`. A failure during
@@ -230,6 +232,12 @@ After an interrupted edit, read the record again before retrying. The
 database may have committed the change before the response was interrupted.
 For a retryable creation, repeat the original request with the same
 `Idempotency-Key`.
+
+For an `HTTP handler panic` entry, check `route`, `status`,
+`response_started` and `stack`. The stack lists functions and source
+locations. The server omits arguments and the panic value. If the response
+had already started, the status is the one sent before the failure.
+Discard any partial download and fetch the original again.
 
 ### Workshop identity
 

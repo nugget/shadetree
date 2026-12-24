@@ -109,7 +109,7 @@ func (s server) readPNG(w http.ResponseWriter, r *http.Request) ([]byte, bool) {
 		s.fail(r.Context(), w, http.StatusUnsupportedMediaType)
 		return nil, false
 	}
-	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, site.MaxImageBytes))
+	data, err := io.ReadAll(limitedBody(w, r.Body, site.MaxImageBytes))
 	var large *http.MaxBytesError
 	if errors.As(err, &large) {
 		s.fail(r.Context(), w, http.StatusRequestEntityTooLarge)

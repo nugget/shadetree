@@ -550,6 +550,13 @@ Use the status code for control flow. The wording can change. Only
 [validation errors](../internal/validation/error.go) supply public details.
 Driver diagnostics and submitted values stay out of the response.
 
+Server shutdown can interrupt database work or preview rendering while
+the client is still connected. Return 503 in that case. A handler panic
+returns 500 if no final headers have been sent. Once a response starts,
+abort the transfer on panic so a partial document cannot look complete.
+After an uncertain write, check the current version before repeating an
+edit or reuse the original creation key and payload.
+
 ### API reference
 
 Register archive routes in [`server.archiveRoutes`](../internal/api/api.go),

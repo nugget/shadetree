@@ -821,7 +821,147 @@ async function checkPhoneActivity() {
   await text('#vehicle', 'Test coupe');
 }
 
+// Hold the logbook open until the other sections have recovered. Splitting a
+// real attachment page lets us fail the next page without seeding 50 files.
+async function checkVehicleRecovery() {
+  const vehicle = await evaluate('location.href');
+  const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: `{
+      const send = window.fetch;
+      const failed = new Set();
+      window.fetch = async (path, options) => {
+        if (path.endsWith('/logbook-entries?offset=0')) {
+          await new Promise(resolve => { window.releaseLogbook = resolve; });
+        }
+        if (path.includes('/media-attachments?offset=') || path.endsWith('/overview')) {
+          if (!failed.has(path)) {
+            failed.add(path);
+            return new Response(null, {status: 503});
+          }
+          if (path.endsWith('?offset=0')) {
+            const data = await (await send(path, options)).json();
+            window.linkCount = data.attachments.length;
+            return Response.json({attachments: data.attachments.slice(0, 1), next_offset: 1});
+          }
+        }
+        return send(path, options);
+      };
+    }`
+  });
+  await navigate(vehicle);
+  await until('!!window.releaseLogbook', 'pending logbook');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
+  await visible('#log-fillup[href]');
+  await text('#recent-activity', 'Winter service');
+  await text('#entries-status', 'Checking');
+  await text('#files-status.error', 'original files');
+  await text('#overview-status.error', 'vehicle status');
+  await checkPage('vehicle with interrupted sections');
+  await click('#overview-status + button');
+  await text('#meter', '12,000 mi');
+  await text('#squawks', 'No track use');
+  await evaluate('document.querySelector("#files-status + button").focus()');
+  await press(' ', 32);
+  await visible('#older-files');
+  await click('#older-files');
+  await text('#files-status.error', 'original files');
+  if (await evaluate('document.querySelectorAll("#files .file-link").length') !== 1) {
+    throw new Error('Failed pagination removed the first file');
+  }
+  await click('#files-status + button');
+  await until('window.linkCount > 1 && document.querySelectorAll("#files .file-link").length === window.linkCount', 'recovered file page');
+  await evaluate('window.releaseLogbook()');
+  await text('#entries', 'Nothing recorded');
+  if (await evaluate('document.querySelector(".error[role=status], #status:not(:empty), #older-files:not([hidden])") !== null')) {
+    throw new Error('Vehicle retained a failed section after retry');
+  }
+  await checkPage('recovered vehicle sections');
+  await checkDownloadRetry();
+
+  // Unlike an offline wake, a changed role or rejected session must lock.
+  for (const [code, message] of [[200, 'permissions changed'], [401, 'session ended']]) {
+    await evaluate(`{
+      const send = window.fetch;
+      window.fetch = async (path, options) => path === '/api/v1/me'
+        ? Response.json({role: 'viewer'}, {status: ${code}}) : send(path, options);
+      document.dispatchEvent(new Event('visibilitychange'));
+    }`);
+    await visible('#continue');
+    await text('#status', message);
+    if (await evaluate('!!document.querySelector("main > *, #identity > *, #workspace > *")')) {
+      throw new Error('Private content survived an account change');
+    }
+    await navigate(vehicle);
+    await text('#vehicle', 'Test coupe');
+  }
+}
+
+async function checkDownloadRetry() {
+  // Stop at the blob link so the synthetic file never reaches disk.
+  if (!await evaluate(`(async () => {
+    const send = window.fetch;
+    const click = HTMLAnchorElement.prototype.click;
+    const [first, second] = document.querySelectorAll('#files button');
+    const status = document.querySelector('#status');
+    let downloads = 0;
+    HTMLAnchorElement.prototype.click = function () {
+      if (this.href.startsWith('blob:')) downloads++;
+      else click.call(this);
+    };
+    window.fetch = async (path, options) => {
+      if (!path.endsWith('/content')) return send(path, options);
+      window.fetch = send;
+      return new Response(null, {status: 503});
+    };
+    try {
+      await first.onclick();
+      if (!status.matches('.error:not(:empty)')) return false;
+      await second.onclick();
+      if (!status.matches('.error:not(:empty)')) return false;
+      await first.onclick();
+      return downloads === 2 && status.matches(':empty:not(.error)');
+    } finally {
+      window.fetch = send;
+      HTMLAnchorElement.prototype.click = click;
+    }
+  })()`)) throw new Error('Download retry cleared the wrong page error');
+}
+
+async function checkOfflineWake() {
+  // Keep the operator's scroll position, focus and values across a failed
+  // account check and the next successful check on reconnect.
+  const keptPlace = await evaluate(`(async () => {
+    const input = document.querySelector('[name=cost]');
+    input.focus({preventScroll: true});
+    input.scrollIntoView({block: 'center', behavior: 'instant'});
+    const top = scrollY;
+    const send = window.fetch;
+    const status = document.querySelector('#status');
+    let checks = 0, reconnected;
+    window.fetch = async (path, options) => {
+      if (path !== '/api/v1/me') return send(path, options);
+      if (++checks === 1) throw new TypeError('Offline');
+      reconnected = send(path, options).then(async response => Response.json(await response.json(), {status: response.status}));
+      return reconnected;
+    };
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    const unchanged = () => scrollY === top && top > 0 && document.activeElement === input &&
+      !status.textContent && !status.classList.contains('error') && input.value === '34.29';
+    document.dispatchEvent(new Event('visibilitychange'));
+    await frame();
+    if (checks !== 1 || !unchanged()) return false;
+    window.dispatchEvent(new Event('online'));
+    const response = await reconnected;
+    await frame();
+    window.fetch = send;
+    return checks === 2 && response?.ok && unchanged();
+  })()`);
+  if (!keptPlace) throw new Error('Offline wake or reconnect disturbed the fillup');
+  await checkPage('offline fillup recovery');
+}
+
 async function checkFuelHistory() {
+  await checkVehicleRecovery();
   await text('#last-fill', 'US gal');
   await text('#last-fill', 'USD');
   await checkPage('vehicle with fuel');
@@ -851,7 +991,11 @@ async function checkFuelHistory() {
     source: `{
       const send = window.fetch;
       window.fetch = async (path, options) => {
-        if (path.endsWith('/fuel-fills?offset=0')) await new Promise(resolve => { window.releaseHistory = resolve; });
+        if (path.endsWith('/fuel-fills?offset=0')) {
+          window.fetch = send;
+          await new Promise(resolve => { window.releaseHistory = resolve; });
+          return new Response(null, {status: 503});
+        }
         return send(path, options);
       };
     }`
@@ -864,7 +1008,15 @@ async function checkFuelHistory() {
   await click('.fill-options summary');
   await input('[name=currency]', 'CAD');
   await evaluate('window.releaseHistory()');
+  await text('#history-status.error[role=status]', 'Could not check recent fillups');
+  if (await evaluate(`document.querySelector('#baseline').textContent.includes('No earlier') ||
+    document.querySelector('#trip').value !== '—' || document.querySelector('#purchase').disabled`)) {
+    throw new Error('Unavailable history looked empty or blocked entry');
+  }
+  await checkPage('unavailable recent fuel history');
+  await click('#history-status + button');
   await text('#trip', '250 mi');
+  await until('document.querySelector("#history-status:empty:not(.error)") && document.querySelector("#history-status + button").hidden', 'cleared fillup retry');
   await text('#money-unit', 'CAD');
   await text('#pump-unit', 'US gal');
   await checkPage('log fillup');
@@ -1168,6 +1320,7 @@ async function checkFuelEntry() {
   await input('[name=reading]', '0');
   await text('#trip-alert', 'Below the previous');
   await checkPage('reading warning');
+  await checkOfflineWake();
   await checkPhotoDraft();
   await click('#enter-totals');
   await visible('#volume:focus');
@@ -1345,14 +1498,29 @@ async function checkPicker() {
   await call('Emulation.setTimezoneOverride', {timezoneId: 'America/Chicago'});
   await click('#cancel-fillup');
   await text('#log-fillup', 'Resume');
+  const unavailable = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: `{
+      const send = window.fetch;
+      window.fetch = async (path, options) => {
+        if (!path.endsWith('/fuel-fills?offset=0')) return send(path, options);
+        window.fetch = send;
+        return new Response(null, {status: 503});
+      };
+    }`
+  });
   await click('#log-fillup');
   await text('#draft-state', 'restored');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier: unavailable.identifier});
+  await text('#history-status', 'Could not check');
+  await input('[name=volume]', '32.75');
+  await text('#draft-state', 'Draft saved');
+  await checkPage('manual entry without fuel history');
   await click('#fillup [type=submit]');
   await visible('#saved-fill a');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
     const {data: {fills: [fill]}} = await read('vehicles/' + location.pathname.split('/')[3] + '/fuel-fills');
     return Date.parse(fill.filled_at) === Date.parse(${JSON.stringify(arrival)}) &&
-      ['Asia/Katmandu', 'Asia/Kathmandu'].includes(fill.time_zone) && fill.odometer_reading.unit === 'km' && fill.temperature_c === 0 && !fill.station &&
+      ['Asia/Katmandu', 'Asia/Kathmandu'].includes(fill.time_zone) && fill.volume === 32.75 && fill.odometer_reading.unit === 'km' && fill.temperature_c === 0 && !fill.station &&
       !fill.fuel_grade && fill.latitude == null && fill.cost == null;
   })`)) throw new Error('Arrival time, optional fields or temperature changed');
   await call('Emulation.setTimezoneOverride', {timezoneId: ''});
@@ -1443,9 +1611,25 @@ async function checkVehicleColor() {
 }
 
 async function checkRetired() {
+  await evaluate(`{
+    const send = window.fetch;
+    window.fetch = async (path, options) => {
+      if (path !== '/api/v1/vehicles?status=retired') return send(path, options);
+      window.fetch = send;
+      return new Response(null, {status: 503});
+    };
+  }`);
   await fill('#fleet', 'retired');
   await evaluate('document.querySelector("#fleet").dispatchEvent(new Event("change"))');
+  await text('#fleet-status.error', 'vehicle list');
+  if (!await evaluate(selector('#vehicles') + '.hidden')) throw new Error('Active fleet shown as retired');
+  await checkPage('interrupted fleet');
+  await click('#fleet-status + button');
   await text('#vehicles', 'Retired support truck');
+  if (!await evaluate(`document.querySelector('#fleet-status:empty:not(.error)') &&
+    document.querySelector('#status:empty:not(.error)') && document.querySelector('#fleet-status + button').hidden`)) {
+    throw new Error('Fleet retained an error after retry');
+  }
   await click('#vehicles a');
   await visible('main');
   await text('#context', 'Retired support truck');

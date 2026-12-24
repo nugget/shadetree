@@ -1,6 +1,7 @@
 import {$, creator, element, Notice, read, report, request, start} from './shell.js';
-import {selectedVehicle, updatePickerColor} from './vehicles.js';
+import {selectedVehicle, updatePickerColor, updatePickerThumbnail} from './vehicles.js';
 import {colorField} from './color.js';
+import {imagePicker} from './image.js';
 
 const id = location.pathname.split('/').pop();
 const vehicle = 'vehicles/' + id;
@@ -168,7 +169,53 @@ async function attach(item, source, caption) {
     const response = await request('media', {method: 'POST', body, key: item.key});
     item.mediaID = (await response.json()).id;
   }
-  await item.link({vehicle_id: id, media_id: item.mediaID, caption: caption || undefined});
+  return item.link({vehicle_id: id, media_id: item.mediaID, caption: caption || undefined});
+}
+
+function editThumbnail(current) {
+  const button = $('#edit-thumbnail');
+  const status = $('#thumbnail-status');
+  button.hidden = false;
+  let pending;
+  imagePicker(button, {
+    title: 'Vehicle thumbnail', action: 'Save thumbnail', limit: 512, status,
+    description: 'Only the crop is attached to this vehicle. Use Add files to keep the full photo.',
+    async save(blob) {
+      status.textContent = '';
+      // Each crop has its own upload and attachment receipts. Keep both
+      // across retries, even if the profile update lost its response.
+      if (pending?.blob !== blob) {
+        pending = {blob, file: new File([blob], 'thumbnail.png', {type: blob.type}),
+          key: crypto.randomUUID(), link: creator('media-attachments')};
+      }
+      const {data, version} = await read(vehicle);
+      const alreadySelected = pending.attachmentID && data.thumbnail_attachment_id === pending.attachmentID;
+      if (!alreadySelected && data.thumbnail_attachment_id !== current.thumbnail_attachment_id) {
+        throw new Notice('The vehicle thumbnail changed. Reload to see it before choosing another.');
+      }
+      try {
+        pending.attachmentID ??= await attach(pending, 'Vehicle thumbnail', '');
+        if (!alreadySelected) {
+          await request(vehicle, {method: 'PUT', version,
+            value: {...data, thumbnail_attachment_id: pending.attachmentID}});
+        }
+      } catch (error) {
+        if (pending.attachmentID) {
+          status.textContent = 'The crop is attached. Check the thumbnail before uploading again.';
+        }
+        throw error;
+      } finally {
+        if (pending.mediaID) await files().catch(error => report(error));
+      }
+      if (!button.isConnected) return;
+      current.thumbnail_attachment_id = pending.attachmentID;
+      current.thumbnail_media_id = pending.mediaID;
+      pending = null;
+      updatePickerThumbnail(current);
+      status.classList.remove('error');
+      status.textContent = 'Thumbnail saved.';
+    }
+  });
 }
 
 function uploads() {
@@ -230,6 +277,7 @@ start(async (user, preferences) => {
   $('#model').textContent = [data.model_year, data.make, data.model, data.trim].filter(Boolean).join(' ');
   if (user.role !== 'viewer') {
     editColor(data);
+    editThumbnail(data);
     notes();
     uploads();
   }

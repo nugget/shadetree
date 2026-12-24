@@ -15,15 +15,24 @@
 {{define "artwork"}}
 <section class="stack">
   <h2>Public images</h2>
-  <p class="muted">Publish each image separately. Use a square PNG except for the logo. Maximum 2 MiB and 2048 pixels per side. Reset restores the inherited image.</p>
+  <p class="muted">Choose an image or drop it on a row to preview it. Publish each image separately. Reset restores the inherited image.</p>
   <div class="list artwork" id="art"></div>
 </section>
 <template id="asset">
   <form class="asset">
-    <img alt="">
-    <label><span></span><input type="file" accept="image/png" required></label>
-    <div class="actions"><button>Publish</button><button type="button">Reset</button></div>
+    <div class="asset-images">
+      <img alt="Current image">
+      <span aria-hidden="true" hidden>→</span>
+      <img alt="Preview" hidden>
+    </div>
+    <strong></strong>
+    <div class="actions">
+      <label class="button file-button">Choose image<input type="file" accept="image/*" aria-haspopup="dialog" disabled></label>
+      <button class="primary" hidden>Publish</button>
+      <button type="button" disabled>Reset</button>
+    </div>
     <p role="status"></p>
   </form>
 </template>
+{{template "image-editor"}}
 {{end}}

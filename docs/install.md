@@ -202,7 +202,12 @@ In the [dashboard](#workshop-dashboard), open the profile menu and choose
 **Site settings**. Use **Workshop identity** for names, color and images,
 **Address and contact** for workshop details and **Defaults** for the time
 zone and registration warning. Save each section before leaving it. Clear a
-field to remove its saved value. Publish each PNG separately.
+field to remove its saved value.
+
+Under **Public images**, choose an image or drop it on the desired row.
+The workshop logo keeps its proportions. Other slots use square crops.
+Choose **Use image** to preview the result, then **Publish** to make it
+public. Publish each image separately. **Discard** cancels a preview.
 **Reset** restores an inherited image.
 
 To try a workshop accent, select the swatch or type a hex color such as
@@ -379,11 +384,18 @@ resets them. If the browser blocks storage, changes last for this page.
 
 Select your picture or initial in the upper right to open the profile menu.
 Open **Personal settings** and select your name to change your
-[profile picture](design.md#profile-pictures). Choose a square PNG up to
-2 MiB and 2048 pixels per side, then select **Save picture**. Anyone
+[profile picture](design.md#profile-pictures). Choose or drop a photo,
+adjust the crop, then select **Save picture**. Anyone
 signed in to the workshop can see it. **Remove picture** restores your
 initial. Under **Appearance**, choose **Light**, **Dark** or **System**.
 **System** follows each device.
+
+The same editor prepares profile pictures, workshop images and vehicle
+thumbnails. Use an image your browser can open, such as a JPEG or PNG.
+Tap to center a subject, drag the image or use the arrow keys. Adjust
+**Zoom** for a closer crop. **Reset** in the editor centers the image and
+restores the initial zoom. The browser converts the crop to PNG locally.
+If a phone photo won't open, export a JPEG and choose that copy.
 
 **Vehicle order** controls both the picker and the fleet. Choose
 **Alphabetical**, **Recent** or **Custom**. The mode and custom order
@@ -411,6 +423,12 @@ Members and administrators can choose **Edit color** to set the vehicle's
 display color for everyone. Select the swatch or enter a six-digit hex
 color, then choose **Save color**. To remove it, choose **Clear color**
 and save. This leaves the workshop accent and your browser's tint alone.
+
+Choose **Set thumbnail** and select a picture, or drop it on that button.
+**Save thumbnail** attaches the cropped image to the vehicle and updates
+the picker. If the connection drops, use **Retry** in the same window.
+Earlier thumbnails remain attached. Use **Add files** to archive the
+full photograph separately.
 
 Members and administrators can use **Add note** to record a dated observation
 or **Add files** to keep photos, scans and exports. The source and caption

@@ -1,6 +1,7 @@
-import {$, Notice, read, report, request} from './shell.js';
+import {$, read, report, request} from './shell.js';
 import {startSettings} from './vehicles.js';
 import {colorField, previewAccent} from './color.js';
+import {imagePicker} from './image.js';
 
 const form = $('#settings');
 const message = $('#settings [role=status]');
@@ -11,26 +12,50 @@ function imageEditor(key) {
   const row = $('#asset').content.firstElementChild.cloneNode(true);
   const input = row.querySelector('input');
   const status = row.querySelector('[role=status]');
-  row.querySelector('span').textContent = assets[key];
+  const publish = row.querySelector('.primary');
+  const reset = row.querySelector('[type=button]');
+  const [image, preview] = row.querySelectorAll('img');
+  const arrow = row.querySelector('.asset-images span');
+  row.querySelector('strong').textContent = assets[key];
+  input.setAttribute('aria-label', 'Choose image for ' + assets[key].toLowerCase());
   $('#art').append(row);
-  let version;
+  let version, staged;
+  function show(target, blob) {
+    const url = URL.createObjectURL(blob);
+    target.onload = target.onerror = () => URL.revokeObjectURL(url);
+    target.src = url;
+  }
+  function stage(file) {
+    staged = file;
+    if (file) show(preview, file);
+    else preview.removeAttribute('src');
+    publish.hidden = preview.hidden = arrow.hidden = !file;
+    reset.textContent = file ? 'Discard' : 'Reset';
+    status.classList.remove('error');
+    status.textContent = file ? 'Preview only. Publish to show this image to everyone.' : '';
+  }
+  imagePicker(row, {
+    title: assets[key], action: 'Use image', shape: key, limit: 2048, status,
+    description: key === 'logo' ? 'The logo keeps its original proportions.' : 'The published image will be square.',
+    save: stage
+  });
+
   async function refresh() {
+    // Inherited artwork can change with another slot. Show the new public
+    // image alongside any local preview before accepting a publish.
     row.inert = true;
-    status.textContent = '';
+    if (!staged) status.textContent = '';
     status.classList.remove('error');
     try {
       const response = await request(path);
       version = response.headers.get('ETag');
-      const url = URL.createObjectURL(await response.blob());
-      const image = row.querySelector('img');
-      image.onload = image.onerror = () => URL.revokeObjectURL(url);
-      image.src = url;
+      show(image, await response.blob());
       if (key === 'logomark') {
-        for (const mark of document.querySelectorAll('.mark')) mark.src = url;
+        for (const mark of document.querySelectorAll('.mark')) mark.src = image.src;
       }
-      row.querySelectorAll('button').forEach(button => { button.disabled = false; });
+      input.disabled = reset.disabled = publish.disabled = false;
     } catch (error) {
-      row.querySelectorAll('button').forEach(button => { button.disabled = true; });
+      input.disabled = reset.disabled = publish.disabled = true;
       report(error, status);
     } finally {
       row.inert = false;
@@ -38,14 +63,12 @@ function imageEditor(key) {
   }
 
   async function change(file) {
-    if (file?.size > 2 * 1024 * 1024) return report(new Notice('Choose a PNG of 2 MiB or less.'), status);
     if (!confirm((file ? 'Publish ' : 'Reset ') + assets[key].toLowerCase() + ' for everyone?')) return;
     $('main').inert = true;
     try {
-      await request(path, {method: file ? 'PUT' : 'DELETE', version, body: file?.slice(0, file.size, 'image/png')});
-      row.reset();
-      // Several slots can inherit this image. Keep any files chosen for
-      // other slots while refreshing previews and their independent ETags.
+      await request(path, {method: file ? 'PUT' : 'DELETE', version, body: file});
+      stage(null);
+      // Several slots can inherit this image.
       await Promise.all(editors.map(refresh => refresh()));
       if (!status.textContent) status.textContent = assets[key] + (file ? ' published.' : ' reset.');
     } catch (error) {
@@ -56,9 +79,9 @@ function imageEditor(key) {
   }
   row.onsubmit = event => {
     event.preventDefault();
-    change(input.files[0]);
+    if (staged) change(staged);
   };
-  row.querySelector('[type=button]').onclick = () => change();
+  reset.onclick = () => staged ? stage(null) : change();
   return refresh;
 }
 
@@ -96,7 +119,7 @@ startSettings(async () => {
       return;
     }
     const branding = ['name', 'short_name', 'accent_color'].some(key => key in patch);
-    if (branding && [...document.querySelectorAll('#art input')].some(input => input.files.length) &&
+    if (branding && $('#art .primary:not([hidden])') &&
         !confirm('Saving the workshop identity reloads this page. Discard unpublished image selections?')) return;
     $('main').inert = true;
     try {

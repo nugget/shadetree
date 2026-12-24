@@ -451,40 +451,142 @@ async function checkRetired() {
   await atHome('#vehicles a');
 }
 
-async function selectPNG(css, width, height = width) {
-  await evaluate(`{
+const crop = '.image-editor[open]';
+const saveCrop = () => click(crop + ' .primary');
+const closeCrop = () => until('!' + selector(crop), 'image editor closed');
+
+async function selectImage(css, width, height = width, dropJPEG = false) {
+  await visible(css);
+  await evaluate(`(async () => {
     const canvas = document.createElement('canvas');
     canvas.width = ${width};
     canvas.height = ${height};
     const context = canvas.getContext('2d');
     context.fillStyle = '#315b97';
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    const bytes = Uint8Array.from(atob(canvas.toDataURL().split(',')[1]), c => c.charCodeAt(0));
-    for (const input of document.querySelectorAll(${JSON.stringify(css)})) {
-      const selected = new DataTransfer();
-      selected.items.add(new File([bytes], 'picture.png', {type: 'image/png'}));
-      input.files = selected.files;
+    context.fillRect(0, 0, canvas.width / 2, canvas.height);
+    context.fillStyle = '#e04016';
+    context.fillRect(canvas.width / 2, 0, canvas.width / 2, canvas.height);
+    const input = ${selector(css)};
+    const transfer = new DataTransfer();
+    if (${dropJPEG}) {
+      // A full-size source may exceed the server's presentation limits.
+      const jpg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg'));
+      transfer.items.add(new File([jpg, new Uint8Array(2 ** 21)], 'photo.jpg', {type: jpg.type}));
+      input.dispatchEvent(new DragEvent('drop', {bubbles: true, cancelable: true, dataTransfer: transfer}));
+    } else {
+      context.clearRect(0, 0, canvas.width / 4, canvas.height);
+      const png = await new Promise(resolve => canvas.toBlob(resolve));
+      transfer.items.add(new File([png], 'picture.png', {type: png.type}));
+      input.files = transfer.files;
       input.dispatchEvent(new Event('change'));
     }
-  }`);
+  })()`);
+  await visible(crop + ' canvas');
 }
 
 async function savePicture(size) {
-  await visible('#profile-picture input:enabled');
-  await selectPNG('#profile-picture input', size);
-  await click('#profile-picture .primary');
+  await selectImage('#profile-picture input', size);
+  await saveCrop();
+  await closeCrop();
   await text('#profile-picture [role=status]', 'Picture saved');
   if (!await evaluate(`['#avatar', '#profile-picture'].every(selector =>
     document.querySelector(selector + ' img')?.naturalWidth === ${size})`)) throw new Error('Missing updated picture');
 }
 
+async function checkInterruptedPicture() {
+  // Lose one response after commit, then interrupt the next save before
+  // it reaches the server. Only the latter should offer another PUT.
+  await evaluate(`{
+    const original = window.fetch;
+    let writes = 0;
+    window.fetch = async (path, options) => {
+      if (path === '/api/v1/me/picture' && options.method === 'PUT') {
+        writes++;
+        if (writes === 1) {
+          const response = await original(path, options);
+          if (response.ok) throw new TypeError('Lost picture response');
+          return response;
+        }
+        window.fetch = original;
+        throw new TypeError('Interrupted picture upload');
+      }
+      return original(path, options);
+    };
+  }`);
+  await selectImage('#picture-file', 32);
+  await saveCrop();
+  await closeCrop();
+  await text('#profile-picture [role=status]', 'current picture');
+  if (!await evaluate('document.querySelector("#avatar img")?.naturalWidth === 32')) {
+    throw new Error('Lost response left the old picture visible');
+  }
+  await selectImage('#picture-file', 64);
+  await saveCrop();
+  await text(crop + ' .primary', 'Retry');
+  await checkPage('interrupted profile picture');
+  await saveCrop();
+  await closeCrop();
+  await text('#profile-picture [role=status]', 'Picture saved');
+  if (!await evaluate('document.querySelector("#avatar img")?.naturalWidth === 64')) {
+    throw new Error('Picture retry did not save the new crop');
+  }
+
+  // Stay offline through the follow-up read. The old version is unusable
+  // until a page load can establish the current picture again.
+  await evaluate(`{
+    const original = window.fetch;
+    window.fetch = async (path, options) => {
+      if (path === '/api/v1/me/picture') throw new TypeError('Offline');
+      return original(path, options);
+    };
+  }`);
+  await selectImage('#picture-file', 72);
+  await saveCrop();
+  await closeCrop();
+  await text('#profile-picture [role=status]', 'Reload');
+  if (!await evaluate('document.querySelector("#picture-file").matches(":disabled")')) {
+    throw new Error('Picture writes enabled without a confirmed version');
+  }
+  await navigate(origin + '/app/preferences/profile');
+  await visible('#picture-file:enabled');
+}
+
 async function checkPictureEditor() {
   await visible('#profile-picture input:enabled');
-  await selectPNG('#profile-picture input', 24, 36);
-  await click('#profile-picture .primary');
-  await text('#profile-picture [role=status]', 'square PNG');
-  await savePicture(32);
-  await savePicture(64);
+  await evaluate(`{
+    const input = document.querySelector('#picture-file');
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['invalid'], 'broken.png', {type:'image/png'}));
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change'));
+  }`);
+  await text(crop + ' [role=status]', 'could not open');
+  await checkPage('invalid picture');
+  await press('Escape', 27);
+  await closeCrop();
+  await selectImage('#picture-file', 24, 36);
+  await click(crop + ' .cancel');
+  await closeCrop();
+  if (await evaluate('!!document.querySelector(".avatar img")')) throw new Error('Cancelled picture saved');
+
+  await selectImage('#picture-file', 8064, 6048, true);
+  await checkPage('profile crop');
+  await input('#image-zoom', 200);
+  await text(crop + ' output', '200%');
+  await click(crop + ' .reset');
+  await text(crop + ' output', '100%');
+  await evaluate(selector(crop + ' canvas') + '.focus()');
+  await press('ArrowLeft', 37);
+  await saveCrop();
+  await closeCrop();
+  if (!await evaluate(`(() => {
+    const image = document.querySelector('#avatar img');
+    const context = document.createElement('canvas').getContext('2d');
+    context.drawImage(image, 0, 0, 100, 100);
+    return image.naturalWidth === 640 && image.naturalHeight === 640 &&
+      context.getImageData(49, 50, 1, 1).data[0] > 200;
+  })()`)) throw new Error('JPEG was not resized and positioned with the keyboard');
+  await checkInterruptedPicture();
   await click('#profile-picture .danger');
   await text('#profile-picture [role=status]', 'Picture removed');
   if (!await evaluate(`!document.querySelector('.avatar img') && document.querySelector('#avatar').textContent ===
@@ -495,13 +597,85 @@ async function checkPictureEditor() {
     const current = await request('me/picture');
     await request('me/picture', {method: 'DELETE', version: current.headers.get('ETag')});
   })`);
-  await selectPNG('#profile-picture input', 32);
-  await click('#profile-picture .primary');
-  await text('#profile-picture [role=status]', 'changed');
+  await selectImage('#picture-file', 32);
+  await saveCrop();
+  await text(crop + ' [role=status]', 'changed');
+  await click(crop + ' .cancel');
+  await closeCrop();
   await navigate(origin + '/app/preferences/profile');
   await visible('#profile-picture input:enabled');
   if (await evaluate('!!document.querySelector(".avatar img")')) throw new Error('Stale picture saved');
   await savePicture(96);
+}
+
+async function checkThumbnail() {
+  const profile = () => evaluate(`import('/app/shell.js').then(async ({read}) =>
+    (await read('vehicles/' + location.pathname.split('/').pop())).data)`);
+  const before = await profile();
+  await selectImage('#edit-thumbnail input', 2400, 1200, true);
+  await checkPage('phone thumbnail crop');
+  const canvas = crop + ' canvas';
+  const point = await evaluate(`(() => {
+    const r = ${selector(canvas)}.getBoundingClientRect();
+    return {x:r.left + r.width * 0.8, y:r.top + r.height / 2};
+  })()`);
+  await touch('touchStart', canvas);
+  await call('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[point]});
+  await touch('touchEnd');
+  await until(`(() => {
+    const c = ${selector(canvas)};
+    return c.getContext('2d').getImageData(c.width * 0.6, c.height / 2, 1, 1).data[0] < 100;
+  })()`, 'touch crop repositioned');
+  // Both a lost attachment receipt and a lost PUT response must be retryable.
+  await evaluate(`{
+    const original = window.fetch;
+    let lostAttachment = false;
+    window.fetch = async (path, options) => {
+      const response = await original(path, options);
+      if (!lostAttachment && path === '/api/v1/media-attachments' && response.ok) {
+        lostAttachment = true;
+        throw new TypeError('Lost attachment receipt');
+      }
+      if (options.method === 'PUT' && response.ok) {
+        window.fetch = original;
+        throw new TypeError('Lost profile response');
+      }
+      return response;
+    };
+  }`);
+  for (let i = 0; i < 2; i++) {
+    await saveCrop();
+    await until(selector(crop + ' form') + '?.inert === false', 'thumbnail attempt');
+    await text(crop + ' [role=status]', 'Could not confirm');
+  }
+  await saveCrop();
+  await closeCrop();
+  await text('#thumbnail-status', 'Thumbnail saved');
+  await until(`['#switcher', '#choices [aria-current]'].every(s =>
+    document.querySelector(s + ' .thumb img')?.naturalWidth === 512)`, 'refreshed thumbnail');
+  const after = await profile();
+  if (!after.thumbnail_attachment_id || after.thumbnail_attachment_id === before.thumbnail_attachment_id ||
+      JSON.stringify(after) !== JSON.stringify({...before, thumbnail_attachment_id: after.thumbnail_attachment_id})) {
+    throw new Error('Unexpected vehicle profile after thumbnail update');
+  }
+  if (await evaluate(selector('#note textarea') + '.value') !== 'A note from the workshop') {
+    throw new Error('Thumbnail discarded note draft');
+  }
+  await text('#files', 'thumbnail.png');
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 2) throw new Error('Duplicate thumbnail');
+
+  // A concurrent removal must not let this page silently install another crop.
+  await selectImage('#edit-thumbnail input', 32);
+  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const path = 'vehicles/' + location.pathname.split('/').pop();
+    const {data, version} = await read(path);
+    await request(path, {method:'PUT', version, value:{...data, thumbnail_attachment_id:null}});
+  })`);
+  await saveCrop();
+  await text(crop + ' [role=status]', 'thumbnail changed');
+  await click(crop + ' .cancel');
+  await closeCrop();
+  if ((await profile()).thumbnail_attachment_id) throw new Error('Replaced concurrent thumbnail selection');
 }
 
 async function checkJoined() {
@@ -861,13 +1035,34 @@ async function check() {
   await visible('#art .asset:not([inert]) input');
   await until('document.querySelectorAll("#art .asset:not([inert])").length === 4', 'workshop images');
   await fill('[name=name]', 'Test workshop');
-  await selectPNG('#art input', 16);
-  await click('#art button');
+  const logo = '#art .asset:nth-child(2)';
+  await selectImage(logo + ' input', 2400, 600, true);
+  await checkPage('phone logo crop');
+  await saveCrop();
+  await closeCrop();
+  await selectImage('#art input', 16, 32);
+  await saveCrop();
+  await closeCrop();
+  await checkPage('unpublished artwork');
+  await click('#art .primary');
   await text('#art', 'published');
   await until('document.querySelector("#switcher .mark").naturalWidth === 16', 'header mark');
+  if (!await evaluate(`(() => {
+    const context = document.createElement('canvas').getContext('2d');
+    context.drawImage(document.querySelector('#switcher .mark'), 0, 0);
+    return context.getImageData(0, 0, 1, 1).data[3] === 0 && context.getImageData(9, 0, 1, 1).data[3] === 255;
+  })()`)) throw new Error('Workshop mark lost transparency');
+  // The newly inherited mark changes the logo's ETag while its draft stays put.
+  await visible(logo + ' .primary');
+  await until(selector(logo + ' img') + '.naturalWidth === 16', 'inherited mark with a staged logo');
+  await click(logo + ' .primary');
+  await text(logo, 'published');
+  await until(selector(logo + ' img') + '.naturalWidth === 2048 && ' +
+    selector(logo + ' img') + '.naturalHeight === 512', 'published logo proportions');
+  await click(logo + ' [type=button]');
+  await text(logo, 'reset');
   await click('#art [type=button]');
-  await text('#art', 'reset');
-  if (await evaluate('document.querySelectorAll("#art input:valid").length') !== 3) throw new Error('Lost staged images');
+  await text('#art .asset:first-child', 'reset');
   await click('#settings .primary');
   await text('.brand', 'Test workshop');
   await visible('#settings');
@@ -916,6 +1111,7 @@ async function check() {
   await fill('[name=occurred_on]', '2026-01-05');
   await fill('[name=body]', 'A note from the workshop');
   await checkVehicleColor();
+  await checkThumbnail();
   await click('#note button');
   await text('#entries', 'A note from the workshop');
   await click('#attach');
@@ -941,7 +1137,7 @@ async function check() {
   await click('#upload button');
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
-  if (await evaluate("document.querySelectorAll('#files button').length") !== 3) throw new Error('Duplicate attachment');
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 4) throw new Error('Duplicate attachment');
   await click('#switcher');
   await click('#tune');
   await visible('#picker-drawer:not([inert]) #tint');
@@ -985,7 +1181,7 @@ async function check() {
   await text('#files', 'b.txt');
   await text('#entries', 'A note from the workshop');
   await visible('main');
-  if (await evaluate(`['#attach', '#write', '#edit-color'].some(css => document.querySelector(css).offsetWidth)`)) {
+  if (await evaluate(`['#attach', '#write', '#edit-color', '#edit-thumbnail'].some(css => document.querySelector(css).offsetWidth)`)) {
     throw new Error('Viewer write control');
   }
   await navigate(origin + '/app/accounts');

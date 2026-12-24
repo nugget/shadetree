@@ -205,7 +205,9 @@ commit messages, pull requests, issues, and release notes.
   Normalize validated sRGB hex to lowercase before retry hashing and
   storage. Select only a validated image
   attached directly to the vehicle. Hide both thumbnail IDs when the link
-  or original is withdrawn. Keep cropping in the client.
+  or original is withdrawn. Use the shared browser image editor to crop
+  profile pictures, workshop artwork and vehicle thumbnails. Keep archive
+  uploads byte for byte and attach vehicle crops as separate files.
   Keep the vehicle fixed on PUT. Use PATCH for history reassignment.
   Keep fill and reading dates independent and check both versions before
   editing or moving a pair in one transaction.

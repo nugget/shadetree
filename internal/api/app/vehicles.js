@@ -51,6 +51,13 @@ export function updatePickerColor(color) {
   $('#tune').hidden = !$('#choices .colored');
 }
 
+export function updatePickerThumbnail(current) {
+  for (const copy of document.querySelectorAll('#switcher .thumb, #choices [aria-current] .thumb')) {
+    images.unobserve(copy);
+    copy.replaceWith(thumbnail(current));
+  }
+}
+
 export function describeVehicle(target, vehicle) {
   vehicleColor(target, vehicle.display_color);
   const text = element('span');

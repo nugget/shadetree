@@ -315,6 +315,14 @@ share vehicle order, thumbnails and selection history. The vehicle page at
 `/app/vehicle/{id}` keeps separate retry keys for each original and its
 attachment until both writes succeed.
 
+The [image editor](../internal/api/app/image.js) accepts files the browser
+can decode. It draws the chosen region to a canvas and sends only the
+resulting PNG. Profile pictures are square up to 640 pixels per side.
+Vehicle thumbnails are square up to 512 pixels. Workshop artwork keeps up
+to 2048 pixels per side and preserves the logo's aspect ratio. The editor
+reduces large outputs to leave room for server re-encoding. **Add files**
+continues to send the original bytes without conversion.
+
 The canvas stays neutral in both color schemes. One workshop accent marks
 primary actions. The public page templates pair `--accent` with black or
 white `--on-accent` text, whichever has higher contrast. The settings
@@ -444,7 +452,10 @@ All roles can set their own profile picture. Anyone signed in can see it.
 The header shows the account's initial until the picture loads. Select
 your name in **Personal settings** to edit the picture. The header,
 settings index and editor share one authenticated read of `/me/picture`
-and refresh after a change.
+and refresh after a change. If a write loses its response, the editor
+reads the picture again. It offers a retry only if the ETag still matches.
+If the version changed, review the current image. If the read fails,
+reload the page before editing again.
 
 When a picture is available, `GET /api/v1/me`, the technician directory and
 the administrator's user list and detail responses include `picture_url`.
@@ -614,6 +625,14 @@ workshop default. Clearing a display color removes it. **Edit color**
 reads the full vehicle and replaces it with its current ETag, changing
 only `display_color`. The picker updates in place to preserve work in
 other forms on the page.
+
+In the browser, **Set thumbnail** creates a separate attachment named
+`thumbnail.png`. The browser keeps both retry keys until the crop is
+attached. It checks the selection against the current vehicle profile
+before replacing it. A failed profile update can leave the crop attached
+without changing the picker. Replacing a thumbnail keeps the earlier file.
+
+To choose an attachment through the API, follow these steps.
 
 1. [Upload an image and attach it](#media-and-attachments) using the
    vehicle's `vehicle_id`. Choose a JPEG or PNG up to 2 MiB, at most

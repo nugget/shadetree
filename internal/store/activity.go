@@ -132,7 +132,8 @@ const activityDetails = `, enriched AS (
             g.jurisdiction,c.notes,metrics.heading),160) AS heading,
         left(CASE a.kind
             WHEN 'fuel' THEN f.fuel_grade
-            WHEN 'work' THEN concat_ws(' · ',CASE WHEN w.completed_on IS NULL THEN 'Open' ELSE 'Completed' END,
+            WHEN 'work' THEN concat_ws(' · ',CASE WHEN w.completed_on IS NOT NULL THEN 'Complete'
+                WHEN w.started_on IS NOT NULL THEN 'In progress' ELSE 'Pending' END,
                 shop.name,w.invoice_number)
             WHEN 'event' THEN concat_ws(' · ',CASE WHEN e.started_on IS NULL AND e.finished_on IS NULL
                 THEN 'Planned' END,e.kind)

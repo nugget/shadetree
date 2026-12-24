@@ -217,7 +217,7 @@ export async function start(show, admin = false) {
     }
     applyAppearance(preferences.data.appearance);
     if (admin && user.role !== 'admin') throw new Notice('Only administrators can open this page.');
-    await show(user, preferences);
+    await show(user, preferences, directory.data.entries);
     if (!lifetime.signal.aborted) $('main').hidden = false;
   } catch (error) {
     report(error);

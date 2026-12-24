@@ -76,7 +76,7 @@ function show(data, params, id) {
       section = month;
       list.append(element('h2', (added ? 'Added in ' : '') + month));
     }
-    list.append(activityRow(item, id, added));
+    list.append(activityRow(item, id, added, params));
   }
   if (!data.activity.length) {
     const all = element('a', 'Show all activity');

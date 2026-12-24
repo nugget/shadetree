@@ -41,7 +41,7 @@ func describeSiteField(typ reflect.Type, name string, p map[string]any) {
 		case "short_name":
 			p["description"] = "Public abbreviation for compact displays. Defaults to the workshop name."
 		case "time_zone":
-			p["description"] = "IANA name for display and entry defaults. Existing observations retain their source zones."
+			p["description"] = "IANA time zone for the workshop day, display and entry defaults. The workshop day defaults to UTC. Observations retain their source zones."
 		case "email":
 			p["format"] = "email"
 		}

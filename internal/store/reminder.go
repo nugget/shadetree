@@ -39,7 +39,7 @@ const latestMeter = `WITH meters AS (
         max(observed_at) OVER by_car AS last_instant,
         max(observed_on) FILTER (WHERE observed_at IS NULL) OVER by_car AS untimed_day,
         max(observed_on) FILTER (WHERE observed_at IS NOT NULL) OVER by_car AS timed_day
-    FROM public.odometer_readings WHERE deleted IS NULL AND observed_on<=CURRENT_DATE
+    FROM public.odometer_readings WHERE deleted IS NULL AND observed_on<=(SELECT evaluated_on FROM public.workshop_calendar)
     WINDOW by_car AS (PARTITION BY vehicle_id)
 ), latest AS (
     SELECT vehicle_id,max(observed_on) AS observed_on,max(reading) AS reading,max(unit) AS unit
@@ -51,9 +51,10 @@ const latestMeter = `WITH meters AS (
 // Group same-day rolling credits so conflicting meter values leave only
 // the calendar baseline. Fixed credit follows the highest milestone.
 const reminderQuery = latestMeter + `
-SELECT p.id,` + scheduleColumns + `,v.display_name,k.name,CURRENT_DATE,v.first_in_service_on,
+SELECT p.id,` + scheduleColumns + `,v.display_name,k.name,calendar.evaluated_on,v.first_in_service_on,
     credit.id,credit.completed_on,credit.occurrence,credit.reading,credit.unit,m.reading,m.unit,m.observed_on
 FROM public.service_schedules p
+CROSS JOIN public.workshop_calendar calendar
 JOIN public.vehicles v ON v.id=p.vehicle_id
 JOIN public.services k ON k.id=p.service_id
 LEFT JOIN latest m ON m.vehicle_id=p.vehicle_id
@@ -64,19 +65,19 @@ LEFT JOIN LATERAL (
         CASE WHEN count(DISTINCT (base.reading,base.unit))=1 THEN max(base.unit) END AS unit
     FROM public.work_records w JOIN public.work_record_services l ON l.work_record_id=w.id
     LEFT JOIN public.odometer_readings base ON base.id=coalesce(w.odometer_out_id,w.odometer_in_id)
-        AND base.deleted IS NULL AND base.observed_on<=CURRENT_DATE
+        AND base.deleted IS NULL AND base.observed_on<=calendar.evaluated_on
     WHERE w.vehicle_id=p.vehicle_id AND l.service_id=p.service_id
-        AND w.deleted IS NULL AND l.deleted IS NULL AND w.completed_on<=CURRENT_DATE
+        AND w.deleted IS NULL AND l.deleted IS NULL AND w.completed_on<=calendar.evaluated_on
         AND (p.schedule_kind='rolling' OR l.service_schedule_id=p.id)
     GROUP BY w.completed_on,CASE WHEN p.schedule_kind<>'rolling' THEN l.occurrence END
     ORDER BY occurrence DESC NULLS LAST,w.completed_on DESC LIMIT 1
 ) credit ON true
 WHERE p.enabled AND p.deleted IS NULL AND k.deleted IS NULL AND v.deleted IS NULL
-    AND (v.retired_on IS NULL OR v.retired_on>CURRENT_DATE)
+    AND (v.retired_on IS NULL OR v.retired_on>calendar.evaluated_on)
 ORDER BY v.display_name COLLATE "C",v.id,k.name COLLATE "C",p.id`
 
 // ServiceReminders lists outstanding enabled rules for active vehicles
-// and services as of the database day. Order by vehicle name and ID, then
+// and services as of the workshop day. Order by vehicle name and ID, then
 // service name and rule ID. An empty result is a non-nil slice.
 func ServiceReminders(ctx context.Context, db *pgxpool.Pool) ([]ServiceReminder, error) {
 	rows, err := db.Query(ctx, reminderQuery, numericText())

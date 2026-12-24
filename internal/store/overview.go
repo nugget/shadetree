@@ -7,7 +7,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-// Overview summarizes evidence as of the database day. An ambiguous or
+// Overview summarizes evidence as of the workshop day. An ambiguous or
 // missing current odometer is absent. LastWorkSummary is an excerpt of
 // the most recently filed visit on LastWorkOn. Retired vehicles have no renewal
 // projection. Squawks includes closed reports still imposing a hold.
@@ -29,12 +29,13 @@ type Overview struct {
 // It returns [ErrRecordNotFound] for a missing or withdrawn vehicle.
 func VehicleOverview(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (Overview, error) {
 	const query = latestMeter + `
-SELECT CURRENT_DATE,m.reading,m.unit,m.observed_on,
+SELECT calendar.evaluated_on,m.reading,m.unit,m.observed_on,
     w.completed_on,coalesce(left(w.summary,100),''),n.coverage_status,n.current_expires_on,n.renew_by
-FROM public.vehicles v LEFT JOIN latest m ON m.vehicle_id=v.id
+FROM public.vehicles v CROSS JOIN public.workshop_calendar calendar
+LEFT JOIN latest m ON m.vehicle_id=v.id
 LEFT JOIN LATERAL (
     SELECT completed_on,summary FROM public.work_records
-    WHERE vehicle_id=v.id AND deleted IS NULL AND completed_on<=CURRENT_DATE
+    WHERE vehicle_id=v.id AND deleted IS NULL AND completed_on<=calendar.evaluated_on
     ORDER BY completed_on DESC,added DESC,id DESC LIMIT 1
 ) w ON true
 LEFT JOIN public.registration_renewals n ON n.vehicle_id=v.id

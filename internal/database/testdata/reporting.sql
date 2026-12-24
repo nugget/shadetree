@@ -1,5 +1,6 @@
 DO $test$
 DECLARE
+    today date := (SELECT evaluated_on FROM workshop_calendar);
     car uuid;
     visit uuid;
     fill uuid;
@@ -15,11 +16,11 @@ BEGIN
 
     -- Buying the next term early extends coverage through a continuous run only.
     INSERT INTO registrations(vehicle_id, starts_on, expires_on) VALUES
-        (car, CURRENT_DATE - 30, CURRENT_DATE),
-        (car, CURRENT_DATE + 1, CURRENT_DATE + 365),
-        (car, CURRENT_DATE + 367, CURRENT_DATE + 730);
-    ASSERT (SELECT coverage_status = 'current' AND current_expires_on = CURRENT_DATE
-            AND renew_by = CURRENT_DATE + 365 FROM registration_renewals WHERE vehicle_id = car);
+        (car, today - 30, today),
+        (car, today + 1, today + 365),
+        (car, today + 367, today + 730);
+    ASSERT (SELECT coverage_status = 'current' AND current_expires_on = today
+            AND renew_by = today + 365 FROM registration_renewals WHERE vehicle_id = car);
 
     -- A partially entered split must never inflate or hide the visit total.
     INSERT INTO work_records(vehicle_id, provider_kind, summary, cost, currency)

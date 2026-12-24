@@ -20,6 +20,7 @@ type ActivityFilter struct {
 
 // ActivityEntry identifies an archive record by kind and ID. Day and At
 // describe the source, while RecordedAt is the server's filing time.
+// At and RecordedAt are UTC instants.
 // Heading and Detail are excerpts. Fetch the record for its complete text.
 // MediaIDs links visible evidence, including files on individual measurements.
 type ActivityEntry struct {
@@ -181,5 +182,14 @@ func VehicleActivity(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID, filt
 		return ActivityPage{}, recordError(err)
 	}
 	result.Activity, result.NextOffset, err = page(result.Activity, filter.Offset)
+	// PostgreSQL's JSON aggregate bypasses the UTC timestamp codec used by
+	// record reads. Keep timeline instants identical to those on the record.
+	for i := range result.Activity {
+		entry := &result.Activity[i]
+		entry.RecordedAt = entry.RecordedAt.UTC()
+		if entry.At != nil {
+			*entry.At = entry.At.UTC()
+		}
+	}
 	return result, err
 }

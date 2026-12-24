@@ -318,6 +318,8 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 		prop["description"] = "Last valid day of this term, inclusive."
 	case "remind_on":
 		prop["description"] = "Optional date to begin reminders. Otherwise use registration_warning_days from /site/settings when set, then the client's lead time."
+	case "as_of":
+		prop["description"] = "Workshop day in the configured site time zone, or UTC when unset."
 	case "current_expires_on":
 		prop["description"] = "Last day of the most recently started term covering today."
 	case "next_starts_on":
@@ -325,7 +327,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 	case "renewal_registration_id":
 		prop["description"] = "Term supplying the renewal deadline and optional reminder date."
 	case "renew_by":
-		prop["description"] = "Last day of continuous recorded coverage from today, or the known deadline when coverage is uncertain. Check coverage_status."
+		prop["description"] = "Deadline through confirmed renewals up to a recorded gap. A missing start can extend the deadline without proving coverage. Check coverage_status."
 	case "days_until_renewal":
 		prop["description"] = "Calendar days to renew_by. Zero means today. Negative means overdue."
 	case "added":
@@ -383,7 +385,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 	case "first_in_service_on":
 		prop["description"] = "First day in service. This may precede acquisition."
 	case "retired_on":
-		prop["description"] = "First day outside the active fleet, using the database calendar. Must be on or after acquisition."
+		prop["description"] = "First day outside the active fleet, using the workshop calendar. Must be on or after acquisition."
 	case "odometer_in_id", "odometer_out_id":
 		prop["description"] = "ID of an existing odometer reading for this vehicle."
 	}

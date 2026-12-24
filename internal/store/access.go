@@ -12,7 +12,7 @@ import (
 
 // The startup check and catalog test use the same set of archive relations.
 const archiveRelations = `'public.api_tokens'::regclass,
-		'public.users'::regclass,'public.site_settings'::regclass,'public.passkeys'::regclass,'public.sessions'::regclass,
+		'public.users'::regclass,'public.site_settings'::regclass,'public.workshop_calendar'::regclass,'public.passkeys'::regclass,'public.sessions'::regclass,
         'public.provisioning_tokens'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
 		'public.metrics'::regclass,'public.measurement_sets'::regclass,'public.measurements'::regclass,
         'public.expenses'::regclass,'public.work_record_splits'::regclass,'public.work_costs'::regclass,
@@ -82,6 +82,7 @@ func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {
         AND has_table_privilege('public.work_costs','SELECT')
         AND has_table_privilege('public.technicians','SELECT')
         AND has_table_privilege('public.vehicle_restrictions','SELECT')
+        AND has_table_privilege('public.workshop_calendar','SELECT')
         AND has_table_privilege('public.registration_renewals','SELECT')
         AND has_table_privilege('public.fuel_fill_prices','SELECT')
         AND has_table_privilege('public.active_event_references','SELECT')

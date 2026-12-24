@@ -179,8 +179,10 @@ retry an uncertain submission and find the evidence again.
 5. **Browser.** The [dashboard](docs/install.md#workshop-dashboard) supports
    enrollment, sign-in, sign-out, vehicle switching, original files and
    notes. The vehicle page shows the latest fillup and links to its fuel
-   history and entry form. The form can use device location and selected
-   photo metadata. Each file has a linkable page. Authenticated clients can request
+   history and entry form. At the pump, compare trip distance and unit
+   price as you type. Use device location to find nearby past purchases.
+   Add multiple photos and choose which capture details to use.
+   Each file has a linkable page. Authenticated clients can request
    a thumbnail, photo preview or individual PDF page. Members and
    administrators can set a vehicle's thumbnail and display color.
    The browser crops and sizes pictures before upload.

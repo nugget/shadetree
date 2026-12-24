@@ -634,9 +634,48 @@ async function checkFuelHistory() {
     throw new Error('Unknown fillup values or pagination changed');
   }
   await checkPage('older fillup');
+  const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: `{
+      const send = window.fetch;
+      window.fetch = async (path, options) => {
+        if (path.endsWith('/fuel-fills?offset=0')) await new Promise(resolve => { window.releaseHistory = resolve; });
+        return send(path, options);
+      };
+    }`
+  });
   await click('#log-fillup');
   await visible('#fillup');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
+  await text('#baseline', 'Checking recent');
+  await input('#reading', '12250');
+  await click('.fill-options summary');
+  await input('[name=currency]', 'CAD');
+  await evaluate('window.releaseHistory()');
+  await text('#trip', '250 mi');
+  await text('#money-unit', 'CAD');
+  await text('#pump-unit', 'US gal');
   await checkPage('log fillup');
+  const opened = await evaluate(selector('#when time') + '.dateTime');
+  await click('#when');
+  await visible('#edit-time[open]');
+  await checkPage('date correction');
+  await press('Escape', 27);
+  if (await evaluate(selector('#when time') + '.dateTime') !== opened) throw new Error('Cancel changed stop time');
+  await click('#when');
+  await input('[name=day]', '2025-11-30');
+  await evaluate(`document.querySelector('[name=day]').dispatchEvent(new Event('change'))`);
+  await click('#edit-time .primary');
+  await text('#baseline', 'Same-day');
+  await click('#when');
+  await input('[name=day]', '2025-12-02');
+  await input('[name=clock]', '13:10');
+  await input('[name=offset]', '-06:00');
+  await click('#edit-time .primary');
+  await until(selector('#when time') + '.dateTime === "2025-12-02T13:10:00-06:00"', 'manual timestamp');
+  await text('#draft-state', 'Draft saved');
+  await click('#discard-draft');
+  await until('!document.querySelector("#discard-draft")?.offsetWidth', 'discarded time adjustment');
+  await visible('#fillup');
   if (!await evaluate(`import('/app/fill-draft.js').then(async ({openDraft, hasDraft}) => {
     const first = await openDraft('one', 'car');
     const second = await openDraft('one', 'car');
@@ -666,8 +705,26 @@ async function checkPhotoDraft() {
   await click('#here');
   await text('#device', '±7 m');
   await text('#stations', 'Example Stop');
+  await text('#device', '11 m from Example Stop');
+  await click('.nearby summary');
+  await text('#stations', 'Premium');
+  await checkPage('nearby stops');
   await click('#stations button');
   if (await evaluate(selector('[name=station]') + '.value') !== 'Example Stop') throw new Error('Station suggestion lost');
+  await click('#map');
+  await visible('#edit-position[open] canvas:focus');
+  await press('ArrowRight', 39);
+  await text('#pin', '4 m from original');
+  await click('#closer');
+  await text('#map-scale', '10 m');
+  await checkPage('adjust location');
+  await click('#place');
+  await text('#device', 'Manual pin');
+  if (await evaluate(`document.querySelector('#device').textContent.includes('±')`)) throw new Error('Pin retained GPS accuracy');
+  await click('#clear-fix');
+  await text('#device', 'No location yet');
+  await click('#here');
+  await text('#device', '±7 m');
   await evaluate(`(async () => {
     const file = await new Promise(resolve => document.createElement('canvas').toBlob(resolve, 'image/jpeg'));
     const tags = Uint8Array.from(atob('${pumpExif}'), b => b.charCodeAt(0));
@@ -677,39 +734,75 @@ async function checkPhotoDraft() {
     picker.files = transfer.files;
     picker.dispatchEvent(new Event('change'));
   })()`);
-  await text('#photos', '2026-01-02 at 23:12:04 UTC-06:00');
-  await text('#photos', '0.5, -1.25 ±4.25 m');
-  await text('#photos', '-3.5 m');
-  await text('#photos', '12.5 °C');
-  await evaluate(`{
+  if (!await evaluate(`import('/app/photo-data.js').then(async ({photoData}) => {
+    const bytes = atob('${pumpExif}').replace('-06:00', '  :  ');
+    const tags = Uint8Array.from(bytes, b => b.charCodeAt(0));
+    const {date} = await photoData(new Blob([new Uint8Array([255, 216]), tags, new Uint8Array([255, 217])]));
+    return date.filled_on === '2026-01-02' && !date.time_zone && !date.filled_at;
+  })`)) throw new Error('Photo without an offset acquired a time zone');
+  await text('#latest-photo', '1 photo');
+  await click('#latest-photo');
+  await text('#metadata', '2026-01-02 at 23:12:04 UTC-06:00');
+  await text('#metadata', '0.5, -1.25 ±4.25 m');
+  await text('#metadata', '-3.5 m');
+  await text('#metadata', '12.5 °C');
+  await checkPage('pump photo');
+  await press('Escape', 27);
+  await evaluate(`(async () => {
     const transfer = new DataTransfer();
-    transfer.items.add(new File(['example'], 'without-exif.jpg', {type:'image/jpeg'}));
+    for (const color of ['gray', 'teal', 'orange', 'navy']) {
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      context.fillStyle = color;
+      context.fillRect(0, 0, 300, 150);
+      const file = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg'));
+      transfer.items.add(new File([file], color + '.jpg', {type:'image/jpeg'}));
+    }
     const picker = document.querySelector('#library');
     picker.files = transfer.files;
     picker.dispatchEvent(new Event('change'));
-  }`);
-  await text('#photos .fill-photo:last-child', 'No usable photo data');
-  await click('#photos .fill-photo:last-child .row button');
-  if (await evaluate('document.querySelectorAll(".fill-photo").length') !== 1) throw new Error('Photo removal failed');
-  if (!await evaluate(`document.querySelectorAll('#device :checked').length === 2 &&
-    !document.querySelector('#photos :checked')`)) throw new Error('EXIF changed device choices');
-  await click('#photos button[aria-label]');
-  await visible('#photo-preview[open]');
-  await checkPage('pump photo');
-  await press('Escape', 27);
-  await click('#photos label:nth-of-type(1) input');
-  await click('#photos label:nth-of-type(2) input');
-  await click('#photos label:nth-of-type(3) input');
+  })()`);
+  await visible('#photos button:nth-child(5)');
+  await checkPage('five thumbnails');
+  await click('#photos button:nth-child(5)');
+  await text('#metadata', 'No usable photo data');
+  await click('#remove-photo');
+  await text('#photo-count', '4');
+  await checkPage('four thumbnails');
+  await click('#clear-fix');
+  await visible('#use-photo');
+  await evaluate(`navigator.geolocation.getCurrentPosition = callback => { window.gpsReply = callback; }`);
+  await click('#here');
+  await text('#device', 'Finding');
+  await click('#use-photo');
+  await evaluate(`window.gpsReply({coords:{latitude:1, longitude:2, accuracy:10}})`);
+  await text('#device', 'Photo ±4.25 m');
+  await click('#clear-fix');
+  await click('#here');
+  await evaluate(`window.gpsReply({coords:{latitude:0.5001, longitude:-1.25, accuracy:7}})`);
+  await text('#device', 'Device ±7 m');
+  await click('#photos button');
+  if (await evaluate(`!!document.querySelector('#metadata :checked')`)) throw new Error('EXIF changed device choices');
+  await text('#device', '±7 m');
+  for (let i = 1; i <= 3; i++) await click('#metadata label:nth-of-type(' + i + ') input');
+  await click('#close-photo');
+  await text('#device', 'Photo ±4.25 m');
+  await text('#temp-value', '12.5 °C');
   await text('#draft-state', 'Draft saved');
   await click('#cancel-fillup');
   await text('#log-fillup', 'Resume');
   await click('#log-fillup');
   await visible('#fillup');
   await text('#draft-state', 'restored');
-  if (!await evaluate(`document.querySelectorAll('#photos :checked').length === 3 &&
-      document.querySelector('[name=filled_on]').value === '2026-01-02' &&
-      document.querySelector('[name=reading]').value === '0' && !document.querySelector('#device :checked')`)) {
-    throw new Error('Wrong fillup draft or photo choices');
+  await click('#photos button');
+  if (!await evaluate(`document.querySelectorAll('#metadata :checked').length === 3 &&
+      document.querySelector('#when time').dateTime === '2026-01-02T23:12:04-06:00' &&
+      document.querySelector('[name=reading]').value === '0' &&
+      document.querySelectorAll('#photos button').length === 4`)) throw new Error('Wrong fillup draft or photo choices');
+  await click('#close-photo');
+  for (let i = 4; i > 2; i--) {
+    await click('#photos button:nth-child(' + i + ')');
+    await click('#remove-photo');
   }
   await checkPage('restored photo draft');
 }
@@ -720,22 +813,64 @@ async function checkFuelEntry() {
   await touch('touchStart', '#log-fillup');
   await touch('touchEnd');
   await visible('#fillup');
+  await text('#pump-unit', 'US gal');
   if (!await evaluate(`(() => {
     const f = document.querySelector('#fillup').elements;
-    return f.filled_on.value && !f.volume.value && !f.reading.value && !f.cost.value &&
+    return Math.abs(Date.now() - Date.parse(document.querySelector('#when time').dateTime)) < 60000 &&
+      !document.querySelector('.fill-options').open && !f.volume.value && !f.reading.value && !f.cost.value &&
       f.volume_unit.value === 'gal_us' && f.currency.value === 'USD' && f.unit.value === 'mi';
   })()`)) throw new Error('Unexpected prior fill defaults');
   await checkPage('phone log fillup');
+  if (!await evaluate(`['#camera','#library','#here'].every(css =>
+    document.querySelector(css).getBoundingClientRect().bottom < innerHeight / 2 + 20)`)) {
+    throw new Error('Quick actions are out of reach before filling');
+  }
+  await input('[name=reading]', '12228');
+  await text('#trip', '228 mi');
+  if (!await evaluate(`import('/app/fill-checks.js').then(({tripCheck}) => {
+    const date = {filled_on:'2026-01-02', filled_at:'2026-01-02T10:00:00Z'};
+    const earlier = {filled_on:'2026-01-02', filled_at:'2026-01-02T08:00:00Z',
+      odometer_reading:{observed_on:'2026-01-02', unit:'mi', reading:100}};
+    const later = {...earlier, filled_at:'2026-01-02T11:00:00Z'};
+    return tripCheck([later, earlier], date, 'km', 170.9344).trip === '10 km' &&
+      !tripCheck([later], date, 'km', 170).trip &&
+      !tripCheck([{...earlier, odometer_reading:null}, earlier], date, 'mi', 150).trip &&
+      !tripCheck([{...earlier, filled_at:null}], date, 'mi', 150).trip;
+  })`)) throw new Error('Trip compared an ambiguous, missing or future reading');
+  await text('#baseline', '200 mi');
+  // Tap from the initial viewport. Forcing the already visible grade to
+  // the center scrolls the back link partway behind the sticky header.
+  await touch('touchStart', '#grade-hint');
+  await touch('touchEnd');
+  await text('#grade-value', 'Premium');
+  await click('[aria-controls=temp-edit]');
+  await input('[name=temperature]', '68');
+  await input('[name=temp_unit]', 'F');
+  await click('[aria-controls=temp-edit]');
+  await text('#temp-value', '68 °F');
+  await input('[name=volume]', '10');
+  await input('[name=cost]', '34.29');
+  await text('#price', '3.429 USD/US gal');
+  await checkPage('live fillup');
+  await input('[name=reading]', '12900');
+  await text('#trip-alert', 'Unusually long');
   await input('[name=reading]', '0');
+  await text('#trip-alert', 'Below the previous');
+  await checkPage('reading warning');
   await checkPhotoDraft();
-  await fill('[name=volume]', '25.1234');
-  await fill('[name=volume_unit]', 'L');
-  await fill('[name=cost]', '0');
-  await fill('[name=currency]', 'cad');
-  await fill('[name=unit]', 'km');
+  await click('#enter-totals');
+  await visible('#volume:focus');
+  await click('.fill-options summary');
+  await input('[name=volume]', '25.1234');
+  await input('[name=volume_unit]', 'L');
+  await input('[name=cost]', '0');
+  await input('[name=currency]', 'cad');
+  await input('[name=unit]', 'km');
   await click('[name=partial]');
-  await fill('[name=station]', 'Service stop with a long name');
-  await fill('[name=fuel_grade]', 'Regular');
+  await click('[aria-controls=station-edit]');
+  await input('[name=station]', 'Service stop with a long name');
+  await click('[aria-controls=grade-edit]');
+  await input('[name=fuel_grade]', 'Regular');
   await fill('[name=notes]', 'Paper receipt');
   await click('[name=fuel_economy_reset]');
   await checkPage('phone fillup details');
@@ -753,7 +888,7 @@ async function checkFuelEntry() {
     };
   }`);
   await click('#fillup [type=submit]');
-  await text('#fillup [role=status]', 'Could not confirm');
+  await text('#fill-status', 'Could not confirm');
   await navigate(origin + vehicle + '/fuel/new');
   await visible('#fillup');
   await text('#fillup [type=submit]', 'Retry save');
@@ -784,8 +919,9 @@ async function checkFuelEntry() {
   await visible('#fills summary');
   await click('#fills summary');
   await text('#fills details[open]', 'Paper receipt');
-  await text('#fills .file-link', 'pump.jpg');
-  if (await evaluate('document.querySelectorAll("#fills .file-link").length') !== 1) throw new Error('Duplicate receipt');
+  await text('#fills .fill-files', 'pump.jpg');
+  await text('#fills .fill-files', 'gray.jpg');
+  if (await evaluate('document.querySelectorAll("#fills .file-link").length') !== 2) throw new Error('Duplicate receipt');
   await text('#fills summary', '0 km');
   await text('#fills summary', 'CAD/L');
   await text('#fills summary', 'Partial');
@@ -865,6 +1001,38 @@ async function checkPicker() {
   await click('#fuel-history');
   await text('#fills', 'No fillups');
   await checkPage('empty fuel history');
+  await call('Emulation.setTimezoneOverride', {timezoneId: 'Asia/Kathmandu'});
+  await click('#log-fillup');
+  await visible('.fill-options[open] [name=volume_unit]');
+  const arrival = await evaluate(selector('#when time') + '.dateTime');
+  if (!arrival.endsWith('+05:45')) throw new Error('Lost device offset');
+  await click('#when');
+  await text('#time-source', 'Asia/Kat');
+  await click('#cancel-time');
+  await text('#distance-unit', 'km');
+  await text('#baseline', 'No earlier fillup');
+  await checkPage('first fillup');
+  await input('[name=volume_unit]', 'L');
+  await input('[name=volume]', '32.5');
+  await input('[name=reading]', '12643');
+  await click('[aria-controls=temp-edit]');
+  await input('[name=temp_unit]', 'F');
+  await input('[name=temperature]', '32');
+  await text('#draft-state', 'Draft saved');
+  await call('Emulation.setTimezoneOverride', {timezoneId: 'America/Chicago'});
+  await click('#cancel-fillup');
+  await text('#log-fillup', 'Resume');
+  await click('#log-fillup');
+  await text('#draft-state', 'restored');
+  await click('#fillup [type=submit]');
+  await visible('#saved-fill a');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const {data: {fills: [fill]}} = await read('vehicles/' + location.pathname.split('/')[3] + '/fuel-fills');
+    return Date.parse(fill.filled_at) === Date.parse(${JSON.stringify(arrival)}) &&
+      ['Asia/Katmandu', 'Asia/Kathmandu'].includes(fill.time_zone) && fill.odometer_reading.unit === 'km' && fill.temperature_c === 0 && !fill.station &&
+      !fill.fuel_grade && fill.latitude == null && fill.cost == null;
+  })`)) throw new Error('Arrival time, optional fields or temperature changed');
+  await call('Emulation.setTimezoneOverride', {timezoneId: ''});
   await security();
   await openSettingsPicker('Test van', '.thumb');
   await text('#switcher .thumb', 'Te');
@@ -1190,7 +1358,7 @@ async function checkThumbnail() {
     throw new Error('Thumbnail discarded note draft');
   }
   await text('#files', 'thumbnail.png');
-  if (await evaluate("document.querySelectorAll('#files button').length") !== 3) throw new Error('Duplicate thumbnail');
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 4) throw new Error('Duplicate thumbnail');
 
   // A concurrent removal must not let this page silently install another crop.
   await selectImage('#edit-thumbnail input', 32);
@@ -1677,7 +1845,7 @@ async function check() {
   await text('#files', 'receipt.bin');
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
-  if (await evaluate("document.querySelectorAll('#files button').length") !== 6) throw new Error('Duplicate attachment');
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 7) throw new Error('Duplicate attachment');
   await tapAttachment('b.txt');
   await text('#preview-status', 'No preview');
   await visible('#download');

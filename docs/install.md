@@ -508,19 +508,37 @@ original without a link. Administrators can check the upload list through
 
 Choose **Fuel history** on a vehicle and open any row to see details
 and receipts. Members and administrators can choose **Log fillup** on
-either page. Enter the odometer while it is in view. **Here & now** takes
-the device time and requests its current location once. Review the
-accuracy or uncheck either value. Nearby station suggestions use only
-this vehicle's latest 50 fillups.
+either page. Check the vehicle in the header. A new fillup starts at the
+time you opened the page in the device's time zone. Tap the date to
+correct it. Changing the day clears the clock. You can enter just the date
+or supply a time and UTC offset.
 
-Use **Camera** or **Photos** to add pump and receipt photos. The browser
-controls which pickers appear and which metadata reaches the page.
-Select any suggested date, coordinates or ambient temperature to use.
-Without a recorded UTC offset a photo supplies only the day. Review
-the pump unit, enter the volume and add the total and currency if known.
-Check **Partial fill** if you left space in the tank. **Save fillup**
-saves the purchase and reading first, then uploads and attaches each
-original. Open **Fuel history** to check the result.
+Enter the odometer. **Trip** shows the distance from the preceding
+fillup when the readings are comparable. Check an unusual distance
+before saving. You can still record a short trip or a gap in history.
+
+Use **Camera**, **Library** or **Use GPS** just below the odometer.
+After a photo, tap **Enter totals** to jump to the pump volume.
+**Use GPS** requests one location fix and leaves the arrival time alone.
+Expand the nearby list to see past purchases within 100 m from
+this vehicle's latest 50 fillups. Tap a station to use its name. Tap the
+position thumbnail to adjust the pin on a local grid. It shows previous
+stops without street tiles. Moving the pin replaces GPS accuracy with a
+manual position. **Clear** removes the position from the purchase.
+
+While the pump runs, tap a suggestion or enter a grade, station or
+temperature. Once it stops, enter the volume and optional total.
+Compare the calculated unit price with the pump. Check **Partial fill**
+if you left space in the tank. Expand **Units, notes & more** to change
+the units or currency, mark a gap or add notes.
+
+The strip at the bottom holds pump, receipt and other photos of the
+stop. The four spaces expand as you add more. Tap a thumbnail to
+review the photo, remove it or choose its date, GPS or temperature
+independently. The browser controls which metadata reaches the page.
+Without a recorded UTC offset a photo supplies only the day.
+**Save fillup** saves the purchase and reading first, then uploads and
+attaches each original. Open **Fuel history** to check the result.
 
 **Resume fillup** reopens the draft for this account and vehicle in the
 same browser. Text and photos stay in browser storage across sign-out

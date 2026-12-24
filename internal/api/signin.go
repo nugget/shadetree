@@ -53,7 +53,7 @@ func (s server) browserPages(mux *http.ServeMux) {
 	for _, name := range []string{
 		"session", "shell", "vehicles", "picker", "fleet", "vehicle", "file", "reader", "media", "personal", "profile",
 		"appearance", "preferences", "order", "reorder", "accounts", "settings", "color", "image",
-		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop",
+		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map", "fill-checks",
 	} {
 		path := "app/" + name + ".js"
 		mux.HandleFunc("GET /"+path, browserAsset(path, "text/javascript"))

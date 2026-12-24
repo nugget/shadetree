@@ -959,6 +959,30 @@ original and each link. A retry after a lost response reuses those keys.
 Reopening a draft never submits it. The fill and its optional reading
 commit together. File transfers and attachments can finish later.
 
+New drafts keep the device's local day, instant with offset and reported
+time zone at page entry. Resuming in another zone preserves all three.
+A selected photo time uses its own offset. A missing capture offset
+limits that choice to the day. GPS supplies no zone. A manual time
+correction records the supplied offset. A location request or history
+response must not replace a later user choice.
+
+The browser uses the vehicle's expected odometer unit first, then the
+most recent linked reading. Pump units and currency come from recent
+purchases when available. Suggestions for station and grade require a tap.
+Nearby history and the position grid use the latest 50 purchases. The
+browser ignores known accuracy radii over 100 m for nearby matches.
+It loads no map tiles and calls no station lookup service.
+
+Trip distance uses the immediately preceding fillup in that page.
+Skip a missing or differently dated reading and ambiguous same-day
+ordering. Convert distance units before subtracting. The typical trip
+is the median of up to 12 recent positive distances between consecutive
+full tanks with no recorded gap. Require at least three comparisons.
+Warn on an unchanged or decreasing reading. Flag trips above twice the
+median or below a quarter of it unless the user marked a gap. Skip the
+short-trip warning after a partial fill. These checks are advisory.
+The browser sends the entered values and never stores a calculated trip.
+
 The browser reads capture metadata locally with [exifr 7.1.3](https://www.npmjs.com/package/exifr/v/7.1.3).
 To refresh it, verify the pinned npm tarball against its published
 `dist.integrity`. Copy `dist/lite.esm.js` and `LICENSE` unchanged into

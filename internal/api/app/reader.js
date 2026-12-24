@@ -119,7 +119,7 @@ export function documentReader(path, count) {
     update();
   }
 
-  function update() {
+  function update(pageResized = false) {
     if (!stage.isConnected || !stage.clientHeight) return;
     const top = stage.scrollTop;
     const visible = [...stage.children].filter(page =>
@@ -129,7 +129,9 @@ export function documentReader(path, count) {
     current = Number(first.dataset.page);
     fraction = (top - first.offsetTop) / first.offsetHeight;
     center = (stage.scrollLeft + stage.clientWidth / 2) / stage.scrollWidth;
-    if (!pages.has(Math.max(1, current - 5)) || !pages.has(Math.min(count, current + 5))) {
+    // A decode can finish before the scroll event. Read the live position
+    // above before changing page dimensions or moving the page window.
+    if (pageResized || !pages.has(Math.max(1, current - 5)) || !pages.has(Math.min(count, current + 5))) {
       resize();
       return;
     }
@@ -160,6 +162,7 @@ export function documentReader(path, count) {
   async function load(page, size) {
     busy = true;
     const n = page.dataset.page;
+    let pageResized = false;
     try {
       const response = await request(path + '/preview?page=' + n + '&size=' + size);
       if (!page.isConnected) return;
@@ -169,8 +172,9 @@ export function documentReader(path, count) {
       if (!page.isConnected) return;
       page.dataset.size = size;
       const image = page.firstElementChild;
-      page.dataset.ratio = image.naturalWidth / image.naturalHeight;
-      resize();
+      const ratio = image.naturalWidth / image.naturalHeight;
+      pageResized = Number(page.dataset.ratio) !== ratio;
+      page.dataset.ratio = ratio;
     } catch {
       if (!page.isConnected) return;
       // Keep a readable rendition if the larger one fails.
@@ -187,7 +191,7 @@ export function documentReader(path, count) {
       };
     } finally {
       busy = false;
-      update();
+      update(pageResized);
     }
   }
 
@@ -254,7 +258,7 @@ export function documentReader(path, count) {
   pages.get(1).replaceChildren(first);
   pages.get(1).dataset.size = 2048;
   go(1);
-  stage.onscroll = update;
+  stage.onscroll = () => update();
   const observer = new ResizeObserver(() => {
     if (!stage.isConnected) return observer.disconnect();
     resize();

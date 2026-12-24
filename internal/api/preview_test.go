@@ -54,7 +54,7 @@ func testRenderer(t *testing.T, inspect func(*http.Request)) *preview.Client {
 				}
 				w.Header().Set(preview.PageHeader, page)
 				w.Header().Set(preview.PagesHeader, "80")
-				if page != "2" {
+				if page != "2" && page != "78" {
 					data = portrait.Bytes()
 				}
 			}

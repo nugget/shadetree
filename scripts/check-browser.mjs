@@ -321,7 +321,7 @@ function samplePDF() {
     '<< /Type /Catalog /Pages 2 0 R >>',
     '<< /Type /Pages /Kids [' + pages.join(' ') + '] /Count 80 >>',
     ...pages.map((_, i) => '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' +
-      (i === 1 ? '792 396' : '594 792') + '] /Resources << >> >>')
+      (i === 1 || i === 77 ? '792 396' : '594 792') + '] /Resources << >> >>')
   ];
   let pdf = '%PDF-1.4\n';
   let table = 'xref\n0 83\n0000000000 65535 f \n';
@@ -377,11 +377,25 @@ async function checkPDF() {
   await click('[data-page="80"] button');
   await visible('[data-page="80"] img');
   await until('document.querySelector("#next-page").disabled', 'last page');
+  // Hold the next prefetch until the viewport moves. Its decode can
+  // finish before the browser delivers the corresponding scroll event.
+  await visible('[data-page="79"] img');
+  await evaluate(`{
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = async function () {
+      await decode.call(this);
+      if (this.alt !== 'Page 78 of 80') return;
+      HTMLImageElement.prototype.decode = decode;
+      await new Promise(resolve => { window.finishDecode = resolve; });
+    };
+  }`);
   await click('#previous-page');
   await until('document.querySelector("#page-number").value === "79"', 'previous page');
+  await until('!!window.finishDecode', 'prefetch of page 78');
   await evaluate(`{
     const stage = document.querySelector('#preview');
     stage.scrollTop = stage.querySelector('[data-page="61"]').offsetTop;
+    window.finishDecode();
   }`);
   await until('document.querySelector("#page-number").value === "61"', 'scroll across page window');
   await visible('[data-page="61"] img');

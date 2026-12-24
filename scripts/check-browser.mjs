@@ -677,19 +677,33 @@ async function checkFuelHistory() {
   await until('!document.querySelector("#discard-draft")?.offsetWidth', 'discarded time adjustment');
   await visible('#fillup');
   if (!await evaluate(`import('/app/fill-draft.js').then(async ({openDraft, hasDraft}) => {
+    async function stale(tab) {
+      try {
+        await tab.save({photos: [], submission: {key: crypto.randomUUID()}});
+        return false;
+      } catch (error) {
+        if (!error.message.includes('another tab')) throw error;
+        return true;
+      }
+    }
     const first = await openDraft('one', 'car');
     const second = await openDraft('one', 'car');
+    const idle = await openDraft('one', 'car');
     await first.save({photos: []});
-    if (await hasDraft('two', 'car') || await hasDraft('one', 'van')) return false;
-    try {
-      await second.save({photos: []});
-      return false;
-    } catch (error) {
-      if (!error.message.includes('another tab')) throw error;
-    }
+    if (!await hasDraft('one', 'car') || await hasDraft('two', 'car') || await hasDraft('one', 'van')) return false;
+    if (!await stale(second)) return false;
     await first.save(null);
-    return !await hasDraft('one', 'car');
-  })`)) throw new Error('Fillup draft isolation failed');
+    if (await hasDraft('one', 'car') || !await stale(idle)) return false;
+    const fresh = await openDraft('one', 'car');
+    const other = await openDraft('one', 'car');
+    if (fresh.draft || other.draft) return false;
+    const photo = {key: crypto.randomUUID(), file: new Blob(['photo'])};
+    await fresh.save({photos: [photo]});
+    const restored = await openDraft('one', 'car');
+    if (await restored.draft.photos[0].file.text() !== 'photo') return false;
+    await restored.save(null);
+    return !await hasDraft('one', 'car') && await stale(other);
+  })`)) failures.add('Fillup draft isolation failed after clearing a draft');
   await click('#cancel-fillup');
   await text('#vehicle', 'Test coupe');
   await visible('#files .file-link img');

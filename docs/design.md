@@ -953,9 +953,15 @@ The vehicle page links to `/app/vehicle/{id}/fuel` for history and
 `/app/vehicle/{id}/fuel/new` for entry. The browser keeps one draft per
 account and vehicle in IndexedDB. File objects live separately from the
 fields so each keystroke writes only the smaller record. A revision check
-prevents a stale tab from overwriting a newer draft. Before submitting,
-the browser saves the purchase and separate retry keys for the fill, each
-original and each link. A retry after a lost response reuses those keys.
+prevents a stale tab from overwriting or submitting a newer draft.
+Completing a fillup or discarding its draft removes the local fields and
+photos and leaves a fresh revision marker. The browser ignores it when looking for a
+draft to resume. It still checks the revision before writing, even in a
+tab opened before the first edit.
+
+Before submitting, the browser saves the purchase and separate retry
+keys for the fill, each original and each link. A retry after a lost
+response reuses those keys.
 Reopening a draft never submits it. The fill and its optional reading
 commit together. File transfers and attachments can finish later.
 

@@ -545,6 +545,8 @@ same browser. Text and photos stay in browser storage across sign-out
 until saved or discarded. Use **Discard draft** before leaving a shared
 device if you do not want that local copy. Clearing site data or browser
 eviction can also remove it. If storage is unavailable, keep the page open.
+If another tab changes, saves or discards the draft, reload the stale
+tab and check **Fuel history** before entering the purchase again.
 After an interruption, retry from the draft to finish the same purchase.
 Discarding it cannot undo a confirmed write or remove an uploaded file.
 

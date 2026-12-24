@@ -18,12 +18,18 @@ function database() {
   });
 }
 
+// Keep a fresh revision after completion or discard. An idle tab opened
+// before the first edit must still detect that the draft changed.
+function activeDraft(record) {
+  return record?.cleared ? undefined : record;
+}
+
 export async function hasDraft(user, vehicle) {
   const db = await database();
   try {
     return await new Promise((resolve, reject) => {
-      const request = db.transaction('drafts').objectStore('drafts').getKey([user, vehicle]);
-      request.onsuccess = () => resolve(!!request.result);
+      const request = db.transaction('drafts').objectStore('drafts').get([user, vehicle]);
+      request.onsuccess = () => resolve(!!activeDraft(request.result));
       request.onerror = () => reject(request.error);
     });
   } finally {
@@ -37,7 +43,7 @@ export async function openDraft(user, vehicle) {
   pageSignal.addEventListener('abort', () => db.close(), {once: true});
   const key = [user, vehicle];
   const stores = ['drafts', 'photos'];
-  const draft = await new Promise((resolve, reject) => {
+  const record = await new Promise((resolve, reject) => {
     const tx = db.transaction(stores);
     const get = tx.objectStore('drafts').get(key);
     get.onsuccess = () => {
@@ -50,7 +56,7 @@ export async function openDraft(user, vehicle) {
     tx.oncomplete = () => resolve(get.result);
   });
 
-  let revision = draft?.revision;
+  let revision = record?.revision;
   // The revision check and the write share a read/write transaction. A stale
   // tab cannot overwrite or submit a draft another tab has changed or saved.
   function write(next, files) {
@@ -60,24 +66,25 @@ export async function openDraft(user, vehicle) {
       const photos = tx.objectStore('photos');
       const get = drafts.get(key);
       get.onsuccess = () => {
-        const previous = get.result;
-        if (previous?.revision !== revision) {
-          reject(new Notice('This fillup changed in another tab. Reload to see the latest draft.'));
+        if (get.result?.revision !== revision) {
+          reject(new Notice(get.result?.cleared ?
+            'This fillup was saved or discarded in another tab. Check fuel history before starting again.' :
+            'This fillup changed in another tab. Reload to see the latest draft.'));
           tx.abort();
           return;
         }
-        for (const photo of previous?.photos || []) {
+        const previous = get.result?.photos || [];
+        for (const photo of previous) {
           if (!files.has(photo.key)) photos.delete(photo.key);
         }
         for (const [id, file] of files) {
-          if (!previous?.photos.some(photo => photo.key === id)) photos.add(file, id);
+          if (!previous.some(photo => photo.key === id)) photos.add(file, id);
         }
-        if (next) drafts.put(next, key);
-        else drafts.delete(key);
+        drafts.put(next, key);
       };
       tx.onabort = () => reject(tx.error);
       tx.oncomplete = () => {
-        revision = next?.revision;
+        revision = next.revision;
         resolve();
       };
     });
@@ -90,12 +97,13 @@ export async function openDraft(user, vehicle) {
       files.set(photo.key, file);
       return photo;
     });
-    const next = value && {...value, photos, revision: crypto.randomUUID()};
+    const next = value ? {...value, photos} : {cleared: true};
+    next.revision = crypto.randomUUID();
     // Snapshot the controls now, and serialize writes even when an earlier
     // attempt failed (e.g. the user removed a photo after hitting quota).
     const run = () => write(next, files);
     pending = pending.then(run, run);
     return pending;
   }
-  return {draft, save};
+  return {draft: activeDraft(record), save};
 }

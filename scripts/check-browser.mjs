@@ -635,6 +635,13 @@ async function checkTouchOrder() {
   await visible('#order-list .lift');
   await touch('touchEnd');
   await ordered(3, 'Test van');
+
+  // Confirm the drop persisted and start the tap in a fresh document.
+  // A tap at the drop point can be suppressed as part of the drag.
+  await click('.settings-home');
+  await section('vehicles');
+  await ordered(3, 'Test van');
+  await visible(grip(3));
   await touch('touchStart', grip(3));
   await touch('touchEnd');
   await visible('#positions:popover-open');

@@ -311,6 +311,12 @@ artwork separately.
 When `SHADETREE_WEB_ORIGIN` is set, the Go server embeds the
 [workshop pages](../internal/api/app) and [sign-in page](../internal/api/signin).
 They use Go templates, CSS and JavaScript modules with no client build step.
+The [browser route list](../internal/api/signin.go) registers the pages
+and their public assets. A browser revalidates cached scripts and styles
+on each visit. The server hashes embedded files at startup and returns
+304 for a matching ETag. Gzip and uncompressed scripts have separate
+validators. Rendered workshop pages use `no-store`.
+
 `GET /` serves the workshop directly. The page checks the browser session
 and shows either the passkey form or the fleet dashboard at the same URL.
 A signed-out visit to a workshop page shows sign-in at `/`. After sign-in
@@ -744,6 +750,11 @@ individual measurements. Files attached only to the vehicle stay in its
 file list. A withdrawn record or attachment disappears from these reads.
 
 The activity list returns `at` and `recorded_at` in UTC.
+The [browser formatter](../internal/api/app/format.js) displays observations
+in the source zone with the offset at that instant. If the browser cannot
+resolve the zone, it shows UTC and retains the source zone label. Filing
+times use the browser's time zone. Wheel changes on the timeline and work
+page use the same wheel directory.
 The timeline uses the source's local day. Work uses completion or, if
 missing, intake. Events prefer actual start, actual finish, planned start,
 then planned finish. A registration uses its start, expiration or issue

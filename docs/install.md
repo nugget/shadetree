@@ -101,7 +101,8 @@ locations. To choose another executable, run `just browser-check /path/to/chromi
 or set `SHADETREE_TEST_CHROME` to its full path before running `just ci`.
 The check uses a temporary browser profile, a virtual passkey and a local
 test server. It fails if it cannot find a browser. Run `just web-lint` for
-the JavaScript and CSS checks alone.
+JavaScript and CSS linting or `just web-test` for formatter tests without
+launching a browser.
 
 `just test` and `just ci` start PostgreSQL 19 in Docker on
 `127.0.0.1:55432`. Each integration test gets a disposable database.
@@ -516,8 +517,11 @@ readings, squawks, measurements and service mountings. Select a thumbnail
 or file name to open the file. Choose **Activity timeline** to return to
 the same filters, sort order and page.
 
-Expand other timeline records to inspect them and open linked originals. Each expansion
-checks the record and any linked odometer reading. If a date or reading
+Expand other timeline records to inspect them and open linked originals.
+Wheel changes show each wheel by name or mark its position as removed.
+Source times show the recorded offset. **Recently added** uses the browser's
+clock for filing times. Each expansion checks the record and any linked
+odometer reading. If a date or reading
 has changed, refresh the page to see the corrected history. Measurement
 details retain the original decimal digits, including trailing zeros.
 Older browsers that cannot preserve those digits ask you to upgrade.

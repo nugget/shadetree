@@ -40,8 +40,8 @@ type operation struct {
 		Required bool   `json:"required"`
 		Example  any    `json:"example"`
 		Schema   struct {
-			Default any      `json:"default"`
-			Enum    []string `json:"enum"`
+			Default any   `json:"default"`
+			Enum    []any `json:"enum"`
 		} `json:"schema"`
 	} `json:"parameters"`
 	RequestBody struct {
@@ -428,8 +428,11 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	hasOffset, hasStatus := false, false
 	for _, p := range op.Parameters {
+		if pattern == previewPattern && p.In == "query" && !p.Required && (p.Name == "page" || p.Name == "size") {
+			continue
+		}
 		if p.In == "query" && p.Name == "status" && !p.Required && p.Example == "active" &&
-			p.Schema.Default == "active" && reflect.DeepEqual(p.Schema.Enum, []string{"active", "retired", "all"}) {
+			p.Schema.Default == "active" && reflect.DeepEqual(p.Schema.Enum, []any{"active", "retired", "all"}) {
 			hasStatus = true
 			continue
 		}
@@ -484,14 +487,4 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 			t.Errorf("%s has an invalid %d response", pattern, status)
 		}
 	}
-}
-
-func (op operation) example(in, name string) string {
-	for _, p := range op.Parameters {
-		if p.In == in && p.Name == name {
-			value, _ := p.Example.(string)
-			return value
-		}
-	}
-	return ""
 }

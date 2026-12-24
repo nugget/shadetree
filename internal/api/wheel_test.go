@@ -161,9 +161,18 @@ func TestTireReplacement(t *testing.T) {
 	car := fleetPath + "/" + carID
 	evidence(tiresPath+"/"+a.tire, 2)
 	evidence(car, 0)
+	vehicle := func() string {
+		return request(t, h, 200, "GET", mediaPath+"/"+file, member, "", "").Header().Get("X-Shadetree-Vehicle-ID")
+	}
+	if vehicle() != "" {
+		t.Fatal("uninstalled tire selected a vehicle")
+	}
 	start := wheelMeter(t, h, member, 1, 100)
 	createdID(t, h, changesPath, member, workKey(6), wheelSwap(1, start, a.fitted("left_front")))
 	evidence(car, 2)
+	if vehicle() != carID {
+		t.Fatal("installed tire and mounting did not select their vehicle")
+	}
 	newTire := createdID(t, h, tiresPath, member, workKey(7), `{"name":"Replacement"}`)
 	pairing := `{"wheel_id":"` + a.wheel + `","tire_id":"` + newTire + `","mounted_on":"2026-01-03"}`
 	p := mountingsPath + "/" + a.mount

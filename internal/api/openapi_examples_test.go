@@ -128,3 +128,42 @@ func TestMediaExamples(t *testing.T) {
 	request(t, h, 204, "PUT", path, token, read.Header().Get("ETag"), edit)
 	request(t, h, 200, "GET", attachmentList, token, "", "")
 }
+
+func (op operation) example(in, name string) string {
+	for _, p := range op.Parameters {
+		if p.In == in && p.Name == name {
+			value, _ := p.Example.(string)
+			return value
+		}
+	}
+	return ""
+}
+
+func TestOpenAPIMediaReader(t *testing.T) {
+	t.Parallel()
+	paths := readReference(t).Paths
+	op := paths["/media/{id}/preview"]["get"]
+	defaults := make(map[string]any)
+	for _, param := range op.Parameters {
+		if param.In == "query" {
+			defaults[param.Name] = param.Schema.Default
+			if param.Name == "size" && !reflect.DeepEqual(param.Schema.Enum, []any{float64(2048), float64(4096)}) {
+				t.Error("unexpected preview sizes")
+			}
+		}
+	}
+	if defaults["page"] != float64(1) || defaults["size"] != float64(2048) {
+		t.Error("missing default preview parameters")
+	}
+	for path, names := range map[string][]string{
+		"/media/{id}":         {"X-Shadetree-Original-Format", "X-Shadetree-Vehicle-ID"},
+		"/media/{id}/preview": {"X-Shadetree-Preview-Page", "X-Shadetree-Preview-Pages"},
+	} {
+		for _, name := range names {
+			header := paths[path]["get"].Responses["200"].Headers[name]
+			if header.Required || header.Example == "" {
+				t.Errorf("expected optional %s header with example", name)
+			}
+		}
+	}
+}

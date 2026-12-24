@@ -18,8 +18,14 @@ import (
 const (
 	// Thumbnail is the maximum long edge in pixels for a list image.
 	Thumbnail = 320
-	// Detail is the maximum long edge in pixels for a single file.
+	// Detail is the default long edge in pixels for a single file.
 	Detail = 2048
+	// Zoom is the larger long edge for reading fine print in PDFs.
+	Zoom = 4096
+	// PageHeader and PagesHeader identify the rendered PDF page and total.
+	PageHeader = "X-Shadetree-Preview-Page"
+	// PagesHeader is omitted for thumbnails and first-page-only renderers.
+	PagesHeader = "X-Shadetree-Preview-Pages"
 	// MaxOriginal is the archive upload limit in bytes.
 	MaxOriginal = 128 << 20
 	// MaxJPEG bounds the renderer response in bytes.
@@ -34,21 +40,42 @@ const (
 var ErrUnavailable = errors.New("preview unavailable")
 
 // Image pairs a JPEG with the scope of the evidence it represents.
-// FirstPage is true for page one of a PDF, regardless of the upload metadata.
+// Page is one-based for PDFs and zero for photos. Pages is the total PDF
+// page count, or zero when unknown (thumbnail or older renderer).
 // Callers must treat both the image and its bytes as immutable.
 type Image struct {
-	JPEG      []byte
-	FirstPage bool
+	JPEG        []byte
+	Page, Pages int
 }
 
-// IsPDF recognizes the PDF signature used to select first-page rendering.
+// IsPDF recognizes the PDF signature independently of upload metadata.
 func IsPDF(head []byte) bool {
 	return bytes.HasPrefix(head, []byte("%PDF-"))
 }
 
+// View selects one JPEG by long edge (Thumbnail, Detail or Zoom) and
+// one-based page. Photos use page one. Only PDFs support Zoom.
+type View struct {
+	Size int
+	Page int
+}
+
+// Valid reports whether the renderer accepts this combination of options.
+func (v View) Valid() bool {
+	return v.Page > 0 && v.Page <= 2147483647 &&
+		(v.Size == Detail || v.Size == Zoom || (v.Size == Thumbnail && v.Page == 1))
+}
+
+// ParsePage accepts a positive decimal page number or count. The native
+// loader uses signed 32-bit integers.
+func ParsePage(s string) (int, bool) {
+	n, err := strconv.ParseInt(s, 10, 32)
+	return int(n), err == nil && n > 0 && strconv.FormatInt(n, 10) == s
+}
+
 type key struct {
 	digest string
-	size   int
+	view   View
 }
 
 // Client serializes cache misses before fetching originals, limiting the
@@ -86,14 +113,14 @@ func New(origin string) (*Client, error) {
 }
 
 // Get returns a shared [Image] for the given original SHA-256 digest
-// and size ([Thumbnail] or [Detail]). A nil result without error means no
+// and [View]. A nil result without error means no
 // preview is available. load must read the authorized original and respect
 // ctx. Its errors are returned unchanged. Failures are never cached.
-func (c *Client) Get(ctx context.Context, digest string, size int, load func(context.Context) ([]byte, error)) (*Image, error) {
-	if size != Thumbnail && size != Detail || digest == "" {
+func (c *Client) Get(ctx context.Context, digest string, view View, load func(context.Context) ([]byte, error)) (*Image, error) {
+	if !view.Valid() || digest == "" {
 		return nil, ErrUnavailable
 	}
-	k := key{digest, size}
+	k := key{digest, view}
 	select {
 	case c.slot <- struct{}{}:
 		defer func() { <-c.slot }()
@@ -101,7 +128,7 @@ func (c *Client) Get(ctx context.Context, digest string, size int, load func(con
 		return nil, ErrUnavailable
 	}
 	// A previous request may have rendered these bytes while we waited.
-	if data := c.Cached(digest, size); data != nil {
+	if data := c.Cached(digest, view); data != nil {
 		return data, nil
 	}
 	original, err := load(ctx)
@@ -111,19 +138,21 @@ func (c *Client) Get(ctx context.Context, digest string, size int, load func(con
 	if !Supported(original) || len(original) > MaxOriginal {
 		return nil, nil
 	}
-	data, err := c.render(ctx, original, size)
+	if !IsPDF(original) && (view.Page != 1 || view.Size == Zoom) {
+		return nil, nil
+	}
+	data, err := c.render(ctx, original, view)
 	if err != nil || data == nil {
 		return nil, err
 	}
-	img := &Image{JPEG: data, FirstPage: IsPDF(original)}
-	c.remember(k, img)
-	return img, nil
+	c.remember(k, data)
+	return data, nil
 }
 
 // Cached returns a shared [Image] or nil on a cache miss. Call it
 // after checking access to this particular original to bypass the render queue.
-func (c *Client) Cached(digest string, size int) *Image {
-	k := key{digest, size}
+func (c *Client) Cached(digest string, view View) *Image {
+	k := key{digest, view}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.images[k]
@@ -145,8 +174,12 @@ func (c *Client) remember(k key, data *Image) {
 	c.used += cap(data.JPEG)
 }
 
-func (c *Client) render(ctx context.Context, original []byte, size int) (data []byte, err error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.origin+"/render/"+strconv.Itoa(size), bytes.NewReader(original))
+func (c *Client) render(ctx context.Context, original []byte, view View) (img *Image, err error) {
+	target := c.origin + "/render/" + strconv.Itoa(view.Size)
+	if view.Page > 1 {
+		target += "?page=" + strconv.Itoa(view.Page)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target, bytes.NewReader(original))
 	if err != nil {
 		return nil, ErrUnavailable
 	}
@@ -158,7 +191,7 @@ func (c *Client) render(ctx context.Context, original []byte, size int) (data []
 	}
 	defer func() {
 		if resp.Body.Close() != nil {
-			data, err = nil, ErrUnavailable
+			img, err = nil, ErrUnavailable
 		}
 	}()
 	if resp.StatusCode == http.StatusUnprocessableEntity {
@@ -167,15 +200,29 @@ func (c *Client) render(ctx context.Context, original []byte, size int) (data []
 	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "image/jpeg" || resp.ContentLength > MaxJPEG {
 		return nil, ErrUnavailable
 	}
-	data, err = io.ReadAll(io.LimitReader(resp.Body, MaxJPEG+1))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, MaxJPEG+1))
 	if err != nil || len(data) > MaxJPEG || !bytes.HasSuffix(data, []byte{0xff, 0xd9}) {
 		return nil, ErrUnavailable
 	}
 	cfg, err := jpeg.DecodeConfig(bytes.NewReader(data))
-	if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > size || cfg.Height > size {
+	if err != nil || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > view.Size || cfg.Height > view.Size {
 		return nil, ErrUnavailable
 	}
-	return data, nil
+	img = &Image{JPEG: data}
+	if IsPDF(original) {
+		img.Page = view.Page
+		page, pages := resp.Header.Get(PageHeader), resp.Header.Get(PagesHeader)
+		// A previous renderer can supply the first page during a rolling
+		// upgrade. Never accept it as a later page.
+		if page != "" || pages != "" || view.Page > 1 || view.Size == Zoom {
+			count, ok := ParsePage(pages)
+			if !ok || count < view.Page || page != strconv.Itoa(view.Page) {
+				return nil, ErrUnavailable
+			}
+			img.Pages = count
+		}
+	}
+	return img, nil
 }
 
 // Supported recognizes candidate files from their first 512 bytes. The

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -19,15 +20,47 @@ const (
 	previewTimeout   = 20 * time.Second
 )
 
+func previewView(r *http.Request) (preview.View, bool) {
+	if r.Pattern == thumbnailPattern {
+		return preview.View{Size: preview.Thumbnail, Page: 1}, r.URL.RawQuery == ""
+	}
+	view := preview.View{Size: preview.Detail, Page: 1}
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil {
+		return view, false
+	}
+	for key, values := range query {
+		if len(values) != 1 {
+			return view, false
+		}
+		switch key {
+		case "page":
+			page, ok := preview.ParsePage(values[0])
+			if !ok {
+				return view, false
+			}
+			view.Page = page
+		case "size":
+			switch values[0] {
+			case strconv.Itoa(preview.Zoom):
+				view.Size = preview.Zoom
+			case strconv.Itoa(preview.Detail):
+			default:
+				return view, false
+			}
+		default:
+			return view, false
+		}
+	}
+	return view, true
+}
+
 func (s server) preview(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 	var id pgtype.UUID
-	if !readID(r, &id) {
+	view, ok := previewView(r)
+	if !ok || !parseID(r.PathValue("id"), &id) || r.ContentLength != 0 || len(r.TransferEncoding) != 0 {
 		s.fail(r.Context(), w, http.StatusBadRequest)
 		return
-	}
-	size := preview.Detail
-	if r.Pattern == thumbnailPattern {
-		size = preview.Thumbnail
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), previewTimeout)
 	defer cancel()
@@ -49,11 +82,11 @@ func (s server) preview(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	if data := s.previews.Cached(digest, size); data != nil {
+	if data := s.previews.Cached(digest, view); data != nil {
 		s.writePreview(w, r, data)
 		return
 	}
-	data, err := s.previews.Get(ctx, digest, size, func(ctx context.Context) ([]byte, error) {
+	data, err := s.previews.Get(ctx, digest, view, func(ctx context.Context) ([]byte, error) {
 		dbctx, stop := context.WithTimeout(ctx, databaseTimeout)
 		defer stop()
 		return store.Content(dbctx, s.db, id)
@@ -82,8 +115,11 @@ func (s server) preview(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 
 func (s server) writePreview(w http.ResponseWriter, r *http.Request, img *preview.Image) {
 	ctx := r.Context()
-	if img.FirstPage {
-		w.Header().Set("X-Shadetree-Preview-Page", "1")
+	if img.Page != 0 {
+		w.Header().Set(preview.PageHeader, strconv.Itoa(img.Page))
+	}
+	if img.Pages != 0 {
+		w.Header().Set(preview.PagesHeader, strconv.Itoa(img.Pages))
 	}
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Content-Length", strconv.Itoa(len(img.JPEG)))

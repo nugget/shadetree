@@ -130,7 +130,7 @@ function details(fields, recent, changed) {
       hint(fuel_grade, $('#grade-hint'), $('#grade-value'), grade);
       const fromPhoto = data.temperature_c != null;
       const value = fromPhoto ? data.temperature_c : temperature.value;
-      $('#temp-value').textContent = value === '' ? 'Add' : value + ' °' + (fromPhoto ? 'C' : temp_unit.value);
+      $('#temp-value').textContent = value === '' ? 'Add' : quantity(value, '°' + (fromPhoto ? 'C' : temp_unit.value));
     }
   };
 }

@@ -194,6 +194,13 @@ func UpdateSquawk(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, 
 		kind, notes := update.Kind, update.Notes
 		switch update.Kind {
 		case "reassignment":
+			// A withdrawn visit no longer appears in the report. Retain its
+			// attempt on the original vehicle when moving the report.
+			if _, err := tx.Exec(ctx, `UPDATE public.work_record_squawks a SET deleted=now()
+				FROM public.work_records w WHERE a.squawk_id=$1 AND a.deleted IS NULL
+				AND w.id=a.work_record_id AND w.deleted IS NOT NULL`, id); err != nil {
+				return recordError(err)
+			}
 			if err := moveLinkedRecord(ctx, tx, id, d.VehicleID, next.VehicleID, "UPDATE public.squawks SET vehicle_id=$1 WHERE id=$2"); err != nil {
 				return err
 			}

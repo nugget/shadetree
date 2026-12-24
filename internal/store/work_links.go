@@ -15,7 +15,7 @@ import (
 
 // The visit owns these lists. Check new targets only so correcting an old
 // invoice never depends on a technician or service still being active.
-// A removed link keeps its identity and creator when restored.
+// Restoring an attempt on the same vehicle keeps its identity and creator.
 func saveLinks(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, r work.Record) error {
 	services := make([]pgtype.UUID, len(r.Services))
 	notes := make([]string, len(r.Services))
@@ -104,7 +104,7 @@ func saveLinks(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, r work.Recor
             WHERE work_record_id=$1 AND deleted IS NULL AND squawk_id<>ALL($2::uuid[]))
             INSERT INTO public.work_record_squawks AS link (work_record_id,vehicle_id,squawk_id,outcome)
             SELECT $1,$3,k,o FROM unnest($2::uuid[],$4::text[]) AS items(k,o)
-            ON CONFLICT(work_record_id,squawk_id) DO UPDATE SET deleted=NULL,outcome=excluded.outcome
+            ON CONFLICT(work_record_id,squawk_id,vehicle_id) DO UPDATE SET deleted=NULL,outcome=excluded.outcome
             WHERE link.deleted IS NOT NULL OR link.outcome IS DISTINCT FROM excluded.outcome`, id, attempts, r.VehicleID, outcomes); err != nil {
 			return recordError(err)
 		}

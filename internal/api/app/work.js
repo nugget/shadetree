@@ -4,7 +4,7 @@ import {$, element, Notice, pageSignal, read, start} from './shell.js';
 import {selectedVehicle} from './vehicles.js';
 import {directory, measurementData, readingResult, recordReference, wheelPositions} from './activity.js';
 import {squawk} from './overview.js';
-import {fileLink} from './media.js';
+import {fileLink, fileThumbnails} from './media.js';
 
 const id = location.pathname.split('/').pop();
 const path = 'work-records/' + id;
@@ -171,6 +171,7 @@ function collection(target, route, key, render, job) {
       return Promise.all(data[key].map(row => render(row, job.vehicle_id)));
     },
     empty: key === 'attachments' ? 'No files attached.' : null,
+    ...(key === 'attachments' && fileThumbnails),
     rendered(data, hasRows) {
       section.hidden = !hasRows && key !== 'attachments';
       if (section.hidden) return $('#work-title');

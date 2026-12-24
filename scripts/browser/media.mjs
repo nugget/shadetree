@@ -467,7 +467,23 @@ await run(async () => {
   // Linux Chromium can suppress the next tap after the crop drag. Start
   // the upload in a fresh document and tap the new rows without reloading.
   const car = await evaluate('location.href');
+  // Keep the original file list in flight until the upload refresh wins.
+  const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: `{
+      const send = window.fetch;
+      window.fetch = async (path, options) => {
+        if (!path.endsWith('/media-attachments?offset=0')) return send(path, options);
+        window.fetch = send;
+        const response = await send(path, options);
+        const page = await response.json();
+        response.json = () => new Promise(resolve => { window.releaseFiles = () => resolve(page); });
+        return response;
+      };
+    }`
+  });
   await navigate(car);
+  await until('!!window.releaseFiles', 'pending file page');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
   await click('#write[aria-expanded=false]');
   await text('#entries', 'A note from the workshop');
   await click('#attach');
@@ -492,6 +508,22 @@ await run(async () => {
   await click('#upload button');
   await text('#upload [role=status]', 'Retry');
   await text('#files', 'a.txt');
+  if (!await evaluate(`(async () => {
+    const prototype = IntersectionObserver.prototype;
+    const observe = prototype.observe;
+    let registrations = 0;
+    prototype.observe = function (target) {
+      if (target.hasAttribute('data-original')) registrations++;
+      return observe.call(this, target);
+    };
+    try {
+      window.releaseFiles();
+      await new Promise(requestAnimationFrame);
+      return !registrations && document.querySelector('#files').textContent.includes('a.txt');
+    } finally {
+      prototype.observe = observe;
+    }
+  })()`)) throw new Error('Superseded file page registered thumbnails or replaced the current list');
   const failedDownload = await failDownload();
   await click('#upload button');
   await text('#files', 'receipt.bin');

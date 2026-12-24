@@ -356,6 +356,8 @@ The page owns the retry key, version checks and any draft. The
 rows, offer manual copying when clipboard access fails and load pages
 through the section retry control. Appending a page keeps earlier rows
 visible. Changing timeline filters clears results for the old selection.
+File lists start observing thumbnails only after appending the current
+page. A late response cannot register discarded rows for preview loading.
 
 The account list retries independently of account changes. Opening an
 account cannot clear a failed list refresh. A download error belongs to

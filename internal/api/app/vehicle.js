@@ -1,7 +1,7 @@
 import {pagedList} from './records.js';
 import {onSave} from './forms.js';
 import {calendar, count} from './format.js';
-import {attachment, clearThumbnails, uploadOriginal} from './media.js';
+import {attachment, fileThumbnails, uploadOriginal} from './media.js';
 import {$, creator, element, Notice, pageAction, read, request, setStatus, start} from './shell.js';
 import {selectedVehicle, updatePickerColor, updatePickerThumbnail} from './vehicles.js';
 import {colorField} from './color.js';
@@ -83,7 +83,8 @@ function history(path, field, label, name, render) {
     list: $('#' + name), more: $('#older-' + name), status: $('#' + name + '-status'), label,
     fetchPage: offset => read(vehicle + '/' + path + '?offset=' + offset),
     rows: data => data[field].map(render),
-    clear: clearThumbnails, empty: 'Nothing recorded yet.'
+    empty: 'Nothing recorded yet.',
+    ...(field === 'attachments' && fileThumbnails)
   });
 }
 

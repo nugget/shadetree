@@ -207,6 +207,8 @@ commit messages, pull requests, issues, and release notes.
   Use `pagedList`, `field` and `copyText` in `app/records.js` for paged
   sections, label and value rows, and clipboard actions with manual
   fallback. Follow the offsets returned by the API in both directions.
+  Keep row preparation free of observer registrations. Use `fileThumbnails`
+  from `app/media.js` to observe newly appended files and release replaced rows.
   API recovery links require another account and a passkey verified on
   the issuing administrator's current browser session within five minutes.
   Show link secrets once in the configured origin's enrollment URL fragment.

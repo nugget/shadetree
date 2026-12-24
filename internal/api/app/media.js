@@ -1,5 +1,5 @@
 import {fileSize} from './format.js';
-import {displayImage, element, pageAction, request} from './shell.js';
+import {displayImage, element, pageAction, pageSignal, request} from './shell.js';
 
 export async function uploadOriginal(file, key, source) {
   const body = new FormData();
@@ -38,9 +38,21 @@ const thumbnails = new IntersectionObserver(entries => {
   }
 });
 
-export function clearThumbnails(list) {
-  for (const thumb of list.querySelectorAll('[data-original]')) thumbnails.unobserve(thumb);
-}
+pageSignal.addEventListener('abort', () => thumbnails.disconnect(), {once: true});
+
+// Only observe the newly committed rows. Appending another page must not
+// restart requests for thumbnails already shown on an earlier page.
+export const fileThumbnails = {
+  appended(entries) {
+    for (const row of entries) {
+      if (!row.isConnected) continue;
+      for (const thumb of row.querySelectorAll('[data-original]')) thumbnails.observe(thumb);
+    }
+  },
+  clear(list) {
+    for (const thumb of list.querySelectorAll('[data-original]')) thumbnails.unobserve(thumb);
+  }
+};
 
 export function fileLink(item) {
   const {original, media_id: id} = item;
@@ -50,7 +62,6 @@ export function fileLink(item) {
   const thumb = element('span', extension?.toUpperCase() || 'FILE', 'thumb');
   thumb.setAttribute('aria-hidden', 'true');
   thumb.dataset.original = id;
-  thumbnails.observe(thumb);
   const label = element('span');
   label.append(element('strong', item.caption || original.original_filename || 'Original file'));
   label.append(element('small', [item.caption && original.original_filename, original.source,

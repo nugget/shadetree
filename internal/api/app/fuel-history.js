@@ -1,7 +1,7 @@
 import {field, pagedList} from './records.js';
 import {calendar, quantity, sourceInstant} from './format.js';
 import {startVehiclePage} from './vehicles.js';
-import {attachment} from './media.js';
+import {attachment, fileThumbnails} from './media.js';
 import {$, element, read} from './shell.js';
 import {describeFill, fillPage, logLink} from './fuel.js';
 
@@ -45,6 +45,7 @@ function evidence(item, id) {
   item.append(list, status, more);
   const load = pagedList({
     list, status, more, label: 'fillup files', empty: 'No files attached.',
+    ...fileThumbnails,
     fetchPage: offset => read('fuel-fills/' + id + '/media-attachments?offset=' + offset),
     rows: data => data.attachments.map(attachment)
   });

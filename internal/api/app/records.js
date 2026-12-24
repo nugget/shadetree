@@ -2,8 +2,9 @@ import {element, pageSignal, sectionLoader, setStatus} from './shell.js';
 
 // Append when a More button follows the server's next_offset. Without a
 // button, each request replaces the page (for example, a timeline bookmark).
-// Finish any asynchronous row preparation before sectionLoader checks freshness.
-export function pagedList({list, status, label, more, fetchPage, rows, empty, clear, rendered, unavailable}) {
+// Rows may be discarded after asynchronous preparation. Register observers
+// in appended, once sectionLoader has accepted this page as current.
+export function pagedList({list, status, label, more, fetchPage, rows, empty, clear, appended, rendered, unavailable}) {
   const load = sectionLoader(status, label, async (cursor = 0) => {
     if (more) {
       more.onclick = null;
@@ -17,6 +18,7 @@ export function pagedList({list, status, label, more, fetchPage, rows, empty, cl
       list.replaceChildren();
     }
     list.append(...entries);
+    appended?.(entries);
     const hasRows = list.childElementCount > 0;
     if (!hasRows && empty) list.append(typeof empty === 'string' ? element('p', empty, 'muted') : empty());
     const first = entries[0];

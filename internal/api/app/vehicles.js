@@ -101,6 +101,7 @@ export function displayFleet(user, list, status) {
 
 function picker(user, list, current) {
   const button = $('#switcher');
+  const check = $('#picker-check');
   if (current) {
     button.querySelector('.mark').replaceWith(thumbnail(current));
     $('#context').textContent = current.display_name;
@@ -113,6 +114,7 @@ function picker(user, list, current) {
     retired.querySelector('small').textContent = 'Retired';
     $('#choices').prepend(retired);
   }
+  $('#picker [aria-current]').append(check);
   $('#vehicle-count').textContent = '· ' + list.length;
   $('#tune').hidden = !$('#choices .colored');
   if (button.hidden) {

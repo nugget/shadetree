@@ -121,6 +121,19 @@ async function checkEdge() {
   }
 }
 
+async function checkCurrentRow() {
+  await visible('#picker:popover-open [aria-current] #picker-check');
+  if (!await evaluate(`(() => {
+    const mark = document.querySelector('#picker-check');
+    const box = mark.getBoundingClientRect();
+    const row = mark.closest('a').getBoundingClientRect();
+    const center = rect => rect.top + rect.height / 2;
+    return document.querySelectorAll('#picker-check').length === 1 &&
+      Math.abs(center(box) - center(row)) < 1 && box.height > parseFloat(getComputedStyle(mark).fontSize) &&
+      getComputedStyle(mark).stroke === getComputedStyle(mark.closest('a')).color;
+  })()`)) throw new Error('Misaligned or mismatched picker check mark');
+}
+
 async function press(key, code) {
   for (const type of ['keyDown', 'keyUp']) {
     await call('Input.dispatchKeyEvent', {type, key, code: key, windowsVirtualKeyCode: code});
@@ -177,6 +190,7 @@ async function checkTouchPicker() {
   await until('document.querySelector("#picker-drawer").offsetHeight >= 63', 'expanded drawer');
   await checkTint('All rows', 100, 'rgb(121, 77, 225)');
   await fits('touch picker');
+  await checkCurrentRow();
   if (!await evaluate(`(() => {
     const [, white, black] = document.querySelectorAll('#choices .colored');
     return getComputedStyle(white).color === 'rgb(23, 23, 23)' &&
@@ -263,6 +277,7 @@ async function checkPicker() {
   await click('#switcher');
   await visible('#picker:popover-open #tune[aria-expanded=false]');
   await checkTint('All rows', 100, 'rgb(121, 77, 225)');
+  await checkCurrentRow();
   await click('#tune');
   await click('#tint-mode');
   await checkTint('On hover', 63, 'rgb(171, 143, 236)');
@@ -289,6 +304,7 @@ async function checkRetired() {
   await checkEdge();
   await click('#switcher');
   await text('#choices [aria-current] small', 'Retired');
+  await checkCurrentRow();
   await visible('#choices .thumb img');
   await fits('retired vehicle picker');
   await click('#choices a:has(img)');

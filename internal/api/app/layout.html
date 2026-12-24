@@ -31,7 +31,11 @@
         </button>
         <nav id="picker" popover aria-label="Switch vehicle">
           <div class="picker-head">
-            <a href="/"><img class="mark" src="{{.LogomarkURL}}" alt=""><span>All vehicles <span id="vehicle-count"></span></span></a>
+            <a href="/">
+              <img class="mark" src="{{.LogomarkURL}}" alt="">
+              <span>All vehicles <span id="vehicle-count"></span></span>
+              <svg id="picker-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 12 5.5 6 11.5-12"/></svg>
+            </a>
             <button id="tune" type="button" aria-label="Vehicle picker appearance" title="Vehicle picker appearance" aria-expanded="false" aria-controls="picker-drawer">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
             </button>

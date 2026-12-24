@@ -12,7 +12,7 @@
 .picker-head a { flex: 1; min-height: 3.125rem; }
 #picker a { gap: .7rem; padding: .375rem .7rem; font-size: .875rem; }
 #picker a:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
-#picker [aria-current]::after { content: '✓'; flex: none; margin-left: auto; font-weight: 700; }
+#picker-check { flex: none; margin-left: auto; width: 1.5625rem; height: 1.5625rem; stroke-width: 2.8; }
 #vehicle-count { margin-left: .2rem; color: var(--quiet); font-size: .8125rem; font-weight: 400; white-space: nowrap; }
 #choices { overflow-y: auto; max-height: 26rem; overscroll-behavior: contain; scrollbar-width: thin; }
 #choices:not(:empty) { margin-top: .25rem; border-top: 1px solid var(--line); padding-top: .2rem; }

@@ -19,8 +19,10 @@ workshop's HTTPS address, such as `https://garage.example/`, to sign in
 with a passkey and browse the fleet. Switch vehicles from any page,
 including settings, or select the workshop name to return to the fleet.
 Adjust the vehicle picker's row colors separately in each browser.
-Each vehicle has a logbook
-and downloadable originals. Members and administrators can add dated
+Each vehicle has a logbook, fuel history and downloadable originals.
+Members and administrators can [log a fillup](docs/install.md#logging-a-fillup)
+with an odometer reading and photos from the pump. Reopen an unfinished
+fillup in the same browser to resume it. They can also add dated
 notes and attach photos, scans and exports. Select a file for its source,
 checksum, download and **Copy for agent** reference. The optional
 [preview renderer](docs/install.md#photo-and-pdf-previews) shows photographs
@@ -176,7 +178,11 @@ retry an uncertain submission and find the evidence again.
    [contact details and defaults](docs/design.md#workshop-identity) afterward.
 5. **Browser.** The [dashboard](docs/install.md#workshop-dashboard) supports
    enrollment, sign-in, sign-out, vehicle switching, original files and
-   notes. Each file has a linkable page. Authenticated clients can request
+   notes. The vehicle page shows the latest fillup and links to its fuel
+   history and entry form. At the pump, compare trip distance and unit
+   price as you type. Use device location to find nearby past purchases.
+   Add multiple photos and choose which capture details to use.
+   Each file has a linkable page. Authenticated clients can request
    a thumbnail, photo preview or individual PDF page. Members and
    administrators can set a vehicle's thumbnail and display color.
    The browser crops and sizes pictures before upload.
@@ -255,3 +261,4 @@ installation. The build and release commands never upgrade host software.
 Copyright 2026 Nugget McNett and Shadetree contributors.
 Licensed under the [Apache License, Version 2.0](LICENSE).
 The bundled Scalar API Reference uses the [MIT license](internal/api/scalar/LICENSE).
+The browser also includes [exifr under the MIT license](internal/api/exifr/LICENSE).

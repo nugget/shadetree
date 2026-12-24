@@ -68,7 +68,13 @@ func TestFillFields(t *testing.T) {
 	if !strings.Contains(history.Body.String(), `"unit_price":1.7000`) {
 		t.Fatal("missing corrected price")
 	}
+	if !strings.Contains(history.Body.String(), `"odometer_reading":{"vehicle_id":"`+carID+`","observed_on":"2026-01-01"`) {
+		t.Fatal("linked observation lost its independent date")
+	}
 	request(t, h, 204, "PUT", url, editor, tag, minimalFill+"}")
+	if strings.Contains(request(t, h, 200, "GET", fillList, tech, "", "").Body.String(), "odometer_reading") {
+		t.Fatal("history retained an unlinked reading")
+	}
 	cleared := request(t, h, 200, "GET", url, tech, "", "")
 	if strings.TrimSpace(cleared.Body.String()) != `{"vehicle_id":"`+carID+`","filled_on":"2026-01-01","volume":25.0000,"volume_unit":"L","partial":false,"fuel_economy_reset":false}` {
 		t.Fatal("omitted fields survived replacement")

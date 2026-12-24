@@ -129,6 +129,10 @@ func TestHistoryPurchase(t *testing.T) {
 	if !strings.Contains(list.Body.String(), `"unit_price":1.7000`) || strings.Contains(get.Body.String(), "unit_price") {
 		t.Fatal("unit price belongs in history only")
 	}
+	if !strings.Contains(list.Body.String(), `"odometer_reading":`+strings.TrimSpace(r.Body.String())) ||
+		strings.Contains(get.Body.String(), `"odometer_reading":`) {
+		t.Fatal("history should include the exact linked reading without changing the editable fill")
+	}
 	for _, target := range []string{url, meter} {
 		resp := request(t, h, 200, "GET", target, editor, "", "")
 		body := resp.Body.String()

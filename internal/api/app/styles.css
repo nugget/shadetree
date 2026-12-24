@@ -69,6 +69,7 @@
   textarea { resize: vertical; }
   button, .button, select, input[type=checkbox] { cursor: pointer; }
   button, .button { font-size: var(--label); font-weight: var(--medium); border-color: var(--line); }
+  a.button { display: inline-flex; align-items: center; justify-content: center; gap: var(--tight); text-decoration: none; }
   button:hover, .button:hover { background: var(--highlight); border-color: var(--edge); }
   :disabled { opacity: .6; cursor: default; }
   :focus-visible { outline: var(--focus); outline-offset: 3px; }

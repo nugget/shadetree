@@ -941,10 +941,61 @@ edited reading as `odometer_reading` and its quoted ETag as
 `odometer_reading_etag`. A stale version returns 412 and neither edit
 is saved. Omit both extra fields for a normal fill edit.
 
-Each fill history entry includes the derived `unit_price` rounded to four
-decimal places when cost is known. Use the fill ID to [attach a pump
-receipt](#media-and-attachments). Fuel economy calculations remain outside
-this API.
+Vehicle and event fill histories include the derived `unit_price` rounded
+to four decimal places when cost is known. A linked `odometer_reading`
+includes its own date, time and unit. GET the individual fill for its
+writable fields and version. Use the fill ID to [attach a pump
+receipt](#media-and-attachments). GET `/api/v1/fuel-fills/{id}/media-attachments`
+to page through the files linked directly to this purchase, newest link
+first. Fuel economy calculations remain outside this API.
+
+The vehicle page links to `/app/vehicle/{id}/fuel` for history and
+`/app/vehicle/{id}/fuel/new` for entry. The browser keeps one draft per
+account and vehicle in IndexedDB. File objects live separately from the
+fields so each keystroke writes only the smaller record. A revision check
+prevents a stale tab from overwriting or submitting a newer draft.
+Completing a fillup or discarding its draft removes the local fields and
+photos and leaves a fresh revision marker. The browser ignores it when looking for a
+draft to resume. It still checks the revision before writing, even in a
+tab opened before the first edit.
+
+Before submitting, the browser saves the purchase and separate retry
+keys for the fill, each original and each link. A retry after a lost
+response reuses those keys.
+Reopening a draft never submits it. The fill and its optional reading
+commit together. File transfers and attachments can finish later.
+
+New drafts keep the device's local day, instant with offset and reported
+time zone at page entry. Resuming in another zone preserves all three.
+A selected photo time uses its own offset. A missing capture offset
+limits that choice to the day. GPS supplies no zone. A manual time
+correction records the supplied offset. A location request or history
+response must not replace a later user choice.
+
+The browser uses the vehicle's expected odometer unit first, then the
+most recent linked reading. Pump units and currency come from recent
+purchases when available. Suggestions for station and grade require a tap.
+Nearby history and the position grid use the latest 50 purchases. The
+browser ignores known accuracy radii over 100 m for nearby matches.
+It loads no map tiles and calls no station lookup service.
+
+Trip distance uses the immediately preceding fillup in that page.
+Skip a missing or differently dated reading. Same-day purchases need
+distinct instants to establish their order. Exclude trips touching an
+ambiguous purchase without joining the stops on either side.
+Convert distance units before subtracting. The typical trip
+is the median of up to 12 recent positive distances between consecutive
+full tanks with no recorded gap. Require at least three comparisons.
+Warn on an unchanged or decreasing reading. Flag trips above twice the
+median or below a quarter of it unless the user marked a gap. Skip the
+short-trip warning after a partial fill. These checks are advisory.
+The browser sends the entered values and never stores a calculated trip.
+
+The browser reads capture metadata locally with [exifr 7.1.3](https://www.npmjs.com/package/exifr/v/7.1.3).
+To refresh it, verify the pinned npm tarball against its published
+`dist.integrity`. Copy `dist/lite.esm.js` and `LICENSE` unchanged into
+[`internal/api/exifr`](../internal/api/exifr). Test camera dates, offsets
+and GPS fields in the browser workflow before shipping an update.
 
 ## Workshop history
 

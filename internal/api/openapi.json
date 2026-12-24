@@ -1486,8 +1486,12 @@
           "notes": {
             "type": "string"
           },
+          "odometer_reading": {
+            "$ref": "#/components/schemas/OdometerReading",
+            "description": "Linked observation with its own date, time and unit. Omitted when unlinked."
+          },
           "odometer_reading_id": {
-            "description": "Reading on this vehicle with no other active fill. Omit when recording a new reading at the pump.",
+            "description": "ID of the linked odometer observation.",
             "format": "uuid",
             "type": "string"
           },
@@ -11017,7 +11021,15 @@
                       "partial": false,
                       "fuel_economy_reset": false,
                       "odometer_reading_id": "01947b6a-cb00-7000-8000-000000000004",
-                      "unit_price": 1.7
+                      "unit_price": 1.7,
+                      "odometer_reading": {
+                        "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                        "observed_on": "2026-01-03",
+                        "reading": 12000,
+                        "unit": "mi",
+                        "observed_at": "2026-01-04T06:10:00Z",
+                        "time_zone": "-08:00"
+                      }
                     }
                   ]
                 }
@@ -11144,6 +11156,91 @@
           },
           "422": {
             "$ref": "#/components/responses/InvalidHistory"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/fuel-fills/{id}/media-attachments": {
+      "get": {
+        "operationId": "listFillAttachments",
+        "tags": [
+          "Fuel"
+        ],
+        "summary": "List fill attachments",
+        "description": "Originals attached directly to a fuel fill, newest link first. Follow next_offset for more.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Fuel fill ID from history or a creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000003"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Attachments for this fuel fill.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentHistory"
+                },
+                "example": {
+                  "attachments": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000006",
+                      "media_id": "01947b6a-cb00-7000-8000-000000000005",
+                      "caption": "Pump receipt",
+                      "original": {
+                        "content_type": "text/plain",
+                        "original_filename": "example.txt",
+                        "source": "scanner",
+                        "source_reference": "example-1",
+                        "byte_size": 9,
+                        "sha256": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2"
+                      },
+                      "fuel_fill_id": "01947b6a-cb00-7000-8000-000000000003"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -14158,7 +14255,15 @@
                       "partial": false,
                       "fuel_economy_reset": false,
                       "odometer_reading_id": "01947b6a-cb00-7000-8000-000000000004",
-                      "unit_price": 1.7
+                      "unit_price": 1.7,
+                      "odometer_reading": {
+                        "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                        "observed_on": "2026-01-03",
+                        "reading": 12000,
+                        "unit": "mi",
+                        "observed_at": "2026-01-04T06:10:00Z",
+                        "time_zone": "-08:00"
+                      }
                     }
                   ]
                 }

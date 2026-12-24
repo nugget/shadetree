@@ -12,7 +12,7 @@ import (
 	"github.com/nugget/shadetree/internal/store"
 )
 
-//go:embed signin/* app/*.html app/*.css app/*.js
+//go:embed signin/* app/*.html app/*.css app/*.js exifr/*
 var browserFiles embed.FS
 
 // A page navigation carries no session ID. Render only public identity here.
@@ -20,7 +20,9 @@ var browserFiles embed.FS
 func (s server) browserPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", s.appPage("app/fleet.html"))
 	mux.HandleFunc("GET /api/v1/auth/{$}", s.browserPage("signin/index.html", "signin/form.html"))
-	mux.HandleFunc("GET /app/vehicle/{id}", s.appPage("app/vehicle.html", "app/color.html", "app/image.html"))
+	mux.HandleFunc("GET /app/vehicle/{id}", s.appPage("app/vehicle.html", "app/color.html", "app/image.html", "app/fuel.html"))
+	mux.HandleFunc("GET /app/vehicle/{id}/fuel", s.appPage("app/fuel-history.html", "app/fuel.html"))
+	mux.HandleFunc("GET /app/vehicle/{id}/fuel/new", s.appPage("app/fillup.html", "app/fuel.html"))
 
 	mux.HandleFunc("GET /app/media/{id}", s.appPage("app/file.html"))
 
@@ -42,12 +44,16 @@ func (s server) browserPages(mux *http.ServeMux) {
 	}))
 
 	mux.HandleFunc("GET /api/v1/auth/auth.js", browserAsset("signin/auth.js", "text/javascript"))
+	mux.HandleFunc("GET /app/exifr.js", browserAsset("exifr/lite.esm.js", "text/javascript"))
+	mux.HandleFunc("GET /app/exifr/LICENSE", browserAsset("exifr/LICENSE", "text/plain; charset=utf-8"))
 	mux.HandleFunc("GET /app/styles.css", browserAsset("app/styles.css", "text/css"))
+	mux.HandleFunc("GET /app/fuel.css", browserAsset("app/fuel.css", "text/css"))
 	mux.HandleFunc("GET /app/picker.css", browserAsset("app/picker.css", "text/css"))
 	mux.HandleFunc("GET /app/settings.css", browserAsset("app/settings.css", "text/css"))
 	for _, name := range []string{
 		"session", "shell", "vehicles", "picker", "fleet", "vehicle", "file", "reader", "media", "personal", "profile",
 		"appearance", "preferences", "order", "reorder", "accounts", "settings", "color", "image",
+		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map", "fill-checks",
 	} {
 		path := "app/" + name + ".js"
 		mux.HandleFunc("GET /"+path, browserAsset(path, "text/javascript"))

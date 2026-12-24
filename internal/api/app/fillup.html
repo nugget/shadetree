@@ -1,0 +1,225 @@
+{{define "title"}}Log fillup{{end}}
+{{define "module"}}<script type="module" src="/app/fillup.js"></script>{{end}}
+{{define "content"}}
+<div class="stack fillup">
+  <div class="row">
+    {{template "vehicle-link"}}
+    <small id="draft-state"></small>
+  </div>
+  <div class="fill-layout">
+    <form class="stack" id="fillup" autocomplete="off" hidden>
+      <fieldset class="stack" id="purchase">
+        <div class="row fill-title">
+          <h1>Log fillup</h1>
+          <button type="button" class="timestamp" id="when" aria-haspopup="dialog">
+            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+            <span class="sr-only">Change date and time</span>
+            <time></time>
+          </button>
+        </div>
+        <div class="panel stack instruments">
+          <div class="pair">
+            <label>Odometer
+              <span class="measure">
+                <input type="number" name="reading" id="reading" enterkeyhint="done" inputmode="decimal" min="0" max="9999999999.9999" step="0.0001" aria-describedby="baseline trip-alert">
+                <span id="distance-unit"></span>
+              </span>
+            </label>
+            <div class="trip">
+              <label for="trip">Trip</label>
+              <output id="trip" for="reading">—</output>
+            </div>
+          </div>
+          <small id="baseline"></small>
+          <small class="error" id="trip-alert" role="status"></small>
+          <div class="quick-actions" role="group" aria-label="Quick actions">
+            <label class="button file-button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
+              Camera<input type="file" id="camera" accept="image/*" capture="environment">
+            </label>
+            <label class="button file-button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>
+              Library<input type="file" id="library" accept="image/*" multiple>
+            </label>
+            <button id="here" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3"/></svg>
+              <span>Use GPS</span>
+            </button>
+          </div>
+          <div class="row quick-review" id="quick-review" hidden>
+            <button type="button" id="latest-photo" aria-haspopup="dialog">
+              <img alt=""><span></span>
+            </button>
+            <button type="button" id="enter-totals">Enter totals
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16m-6-6 6 6 6-6"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="panel stack stop">
+          <div class="fix">
+            <div id="device" class="position" aria-live="polite">
+              <button id="map" class="map-tile" type="button" aria-label="Adjust position" aria-haspopup="dialog" hidden>
+                <canvas width="180" height="144"></canvas>
+              </button>
+              <svg class="icon" id="no-fix" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+              <div><strong id="position"></strong><small id="accuracy"></small></div>
+              <button id="clear-fix" class="quiet-action" type="button" hidden>Clear</button>
+            </div>
+            <button type="button" id="use-photo" hidden></button>
+          </div>
+          <details class="nearby" hidden>
+            <summary></summary>
+            <div id="stations" class="list"></div>
+          </details>
+          <div class="list stop-details">
+            <div>
+              <button type="button" aria-expanded="false" aria-controls="grade-edit" class="edit-detail">
+                Fuel grade <span id="grade-value"></span>
+              </button>
+              <button type="button" id="grade-hint" class="hint" hidden></button>
+              <div id="grade-edit" class="stack" hidden>
+                <input aria-label="Fuel grade" name="fuel_grade" placeholder="Enter grade">
+                <div class="actions" id="grades"></div>
+              </div>
+            </div>
+            <div>
+              <button type="button" aria-expanded="false" aria-controls="station-edit" class="edit-detail">
+                Station <span id="station-value"></span>
+              </button>
+              <button type="button" id="station-hint" class="hint" hidden></button>
+              <div id="station-edit" class="stack" hidden>
+                <input aria-label="Station" name="station" placeholder="Enter station">
+                <div class="actions" id="recent-stations"></div>
+              </div>
+            </div>
+            <div>
+              <button type="button" aria-expanded="false" aria-controls="temp-edit" class="edit-detail">
+                Temperature <span id="temp-value"></span>
+              </button>
+              <div id="temp-edit" class="pair" hidden>
+                <input aria-label="Temperature" name="temperature" type="number" inputmode="decimal" min="-999.99" max="999.99" step="0.01">
+                <select aria-label="Temperature unit" name="temp_unit">
+                  <option value="C">°C</option>
+                  <option value="F">°F</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="panel stack instruments">
+          <div class="pair">
+            <label>Volume
+              <span class="measure">
+                <input type="number" id="volume" name="volume" enterkeyhint="next" inputmode="decimal" min="0.0001" max="99999.9999" step="0.0001" required>
+                <span id="pump-unit"></span>
+              </span>
+            </label>
+            <label>Total cost
+              <span class="measure">
+                <input type="number" id="cost" name="cost" enterkeyhint="done" inputmode="decimal" min="0" max="9999999999.9999" step="0.0001">
+                <span id="money-unit"></span>
+              </span>
+            </label>
+          </div>
+          <div class="row pump-check">
+            <label class="choice"><input type="checkbox" name="partial">Partial fill</label>
+            <output for="volume cost" id="price"></output>
+          </div>
+          <details class="fill-options">
+            <summary>Units, notes &amp; more</summary>
+            <div class="stack">
+              <div class="pair">
+                <label>Distance<select name="unit">
+                  <option value="">Choose…</option>
+                  <option value="mi">mi</option>
+                  <option value="km">km</option>
+                </select></label>
+                <label>Pump unit<select name="volume_unit" required>
+                  <option value="">Choose…</option>
+                  <option value="gal_us">US gal</option>
+                  <option value="L">Litres</option>
+                  <option value="gal_imperial">Imp gal</option>
+                </select></label>
+              </div>
+              <label>Currency<input name="currency" placeholder="Unknown" maxlength="3" pattern="[a-zA-Z]{3}" autocapitalize="characters" spellcheck="false"></label>
+              <label>Notes<textarea name="notes" rows="3"></textarea></label>
+              <label class="choice"><input type="checkbox" name="fuel_economy_reset">Break in fuel history</label>
+              <small>Check if one or more fillups are missing before this one.</small>
+            </div>
+          </details>
+        </div>
+        <section class="panel stack album">
+          <div class="row">
+            <h2>Photos <span class="muted" id="photo-count"></span></h2>
+            <button type="button" class="quiet-action" id="more-photos">+ Add photos</button>
+          </div>
+          <div id="photos" class="thumbnails"></div>
+          <small id="photo-tip">Pump, receipt, or the car at this stop.</small>
+        </section>
+      </fieldset>
+      <p role="status" id="fill-status"></p>
+      <div class="actions">
+        <button type="submit" class="primary">Save fillup</button>
+        <a class="button" id="cancel-fillup">Close</a>
+        <button type="button" id="discard-draft" class="discard-draft" hidden>Discard draft</button>
+      </div>
+    </form>
+    {{template "fuel-summary"}}
+  </div>
+  {{template "photo-preview"}}
+  <dialog id="edit-time" aria-labelledby="time-title">
+    <form method="dialog" class="stack">
+      <h2 id="time-title">Fillup date and time</h2>
+      <small id="time-source"></small>
+      <label>Date<input name="day" type="date" min="0001-01-01" max="9999-12-31" required></label>
+      <div class="pair">
+        <label>Time<input name="clock" type="time"></label>
+        <label>UTC offset<input name="offset" spellcheck="false" pattern="[+\-]((0\d|1[0-3]):[0-5]\d|14:00)" placeholder="-06:00"></label>
+      </div>
+      <small>Leave the time blank to record just the date.</small>
+      <div class="actions">
+        <button class="primary">Apply</button>
+        <button type="button" id="now">Use now</button>
+        <button type="button" id="cancel-time">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="edit-position" aria-labelledby="position-title">
+    <div class="stack">
+      <h2 id="position-title">Adjust position</h2>
+      <small>North is up. Dots show past fillups. Tap or drag the map, or use the arrow keys to move the pin.</small>
+      <canvas class="local-map" width="800" height="540" tabindex="0" aria-label="Location relative to recent fillups"></canvas>
+      <div class="zoom">
+        <button type="button" id="farther" aria-label="Zoom out">−</button>
+        <output id="map-scale"></output>
+        <button type="button" id="closer" aria-label="Zoom in">+</button>
+      </div>
+      <small id="pin"></small>
+      <div class="actions">
+        <button class="primary" id="place" type="button">Use pin</button>
+        <button type="button" id="cancel-pin">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+  <div id="saved-fill" class="panel stack" hidden>
+    <p role="status"></p>
+    <div class="actions">
+      <a class="button primary" href="../fuel">View fuel history</a>
+      <a class="button" href="new">Log another</a>
+    </div>
+  </div>
+</div>
+{{end}}
+{{define "photo-preview"}}
+<dialog class="photo-preview" id="photo-preview" aria-label="Selected photo">
+  <div class="stack">
+    <div class="row">
+      <h2 id="photo-title"></h2>
+      <button type="button" autofocus id="close-photo">Done</button>
+    </div>
+    <img alt="Selected photo">
+    <div id="metadata"></div>
+    <button type="button" id="remove-photo" class="danger">Remove photo</button>
+  </div>
+</dialog>
+{{end}}

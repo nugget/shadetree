@@ -28,6 +28,10 @@ func TestBrowserPages(t *testing.T) {
 	off := New(nil, slog.New(slog.DiscardHandler))
 	for _, path := range []string{
 		"/", "/app/vehicle/" + carID, "/app/media/" + carID, "/app/media.js", "/app/file.js", "/app/reader.js",
+		"/app/vehicle/" + carID + "/fuel", "/app/vehicle/" + carID + "/fuel/new",
+		"/app/fuel.js", "/app/fuel-history.js", "/app/fillup.js", "/app/fuel.css",
+		"/app/exifr.js", "/app/fill-draft.js", "/app/fill-photos.js", "/app/photo-data.js", "/app/fill-stop.js",
+		"/app/fill-map.js", "/app/fill-checks.js",
 		"/app/preferences", "/app/preferences/profile", "/app/preferences/appearance", "/app/preferences/security",
 		"/app/preferences/vehicles", "/app/profile.js", "/app/personal.js", "/app/order.js", "/app/reorder.js", "/app/settings.css",
 		"/app/settings", "/app/settings/identity", "/app/settings/contact", "/app/settings/defaults", "/app/settings/accounts",
@@ -89,7 +93,7 @@ func TestBrowserWorkflow(t *testing.T) {
 	}
 	const profile = `{"display_name":"Test coupe","model_year":2020,"notes":"Keep this note","display_color":"#794de1"}`
 	id := createdID(t, b.h, fleetPath, token, testKey, profile)
-	createdID(t, b.h, fleetPath, token, workKey(4), `{"display_name":"Test van"}`)
+	createdID(t, b.h, fleetPath, token, workKey(4), `{"display_name":"Test van","odometer_unit":"km"}`)
 	createdID(t, b.h, fleetPath, token, workKey(5),
 		`{"display_name":"Retired support truck with a very long workshop nickname","retired_on":"2001-05-05"}`)
 	// Exercise a scrolling picker with both extremes of the display palette.
@@ -102,6 +106,16 @@ func TestBrowserWorkflow(t *testing.T) {
 	path := fleetPath + "/" + id
 	request(t, b.h, 204, "PUT", path, token, workTag(t, b.h, path, token),
 		strings.TrimSuffix(profile, "}")+`,"thumbnail_attachment_id":"`+attachment+`"}`)
+	// Put an older purchase with no price or odometer beyond the first page.
+	for i := range store.HistoryPageSize {
+		day := time.Date(2025, 12, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, -i)
+		createdID(t, b.h, fillPath, token, workKey(100+i), fmt.Sprintf(
+			`{"vehicle_id":%q,"filled_on":%q,"volume":10.125,"volume_unit":"gal_us","cost":30.5,
+			"currency":"USD","fuel_grade":"Premium","station":"Example Stop","latitude":0.5,"longitude":-1.25,"odometer":{"reading":%d,"unit":"mi"}}`,
+			id, day.Format(time.DateOnly), 12000-i*200))
+	}
+	createdID(t, b.h, fillPath, token, workKey(200), `{"vehicle_id":"`+id+`","filled_on":"2024-01-01",
+		"volume":4,"volume_unit":"gal_imperial","notes":"Earlier receipt"}`)
 
 	server.Config.Handler = b.h
 	server.StartTLS()

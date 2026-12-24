@@ -154,6 +154,13 @@ func AttachmentHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.U
 	return historyPage(ctx, db, vehicleID, offset, query, scanAttachment)
 }
 
+// FillAttachments lists visible originals linked directly to a purchase.
+// Pagination and order match [AttachmentHistory].
+func FillAttachments(ctx context.Context, db *pgxpool.Pool, fillID pgtype.UUID, offset int) ([]AttachmentEntry, *int, error) {
+	const parent = "SELECT 1 FROM public.fuel_fill_prices WHERE fuel_fill_id=$1"
+	return historyPageFor(ctx, db, fillID, offset, attachmentList+" AND a.fuel_fill_id=$1"+attachmentOrder, parent, scanAttachment)
+}
+
 // TireAttachments lists evidence for a tire and all its mountings, even
 // before use on a vehicle. Pagination and order match [AttachmentHistory].
 func TireAttachments(ctx context.Context, db *pgxpool.Pool, tireID pgtype.UUID, offset int) ([]AttachmentEntry, *int, error) {

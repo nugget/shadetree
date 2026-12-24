@@ -386,6 +386,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		},
 		"GET " + fleetPath + "/{id}/odometer-readings": {success: "200", output: "ReadingHistory", errors: []int{404}},
 		"GET " + fleetPath + "/{id}/fuel-fills":        {success: "200", output: "FillHistory", errors: []int{404}},
+		"GET " + fillPath + "/{id}/media-attachments":  {success: "200", output: "AttachmentHistory", errors: []int{404}},
 		"POST " + readingPath: {
 			input: "ReadingInput", requestHeader: "Idempotency-Key", success: "201", output: "RecordReceipt",
 			responseHeader: "Location", errors: []int{404, 409, 413, 415, 422},

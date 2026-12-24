@@ -17,7 +17,8 @@ trace the last oil change back to the invoice and see when the next one is due.
 With [browser access](docs/install.md#browser-sign-in) enabled, open the
 workshop's HTTPS address, such as `https://garage.example/`, to sign in
 with a passkey and browse the fleet. Switch vehicles in the header or
-select the workshop name to return to the fleet. Each vehicle has a logbook
+select the workshop name to return to the fleet. Adjust the vehicle
+picker's row colors separately in each browser. Each vehicle has a logbook
 and downloadable originals. Members and administrators can add dated
 notes and attach photos, scans and exports.
 Uploading an export preserves the file. It does not create fuel or service records.
@@ -43,7 +44,7 @@ Everyone signed in can read the shared fleet and download original files.
 The [fleet list](docs/design.md#fleet-api) shows active vehicles by
 default. Use `?status=retired` to find a former vehicle and its history.
 [Viewers](docs/design.md#account-roles) have read-only access to the archive.
-Everyone can save their own [appearance and vehicle picker preferences](docs/design.md#personal-preferences)
+Everyone can save their own [color scheme and vehicle order](docs/design.md#personal-preferences)
 across clients.
 Through the API, members and administrators can also create and edit
 [vehicle profiles](docs/design.md#vehicle-profiles),
@@ -160,7 +161,8 @@ retry an uncertain submission and find the evidence again.
    [contact details and defaults](docs/design.md#workshop-identity) afterward.
 5. **Browser.** The [dashboard](docs/install.md#workshop-dashboard) supports
    enrollment, sign-in, sign-out, vehicle switching, original files and
-   notes. The profile menu groups appearance, signed-in browsers and passkeys
+   notes. The picker previews vehicle colors and remembers the tint in
+   this browser. The profile menu groups appearance, signed-in browsers and passkeys
    under personal settings. Administrators can also manage accounts,
    workshop settings and public artwork under site settings.
 6. **Operation.** Rehearse first boot, account creation and recovery with

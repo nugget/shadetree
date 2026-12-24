@@ -11,6 +11,7 @@
   <link rel="apple-touch-icon" href="{{.AppIconURL}}">
   <title>{{template "title"}} · {{.Name}}</title>
   <link rel="stylesheet" href="/app/styles.css">
+  <link rel="stylesheet" href="/app/picker.css">
   <style>
     :root { --accent: {{.AccentColor}}; }
     .primary { color: {{foreground .AccentColor}}; }
@@ -29,7 +30,28 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <nav id="picker" popover aria-label="Switch vehicle">
-          <a href="/"><img class="mark" src="{{.LogomarkURL}}" alt="">All vehicles</a>
+          <div class="picker-head">
+            <a href="/"><img class="mark" src="{{.LogomarkURL}}" alt=""><span>All vehicles <span id="vehicle-count"></span></span></a>
+            <button id="tune" type="button" aria-label="Vehicle picker appearance" title="Vehicle picker appearance" aria-expanded="false" aria-controls="picker-drawer">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
+            </button>
+          </div>
+          <div id="picker-drawer" inert>
+            <div>
+              <div class="picker-controls" role="group" aria-label="Vehicle picker appearance">
+                <label for="tint">Tint <output for="tint"></output></label>
+                <div class="tint-track">
+                  <span aria-hidden="true"></span>
+                  <input id="tint" type="range" min="0" max="100" step="1" autocomplete="off" aria-label="Row tint">
+                </div>
+                <button id="tint-mode" type="button" aria-pressed="false" aria-label="Tint only on hover or focus">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h.2M4 12h.2M4 18h.2" stroke-width="3"/><path d="M9 6h11M9 12h11M9 18h11"/></svg>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8 5 13 2.5-5.5L21 13z" fill="currentColor"/><path d="M8 2v2M4 4l1.5 1.5M2 8h2M11 5l2-2M3 13l2-2"/></svg>
+                  <span>All rows</span>
+                </button>
+              </div>
+            </div>
+          </div>
           <div id="choices"></div>
         </nav>
         <a id="return" href="/" hidden>

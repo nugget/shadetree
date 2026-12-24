@@ -38,7 +38,8 @@ func (s server) browserPages(mux *http.ServeMux) {
 
 	mux.HandleFunc("GET /api/v1/auth/auth.js", browserAsset("signin/auth.js", "text/javascript"))
 	mux.HandleFunc("GET /app/styles.css", browserAsset("app/styles.css", "text/css"))
-	for _, name := range []string{"session", "shell", "vehicles", "fleet", "vehicle", "appearance", "preferences", "accounts", "settings"} {
+	mux.HandleFunc("GET /app/picker.css", browserAsset("app/picker.css", "text/css"))
+	for _, name := range []string{"session", "shell", "vehicles", "picker", "fleet", "vehicle", "appearance", "preferences", "accounts", "settings"} {
 		path := "app/" + name + ".js"
 		mux.HandleFunc("GET /"+path, browserAsset(path, "text/javascript"))
 	}

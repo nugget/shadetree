@@ -307,11 +307,21 @@ reflects the account role. The API authorizes every operation.
 
 The workshop name opens the fleet at `/`. Narrow screens use the short
 name. The picker at the left edge shows the workshop mark for the fleet
-and a thumbnail or initials for a vehicle. When set, the vehicle's display
-color frames the thumbnail. The fleet and header picker share vehicle
-order, thumbnails and selection history. The vehicle page at
+and a thumbnail or initials for a vehicle. The fleet and header picker
+share vehicle order, thumbnails and selection history. The vehicle page at
 `/app/vehicle/{id}` keeps separate retry keys for each original and its
 attachment until both writes succeed.
+
+The canvas stays neutral in both color schemes. The workshop accent marks
+primary actions. A vehicle's display color surrounds its fleet tile image
+and tints its picker row. The picker chooses text colors against the
+blended row background. A check identifies the current destination
+independently of color.
+
+The picker saves its mode and two tint percentages in `localStorage` under
+`shadetree.picker.tint`. The browser profile shares these values across
+accounts on this origin. Only an explicit adjustment writes the key.
+Vehicle order and account appearance remain [personal preferences](#personal-preferences).
 
 The profile menu opens two groups of settings. Each section has its own URL.
 Wide screens show the first section alongside the group index. Phones show

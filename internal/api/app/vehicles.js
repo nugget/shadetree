@@ -1,4 +1,5 @@
 import {$, element, read, Notice, rememberContext, request} from './shell.js';
+import {setupPicker} from './picker.js';
 
 function recent(key) {
   try {
@@ -22,10 +23,6 @@ export async function fleet(user, preferences, status = 'active') {
 function thumbnail(vehicle) {
   const thumb = element('span', [...vehicle.display_name].slice(0, 2).join(''), 'thumb');
   thumb.setAttribute('aria-hidden', 'true');
-  if (vehicle.display_color) {
-    thumb.classList.add('paint');
-    thumb.style.setProperty('--paint', vehicle.display_color);
-  }
   if (vehicle.thumbnail_media_id) {
     thumb.dataset.media = vehicle.thumbnail_media_id;
     images.observe(thumb);
@@ -37,6 +34,10 @@ function vehicleLink(vehicle, user, className) {
   const historyKey = 'shadetree.recent.' + user.id;
   const link = element('a', null, className);
   link.href = '/app/vehicle/' + vehicle.id;
+  if (vehicle.display_color) {
+    link.classList.add('colored');
+    link.style.setProperty('--vehicle-color', vehicle.display_color);
+  }
   if (link.pathname === location.pathname) link.setAttribute('aria-current', 'page');
   const text = element('span');
   text.append(element('strong', vehicle.display_name),
@@ -112,7 +113,12 @@ function picker(user, list, current) {
     retired.querySelector('small').textContent = 'Retired';
     $('#choices').prepend(retired);
   }
-  button.hidden = false;
+  $('#vehicle-count').textContent = '· ' + list.length;
+  $('#tune').hidden = !$('#choices .colored');
+  if (button.hidden) {
+    setupPicker();
+    button.hidden = false;
+  }
 }
 
 export async function selectedVehicle(id, user, preferences) {

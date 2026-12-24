@@ -344,6 +344,18 @@ workshop name opens the fleet and uses the short name on narrow screens.
 The picker follows your saved order. Use **Retired vehicles** on the fleet
 page to view earlier history.
 
+Tap a row to open it, or drag down from the switcher and release on a row.
+Release outside the list to cancel. If a vehicle has a display color, the
+sliders button beside **All vehicles** opens the tint controls. Choose
+**On hover** or **All rows**, adjust **Tint**, then use the same button to
+hide the controls. Keyboard focus also previews the row color.
+
+The picker starts at 44% on hover when the primary input supports hover.
+Otherwise it starts at 100% on all rows. The browser remembers the mode
+and a separate percentage for each mode. These choices apply to everyone
+using this workshop in the same browser profile. Clearing site data
+resets them. If the browser blocks storage, changes last for this page.
+
 Select your initial in the upper right to open the profile menu. Choose
 **Personal settings → Appearance** to change your account's color scheme.
 **System** follows each device. Administrators also see **Site settings**.

@@ -121,35 +121,151 @@ async function checkEdge() {
   }
 }
 
+async function press(key, code) {
+  for (const type of ['keyDown', 'keyUp']) {
+    await call('Input.dispatchKeyEvent', {type, key, code: key, windowsVirtualKeyCode: code});
+  }
+}
+
+async function checkTint(mode, percent, color) {
+  if (!await evaluate(`(() => {
+    const row = document.querySelector('#choices .colored');
+    return document.querySelector('#tint-mode span').textContent === '${mode}' &&
+      document.querySelector('#tint').valueAsNumber === ${percent} &&
+      document.querySelector('#picker output').value === '${percent}%' &&
+      getComputedStyle(row).backgroundColor === '${color}';
+  })()`)) throw new Error('Unexpected picker tint for ' + mode + ' at ' + percent);
+}
+
+async function checkDrawer() {
+  await click('#tune');
+  await visible('#picker-drawer:not([inert]) #tint');
+  await checkTint('On hover', 44, 'rgb(196, 177, 242)');
+  await fill('#tint', '63');
+  await evaluate(`for (const type of ['input', 'change']) document.querySelector('#tint').dispatchEvent(new Event(type))`);
+  await click('#tint-mode');
+  await checkTint('All rows', 100, 'rgb(121, 77, 225)');
+  await click('#tune');
+  await visible('#picker:popover-open #tune[aria-expanded=false]');
+  await click('#tune');
+  await press('Escape', 27);
+  await visible('#picker:popover-open #tune[aria-expanded=false]:focus');
+  if (!await evaluate(`(() => {
+    const saved = JSON.parse(localStorage.getItem('shadetree.picker.tint'));
+    return document.querySelector('#picker-drawer').inert && Object.keys(saved).length === 3 &&
+      saved.mode === 'all' && saved.hover === 63 && saved.all === 100;
+  })()`)) throw new Error('Unexpected picker state');
+  await press('Escape', 27);
+  await until('!document.querySelector(":popover-open")', 'dismissed vehicle picker');
+}
+
+async function touch(type, css) {
+  const point = css && await evaluate(`(() => {
+    const r = ${selector(css)}.getBoundingClientRect();
+    return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+  })()`);
+  await call('Input.dispatchTouchEvent', {type, touchPoints: point ? [point] : []});
+}
+
+async function checkTouchPicker() {
+  await touch('touchStart', '#switcher');
+  await touch('touchEnd');
+  await visible('#picker:popover-open');
+  await touch('touchStart', '#tune');
+  await touch('touchEnd');
+  await visible('#picker-drawer:not([inert]) #tint');
+  await until('document.querySelector("#picker-drawer").offsetHeight >= 63', 'expanded drawer');
+  await checkTint('All rows', 100, 'rgb(121, 77, 225)');
+  await fits('touch picker');
+  if (!await evaluate(`(() => {
+    const [, white, black] = document.querySelectorAll('#choices .colored');
+    return getComputedStyle(white).color === 'rgb(23, 23, 23)' &&
+      getComputedStyle(black).color === 'rgb(232, 232, 232)' &&
+      document.querySelector('#choices').scrollHeight > document.querySelector('#choices').clientHeight;
+  })()`)) throw new Error('Expected readable light and dark rows in a scrolling list');
+  await touch('touchStart', '#switcher');
+  await touch('touchMove', '#tint');
+  await touch('touchEnd');
+  await visible('#picker:popover-open a[aria-current][href="/"]');
+  await touch('touchStart', '#switcher');
+  const bottom = await evaluate(`document.querySelector('#choices').getBoundingClientRect().bottom - 10`);
+  await call('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [{x: 85, y: bottom}]});
+  await visible('#choices a:last-child.preview');
+  await touch('touchCancel');
+  await until('document.querySelector("#choices").scrollTop === 0 && !document.querySelector(".preview")', 'canceled drag');
+  await touch('touchStart', '#switcher');
+  await touch('touchMove', '#choices .colored');
+  await visible('#choices .colored.preview');
+  await visible('#switcher .preview canvas');
+  if (!await evaluate(`document.querySelector('#switcher canvas').getContext('2d').getImageData(0, 0, 1, 1).data[3] &&
+      performance.getEntriesByType('resource').filter(e => e.name.endsWith('/content')).length === 1`)) {
+    throw new Error('Drag preview did not reuse the decoded thumbnail');
+  }
+  await touch('touchEnd');
+  await text('#vehicle', 'Test coupe');
+  await click('.masthead .brand');
+  await atHome('#vehicles a');
+}
+
+async function checkTintStorage() {
+  // Malformed values and denied storage must leave the picker usable.
+  await evaluate("localStorage.setItem('shadetree.picker.tint', '{')");
+  await navigate(origin + '/');
+  await atHome('#vehicles a');
+  await click('#switcher');
+  await checkTint('All rows', 100, 'rgb(121, 77, 225)');
+  await evaluate("localStorage.removeItem('shadetree.picker.tint')");
+  const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: "Object.defineProperty(window, 'localStorage', {get() { throw new DOMException('blocked', 'SecurityError'); }})"
+  });
+  await navigate(origin + '/');
+  await atHome('#vehicles a');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
+  await click('#switcher');
+  await click('#tune');
+  await click('#tint-mode');
+  await checkTint('On hover', 44, 'rgb(71, 52, 117)');
+  await click('#choices .colored');
+  await text('#vehicle', 'Test coupe');
+  await click('.masthead .brand');
+  await atHome('#vehicles a');
+}
+
 async function checkPicker() {
   await checkEdge();
   await visible('#switcher .mark');
   await visible('.toolbar .brand strong');
+  await evaluate("document.querySelector('#switcher').focus()");
   await click('#switcher');
   await visible('#picker .mark');
   await visible('#picker:popover-open .thumb img');
   await fits('vehicle picker');
   if (!await evaluate(`[...document.querySelectorAll('#vehicles a')].every((link, i) =>
     link.href === document.querySelectorAll('#choices a')[i]?.href)`)) throw new Error('Picker order differs from fleet');
-  await call('Input.dispatchKeyEvent', {type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
-  await call('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27});
-  await until('!document.querySelector(":popover-open")', 'dismissed vehicle picker');
-  await click('#switcher');
+  await checkDrawer();
+  await press('ArrowDown', 40);
+  await visible('#picker a[aria-current]:focus');
+  await press('End', 35);
+  await visible('#choices a:last-child:focus');
+  await press('Home', 36);
+  await visible('#picker a[href="/"]:focus');
   await click('#choices a:has(img)');
   await text('#vehicle', 'Test coupe');
   await visible('#switcher .thumb img');
   await text('#context', 'Test coupe');
-  if (!await evaluate(`['#switcher', '#choices [aria-current]'].every(selector => {
-    const thumb = document.querySelector(selector + ' .thumb');
-    return getComputedStyle(thumb).borderTopColor === 'rgb(121, 77, 225)' &&
-      getComputedStyle(thumb).borderTopStyle === 'solid';
-  })`)) throw new Error('Missing vehicle color frame');
+  if (!await evaluate(`document.querySelector('#switcher .thumb img').offsetWidth ===
+    document.querySelector('#switcher .thumb').offsetWidth`)) throw new Error('Cropped header thumbnail');
   if (!await evaluate("document.title.startsWith('Test coupe · ')")) throw new Error('Vehicle title');
   const downloads = await evaluate(`performance.getEntriesByType('resource').filter(e =>
     e.name.includes('/api/v1/media/') && e.name.endsWith('/content')).length`);
   if (downloads !== 1) throw new Error('Expected one thumbnail download');
   await fits('selected vehicle');
   await click('#switcher');
+  await visible('#picker:popover-open #tune[aria-expanded=false]');
+  await checkTint('All rows', 100, 'rgb(121, 77, 225)');
+  await click('#tune');
+  await click('#tint-mode');
+  await checkTint('On hover', 63, 'rgb(171, 143, 236)');
   await click('#choices a:not([aria-current])');
   await text('#vehicle', 'Test van');
   await visible('main');
@@ -246,7 +362,7 @@ async function check() {
   await visible('#vehicles .thumb img');
   // Keep this dashboard open across selections, as with opening links in new tabs.
   const keptBoth = await evaluate(`(() => {
-    const links = [...document.querySelectorAll('#vehicles a')];
+    const links = [...document.querySelectorAll('#vehicles a')].slice(0, 2);
     for (const link of links) {
       link.addEventListener('click', event => event.preventDefault(), {once: true});
       link.dispatchEvent(new MouseEvent('click', {cancelable: true, ctrlKey: true}));
@@ -273,9 +389,11 @@ async function check() {
   await fill('#appearance', 'dark');
   await evaluate('document.querySelector("#appearance").dispatchEvent(new Event("change"))');
   await until('document.documentElement.style.colorScheme === "dark"', 'dark appearance');
+  await evaluate("localStorage.removeItem('shadetree.picker.tint')");
   await profile('#logout');
   await atHome('#personal');
   await call('Emulation.setDeviceMetricsOverride', {width: 375, height: 812, deviceScaleFactor: 1, mobile: true});
+  await call('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
   await fits('sign-in');
   await text('form button', 'Sign in with a passkey');
   await click('#help summary');
@@ -286,6 +404,8 @@ async function check() {
   await fits('fleet');
   if (await evaluate('document.documentElement.style.colorScheme') !== 'dark') throw new Error('Lost appearance');
 
+  await checkTouchPicker();
+  await checkTintStorage();
   await checkRetired();
   await checkPreferences();
   await profile('#site-link');
@@ -414,6 +534,13 @@ async function check() {
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
   if (await evaluate("document.querySelectorAll('#files button').length") !== 3) throw new Error('Duplicate attachment');
+  await click('#switcher');
+  await click('#tune');
+  await visible('#picker-drawer:not([inert]) #tint');
+  await until('document.querySelector("#picker-drawer").offsetHeight >= 63', 'touch slider');
+  await touch('touchStart', '#tint');
+  await touch('touchEnd');
+  await until('document.querySelector("#tint").valueAsNumber === 50', 'touch tint adjustment');
   await profile('#logout');
   await atHome('#personal');
   await text('.brand', 'Test workshop');
@@ -423,6 +550,9 @@ async function check() {
   await text('form button', 'Create passkey');
   await signin();
   await text('#role', 'Viewer');
+  // Device tint survives a change of account. The viewer uses the light canvas.
+  await click('#switcher');
+  await checkTint('All rows', 50, 'rgb(188, 166, 240)');
   await security();
   await text('#browsers', 'Shared');
   await text('#browsers', 'Web browser');

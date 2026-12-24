@@ -26,6 +26,7 @@ export function report(error, target = status) {
 function lock(message) {
   if (lifetime.signal.aborted) return;
   lifetime.abort();
+  document.querySelector(':popover-open')?.hidePopover();
   $('main').replaceChildren();
   document.title = publicTitle;
   for (const group of [$('#workspace'), $('#identity')]) {

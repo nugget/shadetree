@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http/httptest"
@@ -25,7 +26,7 @@ func TestBrowserPages(t *testing.T) {
 		"/", "/app/vehicle/" + carID,
 		"/app/preferences", "/app/preferences/appearance", "/app/preferences/security",
 		"/app/settings", "/app/settings/identity", "/app/settings/contact", "/app/settings/defaults", "/app/settings/accounts",
-		"/app/vehicles.js", "/app/appearance.js",
+		"/app/vehicles.js", "/app/picker.js", "/app/picker.css", "/app/appearance.js",
 		"/app/session.js", "/app/shell.js", "/app/vehicle.js", "/app/fleet.js",
 		"/app/preferences.js", "/app/accounts.js", "/app/settings.js", "/app/styles.css",
 	} {
@@ -86,6 +87,11 @@ func TestBrowserWorkflow(t *testing.T) {
 	createdID(t, b.h, fleetPath, token, workKey(4), `{"display_name":"Test van"}`)
 	createdID(t, b.h, fleetPath, token, workKey(5),
 		`{"display_name":"Retired support truck with a very long workshop nickname","retired_on":"2001-05-05"}`)
+	// Exercise a scrolling picker with both extremes of the display palette.
+	for i, color := range []string{"#ffffff", "#000000", "#777777", "#00709e", "#ffd400", "#840010", "#335533", "#da8022", "#1f1f1f"} {
+		createdID(t, b.h, fleetPath, token, workKey(50+i),
+			fmt.Sprintf(`{"display_name":"Truck %d","display_color":%q}`, i, color))
+	}
 	file := sendFile(t, b.h, 201, token, fillKey, "file", thumbnailPNG(t))
 	attachment := createdID(t, b.h, attachmentPath, token, nextKey, `{"media_id":"`+file+`","vehicle_id":"`+id+`"}`)
 	path := fleetPath + "/" + id

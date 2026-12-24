@@ -180,6 +180,8 @@ commit messages, pull requests, issues, and release notes.
   preferences. Preserve omitted and unrelated keys on PATCH and reset
   explicit nulls. Keep the complete custom vehicle order across fleet
   changes. Selection history and the last context stay on the device.
+  Keep picker tint local to the workshop's browser profile, shared across
+  accounts. Never include vehicle or account data in that setting.
 - Keep normal API writes under the login's own grants.
   Update grants to `SESSION_USER` in numbered migrations and check them
   with a real restricted login when changing queries.

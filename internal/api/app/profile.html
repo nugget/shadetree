@@ -1,0 +1,27 @@
+{{define "module"}}<script type="module" src="/app/profile.js"></script>{{end}}
+{{define "section"}}
+<form class="stack" id="profile-picture">
+  <h2>Profile</h2>
+  <div class="actions">
+    <span class="avatar" aria-hidden="true"></span>
+    <span><strong data-person></strong><small><span data-role></span> · {{.Name}}</small></span>
+  </div>
+  <hr>
+  <h3>Profile picture</h3>
+  <p class="muted">Anyone signed in to this workshop can see your picture.</p>
+  <fieldset class="stack" disabled>
+    <p id="picture-limits" class="muted">Choose a square PNG up to 2 MiB and 2048 pixels per side.</p>
+    <div class="actions">
+      <label class="choose-picture">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1"/></svg>
+        Choose picture
+        <input id="picture-file" type="file" accept="image/png" required aria-describedby="picture-limits">
+      </label>
+      <button class="primary" hidden>Save picture</button>
+      <button type="button" class="danger" hidden>Remove picture</button>
+    </div>
+    <small id="chosen-picture" hidden></small>
+  </fieldset>
+  <p role="status"></p>
+</form>
+{{end}}

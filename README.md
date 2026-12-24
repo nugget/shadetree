@@ -29,9 +29,11 @@ and new passkey registrations use the workshop name. Signed-in clients
 can read the workshop address and contact details for work receipts.
 
 Sign in without typing a username or naming a browser. Open the profile
-menu for **Personal settings**. Choose your color scheme and set your
-[profile picture](docs/design.md#profile-pictures) under **Appearance**.
-Anyone signed in to the workshop can see your picture.
+menu for **Personal settings**. Select your name to set a
+[profile picture](docs/design.md#profile-pictures) visible to everyone
+signed in to the workshop. Choose your color scheme under **Appearance**.
+Use **Vehicle order** to sort the picker and fleet alphabetically, by
+recent use in this browser or in your own order.
 Under **Sign-in and security**, rename your current browser or a passkey
 and sign out other browsers individually. A synced passkey can sign in on a
 new browser. Revoking the passkey through the API signs out every browser
@@ -165,7 +167,7 @@ retry an uncertain submission and find the evidence again.
    enrollment, sign-in, sign-out, vehicle switching, original files and
    notes. The picker previews vehicle colors and remembers the tint in
    this browser. Personal settings cover profile pictures, color schemes,
-   signed-in browsers and passkeys. Administrators can also manage accounts,
+   vehicle order, signed-in browsers and passkeys. Administrators can also manage accounts,
    workshop settings and public artwork under site settings.
 6. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data

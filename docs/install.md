@@ -358,11 +358,23 @@ using this workshop in the same browser profile. Clearing site data
 resets them. If the browser blocks storage, changes last for this page.
 
 Select your picture or initial in the upper right to open the profile menu.
-Choose **Personal settings → Appearance** to change your color scheme or
-[profile picture](design.md#profile-pictures). **System** follows each device.
-Choose a square PNG up to 2 MiB and 2048 pixels per side, then select
-**Save picture**. Anyone signed in to the workshop can see it.
-**Remove picture** restores your initial.
+Open **Personal settings** and select your name to change your
+[profile picture](design.md#profile-pictures). Choose a square PNG up to
+2 MiB and 2048 pixels per side, then select **Save picture**. Anyone
+signed in to the workshop can see it. **Remove picture** restores your
+initial. Under **Appearance**, choose **Light**, **Dark** or **System**.
+**System** follows each device.
+
+**Vehicle order** controls both the picker and the fleet. Choose
+**Alphabetical**, **Recent** or **Custom**. The mode and custom order
+follow your account. **Recent** uses the vehicles you opened in this
+browser, including selections made in other modes.
+
+In **Custom**, drag a handle or tap it to choose a numbered position.
+With the handle focused, use the up and down arrow keys or Home and End.
+Changes save immediately. Use **Undo** before leaving the page to reverse
+a change. Switching modes keeps your custom order. Retired vehicles keep
+their places when they return to service.
 
 Administrators also see **Site settings**.
 On phones, choose a section from the list and use the settings link above it

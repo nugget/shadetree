@@ -1,36 +1,27 @@
 {{define "module"}}<script type="module" src="/app/appearance.js"></script>{{end}}
 {{define "section"}}
-<div class="stack">
-  <section class="panel stack">
-    <h2>Appearance</h2>
-    <label>Color scheme
-      <select id="appearance">
-        <option value="system">System</option>
-        <option value="light">Light</option>
-        <option value="dark">Dark</option>
-      </select>
+<section class="stack">
+  <h2>Appearance</h2>
+  <p class="muted">Choose a color scheme for your account.</p>
+  <fieldset class="segments" id="appearance">
+    <legend class="sr-only">Color scheme</legend>
+    <label>
+      <input type="radio" name="appearance" value="system">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18z"/></svg>
+      System
     </label>
-    <p class="muted">Applies to your account. System follows each device’s setting.</p>
-    <p id="appearance-status" role="status"></p>
-  </section>
-  <form class="panel stack" id="profile-picture">
-    <h2>Profile picture</h2>
-    <p class="muted">Anyone signed in to this workshop can see your picture.</p>
-    <fieldset class="stack" disabled>
-      <div class="picture-fields">
-        <span class="avatar" aria-hidden="true"></span>
-        <div>
-          <label for="picture-file">Square PNG</label>
-          <small id="picture-limits">Up to 2 MiB and 2048 pixels per side.</small>
-        </div>
-        <input id="picture-file" type="file" accept="image/png" required aria-describedby="picture-limits">
-      </div>
-      <div class="actions">
-        <button class="primary" disabled>Save picture</button>
-        <button type="button" class="danger" hidden>Remove picture</button>
-      </div>
-    </fieldset>
-    <p role="status"></p>
-  </form>
-</div>
+    <label>
+      <input type="radio" name="appearance" value="light">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg>
+      Light
+    </label>
+    <label>
+      <input type="radio" name="appearance" value="dark">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9 13A9 9 0 0 1 11 3.1a9 9 0 1 0 9.9 9.9z"/></svg>
+      Dark
+    </label>
+  </fieldset>
+  <p class="muted">System follows each device’s light or dark setting.</p>
+  <p id="appearance-status" role="status"></p>
+</section>
 {{end}}

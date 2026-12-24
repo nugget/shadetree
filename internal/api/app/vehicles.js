@@ -13,10 +13,14 @@ function recent(key) {
 
 export async function fleet(user, preferences, status = 'active') {
   const {data} = await read('vehicles?status=' + status);
+  return sortVehicles(data.vehicles, user, preferences);
+}
+
+export function sortVehicles(vehicles, user, preferences) {
   const order = preferences.vehicle_sort === 'custom' ? preferences.vehicle_order :
     preferences.vehicle_sort === 'recent' ? recent('shadetree.recent.' + user.id) : [];
   const rank = new Map(order.map((id, i) => [id, i]));
-  return data.vehicles.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) ||
+  return [...vehicles].sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity) ||
     a.display_name.localeCompare(b.display_name));
 }
 
@@ -30,19 +34,23 @@ function thumbnail(vehicle) {
   return thumb;
 }
 
+export function describeVehicle(target, vehicle) {
+  if (vehicle.display_color) {
+    target.classList.add('colored');
+    target.style.setProperty('--vehicle-color', vehicle.display_color);
+  }
+  const text = element('span');
+  text.append(element('strong', vehicle.display_name),
+    element('small', [vehicle.model_year, vehicle.make, vehicle.model].filter(Boolean).join(' ')));
+  target.append(thumbnail(vehicle), text);
+}
+
 function vehicleLink(vehicle, user, className) {
   const historyKey = 'shadetree.recent.' + user.id;
   const link = element('a', null, className);
   link.href = '/app/vehicle/' + vehicle.id;
-  if (vehicle.display_color) {
-    link.classList.add('colored');
-    link.style.setProperty('--vehicle-color', vehicle.display_color);
-  }
   if (link.pathname === location.pathname) link.setAttribute('aria-current', 'page');
-  const text = element('span');
-  text.append(element('strong', vehicle.display_name),
-    element('small', [vehicle.model_year, vehicle.make, vehicle.model].filter(Boolean).join(' ')));
-  link.append(thumbnail(vehicle), text);
+  describeVehicle(link, vehicle);
   link.onclick = () => {
     try {
       // Opening a vehicle in a new tab leaves this dashboard alive.

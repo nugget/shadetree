@@ -24,7 +24,8 @@ func TestBrowserPages(t *testing.T) {
 	off := New(nil, slog.New(slog.DiscardHandler))
 	for _, path := range []string{
 		"/", "/app/vehicle/" + carID,
-		"/app/preferences", "/app/preferences/appearance", "/app/preferences/security",
+		"/app/preferences", "/app/preferences/profile", "/app/preferences/appearance", "/app/preferences/security",
+		"/app/preferences/vehicles", "/app/profile.js", "/app/personal.js", "/app/order.js", "/app/reorder.js", "/app/settings.css",
 		"/app/settings", "/app/settings/identity", "/app/settings/contact", "/app/settings/defaults", "/app/settings/accounts",
 		"/app/vehicles.js", "/app/picker.js", "/app/picker.css", "/app/appearance.js",
 		"/app/session.js", "/app/shell.js", "/app/vehicle.js", "/app/fleet.js",

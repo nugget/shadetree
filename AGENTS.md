@@ -162,6 +162,8 @@ commit messages, pull requests, issues, and release notes.
   pages under `/app/` and enrollment links at `/api/v1/auth/`.
   Keep the workshop name linked to `/`. Group personal settings under
   `/app/preferences` and administrator settings under `/app/settings`.
+  Use the same section navigation for both groups. Join the selected
+  row to the pane on wide screens and show a separate index on phones.
   Render only public identity in embedded browser pages. Load private data
   through the protected API with the session ID discovered for that page.
   Stop pending work on a session change. Never replay it under a new login.
@@ -182,7 +184,8 @@ commit messages, pull requests, issues, and release notes.
   pictures. Require the picture's own ETag for replacement and removal.
   Preserve omitted and unrelated preference keys on PATCH and reset
   explicit nulls. Keep the complete custom vehicle order across fleet
-  changes. Selection history and the last context stay on the device.
+  changes. Keep hidden IDs in their saved slots when reordering active
+  vehicles. Selection history and the last context stay on the device.
   Keep picker tint local to the workshop's browser profile, shared across
   accounts. Never include vehicle or account data in that setting.
 - Keep normal API writes under the login's own grants.

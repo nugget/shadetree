@@ -21,17 +21,19 @@ func (s server) browserPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/auth/{$}", s.browserPage("signin/index.html", "signin/form.html"))
 	mux.HandleFunc("GET /app/vehicle/{id}", s.appPage("app/vehicle.html"))
 
-	appearance := s.appPage("app/personal.html", "app/appearance.html")
-	mux.HandleFunc("GET /app/preferences", appearance)
-	mux.HandleFunc("GET /app/preferences/appearance", appearance)
-	mux.HandleFunc("GET /app/preferences/security", s.appPage("app/personal.html", "app/security.html"))
-	identity := s.appPage("app/site.html", "app/settings.html", "app/identity.html")
+	profile := s.appPage("app/sections.html", "app/personal.html", "app/profile.html")
+	mux.HandleFunc("GET /app/preferences", profile)
+	mux.HandleFunc("GET /app/preferences/profile", profile)
+	for _, section := range []string{"appearance", "vehicles", "security"} {
+		mux.HandleFunc("GET /app/preferences/"+section, s.appPage("app/sections.html", "app/personal.html", "app/"+section+".html"))
+	}
+	identity := s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/identity.html")
 	mux.HandleFunc("GET /app/settings", identity)
 	mux.HandleFunc("GET /app/settings/identity", identity)
 	for _, section := range []string{"contact", "defaults"} {
-		mux.HandleFunc("GET /app/settings/"+section, s.appPage("app/site.html", "app/settings.html", "app/"+section+".html"))
+		mux.HandleFunc("GET /app/settings/"+section, s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/"+section+".html"))
 	}
-	mux.HandleFunc("GET /app/settings/accounts", s.appPage("app/site.html", "app/accounts.html"))
+	mux.HandleFunc("GET /app/settings/accounts", s.appPage("app/sections.html", "app/site.html", "app/accounts.html"))
 	mux.HandleFunc("GET /app/accounts", s.public(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/app/settings/accounts", http.StatusPermanentRedirect)
 	}))
@@ -39,7 +41,11 @@ func (s server) browserPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/auth/auth.js", browserAsset("signin/auth.js", "text/javascript"))
 	mux.HandleFunc("GET /app/styles.css", browserAsset("app/styles.css", "text/css"))
 	mux.HandleFunc("GET /app/picker.css", browserAsset("app/picker.css", "text/css"))
-	for _, name := range []string{"session", "shell", "vehicles", "picker", "fleet", "vehicle", "appearance", "preferences", "accounts", "settings"} {
+	mux.HandleFunc("GET /app/settings.css", browserAsset("app/settings.css", "text/css"))
+	for _, name := range []string{
+		"session", "shell", "vehicles", "picker", "fleet", "vehicle", "personal", "profile",
+		"appearance", "preferences", "order", "reorder", "accounts", "settings",
+	} {
 		path := "app/" + name + ".js"
 		mux.HandleFunc("GET /"+path, browserAsset(path, "text/javascript"))
 	}

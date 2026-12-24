@@ -361,10 +361,132 @@ async function checkPictureEditor() {
   await selectPNG('#profile-picture input', 32);
   await click('#profile-picture .primary');
   await text('#profile-picture [role=status]', 'changed');
-  await navigate(origin + '/app/preferences/appearance');
+  await navigate(origin + '/app/preferences/profile');
   await visible('#profile-picture input:enabled');
   if (await evaluate('!!document.querySelector(".avatar img")')) throw new Error('Stale picture saved');
   await savePicture(96);
+}
+
+async function checkJoined() {
+  if (!await evaluate(`(() => {
+    const current = document.querySelector('.sections a[aria-current]');
+    const pane = document.querySelector('.detail');
+    return Math.abs(current.getBoundingClientRect().right - pane.getBoundingClientRect().left - 1) < 1 &&
+      getComputedStyle(current).backgroundColor === getComputedStyle(pane).backgroundColor &&
+      getComputedStyle(current).boxShadow === 'none';
+  })()`)) throw new Error('Selected settings section does not join its pane');
+}
+
+const grip = n => '#order-list li:nth-child(' + n + ') button';
+const ordered = (n, name) => text('#order-list:not([inert]) li:nth-child(' + n + ') strong', name);
+async function mode(value) {
+  await click('#modes input[value=' + value + ']');
+  await visible('#modes:enabled input[value=' + value + ']:checked');
+}
+
+async function checkOrder() {
+  await section('vehicles');
+  await checkJoined();
+  await ordered(1, 'Test van');
+  await visible('#order-list .thumb img');
+  await fits('wide vehicle order');
+  await mode('alphabetical');
+  await ordered(1, 'Test coupe');
+  await mode('custom');
+  await ordered(1, 'Test coupe');
+  await ordered(3, 'Truck 0');
+
+  await click(grip(1));
+  await click('#positions:popover-open button:last-child');
+  await ordered(11, 'Test coupe');
+  await click('#undo');
+  await ordered(1, 'Test coupe');
+  await evaluate(selector(grip(1)) + '.focus()');
+  await press('ArrowDown', 40);
+  await ordered(2, 'Test coupe');
+  await visible(grip(2) + ':focus');
+  await press('Home', 36);
+  await ordered(1, 'Test coupe');
+
+  const mouse = async (type, n) => {
+    const point = await evaluate(`(() => {
+      const rect = ${selector(grip(n))}.getBoundingClientRect();
+      return {x: rect.x + rect.width / 2, y: rect.y + rect.height / 2};
+    })()`);
+    await call('Input.dispatchMouseEvent', {type, ...point, button: 'left', clickCount: 1,
+      buttons: type === 'mouseReleased' ? 0 : 1});
+    return point;
+  };
+  await mouse('mousePressed', 1);
+  const point = await mouse('mouseMoved', 3);
+  await visible('#order-list .lift');
+  await call('Input.dispatchMouseEvent', {type: 'mouseReleased', ...point, button: 'left', clickCount: 1});
+  await ordered(3, 'Test coupe');
+  if (await evaluate('!!document.querySelector("#positions:popover-open")')) throw new Error('Drag opened position chooser');
+  await mode('recent');
+  await ordered(1, 'Test van');
+  await mode('custom');
+  await ordered(3, 'Test coupe');
+  await click('.brand');
+  await atHome('#vehicles a');
+  await text('#vehicles a:nth-child(3)', 'Test coupe');
+  await text('#choices a:nth-child(3)', 'Test coupe');
+  // A retired vehicle retains its slot while the active fleet changes around it.
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const saved = (await read('me/preferences')).data;
+    const retired = (await read('vehicles?status=retired')).data.vehicles[0].id;
+    const ids = [...document.querySelectorAll('#vehicles a')].map(a => a.pathname.split('/').pop());
+    ids.splice(1, 0, retired);
+    return saved.appearance === 'dark' && saved.vehicle_sort === 'custom' &&
+      JSON.stringify(ids) === JSON.stringify(saved.vehicle_order);
+  })`)) throw new Error('Custom order lost hidden IDs, unranked vehicles or appearance');
+
+  await profile('a[href="/app/preferences"]');
+  await section('vehicles');
+  await ordered(3, 'Test coupe');
+  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const {version} = await read('me/preferences');
+    await request('me/preferences', {method: 'PATCH', version, value: {vehicle_sort: 'recent'}});
+  })`);
+  await click(grip(1));
+  await click('#positions button:nth-child(2)');
+  await text('#order-status', 'changed');
+  await ordered(1, 'Test van');
+}
+
+async function checkTouchOrder() {
+  await profile('a[href="/app/preferences"]');
+  await text('#order-summary', 'Recent');
+  await section('vehicles');
+  await mode('custom');
+  await ordered(3, 'Test coupe');
+  await fits('phone vehicle order');
+  const edge = await evaluate(`(() => {
+    const rect = document.querySelector('#order-list').getBoundingClientRect();
+    return {x: rect.right - 20, y: Math.min(rect.bottom, innerHeight) - 5};
+  })()`);
+  await touch('touchStart', grip(1));
+  await call('Input.dispatchTouchEvent', {type: 'touchMove', touchPoints: [edge]});
+  await until('document.querySelector("#order-list").scrollTop > 50', 'scroll during drag');
+  await touch('touchCancel');
+  await until('!document.querySelector("#order-list .lift")', 'cancelled drag');
+  await evaluate('document.querySelector("#order-list").scrollTop = 0');
+  await ordered(1, 'Test van');
+  await touch('touchStart', grip(1));
+  await touch('touchMove', grip(3));
+  await visible('#order-list .lift');
+  await touch('touchEnd');
+  await ordered(3, 'Test van');
+  await touch('touchStart', grip(3));
+  await touch('touchEnd');
+  await visible('#positions:popover-open');
+  await fits('phone position chooser');
+  await click('#positions button:first-child');
+  await ordered(1, 'Test van');
+  await mode('recent');
+  await ordered(1, 'Test coupe');
+  await click('.settings-home');
+  await text('#order-summary', 'Recent');
 }
 
 async function checkPreferences() {
@@ -402,6 +524,7 @@ async function checkPreferences() {
   await text('#passkeys', 'Workshop key');
   await click('[aria-label="Sign out Lift 2"]');
   await text('#status', 'Signed out Lift 2');
+  await text('#access-summary', '1 browser · 1 passkey');
   await click('.masthead .brand');
   await atHome('#vehicles a');
   await security();
@@ -445,7 +568,10 @@ async function check() {
   // history recorded on this device before that preference changed.
   await evaluate(`import('/app/shell.js').then(async ({request, read}) => {
     const {version} = await read('me/preferences');
-    await request('me/preferences', {method: 'PATCH', version, value: {vehicle_sort: 'recent'}});
+    const [coupe, van] = (await read('vehicles?status=active')).data.vehicles;
+    const [truck] = (await read('vehicles?status=retired')).data.vehicles;
+    await request('me/preferences', {method: 'PATCH', version,
+      value: {vehicle_sort: 'recent', vehicle_order: [coupe.id, truck.id, van.id]}});
   })`);
   await click('.masthead .brand');
   await text('#vehicles a', 'Test van');
@@ -453,12 +579,16 @@ async function check() {
   await checkPicker();
   await profile('a[href="/app/preferences"]');
   await visible('.sections');
-  await visible('#appearance');
+  await visible('#profile-picture');
   await fits('wide settings');
+  await checkJoined();
   await checkPictureEditor();
-  await fill('#appearance', 'dark');
-  await evaluate('document.querySelector("#appearance").dispatchEvent(new Event("change"))');
+  await section('appearance');
+  await checkJoined();
+  await click('#appearance input[value=dark]');
+  await text('#theme-summary', 'Dark');
   await until('document.documentElement.style.colorScheme === "dark"', 'dark appearance');
+  await checkOrder();
   await evaluate("localStorage.removeItem('shadetree.picker.tint')");
   await profile('#logout');
   await atHome('#personal');
@@ -482,6 +612,7 @@ async function check() {
   await checkTouchPicker();
   await checkTintStorage();
   await checkRetired();
+  await checkTouchOrder();
   await checkPreferences();
   await profile('#site-link');
   await visible('.sections');
@@ -621,7 +752,13 @@ async function check() {
   await click('#switcher');
   await checkTint('All rows', 50, 'rgb(188, 166, 240)');
   await profile('a[href="/app/preferences"]');
-  await section('appearance');
+  await section('vehicles');
+  await text('#order-summary', 'Alphabetical');
+  await mode('recent');
+  await ordered(1, 'Test coupe');
+  await click('.settings-home');
+  await text('#order-summary', 'Recent');
+  await section('profile');
   await savePicture(128);
   await fits('viewer profile picture');
   await security();

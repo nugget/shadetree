@@ -12,6 +12,7 @@
   <title>{{template "title"}} · {{.Name}}</title>
   <link rel="stylesheet" href="/app/styles.css">
   <link rel="stylesheet" href="/app/picker.css">
+  {{block "styles" .}}{{end}}
   <style>
     :root { --accent: {{.AccentColor}}; }
     .primary { color: {{foreground .AccentColor}}; }

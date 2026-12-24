@@ -1,0 +1,168 @@
+/* Both settings groups use the same inset for the pane and the gutter. */
+.settings {
+  --inset: clamp(1.125rem, 2.5vw, 1.5rem);
+  --corner: .8rem;
+  display: grid; grid-template-columns: clamp(13rem, 23vw, 14rem) minmax(0, 1fr);
+  gap: var(--inset);
+}
+.settings-home { display: none; }
+.sections { display: grid; gap: .25rem; align-content: start; padding-block: calc(var(--inset) + 1px); }
+.sections h1, .detail h2 { font-size: 1.25rem; letter-spacing: -.03em; }
+.sections h1 { margin: 0 0 .625rem .625rem; }
+.sections a {
+  min-height: 3.5rem; border: 1px solid transparent; border-radius: var(--corner);
+  gap: .6875rem; padding: .4375rem .625rem; font-size: .9rem;
+}
+.sections a:not([aria-current]) { font-weight: 470; }
+.sections a strong { font-weight: inherit; }
+.sections small { margin-top: .125rem; font-size: .78rem; line-height: 1.35; }
+.sections .avatar { width: 2rem; height: 2rem; font-size: .875rem; }
+.sections svg, .detail svg {
+  flex: none; width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.sections svg { margin-inline: .375rem; }
+.detail {
+  border: 1px solid var(--line); border-radius: var(--corner); background: var(--surface);
+  padding: var(--inset);
+}
+.detail :is(h2, h3, .row) + p.muted { margin-top: -.65rem; }
+.detail fieldset { padding: 0; border: none; min-inline-size: 0; }
+.detail #art { margin-top: .5rem; }
+#profile-picture .avatar { width: 4rem; height: 4rem; font-size: 1.5rem; }
+#profile-picture .actions > span:last-child { flex: 1; }
+.choose-picture {
+  display: inline-flex; align-items: center; gap: .4rem; position: relative; overflow: hidden;
+  padding: .58rem .8rem; background: var(--surface); border: 1px solid var(--line); border-radius: .5rem;
+}
+.choose-picture:hover { background: var(--highlight); border-color: var(--edge); }
+.choose-picture:has(:focus-visible) { outline: 3px solid var(--link); outline-offset: 3px; }
+.choose-picture #picture-file { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+
+/* The active link covers one pixel of the pane border. Two quarter circles
+   continue that border around the join without shifting the label. */
+@media (width > 42rem) {
+  .sections a[aria-current] {
+    position: relative; z-index: 1;
+    width: calc(100% + var(--inset) + 1px);
+    background: var(--surface); border-color: var(--line); border-right: 0;
+    border-radius: var(--corner) 0 0 var(--corner);
+    padding-right: calc(.625rem + var(--inset) + 2px);
+  }
+  .sections a[aria-current]::before, .sections a[aria-current]::after {
+    content: ''; position: absolute; right: 0; width: var(--corner); height: var(--corner); pointer-events: none;
+    background: radial-gradient(circle at top left, transparent calc(var(--corner) - 1.5px),
+      var(--line) calc(var(--corner) - 1px), var(--line) calc(var(--corner) - .5px), var(--surface) var(--corner));
+  }
+  .sections a[aria-current]::before { bottom: 100%; }
+  .sections a[aria-current]::after { top: 100%; transform: scaleY(-1); }
+}
+
+/* On a phone the list and the selected pane occupy separate screens. */
+@media (max-width: 42rem) {
+  :root:has(.settings) { background: light-dark(white, #181818); }
+  .settings { display: block; }
+  .settings.index .detail, .settings:not(.index) .sections { display: none; }
+  .settings:not(.index) .settings-home {
+    display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem;
+    margin: -.5rem 0 .5rem; text-decoration: none; font-weight: 550; font-size: .9rem;
+  }
+  .settings-home span { font-size: 1.5rem; }
+  .sections { padding: 0; gap: 0; }
+  .sections h1 { margin: 0 0 1rem; font-size: 1.55rem; }
+  .sections a {
+    border: none; border-radius: 0; min-height: 4rem; padding-inline: 0; font-size: .94rem;
+  }
+  .sections a + a { border-top: 1px solid var(--line); }
+  .sections a::after { content: '›'; margin-left: auto; color: var(--quiet); font-size: 1.4rem; }
+  .detail { border: none; padding: 0; background: none; }
+}
+
+.detail .segments {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .125rem;
+  padding: .1875rem; background: light-dark(#efefef, #151515); border-radius: .625rem;
+}
+.segments label {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: .4rem;
+  padding: .25rem; border-radius: .4375rem; min-height: 2.125rem;
+  font-size: clamp(.76rem, 2vw, .875rem); font-weight: 475; color: var(--quiet);
+}
+#appearance label { flex-direction: column; min-height: 4rem; }
+.segments input[type=radio] { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.segments label:has(:checked) {
+  background: light-dark(white, #454545); color: var(--ink); font-weight: 625; box-shadow: 0 1px 4px #0002;
+}
+.segments label:has(:focus-visible) { outline: 2px solid var(--ink); }
+@media (pointer: coarse) {
+  .segments label { min-height: 2.75rem; }
+}
+@media (forced-colors: active) {
+  .segments label:has(:checked) { border: 2px solid Highlight; }
+}
+
+#order > .row { gap: .4rem; }
+#range, .position { font-size: .78rem; color: var(--quiet); font-variant-numeric: tabular-nums; }
+#undo {
+  display: flex; align-items: center; gap: .3rem; background: none; border: 0;
+  font-size: .875rem; padding: .6rem .25rem; margin-block: -.6rem;
+}
+#undo svg { width: 1rem; height: 1rem; }
+#undo:hover { text-decoration: underline; }
+#order-help { font-size: .82rem; }
+#order-status:not(.error) { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; padding: 0; }
+#order-list {
+  margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; overflow-anchor: none; border-top: 1px solid var(--line);
+  max-height: clamp(11.25rem, 100dvh - 22rem, 26.25rem); isolation: isolate;
+}
+.order-row {
+  --space: clamp(.625rem, 1.8vw, 1rem);
+  display: flex; position: relative; align-items: center; gap: var(--space);
+  height: 3.75rem; border-radius: .5rem; user-select: none; -webkit-user-select: none;
+}
+.order-row:not(:last-child, .lift)::after {
+  content: ''; position: absolute; inset: auto 0 0 calc(3.375rem + 2 * var(--space));
+  height: 1px; background: light-dark(#ebebeb, #323232);
+}
+.position { flex: 0 0 1.125rem; text-align: right; }
+.order-row .thumb { width: 2.25rem; height: 2.25rem; font-size: .8rem; --radius: .5rem; }
+.order-row .thumb + span { flex: 1; font-size: .875rem; }
+.order-row :is(strong, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.order-row small { font-size: .78rem; margin-top: .1rem; }
+.handle {
+  flex: none; width: 2.75rem; height: 2.75rem; padding: 0; display: grid; place-items: center;
+  touch-action: none; cursor: grab; background: none; border: 0; color: var(--quiet);
+  -webkit-touch-callout: none; outline-offset: -3px;
+}
+.handle svg { stroke-width: 2.15; }
+.handle:hover, .handle[aria-expanded=true] { background: var(--selected); color: var(--ink); }
+.order-row.lift {
+  z-index: 1; box-shadow: 0 5px 18px #0003, inset 0 0 0 1px var(--line); background: var(--surface);
+}
+.moving .handle { cursor: grabbing; }
+@media (hover: hover) {
+  #order-list:not(.moving) .order-row:hover {
+    background: color-mix(in srgb, var(--vehicle-color, var(--ink)) 10%, transparent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .moving .order-row:not(.lift) { transition: transform .14s ease; }
+}
+#positions {
+  width: 14.25rem; padding: .625rem; max-height: min(18rem, 100dvh - 1rem);
+  max-width: calc(100% - 1rem);
+}
+#positions h3 { font-size: .85rem; padding: .25rem .35rem .6rem; }
+#positions div { display: grid; grid-template-columns: repeat(4, 1fr); gap: .2rem; }
+#positions button {
+  padding: 0; min-height: 2.75rem; border: none; font-variant-numeric: tabular-nums; outline-offset: -4px;
+}
+#positions button:focus-visible { outline: 2px solid currentColor; }
+#positions [aria-pressed=true] { background: var(--ink); color: var(--surface); }
+@media (max-width: 42rem) {
+  #order-list { max-height: clamp(11.25rem, 100dvh - 22rem, 22.5rem); }
+  .order-row small { font-size: .73rem; }
+}
+@media (max-width: 22rem) {
+  #order:has(#undo:not([hidden])) #range { display: none; }
+}

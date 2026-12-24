@@ -1,4 +1,5 @@
-import {$, element, read, report, request, start} from './shell.js';
+import {$, element, report, request} from './shell.js';
+import {accessSummary, startPersonal} from './personal.js';
 
 const dialog = $('#rename');
 const form = $('#rename form');
@@ -83,6 +84,7 @@ function entry(item, browser) {
       await request(path, {method: 'DELETE'});
       if (!row.isConnected) return;
       row.remove();
+      accessSummary($('#browsers').childElementCount, $('#passkeys').childElementCount);
       $('#status').classList.remove('error');
       $('#status').textContent = 'Signed out ' + item.name + '.';
     } catch (error) {
@@ -93,9 +95,8 @@ function entry(item, browser) {
   return row;
 }
 
-start(async () => {
-  const [browsers, keys] = await Promise.all([read('me/sessions'), read('me/passkeys')]);
-  const sessions = browsers.data.sessions.sort((a, b) => Number(b.current) - Number(a.current));
+startPersonal((user, preferences, {sessions, passkeys}) => {
+  sessions.sort((a, b) => Number(b.current) - Number(a.current));
   $('#browsers').replaceChildren(...sessions.map(session => entry(session, true)));
-  $('#passkeys').replaceChildren(...keys.data.passkeys.map(key => entry(key, false)));
+  $('#passkeys').replaceChildren(...passkeys.map(key => entry(key, false)));
 });

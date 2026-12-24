@@ -1,0 +1,11 @@
+{{define "styles"}}<link rel="stylesheet" href="/app/settings.css">{{end}}
+{{define "content"}}
+<div class="settings">
+  <a class="settings-home" href="{{template "index"}}"><span aria-hidden="true">‹</span> {{template "title"}}</a>
+  <nav class="sections" aria-label="{{template "title"}}">
+    <h1>{{template "title"}}</h1>
+    {{template "links" .}}
+  </nav>
+  <div class="detail">{{template "section" .}}</div>
+</div>
+{{end}}

@@ -327,14 +327,15 @@ accounts on this origin. Only an explicit adjustment writes the key.
 Vehicle order and account appearance remain [personal preferences](#personal-preferences).
 
 The profile menu opens two groups of settings. Each section has its own URL.
-Wide screens show the first section alongside the group index. Phones show
-the index first. The header links back to the vehicle or fleet in this tab.
+On wide screens the selected row joins the section pane. Opening a group
+selects its first section. Phones show the index first and open each
+section on its own. The header links back to the vehicle or fleet in this tab.
 The browser stores the vehicle ID locally by account and reads the current
 name through the authenticated API. The engine outline has no data source yet.
 
 | Group | Section paths |
 | --- | --- |
-| Personal settings · `/app/preferences` | `/appearance`, `/security` |
+| Personal settings · `/app/preferences` | `/profile`, `/appearance`, `/vehicles`, `/security` |
 | Site settings · `/app/settings` (administrators) | `/identity`, `/contact`, `/defaults`, `/accounts` |
 
 Append the section path to its group path. The old `/app/accounts` link
@@ -423,9 +424,10 @@ another tab. The next sign-in replaces the unusable cookie.
 ### Profile pictures
 
 All roles can set their own profile picture. Anyone signed in can see it.
-The header shows the account's initial until the picture loads. Under
-**Personal settings → Appearance**, the header and editor share one
-authenticated read of `/me/picture` and refresh after a change.
+The header shows the account's initial until the picture loads. Select
+your name in **Personal settings** to edit the picture. The header,
+settings index and editor share one authenticated read of `/me/picture`
+and refresh after a change.
 
 When a picture is available, `GET /api/v1/me`, the technician directory and
 the administrator's user list and detail responses include `picture_url`.
@@ -497,6 +499,10 @@ result. Append unranked vehicles in fleet order. A supplied `vehicle_order`
 replaces the whole sequence. When dragging visible vehicles, keep hidden
 IDs in their saved slots. For example, if B is retired and the saved
 sequence is A, B, C, swapping A and C saves C, B, A.
+
+**Personal settings → Vehicle order** saves each mode change or move
+immediately. **Undo** is available while the page stays open. It uses
+the same version check as a move. Switching modes preserves the custom order.
 
 Remember the last context (the workshop or a vehicle) on the device
 across restarts. Also keep a local list of explicit vehicle selections,

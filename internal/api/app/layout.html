@@ -46,7 +46,7 @@
                   <span aria-hidden="true"></span>
                   <input id="tint" class="tint" type="range" min="0" max="100" step="1" autocomplete="off" aria-label="Row tint">
                 </div>
-                <button id="tint-mode" class="tint-mode" type="button" aria-pressed="false" aria-label="Tint only on hover or focus">
+                <button id="tint-mode" class="tint-mode" type="button">
                   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h.2M4 12h.2M4 18h.2" stroke-width="3"/><path d="M9 6h11M9 12h11M9 18h11"/></svg>
                   <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8 5 13 2.5-5.5L21 13z" fill="currentColor"/><path d="M8 2v2M4 4l1.5 1.5M2 8h2M11 5l2-2M3 13l2-2"/></svg>
                   <span>All rows</span>
@@ -61,7 +61,7 @@
           <img class="mark" src="{{.LogomarkURL}}" alt=""><span class="context-label">Fleet</span>
         </a>
       </div>
-      <a class="brand" href="/" aria-label="{{.Name}} home">
+      <a class="brand" href="/" title="{{.Name}} home">
         <strong>{{.Name}}</strong><span>{{.ShortName}}</span>
       </a>
       <div id="identity" class="identity" hidden>

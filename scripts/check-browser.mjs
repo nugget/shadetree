@@ -5,6 +5,9 @@ import {readFileSync} from 'node:fs';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 
+const axe = readFileSync(new URL('../tools/_web/node_modules/axe-core/axe.min.js', import.meta.url), 'utf8');
+const failures = new Set();
+const desktop = {width: 2560, height: 1440, deviceScaleFactor: 2, mobile: false};
 const invitation = readFileSync(0, 'utf8');
 const {origin} = new URL(invitation);
 const browser = spawn(process.env.SHADETREE_TEST_CHROME, [
@@ -31,6 +34,11 @@ browser.stdio[4].setEncoding('utf8').on('data', data => {
   incoming = messages.pop();
   for (const message of messages) {
     const event = JSON.parse(message);
+    if (event.method === 'Runtime.exceptionThrown') {
+      const {url, lineNumber, columnNumber} = event.params.exceptionDetails;
+      const file = url?.match(/\/([a-z-]+\.js)$/)?.[1] || 'page';
+      failures.add('Uncaught browser exception in ' + file + ':' + (lineNumber + 1) + ':' + (columnNumber + 1));
+    }
     if (event.method === 'Page.javascriptDialogOpening') call('Page.handleJavaScriptDialog', {accept: true});
     const listener = pending.get(event.id);
     if (!listener) continue;
@@ -75,10 +83,25 @@ const text = (css, value) => until(selector(css) + '?.textContent.includes(' + J
 
 async function fits(page) {
   if (await evaluate(`document.documentElement.scrollWidth > innerWidth ||
-    [...document.querySelectorAll("dialog[open], :popover-open")].some(d =>
-      d.scrollWidth > d.clientWidth || d.getBoundingClientRect().right > innerWidth)`)) {
+    [...document.querySelectorAll("dialog[open], :popover-open")].some(d => {
+      const bounds = d.getBoundingClientRect();
+      return d.scrollWidth > d.clientWidth || bounds.left < 0 || bounds.right > innerWidth;
+    })`)) {
     throw new Error('Horizontal overflow in ' + page);
   }
+}
+
+// Run against the rendered document, including any open dialog or popover.
+// Return rule IDs and selectors only. Page text may contain a one-time link.
+async function checkPage(page) {
+  await fits(page);
+  if (!await evaluate('!!window.axe')) await evaluate(axe + '\nvoid 0');
+  const problems = await evaluate(`axe.run(document, {
+    runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']},
+    resultTypes: ['violations']
+  }).then(result => result.violations.flatMap(rule =>
+    rule.nodes.map(node => rule.id + ' on ' + node.target.join(' '))))`);
+  for (const problem of problems) failures.add(page + ': ' + problem);
 }
 
 async function atHome(css) {
@@ -145,18 +168,26 @@ async function press(key, code) {
 }
 
 async function checkTint(mode, percent, color) {
-  if (!await evaluate(`(() => {
-    const row = document.querySelector('#choices .colored');
-    return document.querySelector('#tint-mode span').textContent === '${mode}' &&
-      document.querySelector('#tint').valueAsNumber === ${percent} &&
-      document.querySelector('#picker output').value === '${percent}%' &&
-      getComputedStyle(row).backgroundColor === '${color}';
-  })()`)) throw new Error('Unexpected picker tint for ' + mode + ' at ' + percent);
+  const actual = await evaluate(`({
+    mode: document.querySelector('#tint-mode span').textContent,
+    percent: document.querySelector('#tint').valueAsNumber,
+    output: document.querySelector('#picker output').value,
+    color: getComputedStyle(document.querySelector('#choices .colored')).backgroundColor
+  })`);
+  if (actual.mode !== mode || actual.percent !== percent || actual.output !== percent + '%' || actual.color !== color) {
+    throw new Error(`Expected ${mode} at ${percent}% (${color}), got ${JSON.stringify(actual)}`);
+  }
 }
 
 async function checkDrawer() {
   await click('#tune');
   await visible('#picker-drawer:not([inert]) #tint');
+  // Headless Chrome can report no hover even at desktop dimensions.
+  // Check its input-based default before exercising both modes.
+  if (!await evaluate("matchMedia('(hover: hover)').matches")) {
+    await checkTint('All rows', 100, 'rgb(121, 77, 225)');
+    await click('#tint-mode');
+  }
   await checkTint('On hover', 44, 'rgb(196, 177, 242)');
   await fill('#tint', '63');
   await evaluate(`for (const type of ['input', 'change']) document.querySelector('#tint').dispatchEvent(new Event(type))`);
@@ -193,7 +224,7 @@ async function checkTouchPicker() {
   await visible('#picker-drawer:not([inert]) #tint');
   await until('document.querySelector("#picker-drawer").offsetHeight >= 63', 'expanded drawer');
   await checkTint('All rows', 100, 'rgb(121, 77, 225)');
-  await fits('touch picker');
+  await checkPage('touch picker');
   await checkCurrentRow();
   if (!await evaluate(`(() => {
     const [, white, black] = document.querySelectorAll('#choices .colored');
@@ -257,7 +288,7 @@ async function checkPicker() {
   await click('#switcher');
   await visible('#picker .mark');
   await visible('#picker:popover-open .thumb img');
-  await fits('vehicle picker');
+  await checkPage('vehicle picker');
   if (!await evaluate(`[...document.querySelectorAll('#vehicles a')].every((link, i) =>
     link.href === document.querySelectorAll('#choices a')[i]?.href)`)) throw new Error('Picker order differs from fleet');
   await checkDrawer();
@@ -333,7 +364,7 @@ async function checkVehicleColor() {
   const original = await record();
   if (!original.notes || !original.thumbnail_attachment_id) throw new Error('Expected full profile fixture');
   await open();
-  await fits('vehicle color editor');
+  await checkPage('vehicle color editor');
   await input(picker, '#000000');
   await click('#cancel-color');
   await open();
@@ -457,6 +488,25 @@ async function checkJoined() {
   })()`)) throw new Error('Selected settings section does not join its pane');
 }
 
+// Check the settings breakpoint on both sides, including an editor with
+// enough vehicles to scroll and a visible Undo button.
+async function checkWidths() {
+  for (const width of [320, 375, 672, 673, 768, 1024]) {
+    await call('Emulation.setDeviceMetricsOverride', {width, height: 812, deviceScaleFactor: 1, mobile: false});
+    await fits('vehicle order at ' + width);
+    const wide = width > 672;
+    if (!await evaluate(`innerWidth === ${width} &&
+      !!document.querySelector('.sections').offsetWidth === ${wide} &&
+      !!document.querySelector('.settings-home').offsetWidth !== ${wide} &&
+      document.querySelector('.detail').offsetWidth > 0 &&
+      [...document.querySelectorAll('#modes label, .order-row, .toolbar')].every(e => e.scrollWidth <= e.clientWidth)`)) {
+      throw new Error('Clipped controls or incorrect settings layout at ' + width);
+    }
+    if (wide) await checkJoined();
+  }
+  await call('Emulation.setDeviceMetricsOverride', desktop);
+}
+
 // Reuse the real control outside the settings pane with a different option
 // count. An inline chart inside the pane must keep its own dimensions.
 async function checkComponents() {
@@ -493,12 +543,16 @@ async function checkOrder() {
   await checkComponents();
   await ordered(1, 'Test van');
   await visible('#order-list .thumb img');
-  await fits('wide vehicle order');
+  await checkPage('wide vehicle order');
+  await evaluate('document.querySelector("#modes input:checked").focus()');
+  await press('Tab', 9);
+  await visible('#order-list:focus');
   await mode('alphabetical');
   await ordered(1, 'Test coupe');
   await mode('custom');
   await ordered(1, 'Test coupe');
   await ordered(3, 'Truck 0');
+  await checkWidths();
 
   await click(grip(1));
   await click('#positions:popover-open button:last-child');
@@ -564,7 +618,7 @@ async function checkTouchOrder() {
   await section('vehicles');
   await mode('custom');
   await ordered(3, 'Test coupe');
-  await fits('phone vehicle order');
+  await checkPage('phone vehicle order');
   const edge = await evaluate(`(() => {
     const rect = document.querySelector('#order-list').getBoundingClientRect();
     return {x: rect.right - 20, y: Math.min(rect.bottom, innerHeight) - 5};
@@ -581,10 +635,17 @@ async function checkTouchOrder() {
   await visible('#order-list .lift');
   await touch('touchEnd');
   await ordered(3, 'Test van');
+
+  // Confirm the drop persisted and start the tap in a fresh document.
+  // A tap at the drop point can be suppressed as part of the drag.
+  await click('.settings-home');
+  await section('vehicles');
+  await ordered(3, 'Test van');
+  await visible(grip(3));
   await touch('touchStart', grip(3));
   await touch('touchEnd');
   await visible('#positions:popover-open');
-  await fits('phone position chooser');
+  await checkPage('phone position chooser');
   await click('#positions button:first-child');
   await ordered(1, 'Test van');
   await mode('recent');
@@ -599,7 +660,7 @@ async function checkPreferences() {
   await text('#browsers', 'Shared');
   await text('#browsers', 'Safari on iPhone');
   await text('#passkeys', 'Passkey ·');
-  await fits('preferences');
+  await checkPage('preferences');
 
   await click('#browsers button');
   await fill('#label', '   ');
@@ -641,7 +702,8 @@ async function check() {
   const {targetId} = await call('Target.createTarget', {url: 'about:blank'});
   ({sessionId} = await call('Target.attachToTarget', {targetId, flatten: true}));
   await call('Page.enable');
-  await call('Emulation.setDeviceMetricsOverride', {width: 2560, height: 1440, deviceScaleFactor: 2, mobile: false});
+  await call('Runtime.enable');
+  await call('Emulation.setDeviceMetricsOverride', desktop);
   await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: 'light'}]});
   await call('WebAuthn.enable');
   await call('WebAuthn.addVirtualAuthenticator', {options: {
@@ -653,6 +715,7 @@ async function check() {
   await navigate(invitation);
   await visible('#recovery');
   await text('form button', 'Create passkey');
+  await checkPage('enrollment');
   if (await evaluate('!!location.hash')) throw new Error('Link remained visible');
   await signin();
   await visible('#vehicles .thumb img');
@@ -684,7 +747,7 @@ async function check() {
   await profile('a[href="/app/preferences"]');
   await visible('.sections');
   await visible('#profile-picture');
-  await fits('wide settings');
+  await checkPage('wide settings');
   await checkJoined();
   await checkPictureEditor();
   await section('appearance');
@@ -698,14 +761,14 @@ async function check() {
   await atHome('#personal');
   await call('Emulation.setDeviceMetricsOverride', {width: 375, height: 812, deviceScaleFactor: 1, mobile: true});
   await call('Emulation.setTouchEmulationEnabled', {enabled: true, maxTouchPoints: 5});
-  await fits('sign-in');
+  await checkPage('sign-in');
   await text('form button', 'Sign in with a passkey');
   await click('#help summary');
   await fits('sign-in help');
   // Exercise label generation only. The underlying browser is still Chromium.
   await call('Emulation.setUserAgentOverride', {userAgent: 'Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari/604.1'});
   await signin();
-  await fits('fleet');
+  await checkPage('fleet');
   await visible('#avatar img');
   if (!await evaluate(`document.querySelector('#avatar img').naturalWidth === 96 &&
     performance.getEntriesByType('resource').filter(e => e.name.endsWith('/me/picture')).length === 1`)) {
@@ -727,7 +790,7 @@ async function check() {
   await fill('[name=role]', 'member');
   await click('#save');
   await text('#account-heading', 'helper');
-  await fits('account editor');
+  await checkPage('account editor');
   await fill('[name=display_name]', 'Helper');
   await fill('[name=role]', 'viewer');
   await click('#save');
@@ -756,7 +819,7 @@ async function check() {
   await click('.settings-home');
   await section('identity');
   await visible('#settings');
-  await fits('settings');
+  await checkPage('settings');
   await checkAccent();
   await evaluate('document.querySelector("#art").scrollIntoView()');
   await visible('#art .asset:not([inert]) input');
@@ -820,7 +883,7 @@ async function check() {
   await click('#note button');
   await text('#entries', 'A note from the workshop');
   await click('#attach');
-  await fits('vehicle');
+  await checkPage('vehicle');
   await evaluate(`{
     const transfer = new DataTransfer();
     for (const n of ['a', 'b']) transfer.items.add(new File([n], n + '.txt', {type: 'text/plain'}));
@@ -872,7 +935,7 @@ async function check() {
   await text('#order-summary', 'Recent');
   await section('profile');
   await savePicture(128);
-  await fits('viewer profile picture');
+  await checkPage('viewer profile picture');
   await security();
   await visible('#avatar img');
   await text('#browsers', 'Shared');
@@ -912,8 +975,10 @@ async function check() {
 try {
   await check();
 } finally {
+  for (const failure of failures) process.stderr.write(failure + '\n');
   const stopped = once(browser, 'exit');
   sessionId = undefined;
   await call('Browser.close');
   await stopped;
 }
+if (failures.size) throw new Error('Browser checks failed');

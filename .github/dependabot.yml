@@ -24,6 +24,15 @@ updates:
         dependency-type: all
     commit-message:
       prefix: chore
+  - package-ecosystem: npm
+    directory: /tools/_web
+    schedule:
+      interval: weekly
+    groups:
+      web-checks:
+        patterns: ["*"]
+    commit-message:
+      prefix: chore
   - package-ecosystem: github-actions
     directory: /
     schedule:

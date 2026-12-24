@@ -1437,6 +1437,20 @@ to exercise a fresh install and restore. The Go version in `go.mod`
 must match the pinned Docker builder. Lint and vulnerability tooling live in
 separate modules under `tools/`.
 
+The same gate runs `just web-lint` and `just browser-check`. Keep the
+required GitHub check named **Go CI**. The [web tools](../tools/_web)
+live outside Go package discovery because npm packages can include Go
+files. ESLint checks browser and Node modules. Stylelint checks CSS syntax,
+ID selectors, SVG styling, color literals and custom property references.
+
+The [browser workflow](../scripts/check-browser.mjs) exercises the HTTPS
+handler with synthetic records and a restricted database login. It checks
+keyboard and touch interaction, uncaught exceptions and layout on both
+sides of the settings breakpoint. It runs axe-core on selected rendered
+states and reports rule IDs and selectors. These automated checks cover a
+subset of accessibility requirements. Phone emulation uses Chromium.
+Check Safari and assistive technology separately.
+
 Use focused branches and signed commits. Once `just ci` passes locally,
 open PRs ready for review against `main`. Base dependent PRs on the
 preceding branch. Keep the legacy application out of the build.

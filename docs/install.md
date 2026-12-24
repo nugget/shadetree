@@ -51,6 +51,19 @@ newer schema, so returning to `:release` may require restoring a backup.
 ## Development
 
 Run `just version` from a checkout. It needs no application settings.
+`just ci` requires Node.js with npm and a current Chrome or Chromium.
+Use the [Node version pinned for CI](../tools/_web/.node-version).
+The recipes install the [locked development tools](../tools/_web/package-lock.json)
+under `tools/_web` with npm lifecycle scripts disabled. The server and
+deployment image have no Node or browser dependency.
+
+`just browser-check` looks on your path and in the usual macOS application
+locations. To choose another executable, run `just browser-check /path/to/chromium`
+or set `SHADETREE_TEST_CHROME` to its full path before running `just ci`.
+The check uses a temporary browser profile, a virtual passkey and a local
+test server. It fails if it cannot find a browser. Run `just web-lint` for
+the JavaScript and CSS checks alone.
+
 `just test` and `just ci` start PostgreSQL 19 in Docker on
 `127.0.0.1:55432`. Each integration test gets a disposable database.
 `just db-down` removes the development container and keeps the volume.

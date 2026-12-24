@@ -9,6 +9,8 @@
   .picker {
     --drawer: light-dark(#f3f3f3, #2c2c2c);
     --control: light-dark(#dfdfdf, #474747);
+    --knob-fill: white;
+    --knob-shadow: 0 1px 5px #0003, 0 0 0 1px #0001;
     left: .5rem; top: calc(var(--bar-height) + var(--tight)); width: 21rem; max-width: calc(100% - 1rem);
     max-height: calc(100dvh - var(--bar-height) - var(--space)); padding: var(--tight);
   }
@@ -16,13 +18,13 @@
   .picker-head { flex: none; display: flex; align-items: center; gap: var(--tight); }
   .picker-head a { flex: 1; min-height: 3.125rem; }
   .picker a { gap: .7rem; padding: .375rem .7rem; font-size: var(--small); }
-  .picker a:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
   .picker-check { flex: none; margin-left: auto; width: 1.5625rem; height: 1.5625rem; stroke-width: 2.8; }
   .vehicle-count { margin-left: .2rem; color: var(--quiet); font-size: var(--meta-size); font-weight: 400; white-space: nowrap; }
   .vehicle-choices { overflow-y: auto; max-height: 26rem; overscroll-behavior: contain; scrollbar-width: thin; }
   .vehicle-choices:not(:empty) { margin-top: .25rem; border-top: 1px solid var(--line); padding-top: .2rem; }
   .vehicle-choices a { min-height: 3.5rem; color: var(--ink); background: transparent; }
   .vehicle-choices a + a { margin-top: .1875rem; }
+  .picker a:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
   .vehicle-choices strong { font-weight: var(--strong); }
   .vehicle-choices [aria-current] strong { font-weight: 700; }
   .vehicle-choices small { font-size: var(--caption); line-height: 1.25; margin-top: .1rem; color: var(--detail, var(--quiet)); }
@@ -42,10 +44,10 @@
 
   /* Join the open button to the drawer without expanding its hit area. */
   .tune {
+    --icon-size: 1.3125rem;
     position: relative; display: grid; place-items: center; border: none; padding: 0; border-radius: .625rem;
     width: 2.875rem; height: 2.875rem; color: var(--quiet); touch-action: manipulation;
   }
-  .tune .icon { width: 1.3125rem; height: 1.3125rem; }
   .tune[aria-expanded=true] { background: var(--drawer); color: var(--ink); }
   .tune[aria-expanded=true]::after, .tune[aria-expanded=true]::before {
     content: ''; position: absolute; pointer-events: none; bottom: -.375rem;
@@ -72,8 +74,8 @@
     padding: 0; width: 6.125rem; min-height: var(--touch); font-size: var(--caption); font-weight: var(--strong);
     background: var(--control) padding-box; border: .3125rem solid transparent; border-radius: 2rem;
   }
-  .tint-mode[aria-pressed=true] { color: var(--surface); background-color: var(--ink); }
-  .tint-mode[aria-pressed=true] .icon:first-child, .tint-mode[aria-pressed=false] .icon:nth-child(2) { display: none; }
+  .tint-mode[data-hover] { color: var(--surface); background-color: var(--ink); }
+  .tint-mode[data-hover] .icon:first-child, .tint-mode:not([data-hover]) .icon:nth-child(2) { display: none; }
 
   /* The native range owns keyboard, pointer and accessibility behavior.
      Its thumb and the visible knob travel between the same two endpoints. */
@@ -86,8 +88,8 @@
   }
   .tint-track span::after {
     content: ''; position: absolute; left: var(--stop); top: .25rem; transform: translateX(-50%);
-    width: var(--knob); height: var(--knob); border-radius: 50%; background: white;
-    box-shadow: 0 1px 5px #0003, 0 0 0 1px #0001, 0 0 0 .25rem var(--color);
+    width: var(--knob); height: var(--knob); border-radius: 50%; background: var(--knob-fill);
+    box-shadow: var(--knob-shadow), 0 0 0 .25rem var(--color);
   }
   .tint {
     appearance: none; position: absolute; inset: 0; height: 100%; margin: 0; padding: 0 .25rem;

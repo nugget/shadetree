@@ -78,6 +78,8 @@ startPersonal(async (user, preferences) => {
     hint.hidden = mode === 'custom' && vehicles.length === 1;
     ordered = sortVehicles(vehicles, user, value);
     list.hidden = !ordered.length;
+    // In custom mode the handles already let keyboard users reach each row.
+    list.tabIndex = movable ? -1 : 0;
     const scroll = list.scrollTop;
     list.replaceChildren(...ordered.map((v, index) => {
       const row = rows.get(v.id);

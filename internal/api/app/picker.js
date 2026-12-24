@@ -72,7 +72,8 @@ export function setupPicker() {
   function render() {
     const hover = tint.mode === 'hover';
     const value = tint[tint.mode];
-    mode.setAttribute('aria-pressed', String(hover));
+    mode.toggleAttribute('data-hover', hover);
+    mode.title = hover ? 'Tint all rows' : 'Tint only on hover or focus';
     mode.querySelector('span').textContent = hover ? 'On hover' : 'All rows';
     slider.value = value;
     slider.setAttribute('aria-valuetext', value + '%');

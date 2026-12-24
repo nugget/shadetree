@@ -12,7 +12,7 @@
     gap: .6875rem; padding: .4375rem .625rem; font-size: var(--label);
   }
   .sections a:not([aria-current]) { font-weight: 470; }
-  .sections a strong { font-weight: inherit; }
+  .sections strong { font-weight: inherit; }
   .sections small { margin-top: .125rem; font-size: var(--meta-size); line-height: 1.35; }
   .sections .icon { margin-inline: .375rem; }
   .detail .artwork { margin-top: .5rem; }
@@ -39,9 +39,8 @@
 
   /* On a phone the list and the selected pane occupy separate screens. */
   @media (max-width: 42rem) {
-    :root:has(.settings) { background: light-dark(white, #181818); }
+    :root:has(.settings) { --page: light-dark(white, #181818); }
     .settings { display: block; }
-    .settings.index .detail, .settings:not(.index) .sections { display: none; }
     .settings:not(.index) .settings-home {
       display: inline-flex; align-items: center; gap: .4rem; min-height: var(--touch);
       margin: -.5rem 0 .5rem; text-decoration: none; font-weight: var(--medium); font-size: var(--label);
@@ -55,6 +54,7 @@
     .sections a + a { border-top: 1px solid var(--line); }
     .sections a::after { content: '›'; margin-left: auto; color: var(--quiet); font-size: 1.4rem; }
     .detail { border: none; padding: 0; background: none; }
+    .settings.index .detail, .settings:not(.index) .sections { display: none; }
   }
 
   .order > .row { gap: .4rem; }
@@ -73,13 +73,15 @@
     max-height: clamp(11.25rem, 100dvh - 22rem, 26.25rem); isolation: isolate;
   }
   .order-row {
+    --row-divider: light-dark(#ebebeb, #323232);
+    --lift-shadow: 0 5px 18px #0003, inset 0 0 0 1px var(--line);
     --row-gap: clamp(.625rem, 1.8vw, 1rem);
     display: flex; position: relative; align-items: center; gap: var(--row-gap);
     height: 3.75rem; border-radius: var(--radius); user-select: none; -webkit-user-select: none;
   }
   .order-row:not(:last-child, .lift)::after {
     content: ''; position: absolute; inset: auto 0 0 calc(3.375rem + 2 * var(--row-gap));
-    height: 1px; background: light-dark(#ebebeb, #323232);
+    height: 1px; background: var(--row-divider);
   }
   .position { flex: 0 0 1.125rem; text-align: right; }
   .order-row .thumb + span { flex: 1; font-size: var(--small); }
@@ -93,7 +95,7 @@
   .handle .icon { stroke-width: 2.15; }
   .handle:hover, .handle[aria-expanded=true] { background: var(--selected); color: var(--ink); }
   .order-row.lift {
-    z-index: 1; box-shadow: 0 5px 18px #0003, inset 0 0 0 1px var(--line); background: var(--surface);
+    z-index: 1; box-shadow: var(--lift-shadow); background: var(--surface);
   }
   .moving .handle { cursor: grabbing; }
   @media (hover: hover) {

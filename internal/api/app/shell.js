@@ -187,7 +187,7 @@ function navigation(user) {
   const section = [...document.querySelectorAll('.sections a')].find(a => a.pathname === location.pathname);
   if (section) {
     section.setAttribute('aria-current', 'page');
-    document.title = (section.getAttribute('aria-label') || section.textContent.trim()) + ' · ' + publicTitle;
+    document.title = section.querySelector('strong').textContent + ' · ' + publicTitle;
   } else {
     settings.classList.add('index');
     const narrow = matchMedia('(max-width: 42rem)');

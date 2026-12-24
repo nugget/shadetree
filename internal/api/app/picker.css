@@ -1,104 +1,110 @@
-/* Keep the opener and appearance controls still while the vehicles scroll. */
-#switcher { touch-action: pan-x pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#switcher:has(+ :popover-open) svg { transform: rotate(180deg); }
-#picker {
-  --drawer: light-dark(#f3f3f3, #2c2c2c);
-  --control: light-dark(#dfdfdf, #474747);
-  left: .5rem; top: 4.625rem; width: 21rem; max-width: calc(100% - 1rem);
-  max-height: calc(100dvh - 5.25rem); padding: .375rem;
-}
-#picker:popover-open { display: flex; flex-direction: column; }
-.picker-head { flex: none; display: flex; align-items: center; gap: .375rem; }
-.picker-head a { flex: 1; min-height: 3.125rem; }
-#picker a { gap: .7rem; padding: .375rem .7rem; font-size: .875rem; }
-#picker a:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
-#picker-check { flex: none; margin-left: auto; width: 1.5625rem; height: 1.5625rem; stroke-width: 2.8; }
-#vehicle-count { margin-left: .2rem; color: var(--quiet); font-size: .8125rem; font-weight: 400; white-space: nowrap; }
-#choices { overflow-y: auto; max-height: 26rem; overscroll-behavior: contain; scrollbar-width: thin; }
-#choices:not(:empty) { margin-top: .25rem; border-top: 1px solid var(--line); padding-top: .2rem; }
-#choices a { min-height: 3.5rem; color: var(--ink); background: transparent; }
-#choices a + a { margin-top: .1875rem; }
-#choices strong { font-weight: 600; }
-#choices [aria-current] strong { font-weight: 700; }
-#choices small { font-size: .75rem; line-height: 1.25; margin-top: .1rem; color: var(--detail, var(--quiet)); }
-
-/* One vehicle supplies its own fill and text colors. The check stays
-   independent of the preview, so it always identifies the current page. */
-#choices a:is(:active, :focus-visible, .preview, .sample), #picker[data-all] #choices .colored {
-  background: var(--fill, var(--highlight)); color: var(--text, var(--ink)); --detail: var(--meta);
-}
-#choices a:is(:active, .preview) { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 34%, transparent); }
-@media (hover: hover) {
-  #choices a:hover { background: var(--fill, var(--highlight)); color: var(--text, var(--ink)); --detail: var(--meta); }
-  #picker[data-all] #choices a:hover, #choices .faint:hover {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 34%, transparent);
+@layer views {
+  /* Keep the opener and appearance controls still while the vehicles scroll. */
+  .switcher { touch-action: pan-x pinch-zoom; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .switcher .icon { margin-left: auto; }
+  @media (max-width: 42rem) {
+    .switcher .icon { --icon-size: 1rem; }
   }
-}
+  .switcher:has(+ :popover-open) .icon { transform: rotate(180deg); }
+  .picker {
+    --drawer: light-dark(#f3f3f3, #2c2c2c);
+    --control: light-dark(#dfdfdf, #474747);
+    left: .5rem; top: calc(var(--bar-height) + var(--tight)); width: 21rem; max-width: calc(100% - 1rem);
+    max-height: calc(100dvh - var(--bar-height) - var(--space)); padding: var(--tight);
+  }
+  .picker:popover-open { display: flex; flex-direction: column; }
+  .picker-head { flex: none; display: flex; align-items: center; gap: var(--tight); }
+  .picker-head a { flex: 1; min-height: 3.125rem; }
+  .picker a { gap: .7rem; padding: .375rem .7rem; font-size: var(--small); }
+  .picker a:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+  .picker-check { flex: none; margin-left: auto; width: 1.5625rem; height: 1.5625rem; stroke-width: 2.8; }
+  .vehicle-count { margin-left: .2rem; color: var(--quiet); font-size: var(--meta-size); font-weight: 400; white-space: nowrap; }
+  .vehicle-choices { overflow-y: auto; max-height: 26rem; overscroll-behavior: contain; scrollbar-width: thin; }
+  .vehicle-choices:not(:empty) { margin-top: .25rem; border-top: 1px solid var(--line); padding-top: .2rem; }
+  .vehicle-choices a { min-height: 3.5rem; color: var(--ink); background: transparent; }
+  .vehicle-choices a + a { margin-top: .1875rem; }
+  .vehicle-choices strong { font-weight: var(--strong); }
+  .vehicle-choices [aria-current] strong { font-weight: 700; }
+  .vehicle-choices small { font-size: var(--caption); line-height: 1.25; margin-top: .1rem; color: var(--detail, var(--quiet)); }
 
-/* Join the open button to the drawer without expanding its hit area. */
-#tune {
-  position: relative; display: grid; place-items: center; border: none; padding: 0; border-radius: .625rem;
-  width: 2.875rem; height: 2.875rem; color: var(--quiet); touch-action: manipulation;
-}
-#tune svg { width: 1.3125rem; height: 1.3125rem; }
-#tune[aria-expanded=true] { background: var(--drawer); color: var(--ink); }
-#tune[aria-expanded=true]::after, #tune[aria-expanded=true]::before {
-  content: ''; position: absolute; pointer-events: none; bottom: -.375rem;
-}
-#tune[aria-expanded=true]::after { inset-inline: 0; height: 1rem; background: var(--drawer); }
-#tune[aria-expanded=true]::before {
-  right: 100%; width: .625rem; height: .625rem;
-  background: radial-gradient(circle at 0 0, transparent .59rem, var(--drawer) .625rem);
-}
-#picker-drawer { flex: none; display: grid; grid-template-rows: 1fr; }
-#picker-drawer[inert] { grid-template-rows: 0fr; opacity: 0; }
-#picker-drawer > div { min-height: 0; overflow: hidden; }
-@media (prefers-reduced-motion: no-preference) {
-  #picker-drawer { transition: grid-template-rows .18s ease, opacity .15s; }
-}
-.picker-controls {
-  display: flex; align-items: center; gap: .625rem; margin: .25rem 0; padding: .375rem .44rem .375rem .7rem;
-  background: var(--drawer); border-radius: .625rem 0 .625rem .625rem;
-}
-.picker-controls label { display: grid; min-width: 2.2rem; font-size: .75rem; font-weight: 600; cursor: pointer; }
-.picker-controls output { color: var(--quiet); font-variant-numeric: tabular-nums; font-weight: 500; }
-#tint-mode {
-  display: flex; align-items: center; justify-content: center; gap: .3125rem;
-  padding: 0; width: 6.125rem; min-height: 2.75rem; font-size: .75rem; font-weight: 600;
-  background: var(--control) padding-box; border: .3125rem solid transparent; border-radius: 2rem;
-}
-#tint-mode[aria-pressed=true] { color: var(--surface); background-color: var(--ink); }
-#tint-mode[aria-pressed=true] svg:first-child, #tint-mode[aria-pressed=false] svg:nth-child(2) { display: none; }
+  /* One vehicle supplies its own fill and text colors. The check stays
+     independent of the preview, so it always identifies the current page. */
+  .vehicle-choices a:is(:active, :focus-visible, .preview, .sample), .picker[data-all] .vehicle-choices .colored {
+    background: var(--fill, var(--highlight)); color: var(--text, var(--ink)); --detail: var(--meta);
+  }
+  .vehicle-choices a:is(:active, .preview) { box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 34%, transparent); }
+  @media (hover: hover) {
+    .vehicle-choices a:hover { background: var(--fill, var(--highlight)); color: var(--text, var(--ink)); --detail: var(--meta); }
+    .picker[data-all] .vehicle-choices a:hover, .vehicle-choices .faint:hover {
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 34%, transparent);
+    }
+  }
 
-/* The native range owns keyboard, pointer and accessibility behavior.
-   Its thumb and the visible knob travel between the same two endpoints. */
-.tint-track { --knob: 1.625rem; flex: 1; position: relative; height: 2.75rem; }
-.tint-track span {
-  --stop: calc(1.0625rem + (100% - 2.125rem) * var(--amount));
-  --color: var(--sample, var(--ink));
-  position: absolute; inset: .3125rem 0; border-radius: 2rem; overflow: hidden;
-  background: linear-gradient(to right, var(--color) var(--stop), var(--control) var(--stop));
-}
-.tint-track span::after {
-  content: ''; position: absolute; left: var(--stop); top: .25rem; transform: translateX(-50%);
-  width: var(--knob); height: var(--knob); border-radius: 50%; background: white;
-  box-shadow: 0 1px 5px #0003, 0 0 0 1px #0001, 0 0 0 .25rem var(--color);
-}
-#tint {
-  appearance: none; position: absolute; inset: 0; height: 100%; margin: 0; padding: 0 .25rem;
-  opacity: 0; border: none; cursor: pointer; touch-action: pan-y;
-}
-#tint::-webkit-slider-thumb { appearance: none; width: var(--knob); height: var(--knob); }
-#tint::-moz-range-thumb { width: var(--knob); height: var(--knob); border: none; }
-.tint-track:has(:focus-visible) span { outline: 2px solid var(--ink); outline-offset: 3px; }
-@media (forced-colors: active) {
-  .tint-track span { display: none; }
-  #tint { appearance: auto; opacity: 1; }
-}
+  /* Join the open button to the drawer without expanding its hit area. */
+  .tune {
+    position: relative; display: grid; place-items: center; border: none; padding: 0; border-radius: .625rem;
+    width: 2.875rem; height: 2.875rem; color: var(--quiet); touch-action: manipulation;
+  }
+  .tune .icon { width: 1.3125rem; height: 1.3125rem; }
+  .tune[aria-expanded=true] { background: var(--drawer); color: var(--ink); }
+  .tune[aria-expanded=true]::after, .tune[aria-expanded=true]::before {
+    content: ''; position: absolute; pointer-events: none; bottom: -.375rem;
+  }
+  .tune[aria-expanded=true]::after { inset-inline: 0; height: 1rem; background: var(--drawer); }
+  .tune[aria-expanded=true]::before {
+    right: 100%; width: .625rem; height: .625rem;
+    background: radial-gradient(circle at 0 0, transparent .59rem, var(--drawer) .625rem);
+  }
+  .picker-drawer { flex: none; display: grid; grid-template-rows: 1fr; }
+  .picker-drawer[inert] { grid-template-rows: 0fr; opacity: 0; }
+  .picker-drawer > div { min-height: 0; overflow: hidden; }
+  @media (prefers-reduced-motion: no-preference) {
+    .picker-drawer { transition: grid-template-rows .18s ease, opacity .15s; }
+  }
+  .picker-controls {
+    display: flex; align-items: center; gap: .625rem; margin: .25rem 0; padding: .375rem .44rem .375rem .7rem;
+    background: var(--drawer); border-radius: .625rem 0 .625rem .625rem;
+  }
+  .picker-controls label { display: grid; min-width: 2.2rem; font-size: var(--caption); font-weight: var(--strong); cursor: pointer; }
+  .picker-controls output { color: var(--quiet); font-variant-numeric: tabular-nums; font-weight: 500; }
+  .tint-mode {
+    display: flex; align-items: center; justify-content: center; gap: .3125rem;
+    padding: 0; width: 6.125rem; min-height: var(--touch); font-size: var(--caption); font-weight: var(--strong);
+    background: var(--control) padding-box; border: .3125rem solid transparent; border-radius: 2rem;
+  }
+  .tint-mode[aria-pressed=true] { color: var(--surface); background-color: var(--ink); }
+  .tint-mode[aria-pressed=true] .icon:first-child, .tint-mode[aria-pressed=false] .icon:nth-child(2) { display: none; }
 
-/* A pull from the opener previews a destination without moving the check. */
-#switcher:has(.preview) > :not(.preview) { display: none; }
-#switcher .preview { display: flex; align-items: center; gap: inherit; text-align: left; }
-#switcher .preview > span:last-child { line-height: 1.15; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-#switcher .preview > span:last-child::before { content: 'Preview'; display: block; font-size: .6875rem; font-weight: 500; }
-#picker .picker-head a.preview { background: var(--highlight); }
+  /* The native range owns keyboard, pointer and accessibility behavior.
+     Its thumb and the visible knob travel between the same two endpoints. */
+  .tint-track { --knob: 1.625rem; flex: 1; position: relative; height: var(--touch); }
+  .tint-track span {
+    --stop: calc(1.0625rem + (100% - 2.125rem) * var(--amount));
+    --color: var(--sample, var(--ink));
+    position: absolute; inset: .3125rem 0; border-radius: 2rem; overflow: hidden;
+    background: linear-gradient(to right, var(--color) var(--stop), var(--control) var(--stop));
+  }
+  .tint-track span::after {
+    content: ''; position: absolute; left: var(--stop); top: .25rem; transform: translateX(-50%);
+    width: var(--knob); height: var(--knob); border-radius: 50%; background: white;
+    box-shadow: 0 1px 5px #0003, 0 0 0 1px #0001, 0 0 0 .25rem var(--color);
+  }
+  .tint {
+    appearance: none; position: absolute; inset: 0; height: 100%; margin: 0; padding: 0 .25rem;
+    opacity: 0; border: none; cursor: pointer; touch-action: pan-y;
+  }
+  .tint::-webkit-slider-thumb { appearance: none; width: var(--knob); height: var(--knob); }
+  .tint::-moz-range-thumb { width: var(--knob); height: var(--knob); border: none; }
+  .tint-track:has(:focus-visible) span { outline: 2px solid var(--ink); outline-offset: 3px; }
+  @media (forced-colors: active) {
+    .tint-track span { display: none; }
+    .tint { appearance: auto; opacity: 1; }
+  }
+
+  /* A pull from the opener previews a destination without moving the check. */
+  .switcher:has(.preview) > :not(.preview) { display: none; }
+  .switcher .preview { display: flex; align-items: center; gap: inherit; text-align: left; }
+  .switcher .preview > span:last-child { line-height: 1.15; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .switcher .preview > span:last-child::before { content: 'Preview'; display: block; font-size: .6875rem; font-weight: 500; }
+  .picker .picker-head a.preview { background: var(--highlight); }
+}

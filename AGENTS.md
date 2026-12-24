@@ -164,6 +164,10 @@ commit messages, pull requests, issues, and release notes.
   `/app/preferences` and administrator settings under `/app/settings`.
   Use the same section navigation for both groups. Join the selected
   row to the pane on wide screens and show a separate index on phones.
+  Keep CSS defaults and shared components in `app/styles.css`. Compose
+  views from those classes before adding view rules. Use IDs for script
+  and label targets. Apply `.icon` only to icons so charts keep their own
+  sizing. Keep the neutral canvas independent of branding and vehicle colors.
   Render only public identity in embedded browser pages. Load private data
   through the protected API with the session ID discovered for that page.
   Stop pending work on a session change. Never replay it under a new login.

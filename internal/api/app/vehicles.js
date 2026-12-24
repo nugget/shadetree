@@ -86,7 +86,7 @@ function links(container, list, user, className) {
 }
 
 export function displayFleet(user, list, status) {
-  links($('#vehicles'), list, user, 'tile panel');
+  links($('#vehicles'), list, user, 'tile panel framed');
   if (!list.length) $('#vehicles').textContent = 'No ' + status + ' vehicles on file.';
   if (status === 'active') picker(user, list);
 }

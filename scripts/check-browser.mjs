@@ -377,6 +377,29 @@ async function checkJoined() {
   })()`)) throw new Error('Selected settings section does not join its pane');
 }
 
+// Reuse the real control outside the settings pane with a different option
+// count. An inline chart inside the pane must keep its own dimensions.
+async function checkComponents() {
+  if (!await evaluate(`(() => {
+    const group = document.querySelector('#modes').cloneNode(true);
+    group.removeAttribute('id');
+    group.lastElementChild.remove();
+    for (const input of group.querySelectorAll('input')) input.name = 'sample';
+    const chart = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    chart.setAttribute('width', '160');
+    chart.setAttribute('height', '72');
+    document.querySelector('.detail').append(chart);
+    document.querySelector('main').append(group);
+    const [a, b] = group.querySelectorAll('label');
+    const ok = chart.getBoundingClientRect().width === 160 && chart.getBoundingClientRect().height === 72 &&
+      a.offsetTop === b.offsetTop && Math.abs(a.offsetWidth - b.offsetWidth) <= 1 &&
+      b.offsetWidth > .45 * group.clientWidth;
+    group.remove();
+    chart.remove();
+    return ok;
+  })()`)) throw new Error('Segmented controls or SVG sizing depend on the wrong container');
+}
+
 const grip = n => '#order-list li:nth-child(' + n + ') button';
 const ordered = (n, name) => text('#order-list:not([inert]) li:nth-child(' + n + ') strong', name);
 async function mode(value) {
@@ -387,6 +410,7 @@ async function mode(value) {
 async function checkOrder() {
   await section('vehicles');
   await checkJoined();
+  await checkComponents();
   await ordered(1, 'Test van');
   await visible('#order-list .thumb img');
   await fits('wide vehicle order');

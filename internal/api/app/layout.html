@@ -13,79 +13,76 @@
   <link rel="stylesheet" href="/app/styles.css">
   <link rel="stylesheet" href="/app/picker.css">
   {{block "styles" .}}{{end}}
-  <style>
-    :root { --accent: {{.AccentColor}}; }
-    .primary { color: {{foreground .AccentColor}}; }
-  </style>
+  {{template "accent" .}}
   {{template "module"}}
 </head>
 <body>
   <template id="signin">{{template "form.html" .}}</template>
   <header class="masthead">
     <div class="toolbar">
-      <div id="workspace" hidden>
-        <button id="switcher" popovertarget="picker" hidden>
+      <div id="workspace" class="workspace compact-thumbs" hidden>
+        <button id="switcher" class="context switcher" popovertarget="picker" hidden>
           <span class="sr-only">Switch vehicle, current view </span>
           <img class="mark" src="{{.LogomarkURL}}" alt="">
-          <span id="context">Fleet</span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          <span id="context" class="context-label">Fleet</span>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-        <nav id="picker" popover aria-label="Switch vehicle">
+        <nav id="picker" class="menu picker" popover aria-label="Switch vehicle">
           <div class="picker-head">
             <a href="/">
               <img class="mark" src="{{.LogomarkURL}}" alt="">
-              <span>All vehicles <span id="vehicle-count"></span></span>
-              <svg id="picker-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 12 5.5 6 11.5-12"/></svg>
+              <span>All vehicles <span id="vehicle-count" class="vehicle-count"></span></span>
+              <svg id="picker-check" class="icon picker-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m3.5 12 5.5 6 11.5-12"/></svg>
             </a>
-            <button id="tune" type="button" aria-label="Vehicle picker appearance" title="Vehicle picker appearance" aria-expanded="false" aria-controls="picker-drawer">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
+            <button id="tune" class="tune" type="button" aria-label="Vehicle picker appearance" title="Vehicle picker appearance" aria-expanded="false" aria-controls="picker-drawer">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m5 0h9M3 17h9m5 0h4"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg>
             </button>
           </div>
-          <div id="picker-drawer" inert>
+          <div id="picker-drawer" class="picker-drawer" inert>
             <div>
               <div class="picker-controls" role="group" aria-label="Vehicle picker appearance">
                 <label for="tint">Tint <output for="tint"></output></label>
                 <div class="tint-track">
                   <span aria-hidden="true"></span>
-                  <input id="tint" type="range" min="0" max="100" step="1" autocomplete="off" aria-label="Row tint">
+                  <input id="tint" class="tint" type="range" min="0" max="100" step="1" autocomplete="off" aria-label="Row tint">
                 </div>
-                <button id="tint-mode" type="button" aria-pressed="false" aria-label="Tint only on hover or focus">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h.2M4 12h.2M4 18h.2" stroke-width="3"/><path d="M9 6h11M9 12h11M9 18h11"/></svg>
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8 5 13 2.5-5.5L21 13z" fill="currentColor"/><path d="M8 2v2M4 4l1.5 1.5M2 8h2M11 5l2-2M3 13l2-2"/></svg>
+                <button id="tint-mode" class="tint-mode" type="button" aria-pressed="false" aria-label="Tint only on hover or focus">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h.2M4 12h.2M4 18h.2" stroke-width="3"/><path d="M9 6h11M9 12h11M9 18h11"/></svg>
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 8 5 13 2.5-5.5L21 13z" fill="currentColor"/><path d="M8 2v2M4 4l1.5 1.5M2 8h2M11 5l2-2M3 13l2-2"/></svg>
                   <span>All rows</span>
                 </button>
               </div>
             </div>
           </div>
-          <div id="choices"></div>
+          <div id="choices" class="vehicle-choices"></div>
         </nav>
-        <a id="return" href="/" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
-          <img class="mark" src="{{.LogomarkURL}}" alt=""><span>Fleet</span>
+        <a id="return" class="context" href="/" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+          <img class="mark" src="{{.LogomarkURL}}" alt=""><span class="context-label">Fleet</span>
         </a>
       </div>
       <a class="brand" href="/" aria-label="{{.Name}} home">
         <strong>{{.Name}}</strong><span>{{.ShortName}}</span>
       </a>
-      <div id="identity" hidden>
+      <div id="identity" class="identity" hidden>
         <span class="notifications" role="img" aria-label="Notifications unavailable" title="Notifications aren’t available yet">
-          <svg viewBox="0 0 32 24" aria-hidden="true"><path d="M10 3h10M15 3v4M2 10v8M2 14h4M6 10h3l3-3h9l3 3v2h2l2-3h2v11h-2l-2-3h-2v2l-2 2h-9l-4-4H6z"/></svg>
+          <svg class="icon" viewBox="0 0 32 24" aria-hidden="true"><path d="M10 3h10M15 3v4M2 10v8M2 14h4M6 10h3l3-3h9l3 3v2h2l2-3h2v11h-2l-2-3h-2v2l-2 2h-9l-4-4H6z"/></svg>
         </span>
         <button id="avatar" class="avatar" popovertarget="user-menu" aria-label="Profile and settings">…</button>
-        <nav id="user-menu" popover aria-label="Profile">
+        <nav id="user-menu" class="menu user-menu" popover aria-label="Profile">
           <div><strong id="person"></strong><small id="role"></small></div>
           <hr>
           <a href="/app/preferences">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2"/></svg>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2"/></svg>
             Personal settings
           </a>
           <a id="site-link" href="/app/settings" hidden>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg>
             Site settings
           </a>
           <hr>
-          <button id="logout">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>
+          <button id="logout" class="menu-action">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>
             Sign out
           </button>
         </nav>
@@ -94,8 +91,8 @@
   </header>
   <div class="wrap">
     <noscript>Enable JavaScript to sign in and use the workshop.</noscript>
-    <p id="status" role="status">Checking this browser’s session…</p>
-    <a id="continue" hidden href="/">Check sign-in</a>
+    <p id="status" class="page-status" role="status">Checking this browser’s session…</p>
+    <a id="continue" class="continue" hidden href="/">Check sign-in</a>
     <main hidden>{{template "content" .}}</main>
   </div>
 </body>

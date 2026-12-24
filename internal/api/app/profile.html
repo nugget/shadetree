@@ -2,8 +2,8 @@
 {{define "section"}}
 <form class="stack" id="profile-picture">
   <h2>Profile</h2>
-  <div class="actions">
-    <span class="avatar" aria-hidden="true"></span>
+  <div class="actions profile-summary">
+    <span class="avatar avatar-large" aria-hidden="true"></span>
     <span><strong data-person></strong><small><span data-role></span> · {{.Name}}</small></span>
   </div>
   <hr>
@@ -12,8 +12,8 @@
   <fieldset class="stack" disabled>
     <p id="picture-limits" class="muted">Choose a square PNG up to 2 MiB and 2048 pixels per side.</p>
     <div class="actions">
-      <label class="choose-picture">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1"/></svg>
+      <label class="button file-button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1"/></svg>
         Choose picture
         <input id="picture-file" type="file" accept="image/png" required aria-describedby="picture-limits">
       </label>

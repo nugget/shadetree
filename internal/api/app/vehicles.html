@@ -1,12 +1,12 @@
 {{define "module"}}<script type="module" src="/app/order.js"></script>{{end}}
 {{define "section"}}
-<section class="stack" id="order">
+<section class="stack order" id="order">
   <div class="row">
     <h2>Vehicle order</h2>
     <div class="actions">
-      <small id="range"></small>
-      <button id="undo" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M4 10h10a5 5 0 0 1 0 10h-2"/></svg>
+      <small id="range" class="order-range"></small>
+      <button id="undo" class="undo" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 10l6 6M4 10h10a5 5 0 0 1 0 10h-2"/></svg>
         Undo
       </button>
     </div>
@@ -18,18 +18,18 @@
     <label><input type="radio" name="sort" value="recent">Recent</label>
     <label><input type="radio" name="sort" value="custom">Custom</label>
   </fieldset>
-  <p id="order-help" class="muted"></p>
-  <p role="status" id="order-status"></p>
-  <ol id="order-list" aria-label="Active vehicles" aria-describedby="order-help"></ol>
+  <p id="order-help" class="muted order-help"></p>
+  <p role="status" id="order-status" class="order-status"></p>
+  <ol id="order-list" class="order-list compact-thumbs" aria-label="Active vehicles" aria-describedby="order-help"></ol>
   <template id="order-row">
-    <li class="order-row">
+    <li class="order-row framed">
       <span class="position" aria-hidden="true"></span>
       <button class="handle" aria-controls="positions" aria-expanded="false" title="Drag, choose a position or use the up and down arrow keys">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
       </button>
     </li>
   </template>
-  <div popover id="positions" role="group" aria-labelledby="move-title">
+  <div popover id="positions" class="positions" role="group" aria-labelledby="move-title">
     <h3 id="move-title"></h3>
     <div></div>
   </div>

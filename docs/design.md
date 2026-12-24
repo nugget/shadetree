@@ -321,6 +321,14 @@ and tints its picker row. The picker chooses text colors against the
 blended row background. A check identifies the current destination
 independently of color.
 
+The [shared stylesheet](../internal/api/app/styles.css) orders the cascade
+in three layers. `base` sets named colors, type, spacing and native control
+defaults. `components` supplies classes such as `.stack`, `.fields`, `.panel`,
+`.segments` and `.icon`. A segmented fieldset gives each labeled radio an
+equal column. Apply `.icon` to individual SVG icons so charts keep their
+own dimensions. The `views` layer positions these pieces on each page.
+The header, vehicle picker and settings each keep their layout rules there.
+
 The picker saves its mode and two tint percentages in `localStorage` under
 `shadetree.picker.tint`. The browser profile shares these values across
 accounts on this origin. Only an explicit adjustment writes the key.

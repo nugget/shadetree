@@ -41,6 +41,9 @@ func TestBrowserPages(t *testing.T) {
 		if h.Get("Content-Security-Policy") != policy {
 			t.Fatalf("unexpected external access at %s", path)
 		}
+		if !strings.HasPrefix(h.Get("Content-Type"), "text/html") {
+			checkAssetCache(t, b.h, path, "", rec)
+		}
 		if strings.HasSuffix(path, ".mjs") {
 			want := "f99eb3be858d8282bb7d02c7b5523e733b5a1dbd2ed9fcd80ca0439d9ee2b2f5"
 			if path == "/app/maplibre-gl-worker.mjs" {
@@ -74,7 +77,7 @@ func TestBrowserPages(t *testing.T) {
 		if path == "/api/v1/auth/" {
 			main = "<main class="
 		}
-		if h.Get("Cache-Control") != "no-store" || !strings.Contains(rec.Body.String(), main) ||
+		if h.Get("Cache-Control") != "no-store" || h.Get("ETag") != "" || !strings.Contains(rec.Body.String(), main) ||
 			strings.Contains(rec.Body.String(), "private-reader") || strings.Contains(rec.Body.String(), carID) {
 			t.Fatalf("unexpected public content at %s", path)
 		}

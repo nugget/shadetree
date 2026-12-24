@@ -2,11 +2,14 @@ package api
 
 import (
 	"compress/gzip"
+	"crypto/sha256"
 	_ "embed"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -48,44 +51,62 @@ func staticHeaders(w http.ResponseWriter, contentType, policy string) {
 	w.Header().Set("Cache-Control", "no-cache")
 }
 
+// Hash each embedded file when registering its handler. Revalidate on
+// every page load so the first request after an upgrade sees new bytes.
+func contentTag(content string) string {
+	return fmt.Sprintf(`"%x"`, sha256.Sum256([]byte(content)))
+}
+
 func static(contentType, content string) http.HandlerFunc {
+	tag := contentTag(content)
 	return func(w http.ResponseWriter, r *http.Request) {
 		staticHeaders(w, contentType, referencePolicy)
+		w.Header().Set("ETag", tag)
 		http.ServeContent(w, r, "", time.Time{}, strings.NewReader(content))
 	}
 }
 
 func (s server) compressedScript(bundle, policy string) http.HandlerFunc {
+	// Both representations derive from the same embedded gzip stream.
+	// Give each a distinct strong validator even when the URL is shared.
+	encoded := contentTag(bundle)
+	identity := `"identity-` + encoded[1:]
+	// Browsers generally accept gzip. Only keep the expanded script in
+	// memory if a client needs it, and bound expansion of a bad bundle.
+	expand := sync.OnceValues(func() (string, error) {
+		reader, err := gzip.NewReader(strings.NewReader(bundle))
+		if err != nil {
+			return "", fmt.Errorf("open embedded script: %w", err)
+		}
+		var body strings.Builder
+		const limit = 8 << 20
+		n, err := io.Copy(&body, io.LimitReader(reader, limit+1))
+		if n > limit {
+			err = errors.New("expanded script exceeds 8 MiB")
+		}
+		if err := errors.Join(err, reader.Close()); err != nil {
+			return "", fmt.Errorf("expand embedded script: %w", err)
+		}
+		return body.String(), nil
+	})
 	return func(w http.ResponseWriter, r *http.Request) {
 		staticHeaders(w, "text/javascript", policy)
-		s.serveScript(w, r, bundle)
-	}
-}
-
-func (s server) serveScript(w http.ResponseWriter, r *http.Request, bundle string) {
-	w.Header().Set("Vary", "Accept-Encoding")
-	// Serve the precompressed bundle to browsers. Fall back to identity
-	// for clients that omit gzip or specify a quality factor such as q=0.
-	for encoding := range strings.SplitSeq(r.Header.Get("Accept-Encoding"), ",") {
-		if strings.EqualFold(strings.TrimSpace(encoding), "gzip") {
-			w.Header().Set("Content-Encoding", "gzip")
-			http.ServeContent(w, r, "", time.Time{}, strings.NewReader(bundle))
+		w.Header().Set("Vary", "Accept-Encoding")
+		for encoding := range strings.SplitSeq(r.Header.Get("Accept-Encoding"), ",") {
+			if strings.EqualFold(strings.TrimSpace(encoding), "gzip") {
+				w.Header().Set("Content-Encoding", "gzip")
+				w.Header().Set("ETag", encoded)
+				http.ServeContent(w, r, "", time.Time{}, strings.NewReader(bundle))
+				return
+			}
+		}
+		body, err := expand()
+		if err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			s.log.ErrorContext(r.Context(), "expand script bundle failed")
 			return
 		}
-	}
-	reader, err := gzip.NewReader(strings.NewReader(bundle))
-	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		s.log.ErrorContext(r.Context(), "open script bundle failed")
-		return
-	}
-	if r.Method != http.MethodHead {
-		// Bound the cost of a malformed replacement bundle.
-		if _, err := io.CopyN(w, reader, 8<<20); !errors.Is(err, io.EOF) {
-			s.log.ErrorContext(r.Context(), "write script bundle failed")
-		}
-	}
-	if err := reader.Close(); err != nil {
-		s.log.ErrorContext(r.Context(), "close script bundle failed")
+		w.Header().Set("ETag", identity)
+		http.ServeContent(w, r, "", time.Time{}, strings.NewReader(body))
 	}
 }

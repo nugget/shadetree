@@ -1,4 +1,6 @@
-import {$, displayImage, element, read, Notice, rememberContext, request} from './shell.js';
+import {
+  $, displayImage, element, Notice, read, rememberContext, rememberedContext, report, request, start
+} from './shell.js';
 import {setupPicker} from './picker.js';
 
 function recent(key) {
@@ -61,7 +63,6 @@ function vehicleLink(vehicle, user, className) {
   const historyKey = 'shadetree.recent.' + user.id;
   const link = element('a', null, className);
   link.href = '/app/vehicle/' + vehicle.id;
-  if (link.pathname === location.pathname) link.setAttribute('aria-current', 'page');
   describeVehicle(link, vehicle);
   link.onclick = () => {
     try {
@@ -75,8 +76,8 @@ function vehicleLink(vehicle, user, className) {
   return link;
 }
 
-// A vehicle can appear twice on the same page. Fetch its protected image
-// once, when either copy comes into view, and release the URL after decoding.
+// Fetch a protected image once for the header, picker and page when any
+// copy comes into view, then release its URL after decoding.
 const images = new IntersectionObserver(entries => {
   for (const {target, isIntersecting} of entries) {
     const id = target.dataset.media;
@@ -94,7 +95,9 @@ const images = new IntersectionObserver(entries => {
 
 function links(container, list, user, className) {
   for (const thumb of container.querySelectorAll('[data-media]')) images.unobserve(thumb);
-  container.replaceChildren(...list.map(v => vehicleLink(v, user, className)));
+  const rows = new Map(list.map(v => [v.id, vehicleLink(v, user, className)]));
+  container.replaceChildren(...rows.values());
+  return rows;
 }
 
 export function displayFleet(user, list, status) {
@@ -106,36 +109,61 @@ export function displayFleet(user, list, status) {
 function picker(user, list, current) {
   const button = $('#switcher');
   const check = $('#picker-check');
+  const choices = $('#choices');
+  const rows = links(choices, list, user);
+  let selected = $('#picker a');
   if (current) {
     button.querySelector('.mark').replaceWith(thumbnail(current));
     $('#context').textContent = current.display_name;
-  } else {
-    $('#picker a').setAttribute('aria-current', 'page');
+    selected = rows.get(current.id);
+    if (!selected) {
+      selected = vehicleLink(current, user);
+      selected.querySelector('small').textContent = 'Retired';
+      choices.prepend(selected);
+    }
   }
-  links($('#choices'), list, user);
-  if (current && !list.includes(current)) {
-    const retired = vehicleLink(current, user);
-    retired.querySelector('small').textContent = 'Retired';
-    $('#choices').prepend(retired);
-  }
-  $('#picker [aria-current]').append(check);
+  selected.setAttribute('aria-current', selected.pathname === location.pathname ? 'page' : 'true');
+  selected.append(check);
   $('#vehicle-count').textContent = '· ' + list.length;
   $('#tune').hidden = !$('#choices .colored');
   if (button.hidden) {
     setupPicker();
     button.hidden = false;
   }
+  // Keep decoded thumbnails and any retired selection when the order changes.
+  return ordered => choices.append(...ordered.map(v => rows.get(v.id)));
+}
+
+async function findVehicle(id, active, user, preferences) {
+  const current = active.find(v => v.id === id);
+  if (current) return current;
+  const retired = await fleet(user, preferences, 'retired');
+  return retired.find(v => v.id === id);
+}
+
+async function settingsPicker(user, preferences) {
+  const id = rememberedContext(user);
+  const vehicles = await fleet(user, preferences);
+  const current = /^[a-f0-9-]{36}$/.test(id) ? await findVehicle(id, vehicles, user, preferences) : null;
+  if (!$('#switcher')) return;
+  return {vehicles, reorderPicker: picker(user, vehicles, current)};
+}
+
+// Only Vehicle order needs to wait for the fleet. Other settings stay
+// usable while the header loads or if its request fails.
+export function startSettings(show, admin = false) {
+  start((user, preferences) => {
+    const header = settingsPicker(user, preferences.data);
+    header.catch(error => report(error));
+    return show(user, preferences, header);
+  }, admin);
 }
 
 export async function selectedVehicle(id, user, preferences) {
   if (!/^[a-f0-9-]{36}$/.test(id)) throw new Notice('Invalid vehicle.');
   const active = await fleet(user, preferences);
-  let current = active.find(v => v.id === id);
-  if (!current) {
-    const retired = await fleet(user, preferences, 'retired');
-    current = retired.find(v => v.id === id);
-    if (!current) throw new Notice('This vehicle is no longer available.');
-  }
+  const current = await findVehicle(id, active, user, preferences);
+  if (!current) throw new Notice('This vehicle is no longer available.');
   picker(user, active, current);
   rememberContext(user, id);
   return current;

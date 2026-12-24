@@ -1,4 +1,4 @@
-import {$, element, Notice, read, report} from './shell.js';
+import {$, element, Notice, report} from './shell.js';
 import {savePreferences, startPersonal} from './personal.js';
 import {describeVehicle, sortVehicles} from './vehicles.js';
 import {reorder} from './reorder.js';
@@ -62,9 +62,10 @@ function choosePosition(button, name, index, count, move) {
   places.children[index].scrollIntoView({block: 'nearest'});
 }
 
-startPersonal(async (user, preferences) => {
-  const {data} = await read('vehicles?status=active');
-  const vehicles = data.vehicles;
+startPersonal(async (user, preferences, header) => {
+  const picker = await header;
+  if (!picker) return;
+  const {vehicles, reorderPicker} = picker;
   const rows = new Map(vehicles.map(v => [v.id, vehicleRow(v)]));
   const history = [];
   let ordered;
@@ -77,6 +78,7 @@ startPersonal(async (user, preferences) => {
     hint.textContent = vehicles.length ? help[mode] : 'No active vehicles on file.';
     hint.hidden = mode === 'custom' && vehicles.length === 1;
     ordered = sortVehicles(vehicles, user, value);
+    reorderPicker(ordered);
     list.hidden = !ordered.length;
     // In custom mode the handles already let keyboard users reach each row.
     list.tabIndex = movable ? -1 : 0;

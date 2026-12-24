@@ -161,6 +161,17 @@ async function checkCurrentRow() {
   })()`)) throw new Error('Misaligned or mismatched picker check mark');
 }
 
+async function openSettingsPicker(name, image) {
+  await checkEdge();
+  await visible('#switcher[popovertarget=picker] > .icon:last-child');
+  await visible('#switcher ' + image);
+  await text('#context', name);
+  await click('#switcher');
+  await checkCurrentRow();
+  await text('#picker a[aria-current=true]', name === 'Fleet' ? 'All vehicles' : name);
+  await fits('settings vehicle picker');
+}
+
 async function press(key, code) {
   for (const type of ['keyDown', 'keyUp']) {
     await call('Input.dispatchKeyEvent', {type, key, code: key, windowsVirtualKeyCode: code});
@@ -316,12 +327,20 @@ async function checkPicker() {
   await click('#tune');
   await click('#tint-mode');
   await checkTint('On hover', 63, 'rgb(171, 143, 236)');
+  await profile('#site-link');
+  await visible('.sections');
+  await openSettingsPicker('Test coupe', '.thumb img');
+  await visible('#choices [aria-current] .thumb img');
+  if (await evaluate("performance.getEntriesByType('resource').filter(e => e.name.endsWith('/content')).length !== 1")) {
+    throw new Error('Settings downloaded the selected thumbnail more than once');
+  }
   await click('#choices a:not([aria-current])');
   await text('#vehicle', 'Test van');
   await visible('main');
   await security();
-  await text('#return', 'Test van');
-  await click('#return');
+  await openSettingsPicker('Test van', '.thumb');
+  await text('#switcher .thumb', 'Te');
+  await click('#choices [aria-current]');
   await text('#vehicle', 'Test van');
   await click('#switcher');
   await click('#picker a[href="/"]');
@@ -418,9 +437,16 @@ async function checkRetired() {
   await checkCurrentRow();
   await visible('#choices .thumb img');
   await fits('retired vehicle picker');
+  await profile('a[href="/app/preferences"]');
+  await visible('.sections');
+  await openSettingsPicker('Retired support truck', '.thumb');
+  await text('#choices [aria-current] small', 'Retired');
   await click('#choices a:has(img)');
   await text('#vehicle', 'Test coupe');
   await visible('main');
+  await profile('a[href="/app/preferences"]');
+  await section('appearance');
+  await openSettingsPicker('Test coupe', '.thumb img');
   await click('.masthead .brand');
   await atHome('#vehicles a');
 }
@@ -543,12 +569,15 @@ async function checkOrder() {
   await checkComponents();
   await ordered(1, 'Test van');
   await visible('#order-list .thumb img');
+  if (await evaluate(`performance.getEntriesByType('resource').filter(e =>
+    e.name.endsWith('/vehicles?status=active')).length !== 1`)) throw new Error('Expected one active fleet request');
   await checkPage('wide vehicle order');
   await evaluate('document.querySelector("#modes input:checked").focus()');
   await press('Tab', 9);
   await visible('#order-list:focus');
   await mode('alphabetical');
   await ordered(1, 'Test coupe');
+  await text('#choices a:first-child', 'Test coupe');
   await mode('custom');
   await ordered(1, 'Test coupe');
   await ordered(3, 'Truck 0');
@@ -557,8 +586,10 @@ async function checkOrder() {
   await click(grip(1));
   await click('#positions:popover-open button:last-child');
   await ordered(11, 'Test coupe');
+  await text('#choices a:last-child', 'Test coupe');
   await click('#undo');
   await ordered(1, 'Test coupe');
+  await text('#choices a:first-child', 'Test coupe');
   await evaluate(selector(grip(1)) + '.focus()');
   await press('ArrowDown', 40);
   await ordered(2, 'Test coupe');
@@ -610,6 +641,7 @@ async function checkOrder() {
   await click('#positions button:nth-child(2)');
   await text('#order-status', 'changed');
   await ordered(1, 'Test van');
+  await text('#choices a:first-child', 'Test van');
 }
 
 async function checkTouchOrder() {
@@ -747,6 +779,8 @@ async function check() {
   await profile('a[href="/app/preferences"]');
   await visible('.sections');
   await visible('#profile-picture');
+  await openSettingsPicker('Fleet', '.mark');
+  await click('#switcher');
   await checkPage('wide settings');
   await checkJoined();
   await checkPictureEditor();
@@ -783,6 +817,8 @@ async function check() {
   await checkPreferences();
   await profile('#site-link');
   await visible('.sections');
+  await openSettingsPicker('Fleet', '.mark');
+  await click('#switcher');
   if (await evaluate(selector('.detail') + '.offsetWidth')) throw new Error('Mobile index exposed detail');
   await section('accounts');
   await click('#add');
@@ -828,7 +864,7 @@ async function check() {
   await selectPNG('#art input', 16);
   await click('#art button');
   await text('#art', 'published');
-  await until('document.querySelector("#return .mark").naturalWidth === 16', 'header mark');
+  await until('document.querySelector("#switcher .mark").naturalWidth === 16', 'header mark');
   await click('#art [type=button]');
   await text('#art', 'reset');
   if (await evaluate('document.querySelectorAll("#art input:valid").length') !== 3) throw new Error('Lost staged images');

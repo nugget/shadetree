@@ -160,8 +160,10 @@ commit messages, pull requests, issues, and release notes.
   manage passkeys or sessions.
   Serve sign-in and the dashboard at the exact root `/`. Keep other UI
   pages under `/app/` and enrollment links at `/api/v1/auth/`.
-  Keep the workshop name linked to `/`. Group personal settings under
-  `/app/preferences` and administrator settings under `/app/settings`.
+  Keep the workshop name linked to `/`. Use the same vehicle picker on
+  every signed-in page. Keep the tab's selection and thumbnail in settings.
+  Group personal settings under `/app/preferences` and administrator
+  settings under `/app/settings`.
   Use the same section navigation for both groups. Join the selected
   row to the pane on wide screens and show a separate index on phones.
   Keep CSS defaults and shared components in `app/styles.css`. Compose

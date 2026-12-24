@@ -342,9 +342,13 @@ Vehicle order and account appearance remain [personal preferences](#personal-pre
 The profile menu opens two groups of settings. Each section has its own URL.
 On wide screens the selected row joins the section pane. Opening a group
 selects its first section. Phones show the index first and open each
-section on its own. The header links back to the vehicle or fleet in this tab.
-The browser stores the vehicle ID locally by account and reads the current
-name through the authenticated API. The engine outline has no data source yet.
+section on its own. Both groups keep the full header picker. It prefers
+the selection in this tab, then the last selection for the account in
+this browser. An explicit fleet selection takes precedence over a vehicle
+in another tab. The picker reads the name and thumbnail from the protected
+fleet data. A selected retired vehicle stays available above the active
+list. Vehicle order shares that list with the picker and updates both
+when the order changes. The engine outline has no data source yet.
 
 | Group | Section paths |
 | --- | --- |

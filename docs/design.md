@@ -334,6 +334,11 @@ control. A refresh after a save supersedes an earlier read, including a
 late failure. On the fillup form only a successful history read can
 establish that there are no earlier purchases.
 
+The account list retries independently of account changes. Opening an
+account cannot clear a failed list refresh. A download error belongs to
+the original's media ID and survives a list refresh until that download
+succeeds or a new page message replaces it.
+
 The [image editor](../internal/api/app/image.js) accepts files the browser
 can decode. It draws the chosen region to a canvas and sends only the
 resulting PNG. Profile pictures are square up to 640 pixels per side.

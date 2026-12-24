@@ -59,8 +59,9 @@ using it. Integrations can keep using bearer tokens.
 
 After [first-admin setup](docs/install.md#fresh-compose-install), administrators
 can [manage accounts](docs/install.md#managing-users) and issue passkey invitations
-through **Site settings → Accounts** or the API. Recovery requires a recent
-passkey sign-in on the administrator's browser.
+through **Site settings → Accounts** or the API. If the account list
+fails to refresh, retry the list without repeating the change. Recovery
+requires a recent passkey sign-in on the administrator's browser.
 
 Everyone signed in can read the shared fleet and download original files.
 The [fleet list](docs/design.md#fleet-api) shows active vehicles by

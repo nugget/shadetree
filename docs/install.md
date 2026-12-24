@@ -330,8 +330,11 @@ After creation, choose **Issue invitation**. Copy the link before closing
 the dialog. **Manage** lets you edit a profile, replace or cancel a link,
 disable access or restore a disabled account. Disabling someone preserves
 their history and revokes sessions, tokens and pending links. Restoring them
-allows fresh sign-ins with retained passkeys. To automate account management,
-use the [admin API](design.md#user-administration).
+allows fresh sign-ins with retained passkeys.
+
+If the account list fails to refresh after a change, choose **Retry**
+beside the list. This reads the latest accounts without repeating the
+change. To automate account management, use the [admin API](design.md#user-administration).
 
 1. POST `/api/v1/admin/users` with a new UUID in `Idempotency-Key` and a
    profile such as `{"username":"alex","display_name":"Alex","role":"member"}`.

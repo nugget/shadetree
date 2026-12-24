@@ -876,7 +876,6 @@ async function checkVehicleRecovery() {
     throw new Error('Vehicle retained a failed section after retry');
   }
   await checkPage('recovered vehicle sections');
-  await checkDownloadRetry();
 
   // Unlike an offline wake, a changed role or rejected session must lock.
   for (const [code, message] of [[200, 'permissions changed'], [401, 'session ended']]) {
@@ -896,32 +895,47 @@ async function checkVehicleRecovery() {
   }
 }
 
-async function checkDownloadRetry() {
+async function failDownload() {
+  await visible('#files button');
+  const href = await evaluate(`(async () => {
+    const row = document.querySelector('#files .row');
+    const link = row.querySelector('.file-link');
+    const send = window.fetch;
+    const path = '/api/v1/media/' + link.pathname.split('/').pop() + '/content';
+    window.fetch = async (url, options) => url === path ? new Response(null, {status: 503}) : send(url, options);
+    try {
+      await row.querySelector('button').onclick();
+      return link.href;
+    } finally {
+      window.fetch = send;
+    }
+  })()`);
+  await visible('#status.error');
+  return href;
+}
+
+async function checkDownloadRetry(href) {
+  // Uploading another file rebuilt the rows. Find the original again.
   // Stop at the blob link so the synthetic file never reaches disk.
   if (!await evaluate(`(async () => {
-    const send = window.fetch;
     const click = HTMLAnchorElement.prototype.click;
-    const [first, second] = document.querySelectorAll('#files button');
+    const files = [...document.querySelectorAll('#files .file-link')];
+    const failed = ${JSON.stringify(href)};
+    const first = files.find(link => link.href === failed);
+    const second = files.find(link => link.href !== failed);
     const status = document.querySelector('#status');
     let downloads = 0;
     HTMLAnchorElement.prototype.click = function () {
       if (this.href.startsWith('blob:')) downloads++;
       else click.call(this);
     };
-    window.fetch = async (path, options) => {
-      if (!path.endsWith('/content')) return send(path, options);
-      window.fetch = send;
-      return new Response(null, {status: 503});
-    };
     try {
-      await first.onclick();
       if (!status.matches('.error:not(:empty)')) return false;
-      await second.onclick();
+      await second.nextElementSibling.onclick();
       if (!status.matches('.error:not(:empty)')) return false;
-      await first.onclick();
+      await first.nextElementSibling.onclick();
       return downloads === 2 && status.matches(':empty:not(.error)');
     } finally {
-      window.fetch = send;
       HTMLAnchorElement.prototype.click = click;
     }
   })()`)) throw new Error('Download retry cleared the wrong page error');
@@ -1610,6 +1624,70 @@ async function checkVehicleColor() {
   }
 }
 
+async function checkAccountRefresh(manage) {
+  // Let the disable commit, then fail the next list and detail reads.
+  await evaluate(`{
+    const send = window.fetch;
+    let failList = true;
+    window.fetch = async (path, options) => {
+      if (options?.method === 'GET' && path === '/api/v1/admin/users' && failList) {
+        failList = false;
+        return new Response(null, {status: 503});
+      }
+      if (options?.method === 'GET' && path.startsWith('/api/v1/admin/users/')) {
+        window.fetch = send;
+        return new Response(null, {status: 503});
+      }
+      return send(path, options);
+    };
+  }`);
+  await click('#toggle');
+  await text('#users-status.error', 'account list');
+  await click(manage);
+  await visible('#status.error');
+  await click('#users button:not([aria-label="Manage helper"])');
+  await click('#close');
+  await visible('#status.error');
+  await visible('#users-status.error');
+  await checkPage('interrupted account reads');
+  await evaluate('document.querySelector("#users-status + button").focus()');
+  await press(' ', 32);
+  await text('#users', 'Disabled');
+  await visible('#status.error');
+  await click(manage);
+  await text('#toggle', 'Restore account');
+  if (!await evaluate(`document.querySelector('#status:empty:not(.error)') &&
+    document.querySelector('#users-status:empty:not(.error)') && document.querySelector('#users-status + button').hidden`)) {
+    throw new Error('Account retries left stale errors');
+  }
+}
+
+async function checkInitialFleetFailure() {
+  const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: `{
+      const send = window.fetch;
+      window.fetch = async (path, options) => {
+        if (path !== '/api/v1/vehicles?status=active') return send(path, options);
+        window.fetch = send;
+        return new Response(null, {status: 503});
+      };
+    }`
+  });
+  await navigate(origin + '/');
+  await text('#fleet-status.error', 'vehicle list');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
+  await atHome('#fleet:enabled');
+  await checkPage('unavailable active fleet');
+  await fill('#fleet', 'retired');
+  await evaluate('document.querySelector("#fleet").dispatchEvent(new Event("change"))');
+  await text('#vehicles', 'Retired support truck');
+  await checkPage('retired fleet without active list');
+  await fill('#fleet', 'active');
+  await evaluate('document.querySelector("#fleet").dispatchEvent(new Event("change"))');
+  await text('#vehicles', 'Test coupe');
+  await visible('#switcher');
+}
+
 async function checkRetired() {
   await evaluate(`{
     const send = window.fetch;
@@ -2189,6 +2267,7 @@ async function check() {
 
   await checkTouchPicker();
   await checkTintStorage();
+  await checkInitialFleetFailure();
   await checkRetired();
   await checkTouchOrder();
   await checkPreferences();
@@ -2210,9 +2289,7 @@ async function check() {
   await text('#users', 'Helper');
   const manage = '[aria-label="Manage helper"]';
   await click(manage);
-  await click('#toggle');
-  await text('#users', 'Disabled');
-  await click(manage);
+  await checkAccountRefresh(manage);
   await click('#toggle');
   await until('!document.querySelector("#editor").open && !document.querySelector("#users").textContent.includes("Disabled")', 'restored account');
   await click(manage);
@@ -2350,11 +2427,13 @@ async function check() {
   await click('#upload button');
   await text('#upload [role=status]', 'Retry');
   await text('#files', 'a.txt');
+  const failedDownload = await failDownload();
   await click('#upload button');
   await text('#files', 'receipt.bin');
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
   if (await evaluate("document.querySelectorAll('#files button').length") !== 9) throw new Error('Duplicate attachment');
+  await checkDownloadRetry(failedDownload);
   await tapAttachment('b.txt');
   await text('#preview-status', 'No preview');
   await visible('#download');

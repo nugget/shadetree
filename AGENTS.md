@@ -185,8 +185,9 @@ commit messages, pull requests, issues, and release notes.
   Stop pending work on a session change. Never replay it under a new login.
   Keep background checks from scrolling the page. Use `sectionLoader` in
   `app/shell.js` for independently retried sections and `pageAction` for
-  actions that report failures at the top of the page. Clear only the
-  error the successful retry replaces.
+  actions that report failures at the top of the page. Give actions on
+  rebuilt rows a stable key for the operation and record. Clear only
+  the error the successful retry replaces.
   API recovery links require another account and a passkey verified on
   the issuing administrator's current browser session within five minutes.
   Show link secrets once in the configured origin's enrollment URL fragment.

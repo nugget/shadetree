@@ -22,7 +22,7 @@ export function download(button, id, original) {
     } finally {
       button.disabled = false;
     }
-  });
+  }, () => 'download:' + id);
 }
 
 const thumbnails = new IntersectionObserver(entries => {

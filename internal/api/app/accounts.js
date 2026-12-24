@@ -1,4 +1,4 @@
-import {$, creator, element, pageAction, read, report, request, setPerson} from './shell.js';
+import {$, creator, element, pageAction, read, report, request, sectionLoader, setPerson, setStatus} from './shell.js';
 import {startWithPicker} from './vehicles.js';
 
 const list = 'admin/users';
@@ -39,7 +39,7 @@ delivery.onclose = () => { $('#secret').value = ''; };
 $('#close').onclick = () => editor.close();
 editor.oncancel = event => { if (busy) event.preventDefault(); };
 
-const run = pageAction(async operation => {
+async function run(operation) {
   if (busy) return;
   busy = true;
   const buttons = document.querySelectorAll('main button:not(:disabled)');
@@ -47,17 +47,15 @@ const run = pageAction(async operation => {
   try {
     await operation();
   } catch (error) {
-    if (!editor.open) throw error;
-    report(error, message);
+    report(error, editor.open ? message : undefined);
   } finally {
     buttons.forEach(button => { button.disabled = false; });
     busy = false;
   }
-});
+}
 
 startWithPicker(async actor => {
-  async function refresh() {
-    const {data} = await read(list);
+  const refresh = sectionLoader($('#users-status'), 'the account list', () => read(list), ({data}) => {
     $('#users').replaceChildren(...data.users.map(user => {
       const row = element('div');
       const label = element('div');
@@ -73,15 +71,15 @@ startWithPicker(async actor => {
       row.append(label, element('span', roles[user.role]), element('span', access(user)), manage);
       return row;
     }));
-  }
+  });
 
-  async function open(id) {
+  const open = pageAction(async id => {
     const path = list + '/' + id;
     const {data: user, version} = id ? await read(path) : {data: {}};
     const me = actor.id === id;
     const pending = user.pending_link;
     const create = creator(list);
-    message.textContent = '';
+    setStatus(message);
     $('#account-heading').textContent = id ? 'Manage ' + user.username : 'New account';
     for (const name of ['username', 'display_name', 'role']) {
       form.elements[name].value = user[name] || '';
@@ -115,7 +113,7 @@ startWithPicker(async actor => {
         const created = await create(value);
         editor.close();
         await refresh();
-        await open(created);
+        if (editor.isConnected) await open(created);
       });
     };
     $('#toggle').onclick = () => {
@@ -138,7 +136,7 @@ startWithPicker(async actor => {
       });
     };
     editor.showModal();
-  }
+  }, id => 'account:' + id);
   $('#add').onclick = () => run(() => open());
   await refresh();
 }, true);

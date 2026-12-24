@@ -32,15 +32,16 @@ export function report(error, target = status) {
 }
 
 // Only the action that reported a page error may clear it on success.
-// An unrelated download or background read can finish in the meantime.
-export function pageAction(action) {
+// Rebuilt rows need a stable key for the operation and its record.
+export function pageAction(action, key = () => action) {
   return async (...args) => {
+    const owner = key(...args);
     try {
       await action(...args);
-      if (pageError === action) setStatus(status);
+      if (pageError === owner) setStatus(status);
     } catch (error) {
       report(error);
-      pageError = action;
+      pageError = owner;
     }
   };
 }

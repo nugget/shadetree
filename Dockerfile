@@ -28,10 +28,11 @@ ARG REVISION=
 ARG BRANCH=
 ARG BUILD_DATE=
 ARG BUILD_USER=
+ARG SOURCE_URL=
 RUN pkg=github.com/nugget/shadetree/internal/buildinfo && \
     GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false \
     -ldflags "-s -w -X $pkg.Version=$VERSION -X $pkg.Revision=$REVISION -X $pkg.Branch=$BRANCH \
-        -X $pkg.BuildDate=$BUILD_DATE -X $pkg.BuildUser=$BUILD_USER" \
+        -X $pkg.BuildDate=$BUILD_DATE -X $pkg.BuildUser=$BUILD_USER -X $pkg.Source=$SOURCE_URL" \
     -o /out/shadetree ./cmd/shadetree
 
 FROM gcr.io/distroless/static-debian13:nonroot@sha256:8ce6dd87e9823c5b48dcfb2c8604714ccb351ce59607327bcc4957448da279b5

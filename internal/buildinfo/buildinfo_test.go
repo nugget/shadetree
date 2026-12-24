@@ -20,7 +20,7 @@ func TestRead(t *testing.T) {
 		{Key: "vcs.modified", Value: "true"},
 	}}
 	release := Info{Version: "v0.0.1", Revision: "2222222222222222222222222222222222222222", Branch: "main",
-		BuildDate: built, BuildUser: "runner@build-host"}
+		BuildDate: built, BuildUser: "runner@build-host", Source: "https://forge.example/owner/shadetree"}
 	tests := []struct {
 		name    string
 		stamped *debug.BuildInfo
@@ -68,7 +68,7 @@ func TestLogValueMatchesJSON(t *testing.T) {
 	for _, info := range []Info{
 		{Version: "dev", GoVersion: "go1.27.4", Platform: "linux/amd64"},
 		{Version: "v0.0.1", Revision: "abc", Branch: "main", Modified: true, BuildDate: built,
-			BuildUser: "user@host", GoVersion: "go1.27.4", Platform: "linux/amd64"},
+			BuildUser: "user@host", Source: "https://forge.example/owner/shadetree", GoVersion: "go1.27.4", Platform: "linux/amd64"},
 	} {
 		var log bytes.Buffer
 		slog.New(slog.NewJSONHandler(&log, nil)).Info("starting", "build", info)
@@ -91,15 +91,16 @@ func TestLogValueMatchesJSON(t *testing.T) {
 // TestReadLinkTimeVariables checks that Read reports the variables a build
 // sets with -ldflags -X. It changes them, so it does not run in parallel.
 func TestReadLinkTimeVariables(t *testing.T) {
-	saved := [...]string{Version, Revision, Branch, BuildDate, BuildUser}
+	saved := [...]string{Version, Revision, Branch, BuildDate, BuildUser, Source}
 	t.Cleanup(func() {
-		Version, Revision, Branch, BuildDate, BuildUser = saved[0], saved[1], saved[2], saved[3], saved[4]
+		Version, Revision, Branch, BuildDate, BuildUser, Source = saved[0], saved[1], saved[2], saved[3], saved[4], saved[5]
 	})
 	Version, Revision, Branch = "v0.0.1", "2222222222222222222222222222222222222222", "main"
 	BuildDate, BuildUser = "2026-11-29T23:10:00Z", "runner@build-host"
+	Source = "https://forge.example/owner/shadetree"
 	got := Read()
 	if got.Version != Version || got.Revision != Revision || got.Branch != Branch || !got.BuildDate.Equal(built) ||
-		got.BuildDate.Location() != time.UTC || got.BuildUser != BuildUser {
+		got.BuildDate.Location() != time.UTC || got.BuildUser != BuildUser || got.Source != Source {
 		t.Fatalf("Read() = %+v, want the link-time variables", got)
 	}
 }

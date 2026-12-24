@@ -1,7 +1,7 @@
 #!/bin/sh
 # Prints origin's web address for a build stamp and the image's source label,
 # as https://host/owner/repo on whatever forge hosts it, without the
-# credentials an https remote can carry. Prints nothing without an origin.
+# credentials an http or https remote can carry. Prints nothing without an origin.
 #
 #   scripts/source-url
 set -eu
@@ -9,4 +9,4 @@ set -eu
 git remote get-url origin 2>/dev/null | sed \
     -e 's|^[^@/]*@\([^:/]*\):|https://\1/|' \
     -e 's|^ssh://\([^@/]*@\)\{0,1\}\([^/:]*\)\(:[0-9]*\)\{0,1\}/|https://\2/|' \
-    -e 's|^https://[^@/]*@|https://|' -e 's|\.git$||'
+    -e 's|^\(https\{0,1\}\)://[^@/]*@|\1://|' -e 's|\.git$||'

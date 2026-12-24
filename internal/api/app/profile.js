@@ -1,12 +1,10 @@
 import {$, Notice, refreshPicture, report, request} from './shell.js';
 import {startPersonal} from './personal.js';
+import {imagePicker} from './image.js';
 
 startPersonal(() => {
   const form = $('#profile-picture');
   const fields = form.querySelector('fieldset');
-  const input = form.querySelector('input');
-  const save = form.querySelector('.primary');
-  const chosen = $('#chosen-picture');
   const remove = form.querySelector('[type=button]');
   const status = form.querySelector('[role=status]');
   let version;
@@ -28,39 +26,25 @@ startPersonal(() => {
 
   async function change(file) {
     if (!version || fields.disabled) return;
-    if (file && (!file.size || file.size > 2 * 1024 * 1024)) {
-      report(new Notice('Choose a square PNG of 2 MiB or less.'), status);
-      return;
-    }
     if (!file && !confirm('Remove your profile picture?')) return;
     fields.disabled = true;
     status.textContent = '';
     status.classList.remove('error');
     try {
       await request('me/picture', {
-        method: file ? 'PUT' : 'DELETE', version, body: file?.slice(0, file.size, 'image/png')
+        method: file ? 'PUT' : 'DELETE', version, body: file
       });
     } catch (error) {
       fields.disabled = false;
-      report(error, status);
-      return;
+      throw error;
     }
-    form.reset();
-    selection();
     await refresh(file ? 'Picture saved.' : 'Picture removed.');
   }
 
-  function selection() {
-    chosen.textContent = input.files[0]?.name || '';
-    chosen.hidden = save.hidden = !input.files.length;
-    status.textContent = '';
-  }
-
-  input.onchange = selection;
-  form.onsubmit = event => {
-    event.preventDefault();
-    if (input.files.length) change(input.files[0]);
-  };
-  remove.onclick = () => change();
+  imagePicker(form, {
+    title: 'Profile picture', description: 'Your picture is saved as a square and shown in a circle.',
+    action: 'Save picture', shape: 'avatar', limit: 640, save: change, status
+  });
+  remove.onclick = () => change().catch(error => report(error, status));
   refresh();
 });

@@ -131,13 +131,16 @@
   .account-list > div { display: grid; grid-template-columns: 2fr 1fr 1.4fr auto; align-items: center; gap: .8rem; }
   .account-list strong { display: block; }
   .account-list .mine { color: var(--quiet); font-size: var(--small); }
-  .asset { display: grid; grid-template-columns: 5rem minmax(0, 1fr) auto; align-items: center; gap: var(--gap); }
+  .asset { display: grid; grid-template-columns: auto minmax(7rem, 1fr) auto; align-items: center; gap: var(--gap); }
+  .asset-images { display: flex; align-items: center; gap: var(--tight); }
   .asset img { width: 5rem; height: 4rem; object-fit: contain; border-radius: .4rem; }
   .asset [role=status] { grid-column: 1/-1; }
-  @media (max-width: 42rem) {
-    .asset { grid-template-columns: 4rem minmax(0, 1fr); }
+  @media (max-width: 62rem) {
+    .asset { grid-template-columns: auto minmax(0, 1fr); }
     .asset img { width: 4rem; }
     .asset .actions { grid-column: 1/-1; }
+  }
+  @media (max-width: 42rem) {
     .account-list > div { grid-template-columns: 1fr auto; gap: .25rem .75rem; }
     .account-list button { grid-row: 1 / 4; grid-column: 2; }
     .account-list span { font-size: var(--label); }

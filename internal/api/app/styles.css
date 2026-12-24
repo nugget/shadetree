@@ -148,6 +148,23 @@
   }
   .file-button:has(:focus-visible) { outline: var(--focus); outline-offset: 3px; }
   .file-button input { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  .dropping { outline: 2px dashed var(--ink); outline-offset: 3px; border-radius: var(--radius); }
+  .image-editor { overscroll-behavior: contain; }
+  .image-editor [role=status] { padding: 0; }
+  .crop { gap: var(--gap); }
+  .crop canvas {
+    display: block; justify-self: center; width: 100%; height: auto;
+    border-radius: var(--radius); cursor: grab; touch-action: none;
+    background: repeating-conic-gradient(var(--line) 0 25%, var(--subtle) 0 50%) 0 / 1rem 1rem;
+  }
+  .crop canvas.round { border-radius: 50%; }
+  .crop canvas:active { cursor: grabbing; }
+  .crop small { text-align: center; }
+  .zoom { display: flex; gap: var(--gap); align-items: center; }
+  .zoom input { margin: 0; padding: 0; accent-color: var(--ink); cursor: pointer; min-height: var(--touch); }
+  .zoom label, .zoom output { flex: none; }
+  .zoom output { min-width: 5ch; text-align: right; font-size: var(--small); font-variant-numeric: tabular-nums; }
+  .zoom button { flex: none; }
 
   .color-field {
     position: relative; display: grid; grid-template-columns: var(--touch) 1fr;

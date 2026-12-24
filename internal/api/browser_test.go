@@ -27,7 +27,7 @@ func TestBrowserPages(t *testing.T) {
 		"/app/preferences", "/app/preferences/profile", "/app/preferences/appearance", "/app/preferences/security",
 		"/app/preferences/vehicles", "/app/profile.js", "/app/personal.js", "/app/order.js", "/app/reorder.js", "/app/settings.css",
 		"/app/settings", "/app/settings/identity", "/app/settings/contact", "/app/settings/defaults", "/app/settings/accounts",
-		"/app/vehicles.js", "/app/picker.js", "/app/picker.css", "/app/appearance.js", "/app/color.js",
+		"/app/vehicles.js", "/app/picker.js", "/app/picker.css", "/app/appearance.js", "/app/color.js", "/app/image.js",
 		"/app/session.js", "/app/shell.js", "/app/vehicle.js", "/app/fleet.js",
 		"/app/preferences.js", "/app/accounts.js", "/app/settings.js", "/app/styles.css",
 	} {

@@ -1,0 +1,25 @@
+{{define "image-editor"}}
+<template id="image-editor">
+  <dialog class="image-editor" aria-labelledby="image-title">
+    <form class="stack">
+      <h2 id="image-title"></h2>
+      <p class="muted"></p>
+      <div class="stack crop" hidden>
+        <canvas tabindex="0" role="img" aria-label="Image crop" aria-describedby="move-image"></canvas>
+        <small id="move-image">Tap to center, drag to move or use the arrow keys.</small>
+        <div class="zoom">
+          <label for="image-zoom">Zoom</label>
+          <input id="image-zoom" type="range" min="100" max="400" step="1" value="100">
+          <output for="image-zoom"></output>
+          <button type="button" class="reset">Reset</button>
+        </div>
+      </div>
+      <p role="status">Opening image…</p>
+      <div class="actions">
+        <button class="primary" disabled></button>
+        <button type="button" class="cancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+</template>
+{{end}}

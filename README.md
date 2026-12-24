@@ -26,8 +26,10 @@ Uploading an export preserves the file. It does not create fuel or service recor
 
 Administrators can [name the workshop](docs/install.md#workshop-identity),
 publish a logo and app icons, and preview an accent color in **Site settings**.
-Members and administrators can choose **Edit color** on a vehicle to
-identify it in the picker and fleet. The dashboard and new passkey
+Members and administrators can choose **Set thumbnail** and **Edit color**
+on a vehicle to identify it in the picker and fleet. Choose or drop an
+image to crop it in the browser for a vehicle, profile or workshop.
+The dashboard and new passkey
 registrations use the workshop name. Signed-in clients
 can read the workshop address and contact details for work receipts.
 
@@ -168,7 +170,8 @@ retry an uncertain submission and find the evidence again.
    [contact details and defaults](docs/design.md#workshop-identity) afterward.
 5. **Browser.** The [dashboard](docs/install.md#workshop-dashboard) supports
    enrollment, sign-in, sign-out, vehicle switching, original files and
-   notes. Members and administrators can set a vehicle's display color.
+   notes. Members and administrators can set a vehicle's thumbnail and display
+   color. The browser crops and sizes pictures before upload.
    The picker remembers its tint in this browser. Personal settings cover
    profile pictures, color schemes, vehicle order, signed-in browsers and
    passkeys. Administrators can also manage accounts, workshop settings

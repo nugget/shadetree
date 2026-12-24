@@ -8,8 +8,13 @@
       <button class="primary" id="attach" aria-controls="upload" aria-expanded="false" hidden>Add files</button>
       <button id="write" aria-controls="note" aria-expanded="false" hidden>Add note</button>
       <button id="edit-color" class="edit-color" aria-haspopup="dialog" hidden>Edit color</button>
+      <label id="edit-thumbnail" class="button file-button" hidden>
+        Set thumbnail<input type="file" accept="image/*" aria-haspopup="dialog">
+      </label>
     </div>
   </div>
+  <p id="thumbnail-status" role="status"></p>
+  {{template "image-editor"}}
   <dialog id="vehicle-color" aria-labelledby="color-heading">
     <form class="stack" autocomplete="off">
       <h2 id="color-heading">Vehicle display color</h2>

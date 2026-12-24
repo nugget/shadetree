@@ -349,6 +349,14 @@ only if it was still on the button. A refresh after a save supersedes an
 earlier read, including a late failure. On the fillup form only a successful
 history read can establish that there are no earlier purchases.
 
+The [save handler](../internal/api/app/forms.js) locks related controls
+until a write finishes. During that time Escape leaves the dialog open.
+The page owns the retry key, version checks and any draft. The
+[record helpers](../internal/api/app/records.js) build label and value
+rows, offer manual copying when clipboard access fails and load pages
+through the section retry control. Appending a page keeps earlier rows
+visible. Changing timeline filters clears results for the old selection.
+
 The account list retries independently of account changes. Opening an
 account cannot clear a failed list refresh. A download error belongs to
 the original's media ID and survives a list refresh until that download
@@ -769,6 +777,9 @@ days. Choose `sort=newest` (default) or `sort=oldest` for local dates
 with undated records last. `sort=added` puts the most recently filed
 records first, independent of their source dates. Each page returns up
 to 50 rows and counts by kind and source year across the whole vehicle.
+Follow `previous_offset` and `next_offset` with the same filters and sort.
+An absent offset means there is no page in that direction. Zero returns
+to the first page, including from a bookmark partway through a page.
 The browser keeps the filters, order and offset in the URL fragment at
 `/app/vehicle/{id}/timeline`. Work rows link to `/app/work/{id}` and
 carry that fragment for the return trip. The work record supplies the
@@ -1758,17 +1769,20 @@ The browser and renderer checks require a passing result from
 `TestBrowserWorkflow` and `TestNativeRenderer`, respectively. A skipped
 test or an empty selection fails the gate.
 
-The same gate runs `just web-lint` and `just browser-check`. Keep the
+The same gate runs `just web-lint`, `just web-test` and `just browser-check`. Keep the
 required GitHub check named **Go CI**. The [web tools](../tools/_web)
 live outside Go package discovery because npm packages can include Go
 files. ESLint checks browser and Node modules. Stylelint checks CSS syntax,
 ID selectors, SVG styling, color literals and custom property references.
 
-The [browser workflow](../scripts/check-browser.mjs) exercises the HTTPS
-handler with synthetic records and a restricted database login. It checks
-keyboard and touch interaction, uncaught exceptions and layout on both
-sides of the settings breakpoint. It runs axe-core on selected rendered
-states and reports rule IDs and selectors. These automated checks cover a
+The [browser workflows](../scripts/browser) exercise the HTTPS handler
+with synthetic records and a restricted database login. Each Go subtest
+creates its own database, server, browser profile and passkey. Failure in
+one area leaves the others free to run. Node tests cover formatting, vehicle
+order, nearby stops and trip checks without a browser.
+The workflows check keyboard and touch interaction, uncaught exceptions
+and layout on both sides of the settings breakpoint. They run axe-core
+on selected rendered states and report rule IDs and selectors. These automated checks cover a
 subset of accessibility requirements. Phone emulation uses Chromium.
 Check Safari and assistive technology separately.
 

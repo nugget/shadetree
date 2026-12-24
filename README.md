@@ -237,13 +237,15 @@ These tools run only during development and CI.
   [route coverage](docs/design.md#api-reference) and
   [archive coverage](docs/design.md#record-bindings).
 - `just web-lint` checks JavaScript and CSS with ESLint and Stylelint.
-- `just web-test` checks shared browser formatting, including source dates
-  near midnight and numeric precision.
+- `just web-test` checks formatting, vehicle order, nearby stops and
+  trip estimates directly in Node.
 - `just preview-check` tests HEIC, JPEG orientation, PNG and multi-page PDF
   rendering in the isolated amd64 container.
 - `just browser-check` exercises the workshop with a virtual passkey,
   a disposable profile and synthetic records on a local HTTPS test server.
   It runs axe-core on rendered pages and checks desktop and phone layouts.
+  Run one workflow with `just browser-area` followed by `preferences`,
+  `timeline`, `fillups`, `media` or `administration`.
 - `just bindings` regenerates [store bindings](docs/design.md#record-bindings) from Go.
 - `just openapi` refreshes [API schemas and permissions](docs/design.md#api-reference).
 - `just ci` runs the full local and GitHub Actions gate.

@@ -99,10 +99,12 @@ deployment image have no Node or browser dependency.
 `just browser-check` looks on your path and in the usual macOS application
 locations. To choose another executable, run `just browser-check /path/to/chromium`
 or set `SHADETREE_TEST_CHROME` to its full path before running `just ci`.
-The check uses a temporary browser profile, a virtual passkey and a local
-test server. It fails if it cannot find a browser. Run `just web-lint` for
-JavaScript and CSS linting or `just web-test` for formatter tests without
-launching a browser.
+Each workflow uses its own temporary browser profile, virtual passkey,
+database and local test server. The check fails if it cannot find a browser.
+Run `just browser-area fillups` to check only fuel history and entry.
+The other areas are `preferences`, `timeline`, `media` and `administration`.
+Run `just web-lint` for JavaScript and CSS linting or `just web-test` for
+formatting, vehicle order, distance and trip tests without launching a browser.
 
 `just test` and `just ci` start PostgreSQL 19 in Docker on
 `127.0.0.1:55432`. Each integration test gets a disposable database.
@@ -492,9 +494,10 @@ the hold. Expand the report for notes and decisions.
 
 You can start a fillup, add a note or attach files while the sections
 load. Choose **Retry** in a failed section to fetch just that data.
-If an older page of files or notes fails, the earlier results stay visible.
-If the retry fails, press Space or Enter again without tabbing back to
-the button. On success, focus moves to the first new file or note.
+If a later page of files, notes, fillups or work details fails, the
+earlier results stay visible. If the retry fails, press Space or Enter
+again without tabbing back to the button. On success, focus moves to
+the first new result.
 
 Choose **View timeline** for the full history, or choose a year, work
 records or registration on the overview. Filter by year and record type.

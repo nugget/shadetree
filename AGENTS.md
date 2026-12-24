@@ -201,6 +201,12 @@ commit messages, pull requests, issues, and release notes.
   target from each section renderer, including for empty results. Give
   actions on rebuilt rows a stable key for the operation and record. Clear only
   the error the successful retry replaces.
+  Use `onSave` from `app/forms.js` for form submissions and `runSave` for
+  other writes. Lock the controls that share the write. Keep retry keys,
+  versions and draft state with the operation that owns them.
+  Use `pagedList`, `field` and `copyText` in `app/records.js` for paged
+  sections, label and value rows, and clipboard actions with manual
+  fallback. Follow the offsets returned by the API in both directions.
   API recovery links require another account and a passkey verified on
   the issuing administrator's current browser session within five minutes.
   Show link secrets once in the configured origin's enrollment URL fragment.
@@ -340,8 +346,13 @@ commit messages, pull requests, issues, and release notes.
 - `just ci` includes `just web-lint`, `just web-test` and `just browser-check`. Use Node.js
   with npm and Chrome or Chromium. Set `SHADETREE_TEST_CHROME` to select
   the executable. Keep locked browser tools under `tools/_web`.
-  Cover new page states with the browser workflow's `checkPage` helper
-  for overflow and axe-core checks. Test keyboard and touch behavior directly.
+  Keep rules that need no page in modules Node can import, as in
+  `app/vehicle-order.js`, `app/fill-trip.js` and `app/fill-distance.js`.
+  Test them under `tools/_web`. Keep workflows in `scripts/browser`
+  independent. Use `driver.mjs` for browser setup, `interceptOnce` for
+  interrupted requests and `checkPage` for overflow and axe-core checks.
+  Test keyboard and touch behavior directly. Use `just browser-area media`
+  to run one area and `just browser-check` for the complete set.
 - Keep the local and GitHub gates equivalent. Pin Go and tool versions in module
   manifests, and keep tool dependencies out of the application module.
 - `just lint` enforces GoDoc and error, context, resource, security, and structured

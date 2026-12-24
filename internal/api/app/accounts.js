@@ -1,3 +1,4 @@
+import {copyText} from './records.js';
 import {onSave, runSave} from './forms.js';
 import {roles, timestamp} from './format.js';
 import {$, creator, element, pageAction, read, request, sectionLoader, setPerson, setStatus} from './shell.js';
@@ -25,16 +26,7 @@ function deliver(user, link) {
   delivery.showModal();
 }
 
-$('#copy').onclick = async () => {
-  const status = $('#delivery [role=status]');
-  try {
-    await navigator.clipboard.writeText($('#secret').value);
-    status.textContent = 'Copied.';
-  } catch {
-    $('#secret').select();
-    status.textContent = 'Copy the selected link manually.';
-  }
-};
+copyText($('#copy'), $('#delivery [role=status]'), $('#secret'), 'Copied.', 'Copy the selected link manually.');
 $('#done').onclick = () => delivery.close();
 delivery.onclose = () => { $('#secret').value = ''; };
 $('#close').onclick = () => editor.close();

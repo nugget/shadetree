@@ -51,7 +51,7 @@
   h1 { font-size: clamp(1.55rem, 3vw, 2rem); letter-spacing: -.04em; }
   h2 { font-size: 1.15rem; letter-spacing: -.02em; }
   h3 { font-size: 1rem; }
-  small, .muted { color: var(--quiet); font-weight: 400; font-size: var(--small); }
+  small, .muted, .file-metadata dt { color: var(--quiet); font-weight: 400; font-size: var(--small); }
   small { display: block; }
   a { color: var(--link); text-underline-offset: .18em; }
   hr { width: 100%; border: none; border-top: 1px solid var(--line); margin: .25rem 0; }
@@ -96,6 +96,7 @@
     gap: var(--tight) var(--gap); font-size: var(--label); font-variant-numeric: tabular-nums;
     padding: 0 var(--tight) var(--space);
   }
+  .record-fields > div { display: contents; }
   .record-fields dt { font-size: var(--small); color: var(--quiet); }
   .record-fields dd { white-space: pre-wrap; }
   @media (max-width: 60rem) {

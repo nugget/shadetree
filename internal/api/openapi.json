@@ -186,6 +186,10 @@
           "next_offset": {
             "minimum": 0,
             "type": "integer"
+          },
+          "previous_offset": {
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
@@ -21945,9 +21949,10 @@
                     {
                       "year": "2026",
                       "kind": "work",
-                      "count": 1
+                      "count": 51
                     }
-                  ]
+                  ],
+                  "previous_offset": 0
                 }
               }
             }

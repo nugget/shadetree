@@ -1,7 +1,8 @@
+import {pagedList} from './records.js';
 import {onSave} from './forms.js';
 import {calendar, count} from './format.js';
 import {attachment, clearThumbnails, uploadOriginal} from './media.js';
-import {$, creator, element, Notice, pageAction, read, request, sectionLoader, setStatus, start} from './shell.js';
+import {$, creator, element, Notice, pageAction, read, request, setStatus, start} from './shell.js';
 import {selectedVehicle, updatePickerColor, updatePickerThumbnail} from './vehicles.js';
 import {colorField} from './color.js';
 import {imagePicker} from './image.js';
@@ -78,24 +79,12 @@ function entry(item) {
 }
 
 function history(path, field, label, name, render) {
-  const list = $('#' + name);
-  const more = $('#older-' + name);
-  const load = sectionLoader($('#' + name + '-status'), label, (offset = 0) => {
-    more.hidden = true;
-    return read(vehicle + '/' + path + '?offset=' + offset);
-  }, ({data}, offset) => {
-    if (!offset) {
-      clearThumbnails(list);
-      list.replaceChildren();
-    }
-    const rows = data[field].map(render);
-    list.append(...rows);
-    if (!list.childElementCount) list.textContent = 'Nothing recorded yet.';
-    more.hidden = data.next_offset == null;
-    more.onclick = () => load(data.next_offset);
-    return rows[0]?.querySelector('a') || rows[0] || list;
+  return pagedList({
+    list: $('#' + name), more: $('#older-' + name), status: $('#' + name + '-status'), label,
+    fetchPage: offset => read(vehicle + '/' + path + '?offset=' + offset),
+    rows: data => data[field].map(render),
+    clear: clearThumbnails, empty: 'Nothing recorded yet.'
   });
-  return load;
 }
 
 const files = history('media-attachments', 'attachments', 'original files', 'files', attachment);

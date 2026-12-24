@@ -1,5 +1,6 @@
+import {copyText, field} from './records.js';
 import {fileSize} from './format.js';
-import {$, displayImage, element, Notice, report, request, start} from './shell.js';
+import {$, displayImage, Notice, report, request, start} from './shell.js';
 import {documentReader, openPDF} from './reader.js';
 import {contextPicker} from './vehicles.js';
 import {download} from './media.js';
@@ -19,21 +20,10 @@ function handoff(original) {
   ].join('\n');
   const status = $('#copy-status');
   const manual = $('#manual-copy');
-  $('#copy-reference').onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(reference);
-      manual.hidden = true;
-      status.textContent = 'File reference copied.';
-    } catch {
-      if (!manual.isConnected) return;
-      status.textContent = 'Copy the selected reference to share with your agent.';
-      manual.hidden = false;
-      const field = manual.querySelector('textarea');
-      field.value = reference;
-      field.focus();
-      field.select();
-    }
-  };
+  const input = manual.querySelector('textarea');
+  input.value = reference;
+  copyText($('#copy-reference'), status, input, 'File reference copied.',
+    'Copy the selected reference to share with your agent.', manual);
 }
 
 function details(original) {
@@ -43,10 +33,7 @@ function details(original) {
     ['File type', original.content_type], ['Size', fileSize(original.byte_size)],
     ['Media ID', id], ['SHA-256', original.sha256]
   ]) {
-    if (!value) continue;
-    const pair = element('div');
-    pair.append(element('dt', label, 'muted'), element('dd', value));
-    metadata.append(pair);
+    field(metadata, label, value);
   }
 }
 

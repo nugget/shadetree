@@ -1056,7 +1056,15 @@ async function checkFuelHistory() {
     throw new Error('Expected one page of fillups with linked mileage');
   }
   await checkPage('fuel history');
-  await click('#older-fills');
+  await evaluate(failOnce('/fuel-fills?offset='));
+  await evaluate('document.querySelector("#older-fills").focus()');
+  await press('Enter', 13);
+  await visible('#fuel-status.error + button:focus');
+  if (await evaluate('document.querySelectorAll("#fills details").length') !== 50) {
+    throw new Error('Failed pagination lost earlier fillups');
+  }
+  await checkPage('interrupted fuel history');
+  await press('Enter', 13);
   await visible('#fills details:nth-child(51) summary:focus');
   await press(' ', 32);
   await visible('#fills details:last-child[open]');
@@ -1068,17 +1076,7 @@ async function checkFuelHistory() {
   }
   await checkPage('older fillup');
   const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
-    source: `{
-      const send = window.fetch;
-      window.fetch = async (path, options) => {
-        if (path.endsWith('/fuel-fills?offset=0')) {
-          window.fetch = send;
-          await new Promise(resolve => { window.releaseHistory = resolve; });
-          return new Response(null, {status: 503});
-        }
-        return send(path, options);
-      };
-    }`
+    source: failOnce('/fuel-fills?offset=0', 'GET', true)
   });
   await click('#log-fillup');
   await visible('#fillup');
@@ -1087,7 +1085,7 @@ async function checkFuelHistory() {
   await input('#reading', '12250');
   await click('.fill-options summary');
   await input('[name=currency]', 'CAD');
-  await evaluate('window.releaseHistory()');
+  await evaluate('window.releaseRequest()');
   await text('#history-status.error[role=status]', 'Could not check recent fillups');
   if (await evaluate(`document.querySelector('#baseline').textContent.includes('No earlier') ||
     document.querySelector('#trip').value !== '—' || document.querySelector('#purchase').disabled`)) {

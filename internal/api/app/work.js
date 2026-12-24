@@ -1,3 +1,4 @@
+import {field, pagedList} from './records.js';
 import {calendar, meter, money, sourceInstant} from './format.js';
 import {$, element, Notice, pageSignal, read, start} from './shell.js';
 import {selectedVehicle} from './vehicles.js';
@@ -12,15 +13,6 @@ const join = (...fields) => fields.filter(Boolean).join(' · ');
 function classification(data) {
   const kinds = {repair: 'Repair', maintenance: 'Maintenance', modification: 'Modification', mixed: 'Mixed work'};
   return join(kinds[data.work_kind], data.expected == null ? '' : data.expected ? 'Expected' : 'Unexpected');
-}
-
-function field(list, label, value, detail) {
-  if (value == null || value === '') return;
-  const row = element('div');
-  const content = element('dd', value);
-  if (detail) content.append(element('small', detail));
-  row.append(element('dt', label), content);
-  list.append(row);
 }
 
 function billing(job) {
@@ -165,39 +157,23 @@ function collection(target, route, key, render, job) {
   more.setAttribute('aria-controls', list.id);
   more.hidden = true;
   section.append(status, more);
-  let offset = 0;
-  async function load() {
-    more.disabled = true;
-    status.textContent = 'Loading…';
-    try {
+  const load = pagedList({
+    list, status, more, label: section.querySelector('h2').textContent.toLowerCase(),
+    fetchPage(offset) {
       const url = path + '/' + route + '?offset=' + offset;
-      const data = route === 'measurement-sets' ? await measurementData(url) : (await read(url)).data;
-      if (pageSignal.aborted) return;
-      const rows = data[key];
-      if (rows.some(r => r.vehicle_id && r.vehicle_id !== job.vehicle_id)) {
+      if (route === 'measurement-sets') return measurementData(url).then(data => ({data}));
+      return read(url);
+    },
+    rows(data) {
+      if (data[key].some(r => r.vehicle_id && r.vehicle_id !== job.vehicle_id)) {
         throw new Notice('This work record moved. Refresh the page.');
       }
-      const entries = await Promise.all(rows.map(row => render(row, job.vehicle_id)));
-      if (pageSignal.aborted) return;
-      list.append(...entries);
-      section.hidden = !list.childElementCount && key !== 'attachments';
-      status.textContent = list.childElementCount ? '' : 'No files attached.';
-      if (offset && entries.length) {
-        const first = entries[0];
-        (first.querySelector('summary') || first).focus();
-      }
-      offset = data.next_offset;
-      more.textContent = 'Show more';
-      more.hidden = offset == null;
-    } catch (error) {
-      section.hidden = more.hidden = false;
-      more.textContent = 'Retry';
-      status.textContent = error instanceof Notice ? error.message : 'Could not load these records.';
-    } finally {
-      more.disabled = false;
-    }
-  }
-  more.onclick = load;
+      return Promise.all(data[key].map(row => render(row, job.vehicle_id)));
+    },
+    empty: key === 'attachments' ? 'No files attached.' : null,
+    rendered(data, hasRows) { section.hidden = !hasRows && key !== 'attachments'; },
+    unavailable() { section.hidden = false; }
+  });
   return load();
 }
 

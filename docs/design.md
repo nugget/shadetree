@@ -83,6 +83,10 @@ grants access to account profiles and records which administrator issued a link.
 allow the application login to update the name of a signed-in browser.
 [Profile pictures](../internal/database/migrations/0023_profile_pictures.sql)
 add one optional PNG per user and expose its availability in the technician directory.
+[Workshop calendar](../internal/database/migrations/0024_workshop_calendar.sql)
+sets the reporting day and updates renewal deadlines.
+[Current odometer](../internal/database/migrations/0025_latest_odometer.sql)
+shares one meter reading across the overview, reminders and tire mileage.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -98,9 +102,9 @@ names and their sequence. The earlier application's first file has a different n
   satisfy rolling intervals or fixed milestones. Guides hold reusable tools,
   parts and instructions. A balanced cost split replaces the visit total
   in reports.
-- **Registration.** Use the expiration of continuous coverage for renewal
-  reminders. Keep the notice with the expiring term and proof of renewal
-  with the new term.
+- **Registration.** Track [renewal deadlines](#registration-renewals)
+  separately from current coverage. Keep the notice with the expiring
+  term and proof of renewal with the new term.
 - **Wear.** Track physical wheels, tires, mountings and time on the car.
   Missing readings can leave mileage unknown. Group measurements by
   observation. A single reading is a set of one. Preserve numeric scale,
@@ -180,7 +184,7 @@ exists.
 
 `GET /api/v1/vehicles` returns a `vehicles` array for any enabled account.
 The default, `?status=active`, includes vehicles until the start of
-`retired_on` on the database calendar, consistent with registration reminders.
+`retired_on` on the workshop calendar, consistent with registration reminders.
 Use `?status=retired` to find former vehicles and `?status=all` for both.
 No selection includes withdrawn vehicles. Send no request body.
 
@@ -277,8 +281,11 @@ authenticated clients.
   `postal_code`, `country`, `phone`, `email` and `url`. Keep postal codes and
   phone numbers as text. The website accepts HTTP or HTTPS without credentials.
   These values describe the installation. `/workshops` still lists outside shops.
-- Use `time_zone` as an IANA display or entry default. A change never rewrites
-  an observation, supplies a missing source zone or moves the database calendar.
+- Set `time_zone` to an IANA name such as `America/Chicago`. The workshop
+  day controls fleet retirement, registration deadlines, service reminders,
+  the vehicle overview and the current odometer. It defaults to UTC.
+  Changing the zone leaves source dates, instants and the database session
+  time zone intact. Clients can also use it as a display or entry default.
 - Use `registration_warning_days` as the lead time when a registration has
   no `remind_on`. Zero means the deadline itself. An absent value leaves
   the lead time to the client.
@@ -705,9 +712,9 @@ to a reading applies wherever that observation is linked.
 
 All roles can read both endpoints for an active or retired vehicle.
 
-`GET /api/v1/vehicles/{id}/overview` reports the database day, the latest
-unambiguous meter reading under the service reminder rules, the last
-completed work date through that day and registration coverage. Retired
+`GET /api/v1/vehicles/{id}/overview` reports the workshop day, the
+[current odometer](#current-odometer), the last completed work date
+through that day and registration coverage. Retired
 vehicles have no renewal projection. The vehicle's active squawks use
 the fleet queue order and include closed requests with unreleased holds.
 
@@ -719,6 +726,7 @@ visible originals on the record, its displayed odometer reading and
 individual measurements. Files attached only to the vehicle stay in its
 file list. A withdrawn record or attachment disappears from these reads.
 
+The activity list returns `at` and `recorded_at` in UTC.
 The timeline uses the source's local day. Work uses completion or, if
 missing, intake. Events prefer actual start, actual finish, planned start,
 then planned finish. A registration uses its start, expiration or issue
@@ -802,13 +810,16 @@ GET individual records before editing or [withdrawing](#withdrawing-records).
 ### Registration renewals
 
 Use `GET /api/v1/registration-renewals` for sticker reminders. The
-`renewals` array includes every active vehicle on the database calendar,
+`renewals` array includes every active vehicle on the workshop calendar,
 earliest deadline first. Unknown deadlines come last. Each row includes
 the vehicle ID, display name and current profile plate when known.
 
-- **Use `renew_by` for reminders.** It is the last valid day of continuous
-  recorded coverage. `days_until_renewal` is zero that day and negative
-  afterward. Use `remind_on` when present, then the
+- **Use `renew_by` for reminders.** A confirmed renewal advances the
+  deadline to the later expiration unless a recorded start shows a gap.
+  This also works when either or both terms lack a start date. A sticker
+  can extend the preceding deadline without establishing current coverage
+  or bridging an earlier gap. `days_until_renewal` is zero on the deadline
+  and negative afterward. Use `remind_on` when present, then the
   [workshop warning period](#workshop-identity), then the client's own
   lead time. The server sends no notifications.
 - **Use `current_expires_on` for the current term.** If that term ends
@@ -951,6 +962,22 @@ observation and links it back in one transaction. The database rejects
 links to another vehicle's readings. Later observations leave the
 checkpoints intact. Retirement preserves history. Withdrawing the vehicle
 hides it and its readings until the vehicle is restored.
+
+### Current odometer
+
+The overview, service reminders and open tire installations all use
+`latest_odometer`. Consider readings through the workshop day, excluding
+withdrawn records. Compare known instants, otherwise compare local days.
+When times cannot order two same-day readings, a visit or event places
+its outgoing reading after its incoming reading. Filing order never
+settles a tie.
+
+If all remaining readings are date-only and use the same unit, assume
+the higher value came later. For example, 45,210 and 45,214 mi give
+45,214 mi. Equal values in the same unit agree. Conflicting units,
+different values at the same instant or a conflict between timed and
+untimed readings leave the meter unknown. An open tire installation
+still needs evidence beyond its own starting reading.
 
 ## Fuel fills
 
@@ -1347,7 +1374,7 @@ pair, or omit both fields to remove only that milestone attribution.
 ### Read the reminder list
 
 `reminders` is ordered by vehicle name and ID, then service name and rule
-ID. `as_of` is the database day. Only completed visits and observations
+ID. `as_of` is the workshop day. Only completed visits and observations
 through that day count. Use intake only when the visit has no outgoing
 reading. A future-dated outgoing reading leaves the rolling distance
 target unknown while the completion date still sets the calendar target.
@@ -1359,9 +1386,9 @@ reading, which retains its original unit. Comparisons use exactly
 A reached limit is `due` and a passed limit is `overdue`. Either a date
 or a distance suffices. Otherwise the status is `upcoming` when all
 applicable limits can be checked, or `unknown` when evidence is missing.
-Conflicting readings with no known order leave mileage unknown. A rolling
-rule with no completed work needs explicit first limits or an anchor to
-establish a first cycle. An incomplete archive alone cannot do that.
+See [current odometer](#current-odometer) for conflicting readings.
+A rolling rule with no completed work needs explicit first limits or an
+anchor to establish a first cycle. An incomplete archive alone cannot do that.
 
 ## Wheels and tires
 
@@ -1447,7 +1474,7 @@ an assembly they need to restore is unavailable.
 - GET `/vehicles/{id}/wheel-installations` for current positions followed
   by history. Follow `next_offset` here and on the changes list.
   `from_reading_id` and `through_reading_id` identify the evidence for
-  `distance_km`. An open period uses the latest unambiguous later reading.
+  `distance_km`. An open period uses the [current odometer](#current-odometer).
   Both readings must fall within the installation period, including its
   endpoints. Missing, ambiguous, reversed or out-of-period evidence leaves
   distance unknown. Reading IDs stay visible for corrections. Editing a

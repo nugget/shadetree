@@ -257,8 +257,10 @@ and publish images.
 In the [dashboard](#workshop-dashboard), open the profile menu and choose
 **Site settings**. Use **Workshop identity** for names, color and images,
 **Address and contact** for workshop details and **Defaults** for the time
-zone and registration warning. Save each section before leaving it. Clear a
-field to remove its saved value.
+zone and registration warning. Enter an IANA name such as `America/Chicago`
+to change fleet status and deadlines at local midnight. Leave it blank
+for UTC. Save each section before leaving it. Clear a field to remove
+its saved value.
 
 Under **Public images**, choose an image or drop it on the desired row.
 The workshop logo keeps its proportions. Other slots use square crops.
@@ -787,6 +789,13 @@ New and replacement fills and readings must have [consistent local dates
 and times](design.md#local-dates-and-times). Existing rows stay unchanged.
 If a replacement returns 422, check the original date and source zone.
 An exact retry of a previous creation still returns its original receipt.
+
+Migration `0024` uses the workshop day for fleet status and reminders.
+Check **Site settings → Defaults** after upgrading. A confirmed sticker
+can advance a renewal deadline even when its start date is unknown.
+Migration `0025` gives the overview, service reminders and open tire
+installations the same [current odometer](design.md#current-odometer).
+Both migrations update reporting views and leave saved records intact.
 
 Migration `0023` adds [profile pictures](design.md#profile-pictures).
 Existing accounts start without a picture. Anyone signed in, including a

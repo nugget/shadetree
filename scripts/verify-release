@@ -3,9 +3,9 @@
 # its verified image digest, for a stack that pins that release in
 # SHADETREE_IMAGE rather than tracking :release.
 #
-#   scripts/verify-release vMAJOR.MINOR.PATCH
+#   scripts/verify-release vMAJOR.MINOR.PATCH [image|preview]
 #
-# It checks that the release and its image.txt are unchanged since GitHub
+# It checks that the release and its selected digest file are unchanged since GitHub
 # published them, that the release workflow built and attested the image from
 # exactly the commit that tag names, that the tag carries a signature your
 # git trusts, and that it points at a commit on main. The tag and main come
@@ -24,7 +24,11 @@ die() {
     exit 1
 }
 
-[ $# -eq 1 ] || die "usage: scripts/verify-release vMAJOR.MINOR.PATCH"
+[ $# -ge 1 ] && [ $# -le 2 ] || die "usage: scripts/verify-release vMAJOR.MINOR.PATCH [image|preview]"
+case "${2-image}" in
+    image|preview) asset=${2-image}.txt ;;
+    *) die "choose image or preview" ;;
+esac
 version=$1
 printf '%s\n' "$version" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' ||
     die "a version looks like v1.2.3, not $version"
@@ -49,15 +53,15 @@ trap 'exit 129' HUP
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-gh release download "$version" -R "$repo" -p image.txt -D "$work" ||
-    die "could not download $version's image.txt"
-image=$(cat "$work/image.txt")
+gh release download "$version" -R "$repo" -p "$asset" -D "$work" ||
+    die "could not download $version's $asset"
+image=$(cat "$work/$asset")
 printf '%s\n' "$image" | grep -Eq "^ghcr\.io/$repo@sha256:[0-9a-f]{64}\$" ||
-    die "$version's image.txt does not name a $repo image by digest"
+    die "$version's $asset does not name a $repo image by digest"
 gh release verify "$version" -R "$repo" >/dev/null ||
     die "$version's release attestation did not verify"
-gh release verify-asset "$version" "$work/image.txt" -R "$repo" >/dev/null ||
-    die "$version's image.txt is not the one GitHub attested for the release"
+gh release verify-asset "$version" "$work/$asset" -R "$repo" >/dev/null ||
+    die "$version's $asset is not the one GitHub attested for the release"
 
 git fetch --quiet --no-tags "$canonical" "+refs/tags/$version:$tagref" "+refs/heads/main:$mainref" ||
     die "could not fetch $version and main from $canonical"
@@ -77,5 +81,5 @@ gh attestation verify "oci://$image" -R "$repo" \
     --source-ref "refs/tags/$version" --source-digest "$commit" >/dev/null ||
     die "the image's build provenance did not verify for $version at $commit"
 
-printf 'Verified %s. To pin it, set SHADETREE_IMAGE to:\n' "$version" >&2
+printf 'Verified %s for %s.\n' "$asset" "$version" >&2
 printf '%s\n' "$image"

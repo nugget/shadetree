@@ -1,0 +1,25 @@
+# Native decoders live only in the isolated renderer. Keep this Go builder
+# aligned with the application and refresh Alpine packages on publication.
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
+ARG TARGETOS=linux
+ARG TARGETARCH=amd64
+WORKDIR /src
+COPY go.mod go.sum ./
+COPY internal/preview ./internal/preview
+COPY cmd/shadetree-preview ./cmd/shadetree-preview
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH GOTOOLCHAIN=local \
+    go build -mod=readonly -trimpath -o /renderer ./cmd/shadetree-preview
+
+FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+RUN apk add --no-cache vips-tools vips-heif vips-poppler libheif-libde265 libheif-dav1d font-dejavu
+ARG SOURCE_URL
+ARG REVISION
+ARG VERSION
+LABEL org.opencontainers.image.title="Shadetree preview renderer" \
+      org.opencontainers.image.source=$SOURCE_URL \
+      org.opencontainers.image.revision=$REVISION \
+      org.opencontainers.image.version=$VERSION
+COPY --from=build /renderer /renderer
+ENV VIPS_CONCURRENCY=2 XDG_CACHE_HOME=/tmp/fontcache
+USER 65534:65534
+ENTRYPOINT ["/renderer"]

@@ -85,6 +85,7 @@ jobs:
       artifact-metadata: write
     outputs:
       digest: ${{ steps.build.outputs.digest }}
+      preview_digest: ${{ steps.preview.outputs.digest }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -95,6 +96,14 @@ jobs:
         uses: ./.github/actions/publish-image
         with:
           version: ${{ needs.tag.outputs.version }}
+      - name: Build and attest the private renderer
+        id: preview
+        uses: ./.github/actions/publish-image
+        with:
+          version: preview-${{ needs.tag.outputs.version }}
+          dockerfile: Dockerfile.preview
+          title: Shadetree preview renderer
+          description: Private photo and PDF renderer for Shadetree
 
   release:
     name: Publish the immutable release
@@ -110,6 +119,7 @@ jobs:
           TAG: ${{ needs.tag.outputs.version }}
           OBJECT: ${{ needs.tag.outputs.object }}
           DIGEST: ${{ needs.image.outputs.digest }}
+          PREVIEW_DIGEST: ${{ needs.image.outputs.preview_digest }}
           REPO: ${{ github.repository }}
         run: |
           set -eu
@@ -119,11 +129,17 @@ jobs:
           now=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha)
           [ "$now" = "$OBJECT" ] || fail "$TAG moved after it was checked; release it again with a new tag"
           image="ghcr.io/$REPO@$DIGEST"
+          preview="ghcr.io/$REPO@$PREVIEW_DIGEST"
+          printf '%s\n' "$preview" > preview.txt
           printf '%s\n' "$image" > image.txt
           cat > notes.md <<EOF
           Deploy this release by the image digest in its image.txt:
 
               $image
+
+          For photo and PDF previews, use the matching private renderer from preview.txt.
+
+              $preview
 
           These notes stay editable after publishing; the release's assets and
           tag do not. Check a release with the commands in docs/install.md.
@@ -135,7 +151,7 @@ jobs:
           if gh api "repos/$REPO/releases/tags/$TAG" --jq .id >/dev/null 2>&1; then
             echo "$TAG is already published; checking it instead"
           else
-            gh release create "$TAG" image.txt --repo "$REPO" --verify-tag \
+            gh release create "$TAG" image.txt preview.txt --repo "$REPO" --verify-tag \
               --title "Shadetree $TAG" --notes-file notes.md --generate-notes
           fi
           want="sha256:$(sha256sum image.txt | cut -d ' ' -f 1)"
@@ -143,6 +159,9 @@ jobs:
             --jq '[.immutable, ([.assets[] | select(.name == "image.txt") | .digest] | join(","))] | map(tostring) | join(" ")')
           [ "${got#* }" = "$want" ] || fail "the published $TAG does not carry this run's image.txt"
           [ "${got%% *}" = true ] || fail "$TAG was published but is not immutable. Turn on release immutability, delete this release with 'gh release delete $TAG --yes', and re-run this job."
+          want="sha256:$(sha256sum preview.txt | cut -d ' ' -f 1)"
+          got=$(gh api "repos/$REPO/releases/tags/$TAG" --jq '.assets[] | select(.name == "preview.txt") | .digest')
+          [ "$got" = "$want" ] || fail "the published $TAG does not carry this run's preview.txt"
           # Immutability locks the tag at publication, so it must be locked
           # on the object the tag job checked.
           after=$(gh api "repos/$REPO/git/ref/tags/$TAG" --jq .object.sha)
@@ -178,4 +197,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.tag.outputs.version }}
           DIGEST: ${{ needs.image.outputs.digest }}
-        run: scripts/promote-image "$TAG" "$DIGEST"
+          PREVIEW_DIGEST: ${{ needs.image.outputs.preview_digest }}
+        run: scripts/promote-image "$TAG" "$DIGEST" "$PREVIEW_DIGEST"

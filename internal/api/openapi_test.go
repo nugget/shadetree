@@ -399,6 +399,8 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		},
 		"GET " + mediaPath + "/{id}":                   {success: "200", output: "Original", responseHeader: "ETag", errors: []int{404}},
 		"PUT " + mediaPath + "/{id}":                   {input: "MediaMetadata", requestHeader: "If-Match", success: "204", errors: []int{404, 412, 413, 415, 422, 428}},
+		thumbnailPattern:                               {success: "200", output: "MediaPreview", errors: []int{404}},
+		previewPattern:                                 {success: "200", output: "MediaPreview", errors: []int{404}},
 		"GET " + mediaPath + "/{id}/content":           {success: "200", output: "FileContent", responseHeader: "Content-Disposition", errors: []int{404}},
 		"GET " + fleetPath + "/{id}/media-attachments": {success: "200", output: "AttachmentHistory", errors: []int{404}},
 		"POST " + attachmentPath: {
@@ -462,7 +464,14 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	if op.Minimum != minimum {
 		t.Errorf("%s minimum role is %q, want %q", pattern, op.Minimum, minimum)
 	}
-	if len(op.Responses) != len(statuses)+1+pictureResponses(t, pattern, op) {
+	extra := pictureResponses(t, pattern, op)
+	if want.output == "MediaPreview" {
+		extra++
+		if empty := op.Responses["204"]; empty.Description == "" || empty.Content != nil {
+			t.Errorf("missing empty preview for %s", pattern)
+		}
+	}
+	if len(op.Responses) != len(statuses)+1+extra {
 		t.Errorf("unexpected response count for %s", pattern)
 	}
 	for _, status := range statuses {

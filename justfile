@@ -197,7 +197,7 @@ version: build
 # Dockerfile's final FROM line names. Its source address is origin's, on
 # whatever forge hosts it, as https://host/owner/repo, without the
 # credentials that an https remote can carry.
-image:
+image: preview-image
     #!/bin/sh
     set -eu
     base=$(awk '$1 == "FROM" { for (i = 2; i <= NF; i++) if ($i !~ /^--/) { ref = $i; break } } END { print ref }' Dockerfile)
@@ -213,6 +213,20 @@ image:
         --build-arg BASE_NAME="${base%@*}" --build-arg BASE_DIGEST="${base#*@}" \
         --tag shadetree:dev .
 
+# The private renderer has its own native libraries and no archive access.
+preview-image:
+    docker buildx build --platform linux/amd64 --file Dockerfile.preview --load --tag shadetree-preview:dev .
+
+# Run synthetic decoder tests inside the isolated runtime with the same limits as Compose.
+preview-check: preview-image
+    mkdir -p dist/linux-amd64
+    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o dist/linux-amd64/preview.test ./cmd/shadetree-preview
+    docker run --rm --platform linux/amd64 --network none --read-only --cap-drop ALL \
+        --security-opt no-new-privileges:true --pids-limit 128 --cpus 2 --memory 1g --memory-swap 1g \
+        --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
+        --mount "type=bind,src=$PWD/dist/linux-amd64/preview.test,dst=/test,readonly" \
+        --entrypoint /test -e SHADETREE_TEST_RENDERER=1 shadetree-preview:dev -test.run '^TestNativeRenderer$' -test.v
+
 # A broken Dockerfile should fail the gate, not a release, and the Go image
 # it builds with must match go.mod.
 # Build the release image without keeping it.
@@ -224,6 +238,7 @@ image-check:
         echo "Dockerfile must build with golang:${want}-alpine, pinned by digest, to match go.mod" >&2
         exit 1
     fi
+    test "$(grep '^FROM --platform=' Dockerfile)" = "$(grep '^FROM --platform=' Dockerfile.preview)"
     docker buildx build --platform linux/amd64 --output type=cacheonly .
 
 # Both stacks must use the PostgreSQL image that the tests run against.
@@ -357,8 +372,8 @@ release *args:
 
 # Check a release as docs/install.md describes and print its verified image
 # digest, for a stack that pins that release in SHADETREE_IMAGE.
-verify-release version:
-    scripts/verify-release {{version}}
+verify-release version artifact="image":
+    scripts/verify-release {{quote(version)}} {{quote(artifact)}}
 
 # Both production architectures must remain compatible with pure-Go builds.
 build-check:
@@ -367,4 +382,4 @@ build-check:
     CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=true -o dist/linux-arm64/ ./...
 
 # Identical full gate for developers and GitHub Actions.
-ci: check publish-check compose-check fmt-check mod-tidy-check mod-verify lint-config-check web-lint vet lint test browser-check vuln build-check image-check
+ci: check publish-check compose-check fmt-check mod-tidy-check mod-verify lint-config-check web-lint vet lint test browser-check vuln build-check image-check preview-check

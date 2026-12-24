@@ -1,0 +1,57 @@
+import {displayImage, element, report, request} from './shell.js';
+
+export function download(button, id, original) {
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const response = await request('media/' + id + '/content');
+      const url = URL.createObjectURL(await response.blob());
+      const link = element('a');
+      link.href = url;
+      link.download = original.original_filename || 'original';
+      if (button.isConnected) link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (error) {
+      report(error);
+    } finally {
+      button.disabled = false;
+    }
+  };
+}
+
+const thumbnails = new IntersectionObserver(entries => {
+  for (const {target, isIntersecting} of entries) {
+    if (!isIntersecting || !target.isConnected) continue;
+    thumbnails.unobserve(target);
+    request('media/' + target.dataset.original + '/thumbnail').then(response => {
+      if (response.status === 200) return displayImage(response, [target]);
+    }).catch(() => {
+      // The file type and download remain available without a renderer.
+    });
+  }
+});
+
+export function clearThumbnails(list) {
+  for (const thumb of list.querySelectorAll('[data-original]')) thumbnails.unobserve(thumb);
+}
+
+export function attachment(item) {
+  const row = element('div', null, 'row');
+  const {original, media_id: id} = item;
+  const link = element('a', null, 'file-link');
+  link.href = '/app/media/' + id;
+  const extension = original.original_filename?.match(/\.([a-z0-9]{1,5})$/i)?.[1];
+  const thumb = element('span', extension?.toUpperCase() || 'FILE', 'thumb');
+  thumb.setAttribute('aria-hidden', 'true');
+  thumb.dataset.original = id;
+  thumbnails.observe(thumb);
+  const label = element('span');
+  label.append(element('strong', item.caption || original.original_filename || 'Original file'));
+  label.append(element('small', [item.caption && original.original_filename, original.source,
+    original.source_reference, original.byte_size.toLocaleString() + ' bytes'].filter(Boolean).join(' · ')));
+  link.append(thumb, label);
+  const button = element('button', 'Download');
+  download(button, id, original);
+  row.append(link, button);
+  return row;
+}

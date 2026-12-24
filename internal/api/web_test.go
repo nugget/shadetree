@@ -17,6 +17,7 @@ import (
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/passkey"
+	"github.com/nugget/shadetree/internal/preview"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -35,10 +36,10 @@ type browser struct {
 
 func webFixture(t *testing.T) (*browser, *pgxpool.Pool, string) {
 	t.Helper()
-	return browserFixture(t, testOrigin)
+	return browserFixture(t, testOrigin, nil)
 }
 
-func browserFixture(t *testing.T, origin string) (*browser, *pgxpool.Pool, string) {
+func browserFixture(t *testing.T, origin string, previews *preview.Client) (*browser, *pgxpool.Pool, string) {
 	t.Helper()
 	ctx := t.Context()
 	a := dbtest.NewArchive(t)
@@ -69,7 +70,7 @@ func browserFixture(t *testing.T, origin string) (*browser, *pgxpool.Pool, strin
 	if err := store.CheckAccess(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	return &browser{h: NewWithSite(db, logger, site)}, owner, strings.TrimPrefix(link.URL, origin+"/api/v1/auth/#")
+	return &browser{h: NewWithPreviews(db, logger, site, previews)}, owner, strings.TrimPrefix(link.URL, origin+"/api/v1/auth/#")
 }
 
 func (b *browser) request(t *testing.T, method, path string, body any) *http.Request {

@@ -1,3 +1,4 @@
+import {attachment, clearThumbnails} from './media.js';
 import {$, creator, element, Notice, read, report, request, start} from './shell.js';
 import {selectedVehicle, updatePickerColor, updatePickerThumbnail} from './vehicles.js';
 import {colorField} from './color.js';
@@ -75,34 +76,6 @@ function addButton(button, form) {
   };
 }
 
-function attachment(item) {
-  const row = element('div', null, 'row');
-  const original = item.original;
-  const label = element('div');
-  label.append(element('strong', item.caption || original.original_filename || 'Original file'));
-  label.append(element('small', [item.caption && original.original_filename, original.source,
-    original.source_reference, original.byte_size.toLocaleString() + ' bytes'].filter(Boolean).join(' · ')));
-  const button = element('button', 'Download');
-  button.onclick = async () => {
-    button.disabled = true;
-    try {
-      const response = await request('media/' + item.media_id + '/content');
-      const url = URL.createObjectURL(await response.blob());
-      const link = element('a');
-      link.href = url;
-      link.download = original.original_filename || 'original';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (error) {
-      report(error);
-    } finally {
-      button.disabled = false;
-    }
-  };
-  row.append(label, button);
-  return row;
-}
-
 function entry(item) {
   const row = element('article');
   row.append(element('strong', item.title || 'Logbook entry'), element('small', item.occurred_on));
@@ -119,7 +92,10 @@ function history(path, field, list, more, render) {
     try {
       const {data} = await pending;
       if (pending !== current) return;
-      if (!offset) list.replaceChildren();
+      if (!offset) {
+        clearThumbnails(list);
+        list.replaceChildren();
+      }
       list.append(...data[field].map(render));
       if (!list.childElementCount) list.textContent = 'Nothing recorded yet.';
       next = data.next_offset;

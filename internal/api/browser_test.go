@@ -23,7 +23,7 @@ func TestBrowserPages(t *testing.T) {
 	b, _, _ := webFixture(t)
 	off := New(nil, slog.New(slog.DiscardHandler))
 	for _, path := range []string{
-		"/", "/app/vehicle/" + carID,
+		"/", "/app/vehicle/" + carID, "/app/media/" + carID, "/app/media.js", "/app/file.js",
 		"/app/preferences", "/app/preferences/profile", "/app/preferences/appearance", "/app/preferences/security",
 		"/app/preferences/vehicles", "/app/profile.js", "/app/personal.js", "/app/order.js", "/app/reorder.js", "/app/settings.css",
 		"/app/settings", "/app/settings/identity", "/app/settings/contact", "/app/settings/defaults", "/app/settings/accounts",
@@ -70,7 +70,7 @@ func TestBrowserWorkflow(t *testing.T) {
 		t.Fatal(err)
 	}
 	origin := "https://garage.example:" + port
-	b, db, _ := browserFixture(t, origin)
+	b, db, _ := browserFixture(t, origin, testRenderer(t, nil))
 	site, err := passkey.New(origin)
 	if err != nil {
 		t.Fatal(err)

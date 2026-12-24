@@ -10,8 +10,9 @@ archive that a person can maintain through the API.
   participates through a user account. A workshop can be an outside shop.
 - PostgreSQL 19 holds the records and original media. The rewrite starts
   from an empty database. Earlier releases remain available in Git history.
-- Use one Go binary with pgx, the standard library and go-webauthn for
-  passkey verification. Keep the command boundary small. Pass cancellation,
+- Use one Go archive binary with pgx, the standard library and go-webauthn
+  for passkey verification. Isolate native media decoders in an optional
+  private renderer. Keep the command boundary small. Pass cancellation,
   deadlines and authenticated identity into storage.
 - Use the same domain types for Go and JSON. Check the field names, SQL
   types, precision and nullability against PostgreSQL. A single API action
@@ -1432,6 +1433,45 @@ as for vehicle history.
    server sends a binary attachment without reflecting the submitted name
    or MIME type in the headers.
 
+### Authenticated previews
+
+Each original has a browser page at `/app/media/{id}`. The page retains
+the picker context without assuming the file belongs to that vehicle.
+The handoff carries only archive identifiers, the checksum and URLs.
+Submitted text never becomes part of the agent reference.
+
+All three roles can request `GET /api/v1/media/{id}/thumbnail` (320 pixels)
+and `GET /api/v1/media/{id}/preview` (2048 pixels). The size limits the long
+edge. Return a JPEG with metadata stripped and the first page for PDFs.
+A PDF preview includes `X-Shadetree-Preview-Page: 1`. Determine this from
+the original bytes and cache the page flag with the JPEG. Clients can
+warn readers even if the file name and MIME type are incorrect.
+A small photo keeps its dimensions. Original downloads stay byte for byte.
+
+- **204** means no preview is available, including disabled rendering,
+  unsupported formats and files the decoder cannot read.
+- **404** means the original is absent or withdrawn.
+- **503** indicates a temporary failure. A client can retry or download
+  the original independently.
+
+Authenticate and check the original's visibility even on a cache hit.
+Cache successful JPEGs in the application by digest and size. Evict the
+oldest entries at 512 items or 32 MiB of buffers. Restart Shadetree to
+invalidate the cache after a renderer upgrade. Serialize misses before
+loading the original. Recheck access and visibility after waiting or
+rendering. Allow up to 20 seconds for the request's work, with separate
+five-second database deadlines.
+
+The [private renderer](install.md#photo-and-pdf-previews) receives only
+original bytes and the size. It checks file signatures, runs a fresh
+`vips thumbnail` process with a ten-second deadline and removes its
+temporary files. It accepts one job at a time. The archive checks the
+JPEG type, size and dimensions before serving it. The app never sends
+cookies or API credentials, follows redirects or uses an environment
+proxy for rendering.
+
+### Original transfers and corrections
+
 Authenticated uploads and downloads each have five minutes to transfer
 the original.
 
@@ -1454,8 +1494,8 @@ by mistake, withdraw the original to block downloads everywhere.
 
 `just ci` runs locally and in GitHub Actions. The gate checks formatting,
 module consistency, lint, vet, race tests, coverage generation, known
-vulnerabilities, pure Go builds for Linux amd64 and arm64, the amd64 image
-build and both Compose configurations. Run `just install-check` separately
+vulnerabilities, pure Go builds for Linux amd64 and arm64, both amd64
+images, native decoder tests and both Compose configurations. Run `just install-check` separately
 to exercise a fresh install and restore. The Go version in `go.mod`
 must match the pinned Docker builder. Lint and vulnerability tooling live in
 separate modules under `tools/`.
@@ -1487,8 +1527,9 @@ run for that commit passed. A branch push alone runs CI.
 
 - `just latest` dispatches [Latest](../.github/workflows/latest.yml) with
   the exact commit. The workflow checks the owner, revision and existing
-  CI result before building `:sha-<full-commit-id>`. The command follows
-  that run and reads its digest from the run's `image.txt` artifact.
+  CI result before building `:sha-<full-commit-id>` and
+  `:preview-sha-<full-commit-id>`. The command follows that run and
+  reads the two digests from `image.txt` and `preview.txt`.
 - `just release` pushes a signed version tag. [Release](../.github/workflows/release.yml)
   checks the tag, runs CI again and publishes an immutable GitHub release.
   Only the newest release can move `:release`. Keep the tag ruleset,
@@ -1496,7 +1537,10 @@ run for that commit passed. A branch push alone runs CI.
   `just verify-release` checks the tag against a trusted signing key.
 
 Both workflows [build and attest](../.github/actions/publish-image/action.yml)
-one amd64 image per run. They serialize [promotion by digest](../scripts/promote-image).
+the amd64 archive and renderer images. Renderer tags carry a `preview-`
+prefix, including `:preview-latest` and `:preview-release`. The two tags
+move separately. Pin the digest pair to deploy an exact build.
+The workflows serialize [promotion by digest](../scripts/promote-image).
 Only a build still at the tip of `main` moves `:latest`. If `main` advances
 while the build runs, the manual command fails and can be retried after
 pulling. A formal release can still move `:release` in that case.

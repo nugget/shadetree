@@ -1,0 +1,31 @@
+{{define "title"}}Original file{{end}}
+{{define "module"}}<script type="module" src="/app/file.js"></script>{{end}}
+{{define "content"}}
+<div class="stack">
+  <div class="row">
+    <h1 id="filename">Original file</h1>
+    <div class="actions">
+      <button id="download" class="primary">Download original</button>
+      <button id="copy-reference">Copy for agent</button>
+    </div>
+  </div>
+  <p id="copy-status" role="status"></p>
+  <label id="manual-copy" hidden>File reference<textarea readonly rows="6"></textarea></label>
+  <div class="file-detail">
+    <section class="panel stack" aria-labelledby="preview-title">
+      <div class="row">
+        <h2 id="preview-title">Preview</h2>
+        <button id="zoom" aria-controls="preview" hidden>Actual size</button>
+      </div>
+      <p id="preview-status" class="muted" role="status">Loading preview…</p>
+      <div class="preview" id="preview" hidden></div>
+      <button id="retry-preview" hidden>Retry preview</button>
+    </section>
+    <section class="panel stack" aria-labelledby="original-title">
+      <h2 id="original-title">Original file</h2>
+      <dl id="metadata" class="stack file-metadata"></dl>
+      <p class="muted">Copy for agent includes the file ID, checksum and authenticated API links. The agent needs its own access.</p>
+    </section>
+  </div>
+</div>
+{{end}}

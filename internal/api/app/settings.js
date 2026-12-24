@@ -1,5 +1,5 @@
 import {$, read, report, request} from './shell.js';
-import {startSettings} from './vehicles.js';
+import {startWithPicker} from './vehicles.js';
 import {colorField, previewAccent} from './color.js';
 import {imagePicker} from './image.js';
 
@@ -87,7 +87,7 @@ function imageEditor(key) {
 
 const editors = [];
 
-startSettings(async () => {
+startWithPicker(async () => {
   let {data, version} = await read('site/settings');
   const inputs = form.querySelectorAll('input[name]');
   function populate() {

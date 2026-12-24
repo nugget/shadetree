@@ -22,6 +22,8 @@ func (s server) browserPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/auth/{$}", s.browserPage("signin/index.html", "signin/form.html"))
 	mux.HandleFunc("GET /app/vehicle/{id}", s.appPage("app/vehicle.html", "app/color.html", "app/image.html"))
 
+	mux.HandleFunc("GET /app/media/{id}", s.appPage("app/file.html"))
+
 	profile := s.appPage("app/sections.html", "app/personal.html", "app/profile.html", "app/image.html")
 	mux.HandleFunc("GET /app/preferences", profile)
 	mux.HandleFunc("GET /app/preferences/profile", profile)
@@ -44,7 +46,7 @@ func (s server) browserPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /app/picker.css", browserAsset("app/picker.css", "text/css"))
 	mux.HandleFunc("GET /app/settings.css", browserAsset("app/settings.css", "text/css"))
 	for _, name := range []string{
-		"session", "shell", "vehicles", "picker", "fleet", "vehicle", "personal", "profile",
+		"session", "shell", "vehicles", "picker", "fleet", "vehicle", "file", "media", "personal", "profile",
 		"appearance", "preferences", "order", "reorder", "accounts", "settings", "color", "image",
 	} {
 		path := "app/" + name + ".js"

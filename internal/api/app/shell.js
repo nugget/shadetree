@@ -119,12 +119,12 @@ export function setPerson(name) {
 
 // Decode every copy before revoking the private URL. A late response
 // cannot restore an image after the session has been locked.
-export async function displayImage(response, targets) {
+export async function displayImage(response, targets, alt = '') {
   const url = URL.createObjectURL(await response.blob());
   try {
     await Promise.all([...targets].map(async target => {
       const img = new Image();
-      img.alt = '';
+      img.alt = alt;
       img.src = url;
       await img.decode();
       if (!lifetime.signal.aborted && target.isConnected) target.replaceChildren(img);

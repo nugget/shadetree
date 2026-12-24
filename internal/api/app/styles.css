@@ -258,6 +258,23 @@
     .context :is(.mark, .thumb) { width: 2rem; height: 2rem; }
   }
 
+  .file-link {
+    display: flex; gap: var(--gap); align-items: center; flex: 1 1 12rem;
+    text-decoration: none; border-radius: var(--radius);
+  }
+  .file-link:hover strong { text-decoration: underline; text-underline-offset: .18em; }
+  .file-link .thumb { font-size: var(--caption); }
+  .file-link img { object-fit: contain; }
+  .file-detail { display: grid; gap: var(--space); align-items: start; }
+  @media (min-width: 52rem) {
+    .file-detail { grid-template-columns: minmax(0, 1fr) minmax(17rem, 30%); }
+  }
+  .file-metadata dd { font-variant-numeric: tabular-nums; }
+  .preview { overflow: auto; border-radius: var(--radius); }
+  .preview img { display: block; max-width: 100%; margin-inline: auto; }
+  .preview.actual { max-height: 75dvh; }
+  .preview.actual img { max-width: none; }
+
   .page-status { padding-bottom: 0; }
   .continue { display: inline-block; margin-top: var(--space); }
   .signin main { max-width: 27rem; margin: min(9vh, 5rem) auto; padding-inline: 1.25rem; gap: 1.5rem; }

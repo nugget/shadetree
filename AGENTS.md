@@ -120,6 +120,11 @@ commit messages, pull requests, issues, and release notes.
   Keep the socket deadlines for original uploads and downloads separate
   from the database budget. Start the database write deadline after
   receiving the body.
+- Keep previews optional and authenticated. Check visibility before using
+  cached JPEGs and recheck access after rendering. Keep native decoders
+  and temporary originals in the private renderer. Give it no archive
+  credentials, persistent storage, proxy route or published port.
+  Keep agent references free of credentials and submitted text.
 - Never pass a record or a map containing one as a SQL argument. Driver
   errors can include an argument's full value.
 - Start a transaction for each write. Authenticate the account before setting
@@ -272,6 +277,8 @@ commit messages, pull requests, issues, and release notes.
   before every push. Do not rely on GitHub CI to find what can be caught locally.
 - Run `just install-check` for changes to first boot, the rewrite stack or
   recovery. It creates and removes two disposable Compose projects.
+- `just preview-check` runs the native renderer tests in the isolated
+  image as part of `just ci`. Keep both Dockerfile Go builders aligned.
 - `just ci` includes `just web-lint` and `just browser-check`. Use Node.js
   with npm and Chrome or Chromium. Set `SHADETREE_TEST_CHROME` to select
   the executable. Keep locked browser tools under `tools/_web`.

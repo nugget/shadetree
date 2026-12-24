@@ -46,19 +46,33 @@ jobs:
         uses: ./.github/actions/publish-image
         with:
           version: sha-${{ github.sha }}
-      - name: Record the attested image
+      - name: Build and attest the private renderer
+        id: preview
+        uses: ./.github/actions/publish-image
+        with:
+          version: preview-sha-${{ github.sha }}
+          dockerfile: Dockerfile.preview
+          title: Shadetree preview renderer
+          description: Private photo and PDF renderer for Shadetree
+      - name: Record the attested images
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: printf 'ghcr.io/%s@%s\n' "$GITHUB_REPOSITORY" "$DIGEST" > image.txt
+          PREVIEW_DIGEST: ${{ steps.preview.outputs.digest }}
+        run: |
+          printf 'ghcr.io/%s@%s\n' "$GITHUB_REPOSITORY" "$DIGEST" > image.txt
+          printf 'ghcr.io/%s@%s\n' "$GITHUB_REPOSITORY" "$PREVIEW_DIGEST" > preview.txt
       - name: Return the digest to the maintainer
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: latest-image
-          path: image.txt
+          path: |
+            image.txt
+            preview.txt
           if-no-files-found: error
           overwrite: true
       - name: Update latest by digest
         env:
           GH_TOKEN: ${{ github.token }}
           DIGEST: ${{ steps.build.outputs.digest }}
-        run: scripts/promote-image latest "$DIGEST"
+          PREVIEW_DIGEST: ${{ steps.preview.outputs.digest }}
+        run: scripts/promote-image latest "$DIGEST" "$PREVIEW_DIGEST"

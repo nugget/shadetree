@@ -93,7 +93,15 @@ attach_icon() {
         --data '{"media_id":"'"$icon"'","vehicle_id":"'"$vehicle"'"}')")
     test -n "$selection"
 }
+check_previews() {
+    for size in thumbnail preview; do
+        result=$(request "media/$icon/$size" --output "$work/$size.jpg" --write-out '%{http_code} %{content_type}')
+        test "$result" = '200 image/jpeg'
+        test "$(od -An -tx1 -N2 "$work/$size.jpg" | tr -d ' ')" = ffd8
+    done
+}
 attach_icon
+check_previews
 profile_tag=$(request "vehicles/$vehicle" --output /dev/null --write-out '%header{etag}')
 test -n "$profile_tag"
 request "vehicles/$vehicle" -X PUT -H 'Content-Type: application/json' -H "If-Match: $profile_tag" \
@@ -376,6 +384,8 @@ request site/assets/favicon > "$work/favicon.png"
 cmp "$work/mark.png" "$work/favicon.png"
 request "media/$icon/content" > "$work/restored.png"
 cmp "$work/icon.png" "$work/restored.png"
+check_previews
+test "$(request "media/$media/thumbnail" --output /dev/null --write-out '%{http_code}')" = 204
 check_renewal
 check_event
 check_milestone
@@ -427,4 +437,15 @@ if [ "$replay" != "$receipt" ] || [ "$restored" != "$fleet" ] ||
     echo "restored vehicle, history, attachment or retry receipts differ" >&2
     exit 1
 fi
+# Stop the renderer and upload a different original so the in-memory cache
+# cannot mask the outage. Only the preview request should fail.
+compose restore stop preview
+printf '%%PDF-synthetic' > "$work/offline.pdf"
+offline=$(record_id "$(request media -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000099' \
+    --form "file=@$work/offline.pdf;type=application/pdf")")
+test -n "$offline"
+test "$(request "media/$offline/preview" --no-fail --output /dev/null --write-out '%{http_code}')" = 503
+request "media/$offline/content" > "$work/download.pdf"
+cmp "$work/offline.pdf" "$work/download.pdf"
+echo "Preview regeneration and offline original access passed."
 echo "Fresh install and restore preserved workshop settings and artwork, the account ID, role, profile picture, preferences, token, vehicle, display color, thumbnail, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, work costs, expense, tire mileage, original file, attachment and retry receipts."

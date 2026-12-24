@@ -67,6 +67,15 @@ func original(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (Ori
 	return m, version, err
 }
 
+// MediaDigest returns the lowercase SHA-256 digest of an active upload
+// without reading file bytes or metadata. Missing and withdrawn uploads
+// both return [ErrRecordNotFound].
+func MediaDigest(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (string, error) {
+	var digest string
+	err := db.QueryRow(ctx, `SELECT encode(sha256,'hex') FROM public.media WHERE id=$1 AND deleted IS NULL`, id).Scan(&digest)
+	return digest, recordError(err)
+}
+
 // Content returns the original bytes of a visible upload. A zero-length
 // file is valid. A missing or withdrawn upload returns [ErrRecordNotFound].
 func Content(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) ([]byte, error) {

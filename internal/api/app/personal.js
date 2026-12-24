@@ -1,5 +1,5 @@
 import {$, applyAppearance, read, request} from './shell.js';
-import {startSettings} from './vehicles.js';
+import {startWithPicker} from './vehicles.js';
 
 export function accessSummary(browsers, keys) {
   const summary = $('#access-summary');
@@ -23,7 +23,7 @@ function summarize(data) {
 }
 
 export function startPersonal(show) {
-  startSettings(async (user, preferences, header) => {
+  startWithPicker(async (user, preferences, header) => {
     for (const name of document.querySelectorAll('[data-person]')) name.textContent = $('#person').textContent;
     for (const role of document.querySelectorAll('[data-role]')) role.textContent = $('#role').textContent;
     summarize(preferences.data);

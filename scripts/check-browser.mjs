@@ -226,6 +226,28 @@ async function touch(type, css) {
   await call('Input.dispatchTouchEvent', {type, touchPoints: point ? [point] : []});
 }
 
+async function tapAttachment(name) {
+  // The upload redraws the list. Let Chrome paint the scrolled row before
+  // dispatching a physical tap, and check which link will receive it.
+  const target = await evaluate(`(async () => {
+    const label = [...document.querySelectorAll('#files .file-link strong')]
+      .find(node => node.textContent === ${JSON.stringify(name)});
+    if (!label) return null;
+    const link = label.closest('a');
+    link.scrollIntoView({block: 'center', behavior: 'instant'});
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const r = label.getBoundingClientRect();
+    const point = {x: r.left + r.width / 2, y: r.top + r.height / 2};
+    if (!link.contains(document.elementFromPoint(point.x, point.y))) return null;
+    return {point, path: link.pathname};
+  })()`);
+  if (!target) throw new Error('Attachment name is not a visible touch target');
+  await call('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [target.point]});
+  await touch('touchEnd');
+  await until('location.pathname === ' + JSON.stringify(target.path), 'attachment navigation');
+  await text('#filename', name);
+}
+
 async function checkTouchPicker() {
   await touch('touchStart', '#switcher');
   await touch('touchEnd');
@@ -291,6 +313,61 @@ async function checkTintStorage() {
   await atHome('#vehicles a');
 }
 
+async function checkFilePage() {
+  const vehicle = await evaluate('location.href');
+  const link = '#files .file-link';
+  await visible(link + ' img');
+  const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: `{
+      const fetchFile = window.fetch;
+      window.fetch = async (path, options) => {
+        if (path.endsWith('/preview')) {
+          window.fetch = fetchFile;
+          return new Response('', {status: 503});
+        }
+        return fetchFile(path, options);
+      };
+    }`
+  });
+  await evaluate(selector(link) + '.focus()');
+  await press('Enter', 13);
+  await visible('#retry-preview');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
+  await visible('#download');
+  await checkPage('renderer unavailable');
+  await click('#retry-preview');
+  await visible('#preview img');
+  await text('#context', 'Test coupe');
+  await visible('#switcher .thumb img');
+  await checkPage('file preview');
+  await click('#zoom');
+  await visible('.preview.actual');
+  await checkPage('actual size');
+  await click('#zoom');
+  // Keep the system clipboard untouched. Exercise both clipboard outcomes.
+  await evaluate(`Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{
+    writeText: async value => { window.copiedReference = value; }
+  }}); void 0`);
+  await evaluate("history.replaceState(null, '', '#excluded')");
+  await click('#copy-reference');
+  await text('#copy-status', 'copied');
+  if (!await evaluate(`(() => {
+    const id = location.pathname.split('/').pop();
+    const path = location.origin + '/api/v1/media/' + id;
+    return window.copiedReference === [
+      'Shadetree media ID ' + id,
+      'SHA-256 ' + document.querySelector('#metadata div:last-child dd').textContent,
+      'Metadata GET ' + path, 'Original GET ' + path + '/content', 'File page ' + location.origin + location.pathname
+    ].join('\\n');
+  })()`)) throw new Error('Unexpected agent handoff');
+  await evaluate("Object.defineProperty(navigator, 'clipboard', {value: null}); void 0");
+  await click('#copy-reference');
+  await visible('#manual-copy textarea:focus');
+  await checkPage('manual handoff');
+  await navigate(vehicle);
+  await visible('#files .file-link img');
+}
+
 async function checkPicker() {
   await checkEdge();
   await visible('#switcher .mark');
@@ -320,6 +397,7 @@ async function checkPicker() {
     e.name.includes('/api/v1/media/') && e.name.endsWith('/content')).length`);
   if (downloads !== 1) throw new Error('Expected one thumbnail download');
   await fits('selected vehicle');
+  await checkFilePage();
   await click('#switcher');
   await visible('#picker:popover-open #tune[aria-expanded=false]');
   await checkTint('All rows', 100, 'rgb(121, 77, 225)');
@@ -1031,7 +1109,8 @@ async function check() {
   await visible('#settings');
   await checkPage('settings');
   await checkAccent();
-  await evaluate('document.querySelector("#art").scrollIntoView()');
+  // Keep the save buttons above the artwork clear of the sticky toolbar.
+  await evaluate('document.querySelector("#settings .actions").scrollIntoView()');
   await visible('#art .asset:not([inert]) input');
   await until('document.querySelectorAll("#art .asset:not([inert])").length === 4', 'workshop images');
   await fill('[name=name]', 'Test workshop');
@@ -1114,11 +1193,20 @@ async function check() {
   await checkThumbnail();
   await click('#note button');
   await text('#entries', 'A note from the workshop');
+
+  // Linux Chromium can suppress the next tap after the crop drag. Start
+  // the upload in a fresh document and tap the new rows without reloading.
+  const car = await evaluate('location.href');
+  await navigate(car);
+  await click('#write[aria-expanded=false]');
+  await text('#entries', 'A note from the workshop');
   await click('#attach');
   await checkPage('vehicle');
   await evaluate(`{
     const transfer = new DataTransfer();
     for (const n of ['a', 'b']) transfer.items.add(new File([n], n + '.txt', {type: 'text/plain'}));
+    // The test renderer accepts the PDF signature even with generic upload metadata.
+    transfer.items.add(new File(['%PDF-1.7'], 'receipt.bin', {type: 'application/octet-stream'}));
     document.querySelector('#upload input').files = transfer.files;
     // Lose the first success response after the server saved the attachment.
     const original = window.fetch;
@@ -1135,9 +1223,22 @@ async function check() {
   await text('#upload [role=status]', 'Retry');
   await text('#files', 'a.txt');
   await click('#upload button');
+  await text('#files', 'receipt.bin');
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
-  if (await evaluate("document.querySelectorAll('#files button').length") !== 4) throw new Error('Duplicate attachment');
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 5) throw new Error('Duplicate attachment');
+  await tapAttachment('b.txt');
+  await text('#preview-status', 'No preview');
+  await visible('#download');
+  await checkPage('phone file without preview');
+  await navigate(car);
+  await visible('#files .file-link');
+  await tapAttachment('receipt.bin');
+  await visible('#preview img');
+  await text('#preview-status', 'First page only');
+  await checkPage('phone PDF with generic metadata');
+  await navigate(car);
+  await visible('#files .file-link');
   await click('#switcher');
   await click('#tune');
   await visible('#picker-drawer:not([inert]) #tint');

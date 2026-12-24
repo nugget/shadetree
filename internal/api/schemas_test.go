@@ -76,6 +76,7 @@ func TestOpenAPISchemas(t *testing.T) {
 		"MediaList":                objectSchema(t, responseSchema, reflect.TypeFor[mediaResponse]()),
 		"MediaUpload":              uploadSchema(t),
 		"FileContent":              fileSchema(),
+		"MediaPreview":             fileSchema(),
 		"MediaMetadata":            objectSchema(t, requestSchema, reflect.TypeFor[media.Metadata]()),
 		"Original":                 objectSchema(t, responseSchema, reflect.TypeFor[store.Original]()),
 		"AttachmentInput":          objectSchema(t, requestSchema, reflect.TypeFor[media.HistoryAttachment]()),
@@ -428,6 +429,8 @@ func matchesSchema(content map[string]mediaType, name string) bool {
 	switch name {
 	case "MediaUpload":
 		typ = "multipart/form-data"
+	case "MediaPreview":
+		typ = "image/jpeg"
 	case "FileContent":
 		typ = "application/octet-stream"
 	case "SiteImage", "ProfilePicture":

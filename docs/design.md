@@ -817,9 +817,12 @@ the vehicle ID, display name and current profile plate when known.
 - **Use `renew_by` for reminders.** A confirmed renewal advances the
   deadline to the later expiration unless a recorded start shows a gap.
   This also works when either or both terms lack a start date. A sticker
-  can extend the preceding deadline without establishing current coverage
-  or bridging an earlier gap. `days_until_renewal` is zero on the deadline
-  and negative afterward. Use `remind_on` when present, then the
+  can extend the preceding deadline without establishing current coverage.
+  If two dated terms have a gap, the earlier deadline stays in effect
+  until the next term starts. A sticker alone cannot fill that gap, even
+  if it expires the day before the next term starts.
+  `days_until_renewal` is zero on the deadline and negative afterward.
+  Use `remind_on` when present, then the
   [workshop warning period](#workshop-identity), then the client's own
   lead time. The server sends no notifications.
 - **Use `current_expires_on` for the current term.** If that term ends
@@ -967,7 +970,9 @@ hides it and its readings until the vehicle is restored.
 
 The overview, service reminders and open tire installations all use
 `latest_odometer`. Consider readings through the workshop day, excluding
-withdrawn records. Compare known instants, otherwise compare local days.
+withdrawn records. First keep only the latest instant among timed readings.
+Compare its source day with the latest date-only observations. An older
+instant can have a later local date across the international date line.
 When times cannot order two same-day readings, a visit or event places
 its outgoing reading after its incoming reading. Filing order never
 settles a tie.

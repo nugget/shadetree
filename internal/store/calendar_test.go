@@ -115,60 +115,68 @@ func TestRenewalDeadlines(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := dbtest.NewPool(t)
+	// All dates are offsets from the workshop day. Each expiration in
+	// a case identifies one term and its reminder.
+	type term struct {
+		start *int
+		end   int
+	}
+	dated := func(start, end int) term { return term{new(start), end} }
+	sticker := func(end int) term { return term{nil, end} }
+	old, next := dated(-335, 30), dated(31, 395)
+	restart := dated(60, 395)
 	for _, tc := range []struct {
-		name               string
-		oldStart, newStart *int
-		days               int32
-		coverage           string
+		name     string
+		terms    []term
+		deadline int
+		current  *int
+		coverage string
 	}{
-		{"both starts", new(-335), new(31), 395, "current"},
-		{"only old start", new(-335), nil, 395, "current"},
-		{"only new start", nil, new(31), 395, "unknown"},
-		{"stickers only", nil, nil, 395, "unknown"},
-		{"known gap", new(-335), new(32), 30, "current"},
-		{"gap after sticker", nil, new(32), 30, "unknown"},
+		{"both starts", []term{old, next}, 395, new(30), "current"},
+		{"only old start", []term{old, sticker(395)}, 395, new(30), "current"},
+		{"only new start", []term{sticker(30), next}, 395, nil, "unknown"},
+		{"stickers only", []term{sticker(30), sticker(395)}, 395, nil, "unknown"},
+		{"one day gap", []term{old, dated(32, 395), sticker(760)}, 30, new(30), "current"},
+		{"gap after sticker", []term{sticker(30), dated(32, 395), sticker(760)}, 30, nil, "unknown"},
+		{"sticker ends before restart", []term{old, sticker(59), restart}, 30, new(30), "current"},
+		{"sticker ends during next term", []term{restart, old, sticker(365)}, 30, new(30), "current"},
+		{"overdue during gap", []term{dated(-335, -1), dated(1, 395), sticker(760)}, -1, nil, "expired"},
+		{"overdue sticker", []term{sticker(-1), dated(1, 395), sticker(760)}, -1, nil, "expired"},
+		{"new term starts today", []term{dated(-335, -2), dated(0, 395), sticker(760)}, 760, new(395), "current"},
+		{"shorter overlap", []term{old, dated(-7, 5), next}, 395, new(5), "current"},
+		{"documented bridge", []term{old, dated(31, 59), restart, sticker(760)}, 760, new(30), "current"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var oldID, nextID pgtype.UUID
-			err := db.QueryRow(ctx, `WITH car AS (
-				INSERT INTO vehicles(display_name) VALUES ($1) RETURNING id
-			), terms AS (
-				INSERT INTO registrations(vehicle_id,starts_on,expires_on,remind_on)
-				SELECT id,evaluated_on+start_day,evaluated_on+end_day,evaluated_on+end_day-7
-				FROM car,workshop_calendar,(VALUES ($2::int,30),($3::int,395)) t(start_day,end_day)
-				RETURNING id,expires_on
-			)
-			SELECT (SELECT id FROM terms ORDER BY expires_on LIMIT 1),
-			       (SELECT id FROM terms ORDER BY expires_on DESC LIMIT 1)`, tc.name, tc.oldStart, tc.newStart).Scan(&oldID, &nextID)
-			if err != nil {
+			var car pgtype.UUID
+			if err := db.QueryRow(ctx, "INSERT INTO vehicles(display_name) VALUES ($1) RETURNING id", tc.name).Scan(&car); err != nil {
 				t.Fatal(err)
 			}
-			// A later sticker cannot erase a gap already on file.
-			if tc.days == 30 {
-				if _, err := db.Exec(ctx, `INSERT INTO registrations(vehicle_id,expires_on)
-					SELECT vehicle_id,expires_on+365 FROM registrations WHERE id=$1`, nextID); err != nil {
+			ids := make(map[int]pgtype.UUID)
+			for _, r := range tc.terms {
+				var id pgtype.UUID
+				err := db.QueryRow(ctx, `INSERT INTO registrations(vehicle_id,starts_on,expires_on,remind_on)
+					SELECT $1,evaluated_on+$2::int,evaluated_on+$3::int,evaluated_on+$3::int-7
+					FROM workshop_calendar RETURNING id`, car, r.start, r.end).Scan(&id)
+				if err != nil {
 					t.Fatal(err)
 				}
+				ids[r.end] = id
 			}
 			var due pgtype.UUID
 			var current *pgtype.UUID
 			var coverage string
-			var days, reminder int32
-			err = db.QueryRow(ctx, `SELECT coverage_status,current_registration_id,renewal_registration_id,
+			var days, reminder int
+			err := db.QueryRow(ctx, `SELECT coverage_status,current_registration_id,renewal_registration_id,
 				days_until_renewal,remind_on-evaluated_on
-				FROM registration_renewals,workshop_calendar WHERE display_name=$1`, tc.name).
+				FROM registration_renewals,workshop_calendar WHERE vehicle_id=$1`, car).
 				Scan(&coverage, &current, &due, &days, &reminder)
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := nextID
-			if tc.days == 30 {
-				want = oldID
+			if due != ids[tc.deadline] || days != tc.deadline || reminder != tc.deadline-7 {
+				t.Errorf("deadline from %v in %d days, reminder in %d, want %v in %d days", due, days, reminder, ids[tc.deadline], tc.deadline)
 			}
-			if due != want || days != tc.days || reminder != tc.days-7 {
-				t.Errorf("deadline from %v in %d days, reminder in %d, want %v in %d days", due, days, reminder, want, tc.days)
-			}
-			if coverage != tc.coverage || (current != nil) != (tc.oldStart != nil) || (current != nil && *current != oldID) {
+			if coverage != tc.coverage || (current != nil) != (tc.current != nil) || (current != nil && *current != ids[*tc.current]) {
 				t.Errorf("coverage %s from %v, want %s", coverage, current, tc.coverage)
 			}
 		})

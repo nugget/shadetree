@@ -15,12 +15,30 @@ CREATE OR REPLACE VIEW public.registration_renewals AS
 WITH terms AS (
     SELECT id, vehicle_id, starts_on, expires_on, issued_on, remind_on
     FROM public.registrations WHERE deleted IS NULL
+), dated AS (
+    -- A shorter overlapping term must not create a gap. Include expired
+    -- terms so the preceding deadline survives until the next term starts.
+    SELECT vehicle_id, starts_on, max(expires_on) OVER (
+        PARTITION BY vehicle_id ORDER BY starts_on
+        GROUPS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
+    ) AS previous_end
+    FROM terms WHERE starts_on IS NOT NULL
+), gaps AS (
+    SELECT vehicle_id, min(previous_end) AS stop_on
+    FROM dated CROSS JOIN public.workshop_calendar
+    WHERE starts_on > evaluated_on AND starts_on > previous_end+1
+    GROUP BY vehicle_id
+), eligible AS (
+    -- Apply the first recorded break before inferring any sticker spans.
+    -- Both the projection and its fallback must respect the same boundary.
+    SELECT t.* FROM terms t LEFT JOIN gaps USING (vehicle_id)
+    WHERE stop_on IS NULL OR t.expires_on <= stop_on
 ), deadlines AS (
     SELECT vehicle_id, expires_on, coalesce(starts_on,
         lag(expires_on, 1, evaluated_on) OVER (
             PARTITION BY vehicle_id ORDER BY expires_on, starts_on NULLS LAST, id
         )) AS connects_on
-    FROM terms CROSS JOIN public.workshop_calendar
+    FROM eligible CROSS JOIN public.workshop_calendar
     WHERE expires_on >= evaluated_on AND (starts_on IS NULL OR starts_on <= expires_on)
 ), periods AS (
     SELECT vehicle_id, unnest(range_agg(daterange(connects_on, expires_on, '[]'))) AS span
@@ -48,10 +66,14 @@ LEFT JOIN LATERAL (
     WHERE vehicle_id=v.id AND starts_on > evaluated_on
 ) upcoming ON true
 LEFT JOIN LATERAL (
-    SELECT id, starts_on, expires_on, remind_on FROM terms
+    SELECT id, starts_on, expires_on, remind_on FROM eligible
     WHERE vehicle_id=v.id
+    -- In a gap there is no span covering today. Keep the most recent
+    -- elapsed deadline ahead of paperwork for the next period.
     ORDER BY CASE WHEN expires_on=upper(p.span)-1 THEN 0
                   WHEN starts_on > evaluated_on THEN 2 ELSE 1 END,
+             CASE WHEN upcoming.starts_on IS NOT NULL AND expires_on < evaluated_on
+                  THEN expires_on END DESC NULLS LAST,
              coalesce(starts_on, expires_on, issued_on) DESC NULLS LAST, id DESC
     LIMIT 1
 ) due ON true

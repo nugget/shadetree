@@ -1,13 +1,18 @@
 -- Known instants order timed readings, even across source time zones.
 -- An observation without a time can only compete on its local day.
 CREATE VIEW public.latest_odometer AS
-WITH meters AS (
+WITH readings AS (
     SELECT id, vehicle_id, observed_on, observed_at, reading, unit,
-           max(observed_at) OVER by_car AS last_instant,
-           max(observed_on) FILTER (WHERE observed_at IS NULL) OVER by_car AS untimed_day,
-           max(observed_on) FILTER (WHERE observed_at IS NOT NULL) OVER by_car AS timed_day
+           max(observed_at) OVER (PARTITION BY vehicle_id) AS last_instant
     FROM public.odometer_readings
     WHERE deleted IS NULL AND observed_on <= (SELECT evaluated_on FROM public.workshop_calendar)
+), meters AS (
+    -- An earlier instant can have a later local date across the date line.
+    -- Only the last instant can displace a date-only observation.
+    SELECT *,
+           max(observed_on) FILTER (WHERE observed_at IS NULL) OVER by_car AS untimed_day,
+           max(observed_on) FILTER (WHERE observed_at IS NOT NULL) OVER by_car AS timed_day
+    FROM readings WHERE observed_at IS NULL OR observed_at=last_instant
     WINDOW by_car AS (PARTITION BY vehicle_id)
 ), checkpoints AS (
     SELECT odometer_in_id, odometer_out_id FROM public.work_records WHERE deleted IS NULL
@@ -15,7 +20,7 @@ WITH meters AS (
     SELECT odometer_in_id, odometer_out_id FROM public.events WHERE deleted IS NULL
 ), candidates AS (
     SELECT * FROM meters
-    WHERE (observed_at=last_instant AND (untimed_day IS NULL OR observed_on>=untimed_day))
+    WHERE (observed_at IS NOT NULL AND (untimed_day IS NULL OR timed_day>=untimed_day))
        OR (observed_at IS NULL AND observed_on=untimed_day AND (timed_day IS NULL OR observed_on>=timed_day))
 ), remaining AS (
     SELECT c.*, max(c.reading) OVER (PARTITION BY c.vehicle_id) AS highest

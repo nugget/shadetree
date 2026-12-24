@@ -97,4 +97,12 @@ func TestCurrentOdometer(t *testing.T) {
 	wheelMeter(t, h, member, 5, 45270)
 	add(17, readingPath, workVehicle+`"observed_on":"2026-01-05","reading":72860,"unit":"km"}`)
 	check(0, "unknown")
+
+	// Crossing the date line puts the later instant on the earlier local
+	// day. Only that instant competes with the date-only observation.
+	add(18, readingPath, workVehicle+`"observed_on":"2026-01-07","observed_at":"2026-01-07T00:30:00+14:00","reading":45300,"unit":"mi"}`)
+	add(19, readingPath, workVehicle+`"observed_on":"2026-01-06","observed_at":"2026-01-06T23:00:00-12:00","reading":45400,"unit":"mi"}`)
+	check(45400, "overdue")
+	wheelMeter(t, h, member, 6, 45350)
+	check(0, "unknown")
 }

@@ -142,6 +142,8 @@ func TestRenewalDeadlines(t *testing.T) {
 		{"sticker ends during next term", []term{restart, old, sticker(365)}, 30, new(30), "current"},
 		{"overdue during gap", []term{dated(-335, -1), dated(1, 395), sticker(760)}, -1, nil, "expired"},
 		{"overdue sticker", []term{sticker(-1), dated(1, 395), sticker(760)}, -1, nil, "expired"},
+		{"expired after sticker", []term{dated(-365, -1), sticker(-30)}, -1, nil, "expired"},
+		{"expired after shorter overlap", []term{dated(-365, -1), dated(-60, -30)}, -1, nil, "expired"},
 		{"new term starts today", []term{dated(-335, -2), dated(0, 395), sticker(760)}, 760, new(395), "current"},
 		{"shorter overlap", []term{old, dated(-7, 5), next}, 395, new(5), "current"},
 		{"documented bridge", []term{old, dated(31, 59), restart, sticker(760)}, 760, new(30), "current"},

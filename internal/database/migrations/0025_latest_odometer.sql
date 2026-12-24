@@ -8,29 +8,34 @@ WITH readings AS (
     WHERE deleted IS NULL AND observed_on <= (SELECT evaluated_on FROM public.workshop_calendar)
 ), meters AS (
     -- An earlier instant can have a later local date across the date line.
-    -- Only the last instant can displace a date-only observation.
-    SELECT *,
-           max(observed_on) FILTER (WHERE observed_at IS NULL) OVER by_car AS untimed_day,
-           max(observed_on) FILTER (WHERE observed_at IS NOT NULL) OVER by_car AS timed_day
+    -- Only the last instant supplies a source day for comparison.
+    SELECT *, max(observed_on) FILTER (WHERE observed_at IS NOT NULL)
+        OVER (PARTITION BY vehicle_id) AS timed_day
     FROM readings WHERE observed_at IS NULL OR observed_at=last_instant
-    WINDOW by_car AS (PARTITION BY vehicle_id)
 ), checkpoints AS (
     SELECT odometer_in_id, odometer_out_id FROM public.work_records WHERE deleted IS NULL
     UNION ALL
     SELECT odometer_in_id, odometer_out_id FROM public.events WHERE deleted IS NULL
-), candidates AS (
-    SELECT * FROM meters
-    WHERE (observed_at IS NOT NULL AND (untimed_day IS NULL OR timed_day>=untimed_day))
-       OR (observed_at IS NULL AND observed_on=untimed_day AND (timed_day IS NULL OR observed_on>=timed_day))
-), remaining AS (
-    SELECT c.*, max(c.reading) OVER (PARTITION BY c.vehicle_id) AS highest
-    FROM candidates c
+), ordered AS (
+    -- A date-only intake precedes its checkout even if another instant
+    -- has since superseded that checkout on an earlier local day.
+    SELECT m.*, max(m.observed_on) FILTER (WHERE m.observed_at IS NULL)
+        OVER (PARTITION BY m.vehicle_id) AS untimed_day
+    FROM meters m
     WHERE NOT EXISTS (
         SELECT FROM checkpoints pair JOIN public.odometer_readings outgoing ON outgoing.id=pair.odometer_out_id
-        WHERE pair.odometer_in_id=c.id AND outgoing.id<>c.id AND outgoing.deleted IS NULL
-            AND outgoing.observed_on=c.observed_on
-            AND (c.observed_at IS NULL OR outgoing.observed_at IS NULL OR outgoing.observed_at=c.observed_at)
+        WHERE pair.odometer_in_id=m.id AND outgoing.id<>m.id AND outgoing.deleted IS NULL
+            AND outgoing.observed_on=m.observed_on
+            -- The same instant can appear on two source days. A date-only
+            -- checkout on the earlier day cannot displace either reading.
+            AND (m.observed_at IS NULL OR outgoing.observed_at=m.observed_at
+                 OR (outgoing.observed_at IS NULL AND outgoing.observed_on=m.timed_day))
     )
+), remaining AS (
+    SELECT *, max(reading) OVER (PARTITION BY vehicle_id) AS highest
+    FROM ordered
+    WHERE (observed_at IS NOT NULL AND (untimed_day IS NULL OR timed_day>=untimed_day))
+       OR (observed_at IS NULL AND observed_on=untimed_day AND (timed_day IS NULL OR observed_on>=timed_day))
 )
 -- Only date-only readings in one unit can be ordered by value. Retain
 -- all evidence for the winning value so an installation cannot use its

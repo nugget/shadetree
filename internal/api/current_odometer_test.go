@@ -100,9 +100,28 @@ func TestCurrentOdometer(t *testing.T) {
 
 	// Crossing the date line puts the later instant on the earlier local
 	// day. Only that instant competes with the date-only observation.
-	add(18, readingPath, workVehicle+`"observed_on":"2026-01-07","observed_at":"2026-01-07T00:30:00+14:00","reading":45300,"unit":"mi"}`)
+	checkout := add(18, readingPath, workVehicle+`"observed_on":"2026-01-07","observed_at":"2026-01-07T00:30:00+14:00","reading":45300,"unit":"mi"}`)
 	add(19, readingPath, workVehicle+`"observed_on":"2026-01-06","observed_at":"2026-01-06T23:00:00-12:00","reading":45400,"unit":"mi"}`)
 	check(45400, "overdue")
+
+	// The visit puts intake before checkout, which precedes the later
+	// instant even though the calendar says January 7 at the shop.
+	intake := wheelMeter(t, h, member, 7, 45290)
+	check(45290, "overdue")
+	add(20, workPath, simpleVisit+`,"started_on":"2026-01-07","completed_on":"2026-01-07",`+
+		`"odometer_in_id":"`+intake+`","odometer_out_id":"`+checkout+`"}`)
+	check(45400, "overdue")
 	wheelMeter(t, h, member, 6, 45350)
+	check(0, "unknown")
+
+	// A date-only checkout can settle a same-day tie. Once the same
+	// instant is also reported on January 9, a January 8 checkout cannot
+	// settle the conflict between the two timed observations.
+	arrival := add(21, readingPath, workVehicle+`"observed_on":"2026-01-08","observed_at":"2026-01-08T13:00:00Z","reading":45500,"unit":"mi"}`)
+	departure := wheelMeter(t, h, member, 8, 45600)
+	add(22, eventsPath, tripPlan+`,"started_on":"2026-01-08","finished_on":"2026-01-08",`+
+		`"odometer_in_id":"`+arrival+`","odometer_out_id":"`+departure+`"}`)
+	check(45600, "overdue")
+	add(23, readingPath, workVehicle+`"observed_on":"2026-01-09","observed_at":"2026-01-09T03:00:00+14:00","reading":45700,"unit":"mi"}`)
 	check(0, "unknown")
 }

@@ -820,7 +820,8 @@ the vehicle ID, display name and current profile plate when known.
   can extend the preceding deadline without establishing current coverage.
   If two dated terms have a gap, the earlier deadline stays in effect
   until the next term starts. A sticker alone cannot fill that gap, even
-  if it expires the day before the next term starts.
+  if it expires the day before the next term starts. When all terms have
+  expired, the latest expiration remains the deadline.
   `days_until_renewal` is zero on the deadline and negative afterward.
   Use `remind_on` when present, then the
   [workshop warning period](#workshop-identity), then the client's own
@@ -970,12 +971,16 @@ hides it and its readings until the vehicle is restored.
 
 The overview, service reminders and open tire installations all use
 `latest_odometer`. Consider readings through the workshop day, excluding
-withdrawn records. First keep only the latest instant among timed readings.
-Compare its source day with the latest date-only observations. An older
-instant can have a later local date across the international date line.
-When times cannot order two same-day readings, a visit or event places
-its outgoing reading after its incoming reading. Filing order never
-settles a tie.
+withdrawn records. Compare timed readings by instant. An earlier instant
+can have a later local date across the international date line.
+
+A visit or event orders same-day readings when times alone cannot. A
+date-only intake precedes its checkout even when a later instant has
+already superseded that checkout. Compare the latest remaining date-only
+reading with the source day of the latest timed reading. If that instant
+appears on two source days, use the later day for comparison. A date-only
+checkout on the earlier day cannot settle a conflict between those timed
+readings. Filing order never settles a tie.
 
 If all remaining readings are date-only and use the same unit, assume
 the higher value came later. For example, 45,210 and 45,214 mi give

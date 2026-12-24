@@ -68,12 +68,11 @@ LEFT JOIN LATERAL (
 LEFT JOIN LATERAL (
     SELECT id, starts_on, expires_on, remind_on FROM eligible
     WHERE vehicle_id=v.id
-    -- In a gap there is no span covering today. Keep the most recent
-    -- elapsed deadline ahead of paperwork for the next period.
+    -- The most recent expiration still governs during a gap and after
+    -- the last recorded term ends, even if another term started later.
     ORDER BY CASE WHEN expires_on=upper(p.span)-1 THEN 0
                   WHEN starts_on > evaluated_on THEN 2 ELSE 1 END,
-             CASE WHEN upcoming.starts_on IS NOT NULL AND expires_on < evaluated_on
-                  THEN expires_on END DESC NULLS LAST,
+             CASE WHEN expires_on < evaluated_on THEN expires_on END DESC NULLS LAST,
              coalesce(starts_on, expires_on, issued_on) DESC NULLS LAST, id DESC
     LIMIT 1
 ) due ON true

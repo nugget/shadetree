@@ -178,3 +178,14 @@ export async function selectedVehicle(id, user, preferences) {
   rememberContext(user, id);
   return current;
 }
+
+export function startVehiclePage(show) {
+  start(async (user, preferences) => {
+    const id = location.pathname.split('/')[3];
+    const vehicle = await selectedVehicle(id, user, preferences.data);
+    document.title = $('h1').textContent + ' · ' + vehicle.display_name + ' · ' + $('.brand strong').textContent;
+    $('#vehicle-link').href = '/app/vehicle/' + id;
+    $('#vehicle-link span').textContent = vehicle.display_name;
+    await show(vehicle, user);
+  });
+}

@@ -19,7 +19,9 @@ workshop's HTTPS address, such as `https://garage.example/`, to sign in
 with a passkey and browse the fleet. Switch vehicles from any page,
 including settings, or select the workshop name to return to the fleet.
 Adjust the vehicle picker's row colors separately in each browser.
-Each vehicle has a logbook, fuel history and downloadable originals.
+Open a vehicle to see its odometer, registration, last completed work
+and active squawks. [Browse its timeline](docs/install.md#vehicle-history)
+by year or record type, or check an import in filing order.
 Members and administrators can [log a fillup](docs/install.md#logging-a-fillup)
 with an odometer reading and photos from the pump. Reopen an unfinished
 fillup in the same browser to resume it. They can also add dated
@@ -178,10 +180,12 @@ retry an uncertain submission and find the evidence again.
    [contact details and defaults](docs/design.md#workshop-identity) afterward.
 5. **Browser.** The [dashboard](docs/install.md#workshop-dashboard) supports
    enrollment, sign-in, sign-out, vehicle switching, original files and
-   notes. The vehicle page shows the latest fillup and links to its fuel
-   history and entry form. At the pump, compare trip distance and unit
-   price as you type. Use device location to find nearby past purchases
-   and adjust the pin on an OpenFreeMap street map or a local grid.
+   notes. The vehicle overview shows active restrictions, recent activity
+   and counts by year. Expand timeline records for details and evidence.
+   The vehicle page links to fuel history and the entry form. At the pump,
+   compare trip distance and unit price as you type. Use device location
+   to find nearby past purchases and adjust the pin on an OpenFreeMap
+   street map or a local grid.
    Add multiple photos and choose which capture details to use.
    Each file has a linkable page. Authenticated clients can request
    a thumbnail, photo preview or individual PDF page. Members and

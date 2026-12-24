@@ -681,6 +681,40 @@ returns just the writable fields and a quoted `ETag`. PUT the complete
 record with that tag in `If-Match`. Retain the vehicle ID. A correction
 to a reading applies wherever that observation is linked.
 
+### Vehicle overview and activity
+
+All roles can read both endpoints for an active or retired vehicle.
+
+`GET /api/v1/vehicles/{id}/overview` reports the database day, the latest
+unambiguous meter reading under the service reminder rules, the last
+completed work date through that day and registration coverage. Retired
+vehicles have no renewal projection. The vehicle's active squawks use
+the fleet queue order and include closed requests with unreleased holds.
+
+`GET /api/v1/vehicles/{id}/activity` combines work records, events,
+measurement sets, squawks, logbook entries, odometer readings, fillups,
+expenses, registrations and wheel changes. Each row gives the source
+kind and ID for an individual GET. Text may be shortened. The row links
+visible originals on the record, its displayed odometer reading and
+individual measurements. Files attached only to the vehicle stay in its
+file list. A withdrawn record or attachment disappears from these reads.
+
+The timeline uses the source's local day. Work uses completion or, if
+missing, intake. Events prefer actual start, actual finish, planned start,
+then planned finish. A registration uses its start, expiration or issue
+date in that order. A visit shows the outgoing meter when present and
+an event shows the incoming meter when present. A reading already shown
+with a record on the same day needs no second row. Readings from other
+days retain their place in history.
+
+Filter by `kind` or four-digit `year`. Use `year=undated` for missing
+days. Choose `sort=newest` (default) or `sort=oldest` for local dates
+with undated records last. `sort=added` puts the most recently filed
+records first, independent of their source dates. Each page returns up
+to 50 rows and counts by kind and source year across the whole vehicle.
+The browser keeps the filters, order and offset in the URL fragment at
+`/app/vehicle/{id}/timeline`.
+
 ### Events and logbook
 
 Use one event per vehicle for a road trip, track day or other outing.

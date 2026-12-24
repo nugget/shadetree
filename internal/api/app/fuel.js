@@ -1,6 +1,5 @@
-import {$, element, read, report, start} from './shell.js';
+import {$, element, read, report} from './shell.js';
 import {hasDraft} from './fill-draft.js';
-import {selectedVehicle} from './vehicles.js';
 
 export const units = {L: 'L', gal_us: 'US gal', gal_imperial: 'imp gal'};
 // A receipt day is already local. Formatting that day must never move it
@@ -39,17 +38,6 @@ export function logLink(id, user) {
     if (found) link.textContent = 'Resume fillup';
   }).catch(() => {
     // The entry page explains if drafts are unavailable in this browser.
-  });
-}
-
-export function startFuel(show) {
-  start(async (user, preferences) => {
-    const id = location.pathname.split('/')[3];
-    const vehicle = await selectedVehicle(id, user, preferences.data);
-    document.title = $('h1').textContent + ' · ' + vehicle.display_name + ' · ' + $('.brand strong').textContent;
-    $('#vehicle-link').href = '/app/vehicle/' + id;
-    $('#vehicle-link span').textContent = vehicle.display_name;
-    await show(vehicle, user);
   });
 }
 

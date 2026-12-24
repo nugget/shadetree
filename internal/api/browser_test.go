@@ -29,6 +29,7 @@ func TestBrowserPages(t *testing.T) {
 	for _, path := range []string{
 		"/", "/app/vehicle/" + carID, "/app/media/" + carID, "/app/media.js", "/app/file.js", "/app/reader.js",
 		"/app/vehicle/" + carID + "/fuel", "/app/vehicle/" + carID + "/fuel/new",
+		"/app/vehicle/" + carID + "/timeline", "/app/timeline.js", "/app/overview.js", "/app/activity.js", "/app/activity.css",
 		"/app/fuel.js", "/app/fuel-history.js", "/app/fillup.js", "/app/fuel.css",
 		"/app/exifr.js", "/app/fill-draft.js", "/app/fill-photos.js", "/app/photo-data.js", "/app/fill-stop.js",
 		"/app/fill-map.js", "/app/street-map.js", "/app/fill-checks.js",
@@ -140,6 +141,25 @@ func TestBrowserWorkflow(t *testing.T) {
 	}
 	createdID(t, b.h, fillPath, token, workKey(200), `{"vehicle_id":"`+id+`","filled_on":"2024-01-01",
 		"volume":4,"volume_unit":"gal_imperial","notes":"Earlier receipt"}`)
+
+	vehicle := `{"vehicle_id":"` + id + `",`
+	service := createdID(t, b.h, servicesPath, token, workKey(301), `{"name":"Oil and filter"}`)
+	visit := createdID(t, b.h, workPath, token, workKey(302), vehicle+`"completed_on":"2025-12-05","provider_kind":"in_house",
+        "summary":"Winter service","cost":149.5,"currency":"USD","services":[{"service_id":"`+service+`","notes":"Replaced filter"}]}`)
+	createdID(t, b.h, attachmentPath, token, workKey(308), `{"media_id":"`+file+`","work_record_id":"`+visit+`"}`)
+	metric := createdID(t, b.h, metricsPath, token, workKey(303), finding)
+	createdID(t, b.h, setsPath, token, workKey(304), vehicle+`"observed_on":"2025-12-06",
+        "readings":[{"metric_id":"`+metric+`","boolean_value":false}]}`)
+	metal := createdID(t, b.h, metricsPath, token, workKey(309), quantity)
+	particles := createdID(t, b.h, metricsPath, token, workKey(310), `{"name":"Particles","result_kind":"numeric"}`)
+	createdID(t, b.h, setsPath, token, workKey(311), vehicle+`"observed_on":"2024-06-01","readings":[
+        {"metric_id":"`+metal+`","value":0.0000100,"qualifier":"<","unit":"ppm"},
+        {"metric_id":"`+particles+`","value":9007199254740993,"unit":"particles"}]}`)
+	createdID(t, b.h, eventsPath, token, workKey(305), vehicle+`"name":"Club day","kind":"track_day",
+        "started_on":"2025-12-07","finished_on":"2025-12-08"}`)
+	createdID(t, b.h, squawkPath, token, workKey(306), vehicle+`"observed_on":"2025-12-08","summary":"Inspect brake pads",
+        "impact":"restricted","restriction":"No track use","notes":"Check inner pad wear"}`)
+	createdID(t, b.h, registrationPath, token, workKey(307), vehicle+`"starts_on":"2025-01-01","expires_on":"2030-01-01"}`)
 
 	server.Config.Handler = b.h
 	server.StartTLS()

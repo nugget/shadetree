@@ -1,17 +1,22 @@
 {{define "title"}}Vehicle{{end}}
+{{define "extra-styles"}}<link rel="stylesheet" href="/app/activity.css">{{end}}
 {{define "module"}}<script type="module" src="/app/vehicle.js"></script>{{end}}
 {{define "content"}}
 <div class="stack">
-  <div class="row">
+  <div class="row vehicle-heading">
     <div><h1 id="vehicle"></h1><p class="muted" id="model"></p></div>
-    <div class="actions">
+    <div class="actions vehicle-actions">
+      {{template "log-link"}}
       <button class="primary" id="attach" aria-controls="upload" aria-expanded="false" hidden>Add files</button>
       <button id="write" aria-controls="note" aria-expanded="false" hidden>Add note</button>
-      <button id="edit-color" class="edit-color" aria-haspopup="dialog" hidden>Edit color</button>
-      <label id="edit-thumbnail" class="button file-button" hidden>
-        Set thumbnail<input type="file" accept="image/*" aria-haspopup="dialog">
-      </label>
     </div>
+    <button id="customize" aria-controls="vehicle-style" aria-expanded="false" hidden>Appearance</button>
+  </div>
+  <div id="vehicle-style" class="actions" hidden>
+    <button id="edit-color" class="edit-color" aria-haspopup="dialog" hidden>Edit color</button>
+    <label id="edit-thumbnail" class="button file-button" hidden>
+      Set thumbnail<input type="file" accept="image/*" aria-haspopup="dialog">
+    </label>
   </div>
   <p id="thumbnail-status" role="status"></p>
   {{template "image-editor"}}
@@ -52,7 +57,42 @@
     <label>Notes<textarea name="body" required rows="4"></textarea></label>
     <div class="actions"><button>Save note</button><p role="status"></p></div>
   </form>
-  {{template "fuel-summary" true}}
+  <section aria-label="Vehicle overview" class="panel overview" id="overview">
+    <div id="meter"></div>
+    <a id="last-work"></a>
+    <a id="coverage"></a>
+    <a id="record-count"></a>
+  </section>
+  <p role="status" id="overview-status">Checking vehicle status…</p>
+  <div class="vehicle-activity">
+    <div class="stack vehicle-aside">
+      <section class="panel stack active-reports">
+        <div class="row">
+          <h2>Active squawks <span class="muted" id="active-count"></span></h2>
+          <a id="squawk-history">History</a>
+        </div>
+        <div id="squawks" class="list"></div>
+      </section>
+      <section class="panel stack by-year" hidden>
+        <div class="row">
+          <h2>Activity by year</h2>
+          <a id="added">Recently added</a>
+        </div>
+        <nav id="years" aria-label="Records by year"></nav>
+      </section>
+    </div>
+    <section class="panel stack recent">
+      <div class="row">
+        <h2>Recent activity</h2>
+        <a id="timeline" class="fuel-link">View timeline
+          <svg aria-hidden="true" class="icon" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+        </a>
+      </div>
+      <div id="recent-activity" class="activity-list"></div>
+      <p role="status" id="activity-status"></p>
+    </section>
+  </div>
+  {{template "fuel-summary" false}}
   <div class="history">
     <section class="panel stack">
       <h2>Original files</h2>

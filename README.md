@@ -222,7 +222,9 @@ requires [Node.js with npm and Chrome or Chromium](docs/install.md#development).
 These tools run only during development and CI.
 
 - `just version` builds the command and prints its identity as JSON.
-- `just test` starts PostgreSQL and runs the race-enabled tests.
+- `just test` starts PostgreSQL and runs the race-enabled tests, including
+  [route coverage](docs/design.md#api-reference) and
+  [archive coverage](docs/design.md#record-bindings).
 - `just web-lint` checks JavaScript and CSS with ESLint and Stylelint.
 - `just preview-check` tests HEIC, JPEG orientation, PNG and multi-page PDF
   rendering in the isolated amd64 container.

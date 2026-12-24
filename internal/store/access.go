@@ -10,10 +10,8 @@ import (
 	"github.com/nugget/shadetree/internal/database"
 )
 
-func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
-	var owner bool
-	err := db.QueryRow(ctx, `SELECT bool_or(pg_has_role(relowner, 'USAGE'))
-		FROM pg_catalog.pg_class WHERE oid IN ('public.api_tokens'::regclass,
+// The startup check and catalog test use the same set of archive relations.
+const archiveRelations = `'public.api_tokens'::regclass,
 		'public.users'::regclass,'public.site_settings'::regclass,'public.passkeys'::regclass,'public.sessions'::regclass,
         'public.provisioning_tokens'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
 		'public.metrics'::regclass,'public.measurement_sets'::regclass,'public.measurements'::regclass,
@@ -27,7 +25,12 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
         'public.work_record_squawks'::regclass,'public.squawks'::regclass,'public.squawk_updates'::regclass,
         'public.vehicle_restrictions'::regclass,'public.registrations'::regclass, 'public.registration_renewals'::regclass,
 		'public.odometer_readings'::regclass, 'public.fuel_fills'::regclass,
-		'public.fuel_fill_prices'::regclass, 'public.active_event_references'::regclass,'public.active_reading_references'::regclass, 'public.media'::regclass, 'public.media_attachments'::regclass)`).Scan(&owner)
+		'public.fuel_fill_prices'::regclass, 'public.active_event_references'::regclass,'public.active_reading_references'::regclass, 'public.media'::regclass, 'public.media_attachments'::regclass`
+
+func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
+	var owner bool
+	err := db.QueryRow(ctx, `SELECT bool_or(pg_has_role(relowner, 'USAGE'))
+		FROM pg_catalog.pg_class WHERE oid IN (`+archiveRelations+`)`).Scan(&owner)
 	if err != nil {
 		return fmt.Errorf("check archive role: %w", database.Redact(err))
 	}

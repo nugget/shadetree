@@ -1,0 +1,19 @@
+#!/bin/sh
+# Both go test and a compiled test binary exit successfully for an empty
+# selection or a skipped test. Require the top-level result as well.
+set -eu
+name=$1
+shift
+status=0
+output=$("$@" -test.run "^${name}\$" -test.v 2>&1) || status=$?
+printf '%s\n' "$output"
+if [ "$status" -ne 0 ]; then
+    exit "$status"
+fi
+if ! printf '%s\n' "$output" | awk -v name="$name" '
+    /^--- PASS: / && $3 == name { passed = 1 }
+    END { exit !passed }
+'; then
+    echo "Required test $name did not run and pass" >&2
+    exit 1
+fi

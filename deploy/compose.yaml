@@ -1,22 +1,12 @@
-# An example production stack for Shadetree: Shadetree, with its file store on
-# a volume, its own PostgreSQL 19 on an internal network, and a service that
-# each night writes a verified backup of the database, with copies of the
-# stored files, for another machine to pull. Shadetree also joins Traefik's
-# network, so Traefik can reach its pages and API, and so that, once
-# configured, it can copy documents from paperless-ngx.
+# Legacy Shadetree only. The last compatible published release is v0.0.8.
+# For new installations use deploy/compose.rewrite.yaml and docs/install.md.
+# Never point the rewrite at the legacy database or file volume.
 #
-# Deploy it as a Portainer git stack from this repository's main branch, and
-# each change here reaches your production at its next update. Or copy it
-# into a repository of your own and deploy that, and a change here reaches
-# your production only when you copy it. Every site-specific value here is a
-# stack environment variable, never committed:
+# This stack backs up the legacy database and stored files together.
+# Set site-specific values in the stack environment.
 #
-#   SHADETREE_IMAGE        Required. The image to run.
-#                          ghcr.io/nugget/shadetree:release follows each new
-#                          release, because the release workflow moves it
-#                          once a release is published. To pin one release
-#                          instead, use the digest in its image.txt, as `just
-#                          verify-release vX.Y.Z` prints it.
+#   SHADETREE_IMAGE        Required. Pin the digest printed by
+#                          `just verify-release v0.0.8`.
 #   POSTGRES_PASSWORD      Required. A long random secret that is URL-safe,
 #                          since it goes into a URL, such as the output of
 #                          `openssl rand -hex 32`. PostgreSQL reads it only
@@ -88,7 +78,7 @@ x-logging: &default-logging
 services:
   # docs/install.md's commands name its container, <stack>-shadetree-1.
   shadetree:
-    image: ${SHADETREE_IMAGE:?set SHADETREE_IMAGE to ghcr.io/nugget/shadetree:release or a release's digest}
+    image: ${SHADETREE_IMAGE:?set SHADETREE_IMAGE to the legacy v0.0.8 image digest}
     depends_on:
       postgres:
         condition: service_healthy

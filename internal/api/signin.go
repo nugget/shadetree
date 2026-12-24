@@ -28,7 +28,7 @@ var mapPolicy = strings.Replace(referencePolicy, "connect-src 'self'", "connect-
 
 // A page navigation carries no session ID. Render only public identity here.
 // Each page loads its data through the same protected API as other clients.
-func (s server) browserPages(mux *http.ServeMux) {
+func (s server) browserPages(mux *routeMux) {
 	mux.HandleFunc("GET /{$}", s.appPage("app/fleet.html"))
 	mux.HandleFunc("GET /api/v1/auth/{$}", s.browserPage("signin/index.html", "signin/form.html"))
 	mux.HandleFunc("GET /app/vehicle/{id}", s.appPage("app/vehicle.html", "app/color.html", "app/image.html", "app/fuel.html"))

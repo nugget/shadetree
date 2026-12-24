@@ -9,7 +9,7 @@ const editor = $('#editor');
 const form = $('#profile');
 const delivery = $('#delivery');
 const message = $('#editor [role=status]');
-const controls = editor.firstElementChild;
+const controls = form.parentElement;
 
 function access(user) {
   if (user.disabled) return 'Disabled';
@@ -78,8 +78,8 @@ startWithPicker(async actor => {
 
     async function change(method, suffix, value) {
       await request(path + suffix, {method, version, value});
-      editor.close();
       await refresh();
+      editor.close();
     }
 
     onSave(form, message, async () => {
@@ -89,9 +89,10 @@ startWithPicker(async actor => {
           !confirm('Changing the username or role cancels the outstanding link. Continue?')) return;
       if (id) return change('PUT', '', value);
       const created = await create(value);
-      editor.close();
       await refresh();
-      if (editor.isConnected) await open(created);
+      editor.close();
+      // Keep the account list locked during the handoff to the new profile.
+      if (editor.isConnected) await manageAccount(created);
     }, controls);
     $('#toggle').onclick = () => {
       const action = user.disabled ? 'Restore access for ' + user.username + '?' :
@@ -109,7 +110,9 @@ startWithPicker(async actor => {
       run(async () => {
         const response = await request(path + (user.has_passkey ? '/recover' : '/invite'), {method: 'POST', version});
         deliver(user, await response.json());
-        await refresh();
+        // The delivery dialog can close before the list reloads. Release
+        // the old editor now so another account can use it immediately.
+        refresh();
       });
     };
     editor.showModal();

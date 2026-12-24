@@ -171,7 +171,10 @@ function collection(target, route, key, render, job) {
       return Promise.all(data[key].map(row => render(row, job.vehicle_id)));
     },
     empty: key === 'attachments' ? 'No files attached.' : null,
-    rendered(data, hasRows) { section.hidden = !hasRows && key !== 'attachments'; },
+    rendered(data, hasRows) {
+      section.hidden = !hasRows && key !== 'attachments';
+      if (section.hidden) return $('#work-title');
+    },
     unavailable() { section.hidden = false; }
   });
   return load();

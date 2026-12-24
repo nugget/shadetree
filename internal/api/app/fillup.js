@@ -1,7 +1,7 @@
 import {onSave, runSave} from './forms.js';
 import {count as formatCount} from './format.js';
 import {startVehiclePage} from './vehicles.js';
-import {$, Notice, report, request} from './shell.js';
+import {$, Notice, report, request, setStatus} from './shell.js';
 import {describeFill, fuelSummary} from './fuel.js';
 import {openDraft} from './fill-draft.js';
 import {now, setupStop} from './fill-stop.js';
@@ -165,8 +165,7 @@ startVehiclePage(async (vehicle, user) => {
     if (!storage || draft.submission || form.inert) return;
     snapshot();
     $('#discard-draft').hidden = false;
-    state.classList.remove('error');
-    state.textContent = 'Saving draft…';
+    setStatus(state, 'Saving draft…');
     const pending = latest = storage.save(draft);
     pending.then(() => {
       if (pending === latest) state.textContent = 'Draft saved on this device';

@@ -191,7 +191,9 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		}
 		if name == "odometer_reading_id" && typ == reflect.TypeFor[fuel.Replacement]() {
 			prop["description"] = "Keep the existing ID for a paired edit. Otherwise supply a reading on this vehicle or omit to unlink."
-		} else if name == "odometer_reading_id" && (typ == reflect.TypeFor[fuel.Fill]() || typ == reflect.TypeFor[fuel.Purchase]() || typ == reflect.TypeFor[store.FillEntry]()) {
+		} else if name == "odometer_reading_id" && typ == reflect.TypeFor[store.FillEntry]() {
+			prop["description"] = "ID of the linked odometer observation."
+		} else if name == "odometer_reading_id" && (typ == reflect.TypeFor[fuel.Fill]() || typ == reflect.TypeFor[fuel.Purchase]()) {
 			prop["description"] = "Reading on this vehicle with no other active fill. Omit when recording a new reading at the pump."
 		}
 		// A write can explicitly clear a pointer. Reads omit nil fields.
@@ -331,7 +333,12 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 	case "thumbnail_media_id":
 		prop["description"] = "Download the selected image with GET /media/{thumbnail_media_id}/content. Crop to a square or circle in the client."
 	case "odometer_reading":
-		prop["description"] = "Optional complete replacement for the linked reading. Include odometer_reading_etag to edit both together."
+		if direction == responseSchema {
+			prop = map[string]any{"$ref": "#/components/schemas/OdometerReading",
+				"description": "Linked observation with its own date, time and unit. Omitted when unlinked."}
+		} else {
+			prop["description"] = "Optional complete replacement for the linked reading. Include odometer_reading_etag to edit both together."
+		}
 	case "odometer_reading_etag":
 		prop["description"] = "The linked reading’s ETag including its quotes. Required only when editing or moving both records."
 	case "odometer":

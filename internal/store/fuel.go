@@ -58,21 +58,34 @@ func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p
 
 // FillEntry identifies a fill in a vehicle's history. UnitPrice is the cost
 // per original pump unit, rounded to four places. Unknown cost leaves it nil.
+// OdometerReading is the linked observation, if any. Its day and unit belong
+// to the reading and may differ from the purchase day and vehicle default.
 type FillEntry struct {
 	ID pgtype.UUID `json:"id"`
 	fuel.Fill
-	UnitPrice *pgtype.Numeric `json:"unit_price,omitempty"`
+	UnitPrice       *pgtype.Numeric          `json:"unit_price,omitempty"`
+	OdometerReading *vehicle.OdometerReading `json:"odometer_reading,omitempty"`
 }
 
 // The price view already excludes withdrawn fills and vehicles.
-const historyFills = "SELECT f.id," + fillColumns + `,p.unit_price
-    FROM public.fuel_fill_prices p JOIN public.fuel_fills f ON p.fuel_fill_id=f.id`
+const historyFills = "SELECT f.id," + fillColumns + `,p.unit_price,
+    r.observed_on,r.reading,r.unit,r.observed_at,r.time_zone
+    FROM public.fuel_fill_prices p JOIN public.fuel_fills f ON p.fuel_fill_id=f.id
+    LEFT JOIN public.odometer_readings r
+      ON r.id=f.odometer_reading_id AND r.vehicle_id=f.vehicle_id AND r.deleted IS NULL`
 const fillOrder = ` ORDER BY f.filled_on DESC,f.filled_at DESC NULLS LAST,f.id DESC LIMIT $2 OFFSET $3`
 
 func scanFill(row pgx.CollectableRow) (FillEntry, error) {
 	var entry FillEntry
+	var reading vehicle.OdometerReading
+	var unit *string
 	dest := append([]any{&entry.ID}, fillDest(&entry.Fill)...)
-	err := row.Scan(append(dest, &entry.UnitPrice)...)
+	err := row.Scan(append(dest, &entry.UnitPrice, &reading.ObservedOn, &reading.Reading,
+		&unit, &reading.ObservedAt, &reading.TimeZone)...)
+	if unit != nil {
+		reading.VehicleID, reading.Unit = entry.VehicleID, *unit
+		entry.OdometerReading = &reading
+	}
 	return entry, err
 }
 

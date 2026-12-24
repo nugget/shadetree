@@ -220,6 +220,9 @@ func TestAttachmentAPI(t *testing.T) {
 		return page.Attachments
 	}
 	entries := list(attachmentList, third, second, link)
+	receipts := fillPath + "/" + fill + "/media-attachments"
+	list(receipts, link)
+	list(receipts + "?offset=1")
 	if entries[1].Caption != "Meter" || entries[2].Caption != "Pump" {
 		t.Fatal("caption correction did not stay local")
 	}
@@ -232,6 +235,7 @@ func TestAttachmentAPI(t *testing.T) {
 		}
 	}
 	withdraw("UPDATE fuel_fills SET deleted=now() WHERE id=$1", fill)
+	request(t, h, 404, "GET", receipts, editor, "", "")
 	list(attachmentList, third, second)
 	request(t, h, 404, "GET", path, editor, "", "")
 	request(t, h, 404, "PUT", path, editor, tag, receipt)

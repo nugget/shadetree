@@ -9,11 +9,20 @@ die() {
 }
 
 tag=$1
-digest=$2
+archive=$2
+preview=$3
 image=ghcr.io/$GITHUB_REPOSITORY
-printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$' || die "invalid image digest"
+for digest in "$archive" "$preview"; do
+    printf '%s\n' "$digest" | grep -Eq '^sha256:[0-9a-f]{64}$' || die "invalid image digest"
+done
 
 promote() {
+    promote_one "preview-$1" "$preview"
+    promote_one "$1" "$archive"
+}
+
+promote_one() {
+    digest=$2
     # Preserve the attested manifest instead of wrapping it in an index.
     docker buildx imagetools create --prefer-index=false --tag "$image:$1" "$image@$digest"
     moved=$(docker buildx imagetools inspect "$image:$1" --format '{{.Manifest.Digest}}')

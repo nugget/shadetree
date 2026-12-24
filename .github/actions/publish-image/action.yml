@@ -2,8 +2,17 @@ name: Publish Shadetree image
 description: Build and attest the checked-out commit under its version or commit tag.
 inputs:
   version:
-    description: Signed release tag or sha- followed by the full commit ID
+    description: Release or commit tag, with the preview- prefix for the renderer
     required: true
+  dockerfile:
+    description: Dockerfile for the archive or renderer
+    default: Dockerfile
+  title:
+    description: OCI image title
+    default: Shadetree
+  description:
+    description: OCI image description
+    default: A self-hosted vehicle and fleet manager for a home garage or small shop
 outputs:
   digest:
     description: Digest of the attested amd64 image
@@ -23,9 +32,11 @@ runs:
     - name: Stamp the build
       id: stamp
       shell: bash
+      env:
+        DOCKERFILE: ${{ inputs.dockerfile }}
       run: |
         set -eu
-        base=$(awk '$1 == "FROM" { for (i = 2; i <= NF; i++) if ($i !~ /^--/) { ref = $i; break } } END { print ref }' Dockerfile)
+        base=$(awk '$1 == "FROM" { for (i = 2; i <= NF; i++) if ($i !~ /^--/) { ref = $i; break } } END { print ref }' "$DOCKERFILE")
         {
           echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "user=$(id -un)@$(hostname -s)"
@@ -38,6 +49,7 @@ runs:
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
         context: .
+        file: ${{ inputs.dockerfile }}
         platforms: linux/amd64
         push: true
         # The attest step below records provenance. BuildKit's own would
@@ -58,8 +70,8 @@ runs:
         # tools look for annotations. The static ones match the
         # Dockerfile's labels.
         annotations: |
-          manifest:org.opencontainers.image.title=Shadetree
-          manifest:org.opencontainers.image.description=A self-hosted vehicle and fleet manager for a home garage or small shop
+          manifest:org.opencontainers.image.title=${{ inputs.title }}
+          manifest:org.opencontainers.image.description=${{ inputs.description }}
           manifest:org.opencontainers.image.url=${{ steps.stamp.outputs.source }}
           manifest:org.opencontainers.image.source=${{ steps.stamp.outputs.source }}
           manifest:org.opencontainers.image.licenses=Apache-2.0

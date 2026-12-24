@@ -22,7 +22,7 @@ owner=$(gh api 'repos/{owner}/{repo}' --jq '.owner.login // empty') || die "coul
 
 if [ "$#" -eq 1 ]; then
     head=$(scripts/checked-main)
-    printf 'Would publish main at %s as :sha-%s and :latest.\n' "$head" "$head"
+    printf 'Would publish main at %s as :sha-%s and :latest, plus the matching preview- tags.\n' "$head" "$head"
     exit 0
 fi
 head=$(scripts/checked-main --wait-for-ci)
@@ -44,4 +44,8 @@ gh run download "$run" --name latest-image --dir "$work" || die "could not read 
 image=$(cat "$work/image.txt")
 printf '%s\n' "$image" | grep -Eq '^ghcr\.io/[^/]+/[^/@]+@sha256:[0-9a-f]{64}$' ||
     die "invalid image reference from run $run"
+preview=$(cat "$work/preview.txt")
+printf '%s\n' "$preview" | grep -Eq '^ghcr\.io/[^/]+/[^/@]+@sha256:[0-9a-f]{64}$' ||
+    die "invalid preview image reference from run $run"
+printf 'Published %s:preview-sha-%s as :preview-latest.\n%s\n' "${preview%@*}" "$head" "$preview"
 printf 'Published %s:sha-%s as :latest.\n%s\n' "${image%@*}" "$head" "$image"

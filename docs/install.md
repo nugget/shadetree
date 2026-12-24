@@ -48,6 +48,42 @@ Back up before upgrading. Either channel can [apply migrations at
 startup](#upgrading-a-rewrite-database). An older image can refuse a
 newer schema, so returning to `:release` may require restoring a backup.
 
+## Photo and PDF previews
+
+Previews are optional. The [development stack](../deploy/compose.rewrite.yaml)
+enables them. Other installations can upgrade Shadetree alone and keep
+using file pages, downloads and **Copy for agent**. Existing originals
+render on demand. No migration, reimport or extra backup is needed.
+
+For a private Compose deployment, follow these steps.
+
+1. Copy the `preview` service and the internal `previews` network from
+   the development stack. Remove `pull_policy: never` and replace
+   `shadetree-preview:dev` with `ghcr.io/nugget/shadetree:preview-latest`
+   for `:latest` or `:preview-release` for `:release`. For a pinned formal
+   release use `just verify-release vX.Y.Z preview`. The published images
+   target Linux amd64.
+2. Connect Shadetree to `previews` in addition to its existing networks.
+   Set `SHADETREE_PREVIEW_URL=http://preview:8081` on **Shadetree**. Use
+   an HTTP or HTTPS origin with an explicit port and no trailing slash.
+   Set `SHADETREE_PREVIEW_LISTEN=0.0.0.0:8081` only on the isolated
+   renderer. Its default is `127.0.0.1:8081`.
+3. Keep the renderer off the proxy and database networks. Never publish
+   its port. It accepts unauthenticated internal requests containing whole
+   originals. Give it no credentials, persistent volumes or host mounts.
+   Retain the read-only filesystem, dropped capabilities, 256 MiB temporary
+   filesystem, 128-process limit, two CPUs and 1 GiB memory limit.
+4. Recreate both containers. Open a known photo and PDF in **Original files**.
+   Check the thumbnail and large preview, then download the original.
+   If the renderer stops, uncached requests can fail while the archive
+   stays available. Check the renderer logs and container memory limit.
+   Remove `SHADETREE_PREVIEW_URL` and restart Shadetree to disable previews.
+
+Upgrade the pair together. The renderer image carries libvips, HEIF and
+PDF decoders and fonts. Rebuild it for Alpine security updates and run
+`just preview-check` after decoder changes. Restarting Shadetree removes
+its in-memory preview cache. Restore only the archive database.
+
 ## Development
 
 Run `just version` from a checkout. It needs no application settings.
@@ -77,7 +113,7 @@ or a production server for these tests.
 ### Fresh Compose install
 
 Run `just install-check` to try first boot and recovery with disposable
-data. It builds the local amd64 image, issues a member token and
+data. It builds both local amd64 images, issues a member token and
 creates a vehicle with a thumbnail and color, a registration, a track day,
 a logbook entry, a pad check, a scheduled inspection with a split bill,
 a warranty purchase, a mounted tire, a fill with a reading and an attached
@@ -94,6 +130,8 @@ It checks the workshop settings, artwork, account, picture and preferences
 and verifies the viewer cannot repeat an archive write. It restores
 member access, retries the writes with the original token and keys,
 compares the histories and checks both archive files byte for byte.
+It checks JPEG previews before and after recovery, then stops the
+renderer and verifies that a new upload still downloads intact.
 It removes both projects and their volumes on exit.
 It leaves the legacy stack and its files alone.
 
@@ -419,6 +457,17 @@ If a session expires or changes in another tab, choose **Check sign-in**
 and review the saved records before retrying.
 
 Select a vehicle to read its logbook and download its attached originals.
+Select a file name or thumbnail to open its own page. **Actual size** zooms
+to the preview's pixels. Use **Download original** for all PDF pages or
+the full photograph. For unsupported files such as exports, only the
+original is available.
+
+**Copy for agent** copies the media ID, SHA-256 digest and links to the
+file page, metadata and original. Paste this reference into a session
+that already has access to the workshop. The reference carries no token,
+session or file contents. The agent needs separate authentication. If
+clipboard access is blocked, copy the selected text manually.
+
 Members and administrators can choose **Edit color** to set the vehicle's
 display color for everyone. Select the swatch or enter a six-digit hex
 color, then choose **Save color**. To remove it, choose **Clear color**

@@ -2,7 +2,7 @@
 # Exercise both promotion paths offline. Stub all GitHub, Git and registry
 # operations so that a PR test can never publish an image.
 set -eu
-for script in scripts/checked-main scripts/latest scripts/promote-image scripts/release; do
+for script in scripts/checked-main scripts/latest scripts/promote-image scripts/release scripts/verify-release; do
     sh -n "$script"
 done
 
@@ -16,6 +16,7 @@ export GITHUB_ACTOR=owner GITHUB_TRIGGERING_ACTOR=owner GITHUB_REF=refs/heads/ma
 export REQUESTED_REVISION=$GITHUB_SHA GITHUB_EVENT_NAME=workflow_dispatch
 export digest=sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
 
+export renderer=sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 cat > "$stubdir/git" <<'EOF'
 #!/bin/sh
 set -eu
@@ -51,7 +52,8 @@ case "$*" in
         exit "${result-0}" ;;
     "run download 42 --name latest-image --dir "*)
         echo download >> "$stubdir/calls"
-        echo "ghcr.io/$GITHUB_REPOSITORY@$digest" > "$7/image.txt" ;;
+        echo "ghcr.io/$GITHUB_REPOSITORY@$digest" > "$7/image.txt"
+        echo "ghcr.io/$GITHUB_REPOSITORY@$renderer" > "$7/preview.txt" ;;
     *) echo "unexpected stub arguments: $*" >&2; exit 2 ;;
 esac
 EOF
@@ -61,6 +63,9 @@ cat > "$stubdir/docker" <<'EOF'
 set -eu
 image=ghcr.io/$GITHUB_REPOSITORY
 case "$*" in
+    "buildx imagetools create --prefer-index=false --tag $image:preview-"*" $image@$renderer")
+        echo "${6##*:}" >> "$stubdir/tags" ;;
+    "buildx imagetools inspect $image:preview-"*) echo "$renderer" ;;
     "buildx imagetools create --prefer-index=false --tag $image:"*" $image@$digest")
         echo "${6##*:}" >> "$stubdir/tags" ;;
     "buildx imagetools inspect $image:"*) echo "${observed-$digest}" ;;
@@ -104,6 +109,7 @@ rm "$stubdir/calls"
 ci='10 in_progress/' weekly='9 completed/failure' scripts/latest > "$stubdir/output"
 test "$(cat "$stubdir/calls")" = "$(printf 'wait\ndispatch\nwatch\ndownload')"
 grep -Fxq "ghcr.io/$GITHUB_REPOSITORY@$digest" "$stubdir/output"
+grep -Fxq "ghcr.io/$GITHUB_REPOSITORY@$renderer" "$stubdir/output"
 reject env result=1 scripts/latest
 
 # A dispatch must also pass the checks on the runner.
@@ -118,22 +124,23 @@ reject env ci='10 completed/failure' scripts/checked-main --dispatch
 
 # Only a release on the current main can move both tags. Retrying an
 # older release must leave both in place.
-reject scripts/promote-image latest invalid
-reject scripts/promote-image v1.10.0 "$digest"
-reject env tip=other scripts/promote-image latest "$digest"
+reject scripts/promote-image latest invalid "$renderer"
+reject scripts/promote-image latest "$digest" invalid
+reject scripts/promote-image v1.10.0 "$digest" "$renderer"
+reject env tip=other scripts/promote-image latest "$digest" "$renderer"
 test ! -e "$stubdir/tags"
-scripts/promote-image latest "$digest" > /dev/null
-test "$(cat "$stubdir/tags")" = latest
-reject env observed=other scripts/promote-image latest "$digest"
+scripts/promote-image latest "$digest" "$renderer" > /dev/null
+test "$(cat "$stubdir/tags")" = "$(printf 'preview-latest\nlatest')"
+reject env observed=other scripts/promote-image latest "$digest" "$renderer"
 rm "$stubdir/tags"
 
 export GITHUB_EVENT_NAME=push
-reject scripts/promote-image latest "$digest"
-scripts/promote-image v1.9.0 "$digest" > /dev/null
+reject scripts/promote-image latest "$digest" "$renderer"
+scripts/promote-image v1.9.0 "$digest" "$renderer" > /dev/null
 test ! -e "$stubdir/tags"
-tip=other scripts/promote-image v1.10.0 "$digest" > /dev/null
-test "$(cat "$stubdir/tags")" = release
+tip=other scripts/promote-image v1.10.0 "$digest" "$renderer" > /dev/null
+test "$(cat "$stubdir/tags")" = "$(printf 'preview-release\nrelease')"
 rm "$stubdir/tags"
-scripts/promote-image v1.10.0 "$digest" > /dev/null
-test "$(cat "$stubdir/tags")" = "$(printf 'release\nlatest')"
+scripts/promote-image v1.10.0 "$digest" "$renderer" > /dev/null
+test "$(cat "$stubdir/tags")" = "$(printf 'preview-release\nrelease\npreview-latest\nlatest')"
 echo "Image publication checks passed."

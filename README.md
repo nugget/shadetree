@@ -21,7 +21,10 @@ including settings, or select the workshop name to return to the fleet.
 Adjust the vehicle picker's row colors separately in each browser.
 Each vehicle has a logbook
 and downloadable originals. Members and administrators can add dated
-notes and attach photos, scans and exports.
+notes and attach photos, scans and exports. Select a file for its source,
+checksum, download and **Copy for agent** reference. The optional
+[preview renderer](docs/install.md#photo-and-pdf-previews) shows photographs
+and the first page of PDFs, including existing uploads.
 Uploading an export preserves the file. It does not create fuel or service records.
 
 Administrators can [name the workshop](docs/install.md#workshop-identity),
@@ -170,7 +173,8 @@ retry an uncertain submission and find the evidence again.
    [contact details and defaults](docs/design.md#workshop-identity) afterward.
 5. **Browser.** The [dashboard](docs/install.md#workshop-dashboard) supports
    enrollment, sign-in, sign-out, vehicle switching, original files and
-   notes. Members and administrators can set a vehicle's thumbnail and display
+   notes. Each file has a linkable page. Authenticated clients can request
+   a thumbnail or large JPEG preview. Members and administrators can set a vehicle's thumbnail and display
    color. The browser crops and sizes pictures before upload.
    The picker remembers its tint in this browser. Personal settings cover
    profile pictures, color schemes, vehicle order, signed-in browsers and
@@ -201,6 +205,8 @@ These tools run only during development and CI.
 - `just version` builds the command and prints its identity as JSON.
 - `just test` starts PostgreSQL and runs the race-enabled tests.
 - `just web-lint` checks JavaScript and CSS with ESLint and Stylelint.
+- `just preview-check` tests HEIC, JPEG orientation, PNG and first-page PDF
+  rendering in the isolated amd64 container.
 - `just browser-check` exercises the workshop with a virtual passkey,
   a disposable profile and synthetic records on a local HTTPS test server.
   It runs axe-core on rendered pages and checks desktop and phone layouts.
@@ -215,9 +221,9 @@ Tests create and drop isolated databases. See the
 
 ## Publishing images
 
-The repository owner can publish `ghcr.io/nugget/shadetree:latest` between
-releases. From a clean, current `main`, run `just latest`. It checks the
-GitHub CLI account, waits for CI and prints the commit and image digest.
+The repository owner can publish `ghcr.io/nugget/shadetree:latest` and its
+`:preview-latest` companion between releases. From a clean, current `main`, run `just latest`. It checks the
+GitHub CLI account, waits for CI and prints the commit and both image digests.
 `just latest --dry-run` checks readiness without waiting or publishing.
 
 Check the CLI account with `gh api user --jq .login` in the same shell.
@@ -236,7 +242,7 @@ Before a release, the maintainer updates Git and Go on the release machine.
 With Homebrew, run `brew update` and `brew upgrade git go`. Check
 `git --version` and `GOTOOLCHAIN=local go version` to see the installed
 tools. If Go has advanced, update the root `go.mod` and the matching
-`golang` builder tag and digest in `Dockerfile` together. Run `just ci` and
+`golang` builder tag and digest in `Dockerfile` and `Dockerfile.preview` together. Run `just ci` and
 merge those changes through a PR before tagging. Git follows the host
 installation. The build and release commands never upgrade host software.
 

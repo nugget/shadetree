@@ -42,11 +42,12 @@ services:
     environment:
       SHADETREE_DATABASE_URL: postgres://shadetree:${SHADETREE_DB_PASSWORD:?set the application password}@postgres:5432/shadetree?sslmode=disable&require_auth=scram-sha-256
       SHADETREE_WEB_ORIGIN: ${SHADETREE_WEB_ORIGIN:-}
+      SHADETREE_PREVIEW_URL: http://preview:8081
       SHADETREE_LISTEN: "0.0.0.0:8080"
     ports:
       - "127.0.0.1:${SHADETREE_HTTP_PORT:-8080}:8080"
     # Docker cannot forward the host port through an internal-only bridge.
-    networks: [default, client]
+    networks: [default, client, previews]
     healthcheck:
       test: ["CMD", "/shadetree", "health"]
       interval: 15s
@@ -59,7 +60,28 @@ services:
     security_opt: ["no-new-privileges:true"]
     logging: *logging
 
+  preview:
+    image: shadetree-preview:dev
+    platform: linux/amd64
+    pull_policy: never
+    environment:
+      SHADETREE_PREVIEW_LISTEN: "0.0.0.0:8081"
+    networks: [previews]
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    cpus: 2
+    mem_limit: 1g
+    memswap_limit: 1g
+    restart: unless-stopped
+    logging: *logging
+
 networks:
+  previews:
+    internal: true
   default:
     internal: true
   client: {}

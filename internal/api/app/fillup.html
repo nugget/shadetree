@@ -1,5 +1,13 @@
 {{define "title"}}Log fillup{{end}}
 {{define "module"}}<script type="module" src="/app/fillup.js"></script>{{end}}
+{{define "map-credit"}}
+<small class="map-local">Local grid</small>
+<small class="map-credit">
+  <a href="https://openfreemap.org/" target="_blank" rel="noreferrer">OpenFreeMap</a>
+  <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">© OpenMapTiles</a>
+  Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>
+</small>
+{{end}}
 {{define "content"}}
 <div class="stack fillup">
   <div class="row">
@@ -57,10 +65,14 @@
         </div>
         <div class="panel stack stop">
           <div class="fix">
-            <div id="device" class="position" aria-live="polite">
-              <button id="map" class="map-tile" type="button" aria-label="Adjust position" aria-haspopup="dialog" hidden>
-                <canvas width="180" height="144"></canvas>
+            <div class="map-view" hidden>
+              <button id="map" class="map-tile" type="button" aria-label="Adjust position" aria-haspopup="dialog">
+                <canvas width="800" height="300"></canvas>
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/></svg>
               </button>
+              {{template "map-credit"}}
+            </div>
+            <div id="device" class="position" aria-live="polite">
               <svg class="icon" id="no-fix" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
               <div><strong id="position"></strong><small id="accuracy"></small></div>
               <button id="clear-fix" class="quiet-action" type="button" hidden>Clear</button>
@@ -188,7 +200,10 @@
     <div class="stack">
       <h2 id="position-title">Adjust position</h2>
       <small>North is up. Dots show past fillups. Tap or drag the map, or use the arrow keys to move the pin.</small>
-      <canvas class="local-map" width="800" height="540" tabindex="0" aria-label="Location relative to recent fillups"></canvas>
+      <div class="map-view">
+        <canvas class="local-map" width="800" height="540" tabindex="0" aria-label="Location relative to recent fillups"></canvas>
+        {{template "map-credit"}}
+      </div>
       <div class="zoom">
         <button type="button" id="farther" aria-label="Zoom out">−</button>
         <output id="map-scale"></output>

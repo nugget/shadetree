@@ -147,10 +147,10 @@ startFuel(async (vehicle, user) => {
     }
     draft.expanded = $('.fill-options').open;
   }
-  const updateStop = setupStop(fields, draft, recent, changed);
+  const stop = setupStop(fields, draft, recent, changed);
   function refresh() {
     if (!form.isConnected) return;
-    updateStop();
+    stop.update();
     instruments(fields, loading ? null : recent, observations(draft));
     if (draft.submission) {
       $('#baseline').textContent = 'Values locked for retry.';
@@ -261,6 +261,7 @@ startFuel(async (vehicle, user) => {
       await submit(draft, async value => storage?.save(value), status);
       if (!form.isConnected) return;
       clear();
+      stop.close();
       saved(vehicle, draft);
     } catch (error) {
       if (!form.isConnected) return;

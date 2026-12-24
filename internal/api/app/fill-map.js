@@ -1,7 +1,7 @@
 import {$, pageSignal} from './shell.js';
+import {streetMap} from './street-map.js';
 
-// A north-up local grid needs no tile server. Positions and the reported
-// uncertainty stay on the device until the user saves the purchase.
+// Keep distances and editing independent of tile availability.
 const meters = 111200;
 const longitude = degrees => (degrees + 540) % 360 - 180;
 const eastScale = center => meters * Math.cos(center.latitude * Math.PI / 180);
@@ -20,10 +20,11 @@ export function neighbors(recent, center) {
   });
 }
 
-function draw(canvas, points, center, fix, grid) {
+function draw(canvas, points, center, fix, grid, mapped) {
   const ctx = canvas.getContext('2d');
   const styles = getComputedStyle(canvas);
   const ink = styles.color;
+  const paper = getComputedStyle(canvas.closest('.panel, dialog')).backgroundColor;
   const {width, height} = canvas;
   const step = width / 6;
   const scale = step / grid;
@@ -31,11 +32,13 @@ function draw(canvas, points, center, fix, grid) {
   ctx.save();
   ctx.translate(width / 2, height / 2);
   const [x, y] = offset(center, fix).map(d => d * scale);
-  // Anchor the grid to the original fix while the pin moves.
-  ctx.fillStyle = styles.borderTopColor;
-  for (let i = -4; i <= 4; i++) {
-    ctx.fillRect(x % step + step * i, -height / 2, 2, height);
-    ctx.fillRect(-width / 2, y % step + step * i, width, 2);
+  if (!mapped) {
+    // Anchor the grid to the original fix while the pin moves.
+    ctx.fillStyle = styles.borderTopColor;
+    for (let i = -4; i <= 4; i++) {
+      ctx.fillRect(x % step + step * i, -height / 2, 2, height);
+      ctx.fillRect(-width / 2, y % step + step * i, width, 2);
+    }
   }
   function circle(x, y, radius, color) {
     ctx.beginPath();
@@ -49,12 +52,13 @@ function draw(canvas, points, center, fix, grid) {
   circle(x, y, step * .045, ink);
   for (const point of points) {
     const [dx, dy] = offset(center, point);
+    circle(dx * scale, dy * scale, step * .11, paper);
     circle(dx * scale, dy * scale, step * .085, styles.outlineColor);
   }
-  const radius = step * (width < 200 ? .36 : .15);
-  circle(0, 0, radius * 1.25, styles.backgroundColor);
+  const radius = step * .15;
+  circle(0, 0, radius * 1.25, paper);
   circle(0, 0, radius, ink);
-  circle(0, 0, radius * .38, styles.backgroundColor);
+  circle(0, 0, radius * .38, paper);
   ctx.restore();
 }
 
@@ -66,9 +70,29 @@ export function positionMap(recent, place) {
   const levels = [2, 5, 10, 20, 50, 100];
   let fix, center, level, drag;
 
+  const previewGrid = 40;
+  const preview = tile.parentElement;
+  const editor = canvas.parentElement;
+  const streets = streetMap(paint, pageSignal);
+  function paint(view, mapped) {
+    if (!fix || pageSignal.aborted) return;
+    if (view === preview) {
+      draw(tile.querySelector('canvas'), points(), fix, fix, previewGrid, mapped);
+    } else {
+      draw(canvas, points(), center, fix, levels[level], mapped);
+      $('#map-scale').value = mapped ? 6 * levels[level] + ' m across' : levels[level] + ' m per square';
+    }
+  }
+
+  function render(newFix = false) {
+    if (preview.hidden || pageSignal.aborted) return;
+    const view = dialog.open ? editor : preview;
+    paint(view, view.classList.contains('mapped'));
+    streets(view, dialog.open ? center : fix, 6 * (dialog.open ? levels[level] : previewGrid), newFix);
+  }
+
   function update() {
-    draw(canvas, points(), center, fix, levels[level]);
-    $('#map-scale').value = levels[level] + ' m per square';
+    render();
     $('#closer').disabled = level === 0;
     $('#farther').disabled = level === levels.length - 1;
     $('#pin').textContent = center.latitude.toFixed(6) + ', ' + center.longitude.toFixed(6) +
@@ -124,19 +148,18 @@ export function positionMap(recent, place) {
     move(center, event.clientX - bounds.left - bounds.width / 2, event.clientY - bounds.top - bounds.height / 2);
   };
   canvas.onlostpointercapture = () => { drag = null; };
+  dialog.onclose = () => render();
   $('#cancel-pin').onclick = () => dialog.close();
   $('#place').onclick = () => {
     dialog.close();
     place({latitude: +center.latitude.toFixed(6), longitude: +center.longitude.toFixed(6), location_source: 'manual'});
   };
-  const appearance = matchMedia('(prefers-color-scheme: dark)');
-  appearance.addEventListener('change', () => {
-    if (!tile.hidden) draw(tile.querySelector('canvas'), points(), fix, fix, 20);
-    if (dialog.open) update();
-  }, {signal: pageSignal});
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render(), {signal: pageSignal});
   return position => {
+    const changed = position?.latitude !== fix?.latitude || position?.longitude !== fix?.longitude;
     fix = position;
-    tile.hidden = !fix || Math.abs(fix.latitude) > 89.9;
-    if (!tile.hidden) draw(tile.querySelector('canvas'), points(), fix, fix, 20);
+    preview.hidden = !fix || Math.abs(fix.latitude) > 89.9;
+    if (preview.hidden) streets(null);
+    else render(changed);
   };
 }

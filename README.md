@@ -180,7 +180,8 @@ retry an uncertain submission and find the evidence again.
    enrollment, sign-in, sign-out, vehicle switching, original files and
    notes. The vehicle page shows the latest fillup and links to its fuel
    history and entry form. At the pump, compare trip distance and unit
-   price as you type. Use device location to find nearby past purchases.
+   price as you type. Use device location to find nearby past purchases
+   and adjust the pin on an OpenFreeMap street map or a local grid.
    Add multiple photos and choose which capture details to use.
    Each file has a linkable page. Authenticated clients can request
    a thumbnail, photo preview or individual PDF page. Members and
@@ -262,3 +263,6 @@ Copyright 2026 Nugget McNett and Shadetree contributors.
 Licensed under the [Apache License, Version 2.0](LICENSE).
 The bundled Scalar API Reference uses the [MIT license](internal/api/scalar/LICENSE).
 The browser also includes [exifr under the MIT license](internal/api/exifr/LICENSE).
+The fillup map uses [MapLibre GL JS under the BSD 3-Clause license](internal/api/maplibre/LICENSE.txt)
+and [OpenFreeMap](https://openfreemap.org/) © [OpenMapTiles](https://www.openmaptiles.org/)
+with data from [OpenStreetMap](https://www.openstreetmap.org/copyright).

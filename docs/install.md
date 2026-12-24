@@ -190,8 +190,15 @@ In the [dashboard](#workshop-dashboard), open the profile menu and choose
 **Address and contact** for workshop details and **Defaults** for the time
 zone and registration warning. Save each section before leaving it. Clear a
 field to remove its saved value. Publish each PNG separately.
-**Reset** restores an inherited image. To change settings through the API,
-use the following steps.
+**Reset** restores an inherited image.
+
+To try a workshop accent, select the swatch or type a hex color such as
+`#1f4a38`. **Save settings** previews the color with contrasting text.
+Select **Discard changes** to cancel your edits. Clear the accent and
+save to restore the default. The accent applies to primary actions in
+both light and dark mode.
+
+To change settings through the API, use the following steps.
 
 1. Open the [API reference](#interactive-api-reference) and enter an
    administrator token. Under **Workshop identity**, run **Read workshop
@@ -386,6 +393,11 @@ If a session expires or changes in another tab, choose **Check sign-in**
 and review the saved records before retrying.
 
 Select a vehicle to read its logbook and download its attached originals.
+Members and administrators can choose **Edit color** to set the vehicle's
+display color for everyone. Select the swatch or enter a six-digit hex
+color, then choose **Save color**. To remove it, choose **Clear color**
+and save. This leaves the workshop accent and your browser's tint alone.
+
 Members and administrators can use **Add note** to record a dated observation
 or **Add files** to keep photos, scans and exports. The source and caption
 apply to every selected file. Each file can be up to 128 MiB. An export from

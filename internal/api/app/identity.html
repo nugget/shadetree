@@ -5,7 +5,10 @@
   <div class="fields">
     <label>Workshop name<input name="name" placeholder="Shadetree" maxlength="256"></label>
     <label>Short name<input name="short_name" placeholder="Same as workshop name" maxlength="256"></label>
-    <label>Accent color<input name="accent_color" placeholder="#1f4a38" pattern="#[a-fA-F0-9]{6}" title="Use a six-digit hex color starting with #"></label>
+    <div data-default-accent="{{defaultAccent}}">
+      <label for="accent_color" id="accent_color-label">Accent color</label>
+      {{template "color" "accent_color"}}
+    </div>
   </div>
 </section>
 {{end}}

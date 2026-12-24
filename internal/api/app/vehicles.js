@@ -34,11 +34,23 @@ function thumbnail(vehicle) {
   return thumb;
 }
 
+function vehicleColor(target, color) {
+  target.classList.toggle('colored', !!color);
+  target.style.setProperty('--vehicle-color', color || '');
+}
+
+// Keep a draft note or upload intact when a color changes on this page.
+export function updatePickerColor(color) {
+  const row = $('#choices [aria-current]');
+  vehicleColor(row, color);
+  // The next open recalculates contrast for rows that still have a color.
+  row.classList.remove('faint');
+  for (const key of ['--fill', '--text', '--meta']) row.style.removeProperty(key);
+  $('#tune').hidden = !$('#choices .colored');
+}
+
 export function describeVehicle(target, vehicle) {
-  if (vehicle.display_color) {
-    target.classList.add('colored');
-    target.style.setProperty('--vehicle-color', vehicle.display_color);
-  }
+  vehicleColor(target, vehicle.display_color);
   const text = element('span');
   text.append(element('strong', vehicle.display_name),
     element('small', [vehicle.model_year, vehicle.make, vehicle.model].filter(Boolean).join(' ')));

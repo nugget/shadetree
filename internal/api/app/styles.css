@@ -148,6 +148,26 @@
   .file-button:has(:focus-visible) { outline: var(--focus); outline-offset: 3px; }
   .file-button input { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 
+  .color-field {
+    position: relative; display: grid; grid-template-columns: var(--touch) 1fr;
+    gap: var(--tight); margin-top: var(--tight);
+  }
+  .swatch {
+    position: relative; border: 1px solid var(--edge); border-radius: var(--radius);
+    background: var(--swatch, linear-gradient(135deg, transparent 48%, var(--edge) 48% 52%, transparent 52%));
+  }
+  .swatch input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; }
+  .swatch:has(:focus-visible) { outline: var(--focus); outline-offset: 3px; }
+  .color-field input[name] { padding-right: var(--touch); }
+  .color-field button {
+    position: absolute; inset: 0 0 0 auto; width: var(--touch); display: grid; place-items: center;
+    background: none; padding: 0; border: none; outline-offset: -4px; color: var(--quiet);
+  }
+  .color-field button:hover { color: var(--ink); }
+  @media (forced-colors: active) {
+    .swatch input { opacity: 1; }
+  }
+
   /* A radio group with one equal column per option. */
   .segments {
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .125rem;
@@ -229,6 +249,11 @@
   .signin summary { cursor: pointer; font-size: var(--label); color: var(--link); font-weight: var(--medium); }
   .signin details p { margin-top: var(--gap); font-size: var(--label); }
 
+  .edit-color { display: inline-flex; align-items: center; gap: var(--tight); }
+  .edit-color::before {
+    content: ''; width: .875rem; height: .875rem; border-radius: 50%;
+    border: 1px solid var(--edge); background: var(--vehicle-color, transparent);
+  }
   .history {
     display: grid; align-items: start; gap: var(--space);
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));

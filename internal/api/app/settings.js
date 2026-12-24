@@ -1,4 +1,5 @@
 import {$, Notice, read, report, request, start} from './shell.js';
+import {colorField, previewAccent} from './color.js';
 
 const form = $('#settings');
 const message = $('#settings [role=status]');
@@ -64,12 +65,17 @@ const editors = [];
 
 start(async () => {
   let {data, version} = await read('site/settings');
-  const inputs = form.querySelectorAll('input');
+  const inputs = form.querySelectorAll('input[name]');
   function populate() {
     for (const input of inputs) input.defaultValue = data[input.name] ?? '';
     form.reset();
   }
   populate();
+  const accent = $('[data-default-accent]');
+  if (accent) {
+    const save = form.querySelector('.primary');
+    colorField(form.elements.accent_color, accent.dataset.defaultAccent, color => previewAccent(save, color));
+  }
   const zones = $('#zones');
   if (zones) {
     for (const zone of Intl.supportedValuesOf?.('timeZone') || []) zones.append(new Option(zone));

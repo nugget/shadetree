@@ -8,6 +8,7 @@ import (
 	"path"
 	"strconv"
 
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -19,7 +20,7 @@ var browserFiles embed.FS
 func (s server) browserPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", s.appPage("app/fleet.html"))
 	mux.HandleFunc("GET /api/v1/auth/{$}", s.browserPage("signin/index.html", "signin/form.html"))
-	mux.HandleFunc("GET /app/vehicle/{id}", s.appPage("app/vehicle.html"))
+	mux.HandleFunc("GET /app/vehicle/{id}", s.appPage("app/vehicle.html", "app/color.html"))
 
 	profile := s.appPage("app/sections.html", "app/personal.html", "app/profile.html")
 	mux.HandleFunc("GET /app/preferences", profile)
@@ -27,7 +28,7 @@ func (s server) browserPages(mux *http.ServeMux) {
 	for _, section := range []string{"appearance", "vehicles", "security"} {
 		mux.HandleFunc("GET /app/preferences/"+section, s.appPage("app/sections.html", "app/personal.html", "app/"+section+".html"))
 	}
-	identity := s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/identity.html")
+	identity := s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/identity.html", "app/color.html")
 	mux.HandleFunc("GET /app/settings", identity)
 	mux.HandleFunc("GET /app/settings/identity", identity)
 	for _, section := range []string{"contact", "defaults"} {
@@ -44,7 +45,7 @@ func (s server) browserPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /app/settings.css", browserAsset("app/settings.css", "text/css"))
 	for _, name := range []string{
 		"session", "shell", "vehicles", "picker", "fleet", "vehicle", "personal", "profile",
-		"appearance", "preferences", "order", "reorder", "accounts", "settings",
+		"appearance", "preferences", "order", "reorder", "accounts", "settings", "color",
 	} {
 		path := "app/" + name + ".js"
 		mux.HandleFunc("GET /"+path, browserAsset(path, "text/javascript"))
@@ -65,7 +66,10 @@ func browserAsset(path, contentType string) http.HandlerFunc {
 
 func (s server) browserPage(files ...string) http.HandlerFunc {
 	pageName := path.Base(files[0])
-	page := template.Must(template.New(pageName).Funcs(template.FuncMap{"foreground": foreground}).ParseFS(browserFiles, files...))
+	page := template.Must(template.New(pageName).Funcs(template.FuncMap{
+		"foreground":    foreground,
+		"defaultAccent": func() string { return site.Settings{}.Public().AccentColor },
+	}).ParseFS(browserFiles, files...))
 	return s.public(func(w http.ResponseWriter, r *http.Request) {
 		v, err := store.SiteIdentity(r.Context(), s.db)
 		if err != nil {

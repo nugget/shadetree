@@ -315,8 +315,13 @@ share vehicle order, thumbnails and selection history. The vehicle page at
 `/app/vehicle/{id}` keeps separate retry keys for each original and its
 attachment until both writes succeed.
 
-The canvas stays neutral in both color schemes. The workshop accent marks
-primary actions. A vehicle's display color surrounds its fleet tile image
+The canvas stays neutral in both color schemes. One workshop accent marks
+primary actions. The public page templates pair `--accent` with black or
+white `--on-accent` text, whichever has higher contrast. The settings
+preview applies the same rule locally to the save button. Vehicle colors
+and status indicators stay independent of the workshop accent.
+
+A vehicle's display color surrounds its fleet tile image
 and tints its picker row. The picker chooses text colors against the
 blended row background. A check identifies the current destination
 independently of color.
@@ -598,6 +603,13 @@ retry receipts and ETags. The color is optional and independent of paint.
 Use an opaque color picker. Convert wide-gamut selections to sRGB before
 rounding each channel to eight bits. Apply opacity and contrast adjustments
 in the client so different charts can share the same base color.
+
+The workshop and vehicle editors share a color field. Its text input
+distinguishes an empty value from black. Clearing an accent restores the
+workshop default. Clearing a display color removes it. **Edit color**
+reads the full vehicle and replaces it with its current ETag, changing
+only `display_color`. The picker updates in place to preserve work in
+other forms on the page.
 
 1. [Upload an image and attach it](#media-and-attachments) using the
    vehicle's `vehicle_id`. Choose a JPEG or PNG up to 2 MiB, at most

@@ -66,6 +66,10 @@ const click = async css => {
   await evaluate(selector(css) + '.click()');
 };
 const fill = (css, value) => evaluate(selector(css) + '.value = ' + JSON.stringify(value));
+async function input(css, value) {
+  await fill(css, value);
+  await evaluate(selector(css) + '.dispatchEvent(new Event("input", {bubbles:true}))');
+}
 const navigate = url => call('Page.navigate', {url});
 const text = (css, value) => until(selector(css) + '?.textContent.includes(' + JSON.stringify(value) + ')', css);
 
@@ -291,6 +295,82 @@ async function checkPicker() {
   await click('#switcher');
   await click('#picker a[href="/"]');
   await atHome('#vehicles a');
+}
+
+async function checkAccent() {
+  const picker = '#settings [type=color]';
+  const matches = (background, ink) => `(() => {
+    const style = getComputedStyle(document.querySelector('#settings .primary'));
+    return style.backgroundColor === '${background}' && style.color === '${ink}';
+  })()`;
+  await input('#accent_color', '#abc');
+  await visible('#accent_color:invalid');
+  await input('#accent_color', '#FFFFEE');
+  await until(matches('rgb(255, 255, 238)', 'rgb(0, 0, 0)'), 'pale accent preview');
+  if (await evaluate(selector(picker) + '.value') !== '#ffffee') throw new Error('Hex did not change swatch');
+  await input(picker, '#000000');
+  await until(matches('rgb(0, 0, 0)', 'rgb(255, 255, 255)'), 'black accent preview');
+  await click('#settings [type=reset]');
+  await until(matches('rgb(31, 74, 56)', 'rgb(255, 255, 255)'), 'discarded accent preview');
+  await input(picker, '#ffffee');
+  if (await evaluate(selector('#accent_color') + '.value') !== '#ffffee') throw new Error('Swatch did not change hex');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) =>
+    !(await read('site/settings')).data.accent_color)`)) throw new Error('Preview published an accent');
+}
+
+async function checkVehicleColor() {
+  const picker = '#vehicle-color [type=color]';
+  const open = async () => {
+    await click('#edit-color');
+    await visible('#vehicle-color[open] #display_color');
+  };
+  const save = async () => {
+    await click('#vehicle-color .primary');
+    await until('!document.querySelector("#vehicle-color").open', 'vehicle color saved');
+  };
+  const record = () => evaluate(`import('/app/shell.js').then(async ({read}) =>
+    (await read('vehicles/' + location.pathname.split('/').pop())).data)`);
+  const original = await record();
+  if (!original.notes || !original.thumbnail_attachment_id) throw new Error('Expected full profile fixture');
+  await open();
+  await fits('vehicle color editor');
+  await input(picker, '#000000');
+  await click('#cancel-color');
+  await open();
+  if (await evaluate(selector(picker) + '.value') !== original.display_color) throw new Error('Color cancel');
+  await input(picker, '#000000');
+  await save();
+  await click('#switcher');
+  await visible('#choices .colored[aria-current]');
+  if (await evaluate(`document.querySelector('#choices [aria-current]').style.getPropertyValue('--vehicle-color')`)
+      !== '#000000') throw new Error('Picker lost black');
+  await press('Escape', 27);
+  await open();
+  await click('#vehicle-color .color-field button');
+  await save();
+  const cleared = await record();
+  if ('display_color' in cleared || await evaluate('!!document.querySelector("#choices .colored[aria-current]")')) {
+    throw new Error('Color was not cleared');
+  }
+  await open();
+  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const path = 'vehicles/' + location.pathname.split('/').pop();
+    const {data, version} = await read(path);
+    await request(path, {method:'PUT', version, value:{...data, notes:'Concurrent edit'}});
+  })`);
+  await input('#display_color', '#AABBCC');
+  await click('#vehicle-color .primary');
+  await text('#vehicle-color [role=status]', 'changed');
+  await click('#cancel-color');
+  await open();
+  await input('#display_color', original.display_color.toUpperCase());
+  await save();
+  if (JSON.stringify(await record()) !== JSON.stringify({...original, notes:'Concurrent edit'})) {
+    throw new Error('Editing the display color changed another profile field');
+  }
+  if (await evaluate(selector('#note textarea') + '.value') !== 'A note from the workshop') {
+    throw new Error('Color change discarded the note draft');
+  }
 }
 
 async function checkRetired() {
@@ -677,6 +757,7 @@ async function check() {
   await section('identity');
   await visible('#settings');
   await fits('settings');
+  await checkAccent();
   await evaluate('document.querySelector("#art").scrollIntoView()');
   await visible('#art .asset:not([inert]) input');
   await until('document.querySelectorAll("#art .asset:not([inert])").length === 4', 'workshop images');
@@ -690,6 +771,12 @@ async function check() {
   if (await evaluate('document.querySelectorAll("#art input:valid").length') !== 3) throw new Error('Lost staged images');
   await click('#settings .primary');
   await text('.brand', 'Test workshop');
+  await visible('#settings');
+  await until(`document.querySelector('meta[name=theme-color]').content === '#ffffee' &&
+    getComputedStyle(document.querySelector('#settings .primary')).color === 'rgb(0, 0, 0)'`, 'saved accent');
+  await click('#settings .color-field button');
+  await click('#settings .primary');
+  await until(`document.querySelector('meta[name=theme-color]')?.content === '#1f4a38'`, 'cleared accent');
   await visible('#settings');
   await click('.settings-home');
   await section('contact');
@@ -729,6 +816,7 @@ async function check() {
   await click('#write');
   await fill('[name=occurred_on]', '2026-01-05');
   await fill('[name=body]', 'A note from the workshop');
+  await checkVehicleColor();
   await click('#note button');
   await text('#entries', 'A note from the workshop');
   await click('#attach');
@@ -798,7 +886,7 @@ async function check() {
   await text('#files', 'b.txt');
   await text('#entries', 'A note from the workshop');
   await visible('main');
-  if (await evaluate('document.querySelector("#attach").offsetWidth || document.querySelector("#write").offsetWidth')) {
+  if (await evaluate(`['#attach', '#write', '#edit-color'].some(css => document.querySelector(css).offsetWidth)`)) {
     throw new Error('Viewer write control');
   }
   await navigate(origin + '/app/accounts');

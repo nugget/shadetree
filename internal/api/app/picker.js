@@ -1,4 +1,5 @@
 import {$, element} from './shell.js';
+import {darkInk, luminance, rgb} from './color.js';
 
 // Everyone sharing a workshop browser sees the same presentation. Selection
 // history and vehicle order still belong to the signed-in account.
@@ -26,14 +27,6 @@ function saveTint(tint) {
   }
 }
 
-function luminance(rgb) {
-  const [r, g, b] = rgb.map(channel => {
-    const c = channel / 255;
-    return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4;
-  });
-  return .2126 * r + .7152 * g + .0722 * b;
-}
-
 function mix(a, b, fraction) {
   return a.map((channel, i) => Math.round(channel + (b[i] - channel) * fraction));
 }
@@ -45,10 +38,11 @@ function paintRows(picker, fraction) {
   const surface = luminance(base) + .05;
   for (const row of picker.querySelectorAll('.colored')) {
     const hex = row.style.getPropertyValue('--vehicle-color');
-    const fill = mix(base, hex.slice(1).match(/../g).map(c => parseInt(c, 16)), fraction);
-    const background = luminance(fill) + .05;
+    const fill = mix(base, rgb(hex), fraction);
+    const fillLight = luminance(fill);
+    const background = fillLight + .05;
     row.classList.toggle('faint', Math.max(background / surface, surface / background) < 1.16);
-    const ink = background / .05 > 1.05 / background ? [0, 0, 0] : [255, 255, 255];
+    const ink = darkInk(fillLight) ? [0, 0, 0] : [255, 255, 255];
     function foreground(strength) {
       for (; strength < 1; strength += .04) {
         const color = mix(fill, ink, strength);

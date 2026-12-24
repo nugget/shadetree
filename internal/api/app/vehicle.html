@@ -7,8 +7,24 @@
     <div class="actions">
       <button class="primary" id="attach" aria-controls="upload" aria-expanded="false" hidden>Add files</button>
       <button id="write" aria-controls="note" aria-expanded="false" hidden>Add note</button>
+      <button id="edit-color" class="edit-color" aria-haspopup="dialog" hidden>Edit color</button>
     </div>
   </div>
+  <dialog id="vehicle-color" aria-labelledby="color-heading">
+    <form class="stack" autocomplete="off">
+      <h2 id="color-heading">Vehicle display color</h2>
+      <p class="muted">Everyone sees this color in the fleet and vehicle picker.</p>
+      <div>
+        <label for="display_color" id="display_color-label"></label>
+        {{template "color" "display_color"}}
+      </div>
+      <p role="status"></p>
+      <div class="actions">
+        <button class="primary">Save color</button>
+        <button type="button" id="cancel-color">Cancel</button>
+      </div>
+    </form>
+  </dialog>
   <form class="panel stack" id="upload" hidden>
     <p class="muted">Attach photos, scans or exports to this vehicle. Files stay intact. Uploading an export does not create fuel or service records.</p>
     <label>Files (128 MiB each)<input type="file" multiple required name="files"></label>

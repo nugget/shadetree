@@ -357,9 +357,14 @@ and a separate percentage for each mode. These choices apply to everyone
 using this workshop in the same browser profile. Clearing site data
 resets them. If the browser blocks storage, changes last for this page.
 
-Select your initial in the upper right to open the profile menu. Choose
-**Personal settings → Appearance** to change your account's color scheme.
-**System** follows each device. Administrators also see **Site settings**.
+Select your picture or initial in the upper right to open the profile menu.
+Choose **Personal settings → Appearance** to change your color scheme or
+[profile picture](design.md#profile-pictures). **System** follows each device.
+Choose a square PNG up to 2 MiB and 2048 pixels per side, then select
+**Save picture**. Anyone signed in to the workshop can see it.
+**Remove picture** restores your initial.
+
+Administrators also see **Site settings**.
 On phones, choose a section from the list and use the settings link above it
 to return to the list. The header links back to your vehicle or the fleet.
 The engine outline reserves space for notifications. It has no live status.

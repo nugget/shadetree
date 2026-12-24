@@ -29,7 +29,9 @@ and new passkey registrations use the workshop name. Signed-in clients
 can read the workshop address and contact details for work receipts.
 
 Sign in without typing a username or naming a browser. Open the profile
-menu for **Personal settings**. Choose your color scheme under **Appearance**.
+menu for **Personal settings**. Choose your color scheme and set your
+[profile picture](docs/design.md#profile-pictures) under **Appearance**.
+Anyone signed in to the workshop can see your picture.
 Under **Sign-in and security**, rename your current browser or a passkey
 and sign out other browsers individually. A synced passkey can sign in on a
 new browser. Revoking the passkey through the API signs out every browser
@@ -45,9 +47,7 @@ The [fleet list](docs/design.md#fleet-api) shows active vehicles by
 default. Use `?status=retired` to find a former vehicle and its history.
 [Viewers](docs/design.md#account-roles) have read-only access to the archive.
 Everyone can save their own [color scheme and vehicle order](docs/design.md#personal-preferences)
-across clients. Through the API, everyone can set a
-[profile picture](docs/design.md#profile-pictures) visible to signed-in users.
-Members and administrators can also create and edit
+across clients. Through the API, members and administrators can also create and edit
 [vehicle profiles](docs/design.md#vehicle-profiles),
 [odometer readings](docs/design.md#vehicle-history-api),
 [fuel fills](docs/design.md#vehicle-history-api)
@@ -164,8 +164,8 @@ retry an uncertain submission and find the evidence again.
 5. **Browser.** The [dashboard](docs/install.md#workshop-dashboard) supports
    enrollment, sign-in, sign-out, vehicle switching, original files and
    notes. The picker previews vehicle colors and remembers the tint in
-   this browser. The profile menu groups appearance, signed-in browsers and passkeys
-   under personal settings. Administrators can also manage accounts,
+   this browser. Personal settings cover profile pictures, color schemes,
+   signed-in browsers and passkeys. Administrators can also manage accounts,
    workshop settings and public artwork under site settings.
 6. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data

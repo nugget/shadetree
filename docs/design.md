@@ -423,6 +423,10 @@ another tab. The next sign-in replaces the unusable cookie.
 ### Profile pictures
 
 All roles can set their own profile picture. Anyone signed in can see it.
+The header shows the account's initial until the picture loads. Under
+**Personal settings → Appearance**, the header and editor share one
+authenticated read of `/me/picture` and refresh after a change.
+
 When a picture is available, `GET /api/v1/me`, the technician directory and
 the administrator's user list and detail responses include `picture_url`.
 Fetch this same-origin path (`/api/v1/users/{id}/picture`) with the usual

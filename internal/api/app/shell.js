@@ -112,7 +112,38 @@ export function applyAppearance(value) {
 export function setPerson(name) {
   if (lifetime.signal.aborted) return;
   $('#person').textContent = name;
-  $('#avatar').textContent = [...name.trim()][0]?.toLocaleUpperCase() || '?';
+  for (const avatar of document.querySelectorAll('.avatar')) {
+    if (!avatar.querySelector('img')) avatar.textContent = [...name.trim()][0]?.toLocaleUpperCase() || '?';
+  }
+}
+
+// Decode every copy before revoking the private URL. A late response
+// cannot restore an image after the session has been locked.
+export async function displayImage(response, targets) {
+  const url = URL.createObjectURL(await response.blob());
+  try {
+    await Promise.all([...targets].map(async target => {
+      const img = new Image();
+      img.alt = '';
+      img.src = url;
+      await img.decode();
+      if (!lifetime.signal.aborted && target.isConnected) target.replaceChildren(img);
+    }));
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export async function refreshPicture() {
+  const response = await request('me/picture');
+  const present = response.status === 200;
+  if (present) {
+    await displayImage(response, document.querySelectorAll('.avatar'));
+  } else if (!lifetime.signal.aborted) {
+    for (const img of document.querySelectorAll('.avatar img')) img.remove();
+    setPerson($('#person').textContent);
+  }
+  return {present, version: response.headers.get('ETag')};
 }
 
 // Prefer this tab's context. A new tab can use the last vehicle for the
@@ -189,6 +220,13 @@ export async function start(show, admin = false) {
     const [preferences, directory] = await Promise.all([read('me/preferences'), read('technicians')]);
     if (lifetime.signal.aborted) return;
     setPerson(directory.data.entries.find(entry => entry.id === user.id)?.name || 'User');
+    // The editor loads the picture and its write version together, even
+    // when the account has no picture yet.
+    if (user.picture_url && !$('#profile-picture')) {
+      refreshPicture().catch(() => {
+        // The initial keeps the profile menu usable if the picture is unavailable.
+      });
+    }
     applyAppearance(preferences.data.appearance);
     if (admin && user.role !== 'admin') throw new Notice('Only administrators can open this page.');
     await show(user, preferences);

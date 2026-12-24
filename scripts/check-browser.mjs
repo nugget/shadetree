@@ -314,6 +314,59 @@ async function checkRetired() {
   await atHome('#vehicles a');
 }
 
+async function selectPNG(css, width, height = width) {
+  await evaluate(`{
+    const canvas = document.createElement('canvas');
+    canvas.width = ${width};
+    canvas.height = ${height};
+    const context = canvas.getContext('2d');
+    context.fillStyle = '#315b97';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    const bytes = Uint8Array.from(atob(canvas.toDataURL().split(',')[1]), c => c.charCodeAt(0));
+    for (const input of document.querySelectorAll(${JSON.stringify(css)})) {
+      const selected = new DataTransfer();
+      selected.items.add(new File([bytes], 'picture.png', {type: 'image/png'}));
+      input.files = selected.files;
+      input.dispatchEvent(new Event('change'));
+    }
+  }`);
+}
+
+async function savePicture(size) {
+  await visible('#profile-picture input:enabled');
+  await selectPNG('#profile-picture input', size);
+  await click('#profile-picture .primary');
+  await text('#profile-picture [role=status]', 'Picture saved');
+  if (!await evaluate(`['#avatar', '#profile-picture'].every(selector =>
+    document.querySelector(selector + ' img')?.naturalWidth === ${size})`)) throw new Error('Missing updated picture');
+}
+
+async function checkPictureEditor() {
+  await visible('#profile-picture input:enabled');
+  await selectPNG('#profile-picture input', 24, 36);
+  await click('#profile-picture .primary');
+  await text('#profile-picture [role=status]', 'square PNG');
+  await savePicture(32);
+  await savePicture(64);
+  await click('#profile-picture .danger');
+  await text('#profile-picture [role=status]', 'Picture removed');
+  if (!await evaluate(`!document.querySelector('.avatar img') && document.querySelector('#avatar').textContent ===
+    document.querySelector('#person').textContent[0].toUpperCase()`)) throw new Error('Missing initial after removal');
+  await savePicture(48);
+  // An edit in another client must not be overwritten by the open form.
+  await evaluate(`import('/app/shell.js').then(async ({request}) => {
+    const current = await request('me/picture');
+    await request('me/picture', {method: 'DELETE', version: current.headers.get('ETag')});
+  })`);
+  await selectPNG('#profile-picture input', 32);
+  await click('#profile-picture .primary');
+  await text('#profile-picture [role=status]', 'changed');
+  await navigate(origin + '/app/preferences/appearance');
+  await visible('#profile-picture input:enabled');
+  if (await evaluate('!!document.querySelector(".avatar img")')) throw new Error('Stale picture saved');
+  await savePicture(96);
+}
+
 async function checkPreferences() {
   await security();
   await text('#browsers', 'This browser');
@@ -402,6 +455,7 @@ async function check() {
   await visible('.sections');
   await visible('#appearance');
   await fits('wide settings');
+  await checkPictureEditor();
   await fill('#appearance', 'dark');
   await evaluate('document.querySelector("#appearance").dispatchEvent(new Event("change"))');
   await until('document.documentElement.style.colorScheme === "dark"', 'dark appearance');
@@ -418,6 +472,11 @@ async function check() {
   await call('Emulation.setUserAgentOverride', {userAgent: 'Mozilla/5.0 (iPhone) Version/18.0 Mobile Safari/604.1'});
   await signin();
   await fits('fleet');
+  await visible('#avatar img');
+  if (!await evaluate(`document.querySelector('#avatar img').naturalWidth === 96 &&
+    performance.getEntriesByType('resource').filter(e => e.name.endsWith('/me/picture')).length === 1`)) {
+    throw new Error('Missing or duplicate profile picture after signing in again');
+  }
   if (await evaluate('document.documentElement.style.colorScheme') !== 'dark') throw new Error('Lost appearance');
 
   await checkTouchPicker();
@@ -467,16 +526,7 @@ async function check() {
   await visible('#art .asset:not([inert]) input');
   await until('document.querySelectorAll("#art .asset:not([inert])").length === 4', 'workshop images');
   await fill('[name=name]', 'Test workshop');
-  await evaluate(`{
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 16;
-    const bytes = Uint8Array.from(atob(canvas.toDataURL().split(',')[1]), c => c.charCodeAt(0));
-    for (const input of document.querySelectorAll('#art input')) {
-      const selected = new DataTransfer();
-      selected.items.add(new File([bytes], 'mark.png', {type: 'image/png'}));
-      input.files = selected.files;
-    }
-  }`);
+  await selectPNG('#art input', 16);
   await click('#art button');
   await text('#art', 'published');
   await until('document.querySelector("#return .mark").naturalWidth === 16', 'header mark');
@@ -566,10 +616,16 @@ async function check() {
   await text('form button', 'Create passkey');
   await signin();
   await text('#role', 'Viewer');
+  if (await evaluate('!!document.querySelector("#avatar img")')) throw new Error('Previous account picture persisted');
   // Device tint survives a change of account. The viewer uses the light canvas.
   await click('#switcher');
   await checkTint('All rows', 50, 'rgb(188, 166, 240)');
+  await profile('a[href="/app/preferences"]');
+  await section('appearance');
+  await savePicture(128);
+  await fits('viewer profile picture');
   await security();
+  await visible('#avatar img');
   await text('#browsers', 'Shared');
   await text('#browsers', 'Web browser');
   await text('#passkeys', 'Used for this sign-in');

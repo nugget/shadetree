@@ -1,4 +1,4 @@
-import {$, element, read, Notice, rememberContext, request} from './shell.js';
+import {$, displayImage, element, read, Notice, rememberContext, request} from './shell.js';
 import {setupPicker} from './picker.js';
 
 function recent(key) {
@@ -66,27 +66,11 @@ const images = new IntersectionObserver(entries => {
       images.unobserve(thumb);
       delete thumb.dataset.media;
     }
-    loadImage(id, copies).catch(() => {
+    request('media/' + id + '/content').then(response => displayImage(response, copies)).catch(() => {
       // A withdrawn or unavailable image leaves the initials in place.
     });
   }
 });
-
-async function loadImage(id, copies) {
-  const response = await request('media/' + id + '/content');
-  const url = URL.createObjectURL(await response.blob());
-  try {
-    await Promise.all([...copies].map(async thumb => {
-      const img = new Image();
-      img.alt = '';
-      img.src = url;
-      await img.decode();
-      thumb.replaceChildren(img);
-    }));
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
 
 function links(container, list, user, className) {
   for (const thumb of container.querySelectorAll('[data-media]')) images.unobserve(thumb);

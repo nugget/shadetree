@@ -31,6 +31,9 @@
     --inset: clamp(1.125rem, 2.5vw, 1.5rem);
     --radius: .5rem;
     --corner: .8rem;
+    /* Turn a one-pixel divider into the outline of a connected surface. */
+    --inside-corner: radial-gradient(circle at top left, transparent calc(var(--corner) - 1.5px),
+      var(--line) calc(var(--corner) - 1px), var(--line) calc(var(--corner) - .5px), var(--surface) var(--corner));
     --touch: 2.75rem;
     --bar-height: 4.25rem;
     --focus: 3px solid var(--ink);
@@ -127,7 +130,8 @@
   }
   .thumb img { position: absolute; inset: 0; }
   .compact-thumbs :is(.thumb, .mark) {
-    flex: none; width: 2.25rem; height: 2.25rem; font-size: var(--meta-size); border-radius: var(--radius);
+    flex: none; width: var(--thumb-size, 2.25rem); height: var(--thumb-size, 2.25rem);
+    font-size: var(--meta-size); border-radius: var(--radius);
   }
   /* The frame sits outside the thumbnail, preserving the entire image. */
   .framed.colored .thumb { box-shadow: 0 0 0 2px var(--vehicle-color), 0 0 0 3px var(--line); }
@@ -219,6 +223,9 @@
   }
   .toolbar {
     --icon-size: 1.15rem;
+    --menu-edge: .5rem;
+    --menu-indent: .5rem;
+    --menu-gap: var(--gap);
     display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
     height: var(--bar-height); font-size: var(--label);
   }
@@ -230,32 +237,68 @@
   .toolbar .brand span { display: none; font-weight: var(--strong); }
   .toolbar .brand > *, .context-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .workspace { grid-area: 1 / 1; height: 100%; max-width: 16.25rem; }
-  .identity { grid-area: 1 / 3; display: flex; align-items: center; justify-content: end; padding-right: var(--space); }
-  .context {
-    display: flex; align-items: center; gap: .7rem; text-decoration: none; color: inherit;
-    width: 100%; height: 100%; font-weight: 585; border: none; border-right: 1px solid var(--line);
-    border-radius: 0; padding: 0 var(--space); background: var(--subtle);
-  }
-  .context:hover { background: var(--highlight); }
-  .context:focus-visible, .toolbar .brand:focus-visible { outline-offset: -5px; }
+  .identity { grid-area: 1 / 3; height: 100%; display: flex; align-items: center; justify-content: end; }
   .notifications {
-    display: grid; place-items: center; flex: 0 0 var(--touch); margin-left: auto; margin-right: .55rem;
+    display: grid; place-items: center; flex: 0 0 var(--touch); margin-left: auto;
     height: var(--touch); color: var(--line);
   }
   .notifications .icon { width: 1.75rem; height: auto; stroke-width: 2; }
-  .user-menu { top: var(--bar-height); right: var(--space); width: 16rem; }
-  .user-menu > div { padding: .65rem .8rem; }
+
+  /* The buttons reach the screen edges. Only their visible frames are
+     inset, so an open trigger and its menu share one outside edge. */
+  .menu-trigger {
+    position: relative; isolation: isolate; height: 100%; display: flex; align-items: center;
+    background: transparent; border: none; border-radius: 0; color: inherit; padding: 0 var(--space);
+  }
+  .menu-trigger::before {
+    content: ''; position: absolute; z-index: -1; inset: var(--menu-edge); border-radius: var(--corner);
+  }
+  @media (hover: hover) {
+    .menu-trigger:hover::before { background: var(--highlight); }
+  }
+  .menu-trigger:has(+ :popover-open)::before {
+    bottom: -1px; border: 1px solid var(--line); border-bottom: 0;
+    border-radius: var(--corner) var(--corner) 0 0; background: var(--surface);
+  }
+  .menu-trigger:has(+ :popover-open)::after {
+    content: ''; position: absolute; bottom: -1px; width: var(--corner); height: var(--corner);
+    pointer-events: none; background: var(--inside-corner);
+  }
+  .switcher::after { left: calc(100% - var(--menu-edge) - 1px); transform: scaleX(-1); }
+  .identity .menu-trigger::after { right: calc(100% - var(--menu-edge) - 1px); }
+  .menu-trigger:focus-visible { outline: none; }
+  .menu-trigger:focus-visible::before { outline: var(--focus); outline-offset: -2px; }
+  .toolbar .brand:focus-visible { outline-offset: -5px; }
+  .menu-trigger .avatar { border: 1px solid var(--line); }
+  .switcher {
+    width: 100%; gap: var(--menu-gap); font-weight: var(--strong);
+    padding-inline: calc(var(--menu-edge) + 1px + var(--tight) + var(--menu-indent));
+  }
+  .header-menu {
+    top: calc(var(--bar-height) + 1px); border-top: none;
+    max-width: calc(100% - 2 * var(--menu-edge));
+    max-height: calc(100dvh - var(--bar-height) - var(--space));
+    clip-path: inset(0 -3rem -3rem);
+  }
+  .header-menu :is(a, .menu-action), .menu-heading {
+    padding: var(--tight) var(--menu-indent); gap: var(--menu-gap);
+  }
+  .header-menu :is(a, .menu-action):focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+  .menu-heading { display: grid; align-content: center; gap: .125rem; min-height: 3.25rem; }
+  .user-menu { right: var(--menu-edge); width: 16rem; border-top-right-radius: 0; }
   .user-menu .icon { color: var(--quiet); }
-  .user-menu small { margin-top: .14rem; }
+  .user-menu small { font-size: var(--meta-size); }
   @media (max-width: 42rem) {
-    .workspace { max-width: none; }
-    .identity { padding-right: .65rem; }
-    .notifications { margin-right: .25rem; }
+    .toolbar { --menu-edge: var(--tight); --menu-indent: var(--tight); --menu-gap: .5rem; }
+    .workspace { max-width: none; --thumb-size: 2rem; }
     .toolbar .brand { padding-inline: .5rem; font-size: 1rem; max-width: 21vw; min-width: var(--touch); justify-content: center; }
     .toolbar .brand strong { display: none; }
     .toolbar .brand span { display: block; }
-    .context { gap: .4rem; padding-inline: .55rem; font-size: var(--small); }
-    .context :is(.mark, .thumb) { width: 2rem; height: 2rem; }
+    .switcher { font-size: var(--small); padding-right: var(--gap); }
+    .identity .menu-trigger { padding-inline: var(--gap); }
+  }
+  @media (max-width: 22rem) {
+    .toolbar { --menu-gap: var(--tight); }
   }
 
   .file-link {

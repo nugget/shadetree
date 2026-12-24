@@ -42,7 +42,7 @@ func (l *listenerLog) Write(p []byte) (int, error) {
 	return l.Buffer.Write(p)
 }
 
-func startServer(t *testing.T, command, raw, secret string) string {
+func startServer(t *testing.T, command, raw, secret string) (string, context.CancelFunc) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	diagnostics := listenerLog{ready: make(chan string, 1)}
@@ -76,7 +76,7 @@ func startServer(t *testing.T, command, raw, secret string) string {
 				t.Error("server failed to shut down")
 			}
 		})
-		return "http://" + addr + "/api/v1/vehicles"
+		return "http://" + addr + "/api/v1/vehicles", cancel
 	case err := <-done:
 		cancel()
 		t.Fatalf("server exited during startup: %v", err)
@@ -84,7 +84,7 @@ func startServer(t *testing.T, command, raw, secret string) string {
 		cancel()
 		t.Fatal("server failed to start")
 	}
-	return ""
+	return "", nil
 }
 
 type testToken struct {
@@ -160,7 +160,7 @@ func TestFleetCommand(t *testing.T) {
 			t.Fatal("restricted login was able to administer accounts")
 		}
 	}
-	endpoint := startServer(t, "serve", a.AppURL, issued.Token)
+	endpoint, _ := startServer(t, "serve", a.AppURL, issued.Token)
 	probe := setting("SHADETREE_LISTEN", strings.TrimSuffix(strings.TrimPrefix(endpoint, "http://"), "/api/v1/vehicles"))
 	if err := runme(ctx, io.Discard, io.Discard, []string{"health"}, probe); err != nil {
 		t.Fatal(err)

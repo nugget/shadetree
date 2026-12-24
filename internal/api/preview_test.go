@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"image"
 	"image/jpeg"
 	"io"
@@ -175,6 +176,30 @@ func TestPreviewUnavailable(t *testing.T) {
 	request(t, h, 503, "GET", mediaPath+"/"+id+"/preview", member, "", "")
 	if request(t, h, 200, "GET", mediaPath+"/"+id+"/content", member, "", "").Body.String() != original {
 		t.Fatal("renderer failure changed download")
+	}
+}
+
+func TestShutdownDuringPreview(t *testing.T) {
+	t.Parallel()
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	renderer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		stop()
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer renderer.Close()
+	client, err := preview.New(renderer.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, _, member, _ := historyWithPreviews(t, client)
+	id := sendFile(t, h, 201, member, testKey, "file", thumbnailPNG(t))
+	r := httptest.NewRequestWithContext(WithServerShutdown(ctx), "GET", mediaPath+"/"+id+"/preview", nil)
+	r.Header.Set("Authorization", "Bearer "+member)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	if ctx.Err() != context.Canceled || rec.Code != http.StatusServiceUnavailable || rec.Body.String() != "{\"error\":\"Service Unavailable\"}\n" {
+		t.Fatalf("interrupted preview returned %d", rec.Code)
 	}
 }
 

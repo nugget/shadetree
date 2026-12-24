@@ -8205,7 +8205,7 @@
         }
       },
       "Unavailable": {
-        "description": "The database is unavailable or the request timed out.",
+        "description": "A dependency is unavailable, the request timed out or server shutdown interrupted it. Check the saved state before repeating an edit.",
         "content": {
           "application/json": {
             "schema": {

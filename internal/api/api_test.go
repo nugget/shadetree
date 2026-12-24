@@ -168,7 +168,7 @@ func TestHistoryDiagnostics(t *testing.T) {
 	}
 
 	logs.Reset()
-	canceled, cancel := context.WithCancel(ctx)
+	canceled, cancel := context.WithCancel(WithServerShutdown(ctx))
 	cancel()
 	req := httptest.NewRequestWithContext(canceled, "GET", fillList, nil)
 	req.Header.Set("Authorization", "Bearer "+token)

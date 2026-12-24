@@ -33,14 +33,15 @@ check:
     git diff --cached --check
     if git rev-parse --verify HEAD >/dev/null 2>&1; then git show --format= --check HEAD; fi
 
-# Use the pinned formatter, not a separate Homebrew gofmt.
+# Some npm packages ship Go source. Go's ./... skips _web, but gofmt
+# walks the filesystem directly, so keep it out of node_modules too.
 fmt:
-    "$(go env GOROOT)/bin/gofmt" -w .
+    find . -name node_modules -prune -o -type f -name '*.go' -exec "$(go env GOROOT)/bin/gofmt" -w {} +
 
 fmt-check:
     #!/bin/sh
     set -eu
-    files=$("$(go env GOROOT)/bin/gofmt" -l .)
+    files=$(find . -name node_modules -prune -o -type f -name '*.go' -exec "$(go env GOROOT)/bin/gofmt" -l {} +)
     if [ -n "$files" ]; then
         printf 'Go files need formatting:\n%s\n' "$files" >&2
         exit 1
@@ -119,12 +120,40 @@ db-destroy: db-down
 # At most four packages, each running four tests at once, as on a four-core
 # CI runner: each test holds up to five connections, and the test server
 # allows 100, which a many-core machine's default parallelism exhausts.
+# Run the browser workflow once, in browser-check, even with a local override.
 test: db-up
-    go test -race -count=1 -p 4 -parallel 4 -timeout=5m -coverprofile=coverage.out ./...
+    SHADETREE_TEST_CHROME='' go test -race -count=1 -p 4 -parallel 4 -timeout=5m -coverprofile=coverage.out ./...
 
-# Optional end-to-end check with Node and a local Chromium executable.
-browser-check chrome="chromium": db-up
-    SHADETREE_TEST_CHROME={{quote(chrome)}} go test -race -count=1 -timeout=2m -run '^TestBrowserWorkflow$' ./internal/api
+# Install once per just invocation. The application has no npm build step.
+_web-tools:
+    npm --prefix tools/_web ci --include=dev --engine-strict --ignore-scripts --no-audit --no-fund
+
+# Check browser modules, test scripts and the embedded stylesheets.
+web-lint: _web-tools
+    tools/_web/node_modules/.bin/eslint --config tools/_web/eslint.config.mjs --max-warnings 0 internal/api/app internal/api/signin scripts/*.mjs tools/_web/*.mjs
+    tools/_web/node_modules/.bin/stylelint --config tools/_web/stylelint.config.mjs --max-warnings 0 'internal/api/{app,signin}/**/*.css'
+
+# Exercise the embedded pages using a disposable profile and virtual passkey.
+browser-check chrome=(env("SHADETREE_TEST_CHROME", "")): _web-tools db-up
+    #!/bin/sh
+    set -eu
+    chrome={{quote(chrome)}}
+    if [ -z "$chrome" ]; then
+        for candidate in google-chrome chromium chromium-browser \
+            '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' \
+            '/Applications/Chromium.app/Contents/MacOS/Chromium'; do
+            if command -v "$candidate" >/dev/null 2>&1; then
+                chrome=$candidate
+                break
+            fi
+        done
+    fi
+    if [ -z "$chrome" ] || ! command -v "$chrome" >/dev/null 2>&1; then
+        echo 'Install Chrome or Chromium, or set SHADETREE_TEST_CHROME to its executable.' >&2
+        exit 1
+    fi
+    "$chrome" --version
+    SHADETREE_TEST_CHROME="$chrome" go test -race -count=1 -timeout=2m -run '^TestBrowserWorkflow$' ./internal/api
 
 # Regenerate typed SQL bindings without compiling the store.
 bindings:
@@ -338,4 +367,4 @@ build-check:
     CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=true -o dist/linux-arm64/ ./...
 
 # Identical full gate for developers and GitHub Actions.
-ci: check publish-check compose-check fmt-check mod-tidy-check mod-verify lint-config-check vet lint test vuln build-check image-check
+ci: check publish-check compose-check fmt-check mod-tidy-check mod-verify lint-config-check web-lint vet lint test browser-check vuln build-check image-check

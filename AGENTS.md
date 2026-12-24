@@ -268,8 +268,11 @@ commit messages, pull requests, issues, and release notes.
   before every push. Do not rely on GitHub CI to find what can be caught locally.
 - Run `just install-check` for changes to first boot, the rewrite stack or
   recovery. It creates and removes two disposable Compose projects.
-- `just browser-check /path/to/chromium` exercises the embedded pages with
-  Node.js, an isolated browser profile and a virtual passkey.
+- `just ci` includes `just web-lint` and `just browser-check`. Use Node.js
+  with npm and Chrome or Chromium. Set `SHADETREE_TEST_CHROME` to select
+  the executable. Keep locked browser tools under `tools/_web`.
+  Cover new page states with the browser workflow's `checkPage` helper
+  for overflow and axe-core checks. Test keyboard and touch behavior directly.
 - Keep the local and GitHub gates equivalent. Pin Go and tool versions in module
   manifests, and keep tool dependencies out of the application module.
 - `just lint` enforces GoDoc and error, context, resource, security, and structured

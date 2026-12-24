@@ -171,7 +171,8 @@ retry an uncertain submission and find the evidence again.
    The picker remembers its tint in this browser. Personal settings cover
    profile pictures, color schemes, vehicle order, signed-in browsers and
    passkeys. Administrators can also manage accounts, workshop settings
-   and public artwork under site settings.
+   and public artwork under site settings. CI exercises the embedded pages
+   in Chromium and checks accessibility and responsive layouts.
 6. **Operation.** Rehearse first boot, account creation and recovery with
    `just install-check`. Verify production backups and rehearse any data
    transfer separately before considering a cutover.
@@ -189,13 +190,16 @@ records and evidence we already keep.
 ## Development
 
 Use Git, just, Docker with Compose and Buildx, and Go with toolchain
-selection and a C compiler for the race detector.
+selection and a C compiler for the race detector. The full gate also
+requires [Node.js with npm and Chrome or Chromium](docs/install.md#development).
+These tools run only during development and CI.
 
 - `just version` builds the command and prints its identity as JSON.
 - `just test` starts PostgreSQL and runs the race-enabled tests.
-- `just browser-check /path/to/chromium` runs an optional end-to-end check
-  with Node.js and a virtual passkey. It uses a disposable profile and
-  synthetic records on a local HTTPS test server.
+- `just web-lint` checks JavaScript and CSS with ESLint and Stylelint.
+- `just browser-check` exercises the workshop with a virtual passkey,
+  a disposable profile and synthetic records on a local HTTPS test server.
+  It runs axe-core on rendered pages and checks desktop and phone layouts.
 - `just bindings` regenerates [store bindings](docs/design.md#record-bindings) from Go.
 - `just openapi` refreshes [API schemas and permissions](docs/design.md#api-reference).
 - `just ci` runs the full local and GitHub Actions gate.

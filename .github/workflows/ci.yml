@@ -37,6 +37,12 @@ jobs:
             go.mod
             go.sum
             tools/**/go.sum
+      - name: Set up Node for browser checks
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: tools/_web/.node-version
+          cache: npm
+          cache-dependency-path: tools/_web/package-lock.json
       - name: Set up just
         uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3 # v4.0.0
         with:

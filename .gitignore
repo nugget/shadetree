@@ -1,3 +1,4 @@
 /dist/
 /coverage.out
 .DS_Store
+/tools/_web/node_modules/

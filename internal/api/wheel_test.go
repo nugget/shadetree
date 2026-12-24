@@ -271,6 +271,13 @@ func TestWheelService(t *testing.T) {
 	change := strings.Replace(plainChange, workVehicle, workVehicle+`"work_record_id":"`+job+`","service_id":"`+service+`",`, 1)
 	request(t, h, 422, "POST", changesPath, member, workKey(6), strings.Replace(change, service, carID, 1))
 	changed := changesPath + "/" + createdID(t, h, changesPath, member, workKey(6), change)
+	file := sendFile(t, h, 201, member, workKey(7), "file", thumbnailPNG(t))
+	createdID(t, h, attachmentPath, member, workKey(8), `{"media_id":"`+file+`","tire_mounting_id":"`+a.mount+`"}`)
+	for route, id := range map[string]string{"wheel-changes": a.wheel, "tire-mountings": a.mount, "media-attachments": file} {
+		if !strings.Contains(request(t, h, 200, "GET", path+"/"+route, member, "", "").Body.String(), id) {
+			t.Errorf("missing service link on %s", route)
+		}
+	}
 	request(t, h, 204, "PUT", mounting, member, workTag(t, h, mounting, member), plain)
 	blocked()
 	request(t, h, 204, "PUT", changed, member, workTag(t, h, changed, member), plainChange)

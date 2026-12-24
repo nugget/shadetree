@@ -713,7 +713,10 @@ with undated records last. `sort=added` puts the most recently filed
 records first, independent of their source dates. Each page returns up
 to 50 rows and counts by kind and source year across the whole vehicle.
 The browser keeps the filters, order and offset in the URL fragment at
-`/app/vehicle/{id}/timeline`.
+`/app/vehicle/{id}/timeline`. Work rows link to `/app/work/{id}` and
+carry that fragment for the return trip. The work record supplies the
+vehicle. A completion date marks a visit complete. Otherwise a start
+date means in progress and a visit without dates is pending.
 
 ### Events and logbook
 
@@ -1160,6 +1163,18 @@ replacement. The version covers the visit, services, technicians, squawk
 outcomes and cost splits. Repeat each existing list or send `[]` to clear
 it. Restoring a service, technician or squawk link retains its original
 ID and creator. A changed cost allocation replaces the whole split.
+
+All roles can page through the following GET routes under
+`/work-records/{id}/`. Follow each list's own `next_offset` after 50
+entries. Only explicit links count, even when several visits share a day.
+
+| Route suffix | Records |
+| --- | --- |
+| `measurement-sets` | Linked observations and their individual results. |
+| `squawks` | Current reports, including closed reports. Read the visit for its own outcomes. |
+| `wheel-changes` | Changes linked to a service on this visit. |
+| `tire-mountings` | Tire and wheel pairings linked through a performed service. |
+| `media-attachments` | Files on the visit, intake and outgoing readings, linked squawks, measurement sets, individual results and service mountings. Each visible link keeps its own caption and destination. |
 
 GET `/vehicles/{id}/work-records` for jobs, newest completion or start
 first. GET `/vehicles/{id}/service-credits` for services performed on

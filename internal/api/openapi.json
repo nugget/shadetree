@@ -3228,6 +3228,26 @@
         ],
         "type": "object"
       },
+      "MountingHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tire_mountings": {
+            "items": {
+              "$ref": "#/components/schemas/TireMountingEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          }
+        },
+        "required": [
+          "tire_mountings"
+        ],
+        "type": "object"
+      },
       "NewFill": {
         "additionalProperties": false,
         "properties": {
@@ -17756,6 +17776,446 @@
           },
           "422": {
             "$ref": "#/components/responses/InvalidVisit"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/work-records/{id}/media-attachments": {
+      "get": {
+        "operationId": "listWorkAttachments",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "List files linked to a visit",
+        "description": "List originals linked to a visit, its odometer readings, squawks, measurement sets, individual results and service mountings. Each attachment retains its own destination and caption. Newest links first. Up to 50 per page.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000024"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Attachments and original file metadata.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentHistory"
+                },
+                "example": {
+                  "attachments": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000006",
+                      "media_id": "01947b6a-cb00-7000-8000-000000000005",
+                      "caption": "Shop invoice",
+                      "original": {
+                        "content_type": "text/plain",
+                        "original_filename": "example.txt",
+                        "source": "scanner",
+                        "source_reference": "example-1",
+                        "byte_size": 9,
+                        "sha256": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2"
+                      },
+                      "work_record_id": "01947b6a-cb00-7000-8000-000000000024"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/work-records/{id}/measurement-sets": {
+      "get": {
+        "operationId": "listWorkMeasurements",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "List measurements for a visit",
+        "description": "List measurements linked explicitly to a visit, latest observation day first. Up to 50 per page.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000024"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Explicitly linked observations and their results.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeasurementHistory"
+                },
+                "example": {
+                  "measurement_sets": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000031",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "observed_on": "2026-06-14",
+                      "notes": "After unloading",
+                      "readings": [
+                        {
+                          "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                          "position": "left_front",
+                          "value": 7.8,
+                          "unit": "mm",
+                          "id": "01947b6a-cb00-7000-8000-000000000032"
+                        },
+                        {
+                          "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                          "position": "right_front",
+                          "value": 7.5,
+                          "unit": "mm",
+                          "id": "01947b6a-cb00-7000-8000-000000000033"
+                        },
+                        {
+                          "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                          "position": "left_rear",
+                          "value": 6.9,
+                          "unit": "mm",
+                          "id": "01947b6a-cb00-7000-8000-000000000034"
+                        },
+                        {
+                          "metric_id": "01947b6a-cb00-7000-8000-000000000030",
+                          "position": "right_rear",
+                          "value": 6.7,
+                          "unit": "mm",
+                          "id": "01947b6a-cb00-7000-8000-000000000035"
+                        }
+                      ],
+                      "work_record_id": "01947b6a-cb00-7000-8000-000000000024"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/work-records/{id}/squawks": {
+      "get": {
+        "operationId": "listWorkSquawks",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "List squawks linked to a visit",
+        "description": "List the current reports linked to a visit, newest filing first. The visit records the outcome of each attempt. Up to 50 per page.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000024"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Current reports, including closed squawks.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquawkHistory"
+                },
+                "example": {
+                  "squawks": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000023",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "summary": "Oil service reminder",
+                      "origin": "vehicle",
+                      "observed_on": "2026-04-01",
+                      "due_on": "2026-04-30",
+                      "reported_by": "01947b6a-cb00-7000-8000-000000000022",
+                      "status": "reported",
+                      "impact": "advisory",
+                      "added": "2026-04-01T18:00:00Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/work-records/{id}/wheel-changes": {
+      "get": {
+        "operationId": "listWorkWheelChanges",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "List wheel changes for a visit",
+        "description": "List wheel changes linked to the visit, latest day first. Up to 50 per page.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000024"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Wheel changes linked to the visit and service.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WheelChangeHistory"
+                },
+                "example": {
+                  "wheel_changes": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000085",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "performed_on": "2026-01-02",
+                      "wheel_set_id": "01947b6a-cb00-7000-8000-000000000081",
+                      "positions": [
+                        {
+                          "position": "left_front",
+                          "wheel_id": "01947b6a-cb00-7000-8000-000000000082",
+                          "tire_mounting_id": "01947b6a-cb00-7000-8000-000000000084"
+                        }
+                      ],
+                      "work_record_id": "01947b6a-cb00-7000-8000-000000000024",
+                      "service_id": "01947b6a-cb00-7000-8000-000000000020"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/work-records/{id}/tire-mountings": {
+      "get": {
+        "operationId": "listWorkMountings",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "List tire mountings for a visit",
+        "description": "List tire mountings linked through performed services, latest day first and undated last. Up to 50 per page.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000024"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Tire mountings linked through services on this visit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MountingHistory"
+                },
+                "example": {
+                  "tire_mountings": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000084",
+                      "wheel_id": "01947b6a-cb00-7000-8000-000000000082",
+                      "tire_id": "01947b6a-cb00-7000-8000-000000000083",
+                      "mounted_on": "2026-01-01",
+                      "work_record_service_id": "01947b6a-cb00-7000-8000-000000000027"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"

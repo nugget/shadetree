@@ -471,7 +471,21 @@ always uses the record's local date. **Undated** keeps records with
 missing dates visible. Bookmark the filtered page to return to it.
 **Refresh** picks up new imports. Changes can shift the records on a page.
 
-Expand a record to inspect it and open linked originals. Each expansion
+Select a work record in recent activity or the timeline to open its own
+page. **Pending** means neither date is recorded. **In progress** means
+only the start date is known. Any completion date means **Complete**.
+The page shows the provider, technicians, dates, odometer readings,
+services, notes and bill when available.
+
+Expand a linked measurement, wheel change or tire mounting for details.
+A squawk shows the outcome of this visit alongside the current report.
+Completing a visit leaves any driving restriction in force until released.
+**Files** includes originals linked to the visit, its intake and outgoing
+readings, squawks, measurements and service mountings. Select a thumbnail
+or file name to open the file. Choose **Activity timeline** to return to
+the same filters, sort order and page.
+
+Expand other timeline records to inspect them and open linked originals. Each expansion
 checks the record and any linked odometer reading. If a date or reading
 has changed, refresh the page to see the corrected history. Measurement
 details retain the original decimal digits, including trailing zeros.

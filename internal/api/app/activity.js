@@ -30,13 +30,13 @@ export function meter(item) {
   return item.reading != null ? quantity.format(item.reading) + ' ' + item.unit : '';
 }
 
-function charge(item) {
+export function charge(item) {
   return item.cost != null ? amount.format(item.cost) + (item.currency ? ' ' + item.currency : '') : '';
 }
 
 // Measurements can exceed Number's precision. Keep the archive's decimal
 // token, including trailing zeros, before formatting the reading as text.
-async function measurementSet(path) {
+export async function measurementData(path) {
   const response = await request(path);
   return JSON.parse(await response.text(), (key, value, context) => {
     if (key !== 'value' || typeof value !== 'number') return value;
@@ -45,7 +45,7 @@ async function measurementSet(path) {
   });
 }
 
-function result(reading) {
+export function readingResult(reading) {
   const value = reading.boolean_value == null ?
     [reading.qualifier, reading.value, reading.unit].filter(x => x != null).join(' ') :
     reading.boolean_value ? 'Yes' : 'No';
@@ -53,10 +53,10 @@ function result(reading) {
 }
 
 const directories = new Map();
-async function directory(path) {
+export async function directory(path) {
   if (!directories.has(path)) {
     directories.set(path, read(path).then(({data}) =>
-      new Map((data.entries || data.metrics).map(item => [item.id, item.name]))).catch(error => {
+      new Map((data.entries || data[path]).map(item => [item.id, item.name]))).catch(error => {
       directories.delete(path);
       throw error;
     }));
@@ -64,7 +64,7 @@ async function directory(path) {
   return directories.get(path);
 }
 
-function reference(path, id) {
+export function recordReference(path, id) {
   const box = element('div', null, 'actions');
   const button = element('button', 'Copy for agent');
   const status = element('small');
@@ -91,14 +91,12 @@ function reference(path, id) {
 // Match the source day and checkpoint chosen by the activity index. A
 // correction can move the record to another page or change its mileage.
 function sourceDay(kind, record) {
-  if (kind === 'work') return record.completed_on ?? record.started_on;
   if (kind === 'event') return record.started_on ?? record.finished_on ?? record.planned_start_on ?? record.planned_finish_on;
   if (kind === 'registration') return record.starts_on ?? record.expires_on ?? record.issued_on;
   return record.filled_on ?? record.observed_on ?? record.occurred_on ?? record.incurred_on ?? record.performed_on;
 }
 
 function checkpoint(kind, record) {
-  if (kind === 'work') return record.odometer_out_id ?? record.odometer_in_id;
   if (kind === 'event') return record.odometer_in_id ?? record.odometer_out_id;
   return record.odometer_reading_id;
 }
@@ -109,9 +107,13 @@ function changed() {
   return [element('p', 'This record changed. Refresh to see its current details and position.'), refresh];
 }
 
-async function detail(item, vehicle) {
+function workLink(id, filters) {
+  return '/app/work/' + id + (filters?.size ? '#' + filters : '');
+}
+
+async function detail(item, vehicle, filters) {
   const path = kinds[item.kind][2] + '/' + item.id;
-  const data = item.kind === 'measurement' ? await measurementSet(path) : (await read(path)).data;
+  const data = item.kind === 'measurement' ? await measurementData(path) : (await read(path)).data;
   if (data.vehicle_id !== vehicle) throw new Notice('This record moved to another vehicle. Refresh the timeline.');
   const day = sourceDay(item.kind, data);
   const at = data.filled_at ?? data.observed_at ?? data.occurred_at ?? data.performed_at;
@@ -137,12 +139,11 @@ async function detail(item, vehicle) {
   add('Source zone', data.time_zone);
   add('Title', data.title || data.name);
   add('Summary', data.summary || data.description);
-  add('Type', words(data.kind || data.work_kind || data.category));
+  add('Type', words(data.kind || data.category));
   add('Planned start', data.planned_start_on);
   add('Planned finish', data.planned_finish_on);
   add('Started', data.started_on);
   add('Finished', data.finished_on);
-  add('Completed', data.completed_on);
   add('Issued', data.issued_on);
   add('Starts', data.starts_on);
   add('Expires', data.expires_on);
@@ -167,18 +168,12 @@ async function detail(item, vehicle) {
       data.partial ? 'Partial' : 'Full', data.fuel_economy_reset && 'Gap in history'));
   }
   if (data.workshop_id) add('Workshop', (await directory('workshops')).get(data.workshop_id));
-  add('Provider', words(data.provider_kind));
-  add('Invoice', data.invoice_number);
   add('Vendor', data.vendor);
   add('Cost', charge(data));
   add('Payment', join(data.payment_source, data.payment_wallet));
-  if (data.services?.length) {
-    const services = await directory('services');
-    for (const service of data.services) add('Service', join(services.get(service.service_id), service.notes));
-  }
   if (data.readings?.length) {
     const metrics = await directory('metrics');
-    for (const reading of data.readings) add(metrics.get(reading.metric_id) || 'Reading', result(reading));
+    for (const reading of data.readings) add(metrics.get(reading.metric_id) || 'Reading', readingResult(reading));
   }
   for (const position of data.positions || []) add(words(position.position), position.remove ? 'Removed' : position.wheel_id);
   add('Notes', data.body || data.notes);
@@ -190,11 +185,16 @@ async function detail(item, vehicle) {
     link.href = '/app/media/' + id;
     links.append(link);
   }
-  links.append(reference(path, vehicle));
+  if (data.work_record_id) {
+    const work = element('a', 'Open work record');
+    work.href = workLink(data.work_record_id, filters);
+    links.append(work);
+  }
+  links.append(recordReference(path, vehicle));
   return [fields, links];
 }
 
-export function disclosure(item, vehicle, summary) {
+export function disclosure(item, vehicle, summary, filters) {
   const row = element('details');
   row.append(summary);
   const body = element('div', null, 'record-body stack');
@@ -207,7 +207,7 @@ export function disclosure(item, vehicle, summary) {
       return;
     }
     body.textContent = 'Loading record…';
-    const load = pending = detail(item, vehicle);
+    const load = pending = detail(item, vehicle, filters);
     try {
       const children = await load;
       if (load === pending && row.isConnected && row.open) body.replaceChildren(...children);
@@ -222,8 +222,9 @@ export function disclosure(item, vehicle, summary) {
   return row;
 }
 
-export function activityRow(item, vehicle, added = false) {
-  const summary = element('summary', null, 'activity-row');
+export function activityRow(item, vehicle, added = false, filters) {
+  const work = item.kind === 'work';
+  const summary = element(work ? 'a' : 'summary', null, 'activity-row');
   const when = element('span', added ? instant.format(new Date(item.recorded_at)) : calendar(item.day), 'activity-date');
   const type = element('span', kinds[item.kind][0], 'activity-kind');
   const info = element('span', null, 'activity-label');
@@ -237,5 +238,9 @@ export function activityRow(item, vehicle, added = false) {
   if (meter(item)) values.append(element('span', meter(item)));
   if (charge(item)) values.append(element('small', charge(item)));
   summary.append(when, type, info, values);
-  return disclosure(item, vehicle, summary);
+  if (work) {
+    summary.href = workLink(item.id, filters);
+    return summary;
+  }
+  return disclosure(item, vehicle, summary, filters);
 }

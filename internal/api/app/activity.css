@@ -34,13 +34,13 @@
   .activity-list, .kind-list, .activity-range { font-variant-numeric: tabular-nums; }
   .activity-list h2 { color: var(--quiet); font-size: var(--small); padding-block: var(--gap); }
   .activity-list h2:not(:first-child) { margin-top: var(--space); }
-  .activity-list details + details, .activity-list h2 + details { border-top: 1px solid var(--line); }
+  .activity-list > :is(details, .activity-row):not(:first-child) { border-top: 1px solid var(--line); }
   .activity-row, .report-row {
     cursor: pointer; list-style: none; align-items: center; gap: var(--gap);
     min-height: var(--touch); padding-block: var(--gap); font-size: var(--label);
   }
   .activity-row {
-    display: grid; grid-template-columns: 7rem 6rem 1fr auto .6rem;
+    display: grid; grid-template-columns: 7rem 6rem 1fr auto .6rem; text-decoration: none;
   }
   .activity-row::-webkit-details-marker, .report-row::-webkit-details-marker { display: none; }
   .activity-row:hover, .report-row:hover { background: var(--subtle); }

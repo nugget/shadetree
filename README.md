@@ -22,6 +22,8 @@ Adjust the vehicle picker's row colors separately in each browser.
 Open a vehicle to see its odometer, registration, last completed work
 and active squawks. [Browse its timeline](docs/install.md#vehicle-history)
 by year or record type, or check an import in filing order.
+Open a work record to see the visit's status, services, costs,
+measurements, squawk outcomes and files together.
 Members and administrators can [log a fillup](docs/install.md#logging-a-fillup)
 with an odometer reading and photos from the pump. Reopen an unfinished
 fillup in the same browser to resume it. They can also add dated
@@ -181,7 +183,8 @@ retry an uncertain submission and find the evidence again.
 5. **Browser.** The [dashboard](docs/install.md#workshop-dashboard) supports
    enrollment, sign-in, sign-out, vehicle switching, original files and
    notes. The vehicle overview shows active restrictions, recent activity
-   and counts by year. Expand timeline records for details and evidence.
+   and counts by year. Open work records from recent activity or the
+   timeline. Expand other timeline records for details and evidence.
    The vehicle page links to fuel history and the entry form. At the pump,
    compare trip distance and unit price as you type. Use device location
    to find nearby past purchases and adjust the pin on an OpenFreeMap

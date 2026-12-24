@@ -212,6 +212,12 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"PATCH /api/v1/work-records/{id}":           {store.Member, editRecord(s, store.ReassignWorkRecord)},
 		"DELETE /api/v1/work-records/{id}":          {store.Admin, withdrawRecord(s, store.WithdrawWorkRecord)},
 
+		"GET /api/v1/work-records/{id}/media-attachments": {store.Viewer, listHistory(s, store.WorkAttachments, attachmentPage)},
+		"GET /api/v1/work-records/{id}/measurement-sets":  {store.Viewer, listHistory(s, store.WorkMeasurements, measurementPage)},
+		"GET /api/v1/work-records/{id}/squawks":           {store.Viewer, listHistory(s, store.WorkSquawks, squawkPage)},
+		"GET /api/v1/work-records/{id}/wheel-changes":     {store.Viewer, listHistory(s, store.WorkWheelChanges, wheelChangePage)},
+		"GET /api/v1/work-records/{id}/tire-mountings":    {store.Viewer, listHistory(s, store.WorkMountings, mountingPage)},
+
 		"GET /api/v1/squawks":               {store.Viewer, listRecords(s, store.SquawkQueue, queue)},
 		"GET /api/v1/vehicles/{id}/squawks": {store.Viewer, listHistory(s, store.SquawkHistory, squawkPage)},
 		"POST /api/v1/squawks":              {store.Member, createRecord(s, store.CreateSquawk)},

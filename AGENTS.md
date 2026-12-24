@@ -223,6 +223,9 @@ commit messages, pull requests, issues, and release notes.
   registration coverage and the active squawk queue. Keep source dates
   separate from filing times. Count an odometer reading shown with a
   same-day record only once in the activity timeline.
+  Open work rows at `/app/work/{id}`. Keep the timeline filters on return.
+  Follow explicit links for visit evidence. Distinguish each visit's
+  squawk outcomes from the current restrictions on the vehicle.
   Scope browser fillup drafts to the account and vehicle. Keep original
   photos intact, preserve separate retry keys for the purchase, uploads
   and links, and resume writes only on explicit action. Let the user

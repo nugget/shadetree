@@ -43,11 +43,12 @@ func scanChange(row pgx.Row) (ChangeEntry, error) {
 	return e, err
 }
 
+const changeOrder = " ORDER BY c.performed_on DESC,c.added DESC,c.id DESC LIMIT $2 OFFSET $3"
+
 // WheelHistory lists up to [HistoryPageSize] changes, latest day first,
 // then most recently filed first. A nil next offset ends the history.
 func WheelHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]ChangeEntry, *int, error) {
-	return historyPage(ctx, db, vehicleID, offset, changeQuery+` AND c.vehicle_id=$1
-        ORDER BY c.performed_on DESC,c.added DESC,c.id DESC LIMIT $2 OFFSET $3`,
+	return historyPage(ctx, db, vehicleID, offset, changeQuery+" AND c.vehicle_id=$1"+changeOrder,
 		func(row pgx.CollectableRow) (ChangeEntry, error) { return scanChange(row) })
 }
 

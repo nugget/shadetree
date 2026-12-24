@@ -43,8 +43,7 @@ export function clearThumbnails(list) {
   for (const thumb of list.querySelectorAll('[data-original]')) thumbnails.unobserve(thumb);
 }
 
-export function attachment(item) {
-  const row = element('div', null, 'row');
+export function fileLink(item) {
   const {original, media_id: id} = item;
   const link = element('a', null, 'file-link');
   link.href = '/app/media/' + id;
@@ -58,8 +57,14 @@ export function attachment(item) {
   label.append(element('small', [item.caption && original.original_filename, original.source,
     original.source_reference, original.byte_size.toLocaleString() + ' bytes'].filter(Boolean).join(' · ')));
   link.append(thumb, label);
+  return link;
+}
+
+export function attachment(item) {
+  const row = element('div', null, 'row');
+  const link = fileLink(item);
   const button = element('button', 'Download');
-  download(button, id, original);
+  download(button, item.media_id, item.original);
   row.append(link, button);
   return row;
 }

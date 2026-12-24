@@ -7,7 +7,7 @@ function stat(target, label, value, detail, href) {
   if (href) box.href = href;
 }
 
-function squawk(item, vehicle) {
+export function squawk(item, vehicle, outcome) {
   const held = ['restricted', 'grounded'].includes(item.impact) && !(item.released && item.released_by);
   const summary = element('summary', null, 'report-row');
   const info = element('span');
@@ -20,6 +20,7 @@ function squawk(item, vehicle) {
   const due = item.due_on && 'Due ' + calendar(item.due_on);
   const scheduled = item.scheduled_for && 'Scheduled ' + calendar(item.scheduled_for);
   info.append(element('small', [item.status.replaceAll('_', ' '), due, scheduled].filter(Boolean).join(' · ')));
+  if (outcome) info.append(element('small', 'Visit outcome'), element('span', outcome, 'entry'));
   summary.append(info);
   return disclosure({kind: 'squawk', id: item.id, day: item.observed_on, at: item.observed_at,
     recorded_at: item.added, reading_id: item.odometer_reading_id}, vehicle, summary);

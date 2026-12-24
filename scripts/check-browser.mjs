@@ -659,6 +659,44 @@ async function checkActivityCorrection() {
   await text('#activity summary', '130 mi');
   await click('#activity summary');
   await text('#activity .record-body', '130 mi');
+  const job = await evaluate(`import('/app/shell.js').then(async ({creator}) => {
+    const shop = await creator('workshops')({name: 'Test Workshop'});
+    return creator('work-records')({vehicle_id: '${vehicle}', summary: 'Wheel alignment',
+      provider_kind: 'external', workshop_id: shop, odometer_in_id: '${meter.split('/')[1]}'});
+  })`);
+  const url = origin + '/app/work/' + job;
+  await navigate(url);
+  await text('#work-state', 'Pending');
+  await text('#provider', 'Test Workshop');
+  await text('#work-facts', '130 mi');
+  await text('.work-evidence', 'No files attached');
+  await checkPage('pending work');
+  await correct('work-records/' + job, {started_on: '2025-01-03', cost: 0, currency: 'USD'});
+  await navigate(url);
+  await text('#work-state', 'In progress');
+  await text('#work-facts', 'USD');
+  await checkPage('work in progress');
+  const service = await evaluate(`import('/app/shell.js').then(({creator}) => creator('services')({name: 'Fit tires'}))`);
+  await correct('work-records/' + job, {completed_on: '2025-01-04', services: [{service_id: service}]});
+  await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
+    const {data} = await read('vehicles/${vehicle}/service-credits');
+    const wheel = await creator('wheels')({name: 'Front rim'});
+    const tire = await creator('tires')({name: 'Winter tire'});
+    const mounting = await creator('tire-mountings')({wheel_id: wheel, tire_id: tire,
+      work_record_service_id: data.credits[0].work_record_service_id, mounted_on: '2025-01-04', notes: 'Balanced'});
+    await creator('wheel-changes')({vehicle_id: '${vehicle}', performed_on: '2025-01-04',
+      work_record_id: '${job}', service_id: '${service}',
+      positions: [{position: 'left_front', wheel_id: wheel, tire_mounting_id: mounting}]});
+  })`);
+  await navigate(url);
+  await text('#work-state', 'Complete');
+  await text('#work-changes', 'Fit tires');
+  await click('#work-changes summary');
+  await text('#work-changes', 'Front rim');
+  await text('#work-mountings', 'Winter tire');
+  await click('#work-mountings summary');
+  await text('#work-mountings', 'Balanced');
+  await checkPage('wheel service');
 }
 
 async function checkActivity() {
@@ -684,27 +722,43 @@ async function checkActivity() {
   await click('#kind-list a[href*="kind=work"]');
   await text('#activity-range', '1–1 of 1');
   await text('#activity', 'Winter service');
-  await evaluate('document.querySelector("#activity summary").focus()');
-  await press(' ', 32);
-  await text('#activity .record-body', 'Oil and filter');
-  await text('#activity .record-body', 'Replaced filter');
+  const filtered = await evaluate('location.href');
+  await evaluate('document.querySelector("#activity a.activity-row").focus()');
+  await press('Enter', 13);
+  await text('#work-title', 'Winter service');
+  await text('#work-state', 'Complete');
+  await text('#provider', 'In-house · other');
+  await text('#work-services', 'Oil and filter');
+  await text('#work-services', 'Replaced filter');
+  await text('#work-squawks', 'No track use');
+  await text('#work-squawks', 'Pads ordered');
+  await text('#work-bill', '00042-A');
+  await text('#work-bill', 'Repair · Unexpected');
+  await text('#work-files', 'Lab report');
+  await text('#work-files', 'Workshop invoice');
+  await visible('#work-files .file-link img');
   await checkPage('work record');
+  await click('#work-squawks summary');
+  await text('#work-squawks .record-body', 'Check inner pad wear');
   await evaluate(`Object.defineProperty(navigator, 'clipboard', {value:{
     writeText: async value => { window.activityReference = value; }
   }}); void 0`);
-  await click('#activity .record-body button');
-  await text('#activity [role=status]', 'copied');
-  if (!await evaluate(`window.activityReference === 'Shadetree vehicle ID ' + location.pathname.split('/')[3] +
-    '\\nRecord GET ' + location.origin + '/api/v1/work-records/' + document.querySelector('#activity dd:last-child').textContent`)) {
+  await click('#work-reference button');
+  await text('#work-reference [role=status]', 'copied');
+  if (!await evaluate(`window.activityReference === 'Shadetree vehicle ID ' + document.querySelector('#vehicle-link').pathname.split('/')[3] +
+    '\\nRecord GET ' + location.origin + '/api/v1/work-records/' + location.pathname.split('/').pop()`)) {
     throw new Error('Unexpected record handoff');
   }
-  const filtered = await evaluate('location.href');
-  await click('#activity .record-body a');
+  const work = await evaluate('location.href');
+  await click('#work-files .file-link');
   await visible('#preview img');
   await text('#context', 'Test coupe');
-  await navigate(filtered);
+  await navigate(work);
+  await text('#work-title', 'Winter service');
+  await click('#work-timeline');
   await text('#activity-range', '1–1 of 1');
   await text('#activity', 'Winter service');
+  if (await evaluate('location.href') !== filtered) throw new Error('Lost timeline filters');
   await chooseFilter('#activity-year', '2024');
   await text('#activity-range', 'No matching records');
   await checkPage('empty timeline');
@@ -723,6 +777,20 @@ async function checkPhoneActivity() {
   await text('#squawks', 'No track use');
   await text('#recent-activity', 'Club day');
   await checkPage('phone overview');
+  const job = '#recent-activity a.activity-row';
+  await evaluate(selector(job) + '.scrollIntoView({block: "center", behavior: "instant"})');
+  await touch('touchStart', job);
+  await touch('touchEnd');
+  await text('#work-title', 'Winter service');
+  await text('#work-measurements', 'Particles');
+  await checkPage('phone work record');
+  await click('#work-measurements details:last-child summary');
+  await text('#work-measurements', '9007199254740993 particles');
+  await text('#work-measurements', '< 0.0000100 ppm');
+  await checkPage('linked measurement');
+  await click('#vehicle-link');
+  await text('#vehicle', 'Test coupe');
+  await visible('#timeline[href]');
   await click('#timeline');
   await text('#activity', 'Club day');
   await chooseFilter('#activity-kind', 'measurement');
@@ -747,6 +815,8 @@ async function checkPhoneActivity() {
   await text('#activity .record-body', '< 0.0000100 ppm');
   await text('#activity .record-body', '9007199254740993 particles');
   await checkPage('exact measurement values');
+  await click('#activity .record-body a[href^="/app/work/"]');
+  await text('#work-state', 'Complete');
   await click('#vehicle-link');
   await text('#vehicle', 'Test coupe');
 }
@@ -1611,7 +1681,7 @@ async function checkThumbnail() {
     throw new Error('Thumbnail discarded note draft');
   }
   await text('#files', 'thumbnail.png');
-  if (await evaluate("document.querySelectorAll('#files button').length") !== 5) throw new Error('Duplicate thumbnail');
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 6) throw new Error('Duplicate thumbnail');
 
   // A concurrent removal must not let this page silently install another crop.
   await selectImage('#edit-thumbnail input', 32);
@@ -2100,7 +2170,7 @@ async function check() {
   await text('#files', 'receipt.bin');
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
-  if (await evaluate("document.querySelectorAll('#files button').length") !== 8) throw new Error('Duplicate attachment');
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 9) throw new Error('Duplicate attachment');
   await tapAttachment('b.txt');
   await text('#preview-status', 'No preview');
   await visible('#download');
@@ -2157,6 +2227,14 @@ async function check() {
   if (await evaluate(`['#attach', '#write', '#customize', '#edit-color', '#edit-thumbnail', '#log-fillup'].some(css => document.querySelector(css).offsetWidth)`)) {
     throw new Error('Viewer write control');
   }
+  await click('#last-work');
+  await text('#activity', 'Winter service');
+  await click('#activity a.activity-row');
+  await text('#work-files', 'Workshop invoice');
+  await text('#work-state', 'Complete');
+  await checkPage('viewer work record');
+  await click('#vehicle-link');
+  await visible('#fuel-history[href]');
   await click('#fuel-history');
   await text('#fills', 'CAD');
   await visible('main');

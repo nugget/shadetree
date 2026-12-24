@@ -1,0 +1,64 @@
+{{define "title"}}Work record{{end}}
+{{define "extra-styles"}}
+<link rel="stylesheet" href="/app/activity.css">
+<link rel="stylesheet" href="/app/work.css">
+{{end}}
+{{define "module"}}<script type="module" src="/app/work.js"></script>{{end}}
+{{define "content"}}
+<article class="stack work">
+  <nav class="row" aria-label="Vehicle history">
+    {{template "vehicle-link"}}
+    <a id="work-timeline">Activity timeline</a>
+  </nav>
+  <header class="panel stack">
+    <div class="row">
+      <div class="stack work-title">
+        <div class="actions">
+          <strong class="job-state" id="work-state"></strong>
+          <span id="work-kind" class="muted"></span>
+        </div>
+        <h1 id="work-title"></h1>
+        <p id="provider"></p>
+      </div>
+      <div id="work-reference"></div>
+    </div>
+    <dl class="job-facts" id="work-facts"></dl>
+  </header>
+  <div class="work-layout">
+    <div class="stack work-main">
+      <section class="panel stack work-summary">
+        <h2>Work details</h2>
+        <p class="entry" id="work-notes" hidden></p>
+        <div class="list" id="work-services"></div>
+      </section>
+      <section class="panel stack work-squawks" hidden>
+        <h2>Squawks</h2>
+        <div class="list" id="work-squawks"></div>
+      </section>
+      <section class="panel stack" hidden>
+        <h2>Measurements</h2>
+        <div class="list" id="work-measurements"></div>
+      </section>
+      <section class="panel stack" hidden>
+        <h2>Wheel changes</h2>
+        <div class="list" id="work-changes"></div>
+      </section>
+      <section class="panel stack" hidden>
+        <h2>Tire mountings</h2>
+        <div class="list" id="work-mountings"></div>
+      </section>
+    </div>
+    <div class="stack work-aside">
+      <section class="panel stack work-evidence">
+        <h2>Files</h2>
+        <div class="work-gallery" id="work-files"></div>
+      </section>
+      <section class="panel stack work-bill" hidden>
+        <h2>Billing</h2>
+        <dl id="work-bill" class="job-ledger"></dl>
+      </section>
+    </div>
+  </div>
+  <small id="work-id"></small>
+</article>
+{{end}}

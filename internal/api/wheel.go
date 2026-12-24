@@ -21,6 +21,15 @@ type mountingsResponse struct {
 	Mountings []store.MountingEntry `json:"tire_mountings"`
 }
 
+type mountingHistoryResponse struct {
+	Mountings  []store.MountingEntry `json:"tire_mountings"`
+	NextOffset *int                  `json:"next_offset,omitempty"`
+}
+
+func mountingPage(rows []store.MountingEntry, next *int) mountingHistoryResponse {
+	return mountingHistoryResponse{rows, next}
+}
+
 type tireMileageResponse struct {
 	Mileage []wheel.Mileage `json:"tire_mileage"`
 }

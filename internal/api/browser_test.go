@@ -150,6 +150,11 @@ func TestBrowserWorkflow(t *testing.T) {
 	metric := createdID(t, b.h, metricsPath, token, workKey(303), finding)
 	createdID(t, b.h, setsPath, token, workKey(304), vehicle+`"observed_on":"2025-12-06",
         "readings":[{"metric_id":"`+metric+`","boolean_value":false}]}`)
+	metal := createdID(t, b.h, metricsPath, token, workKey(309), quantity)
+	particles := createdID(t, b.h, metricsPath, token, workKey(310), `{"name":"Particles","result_kind":"numeric"}`)
+	createdID(t, b.h, setsPath, token, workKey(311), vehicle+`"observed_on":"2024-06-01","readings":[
+        {"metric_id":"`+metal+`","value":0.0000100,"qualifier":"<","unit":"ppm"},
+        {"metric_id":"`+particles+`","value":9007199254740993,"unit":"particles"}]}`)
 	createdID(t, b.h, eventsPath, token, workKey(305), vehicle+`"name":"Club day","kind":"track_day",
         "started_on":"2025-12-07","finished_on":"2025-12-08"}`)
 	createdID(t, b.h, squawkPath, token, workKey(306), vehicle+`"observed_on":"2025-12-08","summary":"Inspect brake pads",

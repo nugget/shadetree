@@ -1,4 +1,4 @@
-import {element, Notice, read} from './shell.js';
+import {element, Notice, read, request} from './shell.js';
 import {units} from './fuel.js';
 
 export const kinds = {
@@ -32,6 +32,17 @@ export function meter(item) {
 
 function charge(item) {
   return item.cost != null ? amount.format(item.cost) + (item.currency ? ' ' + item.currency : '') : '';
+}
+
+// Measurements can exceed Number's precision. Keep the archive's decimal
+// token, including trailing zeros, before formatting the reading as text.
+async function measurementSet(path) {
+  const response = await request(path);
+  return JSON.parse(await response.text(), (key, value, context) => {
+    if (key !== 'value' || typeof value !== 'number') return value;
+    if (!context?.source) throw new Notice('Use a newer browser to display exact measurement values.');
+    return context.source;
+  });
 }
 
 function result(reading) {
@@ -81,7 +92,7 @@ function reference(path, id) {
 // an entry between loading the timeline and inspecting it.
 async function detail(item, vehicle) {
   const path = kinds[item.kind][2] + '/' + item.id;
-  const {data} = await read(path);
+  const data = item.kind === 'measurement' ? await measurementSet(path) : (await read(path)).data;
   if (data.vehicle_id !== vehicle) throw new Notice('This record moved to another vehicle. Refresh the timeline.');
   const fields = element('dl', null, 'fill-detail');
   function add(label, value) {

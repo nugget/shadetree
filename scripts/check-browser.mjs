@@ -617,7 +617,7 @@ async function chooseFilter(css, value) {
 
 async function checkActivity() {
   await text('#meter', '12,000 mi');
-  await text('#record-count', '56 records');
+  await text('#record-count', '57 records');
   await text('#last-work', 'Winter service');
   await text('#squawks', 'No track use');
   await text('#recent-activity', 'Winter service');
@@ -627,14 +627,14 @@ async function checkActivity() {
   await text('#squawks .record-body', 'Check inner pad wear');
   await checkPage('active restriction');
   await click('#timeline');
-  await text('#activity-range', '1–50 of 56');
+  await text('#activity-range', '1–50 of 57');
   await text('#context', 'Test coupe');
   await checkPage('activity timeline');
   await click('#next-page');
-  await text('#activity-range', '51–56 of 56');
+  await text('#activity-range', '51–57 of 57');
   await text('#activity', '2024');
   await click('#prev-page');
-  await text('#activity-range', '1–50 of 56');
+  await text('#activity-range', '1–50 of 57');
   await click('#kind-list a[href*="kind=work"]');
   await text('#activity-range', '1–1 of 1');
   await text('#activity', 'Winter service');
@@ -663,7 +663,7 @@ async function checkActivity() {
   await text('#activity-range', 'No matching records');
   await checkPage('empty timeline');
   await click('#activity a');
-  await text('#activity-range', '1–50 of 56');
+  await text('#activity-range', '1–50 of 57');
   await chooseFilter('#activity-sort', 'oldest');
   await text('#activity h2', '2024');
   await click('#vehicle-link');
@@ -678,6 +678,8 @@ async function checkPhoneActivity() {
   await click('#timeline');
   await text('#activity', 'Club day');
   await chooseFilter('#activity-kind', 'measurement');
+  await text('#activity-range', '1–2 of 2');
+  await chooseFilter('#activity-year', '2025');
   await text('#activity-range', '1–1 of 1');
   await chooseFilter('#activity-sort', 'added');
   await text('#activity h2', 'Added in');
@@ -691,6 +693,12 @@ async function checkPhoneActivity() {
   await text('#activity .record-body', 'Crack observed');
   await until(`[...document.querySelectorAll('#activity dd')].some(dd => dd.textContent === 'No')`, 'explicit false result');
   await checkPage('phone measurement detail');
+  await chooseFilter('#activity-year', '2024');
+  await text('#activity', '2 readings');
+  await click('#activity summary');
+  await text('#activity .record-body', '< 0.0000100 ppm');
+  await text('#activity .record-body', '9007199254740993 particles');
+  await checkPage('exact measurement values');
   await click('#vehicle-link');
   await text('#vehicle', 'Test coupe');
 }

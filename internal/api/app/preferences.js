@@ -60,10 +60,18 @@ function entry(item, browser) {
   const button = element('button', remote ? 'Sign out' : 'Rename');
   button.setAttribute('aria-label', button.textContent + ' ' + item.name);
   row.append(details, button);
+  if (!remote) {
+    button.onclick = () => rename(path, label, button, browser);
+    return row;
+  }
+
+  // Each remote session can fail or be retried independently.
+  const status = element('p');
+  status.setAttribute('role', 'status');
+  details.append(status);
   button.onclick = async () => {
-    if (!remote) return rename(path, label, button, browser);
     if (!confirm('Sign out ' + item.name + ' (signed in ' + timestamp(item.added) + ')?')) return;
-    await runSave(row, $('#status'), async () => {
+    await runSave(row, status, async () => {
       await request(path, {method: 'DELETE'});
       if (!row.isConnected) return;
       row.remove();

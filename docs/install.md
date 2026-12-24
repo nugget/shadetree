@@ -405,7 +405,8 @@ the unusable cookie.
 Open **Personal settings → Sign-in and security** in the profile menu
 to see signed-in browsers and passkeys. The page lists this browser first.
 Rename it to help identify it from another browser, where you can sign it
-out. The name lasts until this sign-in ends.
+out. The name lasts until this sign-in ends. If Shadetree cannot confirm
+a sign-out, the error stays with that browser while you manage others.
 Passkey names stay with your account across sign-ins. Renaming one leaves
 the name in your passkey provider unchanged. See the
 [browser API](design.md#browser-authentication) for passkey revocation.

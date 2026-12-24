@@ -569,6 +569,15 @@ async function checkTouchOrder() {
   await text('#order-summary', 'Recent');
 }
 
+async function anotherBrowser() {
+  // Keep the old session active on the server and reuse the same passkey.
+  await call('Network.clearBrowserCookies');
+  await navigate(origin + '/');
+  await atHome('#personal');
+  await signin(true);
+  await security();
+}
+
 async function checkPreferences() {
   await security();
   await text('#browsers', 'This browser');
@@ -590,20 +599,34 @@ async function checkPreferences() {
   await click('#rename .primary');
   await text('#passkeys', 'Workshop key');
 
-  // Forget the cookie in the disposable profile, leaving the first session
-  // active. Use the same passkey to sign in as a second browser.
-  await call('Network.clearBrowserCookies');
   await call('Emulation.setUserAgentOverride', {userAgent: ''});
-  await navigate(origin + '/');
-  await atHome('#personal');
-  await signin(true);
-  await security();
+  await anotherBrowser();
   await text('#browsers > div:first-child', 'Personal');
   await text('#browsers > div:first-child', 'Chrome');
   await text('#browsers > div:last-child', 'Lift 2');
   await text('#passkeys', 'Workshop key');
-  await click('[aria-label="Sign out Lift 2"]');
+  await click('#browsers button');
+  await fill('#label', 'Office');
+  await click('#rename .primary');
+  await text('#browsers', 'Office');
+  await anotherBrowser();
+  await text('#access-summary', '3 browsers · 1 passkey');
+  const lift = '[aria-label="Sign out Lift 2"]';
+  await evaluate(interceptOnce('/me/sessions/', {method: 'DELETE'}));
+  await click(lift);
+  await visible('[role=status].error');
+  await evaluate(interceptOnce('/me/sessions/', {method: 'DELETE', hold: true, fail: false}));
+  await click('[aria-label="Sign out Office"]');
+  await until('window.requestCount === 1', 'pending Office sign-out');
+  const failure = '#browsers > div:has(' + lift + ') [role=status].error';
+  await visible(failure);
+  await evaluate('window.releaseRequest()');
+  await text('#status', 'Signed out Office');
+  await visible(failure);
+  await checkPage('remote browser sign-out failed');
+  await click(lift);
   await text('#status', 'Signed out Lift 2');
+  if (await evaluate('!!document.querySelector("#browsers .error")')) throw new Error('Stale session error');
   await text('#access-summary', '1 browser · 1 passkey');
   await click('.masthead .brand');
   await atHome('#vehicles a');

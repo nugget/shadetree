@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/nugget/shadetree/internal/media"
+	"github.com/nugget/shadetree/internal/preview"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -22,7 +23,7 @@ const (
 	downloadPattern = "GET /api/v1/media/{id}/content"
 	uploadRole      = store.Member
 	transferTimeout = 5 * time.Minute
-	maxFile         = 128 << 20
+	maxFile         = preview.MaxOriginal
 	maxFields       = 64 << 10
 	maxUpload       = maxFile + maxFields + (64 << 10)
 )

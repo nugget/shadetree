@@ -13,6 +13,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/api"
 	"github.com/nugget/shadetree/internal/database"
+	"github.com/nugget/shadetree/internal/preview"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -74,6 +75,10 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string,
 	if err != nil {
 		return err
 	}
+	previews, err := preview.New(getenv("SHADETREE_PREVIEW_URL"))
+	if err != nil {
+		return err
+	}
 	timeout := 10 * time.Second
 	if autoMigrate {
 		timeout = time.Minute
@@ -111,7 +116,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string,
 	}
 	cancel()
 	logger.InfoContext(ctx, "listening", "address", ln.Addr().String())
-	return runServer(ctx, ln, api.NewWithSite(db, logger, site), logger)
+	return runServer(ctx, ln, api.NewWithPreviews(db, logger, site, previews), logger)
 }
 
 // net/http diagnostics can include raw request details and panic values.

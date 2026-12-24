@@ -18,15 +18,17 @@ import (
 	"github.com/nugget/shadetree/internal/auth"
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/passkey"
+	"github.com/nugget/shadetree/internal/preview"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 type server struct {
-	db     *pgxpool.Pool
-	log    *slog.Logger
-	access *auth.Middleware
-	web    *webAuth
+	db       *pgxpool.Pool
+	log      *slog.Logger
+	access   *auth.Middleware
+	web      *webAuth
+	previews *preview.Client
 }
 
 type fleetResponse struct {
@@ -62,7 +64,14 @@ func New(db *pgxpool.Pool, logger *slog.Logger) http.Handler {
 // bearer-only access intact without registering the browser pages.
 // Each server owns its pending challenges. Use one process per installation.
 func NewWithSite(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site) http.Handler {
-	s := server{db: db, log: logger}
+	return NewWithPreviews(db, logger, site, nil)
+}
+
+// NewWithPreviews serves [NewWithSite] with an optional private renderer.
+// With a nil client, visible originals return 204 on both preview routes.
+// Each preview has 20 seconds for work including the queue and renderer.
+func NewWithPreviews(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site, previews *preview.Client) http.Handler {
+	s := server{db: db, log: logger, previews: previews}
 	var origin string
 	if site != nil {
 		origin = site.Origin()
@@ -260,6 +269,8 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"PUT /api/v1/media/{id}":    {store.Member, editRecord(s, store.ReplaceMetadata)},
 		"DELETE /api/v1/media/{id}": {store.Admin, withdrawRecord(s, store.WithdrawMedia)},
 		downloadPattern:             {store.Viewer, s.download},
+		thumbnailPattern:            {store.Viewer, s.preview},
+		previewPattern:              {store.Viewer, s.preview},
 
 		"GET /api/v1/vehicles/{id}/media-attachments": {store.Viewer, listHistory(s, store.AttachmentHistory, attachmentPage)},
 		"POST /api/v1/media-attachments":              {store.Member, createRecord(s, store.CreateAttachment)},
@@ -312,7 +323,7 @@ func apiHandler(next http.Handler) http.HandlerFunc {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		// Transfers have independent socket and database budgets.
 		switch r.Pattern {
-		case uploadPattern, downloadPattern, siteUploadPattern, pictureUploadPattern:
+		case uploadPattern, downloadPattern, thumbnailPattern, previewPattern, siteUploadPattern, pictureUploadPattern:
 		default:
 			ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
 			defer cancel()

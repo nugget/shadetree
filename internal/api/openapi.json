@@ -2954,6 +2954,10 @@
         ],
         "type": "object"
       },
+      "MediaPreview": {
+        "format": "binary",
+        "type": "string"
+      },
       "MediaUpload": {
         "additionalProperties": false,
         "properties": {
@@ -18193,6 +18197,120 @@
                 }
               }
             }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/media/{id}/thumbnail": {
+      "get": {
+        "operationId": "getMediaThumbnail",
+        "tags": [
+          "Media"
+        ],
+        "summary": "Get a thumbnail of an original",
+        "description": "Returns a JPEG up to 320 pixels on the long edge. PDFs show the first page only. Download the original for all pages, embedded metadata and the full resolution. If rendering fails temporarily, retry later.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000005"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rendered JPEG with embedded metadata removed.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Rendering is disabled or this original has no usable preview."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/media/{id}/preview": {
+      "get": {
+        "operationId": "getMediaPreview",
+        "tags": [
+          "Media"
+        ],
+        "summary": "Get a preview of an original",
+        "description": "Returns a JPEG up to 2048 pixels on the long edge. PDFs show the first page only. Download the original for all pages, embedded metadata and the full resolution. If rendering fails temporarily, retry later.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Record ID from a history entry or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000005"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rendered JPEG with embedded metadata removed.",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/MediaPreview"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "Rendering is disabled or this original has no usable preview."
           },
           "400": {
             "$ref": "#/components/responses/BadRequest"

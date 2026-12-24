@@ -14,6 +14,7 @@ import (
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/fuel"
+	"github.com/nugget/shadetree/internal/preview"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -32,6 +33,11 @@ const (
 
 // Exercise ordinary user tokens with a login that cannot become the owner.
 func historyFixture(t *testing.T) (http.Handler, *pgxpool.Pool, string, string) {
+	t.Helper()
+	return historyWithPreviews(t, nil)
+}
+
+func historyWithPreviews(t *testing.T, previews *preview.Client) (http.Handler, *pgxpool.Pool, string, string) {
 	t.Helper()
 	ctx := t.Context()
 	a := dbtest.NewArchive(t)
@@ -60,7 +66,7 @@ func historyFixture(t *testing.T) (http.Handler, *pgxpool.Pool, string, string) 
 	if err := store.CheckAccess(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	return New(db, logger), owner, tech, editor
+	return NewWithPreviews(db, logger, nil, previews), owner, tech, editor
 }
 
 func createdID(t *testing.T, h http.Handler, collection, token, key, body string) string {

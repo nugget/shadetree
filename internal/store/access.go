@@ -38,7 +38,7 @@ func checkNonOwner(ctx context.Context, db *pgxpool.Pool) error {
 }
 
 // CheckAccess verifies the application pool has the required privileges
-// for authentication, user administration, site settings, preferences, fleet summaries, profiles, history,
+// for authentication, user administration, site settings, preferences, profile pictures, fleet summaries, profiles, history,
 // media and retry receipts. Call it after [database.CheckLogin] and
 // [database.RequireCurrent] before serving.
 func CheckAccess(ctx context.Context, db *pgxpool.Pool) error {

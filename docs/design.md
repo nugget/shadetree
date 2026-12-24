@@ -80,6 +80,8 @@ extends the original installation row with contact fields and public artwork.
 grants access to account profiles and records which administrator issued a link.
 [Session labels](../internal/database/migrations/0022_session_name.sql)
 allow the application login to update the name of a signed-in browser.
+[Profile pictures](../internal/database/migrations/0023_profile_pictures.sql)
+add one optional PNG per user and expose its availability in the technician directory.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -192,7 +194,7 @@ describes who performed work and carries no additional permissions.
 
 | Role | Access |
 | --- | --- |
-| `viewer` | Read the shared archive, including private fields and downloads. Edit personal preferences. |
+| `viewer` | Read the shared archive, including private fields and downloads. Edit your own profile picture and preferences. |
 | `member` | Also create and correct records, upload files and attach them. |
 | `admin` | Member access, plus managing accounts, editing workshop settings and artwork, listing uploads and withdrawing records. |
 
@@ -220,7 +222,8 @@ a profile with `username`, optional `display_name` and `role`. The response
 contains the account ID and a `Location` header. A retry returns the
 same ID. The username is unique and case-sensitive.
 
-GET `/{id}` returns the profile, `has_passkey` and an ETag. A disabled account
+GET `/{id}` returns the profile, `has_passkey`, an optional
+[`picture_url`](#profile-pictures) and an ETag. A disabled account
 includes a `disabled` timestamp. A live `pending_link` includes its ID,
 expiry, recovery flag and issuing administrator ID when issued by the API.
 Send that ETag in `If-Match` for every operation below. Re-read after a
@@ -388,13 +391,37 @@ Revocation invalidates sessions on the server. Sign-out and passkey revocation
 leave cookies untouched so a late response cannot clear a newer sign-in in
 another tab. The next sign-in replaces the unusable cookie.
 
+### Profile pictures
+
+All roles can set their own profile picture. Anyone signed in can see it.
+When a picture is available, `GET /api/v1/me`, the technician directory and
+the administrator's user list and detail responses include `picture_url`.
+Fetch this same-origin path (`/api/v1/users/{id}/picture`) with the usual
+API credentials. A browser needs the session ID header as well as the
+cookie. The path returns 404 if the picture is gone or the account is
+disabled. Re-enabling the account restores access to the saved picture.
+
+1. GET `/api/v1/me/picture`. The response contains the PNG (200) or an
+   empty body (204) if you have no picture. Both include a quoted `ETag`.
+2. PUT a square PNG to the same path with `Content-Type: image/png` and
+   that tag in `If-Match`. Each side can be up to 2048 pixels. Both the
+   upload and the re-encoded PNG must fit in 2 MiB. To remove the picture,
+   send DELETE with `If-Match` and no body.
+3. Success returns 204. Read the picture again for its current tag.
+   A missing tag returns 428. A stale tag returns 412. Check the current
+   picture before retrying.
+
+The server saves only the re-encoded PNG. Replacement and removal discard
+the previous image. Keep the source separately. Profile pictures never
+appear in public site artwork or the archive upload list.
+
 ### Personal preferences
 
-`GET /api/v1/me` returns the authenticated account's stable `id` and
-current `role`. Use the installation URL and account ID together to key
-local state across token changes. All three roles can read and change
-their own preferences. The server takes the account ID only from the
-authenticated request.
+`GET /api/v1/me` returns the authenticated account's stable `id`, current
+`role` and optional [`picture_url`](#profile-pictures). Use the installation
+URL and account ID together to key local state across token changes.
+All three roles can read and change their own preferences. The server
+takes the account ID only from the authenticated request.
 
 `GET /api/v1/me/preferences` returns the effective choices and a quoted
 `ETag`. A new account receives the following defaults.

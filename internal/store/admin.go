@@ -22,7 +22,7 @@ var ErrAccountConflict = errors.New("account operation conflicts with current st
 // Never project preferences, handles, credential material or link secrets.
 const userQuery = `SELECT u.id, ` + userProfileColumns + `, u.disabled,
     EXISTS (SELECT FROM public.passkeys WHERE user_id=u.id AND revoked IS NULL),
-    p.id,p.recovery,p.expires,p.issued_by
+    p.id,p.recovery,p.expires,p.issued_by,u.profile_picture IS NOT NULL
     FROM public.users u LEFT JOIN (
         SELECT user_id,id,recovery,expires,issued_by FROM public.provisioning_tokens WHERE ` + liveLink + `
     ) p ON p.user_id=u.id`
@@ -30,13 +30,15 @@ const userQuery = `SELECT u.id, ` + userProfileColumns + `, u.disabled,
 func scanUser(row pgx.Row) (account.User, error) {
 	var v account.User
 	var link account.PendingLink
+	var hasPicture bool
 	var recovery *bool
 	var expires *time.Time
 	dest := append([]any{&v.ID}, userProfileDest(&v.Profile)...)
-	err := row.Scan(append(dest, &v.Disabled, &v.HasPasskey, &link.ID, &recovery, &expires, &link.IssuedBy)...)
+	err := row.Scan(append(dest, &v.Disabled, &v.HasPasskey, &link.ID, &recovery, &expires, &link.IssuedBy, &hasPicture)...)
 	if err != nil {
 		return account.User{}, err
 	}
+	v.PictureURL = pictureURL(v.ID, hasPicture && v.Disabled == nil)
 	if v.Disabled != nil {
 		v.Disabled = new(v.Disabled.UTC())
 	}
@@ -63,8 +65,8 @@ func Users(ctx context.Context, db *pgxpool.Pool) ([]account.User, error) {
 }
 
 // User returns a single administrator-facing account and the unquoted
-// version of its profile, access state and pending link. Missing IDs
-// return [ErrRecordNotFound].
+// version of its profile, picture path, access state and pending link.
+// The picture bytes have a separate version. Missing IDs return [ErrRecordNotFound].
 func User(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (account.User, string, error) {
 	return readUser(ctx, db, id)
 }
@@ -139,7 +141,7 @@ func CreateUser(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p
 
 // ReplaceUser replaces an enabled profile under the version from [User]. A new
 // username or role cancels links issued for the previous identity. Changes
-// preserve the account ID, disabled state, preferences and credentials.
+// preserve the account ID, picture, disabled state, preferences and credentials.
 func ReplaceUser(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, p account.Profile) error {
 	if err := p.Validate(); err != nil {
 		return err

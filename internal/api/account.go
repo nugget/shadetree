@@ -10,16 +10,21 @@ import (
 )
 
 type accountResponse struct {
-	ID   pgtype.UUID `json:"id"`
-	Role string      `json:"role"`
+	ID         pgtype.UUID `json:"id"`
+	Role       string      `json:"role"`
+	PictureURL string      `json:"picture_url,omitempty"`
 }
 
 func (s server) me(w http.ResponseWriter, r *http.Request, actor store.Actor) {
-	if r.URL.RawQuery != "" || r.ContentLength != 0 || len(r.TransferEncoding) != 0 {
-		s.fail(r.Context(), w, http.StatusBadRequest)
+	if !s.emptyRequest(w, r) {
 		return
 	}
-	s.write(r.Context(), w, http.StatusOK, accountResponse{actor.ID, string(actor.Role)})
+	path, err := store.MyPictureURL(r.Context(), s.db, actor.ID)
+	if err != nil {
+		s.recordError(w, r, "read_my_picture_url", err)
+		return
+	}
+	s.write(r.Context(), w, http.StatusOK, accountResponse{ID: actor.ID, Role: string(actor.Role), PictureURL: path})
 }
 
 func (s server) preferences(w http.ResponseWriter, r *http.Request, actor store.Actor) {

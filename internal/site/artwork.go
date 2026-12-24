@@ -18,7 +18,7 @@ const (
 	Logomark Asset = "logomark"
 	Favicon  Asset = "favicon"
 	AppIcon  Asset = "app-icon"
-	// MaxImageBytes bounds both uploaded and published PNGs.
+	// MaxImageBytes bounds both uploaded and re-encoded PNGs.
 	MaxImageBytes = 2 << 20
 )
 
@@ -47,18 +47,32 @@ func (a Asset) Default() []byte {
 // Prepare decodes a bounded upload and returns a new public PNG containing
 // only pixels. Ancillary metadata and trailing bytes never reach clients.
 func (a Asset) Prepare(data []byte) ([]byte, error) {
-	if a.Default() == nil || len(data) > MaxImageBytes {
-		return nil, validation.Error("expected a supported site image up to 2 MiB")
+	if a.Default() == nil {
+		return nil, validation.Error("expected a supported site image")
+	}
+	return preparePNG(data, a != Logo)
+}
+
+// PrepareProfilePicture returns a new square PNG containing only pixels.
+// Both the upload and the result must fit in [MaxImageBytes]. Neither side
+// may exceed 2048 pixels. Profile pictures have no public asset slot.
+func PrepareProfilePicture(data []byte) ([]byte, error) {
+	return preparePNG(data, true)
+}
+
+func preparePNG(data []byte, square bool) ([]byte, error) {
+	if len(data) > MaxImageBytes {
+		return nil, validation.Error("expected a PNG image up to 2 MiB")
 	}
 	cfg, err := png.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return nil, validation.Error("expected a PNG image")
 	}
 	if cfg.Width > 2048 || cfg.Height > 2048 {
-		return nil, validation.Error("site images may be at most 2048 pixels on each side")
+		return nil, validation.Error("images may be at most 2048 pixels on each side")
 	}
-	if a != Logo && cfg.Width != cfg.Height {
-		return nil, validation.Error("the logomark, favicon and application icon must be square")
+	if square && cfg.Width != cfg.Height {
+		return nil, validation.Error("expected a square PNG image")
 	}
 	img, err := png.Decode(bytes.NewReader(data))
 	if err != nil {
@@ -66,10 +80,10 @@ func (a Asset) Prepare(data []byte) ([]byte, error) {
 	}
 	var buf bytes.Buffer
 	if err := png.Encode(&buf, img); err != nil {
-		return nil, fmt.Errorf("encode public image: %w", err)
+		return nil, fmt.Errorf("encode PNG image: %w", err)
 	}
 	if buf.Len() > MaxImageBytes {
-		return nil, validation.Error("the published PNG must fit in 2 MiB")
+		return nil, validation.Error("the re-encoded PNG must fit in 2 MiB")
 	}
 	return buf.Bytes(), nil
 }

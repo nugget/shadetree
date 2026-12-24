@@ -104,3 +104,18 @@ func (op *documentedOperation) setRole(role store.Role) {
 	op.Minimum = role
 	op.Responses["403"] = jsontext.Value(`{"$ref":"#/components/responses/Forbidden"}`)
 }
+
+// Check the permission policy independently of the route declarations.
+func expectedMinimum(pattern, input string) store.Role {
+	switch {
+	case pattern == "PATCH "+preferencesPath, pattern == "PUT "+picturePath, pattern == "DELETE "+picturePath:
+		return store.Viewer
+	case strings.HasPrefix(pattern, "DELETE "), strings.Contains(pattern, " "+usersPath),
+		pattern == "GET "+mediaPath, pattern == "PATCH "+settingsPath, pattern == "PUT "+imagePath+"{asset}":
+		return store.Admin
+	case input != "":
+		return store.Member
+	default:
+		return store.Viewer
+	}
+}

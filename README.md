@@ -20,7 +20,8 @@ with a passkey and browse the fleet. Switch vehicles from any page,
 including settings, or select the workshop name to return to the fleet.
 Adjust the vehicle picker's row colors separately in each browser.
 Open a vehicle to see its odometer, registration, last completed work
-and active squawks. [Browse its timeline](docs/install.md#vehicle-history)
+and active squawks. You can start a fillup while the history loads and
+retry a failed section on its own. [Browse the timeline](docs/install.md#vehicle-history)
 by year or record type, or check an import in filing order.
 Open a work record to see the visit's status, services, costs,
 measurements, squawk outcomes and files together.

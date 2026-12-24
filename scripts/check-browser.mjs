@@ -146,6 +146,29 @@ async function checkEdge() {
   if (!await evaluate(`[1, 32, 64].every(y => document.elementFromPoint(0, y)?.closest('#switcher'))`)) {
     throw new Error('Vehicle picker missed the left edge');
   }
+  if (!await evaluate(`[1, 32, 64].every(y =>
+    document.elementFromPoint(document.documentElement.clientWidth - 1, y)?.closest('#avatar'))`)) {
+    throw new Error('Profile menu missed the right edge');
+  }
+}
+
+async function checkMenuAlignment() {
+  if (!await evaluate(`(() => {
+    const menu = document.querySelector('.header-menu:popover-open');
+    const button = document.querySelector('[popovertarget="' + menu.id + '"]');
+    const frame = getComputedStyle(button, '::before');
+    const bounds = menu.getBoundingClientRect();
+    const trigger = button.getBoundingClientRect();
+    const box = css => document.querySelector(css).getBoundingClientRect();
+    const aligned = (a, b) => Math.abs(a - b) < 1;
+    if (!aligned(bounds.top, box('.masthead').bottom)) return false;
+    if (menu.id === 'user-menu') return aligned(bounds.right, trigger.right - parseFloat(frame.right));
+    const icon = box('#switcher :is(.mark, .thumb)');
+    return aligned(bounds.left, trigger.left + parseFloat(frame.left)) &&
+      ['.picker-head .mark', '#choices .thumb'].every(css =>
+        aligned(icon.left, box(css).left) && aligned(icon.width, box(css).width)) &&
+      ['.picker-head a > span', '#choices strong'].every(css => aligned(box('#context').left, box(css).left));
+  })()`)) throw new Error('Header menu and trigger are misaligned');
 }
 
 async function checkCurrentRow() {
@@ -168,6 +191,7 @@ async function openSettingsPicker(name, image) {
   await text('#context', name);
   await click('#switcher');
   await checkCurrentRow();
+  await checkMenuAlignment();
   await text('#picker a[aria-current=true]', name === 'Fleet' ? 'All vehicles' : name);
   await fits('settings vehicle picker');
 }
@@ -249,9 +273,15 @@ async function tapAttachment(name) {
 }
 
 async function checkTouchPicker() {
+  await touch('touchStart', '#avatar');
+  await touch('touchEnd');
+  await visible('#user-menu:popover-open');
+  await checkMenuAlignment();
+  await checkPage('touch profile menu');
   await touch('touchStart', '#switcher');
   await touch('touchEnd');
   await visible('#picker:popover-open');
+  await checkMenuAlignment();
   await touch('touchStart', '#tune');
   await touch('touchEnd');
   await visible('#picker-drawer:not([inert]) #tint');
@@ -583,10 +613,18 @@ async function checkPicker() {
   await checkEdge();
   await visible('#switcher .mark');
   await visible('.toolbar .brand strong');
+  await evaluate("document.querySelector('#avatar').focus()");
+  await press(' ', 32);
+  await visible('#user-menu:popover-open');
+  await checkMenuAlignment();
+  await checkPage('profile menu');
+  await press('Escape', 27);
+  await until('!document.querySelector(":popover-open")', 'dismissed profile menu');
   await evaluate("document.querySelector('#switcher').focus()");
   await click('#switcher');
   await visible('#picker .mark');
   await visible('#picker:popover-open .thumb img');
+  await checkMenuAlignment();
   await checkPage('vehicle picker');
   if (!await evaluate(`[...document.querySelectorAll('#vehicles a')].every((link, i) =>
     link.href === document.querySelectorAll('#choices a')[i]?.href)`)) throw new Error('Picker order differs from fleet');

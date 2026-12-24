@@ -30,8 +30,7 @@
     }
     .sections a[aria-current]::before, .sections a[aria-current]::after {
       content: ''; position: absolute; right: 0; width: var(--corner); height: var(--corner); pointer-events: none;
-      background: radial-gradient(circle at top left, transparent calc(var(--corner) - 1.5px),
-        var(--line) calc(var(--corner) - 1px), var(--line) calc(var(--corner) - .5px), var(--surface) var(--corner));
+      background: var(--inside-corner);
     }
     .sections a[aria-current]::before { bottom: 100%; }
     .sections a[aria-current]::after { top: 100%; transform: scaleY(-1); }

@@ -21,13 +21,13 @@
   <header class="masthead">
     <div class="toolbar">
       <div id="workspace" class="workspace compact-thumbs" hidden>
-        <button id="switcher" class="context switcher" popovertarget="picker" hidden>
+        <button id="switcher" class="menu-trigger switcher" popovertarget="picker" hidden>
           <span class="sr-only">Switch vehicle, selected </span>
           <img class="mark" src="{{.LogomarkURL}}" alt="">
           <span id="context" class="context-label">Fleet</span>
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-        <nav id="picker" class="menu picker" popover aria-label="Switch vehicle">
+        <nav id="picker" class="menu header-menu picker" popover aria-label="Switch vehicle">
           <div class="picker-head">
             <a href="/">
               <img class="mark" src="{{.LogomarkURL}}" alt="">
@@ -64,9 +64,9 @@
         <span class="notifications" role="img" aria-label="Notifications unavailable" title="Notifications aren’t available yet">
           <svg class="icon" viewBox="0 0 32 24" aria-hidden="true"><path d="M10 3h10M15 3v4M2 10v8M2 14h4M6 10h3l3-3h9l3 3v2h2l2-3h2v11h-2l-2-3h-2v2l-2 2h-9l-4-4H6z"/></svg>
         </span>
-        <button id="avatar" class="avatar" popovertarget="user-menu" aria-label="Profile and settings">…</button>
-        <nav id="user-menu" class="menu user-menu" popover aria-label="Profile">
-          <div><strong id="person"></strong><small id="role"></small></div>
+        <button id="avatar" class="menu-trigger" popovertarget="user-menu" aria-label="Profile and settings"><span class="avatar">…</span></button>
+        <nav id="user-menu" class="menu header-menu user-menu" popover aria-label="Profile">
+          <div class="menu-heading"><strong id="person"></strong><small id="role"></small></div>
           <hr>
           <a href="/app/preferences">
             <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2"/></svg>

@@ -11,20 +11,17 @@
     --control: light-dark(#dfdfdf, #474747);
     --knob-fill: white;
     --knob-shadow: 0 1px 5px #0003, 0 0 0 1px #0001;
-    left: .5rem; top: calc(var(--bar-height) + var(--tight)); width: 21rem; max-width: calc(100% - 1rem);
-    max-height: calc(100dvh - var(--bar-height) - var(--space)); padding: var(--tight);
+    left: var(--menu-edge); width: 21rem; border-top-left-radius: 0;
   }
   .picker:popover-open { display: flex; flex-direction: column; }
   .picker-head { flex: none; display: flex; align-items: center; gap: var(--tight); }
-  .picker-head a { flex: 1; min-height: 3.125rem; }
-  .picker a { gap: .7rem; padding: .375rem .7rem; font-size: var(--small); }
+  .picker-head a { flex: 1; min-height: 3.25rem; }
   .picker-check { flex: none; margin-left: auto; width: 1.5625rem; height: 1.5625rem; stroke-width: 2.8; }
   .vehicle-count { margin-left: .2rem; color: var(--quiet); font-size: var(--meta-size); font-weight: 400; white-space: nowrap; }
   .vehicle-choices { overflow-y: auto; max-height: 26rem; overscroll-behavior: contain; scrollbar-width: thin; }
   .vehicle-choices:not(:empty) { margin-top: .25rem; border-top: 1px solid var(--line); padding-top: .2rem; }
   .vehicle-choices a { min-height: 3.5rem; color: var(--ink); background: transparent; }
   .vehicle-choices a + a { margin-top: .1875rem; }
-  .picker a:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
   .vehicle-choices strong { font-weight: var(--strong); }
   .vehicle-choices [aria-current] strong { font-weight: 700; }
   .vehicle-choices small { font-size: var(--caption); line-height: 1.25; margin-top: .1rem; color: var(--detail, var(--quiet)); }

@@ -92,7 +92,7 @@ func (s server) preview(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 		return store.Content(dbctx, s.db, id)
 	})
 	if errors.Is(err, preview.ErrUnavailable) {
-		if ctx.Err() != context.Canceled {
+		if !s.handleCancellation(ctx, w) {
 			s.log.WarnContext(ctx, "renderer unavailable", "route", r.Pattern, "status", http.StatusServiceUnavailable)
 			s.fail(ctx, w, http.StatusServiceUnavailable)
 		}

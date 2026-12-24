@@ -202,7 +202,7 @@ func (s server) readJSON(w http.ResponseWriter, r *http.Request, target any) boo
 	if r.Pattern == replaceSetPattern {
 		limit = store.MaxMeasurementSetBytes
 	}
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, limit))
+	body, err := io.ReadAll(limitedBody(w, r.Body, limit))
 	var large *http.MaxBytesError
 	if errors.As(err, &large) {
 		s.fail(r.Context(), w, http.StatusRequestEntityTooLarge)

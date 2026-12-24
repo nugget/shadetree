@@ -93,7 +93,7 @@ func NewWithPreviews(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site, 
 			mux.Handle(pattern, s.protect(route.mode, route.minimum, route.handle))
 		}
 	}
-	return mux
+	return s.recoverPanics(mux)
 }
 
 type archiveHandler func(http.ResponseWriter, *http.Request, store.Actor)
@@ -326,11 +326,15 @@ func (s server) protect(mode auth.Mode, minimum store.Role, h http.Handler) http
 	}))
 }
 
+func apiHeaders(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+}
+
 func apiHandler(next http.Handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
+		apiHeaders(w)
 		// Transfers have independent socket and database budgets.
 		switch r.Pattern {
 		case uploadPattern, downloadPattern, thumbnailPattern, previewPattern, siteUploadPattern, pictureUploadPattern:
@@ -386,10 +390,33 @@ func (s server) vehicles(w http.ResponseWriter, r *http.Request, _ store.Actor) 
 	s.write(r.Context(), w, http.StatusOK, fleetResponse{list})
 }
 
+type shutdownKey struct{}
+
+// WithServerShutdown marks the server lifetime in [http.Server.BaseContext].
+// Requests canceled by shutdown may still have a connected client waiting
+// for a response. A client disconnect cancels only the child request.
+func WithServerShutdown(ctx context.Context) context.Context {
+	return context.WithValue(ctx, shutdownKey{}, ctx.Done())
+}
+
+// Returning silently on shutdown would let net/http send an empty 200.
+func (s server) handleCancellation(ctx context.Context, w http.ResponseWriter) bool {
+	if ctx.Err() != context.Canceled {
+		return false
+	}
+	stopped, _ := ctx.Value(shutdownKey{}).(<-chan struct{})
+	select {
+	case <-stopped:
+		s.fail(ctx, w, http.StatusServiceUnavailable)
+	default:
+		// The client disconnected. There is nobody left to answer.
+	}
+	return true
+}
+
 func (s server) databaseError(w http.ResponseWriter, r *http.Request, operation string, err error) {
 	ctx := r.Context()
-	if errors.Is(ctx.Err(), context.Canceled) {
-		// The client has gone away. Our own deadline still reports a 503.
+	if s.handleCancellation(ctx, w) {
 		return
 	}
 	status := http.StatusInternalServerError

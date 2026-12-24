@@ -284,6 +284,9 @@ commit messages, pull requests, issues, and release notes.
 - Return only fixed `validation.Error` messages in 422 details. Log the
   registered route pattern, operation, status and SQLSTATE for database
   failures. Never log a raw driver error or request URL.
+  Distinguish server shutdown from a client disconnect. Return 503 for
+  interrupted database work and previews. On handler panic, log code
+  locations without arguments or panic values. Abort a started response.
 - Keep secrets, session tokens, connection strings, VINs, plates, locations,
   request bodies, and documents' text, titles, and file names out of logs.
 - Never commit real LubeLogger or Road Trip exports, receipts, photos, VINs,

@@ -130,7 +130,7 @@ func (l serverLog) Write(p []byte) (int, error) {
 func runServer(ctx context.Context, ln net.Listener, handler http.Handler, logger *slog.Logger) error {
 	srv := &http.Server{
 		Handler:           handler,
-		BaseContext:       func(net.Listener) context.Context { return ctx },
+		BaseContext:       func(net.Listener) context.Context { return api.WithServerShutdown(ctx) },
 		ErrorLog:          log.New(serverLog{logger}, "", 0),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,

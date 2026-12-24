@@ -28,11 +28,11 @@ type Overview struct {
 // registration coverage and the same priority order as [SquawkQueue].
 // It returns [ErrRecordNotFound] for a missing or withdrawn vehicle.
 func VehicleOverview(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (Overview, error) {
-	const query = latestMeter + `
+	const query = `
 SELECT calendar.evaluated_on,m.reading,m.unit,m.observed_on,
     w.completed_on,coalesce(left(w.summary,100),''),n.coverage_status,n.current_expires_on,n.renew_by
 FROM public.vehicles v CROSS JOIN public.workshop_calendar calendar
-LEFT JOIN latest m ON m.vehicle_id=v.id
+LEFT JOIN public.latest_odometer m ON m.vehicle_id=v.id
 LEFT JOIN LATERAL (
     SELECT completed_on,summary FROM public.work_records
     WHERE vehicle_id=v.id AND deleted IS NULL AND completed_on<=calendar.evaluated_on

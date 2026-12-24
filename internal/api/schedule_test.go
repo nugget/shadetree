@@ -180,7 +180,8 @@ func TestMilestones(t *testing.T) {
 	check(rolling, "due", "14200.0000")
 	request(t, h, 204, "PUT", readingPath+"/"+meter, member, workTag(t, h, readingPath+"/"+meter, member), workVehicle+`"observed_on":"2026-01-03","reading":14201,"unit":"mi"}`)
 	check(rolling, "overdue", "14200.0000")
-	conflict := readingPath + "/" + add(12, readingPath, workVehicle+`"observed_on":"2026-01-03","reading":14202,"unit":"mi"}`)
+	conflict := readingPath + "/" + add(12, readingPath, workVehicle+
+		`"observed_on":"2026-01-03","observed_at":"2026-01-03T17:00:00Z","reading":14202,"unit":"mi"}`)
 	check(rolling, "unknown", "14200.0000")
 	request(t, h, 204, "DELETE", conflict, admin, workTag(t, h, conflict, admin), "")
 	check(rolling, "overdue", "14200.0000")

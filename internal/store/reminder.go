@@ -31,33 +31,16 @@ type ServiceReminder struct {
 	work.Deadline
 }
 
-// Like wheel mileage, compare timed readings by instant and date-only
-// readings by day. An import order cannot break a tie. Identical readings
-// on the same day are sufficient even if their order is unknown.
-const latestMeter = `WITH meters AS (
-    SELECT vehicle_id,observed_on,observed_at,reading,unit,
-        max(observed_at) OVER by_car AS last_instant,
-        max(observed_on) FILTER (WHERE observed_at IS NULL) OVER by_car AS untimed_day,
-        max(observed_on) FILTER (WHERE observed_at IS NOT NULL) OVER by_car AS timed_day
-    FROM public.odometer_readings WHERE deleted IS NULL AND observed_on<=(SELECT evaluated_on FROM public.workshop_calendar)
-    WINDOW by_car AS (PARTITION BY vehicle_id)
-), latest AS (
-    SELECT vehicle_id,max(observed_on) AS observed_on,max(reading) AS reading,max(unit) AS unit
-    FROM meters WHERE (observed_at=last_instant AND (untimed_day IS NULL OR observed_on>=untimed_day))
-        OR (observed_at IS NULL AND observed_on=untimed_day AND (timed_day IS NULL OR observed_on>=timed_day))
-    GROUP BY vehicle_id HAVING count(DISTINCT (reading,unit))=1
-)`
-
 // Group same-day rolling credits so conflicting meter values leave only
 // the calendar baseline. Fixed credit follows the highest milestone.
-const reminderQuery = latestMeter + `
+const reminderQuery = `
 SELECT p.id,` + scheduleColumns + `,v.display_name,k.name,calendar.evaluated_on,v.first_in_service_on,
     credit.id,credit.completed_on,credit.occurrence,credit.reading,credit.unit,m.reading,m.unit,m.observed_on
 FROM public.service_schedules p
 CROSS JOIN public.workshop_calendar calendar
 JOIN public.vehicles v ON v.id=p.vehicle_id
 JOIN public.services k ON k.id=p.service_id
-LEFT JOIN latest m ON m.vehicle_id=p.vehicle_id
+LEFT JOIN public.latest_odometer m ON m.vehicle_id=p.vehicle_id
 LEFT JOIN LATERAL (
     SELECT CASE WHEN count(*)=1 THEN (array_agg(w.id))[1] END AS id,w.completed_on,
         CASE WHEN p.schedule_kind<>'rolling' THEN l.occurrence END AS occurrence,

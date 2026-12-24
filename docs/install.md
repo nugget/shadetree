@@ -43,8 +43,11 @@ For an archive on the current schema, choose how to follow
 
 Publishing an image leaves running containers alone. For a stack using
 `SHADETREE_IMAGE`, set it to `ghcr.io/nugget/shadetree:latest` once, then
-pull the image and redeploy when ready. Run `/shadetree version` inside
-the new container to check the revision.
+pull the image and redeploy when ready. To check the revision, read the
+`starting` event at the top of the container log, open **Site settings →
+About** as an administrator, or run `/shadetree version` inside the new
+container. The About page links the release notes for a release tag and
+the commit for any build.
 
 Back up before upgrading. Either channel can [apply migrations at
 startup](#upgrading-a-rewrite-database). An older image can refuse a

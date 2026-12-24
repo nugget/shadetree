@@ -29,6 +29,9 @@ type server struct {
 	access   *auth.Middleware
 	web      *webAuth
 	previews *preview.Client
+	// started is when the handler was built, just before the server
+	// listens. It carries a monotonic reading for the reported uptime.
+	started time.Time
 }
 
 type fleetResponse struct {
@@ -49,8 +52,8 @@ type errorResponse struct {
 // Every enabled account with a token can read the archive, download originals
 // and edit its own preferences and profile picture. Members and administrators
 // can create or edit archive records and upload originals. Only administrators
-// can list uploads, withdraw records or manage accounts, site settings
-// and artwork. Issuing enrollment links requires [NewWithSite] and an origin.
+// can list uploads, withdraw records, manage accounts, site settings
+// and artwork, or read which build is running and since when. Issuing enrollment links requires [NewWithSite] and an origin.
 // Site names, the accent color, public images and the API reference require
 // no token. Workshop contact details require authentication.
 // The probe accepts only loopback peers
@@ -71,7 +74,7 @@ func NewWithSite(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site) http
 // With a nil client, visible originals return 204 on both preview routes.
 // Each preview has 20 seconds for work including the queue and renderer.
 func NewWithPreviews(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site, previews *preview.Client) http.Handler {
-	s := server{db: db, log: logger, previews: previews}
+	s := server{db: db, log: logger, previews: previews, started: time.Now()}
 	var origin string
 	if site != nil {
 		origin = site.Origin()
@@ -128,6 +131,7 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 	sets, wheels, tires, mountings := store.WheelSets(), store.Wheels(), store.Tires(), store.Mountings()
 	services, workshops, metrics := store.Services(), store.Workshops(), store.Metrics()
 	return map[string]archiveRoute{
+		"GET /api/v1/admin/about":                         {store.Admin, s.about},
 		"GET /api/v1/admin/users":                         {store.Admin, s.users},
 		"POST /api/v1/admin/users":                        {store.Admin, createRecord(s, store.CreateUser)},
 		"GET /api/v1/admin/users/{id}":                    {store.Admin, readRecord(s, store.User)},

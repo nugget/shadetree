@@ -1,6 +1,7 @@
 // Package buildinfo identifies the running Shadetree binary: its version,
 // the commit and branch it was built from, when and by whom it was built,
-// and the Go toolchain and platform that built it.
+// where its source is published, and the Go toolchain and platform that
+// built it.
 //
 // # Stamping
 //
@@ -11,10 +12,12 @@
 //
 // Published images use the release tag or sha- followed by the full commit
 // ID as Version. They set Revision to the commit, Branch to main, BuildDate
-// to when the build ran and BuildUser to the runner's user@host.
+// to when the build ran, BuildUser to the runner's user@host and Source to
+// the repository's web address on whichever forge published it.
 // A local build from the justfile sets Version from
 // scripts/describe, such as v0.0.1-3-gabc1234-dirty, and the rest from the
-// checkout and the machine, leaving Branch empty when HEAD is detached. A
+// checkout and the machine, taking Source from origin and leaving Branch
+// empty when HEAD is detached. A
 // plain go build sets none of them, so [Read] falls back to what the go
 // command stamped: the module version and the VCS revision and modified
 // flag.
@@ -45,6 +48,10 @@ var (
 	BuildDate string
 	// BuildUser is who built the binary, as user@host.
 	BuildUser string
+	// Source is the repository's web address without credentials, such as
+	// https://forge.example/owner/shadetree. It names no forge of its own,
+	// so a move to another host needs no code change.
+	Source string
 )
 
 // Info is the build identity printed by `shadetree version`. Empty strings
@@ -68,6 +75,8 @@ type Info struct {
 	BuildDate time.Time `json:"build_date,omitzero"`
 	// BuildUser is who built the binary, as user@host.
 	BuildUser string `json:"build_user,omitempty"`
+	// Source is the repository's web address.
+	Source string `json:"source,omitempty"`
 	// GoVersion is the Go toolchain that built the binary, such as go1.27.4.
 	GoVersion string `json:"go_version"`
 	// Platform is the operating system and architecture the binary runs on,
@@ -77,14 +86,14 @@ type Info struct {
 
 // Read returns the running binary's identity. A link-time variable that a
 // build set wins over what the go command stamped. Without either, Version
-// is "dev", Revision, Branch, and BuildUser are empty, and BuildDate is
+// is "dev", Revision, Branch, BuildUser and Source are empty, and BuildDate is
 // zero. A BuildDate stamp that isn't RFC 3339 is unknown too, rather than
 // a guess. Modified is true when the go command stamped uncommitted changes
 // or the version ends in -dirty, as scripts/describe writes it.
 func Read() Info {
 	stamped, _ := debug.ReadBuildInfo()
 	return read(stamped, Info{Version: Version, Revision: Revision, Branch: Branch, BuildDate: parseDate(BuildDate),
-		BuildUser: BuildUser})
+		BuildUser: BuildUser, Source: Source})
 }
 
 // parseDate reads a BuildDate stamp as an instant in UTC, or the zero time
@@ -139,6 +148,7 @@ func (i Info) LogValue() slog.Value {
 		attrs = append(attrs, slog.Time("build_date", i.BuildDate))
 	}
 	attrs = appendKnown(attrs, "build_user", i.BuildUser)
+	attrs = appendKnown(attrs, "source", i.Source)
 	attrs = append(attrs, slog.String("go_version", i.GoVersion), slog.String("platform", i.Platform))
 	return slog.GroupValue(attrs...)
 }

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/api"
+	"github.com/nugget/shadetree/internal/buildinfo"
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/preview"
 	"github.com/nugget/shadetree/internal/store"
@@ -66,7 +67,10 @@ func health(ctx context.Context, getenv func(string) string) error {
 	return nil
 }
 
+// Name the build before any check that can refuse startup, so a failed
+// deploy's logs say which binary failed.
 func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string, autoMigrate bool) error {
+	logger.InfoContext(ctx, "starting", "build", buildinfo.Read())
 	addr, err := listenAddress(getenv)
 	if err != nil {
 		return err

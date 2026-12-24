@@ -33,6 +33,7 @@ func addWheelSchemas(t *testing.T, schemas map[string]any) {
 		"Wheels":              reflect.TypeFor[wheelsResponse](),
 		"Tires":               reflect.TypeFor[tiresResponse](),
 		"TireMountings":       reflect.TypeFor[mountingsResponse](),
+		"MountingHistory":     reflect.TypeFor[mountingHistoryResponse](),
 		"WheelChangeHistory":  reflect.TypeFor[wheelChangesResponse](),
 		"InstallationHistory": reflect.TypeFor[installationsResponse](),
 		"TireMileageList":     reflect.TypeFor[tireMileageResponse](),
@@ -68,6 +69,10 @@ func wheelListSchema(t *testing.T, typ reflect.Type) map[string]any {
 
 func describeWheelField(typ reflect.Type, name string, prop map[string]any, direction schemaDirection) {
 	switch name {
+	case "tire_mountings":
+		if typ == reflect.TypeFor[mountingHistoryResponse]() {
+			prop["maxItems"] = store.HistoryPageSize
+		}
 	case "work_record_service_id":
 		prop["description"] = "Individual performed service ID from the vehicle's service credits."
 	case "positions":

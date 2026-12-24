@@ -1,0 +1,73 @@
+package api
+
+import (
+	"reflect"
+	"testing"
+)
+
+func TestOpenAPINullability(t *testing.T) {
+	t.Parallel()
+	schemas := readReference(t).Components.Schemas
+	textOrNull := []any{"string", "null"}
+	unitsOrNull := []any{"mi", "km", nil}
+	for _, tc := range []struct {
+		schema, field string
+		kind          any
+		format        string
+		enum          []any
+	}{
+		{"Account", "role", "string", "", []any{"viewer", "member", "admin"}},
+		{"PreferencePatch", "appearance", textOrNull, "", []any{"system", "light", "dark", nil}},
+		{"PreferencePatch", "vehicle_sort", textOrNull, "", []any{"alphabetical", "recent", "custom", nil}},
+		{"PreferencePatch", "vehicle_order", []any{"array", "null"}, "", nil},
+		{"Preferences", "vehicle_order", "array", "", nil},
+		{"RegistrationInput", "starts_on", textOrNull, "date", nil},
+		{"Registration", "expires_on", "string", "date", nil},
+		{"RegistrationRenewal", "days_until_renewal", "integer", "int32", nil},
+		{"AttachmentInput", "registration_id", textOrNull, "uuid", nil},
+		{"EventInput", "planned_start_on", textOrNull, "date", nil},
+		{"LogbookInput", "occurred_at", textOrNull, "date-time", nil},
+		{"NewSquawk", "event_phase", textOrNull, "", []any{"pre", "post", nil}},
+		{"AttachmentInput", "logbook_entry_id", textOrNull, "uuid", nil},
+		{"AttachmentInput", "event_id", textOrNull, "uuid", nil},
+		{"ReadingInput", "observed_at", textOrNull, "date-time", nil},
+		{"ReadingInput", "unit", "string", "", []any{"mi", "km"}},
+		{"NewFill", "card_present", []any{"boolean", "null"}, "", nil},
+		{"NewFill", "odometer", []any{"object", "null"}, "", nil},
+		{"NewFill", "cost", []any{"number", "null"}, "", nil},
+		{"FillReplacement", "odometer_reading_id", textOrNull, "uuid", nil},
+		{"FuelFill", "volume", "number", "", nil},
+		{"Measurement", "unit", "string", "", nil},
+		{"NewMeasurement", "unit", textOrNull, "", nil},
+		{"NewMeasurement", "value", []any{"number", "null"}, "", nil},
+		{"MeasurementInput", "id", textOrNull, "uuid", nil},
+		{"Measurement", "boolean_value", "boolean", "", nil},
+		{"Metric", "result_kind", "string", "", []any{"numeric", "boolean"}},
+		{"FillEntry", "unit_price", "number", "", nil},
+		{"NewVehicle", "make", textOrNull, "", nil},
+		{"NewVehicle", "model_year", []any{"integer", "null"}, "", nil},
+		{"NewVehicle", "acquired_on", textOrNull, "date", nil},
+		{"NewVehicle", "odometer_unit", textOrNull, "", unitsOrNull},
+		{"NewVehicle", "display_color", textOrNull, "", nil},
+		{"VehicleReplacement", "thumbnail_attachment_id", textOrNull, "uuid", nil},
+		{"VehicleSummary", "display_color", "string", "", nil},
+		{"VehicleSummary", "thumbnail_attachment_id", "string", "uuid", nil},
+		{"VehicleSummary", "thumbnail_media_id", "string", "uuid", nil},
+		{"VehicleReplacement", "odometer_unit", textOrNull, "", unitsOrNull},
+		{"VehicleReplacement", "odometer_in_id", textOrNull, "uuid", nil},
+		{"VehicleReplacement", "odometer_out_id", textOrNull, "uuid", nil},
+		{"VehicleReplacement", "display_name", "string", "", nil},
+		{"Vehicle", "odometer_in_id", "string", "uuid", nil},
+		{"VehicleSummary", "odometer_unit", "string", "", []any{"mi", "km"}},
+	} {
+		prop := schemas[tc.schema].Properties[tc.field]
+		if !reflect.DeepEqual(prop.Type, tc.kind) || prop.Format != tc.format || !reflect.DeepEqual(prop.Enum, tc.enum) {
+			t.Errorf("%s.%s = %+v, want type %v, format %q and enum %v", tc.schema, tc.field, prop, tc.kind, tc.format, tc.enum)
+		}
+	}
+	for _, name := range []string{"odometer_in_id", "odometer_out_id", "thumbnail_attachment_id", "thumbnail_media_id"} {
+		if _, ok := schemas["NewVehicle"].Properties[name]; ok {
+			t.Errorf("creation must omit %s", name)
+		}
+	}
+}

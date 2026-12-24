@@ -42,16 +42,19 @@ func setDest(s *measurement.Set) []any {
 	return append(observationDest(&s.Observation), &s.Readings)
 }
 
+const measurementOrder = " ORDER BY s.observed_on DESC,s.observed_at DESC NULLS LAST,s.id DESC LIMIT $2 OFFSET $3"
+
+func scanMeasurement(row pgx.CollectableRow) (MeasurementEntry, error) {
+	var entry MeasurementEntry
+	err := row.Scan(append([]any{&entry.ID}, setDest(&entry.Set)...)...)
+	return entry, err
+}
+
 // MeasurementHistory lists up to [HistoryPageSize] observations in descending
 // local day, instant and ID order. A nil next offset marks the last page.
 func MeasurementHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]MeasurementEntry, *int, error) {
-	const query = "SELECT s.id," + setColumns + visibleSets + ` AND s.vehicle_id=$1
-        ORDER BY s.observed_on DESC,s.observed_at DESC NULLS LAST,s.id DESC LIMIT $2 OFFSET $3`
-	return historyPage(ctx, db, vehicleID, offset, query, func(row pgx.CollectableRow) (MeasurementEntry, error) {
-		var entry MeasurementEntry
-		err := row.Scan(append([]any{&entry.ID}, setDest(&entry.Set)...)...)
-		return entry, err
-	})
+	const query = "SELECT s.id," + setColumns + visibleSets + " AND s.vehicle_id=$1" + measurementOrder
+	return historyPage(ctx, db, vehicleID, offset, query, scanMeasurement)
 }
 
 // MeasurementSet returns an observation with stable result IDs and a version

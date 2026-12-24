@@ -851,6 +851,24 @@ async function checkFuelEntry() {
       !tripCheck([{...earlier, odometer_reading:null}, earlier], date, 'mi', 150).trip &&
       !tripCheck([{...earlier, filled_at:null}], date, 'mi', 150).trip;
   })`)) throw new Error('Trip compared an ambiguous, missing or future reading');
+  if (!await evaluate(`import('/app/fill-checks.js').then(({tripCheck}) => {
+    const fill = (day, reading, time) => {
+      const filled_on = '2026-01-0' + day;
+      return {filled_on, filled_at: time && filled_on + 'T' + time,
+        odometer_reading: {observed_on: filled_on, unit: 'mi', reading}};
+    };
+    const recent = [fill(7, 650), fill(6, 550), fill(5, 450), fill(4, 350)];
+    const tied = [fill(3, 340, '08:00:00Z'), fill(3, 330, '02:00:00-06:00')];
+    const check = fills => tripCheck(fills, {filled_on:'2026-01-08'}, 'mi', 800);
+    // Three reliable 100 mi trips. Counting the three short intervals
+    // around the tie would bring the median to 55 and flag a 150 mi trip.
+    const result = check([...recent, ...tied, fill(2, 320)]);
+    const timed = [fill(3, 250, '08:00:00Z'), fill(3, 150, '07:00:00Z')];
+    return !result.warning && result.baseline.includes('Typical trip 100 mi') &&
+      !check([...recent.slice(1), ...tied, fill(2, 320)]).baseline.includes('Typical trip') &&
+      check([recent[3], ...timed, fill(2, 50)]).baseline.includes('Typical trip 100 mi') &&
+      !check(tied).trip;
+  })`)) failures.add('Tied fillups changed the trip estimate or warning');
   await text('#baseline', '200 mi');
   // Tap from the initial viewport. Forcing the already visible grade to
   // the center scrolls the back link partway behind the sticky header.

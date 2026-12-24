@@ -10,15 +10,18 @@ function reading(fill, unit) {
   return unit === 'km' ? meter.reading * 1.609344 : meter.reading / 1.609344;
 }
 
-// Do not bridge missing observations, known gaps or ambiguous same-day
-// purchases. The median keeps a single transcription error from setting
-// expectations for the next several stops.
+function ambiguous(a, b) {
+  return a.filled_on === b.filled_on &&
+    (!a.filled_at || !b.filled_at || Date.parse(a.filled_at) === Date.parse(b.filled_at));
+}
+
+// The median keeps a single transcription error from setting expectations
+// for the next several stops.
 function typical(fills, unit) {
   const trips = [];
   for (let i = 1; i < fills.length && trips.length < 12; i++) {
     const newer = fills[i - 1], older = fills[i];
-    if (newer.partial || older.partial || newer.fuel_economy_reset ||
-        (newer.filled_on === older.filled_on && (!newer.filled_at || !older.filled_at))) continue;
+    if (!newer || !older || newer.partial || older.partial || newer.fuel_economy_reset) continue;
     const trip = reading(newer, unit) - reading(older, unit);
     if (trip > 0) trips.push(trip);
   }
@@ -31,21 +34,21 @@ function typical(fills, unit) {
 export function tripCheck(recent, date, unit, value, gap, typing = false) {
   if (!recent) return {baseline: 'Checking recent fillups…'};
   const past = recent.filter(fill => fill.filled_on <= date.filled_on);
-  const sameDay = past.filter(fill => fill.filled_on === date.filled_on);
-  if (sameDay.some(fill => !date.filled_at || !fill.filled_at || Date.parse(fill.filled_at) === Date.parse(date.filled_at))) {
+  if (past.some(fill => ambiguous(date, fill))) {
     return {baseline: 'Same-day fillups need times to compare.'};
   }
   const fills = past.filter(fill => fill.filled_on < date.filled_on || Date.parse(fill.filled_at) < Date.parse(date.filled_at));
-  const last = fills[0];
-  if (!last) return {baseline: 'No earlier fillup in recent history.'};
-  if (fills.slice(1).some(fill => fill.filled_on === last.filled_on &&
-      (!fill.filled_at || !last.filled_at || fill.filled_at === last.filled_at))) {
-    return {baseline: 'Previous fillups have no clear order.'};
-  }
+  if (!fills.length) return {baseline: 'No earlier fillup in recent history.'};
+  // Keep an empty slot for each ambiguous purchase. Neither neighboring
+  // trip has a reliable endpoint, and dropping the slots would bridge them.
+  const ordered = fills.map((fill, i) =>
+    fills.some((other, j) => i !== j && ambiguous(fill, other)) ? null : fill);
+  const last = ordered[0];
+  if (!last) return {baseline: 'Previous fillups have no clear order.'};
   const previous = reading(last, unit);
   if (previous == null) return {baseline: unit ? 'No matching odometer at the previous fillup.' : 'Choose a distance unit below.'};
   const format = value => distance.format(value) + ' ' + unit;
-  const median = typical(fills, unit);
+  const median = typical(ordered, unit);
   const baseline = 'Last fill ' + format(previous) + (median ? ' · Typical trip ' + format(median) : ' · ' + describeFill(last).day);
   // Avoid announcing a rollback on each of the first few keystrokes.
   if (!Number.isFinite(value) || (typing && value < 10 ** Math.floor(Math.log10(previous)))) return {baseline};

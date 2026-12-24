@@ -980,8 +980,10 @@ browser ignores known accuracy radii over 100 m for nearby matches.
 It loads no map tiles and calls no station lookup service.
 
 Trip distance uses the immediately preceding fillup in that page.
-Skip a missing or differently dated reading and ambiguous same-day
-ordering. Convert distance units before subtracting. The typical trip
+Skip a missing or differently dated reading. Same-day purchases need
+distinct instants to establish their order. Exclude trips touching an
+ambiguous purchase without joining the stops on either side.
+Convert distance units before subtracting. The typical trip
 is the median of up to 12 recent positive distances between consecutive
 full tanks with no recorded gap. Require at least three comparisons.
 Warn on an unchanged or decreasing reading. Flag trips above twice the

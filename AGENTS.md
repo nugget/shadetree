@@ -224,6 +224,8 @@ commit messages, pull requests, issues, and release notes.
   and links, and resume writes only on explicit action. Let the user
   choose photo metadata and never invent a missing capture offset.
   Preserve the opening time and source zone across draft restores.
+  Retain a fresh revision after completion or discard to block stale
+  tabs. Exclude trips touching a fillup with ambiguous ordering.
   Keep trip warnings advisory and late suggestions from replacing edits.
 - A visit owns its performed services, participating accounts and squawk
   outcomes. Save them together. Credit only completed work. Preserve retired

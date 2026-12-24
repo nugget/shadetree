@@ -226,6 +226,28 @@ async function touch(type, css) {
   await call('Input.dispatchTouchEvent', {type, touchPoints: point ? [point] : []});
 }
 
+async function tapAttachment(name) {
+  // The upload redraws the list. Let Chrome paint the scrolled row before
+  // dispatching a physical tap, and check which link will receive it.
+  const target = await evaluate(`(async () => {
+    const label = [...document.querySelectorAll('#files .file-link strong')]
+      .find(node => node.textContent === ${JSON.stringify(name)});
+    if (!label) return null;
+    const link = label.closest('a');
+    link.scrollIntoView({block: 'center', behavior: 'instant'});
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const r = label.getBoundingClientRect();
+    const point = {x: r.left + r.width / 2, y: r.top + r.height / 2};
+    if (!link.contains(document.elementFromPoint(point.x, point.y))) return null;
+    return {point, path: link.pathname};
+  })()`);
+  if (!target) throw new Error('Attachment name is not a visible touch target');
+  await call('Input.dispatchTouchEvent', {type: 'touchStart', touchPoints: [target.point]});
+  await touch('touchEnd');
+  await until('location.pathname === ' + JSON.stringify(target.path), 'attachment navigation');
+  await text('#filename', name);
+}
+
 async function checkTouchPicker() {
   await touch('touchStart', '#switcher');
   await touch('touchEnd');
@@ -1175,6 +1197,8 @@ async function check() {
   await evaluate(`{
     const transfer = new DataTransfer();
     for (const n of ['a', 'b']) transfer.items.add(new File([n], n + '.txt', {type: 'text/plain'}));
+    // The test renderer accepts the PDF signature even with generic upload metadata.
+    transfer.items.add(new File(['%PDF-1.7'], 'receipt.bin', {type: 'application/octet-stream'}));
     document.querySelector('#upload input').files = transfer.files;
     // Lose the first success response after the server saved the attachment.
     const original = window.fetch;
@@ -1191,18 +1215,21 @@ async function check() {
   await text('#upload [role=status]', 'Retry');
   await text('#files', 'a.txt');
   await click('#upload button');
+  await text('#files', 'receipt.bin');
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
-  if (await evaluate("document.querySelectorAll('#files button').length") !== 4) throw new Error('Duplicate attachment');
-  const file = '#files .file-link';
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 5) throw new Error('Duplicate attachment');
   const car = await evaluate('location.href');
-  await evaluate(selector(file) + '.scrollIntoView({block: "center"})');
-  await touch('touchStart', file);
-  await touch('touchEnd');
-  await text('#filename', 'b.txt');
+  await tapAttachment('b.txt');
   await text('#preview-status', 'No preview');
   await visible('#download');
   await checkPage('phone file without preview');
+  await navigate(car);
+  await visible('#files .file-link');
+  await tapAttachment('receipt.bin');
+  await visible('#preview img');
+  await text('#preview-status', 'First page only');
+  await checkPage('phone PDF with generic metadata');
   await navigate(car);
   await visible('#files .file-link');
   await click('#switcher');

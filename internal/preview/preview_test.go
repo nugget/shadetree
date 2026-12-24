@@ -107,7 +107,7 @@ func TestRendererFailure(t *testing.T) {
 			if data, err := c.Get(t.Context(), "id", Thumbnail, load); data != nil || (tc.code == 422 && err != nil) || (tc.code != 422 && !errors.Is(err, ErrUnavailable)) {
 				t.Errorf("unexpected renderer response %v", err)
 			}
-			if data, err := c.Get(t.Context(), "id", Thumbnail, load); err != nil || string(data) != good {
+			if data, err := c.Get(t.Context(), "id", Thumbnail, load); err != nil || data == nil || !data.FirstPage || string(data.JPEG) != good {
 				t.Error("failed request poisoned cache")
 			}
 		})
@@ -136,7 +136,7 @@ func TestConcurrentReads(t *testing.T) {
 				loads.Add(1)
 				return []byte(data), nil
 			})
-			if err != nil || string(got) != data {
+			if err != nil || got == nil || got.FirstPage || string(got.JPEG) != data {
 				t.Error("missing preview")
 			}
 		})
@@ -161,14 +161,14 @@ func TestCacheLimits(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := range maxEntries + 1 {
-		c.remember(key{strconv.Itoa(i), Thumbnail}, []byte{1})
+		c.remember(key{strconv.Itoa(i), Thumbnail}, &Image{JPEG: []byte{1}})
 	}
 	if len(c.images) != maxEntries || c.Cached("0", Thumbnail) != nil {
 		t.Error("entry limit not enforced")
 	}
 	backing := make([]byte, MaxJPEG)
 	for i := range maxBytes/MaxJPEG + 1 {
-		c.remember(key{strconv.Itoa(i), Detail}, backing[:1])
+		c.remember(key{strconv.Itoa(i), Detail}, &Image{JPEG: backing[:1]})
 	}
 	if c.used != maxBytes || len(c.images) != maxBytes/MaxJPEG || c.Cached("0", Detail) != nil {
 		t.Error("memory limit not enforced")

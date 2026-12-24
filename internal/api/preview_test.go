@@ -100,6 +100,29 @@ func TestPreviewAccess(t *testing.T) {
 	}
 }
 
+func TestPreviewPageUsesOriginalBytes(t *testing.T) {
+	t.Parallel()
+	var renders atomic.Int32
+	h, _, member, _ := historyWithPreviews(t, testRenderer(t, func(*http.Request) { renders.Add(1) }))
+	for _, tc := range []struct{ key, content, name, mime, page string }{
+		{testKey, "%PDF-1.7", "receipt.bin", "application/octet-stream", "1"},
+		{nextKey, thumbnailPNG(t), "photo.pdf", "application/pdf", ""},
+	} {
+		id := sendFile(t, h, 201, member, tc.key, "file", tc.content, "original_filename", tc.name, "content_type", tc.mime)
+		for _, suffix := range []string{"/thumbnail", "/preview"} {
+			for range 2 {
+				res := request(t, h, 200, "GET", mediaPath+"/"+id+suffix, member, "", "")
+				if got := res.Header().Get("X-Shadetree-Preview-Page"); got != tc.page {
+					t.Errorf("%s %s page = %q, want %q", tc.name, suffix, got, tc.page)
+				}
+			}
+		}
+	}
+	if renders.Load() != 4 {
+		t.Errorf("renderer called %d times, want four uncached reads", renders.Load())
+	}
+}
+
 func TestPreviewUnavailable(t *testing.T) {
 	t.Parallel()
 	h, _, member, _ := historyFixture(t)

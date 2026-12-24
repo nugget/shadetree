@@ -1443,6 +1443,9 @@ Submitted text never becomes part of the agent reference.
 All three roles can request `GET /api/v1/media/{id}/thumbnail` (320 pixels)
 and `GET /api/v1/media/{id}/preview` (2048 pixels). The size limits the long
 edge. Return a JPEG with metadata stripped and the first page for PDFs.
+A PDF preview includes `X-Shadetree-Preview-Page: 1`. Determine this from
+the original bytes and cache the page flag with the JPEG. Clients can
+warn readers even if the file name and MIME type are incorrect.
 A small photo keeps its dimensions. Original downloads stay byte for byte.
 
 - **204** means no preview is available, including disabled rendering,

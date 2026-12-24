@@ -90,7 +90,7 @@ func render(ctx context.Context, body io.Reader, size int, logger *slog.Logger) 
 	}
 	args := []string{"thumbnail", "original", "image.jpg[Q=85,keep=none,background=255]", strconv.Itoa(size), "--fail-on", "error"}
 	// Rasterize PDF page one at the requested size, even above 72 dpi.
-	if !bytes.HasPrefix(head, []byte("%PDF-")) {
+	if !preview.IsPDF(head) {
 		args = append(args, "--size", "down")
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)

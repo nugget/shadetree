@@ -18244,6 +18244,16 @@
         "responses": {
           "200": {
             "description": "Rendered JPEG with embedded metadata removed.",
+            "headers": {
+              "X-Shadetree-Preview-Page": {
+                "description": "Present for PDFs only. The preview shows just this page of the original.",
+                "schema": {
+                  "type": "string",
+                  "const": "1"
+                },
+                "example": "1"
+              }
+            },
             "content": {
               "image/jpeg": {
                 "schema": {
@@ -18301,6 +18311,16 @@
         "responses": {
           "200": {
             "description": "Rendered JPEG with embedded metadata removed.",
+            "headers": {
+              "X-Shadetree-Preview-Page": {
+                "description": "Present for PDFs only. The preview shows just this page of the original.",
+                "schema": {
+                  "type": "string",
+                  "const": "1"
+                },
+                "example": "1"
+              }
+            },
             "content": {
               "image/jpeg": {
                 "schema": {

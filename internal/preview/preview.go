@@ -33,6 +33,19 @@ const (
 // offer the original and retry later.
 var ErrUnavailable = errors.New("preview unavailable")
 
+// Image pairs a JPEG with the scope of the evidence it represents.
+// FirstPage is true for page one of a PDF, regardless of the upload metadata.
+// Callers must treat both the image and its bytes as immutable.
+type Image struct {
+	JPEG      []byte
+	FirstPage bool
+}
+
+// IsPDF recognizes the PDF signature used to select first-page rendering.
+func IsPDF(head []byte) bool {
+	return bytes.HasPrefix(head, []byte("%PDF-"))
+}
+
 type key struct {
 	digest string
 	size   int
@@ -45,7 +58,7 @@ type Client struct {
 	transport *http.Transport
 	slot      chan struct{}
 	mu        sync.Mutex
-	images    map[key][]byte
+	images    map[key]*Image
 	order     []key
 	used      int
 }
@@ -68,15 +81,15 @@ func New(origin string) (*Client, error) {
 		origin:    origin,
 		transport: &http.Transport{DisableCompression: true, IdleConnTimeout: 30 * time.Second, MaxResponseHeaderBytes: 16 << 10},
 		slot:      make(chan struct{}, 1),
-		images:    make(map[key][]byte),
+		images:    make(map[key]*Image),
 	}, nil
 }
 
-// Get returns a shared, immutable JPEG for the given original SHA-256 digest
+// Get returns a shared [Image] for the given original SHA-256 digest
 // and size ([Thumbnail] or [Detail]). A nil result without error means no
 // preview is available. load must read the authorized original and respect
 // ctx. Its errors are returned unchanged. Failures are never cached.
-func (c *Client) Get(ctx context.Context, digest string, size int, load func(context.Context) ([]byte, error)) ([]byte, error) {
+func (c *Client) Get(ctx context.Context, digest string, size int, load func(context.Context) ([]byte, error)) (*Image, error) {
 	if size != Thumbnail && size != Detail || digest == "" {
 		return nil, ErrUnavailable
 	}
@@ -99,15 +112,17 @@ func (c *Client) Get(ctx context.Context, digest string, size int, load func(con
 		return nil, nil
 	}
 	data, err := c.render(ctx, original, size)
-	if err == nil && data != nil {
-		c.remember(k, data)
+	if err != nil || data == nil {
+		return nil, err
 	}
-	return data, err
+	img := &Image{JPEG: data, FirstPage: IsPDF(original)}
+	c.remember(k, img)
+	return img, nil
 }
 
-// Cached returns a shared, immutable JPEG or nil on a cache miss. Call it
+// Cached returns a shared [Image] or nil on a cache miss. Call it
 // after checking access to this particular original to bypass the render queue.
-func (c *Client) Cached(digest string, size int) []byte {
+func (c *Client) Cached(digest string, size int) *Image {
 	k := key{digest, size}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -116,18 +131,18 @@ func (c *Client) Cached(digest string, size int) []byte {
 
 // FIFO eviction bounds both the retained buffers and the index. A new
 // application process starts with an empty cache.
-func (c *Client) remember(k key, data []byte) {
+func (c *Client) remember(k key, data *Image) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for len(c.order) >= maxEntries || c.used+cap(data) > maxBytes {
+	for len(c.order) >= maxEntries || c.used+cap(data.JPEG) > maxBytes {
 		oldest := c.order[0]
 		c.order = c.order[1:]
-		c.used -= cap(c.images[oldest])
+		c.used -= cap(c.images[oldest].JPEG)
 		delete(c.images, oldest)
 	}
 	c.order = append(c.order, k)
 	c.images[k] = data
-	c.used += cap(data)
+	c.used += cap(data.JPEG)
 }
 
 func (c *Client) render(ctx context.Context, original []byte, size int) (data []byte, err error) {

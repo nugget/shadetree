@@ -48,7 +48,7 @@ function details(original) {
   }
 }
 
-async function preview(name, isPDF) {
+async function preview(name) {
   const target = $('#preview');
   const status = $('#preview-status');
   const zoom = $('#zoom');
@@ -64,7 +64,8 @@ async function preview(name, isPDF) {
     await displayImage(response, [target], 'Preview of ' + name);
     if (!target.isConnected) return;
     target.hidden = false;
-    status.textContent = isPDF ? 'First page only. Download the original for all pages.' : '';
+    status.textContent = response.headers.get('X-Shadetree-Preview-Page') === '1' ?
+      'First page only. Download the original for all pages.' : '';
     const image = target.querySelector('img');
     const width = new ResizeObserver(() => {
       if (!target.isConnected) return width.disconnect();
@@ -92,7 +93,7 @@ async function preview(name, isPDF) {
     }
     status.textContent = 'Preview temporarily unavailable. You can still download the original.';
     retry.hidden = false;
-    retry.onclick = () => preview(name, isPDF);
+    retry.onclick = () => preview(name);
   }
 }
 
@@ -108,5 +109,5 @@ startWithPicker(async () => {
   details(data);
   handoff(data);
   // Keep a slow renderer independent of the download and handoff actions.
-  void preview(name, /^application\/pdf(?:;|$)/i.test(data.content_type) || /\.pdf$/i.test(name));
+  void preview(name);
 });

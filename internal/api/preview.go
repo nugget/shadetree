@@ -80,11 +80,14 @@ func (s server) preview(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 	s.writePreview(w, r, data)
 }
 
-func (s server) writePreview(w http.ResponseWriter, r *http.Request, data []byte) {
+func (s server) writePreview(w http.ResponseWriter, r *http.Request, img *preview.Image) {
 	ctx := r.Context()
+	if img.FirstPage {
+		w.Header().Set("X-Shadetree-Preview-Page", "1")
+	}
 	w.Header().Set("Content-Type", "image/jpeg")
-	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
-	if _, err := w.Write(data); err != nil && ctx.Err() == nil {
+	w.Header().Set("Content-Length", strconv.Itoa(len(img.JPEG)))
+	if _, err := w.Write(img.JPEG); err != nil && ctx.Err() == nil {
 		s.log.ErrorContext(ctx, "write preview failed", "status", http.StatusOK)
 	}
 }

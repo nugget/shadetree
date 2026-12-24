@@ -4,6 +4,7 @@ import {selectedVehicle, updatePickerColor, updatePickerThumbnail} from './vehic
 import {colorField} from './color.js';
 import {imagePicker} from './image.js';
 import {fuelSummary, logLink} from './fuel.js';
+import {overview, recentActivity} from './overview.js';
 
 const id = location.pathname.split('/').pop();
 const vehicle = 'vehicles/' + id;
@@ -127,7 +128,7 @@ function notes() {
       note.reset();
       status.classList.remove('error');
       status.textContent = 'Note saved.';
-      await entries().catch(error => report(error));
+      await Promise.all([entries(), recentActivity(id)]).catch(error => report(error));
     } catch (error) {
       report(error, status);
     } finally {
@@ -247,11 +248,18 @@ start(async (user, preferences) => {
   $('#vehicle').textContent = data.display_name;
   $('#model').textContent = [data.model_year, data.make, data.model, data.trim].filter(Boolean).join(' ');
   if (user.role !== 'viewer') {
+    const customize = $('#customize');
+    const appearance = $('#vehicle-style');
+    customize.hidden = false;
+    customize.onclick = () => {
+      appearance.hidden = !appearance.hidden;
+      customize.setAttribute('aria-expanded', String(!appearance.hidden));
+    };
     editColor(data);
     editThumbnail(data);
     notes();
     uploads();
   }
   logLink(id, user);
-  await Promise.all([files(), entries(), fuelSummary(id)]);
+  await Promise.all([overview(id), recentActivity(id), files(), entries(), fuelSummary(id)]);
 });

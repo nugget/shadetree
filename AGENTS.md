@@ -219,6 +219,10 @@ commit messages, pull requests, issues, and release notes.
   Keep the vehicle fixed on PUT. Use PATCH for history reassignment.
   Keep fill and reading dates independent and check both versions before
   editing or moving a pair in one transaction.
+  Keep the vehicle overview consistent with the reminder meter rules,
+  registration coverage and the active squawk queue. Keep source dates
+  separate from filing times. Count an odometer reading shown with a
+  same-day record only once in the activity timeline.
   Scope browser fillup drafts to the account and vehicle. Keep original
   photos intact, preserve separate retry keys for the purchase, uploads
   and links, and resume writes only on explicit action. Let the user

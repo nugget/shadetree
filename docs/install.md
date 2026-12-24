@@ -457,7 +457,28 @@ If you open a bookmark while signed out, sign in to continue to that page.
 If a session expires or changes in another tab, choose **Check sign-in**
 and review the saved records before retrying.
 
-Select a vehicle to read its logbook and download its attached originals.
+### Vehicle history
+
+Select a vehicle to check the latest unambiguous odometer reading, last
+completed work, registration and active squawks. A closed squawk can
+still restrict or ground the vehicle until someone explicitly releases
+the hold. Expand the report for notes and decisions.
+
+Choose **View timeline** for the full history, or choose a year, work
+records or registration on the overview. Filter by year and record type.
+Use **Recently added** to check an import in filing order. The year filter
+always uses the record's local date. **Undated** keeps records with
+missing dates visible. Bookmark the filtered page to return to it.
+**Refresh** picks up new imports. Changes can shift the records on a page.
+
+Expand a record to inspect it and open linked originals. **Copy for agent**
+on a record copies the vehicle ID and the API address of that record.
+The agent needs its own authenticated access. The vehicle page also keeps
+the logbook and original files, including files attached directly to the
+vehicle without a dated record.
+
+### Original files and vehicle appearance
+
 Select a file name or thumbnail to open its own page. The picker selects
 the vehicle if the file appears in exactly one vehicle's history. Otherwise
 it selects the fleet, even when you follow a bookmark.
@@ -481,10 +502,11 @@ that already has access to the workshop. The reference carries no token,
 session or file contents. The agent needs separate authentication. If
 clipboard access is blocked, copy the selected text manually.
 
-Members and administrators can choose **Edit color** to set the vehicle's
-display color for everyone. Select the swatch or enter a six-digit hex
-color, then choose **Save color**. To remove it, choose **Clear color**
-and save. This leaves the workshop accent and your browser's tint alone.
+Members and administrators can choose **Appearance** on the vehicle
+page. **Edit color** sets the vehicle's display color for everyone.
+Select the swatch or enter a six-digit hex color, then choose **Save
+color**. To remove it, choose **Clear color** and save. This leaves the
+workshop accent and your browser's tint alone.
 
 Choose **Set thumbnail** and select a picture, or drop it on that button.
 **Save thumbnail** attaches the cropped image to the vehicle and updates

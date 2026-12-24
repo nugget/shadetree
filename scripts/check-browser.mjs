@@ -610,10 +610,96 @@ async function checkFilePage() {
   await visible('#files .file-link img');
 }
 
+async function chooseFilter(css, value) {
+  await fill(css, value);
+  await evaluate(selector(css) + '.dispatchEvent(new Event("change"))');
+}
+
+async function checkActivity() {
+  await text('#meter', '12,000 mi');
+  await text('#record-count', '56 records');
+  await text('#last-work', 'Winter service');
+  await text('#squawks', 'No track use');
+  await text('#recent-activity', 'Winter service');
+  await text('#recent-activity', 'Crack observed · No');
+  await text('#years a[href$="year=2025"]', '55');
+  await click('#squawks summary');
+  await text('#squawks .record-body', 'Check inner pad wear');
+  await checkPage('active restriction');
+  await click('#timeline');
+  await text('#activity-range', '1–50 of 56');
+  await text('#context', 'Test coupe');
+  await checkPage('activity timeline');
+  await click('#next-page');
+  await text('#activity-range', '51–56 of 56');
+  await text('#activity', '2024');
+  await click('#prev-page');
+  await text('#activity-range', '1–50 of 56');
+  await click('#kind-list a[href*="kind=work"]');
+  await text('#activity-range', '1–1 of 1');
+  await text('#activity', 'Winter service');
+  await evaluate('document.querySelector("#activity summary").focus()');
+  await press(' ', 32);
+  await text('#activity .record-body', 'Oil and filter');
+  await text('#activity .record-body', 'Replaced filter');
+  await checkPage('work record');
+  await evaluate(`Object.defineProperty(navigator, 'clipboard', {value:{
+    writeText: async value => { window.activityReference = value; }
+  }}); void 0`);
+  await click('#activity .record-body button');
+  await text('#activity [role=status]', 'copied');
+  if (!await evaluate(`window.activityReference === 'Shadetree vehicle ID ' + location.pathname.split('/')[3] +
+    '\\nRecord GET ' + location.origin + '/api/v1/work-records/' + document.querySelector('#activity dd:last-child').textContent`)) {
+    throw new Error('Unexpected record handoff');
+  }
+  const filtered = await evaluate('location.href');
+  await click('#activity .record-body a');
+  await visible('#preview img');
+  await text('#context', 'Test coupe');
+  await navigate(filtered);
+  await text('#activity-range', '1–1 of 1');
+  await text('#activity', 'Winter service');
+  await chooseFilter('#activity-year', '2024');
+  await text('#activity-range', 'No matching records');
+  await checkPage('empty timeline');
+  await click('#activity a');
+  await text('#activity-range', '1–50 of 56');
+  await chooseFilter('#activity-sort', 'oldest');
+  await text('#activity h2', '2024');
+  await click('#vehicle-link');
+  await text('#vehicle', 'Test coupe');
+  await visible('#fuel-history[href]');
+}
+
+async function checkPhoneActivity() {
+  await text('#squawks', 'No track use');
+  await text('#recent-activity', 'Club day');
+  await checkPage('phone overview');
+  await click('#timeline');
+  await text('#activity', 'Club day');
+  await chooseFilter('#activity-kind', 'measurement');
+  await text('#activity-range', '1–1 of 1');
+  await chooseFilter('#activity-sort', 'added');
+  await text('#activity h2', 'Added in');
+  const filtered = await evaluate('location.href');
+  await navigate(filtered);
+  await text('#activity h2', 'Added in');
+  await text('#activity-range', '1–1 of 1');
+  await checkPage('phone timeline');
+  await touch('touchStart', '#activity summary');
+  await touch('touchEnd');
+  await text('#activity .record-body', 'Crack observed');
+  await until(`[...document.querySelectorAll('#activity dd')].some(dd => dd.textContent === 'No')`, 'explicit false result');
+  await checkPage('phone measurement detail');
+  await click('#vehicle-link');
+  await text('#vehicle', 'Test coupe');
+}
+
 async function checkFuelHistory() {
   await text('#last-fill', 'US gal');
   await text('#last-fill', 'USD');
   await checkPage('vehicle with fuel');
+  await checkActivity();
   await click('#fuel-history');
   await visible('#older-fills');
   await text('#context', 'Test coupe');
@@ -1100,6 +1186,15 @@ async function checkPicker() {
   await text('#vehicle', 'Test van');
   await visible('main');
   await text('#last-fill', 'No fillups');
+  await text('#meter', 'Unknown');
+  await text('#squawks', 'No open reports');
+  await text('#recent-activity', 'No activity recorded');
+  await checkPage('empty vehicle overview');
+  await click('#last-work');
+  await text('#activity-range', 'No matching records');
+  await checkPage('empty vehicle timeline');
+  await click('#vehicle-link');
+  await text('#last-fill', 'No fillups');
   await click('#fuel-history');
   await text('#fills', 'No fillups');
   await checkPage('empty fuel history');
@@ -1460,7 +1555,7 @@ async function checkThumbnail() {
     throw new Error('Thumbnail discarded note draft');
   }
   await text('#files', 'thumbnail.png');
-  if (await evaluate("document.querySelectorAll('#files button').length") !== 4) throw new Error('Duplicate thumbnail');
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 5) throw new Error('Duplicate thumbnail');
 
   // A concurrent removal must not let this page silently install another crop.
   await selectImage('#edit-thumbnail input', 32);
@@ -1906,10 +2001,12 @@ async function check() {
   await text('.toolbar .brand span', 'Bay');
   if (await evaluate('document.querySelector(".toolbar .brand strong").offsetWidth')) throw new Error('Long name on phone');
   await click('#vehicles a');
+  await checkPhoneActivity();
   await checkFuelEntry();
   await click('#write');
   await fill('[name=occurred_on]', '2026-01-05');
   await fill('[name=body]', 'A note from the workshop');
+  await click('#customize');
   await checkVehicleColor();
   await checkThumbnail();
   await click('#note button');
@@ -1947,7 +2044,7 @@ async function check() {
   await text('#files', 'receipt.bin');
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
-  if (await evaluate("document.querySelectorAll('#files button').length") !== 7) throw new Error('Duplicate attachment');
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 8) throw new Error('Duplicate attachment');
   await tapAttachment('b.txt');
   await text('#preview-status', 'No preview');
   await visible('#download');
@@ -2001,7 +2098,7 @@ async function check() {
   await text('#files', 'b.txt');
   await text('#entries', 'A note from the workshop');
   await visible('main');
-  if (await evaluate(`['#attach', '#write', '#edit-color', '#edit-thumbnail', '#log-fillup'].some(css => document.querySelector(css).offsetWidth)`)) {
+  if (await evaluate(`['#attach', '#write', '#customize', '#edit-color', '#edit-thumbnail', '#log-fillup'].some(css => document.querySelector(css).offsetWidth)`)) {
     throw new Error('Viewer write control');
   }
   await click('#fuel-history');

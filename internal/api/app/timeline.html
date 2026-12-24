@@ -1,0 +1,37 @@
+{{define "title"}}Activity timeline{{end}}
+{{define "extra-styles"}}<link rel="stylesheet" href="/app/activity.css">{{end}}
+{{define "module"}}<script type="module" src="/app/timeline.js"></script>{{end}}
+{{define "content"}}
+<div class="stack timeline">
+  {{template "vehicle-link"}}
+  <div class="row">
+    <h1>Activity timeline</h1>
+    <button type="button" id="refresh-activity">Refresh</button>
+  </div>
+  <div class="timeline-layout">
+    <nav class="stack" aria-label="Timeline filters">
+      <label>Year<select id="activity-year"><option value="">All years</option></select></label>
+      <label class="mobile-kind">Record type<select id="activity-kind"><option value="">All records</option></select></label>
+      <div class="stack kind-list" id="kind-list"></div>
+    </nav>
+    <section class="panel stack timeline-page" aria-label="Activity records">
+      <div class="row">
+        <strong class="activity-range" id="activity-range" tabindex="-1" aria-live="polite"></strong>
+        <label class="order-label">Order
+          <select id="activity-sort">
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+            <option value="added">Recently added</option>
+          </select>
+        </label>
+      </div>
+      <p role="status" id="activity-status">Loading activity…</p>
+      <div id="activity" class="activity-list"></div>
+      <nav class="row paging" aria-label="Timeline pages">
+        <a class="button" id="prev-page" hidden>Previous</a>
+        <a class="button" id="next-page" hidden>Next</a>
+      </nav>
+    </section>
+  </div>
+</div>
+{{end}}

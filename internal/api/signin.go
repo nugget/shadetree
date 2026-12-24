@@ -32,6 +32,7 @@ func (s server) browserPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", s.appPage("app/fleet.html"))
 	mux.HandleFunc("GET /api/v1/auth/{$}", s.browserPage("signin/index.html", "signin/form.html"))
 	mux.HandleFunc("GET /app/vehicle/{id}", s.appPage("app/vehicle.html", "app/color.html", "app/image.html", "app/fuel.html"))
+	mux.HandleFunc("GET /app/vehicle/{id}/timeline", s.appPage("app/timeline.html", "app/fuel.html"))
 	mux.HandleFunc("GET /app/vehicle/{id}/fuel", s.appPage("app/fuel-history.html", "app/fuel.html"))
 	mux.HandleFunc("GET /app/vehicle/{id}/fuel/new", s.appPage("app/fillup.html", "app/fuel.html"))
 
@@ -61,11 +62,12 @@ func (s server) browserPages(mux *http.ServeMux) {
 	mux.HandleFunc("GET /app/maplibre-gl-worker.mjs", s.compressedScript(mapWorker, mapPolicy))
 	mux.HandleFunc("GET /app/maplibre/LICENSE", browserAsset("maplibre/LICENSE.txt", "text/plain; charset=utf-8"))
 	mux.HandleFunc("GET /app/styles.css", browserAsset("app/styles.css", "text/css"))
+	mux.HandleFunc("GET /app/activity.css", browserAsset("app/activity.css", "text/css"))
 	mux.HandleFunc("GET /app/fuel.css", browserAsset("app/fuel.css", "text/css"))
 	mux.HandleFunc("GET /app/picker.css", browserAsset("app/picker.css", "text/css"))
 	mux.HandleFunc("GET /app/settings.css", browserAsset("app/settings.css", "text/css"))
 	for _, name := range []string{
-		"session", "shell", "vehicles", "picker", "fleet", "vehicle", "file", "reader", "media", "personal", "profile",
+		"session", "shell", "vehicles", "picker", "fleet", "vehicle", "activity", "overview", "timeline", "file", "reader", "media", "personal", "profile",
 		"appearance", "preferences", "order", "reorder", "accounts", "settings", "color", "image",
 		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map", "street-map", "fill-checks",
 	} {

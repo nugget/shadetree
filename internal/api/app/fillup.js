@@ -1,5 +1,6 @@
+import {startVehiclePage} from './vehicles.js';
 import {$, Notice, report, request} from './shell.js';
-import {describeFill, fuelSummary, startFuel} from './fuel.js';
+import {describeFill, fuelSummary} from './fuel.js';
 import {openDraft} from './fill-draft.js';
 import {now, setupStop} from './fill-stop.js';
 import {instruments} from './fill-checks.js';
@@ -100,7 +101,7 @@ function saved(vehicle, draft) {
   box.querySelector('a').focus();
 }
 
-startFuel(async (vehicle, user) => {
+startVehiclePage(async (vehicle, user) => {
   if (user.role === 'viewer') throw new Notice('Only members and administrators can log fillups.');
   const form = $('#fillup');
   const fields = form.elements;

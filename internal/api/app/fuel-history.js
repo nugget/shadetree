@@ -1,6 +1,7 @@
+import {startVehiclePage} from './vehicles.js';
 import {attachment} from './media.js';
 import {$, element, read, report} from './shell.js';
-import {describeFill, fillPage, logLink, startFuel} from './fuel.js';
+import {describeFill, fillPage, logLink} from './fuel.js';
 
 function cell(label, value, detail) {
   const item = element('span');
@@ -82,7 +83,7 @@ function row(fill) {
   return item;
 }
 
-startFuel(async ({id}, user) => {
+startVehiclePage(async ({id}, user) => {
   logLink(id, user);
   const list = $('#fills');
   const more = $('#older-fills');

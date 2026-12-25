@@ -63,6 +63,33 @@ async function checkProjection() {
   await click('#end-projection');
 }
 
+async function checkChangedInterval() {
+  await visible('.lamp[data-key=oil][data-state=due]');
+  const recorded = await evaluate('document.querySelector("#reminders").textContent');
+  await click('#look-ahead');
+  await input('#distance', 2500);
+  await text('#outlook', 'Brake inspection');
+  // Simulate a second editor changing the interval without a new reading.
+  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const id = location.pathname.split('/').pop();
+    const {data} = await read('vehicles/' + id + '/service-schedules');
+    const path = 'service-schedules/' + data.schedules.find(s => s.source === 'owner').id;
+    const rule = await read(path);
+    await request(path, {method: 'PUT', version: rule.version, value: {...rule.data, interval_months: 1200}});
+  })`);
+  await input('#months', 1);
+  await text('#service-status.error', 'Reload');
+  await visible('.lamp[data-key=oil][data-state=due]');
+  await visible(brakes + '[data-state=upcoming]');
+  await click('#end-projection');
+  await visible('.lamp[data-key=oil][data-state=due]');
+  if (await evaluate('document.querySelector("#reminders").textContent') !== recorded) {
+    throw new Error('Returning to today replaced the original reminders');
+  }
+  await navigate(await evaluate('location.href'));
+  await visible('.lamp[data-key=oil][data-state=upcoming]');
+}
+
 async function checkCustomLamp() {
   await click('#manage-services');
   await visible('#symbol-form input[name=name]');
@@ -111,6 +138,7 @@ async function checkCustomLamp() {
 await run(async () => {
   await coupe();
   await checkProjection();
+  await checkChangedInterval();
   await checkCustomLamp();
   await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: 'dark'}]});
   await phone();

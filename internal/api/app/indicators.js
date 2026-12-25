@@ -21,6 +21,16 @@ export const due = state => state === 'due' || state === 'overdue';
 export const coming = rule => !due(rule.status) && due(rule.projected_status);
 export const hasHold = item => ['restricted', 'grounded'].includes(item.impact) && !(item.released && item.released_by);
 
+// Both responses are ordered by vehicle, service and schedule. Every
+// recorded field is scalar, including optional credits and lamp masks.
+export function sameReminders(current, projected) {
+  return current.length === projected.length && current.every((rule, index) => {
+    const candidate = projected[index];
+    const keys = Object.keys(candidate).filter(key => key !== 'projected_on' && key !== 'projected_status');
+    return keys.length === Object.keys(rule).length && keys.every(key => candidate[key] === rule[key]);
+  });
+}
+
 export function lamps(rules, overview) {
   const groups = new Map(Object.entries(labels).map(([key, label]) => [key, {key, label, rules: []}]));
   for (const rule of rules) {

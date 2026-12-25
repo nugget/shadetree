@@ -1,5 +1,5 @@
 import {calendar, count, quantity} from './format.js';
-import {coming, due, indicator, lamps, symbol} from './indicators.js';
+import {coming, due, indicator, lamps, sameReminders, symbol} from './indicators.js';
 import {serviceSetup} from './service-setup.js';
 import {$, element, Notice, pageSignal, read, sectionLoader} from './shell.js';
 
@@ -208,10 +208,13 @@ export function dashboard(vehicle, view, role) {
       r.unit !== view.unit || r.observed_on !== view.observed_on)) {
       throw new Notice('The odometer or workshop day changed. Reload to compare reminders.');
     }
+    if ((travel || time) && !sameReminders(current, data.reminders)) {
+      throw new Notice('Service reminders changed. Reload to compare the latest records.');
+    }
     return data.reminders;
-  }, (rules, travel = 0) => {
+  }, (rules, travel = 0, time = 0, restore = false) => {
     rows = rules;
-    current = rows.map(rule => ({...rule, projected_status: undefined, projected_on: undefined}));
+    if (!travel && !time && !restore) current = rules;
     if (!projection.hidden) {
       const date = rows[0]?.projected_on || view.as_of;
       const names = rows.filter(coming).map(r => r.service_name);

@@ -1,10 +1,25 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {coming, lamps, recentGroups} from '../../internal/api/app/indicators.js';
+import {coming, lamps, recentGroups, sameReminders} from '../../internal/api/app/indicators.js';
 
 const empty = {squawks: [], open_work_count: 0};
 const oil = {service_id: 'engine', indicator: 'oil', status: 'upcoming', projected_status: 'due'};
 const filter = {service_id: 'filter', indicator: 'oil', status: 'overdue', projected_status: 'overdue'};
+
+test('a projection can only add a comparison to the recorded reminders', () => {
+  const rule = {service_schedule_id: 'engine', status: 'overdue', work_record_id: 'visit', due_odometer: 1000};
+  const next = {projected_status: 'overdue', projected_on: '2027-01-01', ...rule};
+  assert.equal(sameReminders([rule], [next]), true);
+  assert.equal(sameReminders([], []), true);
+  assert.equal(sameReminders([rule], []), false);
+  assert.equal(sameReminders([], [next]), false);
+  for (const edit of [{service_schedule_id: 'other'}, {work_record_id: 'another'}, {due_odometer: 1100},
+    {status: 'due'}, {completed_on: '2025-12-12'}]) {
+    assert.equal(sameReminders([rule], [{...next, ...edit}]), false);
+  }
+  delete next.work_record_id;
+  assert.equal(sameReminders([rule], [next]), false);
+});
 
 test('symbols aggregate independent rules and keep present warnings lit', () => {
   const group = rules => lamps(rules, empty).find(lamp => lamp.key === 'oil');

@@ -1772,6 +1772,156 @@ For a file attached to the wrong record, [withdraw the link](#withdrawing-record
 and create a new one on the correct record. If the file itself was uploaded
 by mistake, withdraw the original to block downloads everywhere.
 
+## Workshop design proposals
+
+Preserve what the workshop knew at the time and make it easy to discover
+what happened afterward. An invoice can tell you what a shop charged.
+It rarely tells you why work stopped, where someone put the hardware or
+which photo will help the next person do the job.
+
+These are proposals to test after v0.2.0. The [roadmap](../README.md#roadmap)
+sets the scope. The [operator guide](install.md#vehicle-history) describes
+the current browser. Start on desktop. Give [phones](#mobile-capture-and-quick-lookups)
+and tablets separate design passes.
+
+### Desktop plan
+
+1. **Check a paper receipt.** Start with a date, a total or both. Show
+   results beside the selected record and its evidence. Try a stack of
+   receipts from one car. Can someone tell which ones still need scanning
+   without losing their place between lookups?
+2. **Research a car.** Reuse the same record view for a targeted search
+   and for browsing years of history. Find the last brake inspection,
+   open its invoice, then return to the surrounding activity. Check that
+   a long run of fillups neither buries the inspection nor hides a fuel
+   receipt from search.
+3. **Test a workshop handoff.** Have two people take turns on a sample
+   job. Can the second person resume it from the last note, photos and
+   outstanding work? Use what they missed to decide which facts need
+   their own fields.
+
+Use synthetic examples in the repository. For the first implementation,
+follow one receipt from search to evidence and back. Check which questions
+the existing API can answer across the whole history before changing it.
+Leave automated intake, native clients and photo markup for later.
+
+### From a receipt to the original
+
+Checking a physical folio is an initial audit. Everyday use will more
+often start with a question about the car. Both paths need to reach the
+same records and evidence.
+
+Keep the workshop header and vehicle picker. Show a breadcrumb trail near
+the top, such as **Fleet › Vehicle › History › Visit**. Preserve the search,
+filters, sort order and selected result on return. Let someone check the
+next receipt without selecting the car again.
+
+Search with whatever the paper supplies, such as a date, total, shop or
+invoice number. Include individual fillups. Compare the record and the
+scan before deciding what to do.
+
+| What turned up | Next step |
+| --- | --- |
+| A matching record and its receipt | Verify the original and move on. |
+| A record without its receipt | Find and link the scan, or scan the paper if needed. |
+| A scan without the expected record | Check its other links before creating a record. |
+| Several candidates or no clear match | Widen the search or set the receipt aside for review. |
+
+Show what the search covered. A partial page, a failed read or a scan
+outside the selected vehicle can all make a match easy to miss. Keep the
+[administrator upload list](#media-and-attachments) separate from ordinary
+searches of linked files.
+
+### Reading the history
+
+Keep current mileage, active squawks and restrictions visible on the
+vehicle overview. Let a reader go from a count by year or record type to
+the underlying activity. Group the timeline by day. A compact entry might
+say **Work** with **Oil change** and **Brake inspection** taken from the
+recorded services. Open the visit for the full title, notes, costs and
+evidence. A title alone cannot establish service credit.
+
+Try folding routine fillups between visits into a line such as **1,875 miles
+travelled · 6 fillups**. Expand it in place to see every stop. Omit distance
+when the readings or their order are uncertain. A page boundary must not
+turn a partial count into a total. Keep individual rows available for
+fuel research and [filing order](#vehicle-overview-and-activity) for audits.
+
+Most readers will reach a file through a record. Reuse one layout for
+related records and attachments on visits, fillups and other detail pages.
+Show PDFs as documents with page previews and photos as a small gallery.
+Keep downloads available without previews. From an original, link back to
+each record that uses it and show the caption for that link. Move the full
+**Original files** list off the overview into a separate page with search
+and filters for date, source and file type. Include scans attached directly
+to the vehicle even if they have no dated record.
+
+### Picking up a job
+
+Try a board with **Ready**, **In progress** and **Waiting**. A card should
+show the latest update and explain any delay. If someone posts a photo
+today, the next person should still see that the job has waited six days
+for parts and who will check delivery. Silence alone says little about
+progress. Missing dates on an imported visit do not establish that someone
+plans to work on it.
+
+Build the job history from dated notes and photos. Let each person
+contribute without having to classify every observation first. Record what
+came apart, where the fasteners went, what failed and what worked. Later,
+turn a finding into a squawk or a follow-up job while keeping a link to
+the original observation. Distinguish the job that uncovered a problem
+from the one that addressed it. Surface notes and photos from similar
+jobs, especially advice marked for next time.
+
+An oil change can be finished while the car is still on the lift waiting
+for diffuser spacers. Treat this as one open job with a completed service
+in the prototype. A cracked speaker grille found during the same visit
+can wait for a return trip. File a squawk or open another job to order the
+grille. Both jobs might be waiting for parts, but only one prevents the
+car from returning to service.
+
+Today [service credit](#work-records) uses the completed visit's date and
+odometer checkpoints. Recording the oil change and refit as two jobs is
+an acceptable fallback. See how often this occurs before giving services
+independent completion dates and readings. Keep [squawk closure and
+release of a restriction](#squawks) explicit and independent of moving
+a card or finishing work.
+
+### Mobile capture and quick lookups
+
+Design the phone as a workshop data logger. The working estimate is
+95% capture and 5% lookup. Test that assumption in the garage.
+
+- **At the pump**, photograph the display and receipt while logging a
+  [fillup](install.md#logging-a-fillup). Can the driver put the phone away
+  knowing which photos are saved and what still needs attention?
+- **At the car**, let two people use their own phones on the same job.
+  Take a photo, post a short update or check off an item as the work
+  happens. Keep the vehicle and job in view. Preserve the author and
+  distinguish the time of the observation from the time of filing.
+  Let someone consult photos from the previous repair without losing
+  a draft. Organize the evidence on desktop without reentering it.
+- **Over dinner**, answer “When did I run the Dunlops on the 2006 Miata?”
+  Show each [installation period](#read-tire-mileage-and-evidence) and
+  link to the wheel changes. A purchase receipt or time on a rim in
+  storage cannot establish when the tires were on the car.
+
+### Later experiments
+
+**Photo annotations.** Keep circles, arrows and numbered callouts separate
+from the original. Let the same photo carry different markings in a job
+note and a service guide. Selecting a number in the text should highlight
+the region, and selecting the region should find the note. From a circle
+around a rub mark, follow the original observation to the squawk, a photo
+of the repair and a later inspection. Let the reader hide all markings.
+
+**Scan intake.** A future connector could watch Paperless-ngx and propose
+attaching a scan to an existing record or creating a new one. Show the
+last successful check, what arrived, what matched, what failed and what
+needs a decision. Let a person inspect the source and candidates together,
+correct or defer a match and retry a failed delivery without duplicating
+the original or the work. Keep the archive usable without the connector.
+
 ## Development and CI
 
 `just ci` runs locally and in GitHub Actions. The gate checks formatting,

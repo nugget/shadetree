@@ -82,6 +82,10 @@ Day-to-day use in the garage will guide which entry forms come next.
 Every workflow needs to preserve the original evidence, allow corrections
 and let you retry a save if the connection drops.
 
+The [workshop design proposals](docs/design.md#workshop-design-proposals)
+start with two questions for the desktop browser. Is this paper receipt
+already in the archive? What did we do the last time we worked on this car?
+
 For operators, the priority is recovery. You can [trace a failed request](docs/install.md#request-failures)
 from its `X-Request-ID` to the server log. Rehearse a restore from your own
 backup before moving an archive.

@@ -354,6 +354,8 @@ commit messages, pull requests, issues, and release notes.
   Use `deploy/compose.rewrite.yaml` for fresh development installs.
   Keep `deploy/compose.dev.yaml` on `start` with its own PostgreSQL volume.
   Only the dump client for `just dev-clone` reads `DEV_SOURCE_DATABASE_URL`.
+  Apply optional development identity overrides to the restored staging
+  database before the swap. Keep ordinary `just dev` runs free of overrides.
   Run restores and database replacement over the local container socket.
   Never point automated checks at a real archive. Keep
   real deployment settings out of Git. Only the maintainer deploys.

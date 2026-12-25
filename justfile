@@ -311,6 +311,7 @@ compose-check:
     ' "$rendered"
     bash -n scripts/dev-clone
     node --check scripts/dev-dump.mjs
+    node --check scripts/dev-identity.mjs
     sh -n scripts/check-install
 
 # Exercise first boot, authenticated writes and disaster recovery locally.

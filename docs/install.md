@@ -1110,6 +1110,8 @@ flow back to the source.
    the volume. Unset conflicting shell variables before running Compose.
 
    ```dotenv
+   DEV_WORKSHOP_NAME='DEV Garage'
+   DEV_ACCENT_COLOR='#b34700'
    DEV_HOSTNAME=ui.garage.example
    DEV_EDGE_NETWORK=traefik
    DEV_ENTRYPOINT=websecure
@@ -1122,6 +1124,15 @@ flow back to the source.
 3. Run `just dev-clone` for a populated workshop or `just dev` for an
    empty first install. Only cloning needs the source URL. Open the
    configured HTTPS origin after the health check passes.
+
+Set either or both of the optional `DEV_WORKSHOP_NAME` and
+`DEV_ACCENT_COLOR` values to distinguish the local copy from the source.
+Quote the color so the leading `#` survives parsing. Use six hexadecimal
+digits. A name override clears the copied abbreviation so narrow screens
+also show the development name. Exported shell values take precedence
+over the file. Empty or omitted values keep the corresponding source
+settings. Only `just dev-clone` applies these overrides. Ordinary
+`just dev` runs keep the saved local identity.
 
 Use Node.js 24 and a trusted rewrite archive reachable from a Docker
 container. The dump login must be able to assume `shadetree_owner`.

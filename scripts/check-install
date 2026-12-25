@@ -18,6 +18,7 @@ compose() {
     shift
     docker compose --env-file /dev/null -f deploy/compose.rewrite.yaml -p "$project-$suffix" "$@"
 }
+unset DEV_WORKSHOP_NAME DEV_ACCENT_COLOR
 export DEV_HOSTNAME=dev.example DEV_EDGE_NETWORK="${project}-restore_client" DEV_CERTRESOLVER=test
 cat > "$work/dev.yaml" <<'EOF'
 services:
@@ -482,15 +483,43 @@ dev_sql() {
 }
 test "$(dev_sql "SELECT count(*) FROM public.vehicles WHERE id='$vehicle'")" = 1
 test "$(dev_sql 'SELECT count(*) FROM public.api_tokens')" = 0
+identity() {
+    dev_sql "SELECT name,short_name,accent_color,postal_code FROM public.site_settings"
+}
+test "$(identity)" = 'Example Workshop|EW||01234'
 dev_sql 'CREATE TABLE local_only (id int)'
 if clone /dev/null > "$work/rejected.log" 2>&1; then
     echo "clone accepted an empty source" >&2
     exit 1
 fi
 grep -q DEV_SOURCE_DATABASE_URL "$work/rejected.log"
+if (DEV_ACCENT_COLOR='#abc' clone "$work/source") > "$work/color.log" 2>&1; then
+    echo "clone accepted a malformed accent" >&2
+    exit 1
+fi
+grep -q DEV_ACCENT_COLOR "$work/color.log"
+if (DEV_WORKSHOP_NAME=' trailing ' clone "$work/source") > "$work/name.log" 2>&1; then
+    echo "clone accepted surrounding spaces" >&2
+    exit 1
+fi
+grep -q DEV_WORKSHOP_NAME "$work/name.log"
 dev_sql 'SELECT * FROM local_only'
+(DEV_ACCENT_COLOR='#AB102F' clone "$work/source")
+test "$(identity)" = 'Example Workshop|EW|#ab102f|01234'
+cat >> "$work/source" <<'EOF'
+DEV_WORKSHOP_NAME="Dev's Garage"
+DEV_ACCENT_COLOR='#AA00CC'
+EOF
+(DEV_ACCENT_COLOR='' clone "$work/source")
+test "$(identity)" = "Dev's Garage|||01234"
 clone "$work/source"
+test "$(identity)" = "Dev's Garage||#aa00cc|01234"
+test "$(request site/settings)" = "$settings"
 test "$(dev_sql "SELECT to_regclass('public.local_only') IS NULL")" = t
 dev up -d --wait --wait-timeout 60 shadetree
+dev exec -T postgres wget -qO- -T 5 http://shadetree:8080/api/v1/site > "$work/identity"
+jq -e --arg name "Dev's Garage" '
+    .name == $name and .short_name == $name and .accent_color == "#aa00cc"
+' "$work/identity" >/dev/null
 test "$(request me)" = "$source_account"
 echo "Development refresh replaced only local data and left the source token usable."

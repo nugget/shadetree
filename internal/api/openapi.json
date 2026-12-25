@@ -2135,7 +2135,6 @@
                 "type": "string"
               },
               "origin": {
-                "default": "operator",
                 "description": "Direct observation, value reported by another source, or reconstruction. Omit if unknown. Synthetic readings cannot establish fuel, service or tire mileage or the current odometer.",
                 "enum": [
                   "observed",
@@ -3623,7 +3622,6 @@
             "description": "New observation at the pump. Uses the fill’s vehicle, date, time and zone. Omit when supplying odometer_reading_id.",
             "properties": {
               "origin": {
-                "default": "operator",
                 "description": "Direct observation or value reported by another source. Omit if unknown.",
                 "enum": [
                   "observed",
@@ -4408,7 +4406,6 @@
             "type": "string"
           },
           "origin": {
-            "default": "operator",
             "description": "Direct observation, value reported by another source, or reconstruction. Omit if unknown. Synthetic readings cannot establish fuel, service or tire mileage or the current odometer.",
             "enum": [
               "observed",
@@ -4761,7 +4758,6 @@
             "type": "string"
           },
           "origin": {
-            "default": "operator",
             "description": "Direct observation, value reported by another source, or reconstruction. Omit if unknown. Synthetic readings cannot establish fuel, service or tire mileage or the current odometer.",
             "enum": [
               "observed",
@@ -4838,7 +4834,6 @@
             "type": "string"
           },
           "origin": {
-            "default": "operator",
             "description": "Direct observation, value reported by another source, or reconstruction. Omit if unknown. Synthetic readings cannot establish fuel, service or tire mileage or the current odometer.",
             "enum": [
               "observed",

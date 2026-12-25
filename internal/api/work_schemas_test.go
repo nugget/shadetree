@@ -152,8 +152,11 @@ func describeWorkshopField(typ reflect.Type, name string, p map[string]any, dire
 			p["items"] = map[string]string{"$ref": "#/components/schemas/PerformedInput"}
 		}
 	case "origin":
-		p["enum"] = []any{"operator", "vehicle", "maintenance", "schedule"}
-		p["default"] = "operator"
+		switch typ {
+		case reflect.TypeFor[work.Request](), reflect.TypeFor[work.Correction](), reflect.TypeFor[store.SquawkDetail](), reflect.TypeFor[store.SquawkEntry]():
+			p["enum"] = []any{"operator", "vehicle", "maintenance", "schedule"}
+			p["default"] = "operator"
+		}
 	case "impact":
 		p["enum"] = []any{"advisory", "restricted", "grounded"}
 		if typ == reflect.TypeFor[work.Decision]() {

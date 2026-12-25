@@ -81,8 +81,7 @@
   .compact .lamp :is(.icon, .custom-symbol) { height: 1.8rem; }
   .lamp[data-state=future] { outline: 1px dashed currentColor; outline-offset: -6px; }
   .lamp:is([data-state=due], [data-state=soon], [data-state=future], [data-state=open], [data-state=hold]),
-  .lamp[aria-controls=reminders][data-state=unknown],
-  .testing .lamp {
+  .lamp[aria-controls=reminders][data-state=unknown] {
     color: var(--amber); font-weight: var(--strong);
     & :is(.icon, .custom-symbol) {
       color: inherit; filter: drop-shadow(0 0 .5rem color-mix(in srgb, currentColor 53%, transparent));

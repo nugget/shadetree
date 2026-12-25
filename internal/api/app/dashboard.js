@@ -186,7 +186,6 @@ function projectionSummary(view, data, travel, plate) {
 export function dashboard(vehicle, view, role) {
   const timeline = '/app/vehicle/' + vehicle.id + '/timeline';
   const panel = $('#lamps');
-  const test = $('#test-lamps');
   const toggle = $('#look-ahead');
   const projection = $('#projection');
   const months = $('#months');
@@ -199,14 +198,7 @@ export function dashboard(vehicle, view, role) {
   showOpenWork(view, timeline);
   lampFormat(panel);
 
-  function testing(on) {
-    panel.classList.toggle('testing', on);
-    test.setAttribute('aria-pressed', String(on));
-    test.textContent = on ? 'End lamp test' : 'Test lamps';
-  }
-
   function select(key) {
-    testing(false);
     if (key === 'registration') {
       location.href = $('#coverage').href;
       return;
@@ -302,7 +294,6 @@ export function dashboard(vehicle, view, role) {
   }
 
   function switchProjection(on) {
-    testing(false);
     selected = null;
     projection.hidden = !on;
     toggle.setAttribute('aria-expanded', String(on));
@@ -321,7 +312,6 @@ export function dashboard(vehicle, view, role) {
   distance.oninput = months.oninput = adjust;
   toggle.onclick = () => switchProjection(projection.hidden);
   $('#end-projection').onclick = () => switchProjection(false);
-  test.onclick = () => testing(!panel.classList.contains('testing'));
   $('#show-services').onclick = () => select(selected ? null : 'all');
   if (role !== 'viewer') {
     serviceSetup(vehicle, view, () => groups.find(item => item.key === selected), () => {

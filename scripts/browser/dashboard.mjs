@@ -65,7 +65,10 @@ async function checkCompact() {
   await checkLampRows(520, [3, 3, 3]);
   await checkLampRows(1280, [9]);
   const height = await evaluate('document.querySelector("#lamps").offsetHeight');
-  await click('#lamp-format');
+  await evaluate('document.querySelector("#look-ahead").focus()');
+  await press('Tab', 9);
+  await visible('#lamp-format:focus');
+  await press('Enter', 13);
   await text('#lamp-format', 'Show labels');
   await visible('.compact ' + brakes + '[aria-label="Brakes · Upcoming"][title="Brakes · Upcoming"]');
   await visible('.compact ' + plate + '[aria-label^="Vehicle registration · Due soon"][title*="Renew by"]');
@@ -89,10 +92,6 @@ async function checkProjection() {
   await click('.fill-group');
   await text('#recent-activity details[open]', 'Example Stop');
   await click('.fill-group');
-  await click('#test-lamps');
-  await visible('.lamps.testing');
-  await click('#test-lamps');
-  await visible('.lamps:not(.testing)');
   await checkCompact();
   await evaluate('document.querySelector(".lamp[data-key=oil]").focus()');
   await press('Enter', 13);

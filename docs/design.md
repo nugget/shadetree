@@ -1777,7 +1777,7 @@ by mistake, withdraw the original to block downloads everywhere.
 `just ci` runs locally and in GitHub Actions. The gate checks formatting,
 module consistency, lint, vet, race tests, coverage generation, known
 vulnerabilities, pure Go builds for Linux amd64 and arm64, both amd64
-images, native decoder tests and both Compose configurations. Run `just install-check` separately
+images, native decoder tests and all three Compose configurations. Run `just install-check` separately
 to exercise a fresh install and restore. The Go version in `go.mod`
 must match the pinned Docker builder. Lint and vulnerability tooling live in
 separate modules under `tools/`.

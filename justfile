@@ -19,8 +19,24 @@ postgres := `awk '$1 == "image:" && $2 ~ /^postgres:/ { print $2; exit }' deploy
 db_image := if postgres =~ '^postgres:19[.][0-9]+-alpine@sha256:[0-9a-f]{64}$' { postgres } else { error("Expected a pinned PostgreSQL 19 Alpine image in deploy/compose.yaml") }
 db_port := "55432"
 
+dev_compose := "docker compose --env-file .env.dev -f deploy/compose.dev.yaml -p shadetree-ui"
+
 default:
     just --list
+
+# Build the checkout locally and serve it behind Traefik without migrating.
+dev:
+    if ! docker image inspect shadetree-preview:local-ui >/dev/null 2>&1; then {{dev_compose}} build preview; fi
+    {{dev_compose}} build shadetree
+    {{dev_compose}} up -d --wait --wait-timeout 60 --no-build --pull never
+
+# Rebuild the private renderer after decoder changes.
+dev-preview:
+    {{dev_compose}} build preview
+
+# Remove only the local UI project.
+dev-down:
+    {{dev_compose}} down
 
 # Repository documents and whitespace, retained from the bootstrap gate.
 check:
@@ -270,6 +286,11 @@ compose-check:
     grep -Fqx '    image: {{db_image}}' deploy/compose.rewrite.yaml
     echo SHADETREE_DB_PASSWORD=archive-check >> "$env_file"
     docker compose --project-name archive-check --file deploy/compose.rewrite.yaml --env-file "$env_file" config --quiet
+    printf '%s\n' DEV_DATABASE_URL=synthetic DEV_HOSTNAME=garage.invalid \
+        DEV_EDGE_NETWORK=compose-check DEV_CERTRESOLVER=compose-check >> "$env_file"
+    docker compose --file deploy/compose.dev.yaml --env-file "$env_file" config --quiet
+    # The image defaults to start, which would migrate the connected archive.
+    grep -Fqx '    command: ["serve"]' deploy/compose.dev.yaml
     sh -n scripts/check-install
 
 # Exercise first boot, authenticated writes and disaster recovery locally.

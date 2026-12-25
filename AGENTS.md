@@ -351,7 +351,9 @@ commit messages, pull requests, issues, and release notes.
   plates, location data, or documents' text, titles, or file names. Test
   fixtures are synthetic.
 - Keep `deploy/compose.yaml` and `just backup-check` for legacy releases.
-  Use `deploy/compose.rewrite.yaml` for fresh development installs. Keep
+  Use `deploy/compose.rewrite.yaml` for fresh development installs.
+  Keep `deploy/compose.dev.yaml` on `serve` for local UI work against an
+  existing archive. Never point automated checks at that archive. Keep
   real deployment settings out of Git. Only the maintainer deploys.
 
 ## Checks and tests

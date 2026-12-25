@@ -80,14 +80,15 @@
   .compact .lamp-mark { right: max(.55rem, 12%); top: .35rem; }
   .compact .lamp :is(.icon, .custom-symbol) { height: 1.8rem; }
   .lamp[data-state=future] { outline: 1px dashed currentColor; outline-offset: -6px; }
-  .lamp:is([data-state=due], [data-state=soon], [data-state=future], [data-state=open]), .testing .lamp {
+  .lamp:is([data-state=due], [data-state=soon], [data-state=future], [data-state=open], [data-state=hold]),
+  .lamp[aria-controls=reminders][data-state=unknown],
+  .testing .lamp {
     color: var(--amber); font-weight: var(--strong);
+    & :is(.icon, .custom-symbol) {
+      color: inherit; filter: drop-shadow(0 0 .5rem color-mix(in srgb, currentColor 53%, transparent));
+    }
   }
-  .lamp[data-state=hold] { color: var(--red); font-weight: var(--strong); }
-  .lamp:is([data-state=due], [data-state=soon], [data-state=future], [data-state=open], [data-state=hold]) :is(.icon, .custom-symbol),
-  .testing .lamp :is(.icon, .custom-symbol) {
-    color: inherit; filter: drop-shadow(0 0 .5rem color-mix(in srgb, currentColor 53%, transparent));
-  }
+  .lamp[data-state=hold] { color: var(--red); }
   .lamp-tools { margin-block: -.75rem; }
   .lamp-tools button, .projection button, .service-panel .row button {
     background: transparent; color: var(--ink); border: 0; padding: .45rem .2rem;

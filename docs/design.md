@@ -1322,7 +1322,9 @@ which vehicles show reminders and when they light up. Set `indicator` to
 `oil`, `brakes`, `tires`, `battery`, `coolant` or `air_filter` to group
 reminders under a built-in lamp. Omit both symbol fields for the shared
 service wrench. A shared lamp keeps separate deadlines and credits for
-each rule. An existing warning takes precedence over a projected one.
+each rule. A current deadline takes priority over a projected one.
+If neither is reached and any rule is `unknown`, the lamp lights amber
+with a question mark. Only `due` and `overdue` rules count as due.
 
 For a separate lamp, send `indicator_png` alone as a base64-encoded square
 PNG up to 64 pixels wide. Shadetree keeps only a monochrome mask. It uses

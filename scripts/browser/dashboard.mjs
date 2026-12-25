@@ -189,6 +189,19 @@ async function cropOpaqueImage() {
   await checkInk();
 }
 
+async function checkUnknownLamp() {
+  await text('#lamp-summary', '0 services due · 1 unknown');
+  if (!await evaluate(`(() => {
+    const lamp = document.querySelector('.lamp[data-state=unknown]:has(.custom-symbol)');
+    const mark = lamp.querySelector('.lamp-mark');
+    const amber = getComputedStyle(document.querySelector('.lamp[data-key=registration] .icon')).color;
+    return lamp.getAttribute('aria-label').includes('Incomplete history') &&
+      mark?.textContent === '?' && mark.offsetWidth && getComputedStyle(mark).color === amber &&
+      getComputedStyle(lamp.querySelector('.custom-symbol')).color === amber &&
+      getComputedStyle(document.querySelector('.lamp[data-key=brakes] .icon')).color !== amber;
+  })()`)) throw new Error('Missing amber question mark or incorrect service lamp color');
+}
+
 async function checkCustomLamp() {
   await click('#manage-services');
   await visible('#symbol-form input[name=name]');
@@ -208,10 +221,12 @@ async function checkCustomLamp() {
   await click('#interval-form button');
   await visible('.compact .lamp[data-state=unknown] .custom-symbol');
   await checkLampRows(375, [4, 3, 3]);
+  await checkUnknownLamp();
   await checkLampRows(950, [10]);
   await click('#lamp-format');
   await visible('.lamp-name');
   await checkLampRows(950, [5, 5]);
+  await checkUnknownLamp();
   await checkLampRows(1280, [10]);
   await click('#lamp-format');
   await text('#reminders', 'Track inspection');

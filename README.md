@@ -35,8 +35,9 @@ no per-vehicle permissions.
   [Record factory details](docs/install.md#editing-a-vehicle)
   such as its engine code, brake package and paint code. Keep later changes
   with the work that made them.
-- **Plan service.** Select a [dashboard lamp](docs/install.md#vehicle-history)
-  to see the deadline and the work that set it. Try **Look ahead** to
+- **Plan service.** A solid amber service lamp means work is due. An amber
+  question mark flags incomplete history. Select a [dashboard lamp](docs/install.md#vehicle-history)
+  to check the deadline and the work that set it. Try **Look ahead** to
   see what a 2,500-mile trip would bring due. The license plate lights
   when registration renewal approaches, even before you set any service
   intervals. Select it to see the registration history. Members can add services,

@@ -538,12 +538,16 @@ still restrict or ground the vehicle until someone explicitly releases
 the hold. Expand the report for notes and decisions.
 
 Select a service lamp for its reminders, limits and credited work.
-Amber marks service due or open work and squawks. Red marks an unreleased
-driving restriction. A question mark flags missing service history. A dark
-lamp can also mean no interval is set. These are archive reminders. Shadetree
-doesn't read the car's sensors. Choose **Icons only** to hide the labels
-or **Show labels** to restore them. This browser remembers the choice for
-all vehicles and accounts at this workshop.
+Solid amber means the service is due or overdue. Amber with a **?** means
+the records leave a deadline unknown. The summary
+counts these gaps separately from services due. A dark service lamp means
+the service is current or has no active reminder.
+
+Amber also marks open work and squawks. Red marks an unreleased driving
+restriction. These are archive reminders. Shadetree doesn't read the car's
+sensors. Choose **Icons only** to hide the labels or **Show labels** to
+restore them. This browser remembers the choice for all vehicles and
+accounts at this workshop.
 
 The license plate lights amber when it's time to renew the registration.
 Select it to open registration history. The warning starts on the term's
@@ -569,7 +573,8 @@ on a transparent background or dark ink on white. Saving the symbol
 changes it across the workshop. Adding an owner interval applies only to
 the vehicle on this page. For example, set a brake inspection every 12
 months or 10,000 miles. The first limit reached since the last credited
-visit lights the lamp. With no credit the interval stays unknown.
+visit makes the inspection due. Without a credited visit, this interval
+lights the lamp with a question mark.
 Use the [API](design.md#service-schedules) for manufacturer rules, special
 first limits, anchors, multiple rolling intervals on the same service or
 fixed and one-time milestones.

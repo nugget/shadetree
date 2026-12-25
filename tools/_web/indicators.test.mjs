@@ -38,7 +38,11 @@ test('symbols aggregate independent rules and keep present warnings lit', () => 
   assert.deepEqual(group([filter, oil]).rules, [filter, oil]);
   assert.equal(coming(filter), false);
   assert.equal(coming(oil), true);
-  assert.equal(group([{...oil, status: 'unknown', projected_status: 'unknown'}]).state, 'unknown');
+  const unknown = {...oil, status: 'unknown', projected_status: 'unknown'};
+  assert.equal(group([unknown]).state, 'unknown');
+  assert.equal(group([unknown, {...filter, status: 'upcoming', projected_status: 'upcoming'}]).state, 'unknown');
+  assert.equal(group([unknown, oil]).state, 'future');
+  assert.equal(group([unknown, filter]).state, 'due');
 });
 
 test('registration follows the confirmed renewal and distinguishes a warning from the deadline', () => {

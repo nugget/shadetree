@@ -90,8 +90,10 @@ sets the reporting day and updates renewal deadlines.
 [Current odometer](../internal/database/migrations/0025_latest_odometer.sql)
 shares one meter reading across the overview, reminders and tire mileage.
 [Shared events](../internal/database/migrations/0027_shared_events.sql)
-keep the original event IDs and move vehicle checkpoints into
-`event_vehicles`.
+keep the original event IDs and move participation into `event_vehicles`.
+[Event readings](../internal/database/migrations/0028_event_odometer_readings.sql)
+preserve the checkpoint roles in `event_odometer_readings` and add an
+optional origin to each independent reading.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -850,14 +852,47 @@ finish dates are inclusive. A one-day event can start and finish on the
 same date. Record `planned` and `attended` independently for each vehicle.
 Omit either flag when unknown. For a car prepared but left at home, use
 `"planned": true, "attended": false`. Its preparation stays in the timeline.
-Optional `odometer_in_id` and `odometer_out_id` refer to that vehicle's
-own readings. Their difference can include travel to and from the track.
 
-- GET `/api/v1/events/{id}/fuel-fills` for purchases between both actual
-  local dates, inclusive. Include vehicles with `attended: true` and those
-  with both flags unknown, including earlier records. A plan alone or
-  `attended: false` excludes that vehicle. Without both dates the list is
-  empty. Fills can appear in overlapping events. No links are written.
+To see what happened during the event, GET `/api/v1/events/{id}/odometer-readings`
+or `/api/v1/events/{id}/fuel-fills`. Both use the inclusive actual local dates
+and return an empty list if either date is missing. Readings use their own
+observation day and purchases use their fill day. Both include attendees
+and vehicles with both flags unknown. A plan alone or `attended: false`
+excludes that vehicle. A reading or purchase can appear in a road trip and
+a track weekend during it. A new reading needs only the vehicle, local day,
+value and unit. These lookups never write links or change the event version.
+
+For a source that identifies specific readings, include `odometer_readings`
+on the corresponding entry in `vehicles`. For example, a log might identify
+arrival, a midday check and departure.
+
+```json
+{
+  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+  "attended": true,
+  "odometer_readings": [
+    {"odometer_reading_id": "01947b6a-cb00-7000-8000-000000000002", "role": "start"},
+    {"odometer_reading_id": "01947b6a-cb00-7000-8000-000000000003"},
+    {"odometer_reading_id": "01947b6a-cb00-7000-8000-000000000004", "role": "finish"}
+  ]
+}
+```
+
+Each link must identify a reading on that vehicle. The source may identify
+one start, one finish, both or neither. A stationary vehicle can use the
+same reading for both roles. GET returns start first, other links in reading
+ID order and finish last. Include every link to retain on PUT. Omitting a
+link removes it without withdrawing the reading. Explicit links survive date
+edits and can fall outside the actual dates. The event GET includes them
+even if the date lookup is empty.
+
+A fuel stop after leaving the track can be the last reading on the same
+calendar day. It does not replace the recorded finish. Even two explicit
+boundaries can include a drive to a hotel. Shadetree does not infer on-track
+mileage from these observations.
+
+Other records can refer to the event independently.
+
 - Set `event_id` explicitly on a listed vehicle's [squawk](#squawks),
   [measurement set](#measurement-records), logbook entry or
   [expense](#expenses-and-work-costs). These records can predate or follow
@@ -1062,6 +1097,19 @@ observation keeps its own unit, local day and optional instant and zone.
 PostgreSQL stores four decimal places. Go rejects readings that would
 overflow or lose precision. An observed zero is distinct from no reading.
 
+Use `origin` to distinguish a dashboard observation (`observed`), a value
+recorded by another source (`reported`) and a reconstruction (`synthetic`).
+Leave the field out when unknown. A source that reports a mileage and a
+date supplies a reported reading even when it gives no time. Never add a
+clock time to make the readings sort. Keep the origin when replacing the
+record. An omitted origin clears it on PUT.
+
+Synthetic readings stay in history and can document event boundaries.
+They cannot supply the current reading, order other readings, set a service
+distance baseline, establish tire mileage or link to a fuel purchase.
+Unlink an active purchase before reclassifying its reading as synthetic.
+Reported readings and earlier readings of unknown origin remain eligible.
+
 Acquisition and retirement use explicit reading IDs. To record a vehicle
 with its initial reading, the test creates the vehicle, records the
 observation and links it back in one transaction. The database rejects
@@ -1073,7 +1121,7 @@ hides it and its readings until the vehicle is restored.
 
 The overview, service reminders and open tire installations all use
 `latest_odometer`. Consider readings through the workshop day, excluding
-withdrawn records. Compare timed readings by instant. An earlier instant
+withdrawn and synthetic records. Compare timed readings by instant. An earlier instant
 can have a later local date across the international date line.
 
 A visit or event orders same-day readings when times alone cannot. A
@@ -1109,6 +1157,8 @@ Record card presence only when known, independently of the payment wallet.
 
 To log an observation at the pump, include `odometer` on the fill POST.
 The reading starts with the fill’s vehicle, day, instant and source zone.
+The browser marks the reading `observed`. API clients can supply `observed`
+or `reported` inside `odometer` or leave the origin unknown.
 One transaction saves both records and the retry receipt.
 
 ```json

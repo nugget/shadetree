@@ -48,7 +48,7 @@ LEFT JOIN LATERAL (
         CASE WHEN count(DISTINCT (base.reading,base.unit))=1 THEN max(base.unit) END AS unit
     FROM public.work_records w JOIN public.work_record_services l ON l.work_record_id=w.id
     LEFT JOIN public.odometer_readings base ON base.id=coalesce(w.odometer_out_id,w.odometer_in_id)
-        AND base.deleted IS NULL AND base.observed_on<=calendar.evaluated_on
+        AND base.deleted IS NULL AND base.origin IS DISTINCT FROM 'synthetic' AND base.observed_on<=calendar.evaluated_on
     WHERE w.vehicle_id=p.vehicle_id AND l.service_id=p.service_id
         AND w.deleted IS NULL AND l.deleted IS NULL AND w.completed_on<=calendar.evaluated_on
         AND (p.schedule_kind='rolling' OR l.service_schedule_id=p.id)

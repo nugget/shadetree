@@ -2,7 +2,7 @@ import {calendar, quantity} from './format.js';
 
 function reading(fill, unit) {
   const meter = fill?.odometer_reading;
-  if (!meter || meter.observed_on !== fill.filled_on || !unit) return;
+  if (!meter || meter.origin === 'synthetic' || meter.observed_on !== fill.filled_on || !unit) return;
   if (meter.unit === unit) return meter.reading;
   return unit === 'km' ? meter.reading * 1.609344 : meter.reading / 1.609344;
 }

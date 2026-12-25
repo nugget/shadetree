@@ -22,24 +22,27 @@ type ActivityFilter struct {
 // describe the source, while RecordedAt is the server's filing time.
 // At and RecordedAt are UTC instants.
 // Heading and Detail are excerpts. Fetch the record for its complete text.
+// ReadingOrigin describes the displayed reading, if known. A synthetic
+// reading can document a past event without establishing current mileage.
 // MediaIDs links visible evidence, including files on individual measurements.
 type ActivityEntry struct {
-	ID         pgtype.UUID     `json:"id"`
-	Kind       string          `json:"kind"`
-	Day        *pgtype.Date    `json:"day,omitempty"`
-	At         *time.Time      `json:"at,omitempty"`
-	RecordedAt time.Time       `json:"recorded_at"`
-	Heading    string          `json:"heading,omitempty"`
-	Detail     string          `json:"detail,omitempty"`
-	ReadingID  *pgtype.UUID    `json:"reading_id,omitempty"`
-	Reading    *pgtype.Numeric `json:"reading,omitempty"`
-	Unit       *string         `json:"unit,omitempty"`
-	ObservedOn *pgtype.Date    `json:"observed_on,omitempty"`
-	Cost       *pgtype.Numeric `json:"cost,omitempty"`
-	Currency   *string         `json:"currency,omitempty"`
-	Volume     *pgtype.Numeric `json:"volume,omitempty"`
-	VolumeUnit *string         `json:"volume_unit,omitempty"`
-	MediaIDs   []pgtype.UUID   `json:"media_ids,omitempty"`
+	ID            pgtype.UUID     `json:"id"`
+	Kind          string          `json:"kind"`
+	Day           *pgtype.Date    `json:"day,omitempty"`
+	At            *time.Time      `json:"at,omitempty"`
+	RecordedAt    time.Time       `json:"recorded_at"`
+	Heading       string          `json:"heading,omitempty"`
+	Detail        string          `json:"detail,omitempty"`
+	ReadingID     *pgtype.UUID    `json:"reading_id,omitempty"`
+	Reading       *pgtype.Numeric `json:"reading,omitempty"`
+	Unit          *string         `json:"unit,omitempty"`
+	ObservedOn    *pgtype.Date    `json:"observed_on,omitempty"`
+	ReadingOrigin *string         `json:"reading_origin,omitempty"`
+	Cost          *pgtype.Numeric `json:"cost,omitempty"`
+	Currency      *string         `json:"currency,omitempty"`
+	Volume        *pgtype.Numeric `json:"volume,omitempty"`
+	VolumeUnit    *string         `json:"volume_unit,omitempty"`
+	MediaIDs      []pgtype.UUID   `json:"media_ids,omitempty"`
 }
 
 // ActivityCount counts one kind in one local year or "undated".
@@ -69,7 +72,9 @@ const activityIndex = `WITH records(kind,id,day,at,recorded_at,reading_id) AS (
     UNION ALL SELECT 'work',id,coalesce(completed_on,started_on),NULL,added,coalesce(odometer_out_id,odometer_in_id)
         FROM public.work_records WHERE vehicle_id=$1 AND deleted IS NULL
     UNION ALL SELECT 'event',e.id,coalesce(e.started_on,e.finished_on,e.planned_start_on,e.planned_finish_on),
-        NULL,e.added,coalesce(p.odometer_in_id,p.odometer_out_id)
+        NULL,e.added,(SELECT l.odometer_reading_id FROM public.event_odometer_readings l
+            WHERE l.event_id=e.id AND l.vehicle_id=p.vehicle_id AND l.deleted IS NULL AND l.role IS NOT NULL
+            ORDER BY l.role='start' DESC LIMIT 1)
         FROM public.events e JOIN public.event_vehicles p ON p.event_id=e.id
         WHERE p.vehicle_id=$1 AND p.deleted IS NULL AND e.deleted IS NULL
     UNION ALL SELECT 'logbook',id,occurred_on,occurred_at,added,odometer_reading_id FROM public.logbook_entries
@@ -147,7 +152,7 @@ const activityDetails = `, enriched AS (
             WHEN 'squawk' THEN q.status
             WHEN 'expense' THEN x.vendor
             WHEN 'measurement' THEN concat_ws(' · ',metrics.names,ms.notes) END,160) AS detail,
-        r.id AS reading_id,r.reading,r.unit,r.observed_on,coalesce(f.cost,w.cost,x.cost,g.cost) AS cost,
+        r.id AS reading_id,r.reading,r.unit,r.observed_on,r.origin AS reading_origin,coalesce(f.cost,w.cost,x.cost,g.cost) AS cost,
         coalesce(f.currency,w.currency,x.currency,g.currency) AS currency,f.volume,f.volume_unit,
         evidence.media_ids
     FROM selected a LEFT JOIN evidence ON evidence.position=a.position

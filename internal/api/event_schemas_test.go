@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
@@ -20,6 +21,8 @@ func addEventSchemas(t *testing.T, schemas map[string]any) {
 	} {
 		schemas[name] = objectSchema(t, responseSchema, typ)
 	}
+	schemas["EventReading"] = objectSchema(t, responseSchema, reflect.TypeFor[vehicle.EventReading]())
+	schemas["EventReadingInput"] = objectSchema(t, requestSchema, reflect.TypeFor[vehicle.EventReading]())
 	schemas["EventVehicle"] = objectSchema(t, responseSchema, reflect.TypeFor[vehicle.EventVehicle]())
 	schemas["EventVehicleInput"] = objectSchema(t, requestSchema, reflect.TypeFor[vehicle.EventVehicle]())
 	schemas["EventReplacement"] = objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Event]())
@@ -32,6 +35,20 @@ func addEventSchemas(t *testing.T, schemas map[string]any) {
 
 func describeEventField(typ reflect.Type, name string, prop map[string]any) {
 	switch name {
+	case "role":
+		if typ == reflect.TypeFor[vehicle.EventReading]() {
+			prop["enum"] = []any{"start", "finish"}
+			prop["description"] = "Boundary identified by the source. At most one of each per vehicle. Omit for other explicit evidence."
+		}
+	case "origin", "reading_origin":
+		switch typ {
+		case reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[store.ReadingEntry](), reflect.TypeFor[store.ActivityEntry]():
+			prop["enum"] = []any{"observed", "reported", "synthetic"}
+			prop["description"] = "Direct observation, value reported by another source, or reconstruction. Omit if unknown. Synthetic readings cannot establish fuel, service or tire mileage or the current odometer."
+		case reflect.TypeFor[fuel.Meter]():
+			prop["enum"] = []any{"observed", "reported"}
+			prop["description"] = "Direct observation or value reported by another source. Omit if unknown."
+		}
 	case "kind":
 		if typ == reflect.TypeFor[vehicle.Event]() || typ == reflect.TypeFor[store.EventEntry]() {
 			prop["minLength"] = 1

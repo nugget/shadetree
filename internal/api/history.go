@@ -45,18 +45,8 @@ func pageOffset(r *http.Request) (int, bool) {
 	return int(offset), err == nil
 }
 
-func (s server) readings(w http.ResponseWriter, r *http.Request, _ store.Actor) {
-	id, offset, ok := historyParams(r)
-	if !ok {
-		s.fail(r.Context(), w, http.StatusBadRequest)
-		return
-	}
-	list, next, err := store.ReadingHistory(r.Context(), s.db, id, offset)
-	if err != nil {
-		s.recordError(w, r, "list", err)
-		return
-	}
-	s.write(r.Context(), w, http.StatusOK, readingsResponse{list, next})
+func readingPage(rows []store.ReadingEntry, next *int) readingsResponse {
+	return readingsResponse{rows, next}
 }
 
 type registrationsResponse struct {

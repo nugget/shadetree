@@ -127,7 +127,7 @@ esac
 purchase() {
     request fuel-fills -H 'Content-Type: application/json' \
         -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000002' \
-        --data '{"vehicle_id":"'"$vehicle"'","filled_on":"2026-01-01","volume":25,"volume_unit":"L","cost":42.50,"currency":"CAD","odometer":{"reading":123,"unit":"mi"}}'
+        --data '{"vehicle_id":"'"$vehicle"'","filled_on":"2026-01-01","volume":25,"volume_unit":"L","cost":42.50,"currency":"CAD","odometer":{"reading":123,"unit":"mi","origin":"observed"}}'
 }
 purchase_receipt=$(purchase)
 fills=$(request "vehicles/$vehicle/fuel-fills")
@@ -185,10 +185,13 @@ define_metric() {
 metric_receipt=$(define_metric)
 metric=$(record_id "$metric_receipt")
 test -n "$metric"
+event_readings=$readings
+event_meter=$(printf '%s\n' "$fills" | sed -n 's/.*"odometer_reading_id":"\([0-9a-f-]*\)".*/\1/p')
+test -n "$event_meter"
 record_event() {
     request events -H 'Content-Type: application/json' \
         -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000011' \
-        --data '{"vehicles":[{"vehicle_id":"'"$vehicle"'"}],"kind":"track_day","name":"Club day",
+        --data '{"vehicles":[{"vehicle_id":"'"$vehicle"'","odometer_readings":[{"odometer_reading_id":"'"$event_meter"'","role":"start"}]}],"kind":"track_day","name":"Club day",
             "planned_start_on":"2025-12-28","started_on":"2026-01-01","finished_on":"2026-01-01"}'
 }
 event_receipt=$(record_event)
@@ -203,6 +206,11 @@ note_receipt=$(record_note)
 note=$(record_id "$note_receipt")
 test -n "$note"
 check_event() {
+    test "$(request "events/$event/odometer-readings")" = "$event_readings"
+    case "$(request "events/$event")" in
+        *'"odometer_reading_id":"'"$event_meter"'"'*'"role":"start"'*) ;;
+        *) echo "missing event odometer link" >&2; exit 1 ;;
+    esac
     test "$(request "events/$event/fuel-fills")" = "$fills"
     case "$(request "logbook-entries/$note")" in
         *'"event_id":"'"$event"'"'*'"body":"Unloaded"'*) ;;

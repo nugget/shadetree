@@ -69,11 +69,18 @@ func TestCurrentOdometer(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(2000, "upcoming")
+	// Neither a newer reconstruction nor a synthetic finish on the same
+	// day can displace the observed meter or serve as ordering evidence.
+	add(30, readingPath, workVehicle+`"observed_on":"2026-01-05","reading":85000,"unit":"mi","origin":"synthetic","observed_at":"2026-01-05T12:00:00Z"}`)
+	check(2000, "upcoming")
 	add(9, readingPath, workVehicle+`"observed_on":"2026-01-02","reading":2000,"unit":"mi"}`)
 	check(2000, "upcoming")
 
 	out := wheelMeter(t, h, member, 3, 45214)
 	in := add(10, readingPath, workVehicle+`"observed_on":"2026-01-03","reading":45210,"unit":"mi"}`)
+	check(45214, "due")
+	syntheticFinish := add(31, readingPath, workVehicle+`"observed_on":"2026-01-03","reading":45220,"unit":"mi","origin":"synthetic"}`)
+	add(32, eventsPath, strings.Replace(tripPlan, `}]`, eventBoundaries(out, syntheticFinish)+`}]`, 1)+"}")
 	check(45214, "due")
 	links := `,"odometer_in_id":"` + in + `","odometer_out_id":"` + out + `"}`
 	job := workPath + "/" + add(11, workPath, simpleVisit+`,"started_on":"2026-01-03","completed_on":"2026-01-03"`+links)
@@ -86,7 +93,7 @@ func TestCurrentOdometer(t *testing.T) {
 	check(45200, "upcoming")
 	request(t, h, 204, "DELETE", job, admin, workTag(t, h, job, admin), "")
 	check(45210, "upcoming")
-	add(12, eventsPath, strings.Replace(tripPlan, `}]`, links+`]`, 1)+`,"started_on":"2026-01-03","finished_on":"2026-01-03"}`)
+	add(12, eventsPath, strings.Replace(tripPlan, `}]`, eventBoundaries(in, out)+`}]`, 1)+`,"started_on":"2026-01-03","finished_on":"2026-01-03"}`)
 	check(45200, "upcoming")
 
 	// A time does not put a third reading after the event's checkout.
@@ -124,7 +131,7 @@ func TestCurrentOdometer(t *testing.T) {
 	// settle the conflict between the two timed observations.
 	arrival := add(21, readingPath, workVehicle+`"observed_on":"2026-01-08","observed_at":"2026-01-08T13:00:00Z","reading":45500,"unit":"mi"}`)
 	departure := wheelMeter(t, h, member, 8, 45600)
-	add(22, eventsPath, strings.Replace(tripPlan, `}]`, `,"odometer_in_id":"`+arrival+`","odometer_out_id":"`+departure+`"}]`, 1)+
+	add(22, eventsPath, strings.Replace(tripPlan, `}]`, eventBoundaries(arrival, departure)+`}]`, 1)+
 		`,"started_on":"2026-01-08","finished_on":"2026-01-08"}`)
 	check(45600, "overdue")
 	add(23, readingPath, workVehicle+`"observed_on":"2026-01-09","observed_at":"2026-01-09T03:00:00+14:00","reading":45700,"unit":"mi"}`)

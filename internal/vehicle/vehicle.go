@@ -106,7 +106,10 @@ func (v Vehicle) Validate() error {
 // ObservedOn is the local calendar day. Leave ObservedAt nil if the instant
 // is unknown. TimeZone preserves the source IANA name or UTC offset when known.
 // Use the timestamp offset for the local day when TimeZone is nil.
-// Two observations may have the same day, value and unit.
+// Two observations may have the same day, value and unit. Origin is
+// observed for a direct reading, reported for a value from another source,
+// synthetic for a reconstruction, or nil when unknown. Synthetic values
+// cannot establish the current meter or fuel, service or tire mileage.
 type OdometerReading struct {
 	VehicleID  pgtype.UUID    `json:"vehicle_id"`
 	ObservedOn pgtype.Date    `json:"observed_on"`
@@ -114,6 +117,7 @@ type OdometerReading struct {
 	Unit       string         `json:"unit"`
 	ObservedAt *time.Time     `json:"observed_at,omitempty"`
 	TimeZone   *string        `json:"time_zone,omitempty"`
+	Origin     *string        `json:"origin,omitempty"`
 }
 
 // Validate requires a vehicle, local day and nonnegative reading in mi or km.
@@ -130,6 +134,9 @@ func (r OdometerReading) Validate() error {
 func (r OdometerReading) ValidateFields() error {
 	if !r.VehicleID.Valid || !validation.FiniteDates(&r.ObservedOn) {
 		return validation.Error("supply vehicle_id and a finite observed_on")
+	}
+	if r.Origin != nil && *r.Origin != "observed" && *r.Origin != "reported" && *r.Origin != "synthetic" {
+		return validation.Error("odometer origin must be observed, reported or synthetic")
 	}
 	if !validUnit(r.Unit) {
 		return validation.Error("odometer reading unit must be mi or km")

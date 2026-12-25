@@ -719,8 +719,9 @@ Use **Plan or record an event** to save a trip or track day. You can leave
 the vehicle list empty. Find the plan under **List fleet events**. Use
 **Update an event** to add cars and trailers, then record actual attendance.
 Copy the ID into `event_id` on a listed vehicle's squawk, measurement set,
-logbook entry or expense. Use **Find fills during an event** after saving
-both actual dates.
+logbook entry or expense. Use **Find fills during an event** or **Find odometer readings
+during an event** after saving both actual dates. A reading can appear on
+several events without any manual assignment.
 See [events and logbook](design.md#events-and-logbook).
 
 For [wheels and tires](design.md#wheels-and-tires), create a wheel and
@@ -872,15 +873,18 @@ schedules, measurements, wheels, tires, expenses, work costs and attachments.
 Revoke tokens whose holders should have less access. There is no
 summary-only token scope.
 
-**Update event clients before upgrading past v0.2.0.** Migration `0027`
-keeps each event ID, dates, notes and linked records. Each former vehicle
-becomes one entry in `vehicles` with its original odometer checkpoints.
-The migration leaves both participation flags unknown. It never merges
-events. Allow time for PostgreSQL to validate the new foreign keys.
+**Update event clients before upgrading past v0.2.0.** Migrations `0027`
+and `0028` keep each event ID, dates, notes and linked records. Each former
+vehicle becomes one entry in `vehicles`. Existing readings retain their IDs
+and have unknown origin. The upgrade leaves both participation flags unknown
+and keeps separate events distinct. Allow time for PostgreSQL to validate
+the new foreign keys.
 
-Move `vehicle_id`, `odometer_in_id` and `odometer_out_id` inside the
-`vehicles` array on event writes. Use GET and PUT with the current ETag
-to edit that list. The former event PATCH route is gone. To retry an
+Move `vehicle_id` into a `vehicles` entry. Move `odometer_in_id` and
+`odometer_out_id` into that entry’s `odometer_readings` array, each as
+`odometer_reading_id` with role `start` or `finish` respectively. Use GET
+and PUT with the current ETag to edit the complete list and its links.
+The former event PATCH route is gone. To retry an
 earlier creation, submit the same fields in the [new shape](design.md#events-and-logbook)
 with the original key. Leave new fields unset to preserve the receipt.
 

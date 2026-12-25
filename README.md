@@ -48,8 +48,11 @@ Use the [interactive API reference](docs/install.md#interactive-api-reference)
 to create vehicles, enter shop visits, file squawks and set service
 schedules. You can plan a track weekend before choosing the cars, then
 record which cars and trailers went. The same event appears in each
-listed vehicle's timeline. The API also covers registrations, road trips,
-wheels and tires, measurements and expenses. You can send requests from
+listed vehicle's timeline. Find each vehicle's readings during the weekend
+and keep any start and finish readings the original log identified.
+You can flag reconstructed readings so they stay out of mileage calculations.
+The API also covers registrations, road trips, wheels and tires,
+measurements and expenses. You can send requests from
 the reference in your browser. Writes change your actual archive.
 
 Uploading an export keeps the file intact. Shadetree has no automatic

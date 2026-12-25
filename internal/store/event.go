@@ -24,7 +24,11 @@ const visibleEvents = " FROM public.events e WHERE e.deleted IS NULL"
 // same version across query plans, including when vehicles are re-added.
 const eventProjection = eventColumns + `,
     coalesce((SELECT json_agg(r ORDER BY r.vehicle_id) FROM (
-        SELECT ` + participantColumns + ` FROM public.event_vehicles p
+        SELECT ` + participantColumns + `,
+             (SELECT json_agg(l ORDER BY CASE l.role WHEN 'start' THEN 0 WHEN 'finish' THEN 2 ELSE 1 END,l.odometer_reading_id)
+              FROM (SELECT a.odometer_reading_id,a.role FROM public.event_odometer_readings a
+                    WHERE a.event_id=p.event_id AND a.vehicle_id=p.vehicle_id AND a.deleted IS NULL) l) AS odometer_readings
+        FROM public.event_vehicles p
         JOIN public.vehicles v ON v.id=p.vehicle_id AND v.deleted IS NULL
         WHERE p.event_id=e.id AND p.deleted IS NULL
     ) r), '[]'::json)`
@@ -98,6 +102,17 @@ func eventFingerprint(e vehicle.Event) any {
 	if p.Planned != nil || p.Attended != nil || p.Notes != "" {
 		return e
 	}
+	var start, finish *pgtype.UUID
+	for _, link := range p.OdometerReadings {
+		if link.Role == nil {
+			return e
+		}
+		if *link.Role == "start" {
+			start = &link.OdometerReadingID
+		} else {
+			finish = &link.OdometerReadingID
+		}
+	}
 	return struct {
 		VehicleID       pgtype.UUID  `json:"vehicle_id"`
 		Kind            string       `json:"kind"`
@@ -109,7 +124,7 @@ func eventFingerprint(e vehicle.Event) any {
 		OdometerInID    *pgtype.UUID `json:"odometer_in_id,omitempty"`
 		OdometerOutID   *pgtype.UUID `json:"odometer_out_id,omitempty"`
 		Notes           string       `json:"notes,omitempty"`
-	}{p.VehicleID, e.Kind, e.Name, e.PlannedStartOn, e.PlannedFinishOn, e.StartedOn, e.FinishedOn, p.OdometerInID, p.OdometerOutID, e.Notes}
+	}{p.VehicleID, e.Kind, e.Name, e.PlannedStartOn, e.PlannedFinishOn, e.StartedOn, e.FinishedOn, start, finish, e.Notes}
 }
 
 // CreateEvent records an activity and any known participants atomically.
@@ -161,7 +176,10 @@ func saveEvent(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old []vehicle.Eve
 		}
 		delete(remaining, p.VehicleID)
 	}
-	for vehicleID := range remaining {
+	for vehicleID, p := range remaining {
+		if err := saveEventReadings(ctx, tx, id, vehicleID, p.OdometerReadings, nil); err != nil {
+			return err
+		}
 		tag, err := tx.Exec(ctx, `UPDATE public.event_vehicles SET deleted=now()
             WHERE event_id=$1 AND vehicle_id=$2 AND deleted IS NULL AND NOT EXISTS
             (SELECT FROM public.active_event_references WHERE event_id=$1 AND vehicle_id=$2)`, id, vehicleID)
@@ -179,14 +197,10 @@ func saveParticipant(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, p vehi
 	if err := lockVehicle(ctx, tx, p.VehicleID); err != nil {
 		return err
 	}
-	if err := checkReadingLink(ctx, tx, p.VehicleID, old.OdometerInID, p.OdometerInID, "odometer_in_id"); err != nil {
-		return err
+	if _, err := tx.Exec(ctx, participantUpsert, participantArgs(id, p.Participation)...); err != nil {
+		return recordError(err)
 	}
-	if err := checkReadingLink(ctx, tx, p.VehicleID, old.OdometerOutID, p.OdometerOutID, "odometer_out_id"); err != nil {
-		return err
-	}
-	_, err := tx.Exec(ctx, participantUpsert, participantArgs(id, p)...)
-	return recordError(err)
+	return saveEventReadings(ctx, tx, id, p.VehicleID, old.OdometerReadings, p.OdometerReadings)
 }
 
 // WithdrawEvent hides the activity and its attachments at the version from

@@ -24,22 +24,59 @@ type EventDetails struct {
 	Location        *string      `json:"location,omitempty"`
 }
 
-// EventVehicle records one vehicle's participation in an [Event]. Optional
-// Planned and Attended flags distinguish unknown from explicit false. The
-// checkpoints identify existing readings on that vehicle. Their difference
-// measures all travel between observations, including travel to a venue.
+// Participation records the plan and actual attendance independently.
+// A nil flag means that part of the history is unknown.
+type Participation struct {
+	VehicleID pgtype.UUID `json:"vehicle_id"`
+	Planned   *bool       `json:"planned,omitempty"`
+	Attended  *bool       `json:"attended,omitempty"`
+	Notes     string      `json:"notes,omitempty"`
+}
+
+// EventReading explicitly associates one existing reading with a participant.
+// Role is "start" or "finish" when the source identifies a boundary. Leave
+// it nil for other evidence. A date match alone never assigns a role.
+type EventReading struct {
+	OdometerReadingID pgtype.UUID `json:"odometer_reading_id"`
+	Role              *string     `json:"role,omitempty"`
+}
+
+// EventVehicle holds a vehicle's participation and its explicit links.
+// OdometerReadings can be empty. A reading can mark both boundaries.
 type EventVehicle struct {
-	VehicleID     pgtype.UUID  `json:"vehicle_id"`
-	Planned       *bool        `json:"planned,omitempty"`
-	Attended      *bool        `json:"attended,omitempty"`
-	OdometerInID  *pgtype.UUID `json:"odometer_in_id,omitempty"`
-	OdometerOutID *pgtype.UUID `json:"odometer_out_id,omitempty"`
-	Notes         string       `json:"notes,omitempty"`
+	Participation
+	OdometerReadings []EventReading `json:"odometer_readings,omitempty"`
+}
+
+func (v EventVehicle) validateReadings() error {
+	boundaries := make(map[string]bool)
+	seen := make(map[pgtype.UUID]bool)
+	for _, link := range v.OdometerReadings {
+		if !link.OdometerReadingID.Valid {
+			return validation.Error("supply an odometer_reading_id for each event reading")
+		}
+		if link.Role != nil {
+			if *link.Role != "start" && *link.Role != "finish" {
+				return validation.Error("event reading role must be start or finish")
+			}
+			if boundaries[*link.Role] {
+				return validation.Error("supply at most one start and one finish per vehicle")
+			}
+			boundaries[*link.Role] = true
+		}
+		// A stationary vehicle can use the same reading for both roles.
+		if hasRole, exists := seen[link.OdometerReadingID]; exists && (!hasRole || link.Role == nil) {
+			return validation.Error("omit duplicate odometer readings on a vehicle")
+		}
+		seen[link.OdometerReadingID] = link.Role != nil
+	}
+	return nil
 }
 
 // Event holds the shared details and the complete set of known vehicles.
 // A new event can omit Vehicles. Replacements must include the list, even
-// when empty. Each vehicle can appear at most once.
+// when empty. Each vehicle can appear at most once. On replacement omit
+// a reading link to remove it. The independent reading remains in history.
 type Event struct {
 	EventDetails
 	Vehicles []EventVehicle `json:"vehicles"`
@@ -55,6 +92,9 @@ func (e Event) Validate() error {
 	for _, v := range e.Vehicles {
 		if !v.VehicleID.Valid || seen[v.VehicleID] {
 			return validation.Error("supply each participating vehicle_id exactly once")
+		}
+		if err := v.validateReadings(); err != nil {
+			return err
 		}
 		seen[v.VehicleID] = true
 	}

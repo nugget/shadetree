@@ -80,8 +80,11 @@ function sourceDay(kind, record) {
   return record.filled_on ?? record.observed_on ?? record.occurred_on ?? record.incurred_on ?? record.performed_on;
 }
 
-function checkpoint(kind, record) {
-  if (kind === 'event') return record.odometer_in_id ?? record.odometer_out_id;
+function checkpoint(kind, record, participant) {
+  if (kind === 'event') {
+    const links = participant.odometer_readings || [];
+    return (links.find(link => link.role === 'start') ?? links.find(link => link.role === 'finish'))?.odometer_reading_id;
+  }
   return record.odometer_reading_id;
 }
 
@@ -98,10 +101,11 @@ function workLink(id, filters) {
 async function detail(item, vehicle, filters) {
   const path = kinds[item.kind][2] + '/' + item.id;
   const data = item.kind === 'measurement' ? await measurementData(path) : (await read(path)).data;
-  if (data.vehicle_id !== vehicle) throw new Notice('This record moved to another vehicle. Refresh the timeline.');
+  const participant = item.kind === 'event' ? data.vehicles.find(row => row.vehicle_id === vehicle) : data;
+  if (participant?.vehicle_id !== vehicle) throw new Notice('This record moved to another vehicle. Refresh the timeline.');
   const day = sourceDay(item.kind, data);
   const at = data.filled_at ?? data.observed_at ?? data.occurred_at ?? data.performed_at;
-  const readingID = item.kind === 'odometer' ? item.id : checkpoint(item.kind, data);
+  const readingID = item.kind === 'odometer' ? item.id : checkpoint(item.kind, data, participant);
   if (day !== item.day || at !== item.at || readingID !== item.reading_id) return changed();
 
   let reading;
@@ -110,7 +114,7 @@ async function detail(item, vehicle, filters) {
     if (reading.vehicle_id !== vehicle) return changed();
     // Active squawks have a checkpoint link but no meter in their summary.
     if (item.reading != null && (item.reading !== reading.reading || item.unit !== reading.unit ||
-      item.observed_on !== reading.observed_on)) return changed();
+      item.observed_on !== reading.observed_on || item.reading_origin !== reading.origin)) return changed();
   }
   const fields = element('dl', null, 'record-fields');
   const add = (label, value) => field(fields, label, value);
@@ -161,6 +165,10 @@ async function detail(item, vehicle, filters) {
     for (const [label, value] of await wheelPositions(data.positions)) add(label, value);
   }
   add('Notes', data.body || data.notes);
+  if (item.kind === 'event') {
+    add('Location', data.location);
+    add('Vehicle notes', participant.notes);
+  }
   for (const update of data.updates || []) add(words(update.kind), join(instant(update.added), update.notes));
   add('Record ID', item.id);
   const links = element('div', null, 'actions');

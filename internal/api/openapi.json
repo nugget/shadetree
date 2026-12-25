@@ -201,6 +201,15 @@
             "format": "uuid",
             "type": "string"
           },
+          "reading_origin": {
+            "description": "Direct observation, value reported by another source, or reconstruction. Omit if unknown. Synthetic readings cannot establish fuel, service or tire mileage or the current odometer.",
+            "enum": [
+              "observed",
+              "reported",
+              "synthetic"
+            ],
+            "type": "string"
+          },
           "recorded_at": {
             "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
             "format": "date-time",
@@ -1389,6 +1398,52 @@
         ],
         "type": "object"
       },
+      "EventReading": {
+        "additionalProperties": false,
+        "properties": {
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "role": {
+            "description": "Boundary identified by the source. At most one of each per vehicle. Omit for other explicit evidence.",
+            "enum": [
+              "start",
+              "finish"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "odometer_reading_id"
+        ],
+        "type": "object"
+      },
+      "EventReadingInput": {
+        "additionalProperties": false,
+        "properties": {
+          "odometer_reading_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "role": {
+            "description": "Boundary identified by the source. At most one of each per vehicle. Omit for other explicit evidence.",
+            "enum": [
+              "start",
+              "finish",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "odometer_reading_id"
+        ],
+        "type": "object"
+      },
       "EventReplacement": {
         "additionalProperties": false,
         "properties": {
@@ -1468,15 +1523,12 @@
           "notes": {
             "type": "string"
           },
-          "odometer_in_id": {
-            "description": "ID of an existing odometer reading for this vehicle.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "odometer_out_id": {
-            "description": "ID of an existing odometer reading for this vehicle.",
-            "format": "uuid",
-            "type": "string"
+          "odometer_readings": {
+            "description": "Explicit links for this vehicle. Include all links to retain on PUT. Date matches are listed separately.",
+            "items": {
+              "$ref": "#/components/schemas/EventReading"
+            },
+            "type": "array"
           },
           "planned": {
             "description": "Whether this vehicle was expected to go. Omit if unknown.",
@@ -1505,21 +1557,12 @@
           "notes": {
             "type": "string"
           },
-          "odometer_in_id": {
-            "description": "ID of an existing odometer reading for this vehicle.",
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "odometer_out_id": {
-            "description": "ID of an existing odometer reading for this vehicle.",
-            "format": "uuid",
-            "type": [
-              "string",
-              "null"
-            ]
+          "odometer_readings": {
+            "description": "Explicit links for this vehicle. Include all links to retain on PUT. Date matches are listed separately.",
+            "items": {
+              "$ref": "#/components/schemas/EventReadingInput"
+            },
+            "type": "array"
           },
           "planned": {
             "description": "Whether this vehicle was expected to go. Omit if unknown.",
@@ -2091,6 +2134,20 @@
                 "format": "date",
                 "type": "string"
               },
+              "origin": {
+                "default": "operator",
+                "description": "Direct observation, value reported by another source, or reconstruction. Omit if unknown. Synthetic readings cannot establish fuel, service or tire mileage or the current odometer.",
+                "enum": [
+                  "observed",
+                  "reported",
+                  "synthetic",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "reading": {
                 "exclusiveMaximum": 10000000000,
                 "minimum": 0,
@@ -2412,7 +2469,7 @@
             "type": "string"
           },
           "odometer_reading_id": {
-            "description": "Reading on this vehicle with no other active fill. Omit when recording a new reading at the pump.",
+            "description": "Non-synthetic reading on this vehicle with no other active fill. Omit when recording a new reading at the pump.",
             "format": "uuid",
             "type": "string"
           },
@@ -3565,6 +3622,19 @@
             "additionalProperties": false,
             "description": "New observation at the pump. Uses the fill’s vehicle, date, time and zone. Omit when supplying odometer_reading_id.",
             "properties": {
+              "origin": {
+                "default": "operator",
+                "description": "Direct observation or value reported by another source. Omit if unknown.",
+                "enum": [
+                  "observed",
+                  "reported",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "reading": {
                 "exclusiveMaximum": 10000000000,
                 "minimum": 0,
@@ -3589,7 +3659,7 @@
             ]
           },
           "odometer_reading_id": {
-            "description": "Reading on this vehicle with no other active fill. Omit when recording a new reading at the pump.",
+            "description": "Non-synthetic reading on this vehicle with no other active fill. Omit when recording a new reading at the pump.",
             "format": "uuid",
             "type": [
               "string",
@@ -4163,6 +4233,16 @@
             "format": "date",
             "type": "string"
           },
+          "origin": {
+            "default": "operator",
+            "description": "Direct observation, value reported by another source, or reconstruction. Omit if unknown. Synthetic readings cannot establish fuel, service or tire mileage or the current odometer.",
+            "enum": [
+              "observed",
+              "reported",
+              "synthetic"
+            ],
+            "type": "string"
+          },
           "reading": {
             "exclusiveMaximum": 10000000000,
             "minimum": 0,
@@ -4506,6 +4586,16 @@
             "format": "date",
             "type": "string"
           },
+          "origin": {
+            "default": "operator",
+            "description": "Direct observation, value reported by another source, or reconstruction. Omit if unknown. Synthetic readings cannot establish fuel, service or tire mileage or the current odometer.",
+            "enum": [
+              "observed",
+              "reported",
+              "synthetic"
+            ],
+            "type": "string"
+          },
           "reading": {
             "exclusiveMaximum": 10000000000,
             "minimum": 0,
@@ -4572,6 +4662,20 @@
             "description": "Local calendar day at the vehicle. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
             "type": "string"
+          },
+          "origin": {
+            "default": "operator",
+            "description": "Direct observation, value reported by another source, or reconstruction. Omit if unknown. Synthetic readings cannot establish fuel, service or tire mileage or the current odometer.",
+            "enum": [
+              "observed",
+              "reported",
+              "synthetic",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "reading": {
             "exclusiveMaximum": 10000000000,
@@ -8454,7 +8558,7 @@
         }
       },
       "InvalidHistory": {
-        "description": "Check dates, precision, units and links. PUT must retain the vehicle. Use PATCH to change it. A fill can use one reading from that vehicle. Each reading can belong to only one active fill.",
+        "description": "Check dates, precision, units and links. PUT must retain the vehicle. Use PATCH to change it. A fill can use one non-synthetic reading from that vehicle. Each reading can belong to only one active fill.",
         "content": {
           "application/json": {
             "schema": {
@@ -9057,7 +9161,7 @@
     },
     {
       "name": "Odometer",
-      "description": "Use the unit displayed on the meter. Supply the vehicle ID and local day even when the exact time is known. The same mileage can occur in multiple observations."
+      "description": "Use the original unit. Set origin to observed, reported or synthetic when known. Supply the vehicle ID and local day even when the exact time is known. The same mileage can occur in multiple observations."
     },
     {
       "name": "Fuel",
@@ -11056,7 +11160,7 @@
           "Odometer"
         ],
         "summary": "Record an odometer reading",
-        "description": "Use the unit displayed on the meter. Supply the vehicle ID and local day even when the exact time is known. The same mileage can occur in multiple observations. Generate a fresh UUID for each creation. Repeat the same input and key to retry.\n\nMinimum role is **member**.",
+        "description": "Use the original unit. Set origin to observed, reported or synthetic when known. Supply the vehicle ID and local day even when the exact time is known. The same mileage can occur in multiple observations. Generate a fresh UUID for each creation. Repeat the same input and key to retry.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -11220,7 +11324,7 @@
           "Odometer"
         ],
         "summary": "Correct a saved odometer reading",
-        "description": "**Omitted optional fields are cleared.** Start with the individual GET response and its quoted ETag. Corrections apply everywhere this reading is linked. Retain the original vehicle ID.\n\nMinimum role is **member**.",
+        "description": "**Omitted optional fields are cleared.** Start with the individual GET response and its quoted ETag. Corrections apply everywhere this reading is linked. Retain the original vehicle ID. Unlink an active fill before changing origin to synthetic.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -14373,7 +14477,7 @@
           "Events"
         ],
         "summary": "Plan or record an event",
-        "description": "Supply kind and name. You can add a location, planned and actual local dates and any known vehicles. Omit vehicles to record the event first.\n\nMinimum role is **member**.",
+        "description": "Supply kind and name. You can add a location, planned and actual local dates and any known vehicles. Omit vehicles to record the event first. Supply odometer_readings on a vehicle only for explicit links, with optional start or finish roles.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -14470,7 +14574,7 @@
           "Events"
         ],
         "summary": "Read an event",
-        "description": "Save the complete response and quoted ETag. Attach files to the event. Link squawks, measurements, logbook entries and expenses to a vehicle on its list.\n\nMinimum role is **viewer**.",
+        "description": "Save the complete response and quoted ETag. Each vehicle lists only explicit reading links. Use the event odometer history for automatic date matches. Attach files to the event. Link squawks, measurements, logbook entries and expenses to a vehicle on its list.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -14509,7 +14613,20 @@
                   "planned_start_on": "2026-01-01",
                   "planned_finish_on": "2026-01-03",
                   "location": "Example Park",
-                  "vehicles": []
+                  "started_on": "2026-01-01",
+                  "finished_on": "2026-01-03",
+                  "vehicles": [
+                    {
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "attended": true,
+                      "odometer_readings": [
+                        {
+                          "odometer_reading_id": "01947b6a-cb00-7000-8000-000000000004",
+                          "role": "finish"
+                        }
+                      ]
+                    }
+                  ]
                 }
               }
             }
@@ -14540,7 +14657,7 @@
           "Events"
         ],
         "summary": "Update an event",
-        "description": "Replace shared details and the complete vehicles list with the current quoted ETag. Keep the planned dates when recording actual dates. To remove a vehicle, first unlink its active records. Use [] to clear the list. Changes never act on squawks.\n\nMinimum role is **member**.",
+        "description": "Replace shared details and the complete vehicles list with the current quoted ETag. Include all explicit odometer_readings to retain on each vehicle. Omitted links are removed. Keep the planned dates when recording actual dates. To remove a vehicle, first unlink its active records. Use [] to clear the list. Changes never act on squawks.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -14755,6 +14872,85 @@
                         "sha256": "b3cc0475bb78a5026098858e9889acf666d31062d513d303314eca31d36e72f2"
                       },
                       "event_id": "01947b6a-cb00-7000-8000-000000000071"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/events/{id}/odometer-readings": {
+      "get": {
+        "operationId": "listEventReadings",
+        "tags": [
+          "Events"
+        ],
+        "summary": "Find odometer readings during an event",
+        "description": "Match readings on both actual local dates and the days between for attendees and vehicles with neither flag specified. Plans alone, known absences and incomplete date ranges yield no matches. Newest local day first, timed readings before date-only readings. Follow next_offset for more. Read the event for explicit links, which can fall outside these dates. This list never assigns boundaries or calculates track miles.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Event ID from the event list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000071"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Matching observations at the time of the request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadingHistory"
+                },
+                "example": {
+                  "readings": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000004",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "observed_on": "2026-01-03",
+                      "reading": 12000,
+                      "unit": "mi",
+                      "origin": "reported"
                     }
                   ]
                 }

@@ -16,6 +16,7 @@ import (
 // CreateFill saves a purchase and its optional new observation in one
 // attributed transaction. Repeating the same input and key returns the
 // original fill ID. Read [FuelFill] to obtain the linked observation ID.
+// A synthetic value cannot establish the reading at the pump.
 func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p fuel.Purchase) (pgtype.UUID, error) {
 	f := p.Fill
 	f.TimeZone = sourceZone(f.FilledAt, f.TimeZone)
@@ -25,7 +26,10 @@ func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p
 	var reading vehicle.OdometerReading
 	if m := p.Odometer; m != nil {
 		reading = vehicle.OdometerReading{VehicleID: f.VehicleID, ObservedOn: f.FilledOn, ObservedAt: f.FilledAt,
-			TimeZone: f.TimeZone, Reading: m.Reading, Unit: m.Unit}
+			TimeZone: f.TimeZone, Reading: m.Reading, Unit: m.Unit, Origin: m.Origin}
+		if m.Origin != nil && *m.Origin == "synthetic" {
+			return pgtype.UUID{}, validation.Error("a fill cannot use a synthetic odometer reading")
+		}
 		if f.OdometerReadingID != nil {
 			return pgtype.UUID{}, validation.Error("supply either odometer or odometer_reading_id")
 		}
@@ -51,7 +55,7 @@ func CreateFill(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, p
 				return err
 			}
 			f.OdometerReadingID = &meter
-		} else if err := checkReadingLink(ctx, tx, f.VehicleID, nil, f.OdometerReadingID, "odometer_reading_id"); err != nil {
+		} else if err := checkFillReading(ctx, tx, f); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, fillInsert, fillArgs(id, f)...)
@@ -72,7 +76,7 @@ type FillEntry struct {
 
 // The price view already excludes withdrawn fills and vehicles.
 const historyFills = "SELECT f.id," + fillColumns + `,p.unit_price,
-    r.observed_on,r.reading,r.unit,r.observed_at,r.time_zone
+    r.observed_on,r.reading,r.unit,r.observed_at,r.time_zone,r.origin
     FROM public.fuel_fill_prices p JOIN public.fuel_fills f ON p.fuel_fill_id=f.id
     LEFT JOIN public.odometer_readings r
       ON r.id=f.odometer_reading_id AND r.vehicle_id=f.vehicle_id AND r.deleted IS NULL`
@@ -84,7 +88,7 @@ func scanFill(row pgx.CollectableRow) (FillEntry, error) {
 	var unit *string
 	dest := append([]any{&entry.ID}, fillDest(&entry.Fill)...)
 	err := row.Scan(append(dest, &entry.UnitPrice, &reading.ObservedOn, &reading.Reading,
-		&unit, &reading.ObservedAt, &reading.TimeZone)...)
+		&unit, &reading.ObservedAt, &reading.TimeZone, &reading.Origin)...)
 	if unit != nil {
 		reading.VehicleID, reading.Unit = entry.VehicleID, *unit
 		entry.OdometerReading = &reading
@@ -105,10 +109,8 @@ func FillHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, o
 // Missing either date yields an empty list. Overlapping events can show
 // the same purchase. This lookup never assigns a fill to an event.
 func EventFills(ctx context.Context, db *pgxpool.Pool, eventID pgtype.UUID, offset int) ([]FillEntry, *int, error) {
-	const query = historyFills + ` JOIN public.event_vehicles ev ON ev.vehicle_id=f.vehicle_id
-        JOIN public.events e ON e.id=ev.event_id AND ev.deleted IS NULL
-        AND (ev.attended OR (ev.attended IS NULL AND ev.planned IS NULL))
-        WHERE e.id=$1 AND e.deleted IS NULL AND f.filled_on BETWEEN e.started_on AND e.finished_on` + fillOrder
+	const query = historyFills + ` JOIN (` + eventWindow + `) w
+        ON w.vehicle_id=f.vehicle_id AND f.filled_on BETWEEN w.started_on AND w.finished_on` + fillOrder
 	return historyPageFor(ctx, db, eventID, offset, query, "SELECT 1"+visibleEvents+" AND e.id=$1", scanFill)
 }
 
@@ -170,10 +172,21 @@ func ReplaceFill(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, v
 			if err := replaceReading(ctx, tx, *old.OdometerReadingID, *edit.OdometerReadingETag, *edit.OdometerReading); err != nil {
 				return err
 			}
-		} else if err := checkReadingLink(ctx, tx, f.VehicleID, old.OdometerReadingID, f.OdometerReadingID, "odometer_reading_id"); err != nil {
+		} else if err := checkFillReading(ctx, tx, f); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, fillUpdate, fillArgs(id, f)...)
 		return recordError(err)
 	})
+}
+
+// Share the reading lock with other linkers and exclude concurrent corrections
+// that could turn this observation into a synthetic value under the purchase.
+func checkFillReading(ctx context.Context, tx pgx.Tx, f fuel.Fill) error {
+	if f.OdometerReadingID == nil {
+		return nil
+	}
+	return requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings
+        WHERE vehicle_id=$1 AND id=$2 AND deleted IS NULL AND origin IS DISTINCT FROM 'synthetic' FOR SHARE`, f.VehicleID, f.OdometerReadingID),
+		"odometer_reading_id must identify a retained non-synthetic reading on this vehicle")
 }

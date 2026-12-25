@@ -167,7 +167,7 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"GET /api/v1/vehicles/{id}/overview": {store.Viewer, s.overview},
 		"GET /api/v1/vehicles/{id}/activity": {store.Viewer, s.activity},
 
-		"GET /api/v1/vehicles/{id}/odometer-readings": {store.Viewer, s.readings},
+		"GET /api/v1/vehicles/{id}/odometer-readings": {store.Viewer, listHistory(s, store.ReadingHistory, readingPage)},
 		"POST /api/v1/odometer-readings":              {store.Member, createRecord(s, store.CreateReading)},
 		"GET /api/v1/odometer-readings/{id}":          {store.Viewer, readRecord(s, store.OdometerReading)},
 		"PUT /api/v1/odometer-readings/{id}":          {store.Member, editRecord(s, store.ReplaceReading)},
@@ -189,6 +189,7 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"PUT /api/v1/events/{id}":                   {store.Member, editRecord(s, store.ReplaceEvent)},
 		"GET /api/v1/events/{id}/media-attachments": {store.Viewer, listHistory(s, store.EventAttachments, attachmentPage)},
 		"DELETE /api/v1/events/{id}":                {store.Admin, withdrawRecord(s, store.WithdrawEvent)},
+		"GET /api/v1/events/{id}/odometer-readings": {store.Viewer, listHistory(s, store.EventReadings, readingPage)},
 		"GET /api/v1/events/{id}/fuel-fills":        {store.Viewer, listHistory(s, store.EventFills, fillPage)},
 
 		"GET /api/v1/vehicles/{id}/expenses":        {store.Viewer, listHistory(s, store.ExpenseHistory, expensePage)},

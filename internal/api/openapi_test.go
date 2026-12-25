@@ -228,6 +228,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"PUT " + eventsPath + "/{id}":                   edit("EventReplacement"),
 		"GET " + eventsPath + "/{id}/media-attachments": {success: "200", output: "AttachmentHistory", errors: []int{404}},
 		"DELETE " + eventsPath + "/{id}":                {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
+		"GET " + eventsPath + "/{id}/odometer-readings": {success: "200", output: "ReadingHistory", errors: []int{404}},
 		"GET " + eventsPath + "/{id}/fuel-fills":        {success: "200", output: "FillHistory", errors: []int{404}},
 		"GET " + fleetPath + "/{id}/expenses":           {success: "200", output: "ExpenseHistory", errors: []int{404}},
 		"POST " + expensePath:                           post("ExpenseInput"),

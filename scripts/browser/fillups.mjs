@@ -444,7 +444,7 @@ async function checkFuelEntry() {
     const {data: {fills: [saved, previous]}} = await read('vehicles/' + id + '/fuel-fills');
     return saved.filled_on === '2026-01-02' && previous.filled_on === '2025-12-01' &&
       saved.cost === 0 && saved.volume === 25.1234 && saved.odometer_reading.reading === 0 &&
-      saved.odometer_reading.unit === 'km' && saved.filled_at === '2026-01-03T05:12:04Z' &&
+      saved.odometer_reading.unit === 'km' && saved.odometer_reading.origin === 'observed' && saved.filled_at === '2026-01-03T05:12:04Z' &&
       saved.time_zone === '-06:00' && saved.currency === 'CAD' && saved.location_source === 'photo' &&
       saved.latitude === 0.5 && saved.longitude === -1.25 && saved.temperature_c === 12.5 &&
       saved.elevation_m === -3.5 && saved.location_accuracy_m === 4.25;

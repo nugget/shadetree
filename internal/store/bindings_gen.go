@@ -63,19 +63,19 @@ func profileArgs(id pgtype.UUID, v vehicle.Vehicle) []any {
 	return []any{id, v.DisplayName, v.VehicleType, v.Make, v.Model, v.Trim, v.ModelYear, v.VIN, v.ManufacturerSerial, v.FirstInServiceOn, v.Notes, v.AcquiredOn, v.OdometerInID, v.RetiredOn, v.OdometerOutID, v.Plate, v.OdometerUnit, v.DisplayColor, v.ThumbnailAttachmentID}
 }
 
-const readingColumns = `r."vehicle_id", r."observed_on", r."reading", r."unit", r."observed_at", r."time_zone"`
+const readingColumns = `r."vehicle_id", r."observed_on", r."reading", r."unit", r."observed_at", r."time_zone", r."origin"`
 
 func readingDest(v *vehicle.OdometerReading) []any {
-	return []any{&v.VehicleID, &v.ObservedOn, &v.Reading, &v.Unit, &v.ObservedAt, &v.TimeZone}
+	return []any{&v.VehicleID, &v.ObservedOn, &v.Reading, &v.Unit, &v.ObservedAt, &v.TimeZone, &v.Origin}
 }
 
-const readingInsert = `INSERT INTO public.odometer_readings (id, "vehicle_id", "observed_on", "reading", "unit", "observed_at", "time_zone")
-    VALUES (COALESCE($1,uuidv7()), $2, $3, $4, $5, $6, $7)`
-const readingUpdate = `UPDATE public.odometer_readings SET "observed_on"=$3, "reading"=$4, "unit"=$5, "observed_at"=$6, "time_zone"=$7
+const readingInsert = `INSERT INTO public.odometer_readings (id, "vehicle_id", "observed_on", "reading", "unit", "observed_at", "time_zone", "origin")
+    VALUES (COALESCE($1,uuidv7()), $2, $3, $4, $5, $6, $7, $8)`
+const readingUpdate = `UPDATE public.odometer_readings SET "observed_on"=$3, "reading"=$4, "unit"=$5, "observed_at"=$6, "time_zone"=$7, "origin"=$8
     WHERE id=$1 AND deleted IS NULL AND "vehicle_id" IS NOT DISTINCT FROM $2`
 
 func readingArgs(id pgtype.UUID, v vehicle.OdometerReading) []any {
-	return []any{id, v.VehicleID, v.ObservedOn, v.Reading, v.Unit, v.ObservedAt, v.TimeZone}
+	return []any{id, v.VehicleID, v.ObservedOn, v.Reading, v.Unit, v.ObservedAt, v.TimeZone, v.Origin}
 }
 
 const wheelSetColumns = `g."vehicle_id", g."name", g."notes"`
@@ -180,15 +180,15 @@ func eventArgs(id pgtype.UUID, v vehicle.EventDetails) []any {
 	return []any{id, v.Kind, v.Name, v.PlannedStartOn, v.PlannedFinishOn, v.StartedOn, v.FinishedOn, v.Notes, v.Location}
 }
 
-const participantColumns = `p."vehicle_id", p."planned", p."attended", p."odometer_in_id", p."odometer_out_id", p."notes"`
+const participantColumns = `p."vehicle_id", p."planned", p."attended", p."notes"`
 
-const participantInsert = `INSERT INTO public.event_vehicles (event_id, "vehicle_id", "planned", "attended", "odometer_in_id", "odometer_out_id", "notes")
-    VALUES ($1, $2, $3, $4, $5, $6, $7)`
+const participantInsert = `INSERT INTO public.event_vehicles (event_id, "vehicle_id", "planned", "attended", "notes")
+    VALUES ($1, $2, $3, $4, $5)`
 const participantUpsert = participantInsert + `
-    ON CONFLICT (event_id, vehicle_id) DO UPDATE SET "planned"=$3, "attended"=$4, "odometer_in_id"=$5, "odometer_out_id"=$6, "notes"=$7, deleted=NULL`
+    ON CONFLICT (event_id, vehicle_id) DO UPDATE SET "planned"=$3, "attended"=$4, "notes"=$5, deleted=NULL`
 
-func participantArgs(id pgtype.UUID, v vehicle.EventVehicle) []any {
-	return []any{id, v.VehicleID, v.Planned, v.Attended, v.OdometerInID, v.OdometerOutID, v.Notes}
+func participantArgs(id pgtype.UUID, v vehicle.Participation) []any {
+	return []any{id, v.VehicleID, v.Planned, v.Attended, v.Notes}
 }
 
 const expenseColumns = `x."vehicle_id", x."incurred_on", x."description", x."event_id", x."category", x."expected", x."vendor", x."cost", x."currency", x."payment_source", x."payment_wallet", x."card_present", x."notes"`
@@ -419,14 +419,14 @@ func archiveGrants() []writeGrants {
 		{"public.users", []string{"id", "username", "display_name", "role"}, []string{"username", "display_name", "role", "disabled", "preferences", "profile_picture"}},
 		{"public.site_settings", nil, []string{"name", "short_name", "accent_color", "address_line_1", "address_line_2", "city", "region", "postal_code", "country", "phone", "email", "url", "time_zone", "registration_warning_days", "logo", "logomark", "favicon", "app_icon"}},
 		{"public.vehicles", []string{"id", "display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit", "display_color", "thumbnail_attachment_id"}, []string{"display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit", "display_color", "thumbnail_attachment_id"}},
-		{"public.odometer_readings", []string{"id", "vehicle_id", "observed_on", "reading", "unit", "observed_at", "time_zone"}, []string{"observed_on", "reading", "unit", "observed_at", "time_zone", "vehicle_id", "deleted"}},
+		{"public.odometer_readings", []string{"id", "vehicle_id", "observed_on", "reading", "unit", "observed_at", "time_zone", "origin"}, []string{"observed_on", "reading", "unit", "observed_at", "time_zone", "origin", "vehicle_id", "deleted"}},
 		{"public.wheel_sets", []string{"id", "vehicle_id", "name", "notes"}, []string{"vehicle_id", "name", "notes", "deleted"}},
 		{"public.wheels", []string{"id", "wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes"}, []string{"wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes", "deleted"}},
 		{"public.tires", []string{"id", "name", "make", "model", "size_designation", "tin", "retired_on", "notes"}, []string{"name", "make", "model", "size_designation", "tin", "retired_on", "notes", "deleted"}},
 		{"public.tire_mountings", []string{"id", "wheel_id", "tire_id", "work_record_service_id", "mounted_on", "dismounted_on", "notes"}, []string{"work_record_service_id", "mounted_on", "dismounted_on", "notes", "deleted"}},
 		{"public.wheel_changes", []string{"id", "vehicle_id", "work_record_id", "service_id", "wheel_set_id", "performed_on", "performed_at", "time_zone", "odometer_reading_id", "notes"}, []string{"work_record_id", "service_id", "wheel_set_id", "performed_on", "performed_at", "time_zone", "odometer_reading_id", "notes", "deleted"}},
 		{"public.events", []string{"id", "kind", "name", "planned_start_on", "planned_finish_on", "started_on", "finished_on", "notes", "location"}, []string{"kind", "name", "planned_start_on", "planned_finish_on", "started_on", "finished_on", "notes", "location", "deleted"}},
-		{"public.event_vehicles", []string{"event_id", "vehicle_id", "planned", "attended", "odometer_in_id", "odometer_out_id", "notes"}, []string{"planned", "attended", "odometer_in_id", "odometer_out_id", "notes", "deleted"}},
+		{"public.event_vehicles", []string{"event_id", "vehicle_id", "planned", "attended", "notes"}, []string{"planned", "attended", "notes", "deleted"}},
 		{"public.expenses", []string{"id", "vehicle_id", "incurred_on", "description", "event_id", "category", "expected", "vendor", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes"}, []string{"incurred_on", "description", "event_id", "category", "expected", "vendor", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes", "vehicle_id", "deleted"}},
 		{"public.logbook_entries", []string{"id", "vehicle_id", "occurred_on", "occurred_at", "time_zone", "odometer_reading_id", "event_id", "author_id", "title", "body"}, []string{"occurred_on", "occurred_at", "time_zone", "odometer_reading_id", "event_id", "author_id", "title", "body", "vehicle_id", "deleted"}},
 		{"public.registrations", []string{"id", "vehicle_id", "jurisdiction", "registration_class", "plate", "issued_on", "starts_on", "expires_on", "remind_on", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes"}, []string{"jurisdiction", "registration_class", "plate", "issued_on", "starts_on", "expires_on", "remind_on", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes", "vehicle_id", "deleted"}},
@@ -442,6 +442,7 @@ func archiveGrants() []writeGrants {
 		{"public.squawks", []string{"id", "vehicle_id", "summary", "origin", "notes", "observed_on", "observed_at", "time_zone", "odometer_reading_id", "assigned_to", "workshop_id", "scheduled_for", "due_on", "review_on", "review_odometer", "review_unit", "event_id", "event_phase", "impact", "restriction", "reported_by", "status"}, []string{"summary", "origin", "notes", "observed_on", "observed_at", "time_zone", "odometer_reading_id", "assigned_to", "workshop_id", "scheduled_for", "due_on", "review_on", "review_odometer", "review_unit", "event_id", "event_phase", "impact", "restriction", "status", "disposition", "closed", "closed_by", "released", "released_by", "vehicle_id", "deleted"}},
 		{"public.fuel_fills", []string{"id", "vehicle_id", "odometer_reading_id", "filled_on", "filled_at", "time_zone", "volume", "volume_unit", "cost", "currency", "partial", "fuel_economy_reset", "fuel_grade", "station", "brand", "latitude", "longitude", "location_accuracy_m", "location_source", "temperature_c", "elevation_m", "payment_source", "payment_wallet", "card_present", "notes"}, []string{"odometer_reading_id", "filled_on", "filled_at", "time_zone", "volume", "volume_unit", "cost", "currency", "partial", "fuel_economy_reset", "fuel_grade", "station", "brand", "latitude", "longitude", "location_accuracy_m", "location_source", "temperature_c", "elevation_m", "payment_source", "payment_wallet", "card_present", "notes", "vehicle_id", "deleted"}},
 
+		{"public.event_odometer_readings", []string{"event_id", "vehicle_id", "odometer_reading_id", "role"}, []string{"deleted"}},
 		{"public.wheel_installations", []string{"vehicle_id", "position", "wheel_id", "tire_mounting_id", "installed_change_id"}, []string{"removed_change_id", "deleted"}},
 		{"public.work_record_splits", []string{"work_record_id", "amount", "work_kind", "expected"}, []string{"deleted"}},
 		{"public.work_record_services", []string{"work_record_id", "service_id", "notes", "service_schedule_id", "occurrence", "schedule_vehicle_id"}, []string{"notes", "deleted", "service_schedule_id", "occurrence", "schedule_vehicle_id"}},

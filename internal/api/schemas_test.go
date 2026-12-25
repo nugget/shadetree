@@ -156,7 +156,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 				continue
 			case reflect.TypeFor[wheel.Set](), reflect.TypeFor[wheel.Wheel](), reflect.TypeFor[wheel.Tire](), reflect.TypeFor[wheel.Mounting](), reflect.TypeFor[wheel.Checkpoint](), reflect.TypeFor[wheel.Change](), reflect.TypeFor[wheel.Installation]():
 				continue
-			case reflect.TypeFor[vehicle.EventDetails](), reflect.TypeFor[vehicle.Expense](), reflect.TypeFor[vehicle.Event](), reflect.TypeFor[vehicle.LogbookEntry]():
+			case reflect.TypeFor[vehicle.Participation](), reflect.TypeFor[vehicle.EventDetails](), reflect.TypeFor[vehicle.Expense](), reflect.TypeFor[vehicle.Event](), reflect.TypeFor[vehicle.LogbookEntry]():
 				continue
 			case reflect.TypeFor[vehicle.Registration](), reflect.TypeFor[fuel.Fill](), reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[media.Metadata](), reflect.TypeFor[media.HistoryAttachment]():
 				continue
@@ -207,7 +207,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		} else if name == "odometer_reading_id" && typ == reflect.TypeFor[store.FillEntry]() {
 			prop["description"] = "ID of the linked odometer observation."
 		} else if name == "odometer_reading_id" && (typ == reflect.TypeFor[fuel.Fill]() || typ == reflect.TypeFor[fuel.Purchase]()) {
-			prop["description"] = "Reading on this vehicle with no other active fill. Omit when recording a new reading at the pump."
+			prop["description"] = "Non-synthetic reading on this vehicle with no other active fill. Omit when recording a new reading at the pump."
 		}
 		// A write can explicitly clear a pointer. Reads omit nil fields.
 		if direction == requestSchema && field.Type.Kind() == reflect.Pointer {
@@ -287,6 +287,13 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/MeasurementEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]store.MetricEntry]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/MetricEntry"}}
+	case reflect.TypeFor[[]vehicle.EventReading]():
+		item := "EventReading"
+		if direction == requestSchema {
+			item = "EventReadingInput"
+		}
+		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/" + item},
+			"description": "Explicit links for this vehicle. Include all links to retain on PUT. Date matches are listed separately."}
 	case reflect.TypeFor[[]vehicle.EventVehicle]():
 		item := "EventVehicle"
 		if direction == requestSchema {

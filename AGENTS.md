@@ -269,6 +269,9 @@ commit messages, pull requests, issues, and release notes.
   explicitly requests both withdrawals with both versions. Check other
   active uses before withdrawing the reading.
   Use `workshop_calendar` for today's date, with UTC as the fallback.
+  Keep unknown reading origins distinct from observed, reported and synthetic.
+  Exclude synthetic values from fill links, current odometer ordering, service
+  intervals and tire mileage. Show their origin in history.
   Use `latest_odometer` for the overview, service reminders and open
   tire installations. Use the higher value to break a tie only for
   same-day date-only readings in one unit after checking linked visits
@@ -317,10 +320,12 @@ commit messages, pull requests, issues, and release notes.
   deadline. It cannot prove current coverage or erase a recorded gap.
 - Store one fleet event with zero or more vehicles. Save the complete list
   under the event ETag. Keep planned and actual dates separate, and each
-  vehicle's plan, attendance and checkpoints independent. Match fills only
-  within both actual local dates for attendees or vehicles with both flags
-  unknown. Keep shared evidence visible before vehicles are known. Link
-  squawks, measurements, expenses and logbook entries through the event and
+  vehicle's plan, attendance and explicit reading links independent. Match
+  fills and readings only within both actual local dates for attendees or
+  vehicles with both flags unknown. Never infer start or finish roles from
+  the order of those matches. Save explicit links with the event and preserve
+  the reading when unlinking it. Keep shared evidence visible before vehicles
+  are known. Link squawks, measurements, expenses and logbook entries through the event and
   vehicle pair even outside the dates. Event edits never act on squawks.
   Include both IDs for new consumers in `active_event_references`.
 - A mounting pairs a tire and wheel through storage. Only installations

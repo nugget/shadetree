@@ -70,7 +70,7 @@ import (
 		{"installation", "", "i", reflect.TypeFor[wheel.Installation](), nil},
 		{"mileage", "", "d", reflect.TypeFor[wheel.Mileage](), nil},
 		{"event", "events", "e", reflect.TypeFor[vehicle.EventDetails](), nil},
-		{"participant", "event_vehicles", "p", reflect.TypeFor[vehicle.EventVehicle](), []string{"vehicle_id"}},
+		{"participant", "event_vehicles", "p", reflect.TypeFor[vehicle.Participation](), []string{"vehicle_id"}},
 		{"expense", "expenses", "x", reflect.TypeFor[vehicle.Expense](), []string{"vehicle_id"}},
 		{"workCost", "", "c", reflect.TypeFor[work.Cost](), nil},
 		{"logbook", "logbook_entries", "l", reflect.TypeFor[vehicle.LogbookEntry](), []string{"vehicle_id"}},
@@ -95,6 +95,7 @@ import (
 	// These child rows are written in sets under their parent's version.
 	// PostgreSQL assigns their IDs. Timeline entries are append-only.
 	grants.WriteString(`
+        {"public.event_odometer_readings", []string{"event_id","vehicle_id","odometer_reading_id","role"}, []string{"deleted"}},
         {"public.wheel_installations", []string{"vehicle_id","position","wheel_id","tire_mounting_id","installed_change_id"}, []string{"removed_change_id","deleted"}},
         {"public.work_record_splits", []string{"work_record_id","amount","work_kind","expected"}, []string{"deleted"}},
         {"public.work_record_services", []string{"work_record_id","service_id","notes","service_schedule_id","occurrence","schedule_vehicle_id"}, []string{"notes","deleted","service_schedule_id","occurrence","schedule_vehicle_id"}},

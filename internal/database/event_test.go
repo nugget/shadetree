@@ -48,6 +48,8 @@ func TestEventUpgrade(t *testing.T) {
 		"UPDATE event_vehicles SET vehicle_id=NULL WHERE false",
 		"UPDATE event_vehicles SET event_id=NULL WHERE false",
 		"DELETE FROM event_vehicles WHERE false",
+		"UPDATE event_odometer_readings SET role=NULL WHERE false",
+		"DELETE FROM event_odometer_readings WHERE false",
 		"UPDATE logbook_entries SET changed_by=NULL WHERE false",
 		"UPDATE media_attachments SET event_id=NULL WHERE false",
 		"UPDATE media_attachments SET logbook_entry_id=NULL WHERE false",
@@ -99,12 +101,46 @@ func TestEventParticipantsUpgrade(t *testing.T) {
 	if err := app.QueryRow(ctx, `SELECT count(*)=2 AND bool_and(
         p.added=e.added AND p.changed=e.changed AND p.added_by=e.added_by AND p.changed_by=e.changed_by
         AND p.planned IS NULL AND p.attended IS NULL AND p.notes=''
+        AND i.added_by=e.added_by AND o.changed_by=e.changed_by AND a.origin IS NULL AND b.origin IS NULL
         AND a.reading=CASE WHEN e.deleted IS NULL THEN 1 ELSE 3 END AND b.reading=a.reading+1)
         AND EXISTS(SELECT FROM events WHERE id='00000000-0000-0000-0000-000000000012' AND deleted IS NOT NULL)
         AND (SELECT count(*)=2 FROM active_reading_references WHERE reading_id IS NOT NULL)
         AND EXISTS(SELECT FROM logbook_entries WHERE event_id='00000000-0000-0000-0000-000000000011')
         FROM events e JOIN event_vehicles p ON p.event_id=e.id
-        JOIN odometer_readings a ON a.id=p.odometer_in_id JOIN odometer_readings b ON b.id=p.odometer_out_id`).Scan(&ok); err != nil || !ok {
+        JOIN event_odometer_readings i ON i.event_id=p.event_id AND i.vehicle_id=p.vehicle_id AND i.role='start'
+        JOIN event_odometer_readings o ON o.event_id=p.event_id AND o.vehicle_id=p.vehicle_id AND o.role='finish'
+        JOIN odometer_readings a ON a.id=i.odometer_reading_id JOIN odometer_readings b ON b.id=o.odometer_reading_id`).Scan(&ok); err != nil || !ok {
 		t.Fatalf("lost event identity, attribution or checkpoints: %v", err)
+	}
+}
+
+func TestEventReadingConstraints(t *testing.T) {
+	t.Parallel()
+	db := dbtest.NewPool(t)
+	if _, err := db.Exec(t.Context(), `INSERT INTO vehicles(display_name) VALUES ('Car'),('Trailer');
+        INSERT INTO odometer_readings(vehicle_id,observed_on,reading,unit)
+            SELECT id,CURRENT_DATE,n,'mi' FROM vehicles CROSS JOIN generate_series(1,2) n;
+        INSERT INTO events(kind,name) VALUES ('track_day','Example');
+        INSERT INTO event_vehicles(event_id,vehicle_id) SELECT e.id,v.id FROM events e CROSS JOIN vehicles v WHERE v.display_name='Car';
+        INSERT INTO event_odometer_readings(event_id,vehicle_id,odometer_reading_id,role)
+            SELECT p.event_id,p.vehicle_id,r.id,'start' FROM event_vehicles p JOIN odometer_readings r USING(vehicle_id) WHERE r.reading=1`); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ name, participant, meter, role, state string }{
+		{"vehicle mismatch", "Car", "Trailer", "finish", "23503"},
+		{"missing participant", "Trailer", "Trailer", "finish", "23503"},
+		{"duplicate boundary", "Car", "Car", "start", "23505"},
+		{"unknown role", "Car", "Car", "during", "23514"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := db.Exec(t.Context(), `INSERT INTO event_odometer_readings(event_id,vehicle_id,odometer_reading_id,role)
+                SELECT e.id,v.id,r.id,$3 FROM events e CROSS JOIN vehicles v CROSS JOIN odometer_readings r
+                JOIN vehicles car ON car.id=r.vehicle_id
+                WHERE v.display_name=$1 AND car.display_name=$2 AND r.reading=2`, tc.participant, tc.meter, tc.role)
+			var pe *pgconn.PgError
+			if !errors.As(err, &pe) || pe.Code != tc.state {
+				t.Fatalf("expected SQLSTATE %s, got %v", tc.state, err)
+			}
+		})
 	}
 }

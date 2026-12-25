@@ -16,12 +16,16 @@ const (
 	moveHistory  = `{"vehicle_id":"` + otherID + `"}`
 )
 
+func eventBoundaries(start, finish string) string {
+	return `,"odometer_readings":[{"odometer_reading_id":"` + start + `","role":"start"},{"odometer_reading_id":"` + finish + `","role":"finish"}]`
+}
+
 func TestEventDatesAndFills(t *testing.T) {
 	t.Parallel()
 	h, db, member, admin := adminFixture(t)
 	first := createdID(t, h, readingPath, member, workKey(1), standalone)
 	last := createdID(t, h, readingPath, member, workKey(2), workVehicle+`"observed_on":"2026-01-04","reading":200,"unit":"mi"}`)
-	checkpoints := `,"odometer_in_id":"` + first + `","odometer_out_id":"` + last + `"`
+	checkpoints := eventBoundaries(first, last)
 	for i, day := range []string{"01", "02", "04", "05"} {
 		createdID(t, h, fillPath, member, workKey(i+3), strings.Replace(minimalFill, "01-01", "01-"+day, 1)+`,"cost":42.50}`)
 	}
@@ -53,7 +57,9 @@ func TestEventDatesAndFills(t *testing.T) {
 	var ok bool
 	err := db.QueryRow(t.Context(), `SELECT kind='road_trip' AND name='Winter tour' AND planned_start_on='2026-01-01'
         AND planned_finish_on='2026-01-02' AND started_on='2026-01-02' AND finished_on='2026-01-04' AND e.notes='Extra day'
-        AND p.odometer_in_id=$2 AND p.odometer_out_id=$3 AND e.added_by<>e.changed_by FROM events e JOIN event_vehicles p ON p.event_id=e.id WHERE e.id=$1`, id, first, last).Scan(&ok)
+        AND i.odometer_reading_id=$2 AND o.odometer_reading_id=$3 AND e.added_by<>e.changed_by
+        FROM events e JOIN event_odometer_readings i ON i.event_id=e.id AND i.role='start'
+        JOIN event_odometer_readings o ON o.event_id=e.id AND o.role='finish' WHERE e.id=$1`, id, first, last).Scan(&ok)
 	if err != nil || !ok {
 		t.Fatalf("event fields or attribution changed: %v", err)
 	}
@@ -224,8 +230,8 @@ func TestEventValidation(t *testing.T) {
 		{eventsPath, tripPlan + `,"started_on":"2026-04-02","finished_on":"2026-04-01"}`},
 		{eventsPath, tripPlan + `,"started_on":"infinity"}`},
 		{eventsPath, strings.Replace(tripPlan, "01-01", "01-03", 1) + "}"},
-		{eventsPath, strings.Replace(other(tripPlan), `}]`, `,"odometer_in_id":`+reading+`]`, 1) + "}"},
-		{eventsPath, strings.Replace(other(tripPlan), `}]`, `,"odometer_out_id":`+reading+`]`, 1) + "}"},
+		{eventsPath, strings.Replace(other(tripPlan), `}]`, `,"odometer_readings":[{"role":"start","odometer_reading_id":`+reading+`]}]`, 1) + "}"},
+		{eventsPath, strings.Replace(other(tripPlan), `}]`, `,"odometer_readings":[{"role":"finish","odometer_reading_id":`+reading+`]}]`, 1) + "}"},
 		{logbookPath, other(dayNote) + `,"odometer_reading_id":` + reading},
 		{logbookPath, other(dayNote) + link + "}"},
 		{logbookPath, workVehicle + `"body":"No date"}`},
@@ -243,7 +249,7 @@ func TestEventValidation(t *testing.T) {
 	if _, err := db.Exec(t.Context(), "UPDATE users SET role='viewer' WHERE username='tech'"); err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{fleetPath + "/" + carID + "/events", fleetPath + "/" + carID + "/logbook-entries", eventsPath + "/" + trip + "/fuel-fills"} {
+	for _, path := range []string{fleetPath + "/" + carID + "/events", fleetPath + "/" + carID + "/logbook-entries", eventsPath + "/" + trip + "/fuel-fills", eventsPath + "/" + trip + "/odometer-readings"} {
 		request(t, h, 200, "GET", path, member, "", "")
 		request(t, h, 400, "GET", path+"?offset=-1", member, "", "")
 		request(t, h, 404, "GET", strings.NewReplacer(carID, workKey(99), trip, workKey(99)).Replace(path), member, "", "")

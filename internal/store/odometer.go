@@ -61,13 +61,15 @@ func scanReading(row pgx.Row) (ReadingEntry, error) {
 	return r, err
 }
 
+const readingOrder = ` ORDER BY r.observed_on DESC,r.observed_at DESC NULLS LAST,r.id DESC LIMIT $2 OFFSET $3`
+
+func scanHistoryReading(row pgx.CollectableRow) (ReadingEntry, error) { return scanReading(row) }
+
 // ReadingHistory returns up to [HistoryPageSize] observations starting at a
 // nonnegative offset. Newest local days come first, with timed readings before
 // untimed ones. A nil next offset indicates the last page.
 func ReadingHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]ReadingEntry, *int, error) {
-	return historyPage(ctx, db, vehicleID, offset, readingQuery+`
-		AND r.vehicle_id=$1 ORDER BY r.observed_on DESC,r.observed_at DESC NULLS LAST,r.id DESC
-		LIMIT $2 OFFSET $3`, func(row pgx.CollectableRow) (ReadingEntry, error) { return scanReading(row) })
+	return historyPage(ctx, db, vehicleID, offset, readingQuery+" AND r.vehicle_id=$1"+readingOrder, scanHistoryReading)
 }
 
 // OdometerReading returns the editable observation and the version required by
@@ -103,7 +105,8 @@ func reading(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehi
 }
 
 // ReplaceReading corrects an observation in place for all records that link
-// to it. The vehicle must stay the same. Pass the version from [OdometerReading].
+// to it. The vehicle must stay the same. Unlink any active fuel purchase
+// before marking the reading synthetic. Pass the version from [OdometerReading].
 func ReplaceReading(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, r vehicle.OdometerReading) error {
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
 		return replaceReading(ctx, tx, id, `"`+version+`"`, r)
@@ -128,6 +131,15 @@ func replaceReading(ctx context.Context, tx pgx.Tx, id pgtype.UUID, etag string,
 	}
 	if err := checkActualDays(ctx, tx, actualDay{"observed_on", &r.ObservedOn}); err != nil {
 		return err
+	}
+	if r.Origin != nil && *r.Origin == "synthetic" {
+		// The reading lock also serializes a new fill link. Check in a
+		// fresh snapshot after waiting for any pending purchase.
+		if err := requireLink(tx.QueryRow(ctx, `SELECT 1 WHERE NOT EXISTS
+            (SELECT FROM public.fuel_fills WHERE odometer_reading_id=$1 AND deleted IS NULL)`, id),
+			"unlink the fill before marking its reading synthetic"); err != nil {
+			return err
+		}
 	}
 	_, err = tx.Exec(ctx, readingUpdate, readingArgs(id, r)...)
 	return recordError(err)

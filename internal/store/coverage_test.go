@@ -51,7 +51,9 @@ func TestActiveReferenceCoverage(t *testing.T) {
 			WHERE fk.contype='f' AND fk.confrelid=$1::regclass AND (dest.attname='id' OR fk.confrelid='public.event_vehicles'::regclass)
 			-- Event participation belongs to the parent, never blocking withdrawal.
 			AND NOT (src.oid='public.event_vehicles'::regclass AND fk.confrelid='public.events'::regclass)
-			-- Evidence follows its target and never prevents withdrawal.
+			-- An event owns its reading links and withdraws them with the participant.
+            AND NOT (src.oid='public.event_odometer_readings'::regclass AND fk.confrelid='public.event_vehicles'::regclass)
+            -- Evidence follows its target and never prevents withdrawal.
 			AND src.oid <> 'public.media_attachments'::regclass
 			AND NOT EXISTS (
 				SELECT FROM pg_catalog.pg_rewrite r

@@ -64,6 +64,7 @@ func TestOpenAPIExamples(t *testing.T) {
 			request(t, h, 412, "PUT", resource, token, current.Header().Get("ETag"), edit)
 			request(t, h, 200, "GET", path+collection, token, "", "")
 			request(t, h, 200, "GET", eventsPath, token, "", "")
+			request(t, h, 200, "GET", resource+"/odometer-readings", token, "", "")
 			continue
 		}
 		patch := input(doc.Paths[collection+"/{id}"]["patch"])

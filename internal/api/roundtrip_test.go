@@ -214,13 +214,14 @@ func TestPreviousRecordContracts(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = db.Exec(ctx, `WITH trip AS (INSERT INTO events(id,kind,name,started_on,notes)
-        VALUES ($1,'road_trip','Test trip','2026-01-01','Source') RETURNING id)
-        INSERT INTO event_vehicles(event_id,vehicle_id,odometer_in_id) SELECT id,$2,$3 FROM trip`, event, car, meter)
+        VALUES ($1,'road_trip','Test trip','2026-01-01','Source') RETURNING id),
+        car AS (INSERT INTO event_vehicles(event_id,vehicle_id) SELECT id,$2 FROM trip RETURNING event_id,vehicle_id)
+        INSERT INTO event_odometer_readings(event_id,vehicle_id,odometer_reading_id,role) SELECT event_id,vehicle_id,$3,'start' FROM car`, event, car, meter)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ route, id, input, hash, etag string }{
-		{eventsPath, event, `{"vehicles":[{"vehicle_id":"` + car + `","odometer_in_id":"` + meter + `"}],"kind":"road_trip","name":"Test trip","started_on":"2026-01-01","notes":"Source"}`,
+		{eventsPath, event, `{"vehicles":[{"vehicle_id":"` + car + `","odometer_readings":[{"odometer_reading_id":"` + meter + `","role":"start"}]}],"kind":"road_trip","name":"Test trip","started_on":"2026-01-01","notes":"Source"}`,
 			"10996684734e02e5ba72d3c45c10c0f1dacc627137f8335063af724de1237e18", `"e9e69a04cdf9d62cf7d4fc7082e64ba2c3d8b38ac79a7f9046ae440b6a80154c"`},
 		{workPath, visit, `{"vehicle_id":"00000000-0000-0000-0000-000000000010","provider_kind":"external","summary":"Inspection","invoice_number":"00042","cost":85.2500,"currency":"USD","work_kind":"maintenance","expected":false}`,
 			"469a32f5c74398c3007278473863da2f9809ff2e59f4885dd61ec66bbcd2cd68",

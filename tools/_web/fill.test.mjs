@@ -33,6 +33,7 @@ test('trip comparisons require an earlier fill and a reading from that day', () 
   const later = fill(2, 130, '11:00:00Z');
   assert.equal(tripCheck([later, earlier], date, 'km', 170.9344).trip, '10 km');
   for (const records of [[later], [date], [fill(2, 90)], [{...earlier, odometer_reading: null}, earlier],
+    [{...earlier, odometer_reading: {...earlier.odometer_reading, origin: 'synthetic'}}],
     [{...earlier, odometer_reading: fill(1, 50).odometer_reading}]]) {
     assert.equal(tripCheck(records, date, 'mi', 150).trip, undefined);
   }

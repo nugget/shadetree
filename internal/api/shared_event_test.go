@@ -102,8 +102,8 @@ func TestEventVehicleReadings(t *testing.T) {
 	first := add(3, fillPath, minimalFill+"}")
 	second := add(4, fillPath, strings.Replace(minimalFill, carID, otherID, 1)+"}")
 	const details = `{"name":"Track test","kind":"track_day","started_on":"2026-01-01","finished_on":"2026-01-01","vehicles":[`
-	car := `{"vehicle_id":"` + carID + `","attended":true,"odometer_in_id":"` + one + `"}`
-	other := `{"vehicle_id":"` + otherID + `","planned":false,"attended":true,"odometer_out_id":"` + two + `"}`
+	car := `{"vehicle_id":"` + carID + `","attended":true,"odometer_readings":[{"odometer_reading_id":"` + one + `","role":"start"}]}`
+	other := `{"vehicle_id":"` + otherID + `","planned":false,"attended":true,"odometer_readings":[{"odometer_reading_id":"` + two + `","role":"finish"}]}`
 	body := details + other + "," + car + "]}"
 	for _, bad := range []string{details + car + "," + car + "]}", strings.Replace(body, two, one, 1), strings.Replace(body, carID, testKey, 1)} {
 		request(t, h, 422, "POST", eventsPath, member, workKey(5), bad)

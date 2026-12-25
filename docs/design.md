@@ -417,8 +417,8 @@ when the order changes. The engine outline has no data source yet.
 | Personal settings · `/app/preferences` | `/profile`, `/appearance`, `/vehicles`, `/security` |
 | Site settings · `/app/settings` (administrators) | `/identity`, `/contact`, `/defaults`, `/accounts` |
 
-Append the section path to its group path. The old `/app/accounts` link
-redirects to `/app/settings/accounts`. Each workshop form sends only the
+Append the section path to its group path. Accounts are at
+`/app/settings/accounts`. Each workshop form sends only the
 changed fields in its section with the version of the full settings record.
 
 Members and administrators can open **About Shadetree** at `/app/about`

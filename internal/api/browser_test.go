@@ -83,11 +83,7 @@ func TestBrowserPages(t *testing.T) {
 		}
 	}
 	request(t, off, 404, "GET", "/app/accounts", "", "", "")
-	redirect := request(t, b.h, 308, "GET", "/app/accounts", "", "", "")
-	if got := redirect.Header().Get("Location"); got != "/app/settings/accounts" {
-		t.Fatalf("accounts redirect = %q", got)
-	}
-	request(t, b.h, 400, "GET", "/app/accounts?extra=1", "", "", "")
+	request(t, b.h, 404, "GET", "/app/accounts", "", "", "")
 	request(t, b.h, 404, "GET", "/app/settings/unknown", "", "", "")
 	request(t, b.h, 404, "GET", "/unknown", "", "", "")
 	request(t, b.h, 404, "GET", "/app/layout.html", "", "", "")

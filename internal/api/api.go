@@ -113,7 +113,9 @@ func (s server) routes() *routeMux {
 		mux.Handle(pattern, s.protect(auth.Archive, route.minimum, route.handle))
 	}
 	if s.web != nil {
-		s.browserPages(mux)
+		for path, handler := range s.browserRoutes() {
+			mux.HandleFunc("GET "+path, handler)
+		}
 		for pattern, route := range s.webRoutes() {
 			mux.Handle(pattern, s.protect(route.mode, route.minimum, route.handle))
 		}

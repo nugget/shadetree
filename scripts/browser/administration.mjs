@@ -291,9 +291,8 @@ async function viewer(invite) {
   await navigate(origin + '/app/about');
   await text('#status', 'Only members and administrators can open About Shadetree.');
   if (!await evaluate(selector('main') + '.hidden')) throw new Error('Viewer saw About');
-  await navigate(origin + '/app/accounts');
+  await navigate(origin + '/app/settings/accounts');
   await text('#status', 'Only administrators');
-  if (await evaluate('location.pathname') !== '/app/settings/accounts') throw new Error('Lost Accounts redirect');
   // Revoke the session outside the UI, as if signed out in another tab.
   await evaluate("import('/app/shell.js').then(async ({request}) => { await request('auth/logout', {method:'POST'}); })");
   await profile('#logout');

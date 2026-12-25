@@ -850,6 +850,10 @@ which cars went. A road trip and a track day during that trip can have
 different dates and vehicles. Give each its own event ID. Overlapping dates
 do not link events. Neither an event nor a logbook entry earns service credit.
 
+Manage participation through the API. The vehicle timeline shows the
+event's dates, kind, shared notes and the selected vehicle's checkpoint.
+The venue, participant list, attendance and individual notes stay in the API.
+
 | Action | Event | Logbook entry |
 | --- | --- | --- |
 | POST with a fresh `Idempotency-Key` | `/api/v1/events` | `/api/v1/logbook-entries` |

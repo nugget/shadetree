@@ -77,8 +77,12 @@ func TestSharedEvent(t *testing.T) {
 	}
 	absent := strings.Replace(car, `"planned":true`, `"planned":true,"attended":false`, 1)
 	request(t, h, 204, "PUT", path, writer, tag, lineup(absent))
-	if mediaVehicle() != carID || strings.Contains(get(fleetPath+"/"+trailer+"/events"), id) || !strings.Contains(get(activityPath), "Did not attend") || !strings.Contains(get(logbookPath+"/"+note), id) {
+	if mediaVehicle() != carID || strings.Contains(get(fleetPath+"/"+trailer+"/events"), id) || !strings.Contains(get(path), absent) || !strings.Contains(get(logbookPath+"/"+note), id) {
 		t.Fatal("lost preparation or kept the removed trailer")
+	}
+	activity := get(activityPath)
+	if !strings.Contains(activity, `"detail":"Planned · track_day"`) || strings.Contains(activity, "Example Raceway") {
+		t.Fatal("vehicle activity should summarize the event dates and kind")
 	}
 	request(t, h, 422, "POST", logbookPath, writer, workKey(14), strings.Replace(dayNote, carID, trailer, 1)+`,"event_id":"`+id+`"}`)
 	request(t, h, 204, "PUT", path, writer, workTag(t, h, path, writer), lineup(absent, tow))

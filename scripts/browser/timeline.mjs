@@ -55,14 +55,19 @@ async function checkActivityCorrection() {
     const id = await creator('odometer-readings')({vehicle_id: '${vehicle}', observed_on: '2025-01-05',
       reading: 190, unit: 'mi', origin: 'synthetic'});
     await creator('events')({kind: 'track_day', name: 'Shared test day', started_on: '2025-01-05',
-      vehicles: [{vehicle_id: other, notes: 'Other participant'}, {vehicle_id: '${vehicle}', notes: 'Test laps',
+      location: 'Example Raceway', notes: 'Open session',
+      vehicles: [{vehicle_id: other, notes: 'Other participant'}, {vehicle_id: '${vehicle}', attended: true, notes: 'Test laps',
         odometer_readings: [{odometer_reading_id: id, role: 'start'}]}]});
   })`);
   await navigate(origin + '/app/vehicle/' + vehicle + '/timeline#kind=event');
   await text('#activity summary', '190 mi (synthetic)');
   await click('#activity summary');
-  await text('#activity .record-body', 'Test laps');
+  await text('#activity .record-body', 'Open session');
   await text('#activity .record-body', '190 mi (synthetic)');
+  const eventText = await evaluate('document.querySelector("#activity").innerText');
+  if (/Attended|Example Raceway|Test laps|Other participant/i.test(eventText)) {
+    throw new Error('Vehicle timeline exposed participation or venue details');
+  }
   await checkPage('shared event reading');
   const job = await evaluate(`import('/app/shell.js').then(async ({creator}) => {
     const shop = await creator('workshops')({name: 'Test Workshop'});

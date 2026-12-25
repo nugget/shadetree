@@ -64,7 +64,8 @@ to create vehicles, enter shop visits, file squawks and set manufacturer
 schedules, first limits or fixed and one-time milestones.
 You can plan a track weekend before choosing the cars, then
 record which cars and trailers went. The same event appears in each
-listed vehicle's timeline. Find each vehicle's readings during the weekend
+listed vehicle's timeline. Use the API to see attendance, venue and
+vehicle-specific notes. Find each vehicle's readings during the weekend
 and keep any start and finish readings the original log identified.
 You can flag reconstructed readings so they stay out of mileage calculations.
 The API also covers registrations, road trips, wheels and tires,

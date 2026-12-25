@@ -80,9 +80,9 @@ function sourceDay(kind, record) {
   return record.filled_on ?? record.observed_on ?? record.occurred_on ?? record.incurred_on ?? record.performed_on;
 }
 
-function checkpoint(kind, record, participant) {
+function checkpoint(kind, record) {
   if (kind === 'event') {
-    const links = participant.odometer_readings || [];
+    const links = record.odometer_readings || [];
     return (links.find(link => link.role === 'start') ?? links.find(link => link.role === 'finish'))?.odometer_reading_id;
   }
   return record.odometer_reading_id;
@@ -101,11 +101,11 @@ function workLink(id, filters) {
 async function detail(item, vehicle, filters) {
   const path = kinds[item.kind][2] + '/' + item.id;
   const data = item.kind === 'measurement' ? await measurementData(path) : (await read(path)).data;
-  const participant = item.kind === 'event' ? data.vehicles.find(row => row.vehicle_id === vehicle) : data;
-  if (participant?.vehicle_id !== vehicle) throw new Notice('This record moved to another vehicle. Refresh the timeline.');
+  const local = item.kind === 'event' ? data.vehicles.find(row => row.vehicle_id === vehicle) : data;
+  if (local?.vehicle_id !== vehicle) throw new Notice('This record moved to another vehicle. Refresh the timeline.');
   const day = sourceDay(item.kind, data);
   const at = data.filled_at ?? data.observed_at ?? data.occurred_at ?? data.performed_at;
-  const readingID = item.kind === 'odometer' ? item.id : checkpoint(item.kind, data, participant);
+  const readingID = item.kind === 'odometer' ? item.id : checkpoint(item.kind, local);
   if (day !== item.day || at !== item.at || readingID !== item.reading_id) return changed();
 
   let reading;
@@ -165,10 +165,6 @@ async function detail(item, vehicle, filters) {
     for (const [label, value] of await wheelPositions(data.positions)) add(label, value);
   }
   add('Notes', data.body || data.notes);
-  if (item.kind === 'event') {
-    add('Location', data.location);
-    add('Vehicle notes', participant.notes);
-  }
   for (const update of data.updates || []) add(words(update.kind), join(instant(update.added), update.notes));
   add('Record ID', item.id);
   const links = element('div', null, 'actions');

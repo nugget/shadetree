@@ -157,8 +157,12 @@ browser-check chrome=(env("SHADETREE_TEST_CHROME", "")) area="": _web-tools db-u
         exit 1
     fi
     "$chrome" --version
+    # Exercise About with the same build stamps a published image supplies.
+    pkg=github.com/nugget/shadetree/internal/buildinfo
     SHADETREE_TEST_CHROME="$chrome" SHADETREE_TEST_AREA={{quote(area)}} scripts/require-test TestBrowserWorkflow \
-        go test -race -count=1 -timeout=7m ./internal/api
+        go test -race -count=1 -timeout=7m -ldflags "\
+            -X $pkg.Version=v1.2.3-4-g0123456 -X $pkg.Revision=0123456789abcdef0123456789abcdef01234567 \
+            -X $pkg.Branch=main -X $pkg.Source=https://forge.example.test/owner/shadetree" ./internal/api
 
 # Run just one workflow with the same setup as the full browser gate.
 browser-area area: (browser-check (env("SHADETREE_TEST_CHROME", "")) area)

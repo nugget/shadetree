@@ -43,17 +43,19 @@ For an archive on the current schema, choose how to follow
 
 Publishing an image leaves running containers alone. For a stack using
 `SHADETREE_IMAGE`, set it to `ghcr.io/nugget/shadetree:latest` once, then
-pull the image and redeploy when ready. To check the revision, read the
-`starting` event at the top of the container log, open **Site settings →
-About** as an administrator, or run `/shadetree version` inside the new
-container.
+pull the image and redeploy when ready. Members and administrators can
+check the revision under **About Shadetree** at the bottom of the profile
+menu. You can also read the `starting` event at the top of the container
+log or run `/shadetree version` inside the new container.
 
 An exact release tag appears as `v1.2.3`. Between releases, a version
 such as `v1.2.3-4-g0123456` means Git counts four commits since `v1.2.3`
 and the built commit starts with `0123456`. The branch and revision
 appear separately. Local changes add `-dirty` to the version.
-The About page links the commit for any published build and the release
-notes for an exact release tag.
+**Release notes for v1.2.3** opens that release on GitHub. For a later
+or modified build, **Closest release to this build** means the notes
+cover only the tagged version. Choose **Commit** for the exact source
+revision. Builds without a known release tag omit the release link.
 
 Back up before upgrading. Either channel can [apply migrations at
 startup](#upgrading-a-rewrite-database). An older image can refuse a

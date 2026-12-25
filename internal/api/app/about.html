@@ -1,9 +1,14 @@
+{{define "title"}}About Shadetree{{end}}
 {{define "module"}}<script type="module" src="/app/about.js"></script>{{end}}
-{{define "section"}}
-<section class="stack">
-  <h2>About this server</h2>
+{{define "content"}}
+<section class="panel stack about">
+  <h1>{{template "title"}}</h1>
   <p id="about-status" role="status"></p>
-  <dl class="stack file-metadata" id="about"></dl>
-  <div class="actions" id="about-links"></div>
+  <div class="actions" id="about-release" hidden>
+    <a class="button primary" rel="noreferrer"></a>
+    <small>Closest release to this build</small>
+  </div>
+  <dl class="record-fields" id="about"></dl>
+  <div class="actions" id="about-links" hidden></div>
 </section>
 {{end}}

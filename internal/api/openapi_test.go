@@ -165,7 +165,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	withdraw := contract{requestHeader: "If-Match", success: "204", errors: []int{404, 412, 428}}
 	want, ok := map[string]contract{
-		"GET /api/v1/admin/about":                       {success: "200", output: "About"},
+		"GET /api/v1/about":                             {success: "200", output: "About"},
 		"GET " + usersPath:                              {success: "200", output: "UserList"},
 		"POST " + usersPath:                             post("UserProfile"),
 		"GET " + usersPath + "/{id}":                    get("User"),

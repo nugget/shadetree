@@ -15,6 +15,8 @@ scope and read existing code before making changes.
   only when the user asks.
 - Verify current source and checks before claiming something works. Design text
   is not evidence of implemented behavior.
+- During early development, replace superseded pages and API routes directly.
+  Skip compatibility redirects, aliases and response fallbacks unless requested.
 - Ask before changing a fixed decision or expanding a milestone. When a smaller
   choice is ambiguous, make a reasonable one and say why.
 
@@ -177,6 +179,9 @@ commit messages, pull requests, issues, and release notes.
   pages under `/app/` and enrollment links at `/api/v1/auth/`.
   Keep the workshop name linked to `/`. Use the same vehicle picker on
   every signed-in page. Keep the tab's selection and thumbnail in settings.
+  Keep **About Shadetree** at the bottom of the profile menu for members
+  and administrators. Link the release tag in the build version and keep
+  the exact commit separate.
   Group personal settings under `/app/preferences` and administrator
   settings under `/app/settings`.
   Use the same section navigation for both groups. Join the selected

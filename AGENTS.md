@@ -91,14 +91,16 @@ commit messages, pull requests, issues, and release notes.
 - Write the README for a garage or shop deciding whether to self-host.
   Distinguish browser workflows from API-only writes. Keep setup details in
   `docs/install.md` and maintainer steps in the [release checklist](docs/release-checklist.md).
-- Update the upcoming `docs/releases/vX.Y.Z.md` during development when a
-  change affects adoption, deployment, upgrades or client behavior. Keep
-  the first line `# Shadetree vX.Y.Z`, a blank line and the authored body.
+- Write release notes as a short progress report from the developers to
+  people considering Shadetree for their workshop. Lead with what they can
+  do now. Use a concrete example to show why it matters and what we learned
+  building it. Be candid about what still gets in the way and how that
+  guides the next work. Avoid promises about future releases.
+- Update `docs/releases/vX.Y.Z.md` as the milestone takes shape. Mention
+  technical work through its effect on the workshop. Keep setup and upgrade
+  instructions in `docs/install.md`. The generated change list comes last.
+  Start with `# Shadetree vX.Y.Z`, a blank line and the authored body.
   Use `just release-notes vX.Y.Z` to read the committed copy.
-- Release notes are for the person deploying or upgrading, not a changelog.
-  Lead with what the release lets them do, then how to deploy it, then what
-  is in it, most important first, then what does not work yet. The generated
-  change list comes last and holds the rest.
 
 ## Data and security
 

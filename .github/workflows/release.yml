@@ -149,9 +149,10 @@ jobs:
           [ -n "$NOTES" ] || fail "missing release notes for $TAG"
           printf '%s\n' "$NOTES" > notes.md
           cat >> notes.md <<EOF
-          ## Deployment images
+          [Set up a workshop](https://github.com/$REPO/blob/$TAG/docs/install.md)
 
-          [Installation and upgrade guide](https://github.com/$REPO/blob/$TAG/docs/install.md)
+          <details>
+          <summary>Container images for $TAG</summary>
 
           Archive (image.txt)
 
@@ -160,6 +161,8 @@ jobs:
           Optional private renderer (preview.txt)
 
               $preview
+
+          </details>
 
           EOF
           # The REST lookup by tag sees only published releases. On a re-run

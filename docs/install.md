@@ -852,7 +852,7 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
 
 ## Upgrading a rewrite database
 
-Check the release notes for each version you cross.
+Review the migration and access changes below for each version you cross.
 [The v0.1.0 rewrite](releases/v0.1.0.md) introduced the current archive,
 [v0.1.1](releases/v0.1.1.md) expanded account access and
 [v0.2.0](releases/v0.2.0.md) adds the web UI.

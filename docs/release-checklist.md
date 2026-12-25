@@ -14,9 +14,9 @@ at risk. Git retains earlier runs.
 
 ## 1. Review the change since the last tag
 
-- [x] Compare `v0.1.1..97e0848` with the [v0.2.0 notes](releases/v0.2.0.md).
-  The first pass covers the browser, 128 MiB originals, API changes,
-  migrations 0016–0026 and request diagnostics. Review later changes below.
+- [x] Review `v0.1.1..97e0848` for the [v0.2.0 notes](releases/v0.2.0.md)
+  and [operator guide](install.md). The first pass covered the browser,
+  128 MiB originals, API changes, migrations 0016–0026 and request diagnostics.
 - [x] Check the first-run path against the routes and OpenAPI at `97e0848`.
   Account bootstrap uses the CLI. Vehicle creation uses the API. Passkey
   enrollment, viewing history and logging a fillup have browser screens.
@@ -31,9 +31,12 @@ at risk. Git retains earlier runs.
 - [ ] Review new routes for authorization, request bounds, redacted logs
   and retry safety. Check that shared components replaced superseded paths
   and no compatibility aliases remain for unpublished interfaces.
-- [ ] Finalize `docs/releases/v0.2.0.md` in a reviewed PR. Lead with user
-  outcomes, then deployment, upgrade risks, changes and limits. The first
-  line is `# Shadetree v0.2.0`, followed by a blank line and the body.
+- [ ] Read the notes as someone considering Shadetree for their workshop.
+  Can they tell what changed since the last release, why it matters in
+  the garage, where the limits are and where the project is headed?
+  Keep setup and upgrade details in the [operator guide](install.md).
+- [ ] Finalize `docs/releases/v0.2.0.md` in a reviewed PR. The first line
+  is `# Shadetree v0.2.0`, followed by a blank line and the body.
   Check the rendered Markdown with `just release-notes v0.2.0` after
   committing it. The workflow supplies the digests and generated changes.
 

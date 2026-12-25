@@ -58,7 +58,7 @@ them before moving your archive.
 
 To run the web UI you need PostgreSQL 19, a stable HTTPS hostname, a
 reverse proxy and a browser with passkeys. The [local Compose setup](docs/install.md#fresh-compose-install)
-provides PostgreSQL and builds Linux amd64 images. You supply HTTPS.
+provides PostgreSQL and builds Linux amd64 and arm64 images. You supply HTTPS.
 The API also works on loopback without enabling browser sign-in.
 
 1. [Start a persistent archive](docs/install.md#fresh-compose-install)
@@ -94,6 +94,10 @@ with the current workflows. An eventual vehicle history portfolio should
 come from the records and evidence we already keep.
 
 ## Development
+
+Use [`just dev`](docs/install.md#iterate-on-the-ui) to try uncommitted
+changes behind Traefik against an existing archive. It builds locally
+without publishing an image. Saves affect the connected archive.
 
 See the [development setup](docs/install.md#development) and
 [design decisions](docs/design.md#fixed-decisions). Run `just ci` for

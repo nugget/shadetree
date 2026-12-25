@@ -96,8 +96,8 @@ For a private Compose deployment, follow these steps.
    the development stack. Remove `pull_policy: never` and replace
    `shadetree-preview:dev` with `ghcr.io/nugget/shadetree:preview-latest`
    for `:latest` or `:preview-release` for `:release`. For a pinned formal
-   release use `just verify-release vX.Y.Z preview`. The published images
-   target Linux amd64.
+   release use `just verify-release vX.Y.Z preview`. Older published images
+   may only support Linux amd64. Check the tag before deploying on arm64.
 2. Connect Shadetree to `previews` in addition to its existing networks.
    Set `SHADETREE_PREVIEW_URL=http://preview:8081` on **Shadetree**. Use
    an HTTP or HTTPS origin with an explicit port and no trailing slash.
@@ -128,8 +128,8 @@ To check the installation without keeping any data,
 [rehearse installation and restore](#rehearse-installation-and-restore) instead.
 
 Use the [rewrite stack](../deploy/compose.rewrite.yaml) on a local Docker Engine
-28 or newer with current Compose and support for amd64 images. Choose an unused
-project name. Keep it and both passwords for subsequent starts. Generate
+28 or newer with current Compose and [both build platforms](#development).
+Choose an unused project name. Keep it and both passwords for subsequent starts. Generate
 the passwords once in a private terminal and store them outside Git.
 Use hexadecimal values so the application password is safe in a URL.
 
@@ -1047,8 +1047,15 @@ require a valid bearer token or an authenticated browser session.
 
 ## Development
 
-Use Git, just, Docker with Compose and Buildx, Go with toolchain selection
-and a C compiler for the race detector. Run `just version` from a checkout
+Use Git, just, jq, Docker with Compose and Buildx, Go with toolchain
+selection and a C compiler for the race detector. Docker must run both
+Linux amd64 and arm64 containers. Check `docker buildx inspect --bootstrap`
+for both platforms and enable emulation for the other architecture.
+Local builds load tags ending in `-amd64` and `-arm64` separately so they
+work with the classic Docker image store. Compose uses the unsuffixed
+tag for the Docker host's architecture.
+
+Run `just version` from a checkout
 to inspect the build without application settings. Use `just bindings`
 for [storage bindings](design.md#record-bindings) and `just openapi` for
 [API schemas and permissions](design.md#api-reference).
@@ -1079,6 +1086,50 @@ to a lowercase `postgres://` or `postgresql://` URL. The test role needs
 permission to create databases and roles. Never use production credentials
 or a production server for these tests.
 
+### Iterate on the UI
+
+Run `just dev` after editing the checkout, then refresh the browser.
+The [local stack](../deploy/compose.dev.yaml) builds both architectures
+and waits for the host variant to pass its health check. It uses the
+same embedded pages as a release. It never publishes or pulls Shadetree
+images. Builds can fetch base images, Go modules and Alpine packages.
+
+**Saves change the connected archive.** Use a separate archive for
+destructive testing or branches with schema changes. The local app runs
+`serve`, which checks the schema and refuses a mismatch. It never runs
+migrations. Prefer a [restricted login](#separate-migrations).
+
+1. Choose a stable hostname that resolves to your development Traefik
+   instance. Restrict access to your development clients. Use its Docker
+   provider, existing network, HTTPS entry point and DNS challenge
+   resolver. Follow the [proxy logging precautions](#https-reverse-proxy).
+   The stack publishes no host ports.
+2. Create a private `.env.dev` in the checkout root with mode `0600`.
+   Replace these examples. The database must be reachable from the
+   container. Use your server's TLS settings. Shell variables override
+   the file, so unset any conflicting `DEV_*` values.
+
+   ```dotenv
+   DEV_HOSTNAME=ui.garage.example
+   DEV_EDGE_NETWORK=traefik
+   DEV_ENTRYPOINT=websecure
+   DEV_CERTRESOLVER=dns
+   DEV_DATABASE_URL='postgres://shadetree_api:replace-me@db.garage.example/shadetree?sslmode=verify-full'
+   ```
+
+3. Run `just dev` and open the configured HTTPS origin. For a shared
+   archive use a dedicated account, preferably a viewer for browsing.
+   Issue its [invitation](#browser-sign-in) with the development origin
+   using the administration CLI. Passkeys belong to a hostname, but the
+   archive counts all keys on the account together when checking whether
+   the last key would be revoked.
+
+The first run also builds the private preview renderer if its local image
+is missing. Run `just dev-preview` followed by `just dev` after changing
+the renderer. Run `just dev-down` to remove the local containers. The
+database and Traefik remain in place. All checkouts on one Docker host
+share the `shadetree-ui` project.
+
 ### Rehearse installation and restore
 
 Use the tools for a [fresh Compose install](#fresh-compose-install) plus
@@ -1086,7 +1137,7 @@ curl. From a checkout, run `just install-check`. The check uses disposable
 data and removes both Compose projects and their volumes on exit.
 It leaves the legacy stack and its files alone.
 
-It builds both local amd64 images, issues a member token and
+It builds both images for both architectures, issues a member token and
 creates a vehicle with a thumbnail and color, a registration, a track day,
 a logbook entry, a pad check, a scheduled inspection with a split bill,
 a warranty purchase, a mounted tire, a fill with a reading and an attached

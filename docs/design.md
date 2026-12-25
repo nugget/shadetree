@@ -1776,8 +1776,9 @@ by mistake, withdraw the original to block downloads everywhere.
 
 `just ci` runs locally and in GitHub Actions. The gate checks formatting,
 module consistency, lint, vet, race tests, coverage generation, known
-vulnerabilities, pure Go builds for Linux amd64 and arm64, both amd64
-images, native decoder tests and both Compose configurations. Run `just install-check` separately
+vulnerabilities, pure Go builds for Linux amd64 and arm64, both images
+and native decoder tests on both architectures, and all three Compose
+configurations. Run `just install-check` separately
 to exercise a fresh install and restore. The Go version in `go.mod`
 must match the pinned Docker builder. Lint and vulnerability tooling live in
 separate modules under `tools/`.
@@ -1833,7 +1834,9 @@ Merging to `main` runs it again without publishing an image. Follow the
   `just verify-release` checks the tag against a trusted signing key.
 
 Both workflows [build and attest](../.github/actions/publish-image/action.yml)
-the amd64 archive and renderer images. Both images carry the same version
+the archive and renderer with the same [Buildx script](../scripts/build-image)
+as local builds. Each attestation covers the index digest for Linux amd64
+and arm64. Both images carry the same version
 in their OCI metadata and the archive binary reports it too. Releases use
 the signed tag. The Latest workflow checks out the full history and runs
 the same [version script](../scripts/describe) as local builds.

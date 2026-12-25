@@ -1,0 +1,56 @@
+# Local UI iteration against an existing archive. Never migrate it here.
+name: shadetree-ui
+services:
+  shadetree:
+    image: shadetree:local-ui
+    pull_policy: never
+    command: ["serve"]
+    environment:
+      SHADETREE_DATABASE_URL: ${DEV_DATABASE_URL:?set DEV_DATABASE_URL in .env.dev}
+      SHADETREE_WEB_ORIGIN: https://${DEV_HOSTNAME:?set DEV_HOSTNAME in .env.dev}
+      SHADETREE_LISTEN: "0.0.0.0:8080"
+      SHADETREE_PREVIEW_URL: http://preview:8081
+    networks: [edge, previews]
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=${DEV_EDGE_NETWORK:?set DEV_EDGE_NETWORK in .env.dev}"
+      - "traefik.http.routers.shadetree-ui.rule=Host(`${DEV_HOSTNAME}`) && (Path(`/`) || PathPrefix(`/app/`) || PathPrefix(`/api/v1/`))"
+      - "traefik.http.routers.shadetree-ui.entrypoints=${DEV_ENTRYPOINT:-websecure}"
+      - "traefik.http.routers.shadetree-ui.tls.certresolver=${DEV_CERTRESOLVER:?set DEV_CERTRESOLVER in .env.dev}"
+      - "traefik.http.services.shadetree-ui.loadbalancer.server.port=8080"
+    healthcheck:
+      test: ["CMD", "/shadetree", "health"]
+      interval: 15s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 1s
+      retries: 3
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  preview:
+    image: shadetree-preview:local-ui
+    pull_policy: never
+    environment:
+      SHADETREE_PREVIEW_LISTEN: "0.0.0.0:8081"
+    networks: [previews]
+    labels:
+      traefik.enable: "false"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    cpus: 2
+    mem_limit: 1g
+    memswap_limit: 1g
+    restart: unless-stopped
+
+networks:
+  edge:
+    external: true
+    name: ${DEV_EDGE_NETWORK}
+  previews:
+    internal: true

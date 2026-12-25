@@ -351,7 +351,9 @@ commit messages, pull requests, issues, and release notes.
   plates, location data, or documents' text, titles, or file names. Test
   fixtures are synthetic.
 - Keep `deploy/compose.yaml` and `just backup-check` for legacy releases.
-  Use `deploy/compose.rewrite.yaml` for fresh development installs. Keep
+  Use `deploy/compose.rewrite.yaml` for fresh development installs.
+  Keep `deploy/compose.dev.yaml` on `serve` for local UI work against an
+  existing archive. Never point automated checks at that archive. Keep
   real deployment settings out of Git. Only the maintainer deploys.
 
 ## Checks and tests
@@ -364,6 +366,8 @@ commit messages, pull requests, issues, and release notes.
   Both recipes require a passing result from the named test.
 - `just preview-check` runs the native renderer tests in the isolated
   image as part of `just ci`. Keep both Dockerfile Go builders aligned.
+  Use `scripts/build-image` for local, CI and published images. Build Linux
+  amd64 and arm64 together and attest each published index by digest.
 - `just ci` includes `just web-lint`, `just web-test` and `just browser-check`. Use Node.js
   with npm and Chrome or Chromium. Set `SHADETREE_TEST_CHROME` to select
   the executable. Keep locked browser tools under `tools/_web`.

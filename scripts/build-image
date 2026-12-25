@@ -1,0 +1,59 @@
+#!/bin/sh
+# Local Docker stores may only load one platform per tag. Publish the same
+# builds together so a single attested digest covers both architectures.
+set -eu
+architectures="amd64 arm64"
+file=$1
+tag=$2
+base=$(awk '$1 == "FROM" { for (i = 2; i <= NF; i++) if ($i !~ /^--/) { ref = $i; break } } END { print ref }' "$file")
+revision=$(git rev-parse HEAD)
+date=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+user=$(id -un)@$(hostname -s)
+
+build() {
+    docker buildx build --file "$file" --provenance=false --sbom=false \
+        --build-arg SOURCE_URL="$source" --build-arg VERSION="$version" \
+        --build-arg REVISION="$revision" --build-arg BRANCH="$branch" \
+        --build-arg BUILD_DATE="$date" --build-arg BUILD_USER="$user" \
+        --build-arg BASE_NAME="${base%@*}" --build-arg BASE_DIGEST="${base#*@}" \
+        "$@" .
+}
+
+case "${3-local}" in
+local)
+    version=$(scripts/describe)
+    source=$(scripts/source-url)
+    branch=$(git branch --show-current)
+    native=$(docker version --format '{{.Server.Arch}}')
+    case " $architectures " in
+        *" $native "*) ;;
+        *) echo "unsupported Docker host architecture: $native" >&2; exit 1 ;;
+    esac
+    for arch in $architectures; do
+        build --platform "linux/$arch" --load --tag "$tag-$arch"
+    done
+    docker tag "$tag-$native" "$tag"
+    ;;
+publish)
+    test "$revision" = "$GITHUB_SHA"
+    version=${IMAGE_VERSION:?}
+    source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY
+    branch=main
+    metadata=$(mktemp)
+    trap 'rm -f "$metadata"' EXIT
+    platforms=$(printf 'linux/%s,' $architectures)
+    # GitHub attests the index separately. Keep OCI metadata on both the
+    # index and each platform manifest for clients that resolve it first.
+    prefix=index,manifest:org.opencontainers.image
+    build --platform "${platforms%,}" --push --tag "$tag" --metadata-file "$metadata" \
+        --annotation "$prefix.title=$IMAGE_TITLE" \
+        --annotation "$prefix.description=$IMAGE_DESCRIPTION" \
+        --annotation "$prefix.url=$source" --annotation "$prefix.source=$source" \
+        --annotation "$prefix.licenses=Apache-2.0" --annotation "$prefix.version=$version" \
+        --annotation "$prefix.revision=$revision" --annotation "$prefix.created=$date" \
+        --annotation "$prefix.base.name=${base%@*}" --annotation "$prefix.base.digest=${base#*@}"
+    digest=$(jq -er '."containerimage.digest" | select(test("^sha256:[0-9a-f]{64}$"))' "$metadata")
+    printf 'digest=%s\n' "$digest" >> "$GITHUB_OUTPUT"
+    ;;
+*) echo "unknown image output" >&2; exit 1 ;;
+esac

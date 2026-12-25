@@ -1,18 +1,18 @@
 # Shadetree runs one static binary on distroless as a non-root user.
 # The build stage runs on the build machine's platform and
-# cross-compiles, so an amd64 image builds without emulation. Base images are
+# cross-compiles for each BuildKit target. Base images are
 # pinned by digest, and the Go version matches go.mod.
 #
 # The build arguments stamp the build's identity into the binary (see
-# internal/buildinfo) and into the image's OCI labels. `just image` and both
-# publishing workflows derive BASE_NAME and BASE_DIGEST from the final
+# internal/buildinfo) and into the image's OCI labels. `scripts/build-image`
+# derives BASE_NAME and BASE_DIGEST from the final
 # FROM line below, and SOURCE_URL from wherever the source is hosted, so the
 # image names no forge of its own. A plain docker build leaves them empty,
 # and the binary then reports the version "dev".
 
 FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS build
-ARG TARGETOS=linux
-ARG TARGETARCH=amd64
+ARG TARGETOS
+ARG TARGETARCH
 ENV CGO_ENABLED=0 GOFLAGS=-mod=readonly GOTOOLCHAIN=local
 WORKDIR /src
 COPY go.mod go.sum ./
@@ -29,7 +29,7 @@ ARG BRANCH=
 ARG BUILD_DATE=
 ARG BUILD_USER=
 ARG SOURCE_URL=
-RUN pkg=github.com/nugget/shadetree/internal/buildinfo && \
+RUN --mount=type=cache,target=/root/.cache/go-build pkg=github.com/nugget/shadetree/internal/buildinfo && \
     GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -buildvcs=false \
     -ldflags "-s -w -X $pkg.Version=$VERSION -X $pkg.Revision=$REVISION -X $pkg.Branch=$BRANCH \
         -X $pkg.BuildDate=$BUILD_DATE -X $pkg.BuildUser=$BUILD_USER -X $pkg.Source=$SOURCE_URL" \

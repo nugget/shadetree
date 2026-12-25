@@ -34,7 +34,6 @@ services:
 
   shadetree:
     image: ${SHADETREE_REWRITE_IMAGE:-shadetree:dev}
-    platform: linux/amd64
     pull_policy: never
     depends_on:
       postgres:
@@ -63,7 +62,6 @@ services:
 
   preview:
     image: shadetree-preview:dev
-    platform: linux/amd64
     pull_policy: never
     environment:
       SHADETREE_PREVIEW_LISTEN: "0.0.0.0:8081"

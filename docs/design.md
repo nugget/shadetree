@@ -1587,13 +1587,19 @@ active rules returns an empty list. Time and travel are independent.
 Supply whole `months` from 0 to 1200 and whole `distance` from 0 to
 2147483647. Supply `unit` (`mi` or `km`) exactly when supplying distance.
 
-For a nonzero projection, each reminder includes `projected_on` and
-`projected_status` alongside the current `as_of` and `status`.
+The response gives the workshop day in `as_of` and, for nonzero time or
+travel, the comparison date in `projected_on`. These dates let the vehicle
+page check registration renewal even when `reminders` is empty. Each
+reminder retains its current `as_of` and `status` and adds
+`projected_status` for a nonzero projection.
 [Schedule.Project](../internal/work/deadline.go) compares the same targets
 twice. It advances the workshop day, clamping to the end of a short month,
 and adds travel to the latest known reading. A missing reading stays
 unknown. The projection never writes a reading, credits work or advances a
-milestone. An overdue service remains overdue.
+milestone. An overdue service remains overdue. The browser compares the
+recorded fields of every reminder with the original list. If a target,
+credit or other recorded field changes, it keeps the original warnings
+visible and asks the user to reload.
 
 ## Wheels and tires
 

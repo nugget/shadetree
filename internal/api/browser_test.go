@@ -135,7 +135,7 @@ func browserArea(t *testing.T, area string) {
 	}
 	const profile = `{"display_name":"Test coupe","model_year":2020,"notes":"Keep this note","display_color":"#794de1"}`
 	id := createdID(t, b.h, fleetPath, token, testKey, profile)
-	createdID(t, b.h, fleetPath, token, workKey(4), `{"display_name":"Test van","odometer_unit":"km"}`)
+	van := createdID(t, b.h, fleetPath, token, workKey(4), `{"display_name":"Test van","odometer_unit":"km"}`)
 	createdID(t, b.h, fleetPath, token, workKey(5),
 		`{"display_name":"Retired support truck with a very long workshop nickname","retired_on":"2001-05-05"}`)
 	// Exercise a scrolling picker with both extremes of the display palette.
@@ -162,6 +162,16 @@ func browserArea(t *testing.T, area string) {
 	vehicle := `{"vehicle_id":"` + id + `",`
 	service := createdID(t, b.h, servicesPath, token, workKey(301), `{"name":"Oil and filter","indicator":"oil"}`)
 	if area == "dashboard" {
+		// A newly imported vehicle can have a meter and a registration
+		// deadline before anyone has configured a service schedule.
+		var renewal string
+		if err := db.QueryRow(t.Context(), "SELECT (evaluated_on+14)::text FROM workshop_calendar").Scan(&renewal); err != nil {
+			t.Fatal(err)
+		}
+		createdID(t, b.h, readingPath, token, workKey(316),
+			`{"vehicle_id":"`+van+`","observed_on":"2025-01-01","reading":8000,"unit":"km"}`)
+		createdID(t, b.h, registrationPath, token, workKey(317),
+			`{"vehicle_id":"`+van+`","starts_on":"2025-01-01","expires_on":"`+renewal+`"}`)
 		brakes := createdID(t, b.h, servicesPath, token, workKey(315), `{"name":"Brake inspection","indicator":"brakes"}`)
 		createdID(t, b.h, schedulesPath, token, workKey(313), vehicle+`"service_id":"`+brakes+`","source":"manufacturer",
 			"schedule_kind":"one_time","first_distance":14500,"distance_unit":"mi","enabled":true}`)

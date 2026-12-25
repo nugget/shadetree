@@ -545,10 +545,13 @@ doesn't read the car's sensors. Choose **Icons only** to hide the labels
 or **Show labels** to restore them. This browser remembers the choice for
 all vehicles and accounts at this workshop.
 
-Choose **Look ahead** to add time or distance to today's comparison.
-A dashed lamp with a plus marks a newly reached deadline. The banner keeps
-the recorded meter. **Back to today** clears the projection. You need an
-active reminder to use this view and a known odometer to add travel.
+Choose **Look ahead** to advance the workshop date or add distance to
+the latest reading. You can check mileage and registration renewal even
+before setting up service reminders. Without a known odometer, you can
+still advance the date. A dashed lamp with a plus marks a newly reached
+service deadline. The banner keeps the recorded meter. **Back to today**
+restores the original reminders. If the service records change during a
+projection, reload the page to start from the updated records.
 
 Members and administrators can choose **Set up** to select or create a
 workshop service. Pick a symbol or crop a custom image. Use a silhouette

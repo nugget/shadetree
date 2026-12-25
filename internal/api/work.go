@@ -91,10 +91,6 @@ type schedulesResponse struct {
 	NextOffset *int                  `json:"next_offset,omitempty"`
 }
 
-type remindersResponse struct {
-	Reminders []store.ServiceReminder `json:"reminders"`
-}
-
 func schedulePage(rows []store.ScheduleEntry, next *int) schedulesResponse {
 	return schedulesResponse{rows, next}
 }
@@ -106,12 +102,12 @@ func (s server) serviceReminders(w http.ResponseWriter, r *http.Request, _ store
 		s.fail(r.Context(), w, http.StatusBadRequest)
 		return
 	}
-	rows, err := store.ProjectReminders(r.Context(), s.db, id, ahead)
+	page, err := store.ProjectReminders(r.Context(), s.db, id, ahead)
 	if err != nil {
 		s.recordError(w, r, "service_reminders", err)
 		return
 	}
-	s.write(r.Context(), w, http.StatusOK, remindersResponse{rows})
+	s.write(r.Context(), w, http.StatusOK, page)
 }
 
 func reminderParams(raw string, id *pgtype.UUID, ahead *work.Horizon) bool {

@@ -8,7 +8,7 @@ const filter = {service_id: 'filter', indicator: 'oil', status: 'overdue', proje
 
 test('a projection can only add a comparison to the recorded reminders', () => {
   const rule = {service_schedule_id: 'engine', status: 'overdue', work_record_id: 'visit', due_odometer: 1000};
-  const next = {projected_status: 'overdue', projected_on: '2027-01-01', ...rule};
+  const next = {projected_status: 'overdue', ...rule};
   assert.equal(sameReminders([rule], [next]), true);
   assert.equal(sameReminders([], []), true);
   assert.equal(sameReminders([rule], []), false);

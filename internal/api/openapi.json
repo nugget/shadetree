@@ -5438,11 +5438,6 @@
             "minimum": 1,
             "type": "integer"
           },
-          "projected_on": {
-            "description": "Workshop day advanced by the requested months. Only present for nonzero time or travel.",
-            "format": "date",
-            "type": "string"
-          },
           "projected_status": {
             "description": "Status at projected_on with the requested extra travel. The targets and evidence stay fixed.",
             "enum": [
@@ -5526,6 +5521,16 @@
       "ServiceReminders": {
         "additionalProperties": false,
         "properties": {
+          "as_of": {
+            "description": "Workshop day in the configured site time zone, or UTC when unset.",
+            "format": "date",
+            "type": "string"
+          },
+          "projected_on": {
+            "description": "Workshop day advanced by the requested months. Present for nonzero time or travel, even if reminders is empty.",
+            "format": "date",
+            "type": "string"
+          },
           "reminders": {
             "items": {
               "$ref": "#/components/schemas/ServiceReminder"
@@ -5534,7 +5539,8 @@
           }
         },
         "required": [
-          "reminders"
+          "reminders",
+          "as_of"
         ],
         "type": "object"
       },
@@ -21287,6 +21293,8 @@
                   "$ref": "#/components/schemas/ServiceReminders"
                 },
                 "example": {
+                  "as_of": "2026-06-15",
+                  "projected_on": "2026-12-15",
                   "reminders": [
                     {
                       "service_schedule_id": "01947b6a-cb00-7000-8000-000000000040",
@@ -21307,7 +21315,6 @@
                       "occurrence": 2,
                       "due_odometer": 50000,
                       "indicator": "oil",
-                      "projected_on": "2026-12-15",
                       "projected_status": "overdue"
                     }
                   ]

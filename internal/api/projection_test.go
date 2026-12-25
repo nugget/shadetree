@@ -28,14 +28,14 @@ func TestServiceProjection(t *testing.T) {
 	visit := createdID(t, h, workPath, member, workKey(5), simpleVisit+`,"completed_on":"2025-05-01","odometer_out_id":"`+out+`","services":[{"service_id":"`+service+`"}]}`)
 	createdID(t, h, readingPath, member, workKey(6), workVehicle+`"observed_on":"2025-05-02","reading":12000,"unit":"mi"}`)
 	createdID(t, h, readingPath, member, workKey(7), workVehicle+`"observed_on":"2025-05-03","reading":20000,"unit":"mi","origin":"synthetic"}`)
-	project := func(query string) []store.ServiceReminder {
+	project := func(query string) store.ReminderPage {
 		t.Helper()
-		var page remindersResponse
+		var page store.ReminderPage
 		response := request(t, h, 200, "GET", remindersPath+query, viewer, "", "")
-		if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil || page.Reminders == nil {
+		if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil || page.Reminders == nil || !page.AsOf.Valid {
 			t.Fatalf("missing reminders: %v", err)
 		}
-		return page.Reminders
+		return page
 	}
 	base := "?vehicle_id=" + carID
 	before := request(t, h, 200, "GET", remindersPath, viewer, "", "").Body.String()
@@ -44,20 +44,20 @@ func TestServiceProjection(t *testing.T) {
 		"&distance=3000&unit=mi": "due", "&distance=3001&unit=mi": "overdue",
 		"&distance=4828&unit=km": "upcoming", "&distance=4829&unit=km": "overdue",
 	} {
-		rows := project(base + query)
-		if len(rows) != 1 {
-			t.Fatalf("got %d reminders", len(rows))
+		page := project(base + query)
+		if len(page.Reminders) != 1 || (page.ProjectedOn != nil) != (want != "") {
+			t.Fatalf("incorrect reminder list or comparison date for %s", query)
 		}
-		r := rows[0]
-		if r.Status != "upcoming" || r.ProjectedStatus != want || (r.ProjectedOn != nil) != (want != "") || r.Indicator == nil || *r.Indicator != "oil" ||
+		r := page.Reminders[0]
+		if r.AsOf != page.AsOf || r.Status != "upcoming" || r.ProjectedStatus != want || r.Indicator == nil || *r.Indicator != "oil" ||
 			r.WorkRecordID == nil || r.WorkRecordID.String() != visit || r.Reading == nil || r.Reading.Int.Int64() != 120000000 {
 			t.Errorf("incorrect reminder for %s: %+v", query, r)
 		}
 	}
-	if rows := project("?distance=4000&unit=mi"); len(rows) != 2 {
+	if rows := project("?distance=4000&unit=mi").Reminders; len(rows) != 2 {
 		t.Fatal("missing fleet projection")
 	}
-	if rows := project("?vehicle_id=" + otherID + "&distance=4000&unit=mi"); len(rows) != 1 || rows[0].ProjectedStatus != "unknown" {
+	if rows := project("?vehicle_id=" + otherID + "&distance=4000&unit=mi").Reminders; len(rows) != 1 || rows[0].ProjectedStatus != "unknown" {
 		t.Fatal("travel supplied missing evidence")
 	}
 	if request(t, h, 200, "GET", remindersPath, viewer, "", "").Body.String() != before {
@@ -68,6 +68,26 @@ func TestServiceProjection(t *testing.T) {
 	}
 	request(t, h, 401, "GET", remindersPath+base+"&months=1", "", "", "")
 	request(t, h, 400, "GET", remindersPath+base, viewer, "", "{}")
+}
+
+func TestProjectionWithoutSchedules(t *testing.T) {
+	t.Parallel()
+	h, db, member, _ := historyFixture(t)
+	var today, projected string
+	err := db.QueryRow(t.Context(), `SELECT evaluated_on::text,(evaluated_on+interval '1 month')::date::text
+		FROM workshop_calendar`).Scan(&today, &projected)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var page store.ReminderPage
+	response := request(t, h, 200, "GET", remindersPath+"?vehicle_id="+otherID+"&months=1", member, "", "")
+	if err := json.Unmarshal(response.Body.Bytes(), &page); err != nil {
+		t.Fatal(err)
+	}
+	if page.Reminders == nil || len(page.Reminders) != 0 || page.ProjectedOn == nil ||
+		page.AsOf.Time.Format("2006-01-02") != today || page.ProjectedOn.Time.Format("2006-01-02") != projected {
+		t.Fatal("missing workshop dates for an empty service schedule")
+	}
 }
 
 func TestServiceIndicators(t *testing.T) {

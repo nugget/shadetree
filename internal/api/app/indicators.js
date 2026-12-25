@@ -26,7 +26,7 @@ export const hasHold = item => ['restricted', 'grounded'].includes(item.impact) 
 export function sameReminders(current, projected) {
   return current.length === projected.length && current.every((rule, index) => {
     const candidate = projected[index];
-    const keys = Object.keys(candidate).filter(key => key !== 'projected_on' && key !== 'projected_status');
+    const keys = Object.keys(candidate).filter(key => key !== 'projected_status');
     return keys.length === Object.keys(rule).length && keys.every(key => candidate[key] === rule[key]);
   });
 }

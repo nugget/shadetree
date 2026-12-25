@@ -24,7 +24,7 @@ func addWorkSchemas(t *testing.T, schemas map[string]any) {
 		"ScheduleEntry":    reflect.TypeFor[store.ScheduleEntry](),
 		"ScheduleHistory":  reflect.TypeFor[schedulesResponse](),
 		"ServiceReminder":  reflect.TypeFor[store.ServiceReminder](),
-		"ServiceReminders": reflect.TypeFor[remindersResponse](),
+		"ServiceReminders": reflect.TypeFor[store.ReminderPage](),
 		"Directory":        reflect.TypeFor[directoryResponse](),
 		"DirectoryEntry":   reflect.TypeFor[store.DirectoryEntry](),
 		"Service":          reflect.TypeFor[work.Service](),
@@ -98,7 +98,7 @@ func describeWorkshopField(typ reflect.Type, name string, p map[string]any, dire
 	case "indicator_png":
 		p["description"] = "Custom lamp instead of indicator. Supply a base64 square PNG up to 64 pixels wide with transparency or dark ink on white. Only the monochrome mask is kept."
 	case "projected_on":
-		p["description"] = "Workshop day advanced by the requested months. Only present for nonzero time or travel."
+		p["description"] = "Workshop day advanced by the requested months. Present for nonzero time or travel, even if reminders is empty."
 	case "projected_status":
 		p["enum"] = []any{"overdue", "due", "upcoming", "unknown"}
 		p["description"] = "Status at projected_on with the requested extra travel. The targets and evidence stay fixed."

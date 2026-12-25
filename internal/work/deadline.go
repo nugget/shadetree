@@ -27,14 +27,13 @@ type Baseline struct {
 // service due. Status is unknown if no limit has been reached and evidence
 // for an applicable comparison is missing. Odometer targets use the rule's
 // unit and four decimal places. Occurrence is absent on rolling rules.
-// ProjectedStatus compares those same targets at ProjectedOn with the
+// ProjectedStatus compares those same targets at [Horizon.ProjectedOn] with the
 // assumed extra travel. Status always describes the original evidence.
 type Deadline struct {
 	Status          string          `json:"status"`
 	Occurrence      *int64          `json:"occurrence,omitempty"`
 	DueOn           *pgtype.Date    `json:"due_on,omitempty"`
 	DueOdometer     *pgtype.Numeric `json:"due_odometer,omitempty"`
-	ProjectedOn     *pgtype.Date    `json:"projected_on,omitempty"`
 	ProjectedStatus string          `json:"projected_status,omitempty"`
 }
 
@@ -45,6 +44,23 @@ type Horizon struct {
 	Months   int
 	Distance int
 	Unit     string
+}
+
+// ProjectedOn advances the workshop day, clamping to the last day of a
+// shorter month. Travel alone keeps the workshop day. The zero horizon
+// requests no second comparison and returns nil.
+func (h Horizon) ProjectedOn(today pgtype.Date) (*pgtype.Date, error) {
+	if h.Months < 0 || h.Distance < 0 || (h.Distance > 0 && h.Unit != "mi" && h.Unit != "km") {
+		return nil, fmt.Errorf("invalid service horizon")
+	}
+	if h.Months == 0 && h.Distance == 0 {
+		return nil, nil
+	}
+	date := monthTarget(&today, int64(h.Months))
+	if date == nil {
+		return nil, fmt.Errorf("projected date exceeds calendar")
+	}
+	return date, nil
 }
 
 // Next calculates a validated schedule's next deadline. A completed
@@ -59,8 +75,9 @@ func (s Schedule) Next(b Baseline) (*Deadline, error) {
 // time or travel. Only the comparison point moves. Future work earns no
 // credit and crossing a target never advances an occurrence.
 func (s Schedule) Project(b Baseline, ahead Horizon) (*Deadline, error) {
-	if ahead.Months < 0 || ahead.Distance < 0 || (ahead.Distance > 0 && ahead.Unit != "mi" && ahead.Unit != "km") {
-		return nil, fmt.Errorf("invalid service horizon")
+	projectedOn, err := ahead.ProjectedOn(b.Today)
+	if err != nil {
+		return nil, err
 	}
 	d := &Deadline{}
 	var credited int64
@@ -84,16 +101,12 @@ func (s Schedule) Project(b Baseline, ahead Horizon) (*Deadline, error) {
 		}
 	}
 	d.Status = compareTargets(b.Today, current, day, distance, unknown)
-	if ahead.Months != 0 || ahead.Distance != 0 {
-		d.ProjectedOn = monthTarget(&b.Today, int64(ahead.Months))
-		if d.ProjectedOn == nil {
-			return nil, fmt.Errorf("projected date exceeds calendar")
-		}
+	if projectedOn != nil {
 		if current != nil && ahead.Distance > 0 {
 			extra := pgtype.Numeric{Int: big.NewInt(int64(ahead.Distance)), Valid: true}
 			current.Add(current, s.convert(&extra, &ahead.Unit))
 		}
-		d.ProjectedStatus = compareTargets(*d.ProjectedOn, current, day, distance, unknown)
+		d.ProjectedStatus = compareTargets(*projectedOn, current, day, distance, unknown)
 	}
 	return d, nil
 }

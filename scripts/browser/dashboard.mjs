@@ -188,6 +188,7 @@ await run(async () => {
   await navigate(origin + '/');
   await visible('#vehicles a:has(img)');
   await click('#vehicles a:not(:has(img))');
+  await text('#vehicle', 'Test van');
   await text('#lamp-summary', 'No active reminders');
   await visible('.compact ' + brakes);
   await evaluate('document.querySelector("#lamp-format").focus()');
@@ -195,4 +196,35 @@ await run(async () => {
   await visible('.lamp-name');
   await text('#lamp-format', 'Icons only');
   await checkPage('empty service panel');
+  await click('#look-ahead');
+  await text('#outlook', '8,000 km');
+  await text('#outlook', 'No active service reminders');
+  const today = await evaluate('document.querySelector("#outlook").textContent');
+  await input('#distance', 1500);
+  await text('#outlook', '9,500 km');
+  await input('#months', 1);
+  await text('#outlook', 'Newly due · Registration');
+  await text('#outlook', '9,500 km');
+  await text('#meter', '8,000 km');
+  await checkPage('projection without service schedules');
+  await input('#months', 0);
+  await input('#distance', 0);
+  await text('#outlook', today);
+  await click('#end-projection');
+  await visible('#manage-services');
+  await text('#reminders', 'Set up');
+
+  const truck = await evaluate(`import('/app/shell.js').then(async ({read}) =>
+    (await read('vehicles')).data.vehicles.find(v => v.display_name === 'Truck 0').id)`);
+  await navigate(origin + '/app/vehicle/' + truck);
+  await text('#meter', 'Unknown');
+  await click('#look-ahead');
+  await text('#travel', 'No reading');
+  if (!await evaluate('document.querySelector("#distance").disabled')) throw new Error('Enabled distance without a reading');
+  await text('#outlook', 'No active service reminders');
+  const start = await evaluate('document.querySelector("#outlook").textContent');
+  await input('#months', 2);
+  await until(`document.querySelector("#outlook").textContent.includes("Projection") &&
+    document.querySelector("#outlook").textContent !== ${JSON.stringify(start)}`, 'date-only projection');
+  await checkPage('projection without a reading');
 });

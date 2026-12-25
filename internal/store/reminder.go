@@ -66,13 +66,37 @@ ORDER BY v.display_name COLLATE "C",v.id,k.name COLLATE "C",p.id`
 // and services as of the workshop day. Order by vehicle name and ID, then
 // service name and rule ID. An empty result is a non-nil slice.
 func ServiceReminders(ctx context.Context, db *pgxpool.Pool) ([]ServiceReminder, error) {
-	return ProjectReminders(ctx, db, pgtype.UUID{}, work.Horizon{})
+	return reminders(ctx, db, pgtype.UUID{}, work.Horizon{})
+}
+
+// ReminderPage keeps the comparison dates available even when no service
+// is scheduled. ProjectedOn is absent for a zero horizon.
+type ReminderPage struct {
+	Reminders   []ServiceReminder `json:"reminders"`
+	AsOf        pgtype.Date       `json:"as_of"`
+	ProjectedOn *pgtype.Date      `json:"projected_on,omitempty"`
 }
 
 // ProjectReminders compares the same active rules and recorded evidence as
 // [ServiceReminders] at a second point in time and distance. A valid vehicle
-// ID limits the result to that vehicle. An empty result is a non-nil slice.
-func ProjectReminders(ctx context.Context, db *pgxpool.Pool, vehicle pgtype.UUID, ahead work.Horizon) ([]ServiceReminder, error) {
+// ID limits the result to that vehicle. Reminders is always a non-nil slice
+// on success.
+func ProjectReminders(ctx context.Context, db *pgxpool.Pool, vehicle pgtype.UUID, ahead work.Horizon) (ReminderPage, error) {
+	list, err := reminders(ctx, db, vehicle, ahead)
+	if err != nil {
+		return ReminderPage{}, err
+	}
+	page := ReminderPage{Reminders: list}
+	if len(list) > 0 {
+		page.AsOf = list[0].AsOf
+	} else if err := db.QueryRow(ctx, "SELECT evaluated_on FROM public.workshop_calendar").Scan(&page.AsOf); err != nil {
+		return ReminderPage{}, recordError(err)
+	}
+	page.ProjectedOn, err = ahead.ProjectedOn(page.AsOf)
+	return page, err
+}
+
+func reminders(ctx context.Context, db *pgxpool.Pool, vehicle pgtype.UUID, ahead work.Horizon) ([]ServiceReminder, error) {
 	rows, err := db.Query(ctx, reminderQuery, numericText(), vehicle)
 	if err != nil {
 		return nil, recordError(err)

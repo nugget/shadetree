@@ -112,7 +112,8 @@ function serviceRows(groups, rules, selected, projecting) {
   const next = rules.filter(coming);
   const unknown = rules.filter(row => row.status === 'unknown' && !coming(row));
   if (!now.length) {
-    const message = !rules.length ? 'No active service reminders.' :
+    const setup = $('#manage-services').hidden ? '' : ' Choose Set up to add an interval.';
+    const message = !rules.length ? 'No active service reminders.' + setup :
       unknown.length ? 'No confirmed service deadline reached.' : 'No scheduled service due today.';
     list.append(element('p', message, 'muted'));
   }
@@ -133,6 +134,19 @@ function showOpenWork(view, timeline) {
   const info = element('span');
   info.append(element('strong', view.open_work_summary), element('small', count(view.open_work_count, 'open visit')));
   link.append(symbol('work'), info);
+}
+
+function projectionSummary(view, data, travel) {
+  const date = data.projected_on ?? data.as_of;
+  const meter = view.reading != null && quantity(view.reading + travel, view.unit);
+  const names = data.reminders.filter(coming).map(r => r.service_name);
+  const renewal = view.renew_by && calendar(view.renew_by);
+  if (view.renew_by > view.as_of && view.renew_by <= date) names.push('Registration (' + renewal + ')');
+  let deadlines;
+  if (names.length) deadlines = 'Newly due · ' + names.join(', ');
+  else if (data.reminders.length) deadlines = 'No additional deadlines reached';
+  else if (renewal) deadlines = 'Registration due ' + renewal;
+  return join('Projection', calendar(date), meter, deadlines, !data.reminders.length && 'No active service reminders');
 }
 
 export function dashboard(vehicle, view, role) {
@@ -186,47 +200,43 @@ export function dashboard(vehicle, view, role) {
     summary.textContent = join(rows.length ? quantity(n) + ' due' : 'No active reminders',
       unknown && quantity(unknown) + ' unknown', view.open_work_count && count(view.open_work_count, 'open visit'),
       view.squawks.length && count(view.squawks.length, 'squawk'), calendar(view.as_of));
-    serviceRows(groups, rows, selected, !projection.hidden);
     setup.hidden = role === 'viewer' || !projection.hidden || !view.coverage_status;
-    toggle.disabled = projection.hidden && !rows.length;
+    serviceRows(groups, rows, selected, !projection.hidden);
   }
 
-  const load = sectionLoader($('#service-status'), 'service reminders', async (travel = 0, time = 0, restore = false) => {
+  const load = sectionLoader($('#service-status'), 'service reminders', async ahead => {
     // Supersede the old load as soon as a slider moves, including during
     // the pause before sending the next query.
     const attempt = pending = {};
-    if (restore) return current;
-    if (travel || time) {
+    let url = path;
+    if (ahead) {
+      if (!ahead.travel && !ahead.months) return current;
       await new Promise(resolve => setTimeout(resolve, 120));
       if (attempt !== pending || pageSignal.aborted) return;
+      if (ahead.travel) url += '&distance=' + ahead.travel + '&unit=' + view.unit;
+      if (ahead.months) url += '&months=' + ahead.months;
     }
-    let url = path;
-    if (travel) url += '&distance=' + travel + '&unit=' + view.unit;
-    if (time) url += '&months=' + time;
     const {data} = await read(url);
-    if (data.reminders.some(r => r.as_of !== view.as_of || r.reading !== view.reading ||
+    if (data.as_of !== view.as_of || data.reminders.some(r => r.reading !== view.reading ||
       r.unit !== view.unit || r.observed_on !== view.observed_on)) {
       throw new Notice('The odometer or workshop day changed. Reload to compare reminders.');
     }
-    if ((travel || time) && !sameReminders(current, data.reminders)) {
+    if (ahead && !sameReminders(current.reminders, data.reminders)) {
       throw new Notice('Service reminders changed. Reload to compare the latest records.');
     }
-    return data.reminders;
-  }, (rules, travel = 0, time = 0, restore = false) => {
-    rows = rules;
-    if (!travel && !time && !restore) current = rules;
-    if (!projection.hidden) {
-      const date = rows[0]?.projected_on || view.as_of;
-      const names = rows.filter(coming).map(r => r.service_name);
-      if (view.renew_by > view.as_of && view.renew_by <= date) names.push('Registration');
-      outlook.textContent = join('Projection', calendar(date), view.reading != null && quantity(view.reading + travel, view.unit),
-        names.length ? 'Newly due · ' + names.join(', ') : 'No additional deadlines reached');
+    return data;
+  }, (data, ahead) => {
+    rows = data.reminders;
+    if (!ahead) {
+      current = data;
+      toggle.disabled = false;
     }
+    if (!projection.hidden) outlook.textContent = projectionSummary(view, data, ahead.travel);
     render();
     return $('#service-title');
   }, () => {
     if (!projection.hidden) {
-      rows = current;
+      rows = current.reminders;
       render();
       outlook.textContent = 'Projection unavailable. Showing recorded status.';
     }
@@ -240,7 +250,7 @@ export function dashboard(vehicle, view, role) {
     distance.setAttribute('aria-valuetext', $('#travel').textContent);
     months.setAttribute('aria-valuetext', $('#elapsed').textContent);
     outlook.textContent = 'Checking projection…';
-    load(travel, time, !travel && !time);
+    load({travel, months: time});
   }
 
   function switchProjection(on) {
@@ -255,7 +265,7 @@ export function dashboard(vehicle, view, role) {
       render();
       adjust();
     } else {
-      load(0, 0, true);
+      load({travel: 0, months: 0});
       toggle.focus({preventScroll: true});
     }
   }

@@ -162,8 +162,12 @@ func TestServiceHorizon(t *testing.T) {
 				t.Fatalf("missing projection: %v", err)
 			}
 			day := ""
-			if d.ProjectedOn != nil {
-				day = d.ProjectedOn.Time.Format("2006-01-02")
+			projectedOn, err := tc.extra.ProjectedOn(start)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if projectedOn != nil {
+				day = projectedOn.Time.Format("2006-01-02")
 			}
 			if d.Status != tc.want || d.ProjectedStatus != tc.projected || day != tc.day || d.Occurrence == nil || *d.Occurrence != 1 ||
 				d.DueOn == nil || d.DueOn.Time.Format("2006-01-02") != "2024-02-29" || reading.Int.Sign() != 0 {

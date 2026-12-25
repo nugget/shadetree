@@ -540,8 +540,9 @@ the hold. Expand the report for notes and decisions.
 Select a service lamp for its reminders, limits and credited work.
 Solid amber means the service is due or overdue. Amber with a **?** means
 the records leave a deadline unknown. The summary
-counts these gaps separately from services due. A dark service lamp means
-the service is current or has no active reminder.
+counts these gaps separately from services due. A service lamp stays dark
+when the service is current, the first visit is still within its interval
+or there is no active reminder.
 
 Amber also marks open work and squawks. Red marks an unreleased driving
 restriction. These are archive reminders. Shadetree doesn't read the car's
@@ -573,8 +574,15 @@ on a transparent background or dark ink on white. Saving the symbol
 changes it across the workshop. Adding an owner interval applies only to
 the vehicle on this page. For example, set a brake inspection every 12
 months or 10,000 miles. The first limit reached since the last credited
-visit makes the inspection due. Without a credited visit, this interval
-lights the lamp with a question mark.
+visit makes the inspection due.
+
+On a new car with no recorded inspection, the lamp stays dark through
+12 months and 10,000 miles. Once either limit is exceeded, **?** prompts
+you to check the history. **Look ahead** lists that change under **Check
+history**. Shadetree counts age from **First in service** in **Edit vehicle**.
+If a date or reading needed for the comparison is missing, the lamp shows
+**?**. A mileage-only interval needs just the odometer.
+
 Use the [API](design.md#service-schedules) for manufacturer rules, special
 first limits, anchors, multiple rolling intervals on the same service or
 fixed and one-time milestones.
@@ -803,7 +811,8 @@ for its current ETag and use **Add a finding or record a decision**.
 For [maintenance reminders](design.md#service-schedules), use **Define a
 service schedule** with an existing vehicle and service. Set `enabled` to
 true and use **Check fleet service reminders**. A rolling rule without
-known work or an explicit first cycle shows `unknown`.
+known work or an explicit first cycle shows `unknown`. The
+`within_first_interval` flag means no visit is expected yet.
 
 Use **Record a standalone expense** for a purchase such as an extended
 warranty. For a mixed shop bill, enter the total and `splits` on the

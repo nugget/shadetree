@@ -29,12 +29,21 @@ type Baseline struct {
 // unit and four decimal places. Occurrence is absent on rolling rules.
 // ProjectedStatus compares those same targets at [Horizon.ProjectedOn] with the
 // assumed extra travel. Status always describes the original evidence.
+// For rolling work without a baseline, FirstIntervalOn and
+// FirstIntervalOdometer give the known limits from new. They tell the
+// caller when to check the history, without establishing a due date or
+// crediting work. WithinFirstInterval means no visit is expected yet.
+// ProjectedHistoryGap marks a projection past that interval.
 type Deadline struct {
-	Status          string          `json:"status"`
-	Occurrence      *int64          `json:"occurrence,omitempty"`
-	DueOn           *pgtype.Date    `json:"due_on,omitempty"`
-	DueOdometer     *pgtype.Numeric `json:"due_odometer,omitempty"`
-	ProjectedStatus string          `json:"projected_status,omitempty"`
+	Status                string          `json:"status"`
+	Occurrence            *int64          `json:"occurrence,omitempty"`
+	DueOn                 *pgtype.Date    `json:"due_on,omitempty"`
+	DueOdometer           *pgtype.Numeric `json:"due_odometer,omitempty"`
+	FirstIntervalOn       *pgtype.Date    `json:"first_interval_on,omitempty"`
+	FirstIntervalOdometer *pgtype.Numeric `json:"first_interval_odometer,omitempty"`
+	WithinFirstInterval   bool            `json:"within_first_interval,omitempty"`
+	ProjectedStatus       string          `json:"projected_status,omitempty"`
+	ProjectedHistoryGap   bool            `json:"projected_history_gap,omitempty"`
 }
 
 // Horizon advances the workshop day by whole months and the last known
@@ -101,14 +110,36 @@ func (s Schedule) Project(b Baseline, ahead Horizon) (*Deadline, error) {
 		}
 	}
 	d.Status = compareTargets(b.Today, current, day, distance, unknown)
+	if s.missingRollingBaseline(b) {
+		if s.IntervalMonths != nil {
+			d.FirstIntervalOn = monthTarget(b.FirstInServiceOn, int64(*s.IntervalMonths))
+		}
+		d.FirstIntervalOdometer = s.IntervalDistance
+		d.WithinFirstInterval = s.withinFirstInterval(d.FirstIntervalOn, b.Today, current)
+	}
 	if projectedOn != nil {
 		if current != nil && ahead.Distance > 0 {
 			extra := pgtype.Numeric{Int: big.NewInt(int64(ahead.Distance)), Valid: true}
 			current.Add(current, s.convert(&extra, &ahead.Unit))
 		}
 		d.ProjectedStatus = compareTargets(*projectedOn, current, day, distance, unknown)
+		d.ProjectedHistoryGap = d.WithinFirstInterval && !s.withinFirstInterval(d.FirstIntervalOn, *projectedOn, current)
 	}
 	return d, nil
+}
+
+func (s Schedule) missingRollingBaseline(b Baseline) bool {
+	return s.ScheduleKind == "rolling" && b.CompletedOn == nil &&
+		s.AnchorOn == nil && s.FirstMonths == nil && s.FirstDistance == nil
+}
+
+// A missing visit is expected only while every configured interval can
+// be checked from new and none has been exceeded. Equality stays quiet.
+func (s Schedule) withinFirstInterval(limit *pgtype.Date, on pgtype.Date, current *big.Rat) bool {
+	if s.IntervalMonths != nil && (limit == nil || on.Time.After(limit.Time)) {
+		return false
+	}
+	return s.IntervalDistance == nil || current != nil && current.Cmp(decimal(s.IntervalDistance)) <= 0
 }
 
 // A known limit reached on either axis overrides missing evidence on the
@@ -135,6 +166,9 @@ func compareTargets(on pgtype.Date, current *big.Rat, day *pgtype.Date, distance
 // Return the applicable day and meter target, and whether an expected
 // target could not be calculated from the available history.
 func (s Schedule) targets(b Baseline, credited int64) (*pgtype.Date, *big.Rat, bool) {
+	if s.missingRollingBaseline(b) {
+		return nil, nil, true
+	}
 	if s.ScheduleKind == "rolling" && b.CompletedOn != nil {
 		var day *pgtype.Date
 		if s.IntervalMonths != nil {
@@ -154,9 +188,6 @@ func (s Schedule) targets(b Baseline, credited int64) (*pgtype.Date, *big.Rat, b
 	}
 	firstMonths, firstDistance := s.FirstMonths, s.FirstDistance
 	if firstMonths == nil && firstDistance == nil {
-		if s.ScheduleKind == "rolling" && s.AnchorOn == nil {
-			return nil, nil, true
-		}
 		firstMonths, firstDistance = s.IntervalMonths, s.IntervalDistance
 	}
 

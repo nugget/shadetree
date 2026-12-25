@@ -5583,6 +5583,18 @@
             "format": "date",
             "type": "string"
           },
+          "first_interval_odometer": {
+            "description": "Rolling interval measured from zero in distance_unit. Used only to check for missing history when there is no baseline.",
+            "exclusiveMaximum": 10000000000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "first_interval_on": {
+            "description": "First day in service plus the rolling interval. Used only to check for missing history when there is no baseline.",
+            "format": "date",
+            "type": "string"
+          },
           "indicator": {
             "description": "Shared dashboard symbol. Omit both indicator fields for the service wrench.",
             "enum": [
@@ -5611,6 +5623,10 @@
             "format": "int64",
             "minimum": 1,
             "type": "integer"
+          },
+          "projected_history_gap": {
+            "description": "True when the projection passes a limit that is still within the first interval today. Check for missing work. Neither status counts as due.",
+            "type": "boolean"
           },
           "projected_status": {
             "description": "Status at projected_on with the requested extra travel. The targets and evidence stay fixed.",
@@ -5673,6 +5689,10 @@
           "vehicle_id": {
             "format": "uuid",
             "type": "string"
+          },
+          "within_first_interval": {
+            "description": "True when a rolling rule lacks a credit, anchor and explicit first limits, and every configured interval can be checked from new and is still within its limit. Status remains unknown.",
+            "type": "boolean"
           },
           "work_record_id": {
             "format": "uuid",
@@ -21717,7 +21737,7 @@
           "Service schedules"
         ],
         "summary": "Check fleet service reminders",
-        "description": "One entry per enabled rule on an active vehicle and service, excluding completed one-time work. Either limit can make work due or overdue. Unknown means a comparison lacks evidence and no known limit is due. Use as_of and observed_on to judge freshness. Filter by vehicle_id or compare the current status with projected_status after adding months and travel to each vehicle. Only the comparison changes. No work or readings are added. Sorted by vehicle name and ID, service name and schedule ID.\n\nMinimum role is **viewer**.",
+        "description": "One entry per enabled rule on an active vehicle and service, excluding completed one-time work. Either limit can make work due or overdue. Unknown means a comparison lacks evidence and no known limit is due. An unknown rolling reminder with within_first_interval needs no history check yet. Look for projected_history_gap when planning travel. Use as_of and observed_on to judge freshness. Filter by vehicle_id or compare the current status with projected_status after adding months and travel to each vehicle. Only the comparison changes. No work or readings are added. Sorted by vehicle name and ID, service name and schedule ID.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -21803,6 +21823,25 @@
                       "due_odometer": 50000,
                       "indicator": "oil",
                       "projected_status": "overdue"
+                    },
+                    {
+                      "service_schedule_id": "01947b6a-cb00-7000-8000-000000000041",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "display_name": "Example",
+                      "service_id": "01947b6a-cb00-7000-8000-000000000021",
+                      "service_name": "Transmission service",
+                      "source": "owner",
+                      "schedule_kind": "rolling",
+                      "as_of": "2026-06-15",
+                      "reading": 32010,
+                      "unit": "mi",
+                      "observed_on": "2026-06-14",
+                      "distance_unit": "mi",
+                      "status": "unknown",
+                      "first_interval_odometer": 45000,
+                      "within_first_interval": true,
+                      "projected_status": "unknown",
+                      "projected_history_gap": true
                     }
                   ]
                 }

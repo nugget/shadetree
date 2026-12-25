@@ -1323,8 +1323,9 @@ which vehicles show reminders and when they light up. Set `indicator` to
 reminders under a built-in lamp. Omit both symbol fields for the shared
 service wrench. A shared lamp keeps separate deadlines and credits for
 each rule. A current deadline takes priority over a projected one.
-If neither is reached and any rule is `unknown`, the lamp lights amber
-with a question mark. Only `due` and `overdue` rules count as due.
+If neither is reached, an unexplained gap in service history lights the
+lamp amber with a question mark. A missing visit within the first interval
+is expected. Only `due` and `overdue` rules count as due.
 
 For a separate lamp, send `indicator_png` alone as a base64-encoded square
 PNG up to 64 pixels wide. Shadetree keeps only a monochrome mask. It uses
@@ -1606,6 +1607,16 @@ See [current odometer](#current-odometer) for conflicting readings.
 A rolling rule with no completed work needs explicit first limits or an
 anchor to establish a first cycle. An incomplete archive alone cannot do that.
 
+Without that baseline, the deadline stays `unknown`. Shadetree sets
+`within_first_interval` when every configured interval can be checked
+from new and none has been exceeded. Compare the total odometer with
+`interval_distance` and count `interval_months` from `first_in_service_on`.
+The reminder reports the known limits as `first_interval_odometer` and
+`first_interval_on` so a projection can detect changes to either limit.
+At the exact limit the lamp stays dark. A missing required reading or date
+leaves the question mark visible. This exception never applies to a
+credited visit with a missing meter reading.
+
 ### Look ahead
 
 Use `GET /api/v1/service-reminders?months=3&distance=2500&unit=mi` to
@@ -1622,7 +1633,9 @@ compares both dates with the same warning date and `renew_by` from the
 overview. The browser defaults to 30 days of warning. Reaching the warning
 date lights the plate. Only reaching the deadline counts as newly due.
 Each reminder retains its current `as_of` and `status` and adds
-`projected_status` for a nonzero projection.
+`projected_status` for a nonzero projection. If a vehicle still within its
+first interval passes either limit, `projected_history_gap` lights the
+question mark. Both statuses remain `unknown`.
 [Schedule.Project](../internal/work/deadline.go) compares the same targets
 twice. It advances the workshop day, clamping to the end of a short month,
 and adds travel to the latest known reading. A missing reading stays

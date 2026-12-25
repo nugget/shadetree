@@ -179,6 +179,9 @@ func browserArea(t *testing.T, area string) {
 			"schedule_kind":"one_time","first_distance":14500,"distance_unit":"mi","enabled":true}`)
 		createdID(t, b.h, schedulesPath, token, workKey(314), vehicle+`"service_id":"`+service+`","source":"owner",
 			"schedule_kind":"rolling","interval_months":6,"enabled":true}`)
+		battery := createdID(t, b.h, servicesPath, token, workKey(319), `{"name":"Battery check","indicator":"battery"}`)
+		createdID(t, b.h, schedulesPath, token, workKey(320), vehicle+`"service_id":"`+battery+`","source":"manufacturer",
+			"schedule_kind":"rolling","interval_distance":13000,"distance_unit":"mi","enabled":true}`)
 	} else {
 		createdID(t, b.h, registrationPath, token, workKey(307), vehicle+`"starts_on":"2025-01-01","expires_on":"2030-01-01"}`)
 	}

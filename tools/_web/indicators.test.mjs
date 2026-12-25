@@ -30,6 +30,23 @@ test('a projection can only add a comparison to the recorded reminders', () => {
   assert.equal(sameReminders([rule], [next]), false);
 });
 
+test('a first interval can project a history gap without counting work as due', () => {
+  const rule = {indicator: 'oil', status: 'unknown', within_first_interval: true,
+    first_interval_on: '2027-03-31', first_interval_odometer: 13000};
+  const next = {...rule, projected_status: 'unknown', projected_history_gap: true};
+  const group = (...rows) => lamps(rows, empty).find(lamp => lamp.key === 'oil');
+  assert.equal(sameReminders([rule], [next]), true);
+  assert.equal(sameReminders([rule], [{...next, within_first_interval: false}]), false);
+  assert.equal(sameReminders([rule], [{...next, first_interval_odometer: 15000}]), false);
+  assert.equal(sameReminders([rule], [{...next, first_interval_on: '2027-04-30'}]), false);
+  assert.equal(coming(next), false);
+  assert.equal(group(rule).state, 'upcoming');
+  assert.equal(group(next).state, 'unknown');
+  assert.equal(group(rule, {indicator: 'oil', status: 'unknown'}).state, 'unknown');
+  assert.equal(group(next, oil).state, 'future');
+  assert.equal(group(rule, filter).state, 'due');
+});
+
 test('symbols aggregate independent rules and keep present warnings lit', () => {
   const group = rules => lamps(rules, empty).find(lamp => lamp.key === 'oil');
   assert.equal(group([]).state, 'unset');

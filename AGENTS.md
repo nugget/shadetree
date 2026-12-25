@@ -311,7 +311,10 @@ commit messages, pull requests, issues, and release notes.
 - Compute service reminders from enabled rules and completed work. Rolling
   intervals follow the latest matching completion. Fixed and one-time
   milestones require explicit occurrence credit. Keep missing evidence
-  unknown and compare converted distances before rounding. Keep
+  unknown and compare converted distances before rounding. For rolling
+  rules without credit, an anchor or explicit first limits, suppress the
+  history warning only while every configured interval can be checked
+  from new and none has been exceeded. Keep
   reminders read-only. Use `work.Schedule.Project` for both current and
   projected comparisons. Keep the recorded day, meter, credits and targets
   fixed during Look ahead. Reject projections that change the recorded

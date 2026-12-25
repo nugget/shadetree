@@ -19,6 +19,7 @@ export function symbol(key, png) {
 export const indicator = rule => rule.indicator_png ? rule.service_id : rule.indicator || 'service';
 export const due = state => state === 'due' || state === 'overdue';
 export const coming = rule => !due(rule.status) && due(rule.projected_status);
+export const missingHistory = rule => rule.status === 'unknown' && !rule.within_first_interval;
 export const hasHold = item => ['restricted', 'grounded'].includes(item.impact) && !(item.released && item.released_by);
 
 // Use the fewest rows that fit, giving the first rows any extra lamps.
@@ -34,7 +35,7 @@ export function lampRows(count, capacity) {
 export function sameReminders(current, projected) {
   return current.length === projected.length && current.every((rule, index) => {
     const candidate = projected[index];
-    const keys = Object.keys(candidate).filter(key => key !== 'projected_status');
+    const keys = Object.keys(candidate).filter(key => key !== 'projected_status' && key !== 'projected_history_gap');
     return keys.length === Object.keys(rule).length && keys.every(key => candidate[key] === rule[key]);
   });
 }
@@ -74,7 +75,7 @@ export function lamps(rules, overview, projectedOn) {
   for (const lamp of result) {
     const rows = lamp.rules;
     lamp.state = rows.some(r => due(r.status)) ? 'due' : rows.some(coming) ? 'future' :
-      rows.some(r => r.status === 'unknown') ? 'unknown' : rows.length ? 'upcoming' : 'unset';
+      rows.some(r => missingHistory(r) || r.projected_history_gap) ? 'unknown' : rows.length ? 'upcoming' : 'unset';
   }
   result.push(registrationLamp(overview, projectedOn));
   result.push({key: 'work', label: 'Work', state: overview.open_work_count ? 'open' : 'idle'});

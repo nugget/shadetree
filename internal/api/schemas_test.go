@@ -445,7 +445,7 @@ func decimalSchema(t *testing.T, name string) map[string]any {
 		prop["description"] = "Distance between ordered readings within the installation period. Omitted when unknown."
 	case "volume":
 		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 100000
-	case "first_distance", "interval_distance":
+	case "first_distance", "interval_distance", "first_interval_odometer":
 		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 10000000000
 	case "due_odometer":
 		prop["description"] = "Absolute target in distance_unit, rounded to four decimal places after conversion."

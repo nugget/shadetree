@@ -36,7 +36,9 @@ no per-vehicle permissions.
   such as its engine code, brake package and paint code. Keep later changes
   with the work that made them.
 - **Plan service.** A solid amber service lamp means work is due. An amber
-  question mark flags incomplete history. Select a [dashboard lamp](docs/install.md#vehicle-history)
+  question mark flags incomplete history. On a new vehicle, the lamp stays
+  dark while age and mileage are within the first interval.
+  Select a [dashboard lamp](docs/install.md#vehicle-history)
   to check the deadline and the work that set it. Try **Look ahead** to
   see what a 2,500-mile trip would bring due. The license plate lights
   when registration renewal approaches, even before you set any service

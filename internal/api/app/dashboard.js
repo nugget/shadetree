@@ -1,5 +1,5 @@
 import {calendar, count, quantity} from './format.js';
-import {coming, due, indicator, lampRows, lamps, sameReminders, symbol} from './indicators.js';
+import {coming, due, indicator, lampRows, lamps, missingHistory, sameReminders, symbol} from './indicators.js';
 import {serviceSetup} from './service-setup.js';
 import {$, element, Notice, pageSignal, read, sectionLoader} from './shell.js';
 
@@ -29,6 +29,9 @@ function lampButton(lamp, active, select) {
   }
   button.title = lamp.key === 'registration' ? join('Vehicle registration', registrationLabel(lamp)) :
     join(lamp.label, states[lamp.state]);
+  if (lamp.state === 'unknown' && lamp.rules && !lamp.rules.some(missingHistory)) {
+    button.title = join(lamp.label, 'Check history at projection');
+  }
   button.setAttribute('aria-label', button.title);
   button.append(symbol(lamp.key, lamp.png), element('span', lamp.label, 'lamp-name'));
   if (lamp.state === 'unknown' || lamp.state === 'future') {
@@ -81,6 +84,8 @@ function lampFormat(panel) {
 }
 
 function reminderLabel(rule) {
+  if (rule.projected_history_gap) return 'Check history at projection';
+  if (rule.within_first_interval) return 'Within first interval';
   if (coming(rule)) return 'Coming due';
   if (rule.status === 'overdue') {
     if (rule.unit === rule.distance_unit && rule.reading > rule.due_odometer) {
@@ -109,10 +114,16 @@ function reminderRow(rule, expanded) {
   const kind = {rolling: 'Rolling', fixed: 'Fixed', one_time: 'One-time'}[rule.schedule_kind];
   body.append(element('small', join(rule.source === 'owner' ? 'Owner' : 'Manufacturer', kind,
     rule.occurrence && 'Milestone ' + quantity(rule.occurrence))));
-  const limits = [rule.due_on && calendar(rule.due_on), quantity(rule.due_odometer, rule.distance_unit)].filter(Boolean);
-  if (limits.length) body.append(element('p', 'Due at ' + limits.join(' or ')));
-  if (rule.status === 'unknown') body.append(element('p', 'The records leave at least one limit unknown.'));
-  if (rule.projected_status) {
+  function limits(label, day, reading) {
+    const values = [day && calendar(day), quantity(reading, rule.distance_unit)].filter(Boolean);
+    if (values.length) body.append(element('p', label + values.join(' or ')));
+  }
+  limits('Due at ', rule.due_on, rule.due_odometer);
+  limits('First interval ends at ', rule.first_interval_on, rule.first_interval_odometer);
+  if (missingHistory(rule)) body.append(element('p', 'The records leave at least one limit unknown.'));
+  if (rule.projected_history_gap) {
+    body.append(element('p', 'The projection passes the first interval without a recorded service.'));
+  } else if (rule.projected_status && !rule.within_first_interval) {
     const projected = {overdue: 'Overdue', due: 'Due'}[rule.projected_status] || states[rule.projected_status];
     body.append(element('p', 'At projection · ' + projected));
   }
@@ -140,7 +151,8 @@ function serviceRows(groups, rules, selected, projecting) {
   }
   const now = rules.filter(row => due(row.status));
   const next = rules.filter(coming);
-  const unknown = rules.filter(row => row.status === 'unknown' && !coming(row));
+  const unknown = rules.filter(row => missingHistory(row) && !coming(row));
+  const gaps = rules.filter(row => row.projected_history_gap);
   if (!now.length) {
     const setup = $('#manage-services').hidden ? '' : ' Choose Set up to add an interval.';
     const message = !rules.length ? 'No active service reminders.' + setup :
@@ -153,6 +165,9 @@ function serviceRows(groups, rules, selected, projecting) {
   }
   if (unknown.length) {
     list.append(element('h3', 'Incomplete history'), ...unknown.map(row => reminderRow(row, false)));
+  }
+  if (gaps.length) {
+    list.append(element('h3', 'Past first interval at projection'), ...gaps.map(row => reminderRow(row, false)));
   }
 }
 
@@ -170,6 +185,7 @@ function projectionSummary(view, data, travel, plate) {
   const date = data.projected_on ?? data.as_of;
   const meter = view.reading != null && quantity(view.reading + travel, view.unit);
   const names = data.reminders.filter(coming).map(r => r.service_name);
+  const gaps = data.reminders.filter(r => r.projected_history_gap).map(r => r.service_name);
   const renewal = plate.renewBy && calendar(plate.renewBy);
   let reminder;
   if (coming(plate)) names.push('Registration (' + renewal + ')');
@@ -179,8 +195,9 @@ function projectionSummary(view, data, travel, plate) {
   }
   let deadlines;
   if (names.length) deadlines = 'Newly due · ' + names.join(', ');
-  else if (data.reminders.length && !reminder) deadlines = 'No additional deadlines reached';
-  return join('Projection', calendar(date), meter, deadlines, reminder, !data.reminders.length && 'No active service reminders');
+  else if (data.reminders.length && !reminder && !gaps.length) deadlines = 'No additional deadlines reached';
+  return join('Projection', calendar(date), meter, deadlines, reminder, gaps.length && 'Check history · ' + gaps.join(', '),
+    !data.reminders.length && 'No active service reminders');
 }
 
 export function dashboard(vehicle, view, role) {
@@ -226,7 +243,7 @@ export function dashboard(vehicle, view, role) {
     balanceLamps(panel);
     if (focus) buttons.find(b => b.dataset.key === focus)?.focus({preventScroll: true});
     const n = rows.filter(r => due(r.status)).length;
-    const unknown = rows.filter(r => r.status === 'unknown').length;
+    const unknown = rows.filter(missingHistory).length;
     const plate = groups.find(item => item.key === 'registration');
     let renewal;
     if (plate.status === 'overdue') renewal = 'Registration overdue';

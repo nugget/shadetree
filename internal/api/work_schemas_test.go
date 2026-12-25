@@ -99,6 +99,14 @@ func describeWorkshopField(typ reflect.Type, name string, p map[string]any, dire
 		p["description"] = "Custom lamp instead of indicator. Supply a base64 square PNG up to 64 pixels wide with transparency or dark ink on white. Only the monochrome mask is kept."
 	case "projected_on":
 		p["description"] = "Workshop day advanced by the requested months. Present for nonzero time or travel, even if reminders is empty."
+	case "first_interval_on":
+		p["description"] = "First day in service plus the rolling interval. Used only to check for missing history when there is no baseline."
+	case "first_interval_odometer":
+		p["description"] = "Rolling interval measured from zero in distance_unit. Used only to check for missing history when there is no baseline."
+	case "within_first_interval":
+		p["description"] = "True when a rolling rule lacks a credit, anchor and explicit first limits, and every configured interval can be checked from new and is still within its limit. Status remains unknown."
+	case "projected_history_gap":
+		p["description"] = "True when the projection passes a limit that is still within the first interval today. Check for missing work. Neither status counts as due."
 	case "projected_status":
 		p["enum"] = []any{"overdue", "due", "upcoming", "unknown"}
 		p["description"] = "Status at projected_on with the requested extra travel. The targets and evidence stay fixed."

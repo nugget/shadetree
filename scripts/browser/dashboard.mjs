@@ -3,6 +3,7 @@ import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, nav
 import {closeCrop, saveCrop, selectImage} from './controls.mjs';
 
 const brakes = '.lamp[data-key=brakes]';
+const battery = '.lamp[data-key=battery]';
 const plate = '.lamp[data-key=registration]';
 
 async function checkBannerResize() {
@@ -93,14 +94,28 @@ async function checkProjection() {
   await text('#recent-activity details[open]', 'Example Stop');
   await click('.fill-group');
   await checkCompact();
+  await visible(battery + '[data-state=upcoming]');
+  if (await evaluate(`document.querySelector('#lamp-summary').textContent.includes('unknown') ||
+    document.querySelector('#reminders').textContent.includes('Battery check')`)) {
+    throw new Error('First interval incorrectly needs attention');
+  }
+  await click(battery);
+  await text('.service-row[open]', 'Within first interval');
+  await text('.service-row[open]', 'First interval ends at 13,000 mi');
   await evaluate('document.querySelector(".lamp[data-key=oil]").focus()');
   await press('Enter', 13);
   await visible('.service-row[open] a[href^="/app/work/"]');
   await checkPage('credited oil service');
   await click('#look-ahead');
+  await input('#distance', 1000);
+  await text('#outlook', '13,000 mi');
+  await visible(battery + '[data-state=upcoming]');
   await input('#distance', 2500);
   await text('#outlook', '14,500 mi');
-  await text('#outlook', 'Brake inspection');
+  await text('#outlook', 'Newly due · Brake inspection');
+  await text('#outlook', 'Check history · Battery check');
+  await text('#reminders', 'Check history at projection');
+  await visible(battery + '[data-state=unknown][aria-label*="Check history at projection"] .lamp-mark');
   await text('#meter', '12,000 mi');
   await visible('.compact ' + brakes + '[data-state=future] .lamp-mark');
   await visible(plate + '[data-state=soon]');
@@ -111,6 +126,7 @@ async function checkProjection() {
   await until('window.requestCount === 1', 'pending projection');
   await click('#end-projection');
   await visible(brakes + '[data-state=upcoming]');
+  await visible(battery + '[data-state=upcoming]');
   await evaluate('window.releaseRequest(); new Promise(resolve => requestAnimationFrame(() => resolve(true)))');
   if (await evaluate('!!document.querySelector("#service-status.error, .lamp[data-state=future]")')) {
     throw new Error('Stale projection survived return to today');

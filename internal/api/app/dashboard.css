@@ -105,6 +105,7 @@
   .service-panel, .recent { gap: var(--gap); }
   .service-panel > .row, .recent > .row { min-height: var(--touch); margin-block: -.5rem; }
   .active-reports { border-block: 1px solid var(--line); padding-block: var(--space); gap: var(--tight); }
+  .active-reports:focus { outline: var(--focus); outline-offset: 3px; }
   .active-reports .report-row { font-size: var(--small); }
   .record-links { display: grid; gap: var(--gap); }
   .record-links a { display: grid; grid-template-columns: 1fr auto; text-decoration: none; gap: .2rem var(--gap); }

@@ -32,6 +32,10 @@ function lampButton(lamp, active, select) {
   if (lamp.state === 'unknown' && lamp.rules && !lamp.rules.some(missingHistory)) {
     button.title = join(lamp.label, 'Check history at projection');
   }
+  if (lamp.key === 'squawk') {
+    if (lamp.state !== 'idle') button.setAttribute('aria-controls', 'active-squawks');
+    button.title = join(button.title, lamp.state === 'idle' ? 'View history' : 'Show active squawks');
+  }
   button.setAttribute('aria-label', button.title);
   button.append(symbol(lamp.key, lamp.png), element('span', lamp.label, 'lamp-name'));
   if (lamp.state === 'unknown' || lamp.state === 'future') {
@@ -181,6 +185,19 @@ function showOpenWork(view, timeline) {
   link.append(symbol('work'), info);
 }
 
+function showSquawks(squawks) {
+  if (!squawks.length) {
+    location.href = $('#squawk-history').href;
+    return;
+  }
+  const reports = $('#active-squawks');
+  const queue = $('#squawks');
+  if (squawks.length === 1) queue.querySelector('details').open = true;
+  queue.scrollTop = 0;
+  reports.focus({preventScroll: true});
+  reports.scrollIntoView({block: 'start'});
+}
+
 function projectionSummary(view, data, travel, plate) {
   const date = data.projected_on ?? data.as_of;
   const meter = view.reading != null && quantity(view.reading + travel, view.unit);
@@ -225,7 +242,7 @@ export function dashboard(vehicle, view, role) {
       return;
     }
     if (key === 'squawk') {
-      $('.active-reports').focus();
+      showSquawks(view.squawks);
       return;
     }
     selected = selected === key ? null : key;

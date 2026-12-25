@@ -5,6 +5,7 @@ import {closeCrop, saveCrop, selectImage} from './controls.mjs';
 const brakes = '.lamp[data-key=brakes]';
 const battery = '.lamp[data-key=battery]';
 const plate = '.lamp[data-key=registration]';
+const squawk = '.lamp[data-key=squawk]';
 
 async function checkBannerResize() {
   await call('Emulation.setDeviceMetricsOverride', {width: 832, height: 960, deviceScaleFactor: 1, mobile: false});
@@ -82,10 +83,23 @@ async function checkCompact() {
   await checkLampRows(1280, [9]);
 }
 
+async function checkSquawkLamp() {
+  await click(squawk + '[data-state=hold][aria-controls=active-squawks]');
+  await visible('#active-squawks:focus');
+  await text('#squawks details[open] .record-body', 'Check inner pad wear');
+  if (!await evaluate(`(() => {
+    const panel = document.querySelector('#active-squawks');
+    const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+    return Math.abs(panel.getBoundingClientRect().top - top) < 2 && getComputedStyle(panel).outlineStyle === 'solid';
+  })()`)) throw new Error('Squawk lamp did not bring the active list into view and highlight it');
+  await checkPage('active squawk detail');
+  await click('#squawks summary');
+}
+
 async function checkProjection() {
   await visible(brakes + '[data-state=upcoming]');
   await call('Emulation.setDeviceMetricsOverride', {width: 1280, height: 1150, deviceScaleFactor: 1, mobile: false});
-  await visible('.lamp[data-key=squawk][data-state=hold]');
+  await visible(squawk + '[data-state=hold]');
   await text('#lamp-summary', 'squawk');
   await visible(plate + '[data-state=soon] [data-symbol=registration]');
   await text('#lamp-summary', 'Registration due');
@@ -93,6 +107,7 @@ async function checkProjection() {
   await click('.fill-group');
   await text('#recent-activity details[open]', 'Example Stop');
   await click('.fill-group');
+  await checkSquawkLamp();
   await checkCompact();
   await visible(battery + '[data-state=upcoming]');
   if (await evaluate(`document.querySelector('#lamp-summary').textContent.includes('unknown') ||
@@ -119,7 +134,7 @@ async function checkProjection() {
   await text('#meter', '12,000 mi');
   await visible('.compact ' + brakes + '[data-state=future] .lamp-mark');
   await visible(plate + '[data-state=soon]');
-  await visible('.lamp[data-key=squawk][data-state=hold]');
+  await visible(squawk + '[data-state=hold]');
   await checkPage('look ahead');
   await evaluate(interceptOnce('&months=4', {hold: true}));
   await input('#months', 4);
@@ -280,6 +295,9 @@ await run(async () => {
   await checkProjection();
   await checkChangedInterval();
   await checkCustomLamp();
+  await evaluate(`import('/app/shell.js').then(({creator}) => creator('squawks')({
+    vehicle_id: location.pathname.split('/').pop(), observed_on: '2025-12-09', summary: 'Check cabin light'
+  }))`);
   await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: 'dark'}]});
   await phone();
   await navigate(await evaluate('location.href'));
@@ -288,6 +306,13 @@ await run(async () => {
   await touch('touchEnd');
   await text('#service-title', 'Brakes');
   await checkPage('phone service lamp');
+  await touch('touchStart', squawk);
+  await touch('touchEnd');
+  await visible('#active-squawks:focus');
+  await text('#active-count', '(2)');
+  if (await evaluate('!!document.querySelector("#squawks details[open]")')) {
+    throw new Error('The squawk lamp chose one of several active reports');
+  }
   await navigate(origin + '/');
   await visible('#vehicles a:has(img)');
   await click('#vehicles a:not(:has(img))');
@@ -349,6 +374,11 @@ await run(async () => {
   await until(`document.querySelector("#outlook").textContent.includes("Projection") &&
     document.querySelector("#outlook").textContent !== ${JSON.stringify(start)}`, 'date-only projection');
   await checkPage('projection without a reading');
+  await visible(squawk + '[data-state=idle][title*="View history"]');
+  await evaluate('document.querySelector(".lamp[data-key=squawk]").focus()');
+  await press('Enter', 13);
+  await visible('#kind-list a[aria-current=true][href="#kind=squawk"]');
+  await text('#activity-range', 'No matching records');
 
   const unavailable = await call('Page.addScriptToEvaluateOnNewDocument', {source: interceptOnce('/content')});
   await navigate(coupeURL);

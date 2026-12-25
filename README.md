@@ -29,7 +29,8 @@ no per-vehicle permissions.
 
 - **Check a vehicle.** See its odometer, distance since acquisition when
   known, registration, open work and recent activity. A problem report is
-  called a *squawk*. Check whether it still restricts driving after a repair.
+  called a *squawk*. Select the **Squawks** lamp to check active reports
+  and driving restrictions. If none remain, it opens the vehicle's squawk history.
 - **Edit a vehicle.** Preview its garage name in the fleet. Choose a photo
   and color to recognize it in the picker and on its dashboard.
   [Record factory details](docs/install.md#editing-a-vehicle)

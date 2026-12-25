@@ -93,13 +93,13 @@
       </div>
       <div id="reminders"></div>
       <a class="instrument-record" id="open-work" hidden></a>
-      <div class="stack active-reports" tabindex="-1">
+      <section class="stack active-reports" id="active-squawks" aria-labelledby="squawk-title" tabindex="-1">
         <div class="row">
-          <h3>Active squawks <span class="muted" id="active-count"></span></h3>
+          <h3 id="squawk-title">Active squawks <span class="muted" id="active-count"></span></h3>
           <a id="squawk-history">History</a>
         </div>
         <div id="squawks" class="list"></div>
-      </div>
+      </section>
       <div class="record-links">
         <a id="coverage"></a>
         <a id="last-work"></a>

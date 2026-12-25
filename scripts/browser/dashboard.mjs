@@ -273,6 +273,57 @@ async function checkUnknownLamp() {
   })()`)) throw new Error('Missing amber question mark or incorrect service lamp color');
 }
 
+// Drop a successful response after the database commit. Count any PUTs
+// until the test confirms the retry or simulates another editor.
+async function loseSave(form) {
+  await evaluate(`{
+    const send = window.fetch;
+    let writes = 0;
+    window.finishLoss = () => {
+      window.fetch = send;
+      return writes;
+    };
+    window.fetch = async (url, options) => {
+      const response = await send(url, options);
+      if (options?.method === 'PUT' && ++writes === 1 && response.ok) {
+        window.savedPath = url.slice('/api/v1/'.length);
+        throw new TypeError('Lost save response');
+      }
+      return response;
+    };
+  }`);
+  await click(form + ' button');
+  await text(form + ' [role=status]', 'Could not confirm the save');
+}
+
+async function checkSymbolRetry() {
+  await cropOpaqueImage();
+  await loseSave('#symbol-form');
+  await click('#close-setup');
+  await click('#manage-services');
+  await click('#save-symbol');
+  await visible('#interval-form button');
+  if (await evaluate('window.finishLoss()') !== 1) throw new Error('Duplicated the symbol update');
+  await checkInk();
+  if (await evaluate('document.querySelector("#interval-form input[name=months]").value') !== '9') {
+    throw new Error('Recovering the symbol lost the pending interval');
+  }
+}
+
+async function checkIntervalConflict() {
+  await loseSave('#interval-form');
+  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    window.finishLoss();
+    const {data, version} = await read(window.savedPath);
+    await request(window.savedPath, {method: 'PUT', version, value: {...data, notes: 'Concurrent edit'}});
+  })`);
+  await click('#interval-form button');
+  await text('#interval-form [role=status]', 'This item changed');
+  if (await evaluate(`import('/app/shell.js').then(async ({read}) => (await read(window.savedPath)).data.notes)`) !== 'Concurrent edit') {
+    throw new Error('Retry overwrote another editor’s notes');
+  }
+}
+
 async function checkCustomLamp() {
   await click('#manage-services');
   await visible('#symbol-form input[name=name]');
@@ -309,21 +360,30 @@ async function checkCustomLamp() {
   await visible('#interval-form button');
   if (await evaluate('document.querySelector("#service-choice").value') !== service) throw new Error('Lost selected lamp');
   await click('#interval-form input[name=enabled]');
+  await fill('#interval-form input[name=distance]', '');
+  await loseSave('#interval-form');
   await click('#interval-form button');
   await until('!document.querySelector(".lamp .custom-symbol")', 'disabled service disappeared');
+  if (await evaluate('window.finishLoss()') !== 1) throw new Error('Duplicated the interval update');
   await checkPage('changed owner interval');
 
   await click('.lamp[data-key=oil]');
   await click('#manage-services');
   await visible('#interval-form button');
   await fill('#interval-form input[name=months]', 9);
+  await checkSymbolRetry();
   await fill('#service-symbol', 'service');
   await evaluate('document.querySelector("#service-symbol").dispatchEvent(new Event("change"))');
+  // An interrupted request can also leave the original version untouched.
+  await evaluate(interceptOnce('/api/v1/services/', {method: 'PUT'}));
+  await click('#save-symbol');
+  await text('#symbol-form [role=status]', 'Could not confirm the save');
   await click('#save-symbol');
   await visible('#interval-form button');
   if (await evaluate('document.querySelector("#interval-form input[name=months]").value') !== '9') {
     throw new Error('Symbol update replaced the interval draft');
   }
+  await checkIntervalConflict();
   await click('#close-setup');
   await visible('.lamp[data-key=service]');
   await visible('.lamp[data-key=oil][data-state=unset]');

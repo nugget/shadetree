@@ -579,6 +579,12 @@ the vehicle on this page. For example, set a brake inspection every 12
 months or 10,000 miles. The first limit reached since the last credited
 visit makes the inspection due.
 
+If Shadetree cannot confirm a symbol or interval change, save again in the
+same tab. It checks the saved record before retrying. You can close and
+reopen **Set up** to resume an unconfirmed change. Confirming a symbol
+keeps your unsaved interval. If someone else edited the record, review
+their changes before saving.
+
 On a new car with no recorded inspection, the lamp stays dark through
 12 months and 10,000 miles. Once either limit is exceeded, **?** prompts
 you to check the history. **Look ahead** lists that change under **Check

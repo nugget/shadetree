@@ -21,6 +21,54 @@ function prepareSymbol(canvas) {
   context.putImageData(pixels, 0, 0);
 }
 
+// PrepareIndicator rewrites the PNG as a white silhouette. The square
+// crop already carries the intended opacity in each pixel's alpha byte.
+async function maskAlpha(png) {
+  const image = new Image();
+  image.src = 'data:image/png;base64,' + png;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  const context = canvas.getContext('2d');
+  context.drawImage(image, 0, 0);
+  return context.getImageData(0, 0, canvas.width, canvas.height).data.filter((_, i) => i % 4 === 3);
+}
+
+async function matchesUpdate(data, value) {
+  // Clearing an optional limit leaves it undefined, which JSON omits.
+  for (const key of Object.keys({...data, ...value})) {
+    if (key !== 'indicator_png' && data[key] !== value[key]) return false;
+  }
+  if (data.indicator_png === value.indicator_png) return true;
+  if (!data.indicator_png || !value.indicator_png) return false;
+  const [saved, wanted] = await Promise.all([maskAlpha(data.indicator_png), maskAlpha(value.indicator_png)]);
+  return saved.length === wanted.length && saved.every((alpha, i) => alpha === wanted[i]);
+}
+
+// Keep an uncertain PUT with its own record. An intervening edit must
+// match the entire previous attempt before we can use the new ETag.
+async function saveEdit(path, record, value) {
+  if (record.attempted) {
+    const current = await read(path);
+    if (current.version !== record.version && !await matchesUpdate(current.data, record.attempted)) {
+      delete record.attempted;
+      throw new Notice('This item changed. Reopen setup to review the latest version before saving.');
+    }
+    const saved = await matchesUpdate(current.data, value);
+    Object.assign(record, current);
+    delete record.attempted;
+    if (saved) return;
+  }
+  try {
+    await request(path, {method: 'PUT', version: record.version, value});
+  } catch (error) {
+    if (error instanceof Notice || pageSignal.aborted) throw error;
+    record.attempted = value;
+    throw new Notice('Could not confirm the save. Save again to check the latest record.');
+  }
+}
+
 // A vehicle can have multiple alternatives. The small editor only changes
 // a single owner interval with no separate first cycle or calendar anchor.
 async function ownerIntervals(vehicle) {
@@ -61,7 +109,8 @@ export function serviceSetup(vehicle, view, selection, refresh) {
     const custom = picker.value === 'custom';
     preview.replaceChildren(symbol(picker.value, custom ? png : null));
     const original = service?.data;
-    const changed = !original || picker.value !== (original.indicator_png ? 'custom' : original.indicator || 'service') ||
+    const changed = !original || !!service.attempted ||
+      picker.value !== (original.indicator_png ? 'custom' : original.indicator || 'service') ||
       (custom && png !== original.indicator_png);
     schedule.hidden = changed || interval === null;
     $('#save-symbol').disabled = !changed;
@@ -125,6 +174,7 @@ export function serviceSetup(vehicle, view, selection, refresh) {
   $('#manage-services').onclick = () => {
     const ids = new Set(selection()?.rules?.map(rule => rule.service_id));
     dialog.showModal();
+    if (!form.hidden && (service?.attempted || interval?.attempted)) return;
     choose(ids.size === 1 ? [...ids][0] : '', {reload: true});
   };
   $('#close-setup').onclick = () => dialog.close();
@@ -147,7 +197,7 @@ export function serviceSetup(vehicle, view, selection, refresh) {
     else if (picker.value !== 'service') value.indicator = picker.value;
     let id = choice.value;
     if (id) {
-      await request('services/' + id, {method: 'PUT', version: service.version, value});
+      await saveEdit('services/' + id, service, value);
     } else {
       id = await create(value);
       create = creator('services');
@@ -170,7 +220,7 @@ export function serviceSetup(vehicle, view, selection, refresh) {
     value.interval_distance = fields.distance.value ? fields.distance.valueAsNumber : undefined;
     value.distance_unit = fields.distance.value ? fields.unit.value : undefined;
     value.enabled = fields.enabled.checked;
-    if (interval) await request(interval.path, {method: 'PUT', version: interval.version, value});
+    if (interval) await saveEdit(interval.path, interval, value);
     else {
       await add(value);
       add = creator('service-schedules');

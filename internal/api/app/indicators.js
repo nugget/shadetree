@@ -21,6 +21,14 @@ export const due = state => state === 'due' || state === 'overdue';
 export const coming = rule => !due(rule.status) && due(rule.projected_status);
 export const hasHold = item => ['restricted', 'grounded'].includes(item.impact) && !(item.released && item.released_by);
 
+// Use the fewest rows that fit, giving the first rows any extra lamps.
+export function lampRows(count, capacity) {
+  const rows = Math.ceil(count / capacity);
+  const size = Math.floor(count / rows);
+  const extra = count % rows;
+  return Array.from({length: rows}, (_, index) => size + (index < extra ? 1 : 0));
+}
+
 // Both responses are ordered by vehicle, service and schedule. Every
 // recorded field is scalar, including optional credits and lamp masks.
 export function sameReminders(current, projected) {

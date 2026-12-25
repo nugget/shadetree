@@ -1,10 +1,19 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {coming, lamps, recentGroups, registrationLamp, sameReminders} from '../../internal/api/app/indicators.js';
+import {coming, lampRows, lamps, recentGroups, registrationLamp, sameReminders} from '../../internal/api/app/indicators.js';
 
 const empty = {squawks: [], open_work_count: 0};
 const oil = {service_id: 'engine', indicator: 'oil', status: 'upcoming', projected_status: 'due'};
 const filter = {service_id: 'filter', indicator: 'oil', status: 'overdue', projected_status: 'overdue'};
+
+test('dashboard lamps fill the fewest rows with at most one extra lamp per row', () => {
+  for (const [count, capacity, expected] of [
+    [9, 10, [9]], [10, 10, [10]], [11, 10, [6, 5]], [12, 10, [6, 6]], [13, 10, [7, 6]],
+    [13, 6, [5, 4, 4]], [14, 6, [5, 5, 4]], [13, 4, [4, 3, 3, 3]], [21, 10, [7, 7, 7]]
+  ]) {
+    assert.deepEqual(lampRows(count, capacity), expected);
+  }
+});
 
 test('a projection can only add a comparison to the recorded reminders', () => {
   const rule = {service_schedule_id: 'engine', status: 'overdue', work_record_id: 'visit', due_odometer: 1000};

@@ -5,8 +5,29 @@ import {closeCrop, saveCrop, selectImage} from './controls.mjs';
 const brakes = '.lamp[data-key=brakes]';
 const plate = '.lamp[data-key=registration]';
 
+async function checkLampRows(width, expected) {
+  await call('Emulation.setDeviceMetricsOverride', {width, height: 1150, deviceScaleFactor: 1, mobile: false});
+  await until(`(() => {
+    const panel = document.querySelector('#lamps').getBoundingClientRect();
+    const lamps = [...document.querySelectorAll('.lamp')];
+    const iconTop = lamp => lamp.querySelector('.icon, .custom-symbol').getBoundingClientRect().top;
+    const rows = [...Map.groupBy(lamps, iconTop).values()];
+    const centered = row => {
+      const left = row[0].getBoundingClientRect().left - panel.left;
+      const right = panel.right - row.at(-1).getBoundingClientRect().right;
+      return Math.abs(left - right) < 1;
+    };
+    return rows.map(row => row.length).join() === '${expected.join()}' &&
+      rows.every(centered) && lamps.every(lamp => lamp.scrollWidth <= lamp.clientWidth &&
+        Math.abs(lamp.offsetWidth - lamps[0].offsetWidth) <= 1);
+  })()`, 'balanced lamp rows at ' + width + 'px');
+}
+
 async function checkCompact() {
   await visible('.lamp-name');
+  await checkLampRows(950, [5, 4]);
+  await checkLampRows(520, [3, 3, 3]);
+  await checkLampRows(1280, [9]);
   const height = await evaluate('document.querySelector("#lamps").offsetHeight');
   await click('#lamp-format');
   await text('#lamp-format', 'Show labels');
@@ -17,6 +38,8 @@ async function checkCompact() {
     throw new Error('Compact panel did not shrink and hide the labels');
   }
   await checkPage('compact dashboard');
+  await checkLampRows(520, [5, 4]);
+  await checkLampRows(1280, [9]);
 }
 
 async function checkProjection() {
@@ -133,7 +156,7 @@ async function cropOpaqueImage() {
 async function checkCustomLamp() {
   await click('#manage-services');
   await visible('#symbol-form input[name=name]');
-  await fill('#symbol-form input[name=name]', 'Track inspection');
+  await fill('#symbol-form input[name=name]', 'Track inspection and brake fluid check');
   await selectImage('#symbol-file input', 180);
   await saveCrop();
   await closeCrop();
@@ -148,6 +171,13 @@ async function checkCustomLamp() {
   await checkPage('set owner interval');
   await click('#interval-form button');
   await visible('.compact .lamp[data-state=unknown] .custom-symbol');
+  await checkLampRows(375, [4, 3, 3]);
+  await checkLampRows(950, [10]);
+  await click('#lamp-format');
+  await visible('.lamp-name');
+  await checkLampRows(950, [5, 5]);
+  await checkLampRows(1280, [10]);
+  await click('#lamp-format');
   await text('#reminders', 'Track inspection');
   const service = await evaluate('document.querySelector(".lamp:has(.custom-symbol)").dataset.key');
   await click('.lamp:has(.custom-symbol)');

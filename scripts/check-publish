@@ -2,7 +2,7 @@
 # Exercise both promotion paths offline. Stub all GitHub, Git and registry
 # operations so that a PR test can never publish an image.
 set -eu
-for script in scripts/checked-main scripts/describe scripts/latest scripts/promote-image scripts/release scripts/verify-release; do
+for script in scripts/checked-main scripts/describe scripts/latest scripts/promote-image scripts/release scripts/release-notes scripts/verify-release; do
     sh -n "$script"
 done
 
@@ -23,6 +23,7 @@ cat > "$stubdir/git" <<'EOF'
 set -eu
 case "$*" in
     'rev-parse HEAD') echo "$GITHUB_SHA" ;;
+    "show $GITHUB_SHA:docs/releases/v1.10.0.md") cat "$stubdir/notes.md" ;;
     'symbolic-ref --quiet --short HEAD') echo "${branch-main}" ;;
     'status --porcelain --untracked-files=no') echo "${dirty-}" ;;
     'status --porcelain') echo "${dirty-}"; exit "${result-0}" ;;
@@ -84,6 +85,19 @@ reject() {
         exit 1
     fi
 }
+
+# Both the local preflight and workflow must use the exact candidate blob.
+reject scripts/release-notes v1.10.0 "$GITHUB_SHA"
+printf '# Shadetree v1.9.0\n\nWrong release.\n' > "$stubdir/notes.md"
+reject scripts/release-notes v1.10.0 "$GITHUB_SHA"
+printf '# Shadetree v1.10.0\nMissing blank line.\nMore.\n' > "$stubdir/notes.md"
+reject scripts/release-notes v1.10.0 "$GITHUB_SHA"
+printf '# Shadetree v1.10.0\n\n  \n' > "$stubdir/notes.md"
+reject scripts/release-notes v1.10.0 "$GITHUB_SHA"
+printf '%s\n' 'First paragraph.' '' '## Upgrade' '' 'Keep `$HOME` and *(stars)*.' > "$stubdir/body"
+{ printf '# Shadetree v1.10.0\n\n'; cat "$stubdir/body"; } > "$stubdir/notes.md"
+scripts/release-notes v1.10.0 "$GITHUB_SHA" > "$stubdir/rendered"
+cmp "$stubdir/body" "$stubdir/rendered"
 
 # An account with write access can dispatch a run that GitHub will skip.
 # Both command modes should explain the mismatch before waiting for CI.

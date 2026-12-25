@@ -29,6 +29,7 @@ check:
     test -s AGENTS.md
     test -s docs/install.md
     test -s docs/design.md
+    test -s docs/release-checklist.md
     git diff --check
     git diff --cached --check
     if git rev-parse --verify HEAD >/dev/null 2>&1; then git show --format= --check HEAD; fi
@@ -374,9 +375,12 @@ latest *args:
 publish-check:
     scripts/check-publish
 
-# Releases are the maintainer's, from their own checkout; agents never run
-# this. `just release --dry-run` only checks. See docs/design.md.
-# Update Git and Go first (see README), then sign and push a version tag on main.
+# Preview the authored release body from HEAD without publishing anything.
+release-notes version:
+    scripts/release-notes {{quote(version)}} HEAD
+
+# Only the maintainer runs this, including dry runs. See docs/release-checklist.md.
+# Update Git and Go first, then sign and push a version tag on main.
 release *args:
     scripts/release {{args}}
 

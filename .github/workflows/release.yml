@@ -86,11 +86,22 @@ jobs:
     outputs:
       digest: ${{ steps.build.outputs.digest }}
       preview_digest: ${{ steps.preview.outputs.digest }}
+      notes: ${{ steps.notes.outputs.body }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Read the tagged release notes before publishing images
+        id: notes
+        env:
+          TAG: ${{ needs.tag.outputs.version }}
+        run: |
+          set -eu
+          scripts/release-notes "$TAG" "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
+          # Keep Markdown in a single output value, separate from shell code.
+          body=$(jq -Rs . < "$RUNNER_TEMP/notes.md")
+          printf 'body=%s\n' "$body" >> "$GITHUB_OUTPUT"
       - name: Publish the signed tag's image
         id: build
         uses: ./.github/actions/publish-image
@@ -120,6 +131,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.tag.outputs.version }}
           OBJECT: ${{ needs.tag.outputs.object }}
+          NOTES: ${{ fromJSON(needs.image.outputs.notes) }}
           DIGEST: ${{ needs.image.outputs.digest }}
           PREVIEW_DIGEST: ${{ needs.image.outputs.preview_digest }}
           REPO: ${{ github.repository }}
@@ -134,17 +146,21 @@ jobs:
           preview="ghcr.io/$REPO@$PREVIEW_DIGEST"
           printf '%s\n' "$preview" > preview.txt
           printf '%s\n' "$image" > image.txt
-          cat > notes.md <<EOF
-          Deploy this release by the image digest in its image.txt:
+          [ -n "$NOTES" ] || fail "missing release notes for $TAG"
+          printf '%s\n' "$NOTES" > notes.md
+          cat >> notes.md <<EOF
+          ## Deployment images
+
+          [Installation and upgrade guide](https://github.com/$REPO/blob/$TAG/docs/install.md)
+
+          Archive (image.txt)
 
               $image
 
-          For photo and PDF previews, use the matching private renderer from preview.txt.
+          Optional private renderer (preview.txt)
 
               $preview
 
-          These notes stay editable after publishing; the release's assets and
-          tag do not. Check a release with the commands in docs/install.md.
           EOF
           # The REST lookup by tag sees only published releases. On a re-run
           # after a publish that succeeded, skip straight to the checks below,

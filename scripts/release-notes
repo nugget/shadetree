@@ -1,0 +1,21 @@
+#!/bin/sh
+# Read only the candidate commit. A local draft cannot stand in for the
+# notes GitHub will publish. The release title already supplies the H1.
+set -eu
+version=$1
+commit=$2
+file=docs/releases/$version.md
+
+notes=$(git show "$commit:$file") || {
+    echo "release: commit $file before tagging $version" >&2
+    exit 1
+}
+printf '%s\n' "$notes" | awk -v title="# Shadetree $version" '
+    NR == 1 { correct = $0 == title }
+    NR == 2 && NF { correct = 0 }
+    NR >= 3 { if (NF) body = 1; print }
+    END { if (!correct || !body) exit 1 }
+' || {
+    echo "release: $file needs a '# Shadetree $version' title, a blank line and release notes" >&2
+    exit 1
+}

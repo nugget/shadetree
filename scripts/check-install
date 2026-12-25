@@ -18,9 +18,21 @@ compose() {
     shift
     docker compose --env-file /dev/null -f deploy/compose.rewrite.yaml -p "$project-$suffix" "$@"
 }
+export DEV_HOSTNAME=dev.example DEV_EDGE_NETWORK="${project}-restore_client" DEV_CERTRESOLVER=test
+cat > "$work/dev.yaml" <<'EOF'
+services:
+  shadetree:
+    image: shadetree:dev
+    labels:
+      traefik.enable: "false"
+EOF
+dev() {
+    docker compose --env-file /dev/null -f deploy/compose.dev.yaml -f "$work/dev.yaml" -p "$project-dev" "$@"
+}
 cleanup() {
     status=$?
     trap - EXIT
+    dev down --volumes --timeout 5 || status=1
     compose restore down --volumes --timeout 5 || status=1
     compose fresh down --volumes --timeout 5 || status=1
     rm -rf "$work"
@@ -449,3 +461,36 @@ request "media/$offline/content" > "$work/download.pdf"
 cmp "$work/offline.pdf" "$work/download.pdf"
 echo "Preview regeneration and offline original access passed."
 echo "Fresh install and restore preserved workshop settings and artwork, the account ID, role, profile picture, preferences, token, vehicle, display color, thumbnail, linked fuel history, registration deadline, event, logbook entry, measurements, service milestone, work costs, expense, tire mileage, original file, attachment and retry receipts."
+
+# Copy the synthetic restore using the app login and its owner membership.
+# Neither the developer's source URL nor their local database participates.
+compose restore exec -T postgres psql -Xq -v ON_ERROR_STOP=1 -U postgres -d shadetree <<'SQL'
+CREATE ROLE fleetaware_reader LOGIN;
+GRANT SELECT ON public.vehicles TO fleetaware_reader;
+SQL
+printf 'DEV_SOURCE_DATABASE_URL=postgres://shadetree:%s@postgres/shadetree?sslmode=disable&require_auth=scram-sha-256\n' "$SHADETREE_DB_PASSWORD" > "$work/source"
+source_account=$(request me)
+credentials
+dev up -d --wait --wait-timeout 60 postgres
+clone() {
+    scripts/dev-clone "$1" "$project-dev" "${project}-restore_default"
+}
+clone "$work/source"
+dev up -d --wait --wait-timeout 60 shadetree
+dev_sql() {
+    dev exec -T postgres psql -XqAt -v ON_ERROR_STOP=1 -U postgres -d shadetree -c "$1"
+}
+test "$(dev_sql "SELECT count(*) FROM public.vehicles WHERE id='$vehicle'")" = 1
+test "$(dev_sql 'SELECT count(*) FROM public.api_tokens')" = 0
+dev_sql 'CREATE TABLE local_only (id int)'
+if clone /dev/null > "$work/rejected.log" 2>&1; then
+    echo "clone accepted an empty source" >&2
+    exit 1
+fi
+grep -q DEV_SOURCE_DATABASE_URL "$work/rejected.log"
+dev_sql 'SELECT * FROM local_only'
+clone "$work/source"
+test "$(dev_sql "SELECT to_regclass('public.local_only') IS NULL")" = t
+dev up -d --wait --wait-timeout 60 shadetree
+test "$(request me)" = "$source_account"
+echo "Development refresh replaced only local data and left the source token usable."

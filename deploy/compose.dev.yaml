@@ -1,16 +1,28 @@
-# Local UI iteration against an existing archive. Never migrate it here.
+# Only the disposable local archive receives migrations.
 name: shadetree-ui
 services:
+  postgres:
+    extends:
+      file: compose.rewrite.yaml
+      service: postgres
+    networks: [database]
+    labels:
+      traefik.enable: "false"
+
   shadetree:
     image: shadetree:local-ui
     pull_policy: never
-    command: ["serve"]
+    command: ["start"]
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
-      SHADETREE_DATABASE_URL: ${DEV_DATABASE_URL:?set DEV_DATABASE_URL in .env.dev}
+      SHADETREE_DATABASE_URL: postgres://shadetree:${SHADETREE_DB_PASSWORD:?set a local hexadecimal password}@postgres.${COMPOSE_PROJECT_NAME}_database:5432/shadetree?sslmode=disable&require_auth=scram-sha-256
       SHADETREE_WEB_ORIGIN: https://${DEV_HOSTNAME:?set DEV_HOSTNAME in .env.dev}
       SHADETREE_LISTEN: "0.0.0.0:8080"
       SHADETREE_PREVIEW_URL: http://preview:8081
-    networks: [edge, previews]
+    networks: [edge, previews, database]
+    dns: [127.0.0.1]
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=${DEV_EDGE_NETWORK:?set DEV_EDGE_NETWORK in .env.dev}"
@@ -48,7 +60,12 @@ services:
     memswap_limit: 1g
     restart: unless-stopped
 
+volumes:
+  archive19:
+
 networks:
+  database:
+    internal: true
   edge:
     external: true
     name: ${DEV_EDGE_NETWORK}

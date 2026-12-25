@@ -186,6 +186,9 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		describeAccountField(name, prop, direction)
 		describeUserField(typ, name, prop)
 		describeSiteField(typ, name, prop)
+		if typ == reflect.TypeFor[vehicle.Vehicle]() || typ == reflect.TypeFor[vehicle.Summary]() {
+			describeVehicleField(name, prop)
+		}
 		describeAboutField(typ, name, prop)
 		describeWorkshopField(typ, name, prop, direction)
 		describeEventField(typ, name, prop)

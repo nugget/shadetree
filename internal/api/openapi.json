@@ -4120,6 +4120,54 @@
               "null"
             ]
           },
+          "axle_code": {
+            "description": "Factory axle or differential code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "body_style": {
+            "description": "Factory body style.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brake_package": {
+            "description": "Factory brake package.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "build_month": {
+            "description": "Month of manufacture, from 1 to 12 when the build year is known.",
+            "maximum": 12,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "build_year": {
+            "description": "Calendar year of manufacture, independent of model year.",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "displacement_cc": {
+            "description": "Total factory engine displacement in cubic centimeters.",
+            "format": "int32",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "display_color": {
             "description": "Opaque sRGB color for charts and icons, such as #2764b2. Writes accept either case. Reads use lowercase.",
             "pattern": "^#[0-9A-Fa-f]{6}$",
@@ -4133,9 +4181,65 @@
             "minLength": 1,
             "type": "string"
           },
+          "drive_type": {
+            "description": "Original drive layout.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engine": {
+            "description": "Factory engine description or family.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engine_code": {
+            "description": "Factory engine type code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engine_serial": {
+            "description": "Original engine serial number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "first_in_service_on": {
             "description": "First day in service. This may precede acquisition. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fuel_type": {
+            "description": "Original fuel or energy source.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "generation_code": {
+            "description": "Manufacturer designation for the generation or chassis series.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "interior_trim": {
+            "description": "Factory interior trim.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "interior_trim_code": {
+            "description": "Factory interior trim code.",
             "type": [
               "string",
               "null"
@@ -4182,6 +4286,34 @@
               "null"
             ]
           },
+          "option_codes": {
+            "description": "Factory option codes as printed, including leading zeros and line breaks.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "original_market": {
+            "description": "Market for which the vehicle was built.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paint_code": {
+            "description": "Factory exterior paint code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paint_name": {
+            "description": "Factory exterior paint name, independent of display color.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "plate": {
             "type": [
               "string",
@@ -4191,6 +4323,48 @@
           "retired_on": {
             "description": "First day outside the active fleet, using the workshop calendar. Must be on or after acquisition.",
             "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "roof_code": {
+            "description": "Factory roof or convertible top code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "roof_color": {
+            "description": "Original roof or convertible top color.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steering_position": {
+            "description": "Original steering position.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transmission": {
+            "description": "Factory transmission description.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transmission_code": {
+            "description": "Factory transmission type code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transmission_serial": {
+            "description": "Original transmission serial number.",
             "type": [
               "string",
               "null"
@@ -6962,6 +7136,36 @@
             "format": "date",
             "type": "string"
           },
+          "axle_code": {
+            "description": "Factory axle or differential code.",
+            "type": "string"
+          },
+          "body_style": {
+            "description": "Factory body style.",
+            "type": "string"
+          },
+          "brake_package": {
+            "description": "Factory brake package.",
+            "type": "string"
+          },
+          "build_month": {
+            "description": "Month of manufacture, from 1 to 12 when the build year is known.",
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "build_year": {
+            "description": "Calendar year of manufacture, independent of model year.",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "displacement_cc": {
+            "description": "Total factory engine displacement in cubic centimeters.",
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
           "display_color": {
             "description": "Opaque sRGB color for charts and icons, such as #2764b2. Writes accept either case. Reads use lowercase.",
             "pattern": "^#[0-9a-f]{6}$",
@@ -6972,9 +7176,41 @@
             "minLength": 1,
             "type": "string"
           },
+          "drive_type": {
+            "description": "Original drive layout.",
+            "type": "string"
+          },
+          "engine": {
+            "description": "Factory engine description or family.",
+            "type": "string"
+          },
+          "engine_code": {
+            "description": "Factory engine type code.",
+            "type": "string"
+          },
+          "engine_serial": {
+            "description": "Original engine serial number.",
+            "type": "string"
+          },
           "first_in_service_on": {
             "description": "First day in service. This may precede acquisition.",
             "format": "date",
+            "type": "string"
+          },
+          "fuel_type": {
+            "description": "Original fuel or energy source.",
+            "type": "string"
+          },
+          "generation_code": {
+            "description": "Manufacturer designation for the generation or chassis series.",
+            "type": "string"
+          },
+          "interior_trim": {
+            "description": "Factory interior trim.",
+            "type": "string"
+          },
+          "interior_trim_code": {
+            "description": "Factory interior trim code.",
             "type": "string"
           },
           "make": {
@@ -7012,6 +7248,22 @@
             ],
             "type": "string"
           },
+          "option_codes": {
+            "description": "Factory option codes as printed, including leading zeros and line breaks.",
+            "type": "string"
+          },
+          "original_market": {
+            "description": "Market for which the vehicle was built.",
+            "type": "string"
+          },
+          "paint_code": {
+            "description": "Factory exterior paint code.",
+            "type": "string"
+          },
+          "paint_name": {
+            "description": "Factory exterior paint name, independent of display color.",
+            "type": "string"
+          },
           "plate": {
             "type": "string"
           },
@@ -7020,9 +7272,33 @@
             "format": "date",
             "type": "string"
           },
+          "roof_code": {
+            "description": "Factory roof or convertible top code.",
+            "type": "string"
+          },
+          "roof_color": {
+            "description": "Original roof or convertible top color.",
+            "type": "string"
+          },
+          "steering_position": {
+            "description": "Original steering position.",
+            "type": "string"
+          },
           "thumbnail_attachment_id": {
             "description": "ID of an active attachment directly on this vehicle. Select a JPEG or PNG up to 2 MiB and 1024 pixels on each side.",
             "format": "uuid",
+            "type": "string"
+          },
+          "transmission": {
+            "description": "Factory transmission description.",
+            "type": "string"
+          },
+          "transmission_code": {
+            "description": "Factory transmission type code.",
+            "type": "string"
+          },
+          "transmission_serial": {
+            "description": "Original transmission serial number.",
             "type": "string"
           },
           "trim": {
@@ -7164,6 +7440,54 @@
               "null"
             ]
           },
+          "axle_code": {
+            "description": "Factory axle or differential code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "body_style": {
+            "description": "Factory body style.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brake_package": {
+            "description": "Factory brake package.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "build_month": {
+            "description": "Month of manufacture, from 1 to 12 when the build year is known.",
+            "maximum": 12,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "build_year": {
+            "description": "Calendar year of manufacture, independent of model year.",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "displacement_cc": {
+            "description": "Total factory engine displacement in cubic centimeters.",
+            "format": "int32",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "display_color": {
             "description": "Opaque sRGB color for charts and icons, such as #2764b2. Writes accept either case. Reads use lowercase.",
             "pattern": "^#[0-9A-Fa-f]{6}$",
@@ -7177,9 +7501,65 @@
             "minLength": 1,
             "type": "string"
           },
+          "drive_type": {
+            "description": "Original drive layout.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engine": {
+            "description": "Factory engine description or family.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engine_code": {
+            "description": "Factory engine type code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engine_serial": {
+            "description": "Original engine serial number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "first_in_service_on": {
             "description": "First day in service. This may precede acquisition. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fuel_type": {
+            "description": "Original fuel or energy source.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "generation_code": {
+            "description": "Manufacturer designation for the generation or chassis series.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "interior_trim": {
+            "description": "Factory interior trim.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "interior_trim_code": {
+            "description": "Factory interior trim code.",
             "type": [
               "string",
               "null"
@@ -7242,6 +7622,34 @@
               "null"
             ]
           },
+          "option_codes": {
+            "description": "Factory option codes as printed, including leading zeros and line breaks.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "original_market": {
+            "description": "Market for which the vehicle was built.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paint_code": {
+            "description": "Factory exterior paint code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paint_name": {
+            "description": "Factory exterior paint name, independent of display color.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "plate": {
             "type": [
               "string",
@@ -7256,9 +7664,51 @@
               "null"
             ]
           },
+          "roof_code": {
+            "description": "Factory roof or convertible top code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "roof_color": {
+            "description": "Original roof or convertible top color.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steering_position": {
+            "description": "Original steering position.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "thumbnail_attachment_id": {
             "description": "ID of an active attachment directly on this vehicle. Select a JPEG or PNG up to 2 MiB and 1024 pixels on each side.",
             "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transmission": {
+            "description": "Factory transmission description.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transmission_code": {
+            "description": "Factory transmission type code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transmission_serial": {
+            "description": "Original transmission serial number.",
             "type": [
               "string",
               "null"
@@ -7299,6 +7749,10 @@
           "display_name": {
             "description": "Include at least one non-space character.",
             "minLength": 1,
+            "type": "string"
+          },
+          "generation_code": {
+            "description": "Manufacturer designation for the generation or chassis series.",
             "type": "string"
           },
           "id": {
@@ -10881,6 +11335,7 @@
                       "id": "01947b6a-cb00-7000-8000-000000000001",
                       "display_name": "Workshop van",
                       "model_year": 2022,
+                      "generation_code": "V2",
                       "odometer_unit": "km",
                       "display_color": "#2764b2",
                       "thumbnail_attachment_id": "01947b6a-cb00-7000-8000-000000000091",
@@ -10943,6 +11398,13 @@
               "example": {
                 "display_name": "Workshop van",
                 "model_year": 2022,
+                "generation_code": "V2",
+                "build_year": 2021,
+                "build_month": 12,
+                "engine_code": "E4",
+                "displacement_cc": 1998,
+                "paint_name": "Ocean blue",
+                "paint_code": "031",
                 "odometer_unit": "km",
                 "display_color": "#2764b2"
               }
@@ -11046,6 +11508,13 @@
                 "example": {
                   "display_name": "Workshop van",
                   "model_year": 2022,
+                  "generation_code": "V2",
+                  "build_year": 2021,
+                  "build_month": 12,
+                  "engine_code": "E4",
+                  "displacement_cc": 1998,
+                  "paint_name": "Ocean blue",
+                  "paint_code": "031",
                   "odometer_unit": "km",
                   "acquired_on": "2025-01-18",
                   "notes": "Spare key in the office.",
@@ -11116,6 +11585,13 @@
               "example": {
                 "display_name": "Workshop van",
                 "model_year": 2022,
+                "generation_code": "V2",
+                "build_year": 2021,
+                "build_month": 12,
+                "engine_code": "E4",
+                "displacement_cc": 1998,
+                "paint_name": "Ocean blue",
+                "paint_code": "031",
                 "odometer_unit": "km",
                 "acquired_on": "2025-01-18",
                 "notes": "Spare key in the workshop.",

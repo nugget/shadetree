@@ -21,9 +21,11 @@ at risk. Git retains earlier runs.
   Account bootstrap uses the CLI. Vehicle creation uses the API. Passkey
   enrollment, viewing history and logging a fillup have browser screens.
 - [x] Check published release history. GitHub lists v0.0.8 as the last
-  legacy release. The v0.0.9 tag still uses the legacy schema. Keep the
-  published [v0.1.0](releases/v0.1.0.md) and [v0.1.1](releases/v0.1.1.md)
-  notes with the rewrite.
+  legacy release. The v0.0.9 tag still uses the legacy schema.
+- [x] Check the revised [v0.1.0](releases/v0.1.0.md) and
+  [v0.1.1](releases/v0.1.1.md) notes against their tags. The fleet API
+  at `bc8194f` handled profiles. Vehicle history and the interactive API
+  reference shipped at `5a9b350`. Neither release had a workshop dashboard.
 - [ ] Review changes after `97e0848` through the proposed release commit.
   Check the [README](../README.md), [operator guide](install.md),
   [design](design.md), [OpenAPI](../internal/api/openapi.json) and GoDoc

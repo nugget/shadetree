@@ -233,6 +233,8 @@ requires [Node.js with npm and Chrome or Chromium](docs/install.md#development).
 These tools run only during development and CI.
 
 - `just version` builds the command and prints its identity as JSON.
+  Between releases, local builds and published images use `git describe`
+  for the [version](docs/install.md#choosing-an-image), such as `v1.2.3-4-g0123456`.
 - `just test` starts PostgreSQL and runs the race-enabled tests, including
   [route coverage](docs/design.md#api-reference) and
   [archive coverage](docs/design.md#record-bindings).

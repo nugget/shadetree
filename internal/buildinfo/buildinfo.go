@@ -10,17 +10,17 @@
 //
 //	go build -ldflags "-X github.com/nugget/shadetree/internal/buildinfo.Version=v0.0.1" ./cmd/shadetree
 //
-// Published images use the release tag or sha- followed by the full commit
-// ID as Version. They set Revision to the commit, Branch to main, BuildDate
-// to when the build ran, BuildUser to the runner's user@host and Source to
-// the repository's web address on whichever forge published it.
-// A local build from the justfile sets Version from
-// scripts/describe, such as v0.0.1-3-gabc1234-dirty, and the rest from the
-// checkout and the machine, taking Source from origin and leaving Branch
-// empty when HEAD is detached. A
-// plain go build sets none of them, so [Read] falls back to what the go
-// command stamped: the module version and the VCS revision and modified
-// flag.
+// Releases use the signed tag as Version. Between releases, published
+// images and local justfile builds use scripts/describe to name the commit
+// relative to the nearest release tag, such as v0.0.1-3-gabc1234.
+// Uncommitted changes add a -dirty suffix.
+//
+// Published images set Revision to the full commit ID, Branch to main,
+// BuildDate to when the build ran, BuildUser to the runner's user@host and
+// Source to the repository's web address. Local builds take Source from
+// origin and leave Branch empty when HEAD is detached. A plain go build
+// sets no link-time variables, so [Read] falls back to the module version,
+// VCS revision and modified flag recorded by the go command.
 package buildinfo
 
 import (
@@ -35,8 +35,7 @@ import (
 // changes them at run time. Read them through [Read], which fills the gaps a
 // build leaves.
 var (
-	// Version is the release tag, the sha- image tag or the local version
-	// from scripts/describe, such as v0.0.1-3-gabc1234-dirty.
+	// Version is the release tag or the name from scripts/describe.
 	Version string
 	// Revision is the full ID of the commit that was built.
 	Revision string
@@ -59,10 +58,8 @@ var (
 // except Version, which is never empty, and GoVersion and Platform, which
 // are always known.
 type Info struct {
-	// Version is the release or sha- tag, the version scripts/describe derives from
-	// git describe, or the module version the go command stamped, such as
-	// v0.0.0-20261129234453-65e7547f7460. It is "dev" when the build
-	// recorded none of these.
+	// Version is the release tag, a git describe name or the module version
+	// recorded by the go command. It is "dev" when none is available.
 	Version string `json:"version"`
 	// Revision is the full commit ID.
 	Revision string `json:"revision,omitempty"`

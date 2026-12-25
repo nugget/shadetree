@@ -10,7 +10,7 @@ func describeAboutField(typ reflect.Type, name string, p map[string]any) {
 	}
 	switch name {
 	case "version":
-		p["description"] = "Release tag, sha- followed by the commit for an image built from main, a git describe name for a local build, or dev when the build recorded none."
+		p["description"] = "Release tag or git describe name such as v1.2.3-4-g0123456. Unstamped builds report the Go module version or dev if unknown."
 	case "revision":
 		p["description"] = "Full ID of the commit that was built."
 	case "modified":

@@ -50,7 +50,7 @@
             "type": "integer"
           },
           "version": {
-            "description": "Release tag, sha- followed by the commit for an image built from main, a git describe name for a local build, or dev when the build recorded none.",
+            "description": "Release tag or git describe name such as v1.2.3-4-g0123456. Unstamped builds report the Go module version or dev if unknown.",
             "type": "string"
           }
         },

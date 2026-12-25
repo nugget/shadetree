@@ -46,8 +46,14 @@ Publishing an image leaves running containers alone. For a stack using
 pull the image and redeploy when ready. To check the revision, read the
 `starting` event at the top of the container log, open **Site settings →
 About** as an administrator, or run `/shadetree version` inside the new
-container. The About page links the release notes for a release tag and
-the commit for any build.
+container.
+
+An exact release tag appears as `v1.2.3`. Between releases, a version
+such as `v1.2.3-4-g0123456` means Git counts four commits since `v1.2.3`
+and the built commit starts with `0123456`. The branch and revision
+appear separately. Local changes add `-dirty` to the version.
+The About page links the commit for any published build and the release
+notes for an exact release tag.
 
 Back up before upgrading. Either channel can [apply migrations at
 startup](#upgrading-a-rewrite-database). An older image can refuse a

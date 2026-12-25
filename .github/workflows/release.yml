@@ -96,11 +96,13 @@ jobs:
         uses: ./.github/actions/publish-image
         with:
           version: ${{ needs.tag.outputs.version }}
+          tag: ${{ needs.tag.outputs.version }}
       - name: Build and attest the private renderer
         id: preview
         uses: ./.github/actions/publish-image
         with:
-          version: preview-${{ needs.tag.outputs.version }}
+          version: ${{ needs.tag.outputs.version }}
+          tag: preview-${{ needs.tag.outputs.version }}
           dockerfile: Dockerfile.preview
           title: Shadetree preview renderer
           description: Private photo and PDF renderer for Shadetree

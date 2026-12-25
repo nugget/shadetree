@@ -35,8 +35,11 @@ jobs:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # git describe needs the history back to the nearest release tag.
+          fetch-depth: 0
           persist-credentials: false
-      - name: Check the requested commit and CI
+      - name: Verify and describe the requested commit
+        id: check
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_REVISION: ${{ inputs.revision }}
@@ -45,12 +48,14 @@ jobs:
         id: build
         uses: ./.github/actions/publish-image
         with:
-          version: sha-${{ github.sha }}
+          version: ${{ steps.check.outputs.version }}
+          tag: sha-${{ github.sha }}
       - name: Build and attest the private renderer
         id: preview
         uses: ./.github/actions/publish-image
         with:
-          version: preview-sha-${{ github.sha }}
+          version: ${{ steps.check.outputs.version }}
+          tag: preview-sha-${{ github.sha }}
           dockerfile: Dockerfile.preview
           title: Shadetree preview renderer
           description: Private photo and PDF renderer for Shadetree

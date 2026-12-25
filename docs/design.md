@@ -1811,7 +1811,12 @@ run for that commit passed. A branch push alone runs CI.
   `just verify-release` checks the tag against a trusted signing key.
 
 Both workflows [build and attest](../.github/actions/publish-image/action.yml)
-the amd64 archive and renderer images. Renderer tags carry a `preview-`
+the amd64 archive and renderer images. Both images carry the same version
+in their OCI metadata and the archive binary reports it too. Releases use
+the signed tag. The Latest workflow checks out the full history and runs
+the same [version script](../scripts/describe) as local builds.
+
+Registry tags are separate from the version. Renderer tags carry a `preview-`
 prefix, including `:preview-latest` and `:preview-release`. The two tags
 move separately. Pin the digest pair to deploy an exact build.
 The workflows serialize [promotion by digest](../scripts/promote-image).

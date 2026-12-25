@@ -26,45 +26,55 @@ at risk. Git retains earlier runs.
   [v0.1.1](releases/v0.1.1.md) notes against their tags. The fleet API
   at `bc8194f` handled profiles. Vehicle history and the interactive API
   reference shipped at `5a9b350`. Neither release had a workshop dashboard.
-- [ ] Review changes after `97e0848` through the proposed release commit.
-  Check the [README](../README.md), [operator guide](install.md),
-  [design](design.md), [OpenAPI](../internal/api/openapi.json) and GoDoc
-  against the code. Resolve release blockers or describe remaining limits.
-- [ ] Review new routes for authorization, request bounds, redacted logs
-  and retry safety. Check that shared components replaced superseded paths
-  and no compatibility aliases remain for unpublished interfaces.
-- [ ] Read the notes as someone considering Shadetree for their workshop.
-  Can they tell what changed since the last release, why it matters in
-  the garage, where the limits are and where the project is headed?
-  Keep setup and upgrade details in the [operator guide](install.md).
-- [ ] Finalize `docs/releases/v0.2.0.md` in a reviewed PR. The first line
-  is `# Shadetree v0.2.0`, followed by a blank line and the body.
-  Check the rendered Markdown with `just release-notes v0.2.0` after
-  committing it. The workflow supplies the digests and generated changes.
+- [x] Review `97e0848..2a1cdf8` against the [README](../README.md),
+  [operator guide](install.md) and [design](design.md). The Accounts
+  page moved during development. Removing the old redirect changed no
+  exported Go contract or [OpenAPI](../internal/api/openapi.json) operation.
+- [x] Review authorization, request bounds, redacted logs, retries and
+  shared browser routes. At `2a1cdf8` the obsolete `/app/accounts` returns
+  404. Only administrators can manage users at `/app/settings/accounts`.
+- [x] Read the notes from a workshop's perspective. At `c59f943` they
+  describe what the browser adds, what still needs an API client and
+  how using the archive in the shop guides development.
+- [x] Finalize [v0.2.0](releases/v0.2.0.md) in [#154](https://github.com/nugget/shadetree/pull/154).
+  At `c59f943`, `just release-notes v0.2.0` reproduced the committed body
+  after the title and blank line. The workflow adds digests and changes.
+- [ ] Review any changes after `2a1cdf8` through the release commit.
+  Recheck affected docs, GoDoc, API contracts and release notes.
 
 ## 2. Rehearse the upgrade and recovery
 
 Use isolated databases, synthetic records and disposable accounts. Keep
 credentials, invitation links and private records out of the evidence.
 
-- [x] Rehearse the current setup. `just install-check` passed with the
-  application and Compose stack at `97e0848`. It covered a fresh install
-  and restore with synthetic records, including offline original downloads.
+- [x] Rehearse the current setup. `just install-check` passed at `97e0848`,
+  `c59f943` and `2a1cdf8`. It covered a fresh install, restore, retry
+  receipts and original downloads with previews offline.
 - [ ] Repeat `just install-check` on the candidate. Check the fresh install,
   restore, retry receipts and original downloads with previews offline.
-- [ ] Separately rehearse upgrading a disposable v0.1.1 archive. Record the
-  old image digest, back up, stop old writers and check [migration impact](install.md#upgrading-a-rewrite-database).
-  Review public workshop identity and admin token access. Confirm the new
-  build preserves history, attachments and existing token access.
-- [ ] Restore the pre-upgrade dump to a separate database with the previous
-  image. Compare a record and original bytes. Reconcile credentials before
-  allowing access. An older image may refuse a newer schema.
-- [ ] Follow the [browser setup](install.md#browser-sign-in) through HTTPS.
-  Enroll an administrator, invite a member and a viewer, then check their
-  permissions. Confirm the viewer cannot save a fillup or open About.
-- [ ] On a phone, resume a fillup with a photo, check it in history and
-  download the original. Check keyboard navigation, a screen reader,
-  Safari and a multi-page PDF. Record the browsers and devices tested.
+- [x] Rehearse the [upgrade](install.md#upgrading-a-rewrite-database)
+  from the verified v0.1.1 image
+  (`sha256:1ff78fc8db0acdf447b589db9e2b3584e2afa2d31ae3f75a4f069a765681bf46`).
+  Stopped writers, took a dump and ran migrations 0016–0026 at `2a1cdf8`.
+  History, squawk links, original bytes, roles and retry receipts survived.
+  The workshop name became public, the time zone stayed private and the
+  existing administrator token could create an account.
+- [x] Restore the pre-upgrade dump to a separate database with fresh
+  database credentials. The same v0.1.1 image ran on schema 0015.
+  Original tokens, account roles, history, file bytes and retries matched
+  the archive before the upgrade to `2a1cdf8`.
+- [x] Follow [browser setup](install.md#browser-sign-in) at `2a1cdf8` with
+  Compose, a local HTTPS proxy and virtual passkeys in Chrome 159.
+  The administrator enrolled by CLI invitation, signed back in and invited
+  a member and a viewer. The member saved a fillup and opened About.
+  The viewer could read the fillup, could not open About or Accounts and
+  received 403 when submitting a fillup.
+- [x] Check keyboard navigation, a photo draft, fillup retries and a
+  multi-page PDF at `c59f943`. Chrome 159 passed the desktop and emulated
+  phone workflows. The native renderer also rendered page two.
+- [ ] On a physical phone, resume a fillup with a photo, check it in
+  history and download the original. Check Safari and a screen reader.
+  Record browsers, devices and assistive technology tested.
 
 ## 3. Freeze and verify the candidate
 
@@ -72,13 +82,20 @@ credentials, invitation links and private records out of the evidence.
   `brew update` and `brew upgrade git go`. Check `git --version` and
   `GOTOOLCHAIN=local go version`. If Go advanced, update `go.mod` and
   both Dockerfile builder tags and digests together through a tested PR.
+  The rehearsal used Git 2.98.0 and Go 1.27.5. The module and both
+  builders agree on the Go version.
 - [ ] Check the Git signing key, the GitHub CLI account with
   `gh api user --jq .login`, the owner-only tag ruleset, required **Go CI**
   check and release immutability. Confirm the intended version is unused.
+  At `c59f943`, GitHub required **Go CI**, protected `v*` tags and had no
+  v0.2.0 tag or published release. The owner still needs to verify who
+  can bypass the ruleset and confirm the current immutability setting.
 - [ ] On clean, current `main`, record `git rev-parse HEAD`. Confirm the
   newest main or weekly run for that commit passed. Run `just ci` locally.
   Confirm the browser and native renderer tests ran and passed. The gate
   includes offline publication checks.
+  Before the Accounts fix, `c59f943` passed locally and on
+  [GitHub](https://github.com/nugget/shadetree/actions/runs/51705979833).
 - [ ] **Maintainer only.** Run `just release --dry-run v0.2.0`. Check the
   exact commit and version. Omitting the version selects the next patch,
   which would be v0.1.2 after v0.1.1. If main changes, recheck the candidate.

@@ -26,17 +26,6 @@ var mapWorker string
 // Only the fillup document and its dedicated worker may fetch street tiles.
 var mapPolicy = strings.Replace(referencePolicy, "connect-src 'self'", "connect-src 'self' https://tiles.openfreemap.org", 1)
 
-// A page navigation carries no session ID. Render only public identity here.
-// Each page loads its data through the same protected API as other clients.
-func (s server) browserPages(mux *routeMux) {
-	for path, handler := range s.browserRoutes() {
-		mux.HandleFunc("GET "+path, handler)
-	}
-	mux.HandleFunc("GET /app/accounts", s.public(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, "/app/settings/accounts", http.StatusPermanentRedirect)
-	}))
-}
-
 // Keep the public page and asset allowlist explicit. Embedding a new file
 // does not make it reachable until its route is registered here.
 func (s server) browserRoutes() map[string]http.HandlerFunc {
@@ -99,6 +88,8 @@ func browserAsset(path, contentType string) http.HandlerFunc {
 	return static(contentType, string(data))
 }
 
+// A page navigation carries no session ID. Render only public identity here.
+// Each page loads its data through the same protected API as other clients.
 func (s server) browserPage(files ...string) http.HandlerFunc {
 	policy := referencePolicy
 	if slices.Contains(files, "app/fillup.html") {

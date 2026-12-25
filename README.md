@@ -58,7 +58,7 @@ them before moving your archive.
 
 To run the web UI you need PostgreSQL 19, a stable HTTPS hostname, a
 reverse proxy and a browser with passkeys. The [local Compose setup](docs/install.md#fresh-compose-install)
-provides PostgreSQL and builds Linux amd64 images. You supply HTTPS.
+provides PostgreSQL and builds Linux amd64 and arm64 images. You supply HTTPS.
 The API also works on loopback without enabling browser sign-in.
 
 1. [Start a persistent archive](docs/install.md#fresh-compose-install)

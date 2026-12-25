@@ -23,7 +23,7 @@ promote() {
 
 promote_one() {
     digest=$2
-    # Preserve the attested manifest instead of wrapping it in an index.
+    # Keep the digest unchanged for indexes and older single-image releases.
     docker buildx imagetools create --prefer-index=false --tag "$image:$1" "$image@$digest"
     moved=$(docker buildx imagetools inspect "$image:$1" --format '{{.Manifest.Digest}}')
     [ "$moved" = "$digest" ] || die "$image:$1 names $moved, expected $digest"

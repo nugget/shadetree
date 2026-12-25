@@ -96,8 +96,8 @@ For a private Compose deployment, follow these steps.
    the development stack. Remove `pull_policy: never` and replace
    `shadetree-preview:dev` with `ghcr.io/nugget/shadetree:preview-latest`
    for `:latest` or `:preview-release` for `:release`. For a pinned formal
-   release use `just verify-release vX.Y.Z preview`. The published images
-   target Linux amd64.
+   release use `just verify-release vX.Y.Z preview`. Older published images
+   may only support Linux amd64. Check the tag before deploying on arm64.
 2. Connect Shadetree to `previews` in addition to its existing networks.
    Set `SHADETREE_PREVIEW_URL=http://preview:8081` on **Shadetree**. Use
    an HTTP or HTTPS origin with an explicit port and no trailing slash.
@@ -128,8 +128,8 @@ To check the installation without keeping any data,
 [rehearse installation and restore](#rehearse-installation-and-restore) instead.
 
 Use the [rewrite stack](../deploy/compose.rewrite.yaml) on a local Docker Engine
-28 or newer with current Compose and support for amd64 images. Choose an unused
-project name. Keep it and both passwords for subsequent starts. Generate
+28 or newer with current Compose and [both build platforms](#development).
+Choose an unused project name. Keep it and both passwords for subsequent starts. Generate
 the passwords once in a private terminal and store them outside Git.
 Use hexadecimal values so the application password is safe in a URL.
 
@@ -1047,8 +1047,15 @@ require a valid bearer token or an authenticated browser session.
 
 ## Development
 
-Use Git, just, Docker with Compose and Buildx, Go with toolchain selection
-and a C compiler for the race detector. Run `just version` from a checkout
+Use Git, just, jq, Docker with Compose and Buildx, Go with toolchain
+selection and a C compiler for the race detector. Docker must run both
+Linux amd64 and arm64 containers. Check `docker buildx inspect --bootstrap`
+for both platforms and enable emulation for the other architecture.
+Local builds load tags ending in `-amd64` and `-arm64` separately so they
+work with the classic Docker image store. Compose uses the unsuffixed
+tag for the Docker host's architecture.
+
+Run `just version` from a checkout
 to inspect the build without application settings. Use `just bindings`
 for [storage bindings](design.md#record-bindings) and `just openapi` for
 [API schemas and permissions](design.md#api-reference).
@@ -1082,8 +1089,8 @@ or a production server for these tests.
 ### Iterate on the UI
 
 Run `just dev` after editing the checkout, then refresh the browser.
-The [local stack](../deploy/compose.dev.yaml) builds the application for
-the Docker host and waits for it to pass its health check. It uses the
+The [local stack](../deploy/compose.dev.yaml) builds both architectures
+and waits for the host variant to pass its health check. It uses the
 same embedded pages as a release. It never publishes or pulls Shadetree
 images. Builds can fetch base images, Go modules and Alpine packages.
 
@@ -1130,7 +1137,7 @@ curl. From a checkout, run `just install-check`. The check uses disposable
 data and removes both Compose projects and their volumes on exit.
 It leaves the legacy stack and its files alone.
 
-It builds both local amd64 images, issues a member token and
+It builds both images for both architectures, issues a member token and
 creates a vehicle with a thumbnail and color, a registration, a track day,
 a logbook entry, a pad check, a scheduled inspection with a split bill,
 a warranty purchase, a mounted tire, a fill with a reading and an attached

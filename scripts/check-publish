@@ -2,7 +2,7 @@
 # Exercise both promotion paths offline. Stub all GitHub, Git and registry
 # operations so that a PR test can never publish an image.
 set -eu
-for script in scripts/checked-main scripts/describe scripts/latest scripts/promote-image scripts/release scripts/release-notes scripts/verify-release; do
+for script in scripts/build-image scripts/checked-main scripts/describe scripts/latest scripts/promote-image scripts/release scripts/release-notes scripts/verify-release; do
     sh -n "$script"
 done
 
@@ -67,6 +67,9 @@ cat > "$stubdir/docker" <<'EOF'
 set -eu
 image=ghcr.io/$GITHUB_REPOSITORY
 case "$*" in
+    "buildx build --file "*" --platform linux/amd64,linux/arm64 --push --tag $image:"*" --metadata-file "*)
+        while [ "$1" != --metadata-file ]; do shift; done
+        printf '{"containerimage.digest":"%s"}\n' "${observed-$digest}" > "$2" ;;
     "buildx imagetools create --prefer-index=false --tag $image:preview-"*" $image@$renderer")
         echo "${6##*:}" >> "$stubdir/tags" ;;
     "buildx imagetools inspect $image:preview-"*) echo "$renderer" ;;
@@ -164,4 +167,14 @@ test "$(cat "$stubdir/tags")" = "$(printf 'preview-release\nrelease')"
 rm "$stubdir/tags"
 scripts/promote-image v1.10.0 "$digest" "$renderer" > /dev/null
 test "$(cat "$stubdir/tags")" = "$(printf 'preview-release\nrelease\npreview-latest\nlatest')"
+# Both publication targets must export the index digest for attestation.
+export GITHUB_SERVER_URL=https://github.com IMAGE_VERSION=v1.10.0
+export IMAGE_TITLE=Archive IMAGE_DESCRIPTION="Synthetic image"
+for file in Dockerfile Dockerfile.preview; do
+    rm -f "$GITHUB_OUTPUT"
+    reject env observed=invalid scripts/build-image "$file" "ghcr.io/$GITHUB_REPOSITORY:test" publish
+    test ! -s "$GITHUB_OUTPUT"
+    scripts/build-image "$file" "ghcr.io/$GITHUB_REPOSITORY:test" publish
+    test "$(cat "$GITHUB_OUTPUT")" = "digest=$digest"
+done
 echo "Image publication checks passed."

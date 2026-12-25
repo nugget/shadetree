@@ -26,13 +26,14 @@ default:
 
 # Build the checkout locally and serve it behind Traefik without migrating.
 dev:
-    if ! docker image inspect shadetree-preview:local-ui >/dev/null 2>&1; then {{dev_compose}} build preview; fi
-    {{dev_compose}} build shadetree
+    {{dev_compose}} config --quiet
+    if ! docker image inspect shadetree-preview:local-ui-amd64 shadetree-preview:local-ui-arm64 shadetree-preview:local-ui >/dev/null 2>&1; then just dev-preview; fi
+    scripts/build-image Dockerfile shadetree:local-ui
     {{dev_compose}} up -d --wait --wait-timeout 60 --no-build --pull never
 
 # Rebuild the private renderer after decoder changes.
 dev-preview:
-    {{dev_compose}} build preview
+    scripts/build-image Dockerfile.preview shadetree-preview:local-ui
 
 # Remove only the local UI project.
 dev-down:
@@ -223,40 +224,31 @@ build:
 version: build
     dist/shadetree version
 
-# Build the amd64 release image into the local Docker as shadetree:dev,
-# stamped like `just build` and labeled with the base image that the
-# Dockerfile's final FROM line names. Its source address is origin's, from
-# scripts/source-url.
+# Build both Linux architectures and tag the host variant for Compose.
 image: preview-image
+    scripts/build-image Dockerfile shadetree:dev
+
+preview-image:
+    scripts/build-image Dockerfile.preview shadetree-preview:dev
+
+# Exercise each renderer in its matching runtime with the same limits as Compose.
+preview-check: preview-image
     #!/bin/sh
     set -eu
-    base=$(awk '$1 == "FROM" { for (i = 2; i <= NF; i++) if ($i !~ /^--/) { ref = $i; break } } END { print ref }' Dockerfile)
-    docker buildx build --platform linux/amd64 --load \
-        --build-arg SOURCE_URL="$(scripts/source-url)" \
-        --build-arg VERSION="$(scripts/describe)" \
-        --build-arg REVISION="$(git rev-parse HEAD)" --build-arg BRANCH="$(git branch --show-current)" \
-        --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" --build-arg BUILD_USER="$(id -un)@$(hostname -s)" \
-        --build-arg BASE_NAME="${base%@*}" --build-arg BASE_DIGEST="${base#*@}" \
-        --tag shadetree:dev .
-
-# The private renderer has its own native libraries and no archive access.
-preview-image:
-    docker buildx build --platform linux/amd64 --file Dockerfile.preview --load --tag shadetree-preview:dev .
-
-# Run synthetic decoder tests inside the isolated runtime with the same limits as Compose.
-preview-check: preview-image
-    mkdir -p dist/linux-amd64
-    CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -o dist/linux-amd64/preview.test ./cmd/shadetree-preview
-    scripts/require-test TestNativeRenderer \
-        docker run --rm --platform linux/amd64 --network none --read-only --cap-drop ALL \
-        --security-opt no-new-privileges:true --pids-limit 128 --cpus 2 --memory 1g --memory-swap 1g \
-        --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
-        --mount "type=bind,src=$PWD/dist/linux-amd64/preview.test,dst=/test,readonly" \
-        --entrypoint /test -e SHADETREE_TEST_RENDERER=1 shadetree-preview:dev
+    for arch in amd64 arm64; do
+        mkdir -p "dist/linux-$arch"
+        CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go test -c -o "dist/linux-$arch/preview.test" ./cmd/shadetree-preview
+        scripts/require-test TestNativeRenderer \
+            docker run --rm --platform "linux/$arch" --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges:true --pids-limit 128 --cpus 2 --memory 1g --memory-swap 1g \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=256m \
+            --mount "type=bind,src=$PWD/dist/linux-$arch/preview.test,dst=/test,readonly" \
+            --entrypoint /test -e SHADETREE_TEST_RENDERER=1 "shadetree-preview:dev-$arch"
+    done
 
 # A broken Dockerfile should fail the gate, not a release, and the Go image
 # it builds with must match go.mod.
-# Build the release image without keeping it.
+# Verify the actual executable as well as the image platform.
 image-check:
     #!/bin/sh
     set -eu
@@ -266,7 +258,11 @@ image-check:
         exit 1
     fi
     test "$(grep '^FROM --platform=' Dockerfile)" = "$(grep '^FROM --platform=' Dockerfile.preview)"
-    docker buildx build --platform linux/amd64 --output type=cacheonly .
+    scripts/build-image Dockerfile shadetree:dev
+    for arch in amd64 arm64; do
+        info=$(docker run --rm --network none --platform "linux/$arch" "shadetree:dev-$arch" version)
+        printf '%s\n' "$info" | grep -Fq "\"platform\":\"linux/$arch\""
+    done
 
 # Both stacks must use the PostgreSQL image that the tests run against.
 compose-check:

@@ -2,10 +2,6 @@
 name: shadetree-ui
 services:
   shadetree:
-    build:
-      context: ..
-      args:
-        VERSION: local-dev
     image: shadetree:local-ui
     pull_policy: never
     command: ["serve"]
@@ -34,9 +30,6 @@ services:
     security_opt: ["no-new-privileges:true"]
 
   preview:
-    build:
-      context: ..
-      dockerfile: Dockerfile.preview
     image: shadetree-preview:local-ui
     pull_policy: never
     environment:

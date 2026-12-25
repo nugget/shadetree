@@ -2,7 +2,7 @@ name: Release
 
 # A release starts when the repository owner pushes a signed version tag from
 # their own checkout with `just release`. This workflow checks the tag, runs
-# the CI gate on it, builds and attests the amd64 image, and publishes an
+# the CI gate on it, builds and attests both image indexes, and publishes an
 # immutable GitHub release whose image.txt names the image by digest.
 #
 # A tag push runs the copy of this file in the tagged commit, so its checks

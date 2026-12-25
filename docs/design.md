@@ -1776,8 +1776,9 @@ by mistake, withdraw the original to block downloads everywhere.
 
 The [UI development stack](install.md#iterate-on-the-ui) runs normal
 startup migrations on its own PostgreSQL volume. A refresh streams a
-read-only dump into a staging database on that volume. Only a successful
-restore can replace the local archive. The source URL is never an
+read-only dump into a staging database on that volume. The clone applies
+optional workshop name and accent overrides there before replacing
+the local archive. The source URL is never an
 application or migration setting.
 
 `just ci` runs locally and in GitHub Actions. The gate checks formatting,

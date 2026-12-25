@@ -98,7 +98,8 @@ come from the records and evidence we already keep.
 Use [`just dev`](docs/install.md#iterate-on-the-ui) to try uncommitted
 changes behind Traefik with local PostgreSQL. Run `just dev-clone` to
 replace local data with a copy of an existing workshop and exercise
-the checkout’s migrations. Neither command publishes images.
+the checkout’s migrations. Give the copy its own name and accent color
+to distinguish it from production. Neither command publishes images.
 
 See the [development setup](docs/install.md#development) and
 [design decisions](docs/design.md#fixed-decisions). Run `just ci` for

@@ -18,6 +18,8 @@ sql() {
     local_db psql -Xq -v ON_ERROR_STOP=1 -d postgres
 }
 
+identity=$(node scripts/dev-identity.mjs "$env_file")
+
 # Serialize refreshes and release the lock even when a pipeline fails.
 compose exec -T postgres mkdir /tmp/shadetree-clone.lock
 cleanup() {
@@ -40,13 +42,22 @@ image=$(compose config --images postgres)
 node scripts/dev-dump.mjs "$env_file" "$image" "${3:-bridge}" |
     local_db pg_restore --exit-on-error --single-transaction --no-owner \
         --role=shadetree_owner -d shadetree_import
-local_db psql -Xq -v ON_ERROR_STOP=1 -d shadetree_import <<'SQL'
+local_db psql -Xq -v ON_ERROR_STOP=1 -v identity="$identity" -d shadetree_import <<'SQL'
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT FROM public.schema_migrations) THEN
         RAISE EXCEPTION 'Expected a migrated Shadetree archive';
     END IF;
 END $$;
+-- Apply the local identity before the app can serve the copy. Clear the
+-- abbreviation on rename so compact headers follow the development name.
+SET ROLE shadetree_owner;
+UPDATE public.site_settings AS site
+SET name = coalesce(dev.name, site.name),
+    short_name = CASE WHEN dev.name IS NULL THEN site.short_name END,
+    accent_color = coalesce(dev.accent_color, site.accent_color)
+FROM jsonb_to_record(:'identity'::jsonb) AS dev(name text, accent_color text)
+WHERE dev.name IS NOT NULL OR dev.accent_color IS NOT NULL;
 SELECT count(*) AS cloned_vehicles FROM public.vehicles;
 SQL
 

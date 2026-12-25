@@ -3,6 +3,24 @@ import {imagePicker} from './image.js';
 import {labels, symbol} from './indicators.js';
 import {$, creator, Notice, pageSignal, read, request, sectionLoader, setStatus} from './shell.js';
 
+// The preview and the upload share one crop. For opaque artwork, match
+// site.PrepareIndicator's inverse GrayModel luminance. A transparent PNG
+// already has its own mask, regardless of the color of the ink.
+function prepareSymbol(canvas) {
+  const context = canvas.getContext('2d');
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  const rgba = pixels.data;
+  for (let i = 3; i < rgba.length; i += 4) {
+    if (rgba[i] !== 255) return;
+  }
+  for (let i = 0; i < rgba.length; i += 4) {
+    const gray = 19595 * rgba[i] + 38470 * rgba[i + 1] + 7471 * rgba[i + 2];
+    // GrayModel expands each channel to 16 bits before rounding.
+    rgba[i + 3] = 255 - ((gray * 257 + 32768) >>> 24);
+  }
+  context.putImageData(pixels, 0, 0);
+}
+
 // A vehicle can have multiple alternatives. The small editor only changes
 // a single owner interval with no separate first cycle or calendar anchor.
 async function ownerIntervals(vehicle) {
@@ -111,7 +129,7 @@ export function serviceSetup(vehicle, view, selection, refresh) {
   };
   $('#close-setup').onclick = () => dialog.close();
   imagePicker($('#symbol-file'), {
-    title: 'Custom indicator', action: 'Use crop', limit: 64, status,
+    title: 'Custom indicator', action: 'Use crop', limit: 64, prepare: prepareSymbol, status,
     description: 'Crop to the symbol. The workshop will keep only its silhouette.',
     async save(blob) {
       const bytes = new Uint8Array(await blob.arrayBuffer());

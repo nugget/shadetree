@@ -90,6 +90,41 @@ async function checkChangedInterval() {
   await visible('.lamp[data-key=oil][data-state=upcoming]');
 }
 
+async function checkInk() {
+  const alpha = await evaluate(`(async () => {
+    const src = document.querySelector('#symbol-preview .custom-symbol').style.maskImage;
+    const image = new Image();
+    image.src = src.slice(5, -2);
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    return [...ctx.getImageData(0, 0, 3, 1).data].filter((_, i) => i % 4 === 3);
+  })()`);
+  if (alpha.join() !== '255,95,0') throw new Error('Incorrect lamp ink opacity: ' + alpha);
+}
+
+async function cropOpaqueImage() {
+  await evaluate(`(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 3;
+    const ctx = canvas.getContext('2d');
+    ['black', '#a0a0a0', 'white'].forEach((color, i) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(i, 0, 1, 3);
+    });
+    const transfer = new DataTransfer();
+    const blob = await new Promise(resolve => canvas.toBlob(resolve));
+    transfer.items.add(new File([blob], 'symbol.png', {type: blob.type}));
+    const input = document.querySelector('#symbol-file input');
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change'));
+  })()`);
+  await saveCrop();
+  await closeCrop();
+  await checkInk();
+}
+
 async function checkCustomLamp() {
   await click('#manage-services');
   await visible('#symbol-form input[name=name]');
@@ -98,9 +133,11 @@ async function checkCustomLamp() {
   await saveCrop();
   await closeCrop();
   await visible('#symbol-preview .custom-symbol');
+  await cropOpaqueImage();
   await checkPage('create a service');
   await click('#save-symbol');
   await visible('#interval-form button');
+  await checkInk();
   await fill('#interval-form input[name=months]', 6);
   await fill('#interval-form input[name=distance]', 2000);
   await checkPage('set owner interval');

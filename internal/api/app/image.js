@@ -80,10 +80,11 @@ function cropControls(dialog, image, shape) {
 
   // Leave headroom for the server's independent PNG encoder. Keep detail
   // in transparent artwork and reduce noisy photographs until they fit.
-  return async limit => {
+  return async (limit, prepare) => {
     const output = document.createElement('canvas');
     while (limit > 0) {
       draw(output, limit);
+      prepare?.(output);
       const blob = await new Promise(resolve => output.toBlob(resolve, 'image/png'));
       if (!blob) throw new Notice('Could not prepare this image. Try a smaller photo.');
       if (blob.size <= 1.5 * 1024 * 1024) return blob;
@@ -93,7 +94,7 @@ function cropControls(dialog, image, shape) {
   };
 }
 
-async function edit(file, {title, description, action, shape, limit, save}) {
+async function edit(file, {title, description, action, shape, limit, prepare, save}) {
   const dialog = $('#image-editor').content.firstElementChild.cloneNode(true);
   const form = dialog.querySelector('form');
   const crop = dialog.querySelector('.crop');
@@ -132,7 +133,7 @@ async function edit(file, {title, description, action, shape, limit, save}) {
   onSave(form, status, async () => {
     status.textContent = 'Preparing image…';
     try {
-      prepared ??= await encode(limit);
+      prepared ??= await encode(limit, prepare);
       if (!dialog.isConnected) return;
       status.textContent = 'Saving…';
       await save(prepared);

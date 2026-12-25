@@ -208,7 +208,7 @@ describes who performed work and carries no additional permissions.
 | Role | Access |
 | --- | --- |
 | `viewer` | Read the shared archive, including private fields and downloads. Edit your own profile picture and preferences. |
-| `member` | Also create and correct records, upload files and attach them. |
+| `member` | Also create and correct records, upload files, attach them and check the running build. |
 | `admin` | Member access, plus managing accounts, editing workshop settings and artwork, listing uploads and withdrawing records. |
 
 Create the first administrator with `user add NAME --admin`. The CLI
@@ -418,6 +418,11 @@ when the order changes. The engine outline has no data source yet.
 Append the section path to its group path. The old `/app/accounts` link
 redirects to `/app/settings/accounts`. Each workshop form sends only the
 changed fields in its section with the version of the full settings record.
+
+Members and administrators can open **About Shadetree** at `/app/about`
+from the profile menu. `GET /api/v1/about` supplies the build and uptime.
+Shadetree derives the release link from the tag in the build version
+and the source address without contacting the forge.
 
 See [workshop dashboard](install.md#workshop-dashboard) for recovery after
 an interrupted upload.

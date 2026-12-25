@@ -13,18 +13,26 @@ func TestAboutLinks(t *testing.T) {
 	const source = "https://forge.example.test/owner/shadetree"
 	const commit = "0123456789abcdef0123456789abcdef01234567"
 	for _, tc := range []struct {
-		name            string
-		info            buildinfo.Info
-		release, commit string
+		name        string
+		info        buildinfo.Info
+		tag, commit string
 	}{
 		{name: "release", info: buildinfo.Info{Version: "v1.2.3", Revision: commit, Source: source},
-			release: source + "/releases/tag/v1.2.3", commit: source + "/commit/" + commit},
+			tag: "v1.2.3", commit: source + "/commit/" + commit},
 		{name: "between releases", info: buildinfo.Info{Version: "v1.2.3-4-g0123456", Branch: "main", Revision: commit, Source: source},
-			commit: source + "/commit/" + commit},
+			tag: "v1.2.3", commit: source + "/commit/" + commit},
 		{name: "dirty checkout", info: buildinfo.Info{Version: "v1.2.3-4-g0123456-dirty", Modified: true, Revision: commit, Source: source},
-			commit: source + "/commit/" + commit},
+			tag: "v1.2.3", commit: source + "/commit/" + commit},
 		{name: "modified release tree", info: buildinfo.Info{Version: "v1.2.3", Revision: commit, Modified: true, Source: source},
+			tag: "v1.2.3", commit: source + "/commit/" + commit},
+		{name: "dirty tag", info: buildinfo.Info{Version: "v0.10.0-dirty", Modified: true, Source: source}, tag: "v0.10.0"},
+		{name: "longer hash", info: buildinfo.Info{Version: "v10.0.12-143-g0123456789ab", Source: source}, tag: "v10.0.12"},
+		{name: "before the first tag", info: buildinfo.Info{Version: "0123456", Revision: commit, Source: source},
 			commit: source + "/commit/" + commit},
+		{name: "prerelease", info: buildinfo.Info{Version: "v1.2.3-rc.1", Source: source}},
+		{name: "pseudo-version", info: buildinfo.Info{Version: "v1.2.4-0.20261224000000-0123456789ab", Source: source}},
+		{name: "invalid hash", info: buildinfo.Info{Version: "v1.2.3-4-g012345z", Source: source}},
+		{name: "trailing path", info: buildinfo.Info{Version: "v1.2.3-4-g0123456/other", Source: source}},
 		{name: "leading zero", info: buildinfo.Info{Version: "v1.02.3", Source: source}},
 		{name: "no source", info: buildinfo.Info{Version: "v1.2.3", Revision: commit}},
 		{name: "plain build", info: buildinfo.Info{Version: "dev"}},
@@ -36,8 +44,15 @@ func TestAboutLinks(t *testing.T) {
 				t.Errorf("build = %q on %q at %q, want %q on %q at %q", got.Version, got.Branch, got.Revision,
 					tc.info.Version, tc.info.Branch, tc.info.Revision)
 			}
-			if got.ReleaseURL != tc.release || got.CommitURL != tc.commit || got.SourceURL != tc.info.Source {
-				t.Errorf("links = %q %q %q, want %q %q %q", got.ReleaseURL, got.CommitURL, got.SourceURL, tc.release, tc.commit, tc.info.Source)
+			var release string
+			if tc.tag != "" {
+				release = source + "/releases/tag/" + tc.tag
+			}
+			if got.ReleaseTag != tc.tag || got.ReleaseURL != release {
+				t.Errorf("release = %q at %q, want %q at %q", got.ReleaseTag, got.ReleaseURL, tc.tag, release)
+			}
+			if got.CommitURL != tc.commit || got.SourceURL != tc.info.Source {
+				t.Errorf("links = %q %q, want %q %q", got.CommitURL, got.SourceURL, tc.commit, tc.info.Source)
 			}
 		})
 	}
@@ -61,9 +76,10 @@ func TestAboutTimes(t *testing.T) {
 func TestAboutRoute(t *testing.T) {
 	t.Parallel()
 	before := time.Now()
-	h, _, _, admin := adminFixture(t)
-	request(t, h, 400, "GET", "/api/v1/admin/about?detail=1", admin, "", "")
-	rec := request(t, h, 200, "GET", "/api/v1/admin/about", admin, "", "")
+	h, _, member, admin := adminFixture(t)
+	request(t, h, 400, "GET", "/api/v1/about?detail=1", member, "", "")
+	request(t, h, 200, "GET", "/api/v1/about", admin, "", "")
+	rec := request(t, h, 200, "GET", "/api/v1/about", member, "", "")
 	var got aboutResponse
 	dec := json.NewDecoder(rec.Body)
 	dec.DisallowUnknownFields()

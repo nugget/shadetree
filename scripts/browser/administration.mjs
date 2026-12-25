@@ -1,4 +1,4 @@
-import {atHome, call, checkPage, click, coupe, evaluate, interceptOnce, fill, fits, input, navigate,
+import {atHome, call, checkPage, click, coupe, desktop, evaluate, interceptOnce, fill, fits, input, navigate,
   origin, phone, press, profile, run, section, security, selector, signin, text,
   touch, until, visible} from './driver.mjs';
 import {checkTint, closeCrop, mode, openSettingsPicker, ordered, saveCrop, savePicture, selectImage} from './controls.mjs';
@@ -177,11 +177,12 @@ async function workshopSettings() {
   await click('.settings-home');
   await section('contact');
   if (await evaluate(selector(contactEmail) + '.value') !== 'workshop@example.com') throw new Error('Lost workshop email');
-  await click('.settings-home');
-  await section('about');
+  if (await evaluate(selector('.sections a[href$="about"]') + ' !== null')) throw new Error('About in site settings');
+  await profile('#about-link:last-child');
+  await text('h1', 'About Shadetree');
   await text('#about', 'Running since');
-  await checkPage('about');
-  await click('.settings-home');
+  await checkPage('administrator About');
+  await profile('#site-link');
   await section('identity');
   // Simulate a second administrator editing the settings after this page loaded.
   await evaluate(`import('/app/shell.js').then(async ({request, read}) => {
@@ -199,7 +200,7 @@ async function workshopSettings() {
   if (await evaluate('document.querySelector(".toolbar .brand strong").offsetWidth')) throw new Error('Long name on phone');
 }
 
-async function viewer(invite) {
+async function switchAccount(invite) {
   await profile('#logout');
   await atHome('#personal');
   await text('.brand', 'Test workshop');
@@ -208,6 +209,38 @@ async function viewer(invite) {
   await visible('#recovery');
   await text('form button', 'Create passkey');
   await signin();
+}
+
+async function memberAbout(invite) {
+  await switchAccount(invite);
+  await text('#role', 'Member');
+  if (!await evaluate(selector('#site-link') + '.hidden')) throw new Error('Member admin link');
+  await coupe();
+  const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: interceptOnce('/api/v1/about')
+  });
+  await profile('#about-link:last-child');
+  await visible('#about-status.error');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
+  await evaluate('document.querySelector("#about-status + button").focus()');
+  await press(' ', 32);
+  const source = 'https://forge.example.test/owner/shadetree';
+  await visible(`#about-release a.primary:focus[href="${source}/releases/tag/v1.2.3"][rel=noreferrer]`);
+  await text('#about-release a', 'Release notes for v1.2.3');
+  await visible('#about-release small');
+  await text('#about', 'v1.2.3-4-g0123456');
+  await text('#context', 'Test coupe');
+  await visible('#switcher .thumb img');
+  await press('Tab', 9);
+  await visible(`#about-links a:focus[href="${source}/commit/0123456789abcdef0123456789abcdef01234567"]`);
+  await visible(`#about-links a[href="${source}"]`);
+  await checkPage('member About on phone');
+  await call('Emulation.setDeviceMetricsOverride', desktop);
+  await checkPage('member About on desktop');
+}
+
+async function viewer(invite) {
+  await switchAccount(invite);
   await text('#role', 'Viewer');
   if (await evaluate('!!document.querySelector("#avatar img")')) throw new Error('Previous account picture persisted');
   // Device tint survives a change of account. The viewer uses the light canvas.
@@ -232,6 +265,7 @@ async function viewer(invite) {
   await click('.masthead .brand');
   await atHome('#vehicles a');
   if (!await evaluate(selector('#site-link') + '.hidden')) throw new Error('Viewer admin link');
+  if (!await evaluate(selector('#about-link') + '.hidden')) throw new Error('Viewer About link');
   await click('#vehicles a');
   await text('#files', 'b.txt');
   await text('#entries', 'A note from the workshop');
@@ -254,6 +288,9 @@ async function viewer(invite) {
   await navigate(await evaluate('location.href') + '/new');
   await text('#status', 'Only members');
   if (await evaluate(selector('#fillup') + '.offsetWidth')) throw new Error('Viewer saw the fillup form');
+  await navigate(origin + '/app/about');
+  await text('#status', 'Only members and administrators can open About Shadetree.');
+  if (!await evaluate(selector('main') + '.hidden')) throw new Error('Viewer saw About');
   await navigate(origin + '/app/accounts');
   await text('#status', 'Only administrators');
   if (await evaluate('location.pathname') !== '/app/settings/accounts') throw new Error('Lost Accounts redirect');
@@ -311,5 +348,13 @@ await run(async () => {
   await touch('touchStart', '#tint');
   await touch('touchEnd');
   await until('document.querySelector("#tint").valueAsNumber === 50', 'touch tint adjustment');
+  const memberInvite = await evaluate(`import('/app/shell.js').then(async ({creator, read, request}) => {
+    const id = await creator('admin/users')({username: 'mechanic', role: 'member'});
+    const path = 'admin/users/' + id;
+    const {version} = await read(path);
+    const response = await request(path + '/invite', {method: 'POST', version});
+    return (await response.json()).url;
+  })`);
   await viewer(invite);
+  await memberAbout(memberInvite);
 });

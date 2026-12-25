@@ -51,12 +51,12 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 		"/app/vehicle/{id}/fuel/new": s.appPage("app/fillup.html", "app/fuel.html"),
 		"/app/work/{id}":             s.appPage("app/work.html"),
 		"/app/media/{id}":            s.appPage("app/file.html"),
+		"/app/about":                 s.appPage("app/about.html"),
 		"/app/preferences":           profile,
 		"/app/preferences/profile":   profile,
 		"/app/settings":              identity,
 		"/app/settings/identity":     identity,
 		"/app/settings/accounts":     s.appPage("app/sections.html", "app/site.html", "app/accounts.html"),
-		"/app/settings/about":        s.appPage("app/sections.html", "app/site.html", "app/about.html"),
 
 		"/api/v1/auth/auth.js":        browserAsset("signin/auth.js", "text/javascript"),
 		"/app/exifr.js":               browserAsset("exifr/lite.esm.js", "text/javascript"),

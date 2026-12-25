@@ -17,7 +17,7 @@ func TestViewerAccess(t *testing.T) {
 	// disclosing that a receipt, version or target exists.
 	for pattern := range (server{}).archiveRoutes() {
 		method, path, _ := strings.Cut(pattern, " ")
-		if method == "GET" && path != mediaPath && !strings.HasPrefix(path, "/api/v1/admin/") {
+		if method == "GET" && path != mediaPath && path != "/api/v1/about" && !strings.HasPrefix(path, "/api/v1/admin/") {
 			continue
 		}
 		path = strings.ReplaceAll(path, "{id}", carID)

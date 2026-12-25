@@ -113,7 +113,7 @@ func expectedMinimum(pattern, input string) store.Role {
 	case strings.HasPrefix(pattern, "DELETE "), strings.HasPrefix(pattern, "GET /api/v1/admin/"), strings.Contains(pattern, " "+usersPath),
 		pattern == "GET "+mediaPath, pattern == "PATCH "+settingsPath, pattern == "PUT "+imagePath+"{asset}":
 		return store.Admin
-	case input != "":
+	case input != "", pattern == "GET /api/v1/about":
 		return store.Member
 	default:
 		return store.Viewer

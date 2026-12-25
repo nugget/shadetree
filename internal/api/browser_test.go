@@ -206,7 +206,7 @@ func browserArea(t *testing.T, area string) {
 	}
 	want := 2
 	if area == "administration" {
-		want++
+		want += 2 // The administrator invites a viewer and a member.
 	}
 	if users := listUsers(t, b.h, token); len(users) != want {
 		t.Errorf("got %d accounts, want %d", len(users), want)

@@ -9,8 +9,8 @@ import (
 	"github.com/nugget/shadetree/internal/store"
 )
 
-// aboutResponse identifies the running server for an administrator
-// checking what is deployed. The links follow the /releases/tag and /commit
+// aboutResponse identifies the running server for members and
+// administrators. The links follow the /releases/tag and /commit
 // layout that GitHub, Gitea and Forgejo share, under the stamped source
 // address, so a move between those forges needs no code change.
 type aboutResponse struct {
@@ -26,13 +26,14 @@ type aboutResponse struct {
 	// skewed clock still shows how long the process has run.
 	UptimeSeconds int64  `json:"uptime_seconds"`
 	SourceURL     string `json:"source_url,omitempty"`
+	ReleaseTag    string `json:"release_tag,omitempty"`
 	ReleaseURL    string `json:"release_url,omitempty"`
 	CommitURL     string `json:"commit_url,omitempty"`
 }
 
-// releaseTag matches the tags the release workflow accepts. Builds between
-// releases link to their commit and have no release notes of their own.
-var releaseTag = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+// Only strip suffixes produced by scripts/describe. A prerelease or Go
+// pseudo-version can start with a tag that was never released.
+var releaseVersion = regexp.MustCompile(`^(v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))(-[1-9][0-9]*-g[0-9a-f]{4,64})?(-dirty)?$`)
 
 func about(info buildinfo.Info, started time.Time, uptime time.Duration) aboutResponse {
 	v := aboutResponse{
@@ -47,8 +48,9 @@ func about(info buildinfo.Info, started time.Time, uptime time.Duration) aboutRe
 	if info.Source == "" {
 		return v
 	}
-	if releaseTag.MatchString(info.Version) && !info.Modified {
-		v.ReleaseURL = info.Source + "/releases/tag/" + info.Version
+	if match := releaseVersion.FindStringSubmatch(info.Version); match != nil {
+		v.ReleaseTag = match[1]
+		v.ReleaseURL = info.Source + "/releases/tag/" + v.ReleaseTag
 	}
 	if info.Revision != "" {
 		v.CommitURL = info.Source + "/commit/" + info.Revision

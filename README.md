@@ -207,7 +207,9 @@ retry an uncertain submission and find the evidence again.
    The browser crops and sizes pictures before upload.
    The picker remembers its tint in this browser. Personal settings cover
    profile pictures, color schemes, vehicle order, signed-in browsers and
-   passkeys. Administrators can also manage accounts, workshop settings
+   passkeys. Members and administrators can open **About Shadetree** from
+   the profile menu to check the [running version and release notes](docs/install.md#choosing-an-image).
+   Administrators can also manage accounts, workshop settings
    and public artwork under site settings. CI exercises the embedded pages
    in Chromium and checks accessibility and responsive layouts.
 6. **Operation.** [Check interrupted requests](docs/install.md#request-failures)

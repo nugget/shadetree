@@ -253,6 +253,8 @@ function navigation(user) {
   }
 }
 
+export const canReadAbout = role => role === 'member' || role === 'admin';
+
 export async function start(show, admin = false) {
   try {
     const session = await discover();
@@ -266,6 +268,7 @@ export async function start(show, admin = false) {
     $('#role').textContent = roles[user.role];
     $('#logout').onclick = signOut;
     $('#site-link').hidden = role !== 'admin';
+    $('#about-link').hidden = !canReadAbout(role);
     $('#workspace').hidden = $('#identity').hidden = false;
     navigation(user);
     status.textContent = '';

@@ -331,6 +331,8 @@
     .toolbar { --menu-gap: var(--tight); }
   }
 
+  .about { max-width: 42rem; margin-inline: auto; }
+
   .file-link {
     display: flex; gap: var(--gap); align-items: center; flex: 1 1 12rem;
     text-decoration: none; border-radius: var(--radius);

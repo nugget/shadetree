@@ -26,7 +26,12 @@
           "platform": {
             "type": "string"
           },
+          "release_tag": {
+            "description": "Exact or nearest release tag identified by the build version. Omitted with release_url when the tag or source address is unknown.",
+            "type": "string"
+          },
           "release_url": {
+            "description": "Release notes for release_tag. A build may include changes since that release.",
             "format": "uri",
             "type": "string"
           },
@@ -21178,15 +21183,15 @@
         }
       }
     },
-    "/admin/about": {
+    "/about": {
       "get": {
         "operationId": "getAbout",
         "tags": [
           "Server"
         ],
         "summary": "Identify the running server",
-        "description": "Report the build's version, commit and toolchain, when the process started and links to its source, commit and release notes. Links need a build stamped with its source address. Release notes exist only for release tags such as v1.2.3.\n\nMinimum role is **admin**.",
-        "x-shadetree-minimum-role": "admin",
+        "description": "Report the build's version, commit and toolchain, when the process started and links to its source, commit and release notes. Links need a build stamped with its source address. The release link follows the tag in the build version, including for builds between releases.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
         "responses": {
           "200": {
             "description": "The running build.",
@@ -21196,7 +21201,7 @@
                   "$ref": "#/components/schemas/About"
                 },
                 "example": {
-                  "version": "v1.2.3",
+                  "version": "v1.2.3-4-g0123456",
                   "revision": "0123456789abcdef0123456789abcdef01234567",
                   "branch": "main",
                   "modified": false,
@@ -21206,6 +21211,7 @@
                   "started_at": "2026-06-17T09:30:00Z",
                   "uptime_seconds": 86400,
                   "source_url": "https://forge.example.test/owner/shadetree",
+                  "release_tag": "v1.2.3",
                   "release_url": "https://forge.example.test/owner/shadetree/releases/tag/v1.2.3",
                   "commit_url": "https://forge.example.test/owner/shadetree/commit/0123456789abcdef0123456789abcdef01234567"
                 }

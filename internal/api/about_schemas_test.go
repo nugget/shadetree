@@ -22,7 +22,12 @@ func describeAboutField(typ reflect.Type, name string, p map[string]any) {
 	case "uptime_seconds":
 		p["minimum"] = 0
 		p["description"] = "Whole seconds since started_at by the server's clock."
-	case "source_url", "release_url", "commit_url":
+	case "release_tag":
+		p["description"] = "Exact or nearest release tag identified by the build version. Omitted with release_url when the tag or source address is unknown."
+	case "release_url":
+		p["format"] = "uri"
+		p["description"] = "Release notes for release_tag. A build may include changes since that release."
+	case "source_url", "commit_url":
 		p["format"] = "uri"
 	}
 }

@@ -46,9 +46,11 @@ no per-vehicle permissions.
 
 Use the [interactive API reference](docs/install.md#interactive-api-reference)
 to create vehicles, enter shop visits, file squawks and set service
-schedules. The API also covers registrations, trips, wheels and tires,
-measurements and expenses. You can send requests from the reference in
-your browser. Writes change your actual archive.
+schedules. You can plan a track weekend before choosing the cars, then
+record which cars and trailers went. The same event appears in each
+listed vehicle's timeline. The API also covers registrations, road trips,
+wheels and tires, measurements and expenses. You can send requests from
+the reference in your browser. Writes change your actual archive.
 
 Uploading an export keeps the file intact. Shadetree has no automatic
 importer. If you already have years of records, plan how you will enter

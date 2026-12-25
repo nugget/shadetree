@@ -715,9 +715,12 @@ Use **Record a confirmed registration** for a completed renewal. Attach
 the notice to the expiring term and the receipt to the new one. See
 [registration renewals](design.md#registration-renewals).
 
-Use **Plan or record an event** to save a trip or track day. Copy the ID
-into `event_id` on a squawk, measurement set, logbook entry or expense. Use
-**Find fills during an event** after saving both actual dates.
+Use **Plan or record an event** to save a trip or track day. You can leave
+the vehicle list empty. Find the plan under **List fleet events**. Use
+**Update an event** to add cars and trailers, then record actual attendance.
+Copy the ID into `event_id` on a listed vehicle's squawk, measurement set,
+logbook entry or expense. Use **Find fills during an event** after saving
+both actual dates.
 See [events and logbook](design.md#events-and-logbook).
 
 For [wheels and tires](design.md#wheels-and-tires), create a wheel and
@@ -868,6 +871,18 @@ fuel fills, registrations, events, logbook entries, workshop history,
 schedules, measurements, wheels, tires, expenses, work costs and attachments.
 Revoke tokens whose holders should have less access. There is no
 summary-only token scope.
+
+**Update event clients before upgrading past v0.2.0.** Migration `0027`
+keeps each event ID, dates, notes and linked records. Each former vehicle
+becomes one entry in `vehicles` with its original odometer checkpoints.
+The migration leaves both participation flags unknown. It never merges
+events. Allow time for PostgreSQL to validate the new foreign keys.
+
+Move `vehicle_id`, `odometer_in_id` and `odometer_out_id` inside the
+`vehicles` array on event writes. Use GET and PUT with the current ETag
+to edit that list. The former event PATCH route is gone. To retry an
+earlier creation, submit the same fields in the [new shape](design.md#events-and-logbook)
+with the original key. Leave new fields unset to preserve the receipt.
 
 Migration `0026` preserves earlier squawk attempts when a visit or report
 moves to another vehicle. Allow time during startup for PostgreSQL to lock

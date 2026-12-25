@@ -188,7 +188,7 @@ test -n "$metric"
 record_event() {
     request events -H 'Content-Type: application/json' \
         -H 'Idempotency-Key: 00000000-0000-0000-0000-000000000011' \
-        --data '{"vehicle_id":"'"$vehicle"'","kind":"track_day","name":"Club day",
+        --data '{"vehicles":[{"vehicle_id":"'"$vehicle"'"}],"kind":"track_day","name":"Club day",
             "planned_start_on":"2025-12-28","started_on":"2026-01-01","finished_on":"2026-01-01"}'
 }
 event_receipt=$(record_event)

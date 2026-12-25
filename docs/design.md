@@ -89,6 +89,9 @@ add one optional PNG per user and expose its availability in the technician dire
 sets the reporting day and updates renewal deadlines.
 [Current odometer](../internal/database/migrations/0025_latest_odometer.sql)
 shares one meter reading across the overview, reminders and tire mileage.
+[Shared events](../internal/database/migrations/0027_shared_events.sql)
+keep the original event IDs and move vehicle checkpoints into
+`event_vehicles`.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -805,51 +808,67 @@ date means in progress and a visit without dates is pending.
 
 ### Events and logbook
 
-Use one event per vehicle for a road trip, track day or other outing.
-A logbook entry can stand alone, including a photo or a note about the
-vehicle before you owned it. Neither record earns service credit.
+Record a road trip or track weekend once for the fleet. You can plan an
+outing before choosing a vehicle, or enter an old weekend before you know
+which cars went. A road trip and a track day during that trip can have
+different dates and vehicles. Give each its own event ID. Overlapping dates
+do not link events. Neither an event nor a logbook entry earns service credit.
 
 | Action | Event | Logbook entry |
 | --- | --- | --- |
 | POST with a fresh `Idempotency-Key` | `/api/v1/events` | `/api/v1/logbook-entries` |
-| GET, PUT, PATCH or DELETE | `/api/v1/events/{id}` | `/api/v1/logbook-entries/{id}` |
+| GET, PUT or DELETE | `/api/v1/events/{id}` | `/api/v1/logbook-entries/{id}` |
 | GET vehicle history | `/api/v1/vehicles/{id}/events` | `/api/v1/vehicles/{id}/logbook-entries` |
 
-Start with a vehicle ID, a `kind` such as `road_trip` or `track_day` and
-a `name`. Sites can use other kinds. Dates and checkpoints are optional.
+GET `/api/v1/events` lists each event once, including those without
+vehicles. Both lists return the complete vehicle list in vehicle ID order.
+POST requires a `kind` such as `road_trip` or `track_day` and a `name`.
+Other kinds are allowed. You can keep the source's location as text.
 
 ```json
 {
-  "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
   "kind": "track_day",
-  "name": "Club day",
-  "planned_start_on": "2026-01-15",
-  "planned_finish_on": "2026-01-15"
+  "name": "Club weekend",
+  "location": "Example Raceway",
+  "planned_start_on": "2027-03-13",
+  "planned_finish_on": "2027-03-14",
+  "vehicles": [
+    {"vehicle_id": "01947b6a-cb00-7000-8000-000000000001", "planned": true},
+    {"vehicle_id": "01947b6a-cb00-7000-8000-000000000009", "planned": true, "notes": "Trailer"}
+  ]
 }
 ```
 
-Use the returned ID as `event_id` on a [squawk](#squawks) for that vehicle.
-Set `event_phase` to `pre` for an inspection or `post` for a follow-up.
-Omit the phase for an unphased concern. Rescheduling or finishing the
-event leaves requests, deadlines and restrictions alone.
+GET the event and PUT the complete record with its quoted `ETag` in
+`If-Match`. One version covers shared details and all participants. Supply
+`vehicles` on every PUT, even if empty. List each vehicle at most once.
+Omitting a vehicle removes its participation. Correct or withdraw its active
+linked records first. A removal preserves the underlying readings and files.
 
-To record what happened, GET the event and PUT the complete record with
-its quoted `ETag` in `If-Match`. Keep the plan and add `started_on` and
-`finished_on`, even if both are the same day. Use `odometer_in_id` and
-`odometer_out_id` for existing readings on that vehicle. Omitting an
-optional field on PUT clears it.
+Keep the planned dates when adding `started_on` and `finished_on`. Both
+finish dates are inclusive. A one-day event can start and finish on the
+same date. Record `planned` and `attended` independently for each vehicle.
+Omit either flag when unknown. For a car prepared but left at home, use
+`"planned": true, "attended": false`. Its preparation stays in the timeline.
+Optional `odometer_in_id` and `odometer_out_id` refer to that vehicle's
+own readings. Their difference can include travel to and from the track.
 
-- GET `/api/v1/events/{id}/fuel-fills` for purchases by that vehicle from
-  the actual first local day through the last, inclusive. Missing either
-  date returns an empty `fills` array. Overlapping events can show the
-  same purchase. Correcting the dates updates the results immediately.
-- Use `event_id` explicitly on a [measurement set](#measurement-records)
-  or logbook entry and on an [expense](#expenses-and-work-costs) such as
-  an advance entry fee. A pad check three days after the track day keeps its
-  own observation date. A note on the track day can remain unrelated.
-- Attach a route file or photo with `event_id`. For a dated photo entry,
-  POST `vehicle_id` and `occurred_on`, then attach the original with
-  `logbook_entry_id`. Each use can have its own caption.
+- GET `/api/v1/events/{id}/fuel-fills` for purchases between both actual
+  local dates, inclusive. Include vehicles with `attended: true` and those
+  with both flags unknown, including earlier records. A plan alone or
+  `attended: false` excludes that vehicle. Without both dates the list is
+  empty. Fills can appear in overlapping events. No links are written.
+- Set `event_id` explicitly on a listed vehicle's [squawk](#squawks),
+  [measurement set](#measurement-records), logbook entry or
+  [expense](#expenses-and-work-costs). These records can predate or follow
+  the weekend. A squawk can use `event_phase` of `pre` or `post`. Event
+  edits never change squawk deadlines, decisions or restrictions.
+- Attach the schedule or other shared evidence using `event_id`. GET
+  `/api/v1/events/{id}/media-attachments` lists those files even before
+  vehicles are known. A shared file appears in each listed vehicle's
+  history. For a dated photo of one car, create a logbook entry with
+  `vehicle_id` and `occurred_on`, then attach the original with
+  `logbook_entry_id`. An entry can stand alone, even before acquisition.
 
 Logbook entries accept an optional `title`, Markdown `body`, existing
 `odometer_reading_id` and [local time](#local-dates-and-times) in
@@ -858,7 +877,7 @@ directory to credit a contributor. Omit it for an unattributed entry.
 An existing credit can remain after the account is disabled. The archive
 records who filed and edited the entry separately.
 
-Use [history pagination](#vehicle-history-api) for all three lists.
+Use [history pagination](#vehicle-history-api) for these lists.
 `events` sorts by actual start, falling back to actual finish, planned
 start and planned finish, latest first with undated events last.
 `logbook_entries` and `fills` sort by local day and time, newest first.
@@ -977,7 +996,7 @@ with `Content-Type: application/json` and its current quoted ETag in
 `If-Match`. Members and administrators can make this correction. Send only
 `{"vehicle_id":"01947b6a-cb00-7000-8000-000000000009"}` for a registration, a
 standalone reading, a fill without a reading or an unlinked work record,
-measurement set, event, logbook entry or expense.
+measurement set, logbook entry or expense. Change an [event's vehicle list](#events-and-logbook) with PUT.
 A [squawk](#squawks) uses a reassignment decision with notes. Vehicle-specific
 links can prevent a move even when the linked record has been withdrawn.
 

@@ -156,7 +156,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 				continue
 			case reflect.TypeFor[wheel.Set](), reflect.TypeFor[wheel.Wheel](), reflect.TypeFor[wheel.Tire](), reflect.TypeFor[wheel.Mounting](), reflect.TypeFor[wheel.Checkpoint](), reflect.TypeFor[wheel.Change](), reflect.TypeFor[wheel.Installation]():
 				continue
-			case reflect.TypeFor[vehicle.Expense](), reflect.TypeFor[vehicle.Event](), reflect.TypeFor[vehicle.LogbookEntry]():
+			case reflect.TypeFor[vehicle.EventDetails](), reflect.TypeFor[vehicle.Expense](), reflect.TypeFor[vehicle.Event](), reflect.TypeFor[vehicle.LogbookEntry]():
 				continue
 			case reflect.TypeFor[vehicle.Registration](), reflect.TypeFor[fuel.Fill](), reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[media.Metadata](), reflect.TypeFor[media.HistoryAttachment]():
 				continue
@@ -287,6 +287,12 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/MeasurementEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]store.MetricEntry]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/MetricEntry"}}
+	case reflect.TypeFor[[]vehicle.EventVehicle]():
+		item := "EventVehicle"
+		if direction == requestSchema {
+			item = "EventVehicleInput"
+		}
+		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/" + item}, "description": "One entry per vehicle. Returned in vehicle ID order."}
 	case reflect.TypeFor[[]store.EventEntry]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/EventEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]store.LogbookItem]():

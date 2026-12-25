@@ -70,7 +70,8 @@ func TestWritableShape(t *testing.T) {
 		{"wheel_changes", reflect.TypeFor[wheel.Checkpoint]()},
 		{"wheel_installations", reflect.TypeFor[wheel.Installation]()},
 		{"vehicles", reflect.TypeFor[vehicle.Vehicle]()},
-		{"events", reflect.TypeFor[vehicle.Event]()},
+		{"events", reflect.TypeFor[vehicle.EventDetails]()},
+		{"event_vehicles", reflect.TypeFor[vehicle.EventVehicle]()},
 		{"logbook_entries", reflect.TypeFor[vehicle.LogbookEntry]()},
 		{"registrations", reflect.TypeFor[vehicle.Registration]()},
 		{"odometer_readings", reflect.TypeFor[vehicle.OdometerReading]()},
@@ -123,6 +124,7 @@ func TestWritableShape(t *testing.T) {
    AND attname NOT IN ('id','added','changed','deleted','added_by','changed_by')
    AND NOT ($1::regclass='public.users'::regclass AND attname IN ('disabled','passkey_handle','preferences'))
    AND NOT ($1::regclass='public.work_record_services'::regclass AND attname IN ('work_record_id','schedule_vehicle_id'))
+   AND NOT ($1::regclass='public.event_vehicles'::regclass AND attname='event_id')
    AND NOT ($1::regclass='public.work_record_splits'::regclass AND attname='work_record_id')
    AND NOT ($2::boolean AND attname='measurement_set_id')`, "public."+tt.table, tt.table == "measurements")
 			if err != nil {

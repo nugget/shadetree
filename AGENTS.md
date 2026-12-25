@@ -315,10 +315,14 @@ commit messages, pull requests, issues, and release notes.
   the expiring term and receipts to the new term. Use `registration_renewals`
   for fleet deadlines. A sticker without a start can extend the renewal
   deadline. It cannot prove current coverage or erase a recorded gap.
-- Keep planned event dates separate from actual dates. Derive fill matches
-  only from both actual local dates. Squawks, measurements and logbook
-  entries link explicitly even outside that range. Event edits never act on
-  squawks. Include new event consumers in `active_event_references`.
+- Store one fleet event with zero or more vehicles. Save the complete list
+  under the event ETag. Keep planned and actual dates separate, and each
+  vehicle's plan, attendance and checkpoints independent. Match fills only
+  within both actual local dates for attendees or vehicles with both flags
+  unknown. Keep shared evidence visible before vehicles are known. Link
+  squawks, measurements, expenses and logbook entries through the event and
+  vehicle pair even outside the dates. Event edits never act on squawks.
+  Include both IDs for new consumers in `active_event_references`.
 - A mounting pairs a tire and wheel through storage. Only installations
   earn mileage. Save all positions of one change together, closing outgoing
   periods first. Enter changes oldest first. Only the latest change on a

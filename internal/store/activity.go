@@ -68,8 +68,10 @@ const activityIndex = `WITH records(kind,id,day,at,recorded_at,reading_id) AS (
         WHERE vehicle_id=$1 AND deleted IS NULL
     UNION ALL SELECT 'work',id,coalesce(completed_on,started_on),NULL,added,coalesce(odometer_out_id,odometer_in_id)
         FROM public.work_records WHERE vehicle_id=$1 AND deleted IS NULL
-    UNION ALL SELECT 'event',id,coalesce(started_on,finished_on,planned_start_on,planned_finish_on),NULL,added,
-        coalesce(odometer_in_id,odometer_out_id) FROM public.events WHERE vehicle_id=$1 AND deleted IS NULL
+    UNION ALL SELECT 'event',e.id,coalesce(e.started_on,e.finished_on,e.planned_start_on,e.planned_finish_on),
+        NULL,e.added,coalesce(p.odometer_in_id,p.odometer_out_id)
+        FROM public.events e JOIN public.event_vehicles p ON p.event_id=e.id
+        WHERE p.vehicle_id=$1 AND p.deleted IS NULL AND e.deleted IS NULL
     UNION ALL SELECT 'logbook',id,occurred_on,occurred_at,added,odometer_reading_id FROM public.logbook_entries
         WHERE vehicle_id=$1 AND deleted IS NULL
     UNION ALL SELECT 'measurement',id,observed_on,observed_at,added,odometer_reading_id FROM public.measurement_sets
@@ -138,8 +140,9 @@ const activityDetails = `, enriched AS (
             WHEN 'work' THEN concat_ws(' · ',CASE WHEN w.completed_on IS NOT NULL THEN 'Complete'
                 WHEN w.started_on IS NOT NULL THEN 'In progress' ELSE 'Pending' END,
                 shop.name,w.invoice_number)
-            WHEN 'event' THEN concat_ws(' · ',CASE WHEN e.started_on IS NULL AND e.finished_on IS NULL
-                THEN 'Planned' END,e.kind)
+            WHEN 'event' THEN concat_ws(' · ',CASE WHEN ev.attended IS FALSE THEN 'Did not attend'
+                WHEN ev.attended THEN 'Attended'
+                WHEN ev.planned OR (e.started_on IS NULL AND e.finished_on IS NULL) THEN 'Planned' END,e.kind,e.location)
             WHEN 'registration' THEN concat_ws(' · ',g.plate,g.registration_class)
             WHEN 'squawk' THEN q.status
             WHEN 'expense' THEN x.vendor
@@ -153,6 +156,7 @@ const activityDetails = `, enriched AS (
     LEFT JOIN public.work_records w ON a.kind='work' AND w.id=a.id
     LEFT JOIN public.workshops shop ON shop.id=w.workshop_id
     LEFT JOIN public.events e ON a.kind='event' AND e.id=a.id
+    LEFT JOIN public.event_vehicles ev ON ev.event_id=e.id AND ev.vehicle_id=$1 AND ev.deleted IS NULL
     LEFT JOIN public.logbook_entries l ON a.kind='logbook' AND l.id=a.id
     LEFT JOIN public.squawks q ON a.kind='squawk' AND q.id=a.id
     LEFT JOIN public.expenses x ON a.kind='expense' AND x.id=a.id

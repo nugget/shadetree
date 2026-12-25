@@ -124,10 +124,10 @@ const attachmentSources = `
     LEFT JOIN public.measurement_sets s ON s.id=coalesce(a.measurement_set_id,x.measurement_set_id) AND s.deleted IS NULL
     LEFT JOIN public.tire_mountings tm ON tm.id=a.tire_mounting_id AND tm.deleted IS NULL
     LEFT JOIN public.tires t ON t.id=coalesce(a.tire_id,tm.tire_id) AND t.deleted IS NULL
-    LEFT JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id,g.vehicle_id,w.vehicle_id,q.vehicle_id,s.vehicle_id,p.vehicle_id,e.vehicle_id,l.vehicle_id,ex.vehicle_id)`
+    LEFT JOIN public.vehicles v ON v.id=coalesce(a.vehicle_id,f.vehicle_id,r.vehicle_id,g.vehicle_id,w.vehicle_id,q.vehicle_id,s.vehicle_id,p.vehicle_id,l.vehicle_id,ex.vehicle_id)`
 
 const attachmentVisibility = `
-    WHERE (t.id IS NOT NULL OR (v.id IS NOT NULL AND v.deleted IS NULL)) AND a.deleted IS NULL AND m.deleted IS NULL`
+    WHERE (e.id IS NOT NULL OR t.id IS NOT NULL OR (v.id IS NOT NULL AND v.deleted IS NULL)) AND a.deleted IS NULL AND m.deleted IS NULL`
 
 const visibleAttachments = attachmentSources + attachmentVisibility
 
@@ -139,12 +139,19 @@ const tireVehicles = `SELECT car.id FROM public.wheel_installations i
     WHERE car.deleted IS NULL AND i.deleted IS NULL AND b.deleted IS NULL
     AND b.tire_id=t.id AND (a.tire_id IS NOT NULL OR b.id=a.tire_mounting_id)`
 
+// An event file is visible before the first vehicle is known. It appears
+// once per link in each participant's history, including preparation.
+const eventVehicles = `SELECT car.id FROM public.event_vehicles ev
+    JOIN public.vehicles car ON car.id=ev.vehicle_id
+    WHERE ev.event_id=e.id AND ev.deleted IS NULL AND car.deleted IS NULL`
+
 // Stop once the file is ambiguous. Repeated links on one car count once.
 const singleMediaVehicle = `SELECT any_value(id) FROM (
     SELECT DISTINCT linked.id` + attachmentSources + `
     CROSS JOIN LATERAL (
         SELECT v.id WHERE v.id IS NOT NULL
         UNION ALL ` + tireVehicles + `
+        UNION ALL ` + eventVehicles + `
     ) linked` + attachmentVisibility + ` AND a.media_id=$1 LIMIT 2
 ) vehicles HAVING count(*)=1`
 
@@ -163,8 +170,15 @@ func scanAttachment(row pgx.CollectableRow) (AttachmentEntry, error) {
 // that used it. A nil next offset ends the [HistoryPageSize] pages.
 func AttachmentHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]AttachmentEntry, *int, error) {
 	const query = attachmentList + ` AND (v.id=$1 OR (t.id IS NOT NULL AND EXISTS(` +
-		tireVehicles + ` AND car.id=$1)))` + attachmentOrder
+		tireVehicles + ` AND car.id=$1)) OR EXISTS(` + eventVehicles + ` AND car.id=$1))` + attachmentOrder
 	return historyPage(ctx, db, vehicleID, offset, query, scanAttachment)
+}
+
+// EventAttachments lists evidence attached directly to the event, including
+// events with no vehicles. Pagination and order match [AttachmentHistory].
+func EventAttachments(ctx context.Context, db *pgxpool.Pool, eventID pgtype.UUID, offset int) ([]AttachmentEntry, *int, error) {
+	return historyPageFor(ctx, db, eventID, offset, attachmentList+" AND e.id=$1"+attachmentOrder,
+		"SELECT 1"+visibleEvents+" AND e.id=$1", scanAttachment)
 }
 
 // FillAttachments lists visible originals linked directly to a purchase.

@@ -165,19 +165,30 @@ func mileageDest(v *wheel.Mileage) []any {
 	return []any{&v.TireID, &v.KnownMiles, &v.KnownKM, &v.Incomplete, &v.Installed}
 }
 
-const eventColumns = `e."vehicle_id", e."kind", e."name", e."planned_start_on", e."planned_finish_on", e."started_on", e."finished_on", e."odometer_in_id", e."odometer_out_id", e."notes"`
+const eventColumns = `e."kind", e."name", e."planned_start_on", e."planned_finish_on", e."started_on", e."finished_on", e."notes", e."location"`
 
-func eventDest(v *vehicle.Event) []any {
-	return []any{&v.VehicleID, &v.Kind, &v.Name, &v.PlannedStartOn, &v.PlannedFinishOn, &v.StartedOn, &v.FinishedOn, &v.OdometerInID, &v.OdometerOutID, &v.Notes}
+func eventDest(v *vehicle.EventDetails) []any {
+	return []any{&v.Kind, &v.Name, &v.PlannedStartOn, &v.PlannedFinishOn, &v.StartedOn, &v.FinishedOn, &v.Notes, &v.Location}
 }
 
-const eventInsert = `INSERT INTO public.events (id, "vehicle_id", "kind", "name", "planned_start_on", "planned_finish_on", "started_on", "finished_on", "odometer_in_id", "odometer_out_id", "notes")
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`
-const eventUpdate = `UPDATE public.events SET "kind"=$3, "name"=$4, "planned_start_on"=$5, "planned_finish_on"=$6, "started_on"=$7, "finished_on"=$8, "odometer_in_id"=$9, "odometer_out_id"=$10, "notes"=$11
-    WHERE id=$1 AND deleted IS NULL AND "vehicle_id" IS NOT DISTINCT FROM $2`
+const eventInsert = `INSERT INTO public.events (id, "kind", "name", "planned_start_on", "planned_finish_on", "started_on", "finished_on", "notes", "location")
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`
+const eventUpdate = `UPDATE public.events SET "kind"=$2, "name"=$3, "planned_start_on"=$4, "planned_finish_on"=$5, "started_on"=$6, "finished_on"=$7, "notes"=$8, "location"=$9
+    WHERE id=$1 AND deleted IS NULL`
 
-func eventArgs(id pgtype.UUID, v vehicle.Event) []any {
-	return []any{id, v.VehicleID, v.Kind, v.Name, v.PlannedStartOn, v.PlannedFinishOn, v.StartedOn, v.FinishedOn, v.OdometerInID, v.OdometerOutID, v.Notes}
+func eventArgs(id pgtype.UUID, v vehicle.EventDetails) []any {
+	return []any{id, v.Kind, v.Name, v.PlannedStartOn, v.PlannedFinishOn, v.StartedOn, v.FinishedOn, v.Notes, v.Location}
+}
+
+const participantColumns = `p."vehicle_id", p."planned", p."attended", p."odometer_in_id", p."odometer_out_id", p."notes"`
+
+const participantInsert = `INSERT INTO public.event_vehicles (event_id, "vehicle_id", "planned", "attended", "odometer_in_id", "odometer_out_id", "notes")
+    VALUES ($1, $2, $3, $4, $5, $6, $7)`
+const participantUpsert = participantInsert + `
+    ON CONFLICT (event_id, vehicle_id) DO UPDATE SET "planned"=$3, "attended"=$4, "odometer_in_id"=$5, "odometer_out_id"=$6, "notes"=$7, deleted=NULL`
+
+func participantArgs(id pgtype.UUID, v vehicle.EventVehicle) []any {
+	return []any{id, v.VehicleID, v.Planned, v.Attended, v.OdometerInID, v.OdometerOutID, v.Notes}
 }
 
 const expenseColumns = `x."vehicle_id", x."incurred_on", x."description", x."event_id", x."category", x."expected", x."vendor", x."cost", x."currency", x."payment_source", x."payment_wallet", x."card_present", x."notes"`
@@ -414,7 +425,8 @@ func archiveGrants() []writeGrants {
 		{"public.tires", []string{"id", "name", "make", "model", "size_designation", "tin", "retired_on", "notes"}, []string{"name", "make", "model", "size_designation", "tin", "retired_on", "notes", "deleted"}},
 		{"public.tire_mountings", []string{"id", "wheel_id", "tire_id", "work_record_service_id", "mounted_on", "dismounted_on", "notes"}, []string{"work_record_service_id", "mounted_on", "dismounted_on", "notes", "deleted"}},
 		{"public.wheel_changes", []string{"id", "vehicle_id", "work_record_id", "service_id", "wheel_set_id", "performed_on", "performed_at", "time_zone", "odometer_reading_id", "notes"}, []string{"work_record_id", "service_id", "wheel_set_id", "performed_on", "performed_at", "time_zone", "odometer_reading_id", "notes", "deleted"}},
-		{"public.events", []string{"id", "vehicle_id", "kind", "name", "planned_start_on", "planned_finish_on", "started_on", "finished_on", "odometer_in_id", "odometer_out_id", "notes"}, []string{"kind", "name", "planned_start_on", "planned_finish_on", "started_on", "finished_on", "odometer_in_id", "odometer_out_id", "notes", "vehicle_id", "deleted"}},
+		{"public.events", []string{"id", "kind", "name", "planned_start_on", "planned_finish_on", "started_on", "finished_on", "notes", "location"}, []string{"kind", "name", "planned_start_on", "planned_finish_on", "started_on", "finished_on", "notes", "location", "deleted"}},
+		{"public.event_vehicles", []string{"event_id", "vehicle_id", "planned", "attended", "odometer_in_id", "odometer_out_id", "notes"}, []string{"planned", "attended", "odometer_in_id", "odometer_out_id", "notes", "deleted"}},
 		{"public.expenses", []string{"id", "vehicle_id", "incurred_on", "description", "event_id", "category", "expected", "vendor", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes"}, []string{"incurred_on", "description", "event_id", "category", "expected", "vendor", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes", "vehicle_id", "deleted"}},
 		{"public.logbook_entries", []string{"id", "vehicle_id", "occurred_on", "occurred_at", "time_zone", "odometer_reading_id", "event_id", "author_id", "title", "body"}, []string{"occurred_on", "occurred_at", "time_zone", "odometer_reading_id", "event_id", "author_id", "title", "body", "vehicle_id", "deleted"}},
 		{"public.registrations", []string{"id", "vehicle_id", "jurisdiction", "registration_class", "plate", "issued_on", "starts_on", "expires_on", "remind_on", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes"}, []string{"jurisdiction", "registration_class", "plate", "issued_on", "starts_on", "expires_on", "remind_on", "cost", "currency", "payment_source", "payment_wallet", "card_present", "notes", "vehicle_id", "deleted"}},

@@ -183,7 +183,7 @@ func browserArea(t *testing.T, area string) {
         {"metric_id":"`+metal+`","value":0.0000100,"qualifier":"<","unit":"ppm"},
         {"metric_id":"`+particles+`","value":9007199254740993,"unit":"particles"}]}`)
 	createdID(t, b.h, attachmentPath, token, workKey(312), `{"media_id":"`+file+`","measurement_set_id":"`+set+`","caption":"Lab report"}`)
-	createdID(t, b.h, eventsPath, token, workKey(305), vehicle+`"name":"Club day","kind":"track_day",
+	createdID(t, b.h, eventsPath, token, workKey(305), `{"vehicles":[{"vehicle_id":"`+id+`"}],"name":"Club day","kind":"track_day",
         "started_on":"2025-12-07","finished_on":"2025-12-08"}`)
 	createdID(t, b.h, registrationPath, token, workKey(307), vehicle+`"starts_on":"2025-01-01","expires_on":"2030-01-01"}`)
 

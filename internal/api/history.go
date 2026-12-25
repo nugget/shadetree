@@ -100,6 +100,20 @@ type eventsResponse struct {
 	NextOffset *int               `json:"next_offset,omitempty"`
 }
 
+func (s server) events(w http.ResponseWriter, r *http.Request, _ store.Actor) {
+	offset, ok := pageOffset(r)
+	if !ok {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return
+	}
+	list, next, err := store.ListEvents(r.Context(), s.db, offset)
+	if err != nil {
+		s.recordError(w, r, "list", err)
+		return
+	}
+	s.write(r.Context(), w, http.StatusOK, eventPage(list, next))
+}
+
 type expensesResponse struct {
 	Expenses   []store.ExpenseEntry `json:"expenses"`
 	NextOffset *int                 `json:"next_offset,omitempty"`

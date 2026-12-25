@@ -37,6 +37,7 @@ func TestActiveReferenceCoverage(t *testing.T) {
 	db := dbtest.NewPool(t)
 	for target, view := range map[string]string{
 		"public.odometer_readings": "public.active_reading_references",
+		"public.event_vehicles":    "public.active_event_references",
 		"public.events":            "public.active_event_references",
 	} {
 		var missing []string
@@ -47,7 +48,9 @@ func TestActiveReferenceCoverage(t *testing.T) {
 			CROSS JOIN LATERAL unnest(fk.conkey,fk.confkey) AS pair(local_num,remote_num)
 			JOIN pg_catalog.pg_attribute col ON col.attrelid=src.oid AND col.attnum=pair.local_num
 			JOIN pg_catalog.pg_attribute dest ON dest.attrelid=fk.confrelid AND dest.attnum=pair.remote_num
-			WHERE fk.contype='f' AND fk.confrelid=$1::regclass AND dest.attname='id'
+			WHERE fk.contype='f' AND fk.confrelid=$1::regclass AND (dest.attname='id' OR fk.confrelid='public.event_vehicles'::regclass)
+			-- Event participation belongs to the parent, never blocking withdrawal.
+			AND NOT (src.oid='public.event_vehicles'::regclass AND fk.confrelid='public.events'::regclass)
 			-- Evidence follows its target and never prevents withdrawal.
 			AND src.oid <> 'public.media_attachments'::regclass
 			AND NOT EXISTS (

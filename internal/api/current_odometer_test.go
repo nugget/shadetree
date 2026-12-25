@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -85,7 +86,7 @@ func TestCurrentOdometer(t *testing.T) {
 	check(45200, "upcoming")
 	request(t, h, 204, "DELETE", job, admin, workTag(t, h, job, admin), "")
 	check(45210, "upcoming")
-	add(12, eventsPath, tripPlan+`,"started_on":"2026-01-03","finished_on":"2026-01-03"`+links)
+	add(12, eventsPath, strings.Replace(tripPlan, `}]`, links+`]`, 1)+`,"started_on":"2026-01-03","finished_on":"2026-01-03"}`)
 	check(45200, "upcoming")
 
 	// A time does not put a third reading after the event's checkout.
@@ -123,8 +124,8 @@ func TestCurrentOdometer(t *testing.T) {
 	// settle the conflict between the two timed observations.
 	arrival := add(21, readingPath, workVehicle+`"observed_on":"2026-01-08","observed_at":"2026-01-08T13:00:00Z","reading":45500,"unit":"mi"}`)
 	departure := wheelMeter(t, h, member, 8, 45600)
-	add(22, eventsPath, tripPlan+`,"started_on":"2026-01-08","finished_on":"2026-01-08",`+
-		`"odometer_in_id":"`+arrival+`","odometer_out_id":"`+departure+`"}`)
+	add(22, eventsPath, strings.Replace(tripPlan, `}]`, `,"odometer_in_id":"`+arrival+`","odometer_out_id":"`+departure+`"}]`, 1)+
+		`,"started_on":"2026-01-08","finished_on":"2026-01-08"}`)
 	check(45600, "overdue")
 	add(23, readingPath, workVehicle+`"observed_on":"2026-01-09","observed_at":"2026-01-09T03:00:00+14:00","reading":45700,"unit":"mi"}`)
 	check(0, "unknown")

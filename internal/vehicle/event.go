@@ -9,28 +9,54 @@ import (
 	"github.com/nugget/shadetree/internal/validation"
 )
 
-// Event describes a planned or historical activity for one vehicle.
-// Kind is a site label such as road_trip or track_day. Keep plans alongside
-// actual local dates. Both finish dates are inclusive. Nil dates and
-// odometer checkpoints are unknown, including on historical entries.
-type Event struct {
-	VehicleID       pgtype.UUID  `json:"vehicle_id"`
+// EventDetails describes one planned or historical fleet activity.
+// Kind is a site label such as road_trip or track_day. The planned and
+// actual local date ranges are independent and inclusive. Nil dates and
+// a nil location mean the source did not supply that information.
+type EventDetails struct {
 	Kind            string       `json:"kind"`
 	Name            string       `json:"name"`
 	PlannedStartOn  *pgtype.Date `json:"planned_start_on,omitempty"`
 	PlannedFinishOn *pgtype.Date `json:"planned_finish_on,omitempty"`
 	StartedOn       *pgtype.Date `json:"started_on,omitempty"`
 	FinishedOn      *pgtype.Date `json:"finished_on,omitempty"`
-	OdometerInID    *pgtype.UUID `json:"odometer_in_id,omitempty"`
-	OdometerOutID   *pgtype.UUID `json:"odometer_out_id,omitempty"`
 	Notes           string       `json:"notes,omitempty"`
+	Location        *string      `json:"location,omitempty"`
 }
 
-// Validate checks the plan and actual dates independently. A trip may
-// start and finish entirely outside its originally scheduled window.
+// EventVehicle records one vehicle's participation in an [Event]. Optional
+// Planned and Attended flags distinguish unknown from explicit false. The
+// checkpoints identify existing readings on that vehicle. Their difference
+// measures all travel between observations, including travel to a venue.
+type EventVehicle struct {
+	VehicleID     pgtype.UUID  `json:"vehicle_id"`
+	Planned       *bool        `json:"planned,omitempty"`
+	Attended      *bool        `json:"attended,omitempty"`
+	OdometerInID  *pgtype.UUID `json:"odometer_in_id,omitempty"`
+	OdometerOutID *pgtype.UUID `json:"odometer_out_id,omitempty"`
+	Notes         string       `json:"notes,omitempty"`
+}
+
+// Event holds the shared details and the complete set of known vehicles.
+// A new event can omit Vehicles. Replacements must include the list, even
+// when empty. Each vehicle can appear at most once.
+type Event struct {
+	EventDetails
+	Vehicles []EventVehicle `json:"vehicles"`
+}
+
+// Validate checks the shared details, independent date ranges and distinct
+// vehicle IDs. Storage verifies each vehicle and its checkpoint ownership.
 func (e Event) Validate() error {
-	if !e.VehicleID.Valid || strings.TrimSpace(e.Name) == "" || strings.TrimSpace(e.Kind) == "" {
-		return validation.Error("event needs a vehicle, kind and name")
+	if strings.TrimSpace(e.Name) == "" || strings.TrimSpace(e.Kind) == "" {
+		return validation.Error("event needs a kind and name")
+	}
+	seen := make(map[pgtype.UUID]bool, len(e.Vehicles))
+	for _, v := range e.Vehicles {
+		if !v.VehicleID.Valid || seen[v.VehicleID] {
+			return validation.Error("supply each participating vehicle_id exactly once")
+		}
+		seen[v.VehicleID] = true
 	}
 	if !validation.FiniteDates(e.PlannedStartOn, e.PlannedFinishOn, e.StartedOn, e.FinishedOn) {
 		return validation.Error("planned_start_on, planned_finish_on, started_on and finished_on must be finite calendar dates")

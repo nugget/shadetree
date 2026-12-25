@@ -102,6 +102,8 @@ func TestVehicleRecordCoverage(t *testing.T) {
 			continue
 		case "media_attachments": // Links supply evidence to their targets.
 			continue
+		case "event_vehicles": // Participants share the event row and its evidence.
+			continue
 		case "wheel_installations": // The wheel change represents all its installation periods.
 			continue
 		case "work_record_squawks": // Each outcome belongs to the visit that recorded it.

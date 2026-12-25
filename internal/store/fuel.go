@@ -99,11 +99,15 @@ func FillHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, o
 }
 
 // EventFills uses the same order and pagination as [FillHistory]. Return
-// purchases on the event vehicle between its actual local dates, inclusive.
+// purchases between the event's inclusive actual dates for vehicles recorded
+// as attending or linked without a plan or attendance record. A plan alone
+// cannot confirm attendance.
 // Missing either date yields an empty list. Overlapping events can show
 // the same purchase. This lookup never assigns a fill to an event.
 func EventFills(ctx context.Context, db *pgxpool.Pool, eventID pgtype.UUID, offset int) ([]FillEntry, *int, error) {
-	const query = historyFills + ` JOIN public.events e ON e.vehicle_id=f.vehicle_id
+	const query = historyFills + ` JOIN public.event_vehicles ev ON ev.vehicle_id=f.vehicle_id
+        JOIN public.events e ON e.id=ev.event_id AND ev.deleted IS NULL
+        AND (ev.attended OR (ev.attended IS NULL AND ev.planned IS NULL))
         WHERE e.id=$1 AND e.deleted IS NULL AND f.filled_on BETWEEN e.started_on AND e.finished_on` + fillOrder
 	return historyPageFor(ctx, db, eventID, offset, query, "SELECT 1"+visibleEvents+" AND e.id=$1", scanFill)
 }

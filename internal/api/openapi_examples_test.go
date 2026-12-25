@@ -59,6 +59,13 @@ func TestOpenAPIExamples(t *testing.T) {
 		resource := receipt.Header().Get("Location")
 		current := request(t, h, 200, "GET", resource, token, "", "")
 		edit := input(put)
+		if collection == "/events" {
+			request(t, h, 204, "PUT", resource, token, current.Header().Get("ETag"), edit)
+			request(t, h, 412, "PUT", resource, token, current.Header().Get("ETag"), edit)
+			request(t, h, 200, "GET", path+collection, token, "", "")
+			request(t, h, 200, "GET", eventsPath, token, "", "")
+			continue
+		}
 		patch := input(doc.Paths[collection+"/{id}"]["patch"])
 		var move fuel.Reassignment
 		if err := json.Unmarshal([]byte(patch), &move); err != nil || !move.VehicleID.Valid {

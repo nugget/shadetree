@@ -45,6 +45,9 @@ func TestEventUpgrade(t *testing.T) {
 	}
 	for _, q := range []string{
 		"UPDATE events SET added_by=NULL WHERE false",
+		"UPDATE event_vehicles SET vehicle_id=NULL WHERE false",
+		"UPDATE event_vehicles SET event_id=NULL WHERE false",
+		"DELETE FROM event_vehicles WHERE false",
 		"UPDATE logbook_entries SET changed_by=NULL WHERE false",
 		"UPDATE media_attachments SET event_id=NULL WHERE false",
 		"UPDATE media_attachments SET logbook_entry_id=NULL WHERE false",
@@ -57,5 +60,51 @@ func TestEventUpgrade(t *testing.T) {
 		if !errors.As(err, &pe) || pe.Code != "42501" {
 			t.Errorf("expected insufficient privileges for %s, got %v", q, err)
 		}
+	}
+}
+
+// Upgrade the last single-vehicle schema with both retained and withdrawn
+// events. Their original checkpoints must keep their visibility and owners.
+func TestEventParticipantsUpgrade(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	app := dbtest.OpenPool(t, a.AppURL)
+	owner := dbtest.OpenPool(t, a.OwnerURL)
+	versions, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.RunMigrations(ctx, app, versions[:26], discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, `INSERT INTO users(username) VALUES ('recorder');
+        SELECT set_config('shadetree.user_id',(SELECT id::text FROM users WHERE username='recorder'),true);
+        WITH car AS (INSERT INTO vehicles(display_name) VALUES ('Example') RETURNING id),
+        meters AS (INSERT INTO odometer_readings(vehicle_id,observed_on,reading,unit)
+            SELECT id,CURRENT_DATE,n,'mi' FROM car CROSS JOIN generate_series(1,4) n RETURNING id,vehicle_id,reading)
+        INSERT INTO events(id,vehicle_id,kind,name,started_on,odometer_in_id,odometer_out_id,deleted)
+        SELECT CASE WHEN a.reading=1 THEN '00000000-0000-0000-0000-000000000011'::uuid
+                    ELSE '00000000-0000-0000-0000-000000000012'::uuid END,
+            a.vehicle_id,'road_trip','Same name',CURRENT_DATE,a.id,b.id,CASE WHEN a.reading=3 THEN now() END
+            FROM meters a JOIN meters b ON b.reading=a.reading+1 WHERE a.reading IN (1,3);
+        INSERT INTO logbook_entries(vehicle_id,event_id,occurred_on)
+            SELECT vehicle_id,id,started_on FROM events WHERE deleted IS NULL;`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, app, discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err := app.QueryRow(ctx, `SELECT count(*)=2 AND bool_and(
+        p.added=e.added AND p.changed=e.changed AND p.added_by=e.added_by AND p.changed_by=e.changed_by
+        AND p.planned IS NULL AND p.attended IS NULL AND p.notes=''
+        AND a.reading=CASE WHEN e.deleted IS NULL THEN 1 ELSE 3 END AND b.reading=a.reading+1)
+        AND EXISTS(SELECT FROM events WHERE id='00000000-0000-0000-0000-000000000012' AND deleted IS NOT NULL)
+        AND (SELECT count(*)=2 FROM active_reading_references WHERE reading_id IS NOT NULL)
+        AND EXISTS(SELECT FROM logbook_entries WHERE event_id='00000000-0000-0000-0000-000000000011')
+        FROM events e JOIN event_vehicles p ON p.event_id=e.id
+        JOIN odometer_readings a ON a.id=p.odometer_in_id JOIN odometer_readings b ON b.id=p.odometer_out_id`).Scan(&ok); err != nil || !ok {
+		t.Fatalf("lost event identity, attribution or checkpoints: %v", err)
 	}
 }

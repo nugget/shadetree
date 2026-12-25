@@ -20,7 +20,12 @@ func addEventSchemas(t *testing.T, schemas map[string]any) {
 	} {
 		schemas[name] = objectSchema(t, responseSchema, typ)
 	}
-	schemas["EventInput"] = objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Event]())
+	schemas["EventVehicle"] = objectSchema(t, responseSchema, reflect.TypeFor[vehicle.EventVehicle]())
+	schemas["EventVehicleInput"] = objectSchema(t, requestSchema, reflect.TypeFor[vehicle.EventVehicle]())
+	schemas["EventReplacement"] = objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Event]())
+	create := objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Event]())
+	create["required"] = []string{"kind", "name"}
+	schemas["EventInput"] = create
 	schemas["LogbookInput"] = objectSchema(t, requestSchema, reflect.TypeFor[vehicle.LogbookEntry]())
 	schemas["HistoryReassignment"] = objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Reassignment]())
 }
@@ -32,6 +37,12 @@ func describeEventField(typ reflect.Type, name string, prop map[string]any) {
 			prop["minLength"] = 1
 			prop["description"] = "Site label such as road_trip or track_day."
 		}
+	case "planned":
+		prop["description"] = "Whether this vehicle was expected to go. Omit if unknown."
+	case "attended":
+		prop["description"] = "Whether this vehicle went. Omit until known, even after the event."
+	case "location":
+		prop["description"] = "Venue or location as recorded by the source."
 	case "author_id":
 		prop["description"] = "Optional contributor from the technician directory. The authenticated editor is recorded separately."
 	case "event_phase":

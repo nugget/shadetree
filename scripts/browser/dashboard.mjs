@@ -1,0 +1,495 @@
+import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, origin, phone,
+  press, run, text, touch, until, visible} from './driver.mjs';
+import {closeCrop, saveCrop, selectImage} from './controls.mjs';
+
+const brakes = '.lamp[data-key=brakes]';
+const battery = '.lamp[data-key=battery]';
+const plate = '.lamp[data-key=registration]';
+const squawk = '.lamp[data-key=squawk]';
+
+async function checkInitialReminders() {
+  const held = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: interceptOnce('/service-reminders?', {hold: true})
+  });
+  await coupe();
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier: held.identifier});
+  await until('window.requestCount === 1', 'pending initial reminders');
+  await visible('.service-panel');
+  await until('document.querySelector("#show-services").disabled', 'service list disabled while loading');
+  await evaluate('window.releaseRequest()');
+  await visible('#service-status.error');
+  await until('document.querySelector("#show-services").disabled', 'service list disabled after load failure');
+  await click('#service-status + button');
+  await click('#show-services');
+  await text('#service-title', 'All services');
+  await click('#show-services');
+  await text('#service-title', 'Needs attention');
+}
+
+async function checkBannerResize() {
+  await call('Emulation.setDeviceMetricsOverride', {width: 832, height: 960, deviceScaleFactor: 1, mobile: false});
+  if (!await evaluate(`(() => {
+    const banner = document.querySelector('.fascia');
+    const style = getComputedStyle(banner);
+    return !banner.querySelector('.thumb').getClientRects().length &&
+      banner.firstElementChild.offsetWidth === banner.clientWidth - parseFloat(style.paddingInlineStart) -
+        parseFloat(style.paddingInlineEnd);
+  })()`)) throw new Error('Narrow banner kept space for the vehicle artwork');
+  await call('Emulation.setDeviceMetricsOverride', {width: 833, height: 960, deviceScaleFactor: 1, mobile: false});
+  await visible('.fascia .thumb');
+}
+
+async function checkBannerPhoto() {
+  await visible('.fascia .thumb img');
+  await checkBannerResize();
+  if (!await evaluate(`(() => {
+    const banner = document.querySelector('.fascia');
+    const photo = banner.querySelector('.thumb img');
+    return photo.src === document.querySelector('#switcher .thumb img').src &&
+      photo.width === photo.height && photo.width === 144 &&
+      getComputedStyle(photo.parentElement).boxShadow.includes('rgb(121, 77, 225)') &&
+      getComputedStyle(banner).backgroundImage.includes('radial-gradient') &&
+      !getComputedStyle(document.querySelector('#lamps')).getPropertyValue('--vehicle-color');
+  })()`)) throw new Error('Dashboard lost its shared square photo or vehicle tint');
+}
+
+async function checkBannerStripes() {
+  await visible('.fascia .thumb:empty');
+  if (!await evaluate(`(() => {
+    const stripes = document.querySelector('.fascia .thumb');
+    return getComputedStyle(stripes).backgroundImage.includes('linear-gradient') &&
+      stripes.offsetHeight === stripes.parentElement.clientHeight;
+  })()`)) throw new Error('Missing full-height stripes for an unavailable photo');
+}
+
+async function checkLampRows(width, expected) {
+  await call('Emulation.setDeviceMetricsOverride', {width, height: 1150, deviceScaleFactor: 1, mobile: false});
+  await until(`(() => {
+    const panel = document.querySelector('#lamps').getBoundingClientRect();
+    const lamps = [...document.querySelectorAll('.lamp')];
+    const iconTop = lamp => lamp.querySelector('.icon, .custom-symbol').getBoundingClientRect().top;
+    const rows = [...Map.groupBy(lamps, iconTop).values()];
+    const centered = row => {
+      const left = row[0].getBoundingClientRect().left - panel.left;
+      const right = panel.right - row.at(-1).getBoundingClientRect().right;
+      return Math.abs(left - right) < 1;
+    };
+    return rows.map(row => row.length).join() === '${expected.join()}' &&
+      rows.every(centered) && lamps.every(lamp => lamp.scrollWidth <= lamp.clientWidth &&
+        Math.abs(lamp.offsetWidth - lamps[0].offsetWidth) <= 1);
+  })()`, 'balanced lamp rows at ' + width + 'px');
+}
+
+async function checkCompact() {
+  await visible('.lamp-name');
+  await checkLampRows(950, [5, 4]);
+  await checkLampRows(520, [3, 3, 3]);
+  await checkLampRows(1280, [9]);
+  const height = await evaluate('document.querySelector("#lamps").offsetHeight');
+  await evaluate('document.querySelector("#look-ahead").focus()');
+  await press('Tab', 9);
+  await visible('#lamp-format:focus');
+  await press('Enter', 13);
+  await text('#lamp-format', 'Show labels');
+  await visible('.compact ' + brakes + '[aria-label="Brakes · Upcoming"][title="Brakes · Upcoming"]');
+  await visible('.compact ' + plate + '[aria-label^="Vehicle registration · Due soon"][title*="Renew by"]');
+  if (await evaluate(`document.querySelector("#lamps").offsetHeight >= ${height} ||
+    [...document.querySelectorAll(".lamp-name")].some(label => label.offsetHeight)`)) {
+    throw new Error('Compact panel did not shrink and hide the labels');
+  }
+  await checkPage('compact dashboard');
+  await checkLampRows(520, [5, 4]);
+  await checkLampRows(1280, [9]);
+}
+
+async function checkSquawkLamp() {
+  await call('Emulation.setEmulatedMedia', {features: [
+    {name: 'prefers-color-scheme', value: 'light'}, {name: 'prefers-reduced-motion', value: 'no-preference'}
+  ]});
+  await click(squawk + '[data-state=hold][aria-controls=active-squawks]');
+  await visible('#active-squawks:focus');
+  await text('#squawks details[open] .record-body', 'Check inner pad wear');
+  if (!await evaluate(`(() => {
+    const panel = document.querySelector('#active-squawks');
+    const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+    const frame = getComputedStyle(panel, '::before');
+    return Math.abs(panel.getBoundingClientRect().top - top) < 2 &&
+      frame.getPropertyValue('--vehicle-color').trim() === '#794de1' &&
+      frame.borderStyle === 'solid' && parseFloat(frame.borderRadius) > 0 && frame.pointerEvents === 'none';
+  })()`)) throw new Error('Squawk lamp did not bring the active list into view and highlight it');
+  if (!await evaluate(`(() => {
+    const panel = document.querySelector('#active-squawks');
+    const fade = panel.getAnimations({subtree: true}).find(a => a.animationName === 'squawk-highlight');
+    if (!fade) return false;
+    fade.currentTime = fade.effect.getTiming().duration / 2;
+    const halfway = Number(getComputedStyle(panel, '::before').opacity);
+    fade.finish();
+    return halfway > 0 && halfway < 1 && getComputedStyle(panel, '::before').opacity === '0' &&
+      getComputedStyle(panel).opacity === '1' && panel.matches(':focus');
+  })()`)) throw new Error('The squawk highlight should fade without dimming the report or moving focus');
+  await evaluate('document.querySelector(".lamp[data-key=squawk]").focus()');
+  await press('Enter', 13);
+  await visible('#active-squawks:focus-visible');
+  if (await evaluate('getComputedStyle(document.querySelector("#squawk-title")).borderInlineStartStyle !== "solid"')) {
+    throw new Error('Missing keyboard focus marker on the active squawks heading');
+  }
+  await checkPage('active squawk detail');
+  await click('#squawks summary');
+}
+
+async function checkProjection() {
+  await visible(brakes + '[data-state=upcoming]');
+  await call('Emulation.setDeviceMetricsOverride', {width: 1280, height: 1150, deviceScaleFactor: 1, mobile: false});
+  await visible(squawk + '[data-state=hold]');
+  await text('#lamp-summary', 'squawk');
+  await visible(plate + '[data-state=soon] [data-symbol=registration]');
+  await text('#lamp-summary', 'Registration due');
+  await text('#recent-activity .fill-group', 'fillups');
+  await click('.fill-group');
+  await text('#recent-activity details[open]', 'Example Stop');
+  await click('.fill-group');
+  await checkSquawkLamp();
+  await checkCompact();
+  await visible(battery + '[data-state=upcoming]');
+  if (await evaluate(`document.querySelector('#lamp-summary').textContent.includes('unknown') ||
+    document.querySelector('#reminders').textContent.includes('Battery check')`)) {
+    throw new Error('First interval incorrectly needs attention');
+  }
+  await click(battery);
+  await text('.service-row[open]', 'Within first interval');
+  await text('.service-row[open]', 'First interval ends at 13,000 mi');
+  await evaluate('document.querySelector(".lamp[data-key=oil]").focus()');
+  await press('Enter', 13);
+  await visible('.service-row[open] a[href^="/app/work/"]');
+  await checkPage('credited oil service');
+  await click('#look-ahead');
+  await input('#distance', 1000);
+  await text('#outlook', '13,000 mi');
+  await visible(battery + '[data-state=upcoming]');
+  await input('#distance', 2500);
+  await text('#outlook', '14,500 mi');
+  await text('#outlook', 'Newly due · Brake inspection');
+  await text('#outlook', 'Check history · Battery check');
+  await text('#reminders', 'Check history at projection');
+  await visible(battery + '[data-state=unknown][aria-label*="Check history at projection"] .lamp-mark');
+  await text('#meter', '12,000 mi');
+  await visible('.compact ' + brakes + '[data-state=future] .lamp-mark');
+  await visible(plate + '[data-state=soon]');
+  await visible(squawk + '[data-state=hold]');
+  await checkPage('look ahead');
+  await evaluate(interceptOnce('&months=4', {hold: true}));
+  await input('#months', 4);
+  await until('window.requestCount === 1', 'pending projection');
+  await click('#end-projection');
+  await visible(brakes + '[data-state=upcoming]');
+  await visible(battery + '[data-state=upcoming]');
+  await evaluate('window.releaseRequest(); new Promise(resolve => requestAnimationFrame(() => resolve(true)))');
+  if (await evaluate('!!document.querySelector("#service-status.error, .lamp[data-state=future]")')) {
+    throw new Error('Stale projection survived return to today');
+  }
+  await click('#look-ahead');
+  await evaluate(interceptOnce('&months=5'));
+  await input('#months', 5);
+  await visible('#service-status.error');
+  await evaluate('document.querySelector("#service-status + button").focus()');
+  await press('Enter', 13);
+  await visible('#service-title:focus');
+  await text('#outlook', 'Projection');
+  await click('#end-projection');
+}
+
+async function checkChangedInterval() {
+  await visible('.lamp[data-key=oil][data-state=due]');
+  const recorded = await evaluate('document.querySelector("#reminders").textContent');
+  await click('#look-ahead');
+  await input('#distance', 2500);
+  await text('#outlook', 'Brake inspection');
+  // Simulate a second editor changing the interval without a new reading.
+  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const id = location.pathname.split('/').pop();
+    const {data} = await read('vehicles/' + id + '/service-schedules');
+    const path = 'service-schedules/' + data.schedules.find(s => s.source === 'owner').id;
+    const rule = await read(path);
+    await request(path, {method: 'PUT', version: rule.version, value: {...rule.data, interval_months: 1200}});
+  })`);
+  await input('#months', 1);
+  await text('#service-status.error', 'Reload');
+  await visible('.lamp[data-key=oil][data-state=due]');
+  await visible(brakes + '[data-state=upcoming]');
+  await click('#end-projection');
+  await visible('.lamp[data-key=oil][data-state=due]');
+  if (await evaluate('document.querySelector("#reminders").textContent') !== recorded) {
+    throw new Error('Returning to today replaced the original reminders');
+  }
+  await navigate(await evaluate('location.href'));
+  await visible('.lamp[data-key=oil][data-state=upcoming]');
+}
+
+async function checkInk() {
+  const alpha = await evaluate(`(async () => {
+    const src = document.querySelector('#symbol-preview .custom-symbol').style.maskImage;
+    const image = new Image();
+    image.src = src.slice(5, -2);
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    return [...ctx.getImageData(0, 0, 3, 1).data].filter((_, i) => i % 4 === 3);
+  })()`);
+  if (alpha.join() !== '255,95,0') throw new Error('Incorrect lamp ink opacity: ' + alpha);
+}
+
+async function cropOpaqueImage() {
+  await evaluate(`(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 3;
+    const ctx = canvas.getContext('2d');
+    ['black', '#a0a0a0', 'white'].forEach((color, i) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(i, 0, 1, 3);
+    });
+    const transfer = new DataTransfer();
+    const blob = await new Promise(resolve => canvas.toBlob(resolve));
+    transfer.items.add(new File([blob], 'symbol.png', {type: blob.type}));
+    const input = document.querySelector('#symbol-file input');
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change'));
+  })()`);
+  await saveCrop();
+  await closeCrop();
+  await checkInk();
+}
+
+async function checkUnknownLamp() {
+  await text('#lamp-summary', '0 services due · 1 unknown');
+  if (!await evaluate(`(() => {
+    const lamp = document.querySelector('.lamp[data-state=unknown]:has(.custom-symbol)');
+    const mark = lamp.querySelector('.lamp-mark');
+    const amber = getComputedStyle(document.querySelector('.lamp[data-key=registration] .icon')).color;
+    return lamp.getAttribute('aria-label').includes('Incomplete history') &&
+      mark?.textContent === '?' && mark.offsetWidth && getComputedStyle(mark).color === amber &&
+      getComputedStyle(lamp.querySelector('.custom-symbol')).color === amber &&
+      getComputedStyle(document.querySelector('.lamp[data-key=brakes] .icon')).color !== amber;
+  })()`)) throw new Error('Missing amber question mark or incorrect service lamp color');
+}
+
+// Drop a successful response after the database commit. Count any PUTs
+// until the test confirms the retry or simulates another editor.
+async function loseSave(form) {
+  await evaluate(`{
+    const send = window.fetch;
+    let writes = 0;
+    window.finishLoss = () => {
+      window.fetch = send;
+      return writes;
+    };
+    window.fetch = async (url, options) => {
+      const response = await send(url, options);
+      if (options?.method === 'PUT' && ++writes === 1 && response.ok) {
+        window.savedPath = url.slice('/api/v1/'.length);
+        throw new TypeError('Lost save response');
+      }
+      return response;
+    };
+  }`);
+  await click(form + ' button');
+  await text(form + ' [role=status]', 'Could not confirm the save');
+}
+
+async function checkSymbolRetry() {
+  await cropOpaqueImage();
+  await loseSave('#symbol-form');
+  await click('#close-setup');
+  await click('#manage-services');
+  await click('#save-symbol');
+  await visible('#interval-form button');
+  if (await evaluate('window.finishLoss()') !== 1) throw new Error('Duplicated the symbol update');
+  await checkInk();
+  if (await evaluate('document.querySelector("#interval-form input[name=months]").value') !== '9') {
+    throw new Error('Recovering the symbol lost the pending interval');
+  }
+}
+
+async function checkIntervalConflict() {
+  await loseSave('#interval-form');
+  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    window.finishLoss();
+    const {data, version} = await read(window.savedPath);
+    await request(window.savedPath, {method: 'PUT', version, value: {...data, notes: 'Concurrent edit'}});
+  })`);
+  await click('#interval-form button');
+  await text('#interval-form [role=status]', 'This item changed');
+  if (await evaluate(`import('/app/shell.js').then(async ({read}) => (await read(window.savedPath)).data.notes)`) !== 'Concurrent edit') {
+    throw new Error('Retry overwrote another editor’s notes');
+  }
+}
+
+async function checkCustomLamp() {
+  await click('#manage-services');
+  await visible('#symbol-form input[name=name]');
+  await fill('#symbol-form input[name=name]', 'Track inspection and brake fluid check');
+  await selectImage('#symbol-file input', 180);
+  await saveCrop();
+  await closeCrop();
+  await visible('#symbol-preview .custom-symbol');
+  await cropOpaqueImage();
+  await checkPage('create a service');
+  await click('#save-symbol');
+  await visible('#interval-form button');
+  await checkInk();
+  await fill('#interval-form input[name=months]', 6);
+  await fill('#interval-form input[name=distance]', 2000);
+  await checkPage('set owner interval');
+  await click('#interval-form button');
+  await visible('.compact .lamp[data-state=unknown] .custom-symbol');
+  await checkLampRows(375, [4, 3, 3]);
+  await checkUnknownLamp();
+  await checkLampRows(950, [10]);
+  await click('#lamp-format');
+  await visible('.lamp-name');
+  await checkLampRows(950, [5, 5]);
+  await checkUnknownLamp();
+  await checkLampRows(1280, [10]);
+  await click('#lamp-format');
+  await text('#reminders', 'Track inspection');
+  const service = await evaluate('document.querySelector(".lamp:has(.custom-symbol)").dataset.key');
+  await click('.lamp:has(.custom-symbol)');
+  await text('.service-row[open]', 'No credited visit');
+  await click('#manage-services');
+  await text('#interval-form button', 'Save interval');
+  await visible('#interval-form button');
+  if (await evaluate('document.querySelector("#service-choice").value') !== service) throw new Error('Lost selected lamp');
+  await click('#interval-form input[name=enabled]');
+  await fill('#interval-form input[name=distance]', '');
+  await loseSave('#interval-form');
+  await click('#interval-form button');
+  await until('!document.querySelector(".lamp .custom-symbol")', 'disabled service disappeared');
+  if (await evaluate('window.finishLoss()') !== 1) throw new Error('Duplicated the interval update');
+  await checkPage('changed owner interval');
+
+  await click('.lamp[data-key=oil]');
+  await click('#manage-services');
+  await visible('#interval-form button');
+  await fill('#interval-form input[name=months]', 9);
+  await checkSymbolRetry();
+  await fill('#service-symbol', 'service');
+  await evaluate('document.querySelector("#service-symbol").dispatchEvent(new Event("change"))');
+  // An interrupted request can also leave the original version untouched.
+  await evaluate(interceptOnce('/api/v1/services/', {method: 'PUT'}));
+  await click('#save-symbol');
+  await text('#symbol-form [role=status]', 'Could not confirm the save');
+  await click('#save-symbol');
+  await visible('#interval-form button');
+  if (await evaluate('document.querySelector("#interval-form input[name=months]").value') !== '9') {
+    throw new Error('Symbol update replaced the interval draft');
+  }
+  await checkIntervalConflict();
+  await click('#close-setup');
+  await visible('.lamp[data-key=service]');
+  await visible('.lamp[data-key=oil][data-state=unset]');
+}
+
+await run(async () => {
+  await checkInitialReminders();
+  const coupeURL = await evaluate('location.href');
+  await checkBannerPhoto();
+  await checkProjection();
+  await checkChangedInterval();
+  await checkCustomLamp();
+  await evaluate(`import('/app/shell.js').then(({creator}) => creator('squawks')({
+    vehicle_id: location.pathname.split('/').pop(), observed_on: '2025-12-09', summary: 'Check cabin light'
+  }))`);
+  await call('Emulation.setEmulatedMedia', {features: [
+    {name: 'prefers-color-scheme', value: 'dark'}, {name: 'prefers-reduced-motion', value: 'reduce'}
+  ]});
+  await phone();
+  await navigate(await evaluate('location.href'));
+  await visible('.compact ' + brakes);
+  await touch('touchStart', brakes);
+  await touch('touchEnd');
+  await text('#service-title', 'Brakes');
+  await checkPage('phone service lamp');
+  await touch('touchStart', squawk);
+  await touch('touchEnd');
+  await visible('#active-squawks:focus');
+  await text('#active-count', '(2)');
+  if (await evaluate(`getComputedStyle(document.querySelector('#active-squawks'), '::before').animationName !== 'none'`)) {
+    throw new Error('Squawk highlight ignored reduced motion');
+  }
+  if (await evaluate('!!document.querySelector("#squawks details[open]")')) {
+    throw new Error('The squawk lamp chose one of several active reports');
+  }
+  await navigate(origin + '/');
+  await visible('#vehicles a:has(img)');
+  await click('#vehicles a:not(:has(img))');
+  await text('#vehicle', 'Test van');
+  await text('#lamp-summary', 'No active service reminders');
+  await visible('.compact ' + brakes);
+  await evaluate('document.querySelector("#lamp-format").focus()');
+  await press('Enter', 13);
+  await visible('.lamp-name');
+  await text('#lamp-format', 'Icons only');
+  await checkPage('empty service panel');
+  await checkBannerResize();
+  await checkBannerStripes();
+  await call('Emulation.setDeviceMetricsOverride', {width: 1280, height: 1150, deviceScaleFactor: 1, mobile: false});
+  await visible(plate + '[data-state=upcoming][title*="Renew by"]');
+  await click('#look-ahead');
+  await text('#outlook', '8,000 km');
+  await text('#outlook', 'No active service reminders');
+  const today = await evaluate('document.querySelector("#outlook").textContent');
+  await input('#distance', 1500);
+  await text('#outlook', '9,500 km');
+  await visible(plate + '[data-state=upcoming]');
+  await input('#months', 1);
+  await text('#outlook', 'Registration reminder · Renew by');
+  await visible(plate + '[data-state=future][aria-label*="Upcoming reminder"] .lamp-mark');
+  await click(brakes);
+  await visible(plate + '[data-state=future] .lamp-mark');
+  await input('#months', 2);
+  await text('#outlook', 'Newly due · Registration');
+  await visible(plate + '[data-state=future][aria-label*="Coming due"] .lamp-mark');
+  await text('#outlook', '9,500 km');
+  await text('#meter', '8,000 km');
+  await checkPage('projection without service schedules');
+  await input('#months', 0);
+  await input('#distance', 0);
+  await text('#outlook', today);
+  await visible(plate + '[data-state=upcoming]');
+  await input('#months', 2);
+  await visible(plate + '[data-state=future]');
+  await click('#end-projection');
+  await visible(plate + '[data-state=upcoming]');
+  await visible('#manage-services');
+  await text('#reminders', 'Set up');
+  await click(plate);
+  await visible('#kind-list a[aria-current=true][href="#kind=registration"]');
+  await text('#activity', 'Registration');
+
+  const truck = await evaluate(`import('/app/shell.js').then(async ({read}) =>
+    (await read('vehicles')).data.vehicles.find(v => v.display_name === 'Truck 0').id)`);
+  await navigate(origin + '/app/vehicle/' + truck);
+  await text('#meter', 'Unknown');
+  await visible(plate + '[data-state=unset][title="Vehicle registration · No renewal date"]');
+  await click('#look-ahead');
+  await text('#travel', 'No reading');
+  if (!await evaluate('document.querySelector("#distance").disabled')) throw new Error('Enabled distance without a reading');
+  await text('#outlook', 'No active service reminders');
+  const start = await evaluate('document.querySelector("#outlook").textContent');
+  await input('#months', 2);
+  await until(`document.querySelector("#outlook").textContent.includes("Projection") &&
+    document.querySelector("#outlook").textContent !== ${JSON.stringify(start)}`, 'date-only projection');
+  await checkPage('projection without a reading');
+  await visible(squawk + '[data-state=idle][title*="View history"]');
+  await evaluate('document.querySelector(".lamp[data-key=squawk]").focus()');
+  await press('Enter', 13);
+  await visible('#kind-list a[aria-current=true][href="#kind=squawk"]');
+  await text('#activity-range', 'No matching records');
+
+  const unavailable = await call('Page.addScriptToEvaluateOnNewDocument', {source: interceptOnce('/content')});
+  await navigate(coupeURL);
+  await until('window.requestCount === 1', 'unavailable vehicle thumbnail');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier: unavailable.identifier});
+  await text('#switcher .thumb', 'Te');
+  await checkBannerStripes();
+});

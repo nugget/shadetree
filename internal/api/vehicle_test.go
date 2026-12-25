@@ -19,6 +19,102 @@ import (
 const fleetPath = "/api/v1/vehicles"
 const testKey = "00000000-0000-0000-0000-000000000001"
 
+func describeVehicleField(name string, prop map[string]any) {
+	switch name {
+	case "generation_code":
+		prop["description"] = "Manufacturer designation for the generation or chassis series."
+	case "body_style":
+		prop["description"] = "Factory body style."
+	case "original_market":
+		prop["description"] = "Market for which the vehicle was built."
+	case "build_year":
+		prop["description"] = "Calendar year of manufacture, independent of model year."
+		prop["minimum"], prop["maximum"] = 1, 9999
+	case "build_month":
+		prop["description"] = "Month of manufacture, from 1 to 12 when the build year is known."
+		prop["minimum"], prop["maximum"] = 1, 12
+	case "steering_position":
+		prop["description"] = "Original steering position."
+	case "brake_package":
+		prop["description"] = "Factory brake package."
+	case "option_codes":
+		prop["description"] = "Factory option codes as printed, including leading zeros and line breaks."
+	case "engine":
+		prop["description"] = "Factory engine description or family."
+	case "engine_code":
+		prop["description"] = "Factory engine type code."
+	case "engine_serial":
+		prop["description"] = "Original engine serial number."
+	case "displacement_cc":
+		prop["description"] = "Total factory engine displacement in cubic centimeters."
+		prop["minimum"] = 1
+	case "fuel_type":
+		prop["description"] = "Original fuel or energy source."
+	case "transmission":
+		prop["description"] = "Factory transmission description."
+	case "transmission_code":
+		prop["description"] = "Factory transmission type code."
+	case "transmission_serial":
+		prop["description"] = "Original transmission serial number."
+	case "drive_type":
+		prop["description"] = "Original drive layout."
+	case "axle_code":
+		prop["description"] = "Factory axle or differential code."
+	case "paint_name":
+		prop["description"] = "Factory exterior paint name, independent of display color."
+	case "paint_code":
+		prop["description"] = "Factory exterior paint code."
+	case "interior_trim":
+		prop["description"] = "Factory interior trim."
+	case "interior_trim_code":
+		prop["description"] = "Factory interior trim code."
+	case "roof_color":
+		prop["description"] = "Original roof or convertible top color."
+	case "roof_code":
+		prop["description"] = "Factory roof or convertible top code."
+	}
+}
+
+func TestVehicleBuildDetails(t *testing.T) {
+	t.Parallel()
+	h, _, tech, editor := historyFixture(t)
+	const details = `{"display_name":"Van","model_year":2022,"generation_code":"V2","body_style":"panel","original_market":"GB",` +
+		`"build_year":2021,"build_month":12,"steering_position":"Right","brake_package":"HD","option_codes":"001\n021",` +
+		`"engine":"I4","engine_code":"E4","engine_serial":"private","displacement_cc":1998,"fuel_type":"petrol",` +
+		`"transmission":"6-speed","transmission_code":"M6","transmission_serial":"007","drive_type":"AWD","axle_code":"A",` +
+		`"paint_name":"Blue","paint_code":"031","interior_trim":"Grey","interior_trim_code":"C1","roof_color":"White","roof_code":"02"}`
+	path := fleetPath + "/" + createdID(t, h, fleetPath, tech, testKey, details)
+	if retry := createdID(t, h, fleetPath, tech, testKey, details); path != fleetPath+"/"+retry {
+		t.Fatal("create retry lost vehicle identity")
+	}
+	request(t, h, 409, "POST", fleetPath, tech, testKey, strings.Replace(details, "1998", "1999", 1))
+	check := func(want string) string {
+		t.Helper()
+		r := request(t, h, 200, "GET", path, editor, "", "")
+		if strings.TrimSpace(r.Body.String()) != want {
+			t.Fatal("vehicle build details did not round trip")
+		}
+		return r.Header().Get("ETag")
+	}
+	tag := check(details)
+	fleet := request(t, h, 200, "GET", fleetPath, tech, "", "").Body.String()
+	if !strings.Contains(fleet, `"generation_code":"V2"`) || strings.Contains(fleet, "private") || strings.Contains(fleet, "paint_code") {
+		t.Fatal("expected only generation in fleet summary")
+	}
+	for _, invalid := range []string{
+		`"build_year":0`, `"build_year":10000`, `"build_month":1`, `"build_year":2000,"build_month":0`,
+		`"build_year":2000,"build_month":13`, `"displacement_cc":0`, `"displacement_cc":-1`,
+	} {
+		request(t, h, 422, "PUT", path, editor, tag, `{"display_name":"Van",`+invalid+`}`)
+	}
+	const yearOnly = `{"display_name":"Van","build_year":2021}`
+	request(t, h, 204, "PUT", path, editor, tag, yearOnly)
+	next := check(yearOnly)
+	request(t, h, 412, "PUT", path, tech, tag, details)
+	request(t, h, 204, "PUT", path, tech, next, details)
+	check(details)
+}
+
 func request(t *testing.T, handler http.Handler, status int, method, path, token, condition, body string) *httptest.ResponseRecorder {
 	t.Helper()
 	r := httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))

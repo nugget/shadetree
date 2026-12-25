@@ -4120,6 +4120,54 @@
               "null"
             ]
           },
+          "axle_code": {
+            "description": "Factory axle or differential code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "body_style": {
+            "description": "Factory body style.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brake_package": {
+            "description": "Factory brake package.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "build_month": {
+            "description": "Month of manufacture, from 1 to 12 when the build year is known.",
+            "maximum": 12,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "build_year": {
+            "description": "Calendar year of manufacture, independent of model year.",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "displacement_cc": {
+            "description": "Total factory engine displacement in cubic centimeters.",
+            "format": "int32",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "display_color": {
             "description": "Opaque sRGB color for charts and icons, such as #2764b2. Writes accept either case. Reads use lowercase.",
             "pattern": "^#[0-9A-Fa-f]{6}$",
@@ -4133,9 +4181,65 @@
             "minLength": 1,
             "type": "string"
           },
+          "drive_type": {
+            "description": "Original drive layout.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engine": {
+            "description": "Factory engine description or family.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engine_code": {
+            "description": "Factory engine type code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engine_serial": {
+            "description": "Original engine serial number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "first_in_service_on": {
             "description": "First day in service. This may precede acquisition. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fuel_type": {
+            "description": "Original fuel or energy source.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "generation_code": {
+            "description": "Manufacturer designation for the generation or chassis series.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "interior_trim": {
+            "description": "Factory interior trim.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "interior_trim_code": {
+            "description": "Factory interior trim code.",
             "type": [
               "string",
               "null"
@@ -4182,6 +4286,34 @@
               "null"
             ]
           },
+          "option_codes": {
+            "description": "Factory option codes as printed, including leading zeros and line breaks.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "original_market": {
+            "description": "Market for which the vehicle was built.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paint_code": {
+            "description": "Factory exterior paint code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paint_name": {
+            "description": "Factory exterior paint name, independent of display color.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "plate": {
             "type": [
               "string",
@@ -4191,6 +4323,48 @@
           "retired_on": {
             "description": "First day outside the active fleet, using the workshop calendar. Must be on or after acquisition.",
             "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "roof_code": {
+            "description": "Factory roof or convertible top code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "roof_color": {
+            "description": "Original roof or convertible top color.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steering_position": {
+            "description": "Original steering position.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transmission": {
+            "description": "Factory transmission description.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transmission_code": {
+            "description": "Factory transmission type code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transmission_serial": {
+            "description": "Original transmission serial number.",
             "type": [
               "string",
               "null"
@@ -5299,6 +5473,24 @@
           "description": {
             "type": "string"
           },
+          "indicator": {
+            "description": "Shared dashboard symbol. Omit both indicator fields for the service wrench.",
+            "enum": [
+              "oil",
+              "brakes",
+              "tires",
+              "battery",
+              "coolant",
+              "air_filter"
+            ],
+            "type": "string"
+          },
+          "indicator_png": {
+            "contentEncoding": "base64",
+            "contentMediaType": "image/png",
+            "description": "Custom lamp instead of indicator. Supply a base64 square PNG up to 64 pixels wide with transparency or dark ink on white. Only the monochrome mask is kept.",
+            "type": "string"
+          },
           "name": {
             "minLength": 1,
             "type": "string"
@@ -5391,6 +5583,36 @@
             "format": "date",
             "type": "string"
           },
+          "first_interval_odometer": {
+            "description": "Rolling interval measured from zero in distance_unit. Used only to check for missing history when there is no baseline.",
+            "exclusiveMaximum": 10000000000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "first_interval_on": {
+            "description": "First day in service plus the rolling interval. Used only to check for missing history when there is no baseline.",
+            "format": "date",
+            "type": "string"
+          },
+          "indicator": {
+            "description": "Shared dashboard symbol. Omit both indicator fields for the service wrench.",
+            "enum": [
+              "oil",
+              "brakes",
+              "tires",
+              "battery",
+              "coolant",
+              "air_filter"
+            ],
+            "type": "string"
+          },
+          "indicator_png": {
+            "contentEncoding": "base64",
+            "contentMediaType": "image/png",
+            "description": "Custom lamp instead of indicator. Supply a base64 square PNG up to 64 pixels wide with transparency or dark ink on white. Only the monochrome mask is kept.",
+            "type": "string"
+          },
           "observed_on": {
             "description": "Local calendar day at the vehicle.",
             "format": "date",
@@ -5401,6 +5623,20 @@
             "format": "int64",
             "minimum": 1,
             "type": "integer"
+          },
+          "projected_history_gap": {
+            "description": "True when the projection passes a limit that is still within the first interval today. Check for missing work. Neither status counts as due.",
+            "type": "boolean"
+          },
+          "projected_status": {
+            "description": "Status at projected_on with the requested extra travel. The targets and evidence stay fixed.",
+            "enum": [
+              "overdue",
+              "due",
+              "upcoming",
+              "unknown"
+            ],
+            "type": "string"
           },
           "reading": {
             "exclusiveMaximum": 10000000000,
@@ -5454,6 +5690,10 @@
             "format": "uuid",
             "type": "string"
           },
+          "within_first_interval": {
+            "description": "True when a rolling rule lacks a credit, anchor and explicit first limits, and every configured interval can be checked from new and is still within its limit. Status remains unknown.",
+            "type": "boolean"
+          },
           "work_record_id": {
             "format": "uuid",
             "type": "string"
@@ -5475,6 +5715,16 @@
       "ServiceReminders": {
         "additionalProperties": false,
         "properties": {
+          "as_of": {
+            "description": "Workshop day in the configured site time zone, or UTC when unset.",
+            "format": "date",
+            "type": "string"
+          },
+          "projected_on": {
+            "description": "Workshop day advanced by the requested months. Present for nonzero time or travel, even if reminders is empty.",
+            "format": "date",
+            "type": "string"
+          },
           "reminders": {
             "items": {
               "$ref": "#/components/schemas/ServiceReminder"
@@ -5483,7 +5733,8 @@
           }
         },
         "required": [
-          "reminders"
+          "reminders",
+          "as_of"
         ],
         "type": "object"
       },
@@ -6905,6 +7156,36 @@
             "format": "date",
             "type": "string"
           },
+          "axle_code": {
+            "description": "Factory axle or differential code.",
+            "type": "string"
+          },
+          "body_style": {
+            "description": "Factory body style.",
+            "type": "string"
+          },
+          "brake_package": {
+            "description": "Factory brake package.",
+            "type": "string"
+          },
+          "build_month": {
+            "description": "Month of manufacture, from 1 to 12 when the build year is known.",
+            "maximum": 12,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "build_year": {
+            "description": "Calendar year of manufacture, independent of model year.",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "displacement_cc": {
+            "description": "Total factory engine displacement in cubic centimeters.",
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          },
           "display_color": {
             "description": "Opaque sRGB color for charts and icons, such as #2764b2. Writes accept either case. Reads use lowercase.",
             "pattern": "^#[0-9a-f]{6}$",
@@ -6915,9 +7196,41 @@
             "minLength": 1,
             "type": "string"
           },
+          "drive_type": {
+            "description": "Original drive layout.",
+            "type": "string"
+          },
+          "engine": {
+            "description": "Factory engine description or family.",
+            "type": "string"
+          },
+          "engine_code": {
+            "description": "Factory engine type code.",
+            "type": "string"
+          },
+          "engine_serial": {
+            "description": "Original engine serial number.",
+            "type": "string"
+          },
           "first_in_service_on": {
             "description": "First day in service. This may precede acquisition.",
             "format": "date",
+            "type": "string"
+          },
+          "fuel_type": {
+            "description": "Original fuel or energy source.",
+            "type": "string"
+          },
+          "generation_code": {
+            "description": "Manufacturer designation for the generation or chassis series.",
+            "type": "string"
+          },
+          "interior_trim": {
+            "description": "Factory interior trim.",
+            "type": "string"
+          },
+          "interior_trim_code": {
+            "description": "Factory interior trim code.",
             "type": "string"
           },
           "make": {
@@ -6955,6 +7268,22 @@
             ],
             "type": "string"
           },
+          "option_codes": {
+            "description": "Factory option codes as printed, including leading zeros and line breaks.",
+            "type": "string"
+          },
+          "original_market": {
+            "description": "Market for which the vehicle was built.",
+            "type": "string"
+          },
+          "paint_code": {
+            "description": "Factory exterior paint code.",
+            "type": "string"
+          },
+          "paint_name": {
+            "description": "Factory exterior paint name, independent of display color.",
+            "type": "string"
+          },
           "plate": {
             "type": "string"
           },
@@ -6963,9 +7292,33 @@
             "format": "date",
             "type": "string"
           },
+          "roof_code": {
+            "description": "Factory roof or convertible top code.",
+            "type": "string"
+          },
+          "roof_color": {
+            "description": "Original roof or convertible top color.",
+            "type": "string"
+          },
+          "steering_position": {
+            "description": "Original steering position.",
+            "type": "string"
+          },
           "thumbnail_attachment_id": {
             "description": "ID of an active attachment directly on this vehicle. Select a JPEG or PNG up to 2 MiB and 1024 pixels on each side.",
             "format": "uuid",
+            "type": "string"
+          },
+          "transmission": {
+            "description": "Factory transmission description.",
+            "type": "string"
+          },
+          "transmission_code": {
+            "description": "Factory transmission type code.",
+            "type": "string"
+          },
+          "transmission_serial": {
+            "description": "Original transmission serial number.",
             "type": "string"
           },
           "trim": {
@@ -6986,6 +7339,10 @@
       "VehicleOverview": {
         "additionalProperties": false,
         "properties": {
+          "acquired_on": {
+            "format": "date",
+            "type": "string"
+          },
           "as_of": {
             "description": "Workshop day in the configured site time zone, or UTC when unset.",
             "format": "date",
@@ -7007,6 +7364,12 @@
             "format": "date",
             "type": "string"
           },
+          "distance_owned": {
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
           "last_work_on": {
             "format": "date",
             "type": "string"
@@ -7019,11 +7382,33 @@
             "format": "date",
             "type": "string"
           },
+          "open_work_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "open_work_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "open_work_summary": {
+            "type": "string"
+          },
           "reading": {
             "exclusiveMaximum": 10000000000,
             "minimum": 0,
             "multipleOf": 0.0001,
             "type": "number"
+          },
+          "registration_warning_days": {
+            "description": "Calendar days before renew_by when remind_on is absent. Zero means the day itself.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "remind_on": {
+            "description": "Optional date to begin reminders. Otherwise use registration_warning_days from /site/settings when set, then the client's lead time.",
+            "format": "date",
+            "type": "string"
           },
           "renew_by": {
             "description": "Deadline through confirmed renewals up to a recorded gap. A missing start can extend the deadline without proving coverage. Check coverage_status.",
@@ -7046,6 +7431,7 @@
         },
         "required": [
           "as_of",
+          "open_work_count",
           "squawks"
         ],
         "type": "object"
@@ -7074,6 +7460,54 @@
               "null"
             ]
           },
+          "axle_code": {
+            "description": "Factory axle or differential code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "body_style": {
+            "description": "Factory body style.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "brake_package": {
+            "description": "Factory brake package.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "build_month": {
+            "description": "Month of manufacture, from 1 to 12 when the build year is known.",
+            "maximum": 12,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "build_year": {
+            "description": "Calendar year of manufacture, independent of model year.",
+            "maximum": 9999,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "displacement_cc": {
+            "description": "Total factory engine displacement in cubic centimeters.",
+            "format": "int32",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "display_color": {
             "description": "Opaque sRGB color for charts and icons, such as #2764b2. Writes accept either case. Reads use lowercase.",
             "pattern": "^#[0-9A-Fa-f]{6}$",
@@ -7087,9 +7521,65 @@
             "minLength": 1,
             "type": "string"
           },
+          "drive_type": {
+            "description": "Original drive layout.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engine": {
+            "description": "Factory engine description or family.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engine_code": {
+            "description": "Factory engine type code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "engine_serial": {
+            "description": "Original engine serial number.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "first_in_service_on": {
             "description": "First day in service. This may precede acquisition. Use 1885 through tomorrow on the workshop calendar.",
             "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fuel_type": {
+            "description": "Original fuel or energy source.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "generation_code": {
+            "description": "Manufacturer designation for the generation or chassis series.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "interior_trim": {
+            "description": "Factory interior trim.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "interior_trim_code": {
+            "description": "Factory interior trim code.",
             "type": [
               "string",
               "null"
@@ -7152,6 +7642,34 @@
               "null"
             ]
           },
+          "option_codes": {
+            "description": "Factory option codes as printed, including leading zeros and line breaks.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "original_market": {
+            "description": "Market for which the vehicle was built.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paint_code": {
+            "description": "Factory exterior paint code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paint_name": {
+            "description": "Factory exterior paint name, independent of display color.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "plate": {
             "type": [
               "string",
@@ -7166,9 +7684,51 @@
               "null"
             ]
           },
+          "roof_code": {
+            "description": "Factory roof or convertible top code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "roof_color": {
+            "description": "Original roof or convertible top color.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "steering_position": {
+            "description": "Original steering position.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "thumbnail_attachment_id": {
             "description": "ID of an active attachment directly on this vehicle. Select a JPEG or PNG up to 2 MiB and 1024 pixels on each side.",
             "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transmission": {
+            "description": "Factory transmission description.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transmission_code": {
+            "description": "Factory transmission type code.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "transmission_serial": {
+            "description": "Original transmission serial number.",
             "type": [
               "string",
               "null"
@@ -7209,6 +7769,10 @@
           "display_name": {
             "description": "Include at least one non-space character.",
             "minLength": 1,
+            "type": "string"
+          },
+          "generation_code": {
+            "description": "Manufacturer designation for the generation or chassis series.",
             "type": "string"
           },
           "id": {
@@ -10791,6 +11355,7 @@
                       "id": "01947b6a-cb00-7000-8000-000000000001",
                       "display_name": "Workshop van",
                       "model_year": 2022,
+                      "generation_code": "V2",
                       "odometer_unit": "km",
                       "display_color": "#2764b2",
                       "thumbnail_attachment_id": "01947b6a-cb00-7000-8000-000000000091",
@@ -10853,6 +11418,13 @@
               "example": {
                 "display_name": "Workshop van",
                 "model_year": 2022,
+                "generation_code": "V2",
+                "build_year": 2021,
+                "build_month": 12,
+                "engine_code": "E4",
+                "displacement_cc": 1998,
+                "paint_name": "Ocean blue",
+                "paint_code": "031",
                 "odometer_unit": "km",
                 "display_color": "#2764b2"
               }
@@ -10956,6 +11528,13 @@
                 "example": {
                   "display_name": "Workshop van",
                   "model_year": 2022,
+                  "generation_code": "V2",
+                  "build_year": 2021,
+                  "build_month": 12,
+                  "engine_code": "E4",
+                  "displacement_cc": 1998,
+                  "paint_name": "Ocean blue",
+                  "paint_code": "031",
                   "odometer_unit": "km",
                   "acquired_on": "2025-01-18",
                   "notes": "Spare key in the office.",
@@ -11026,6 +11605,13 @@
               "example": {
                 "display_name": "Workshop van",
                 "model_year": 2022,
+                "generation_code": "V2",
+                "build_year": 2021,
+                "build_month": 12,
+                "engine_code": "E4",
+                "displacement_cc": 1998,
+                "paint_name": "Ocean blue",
+                "paint_code": "031",
                 "odometer_unit": "km",
                 "acquired_on": "2025-01-18",
                 "notes": "Spare key in the workshop.",
@@ -16725,7 +17311,8 @@
               },
               "example": {
                 "name": "Oil change",
-                "description": "Replace oil and filter"
+                "description": "Replace oil and filter",
+                "indicator": "oil"
               }
             }
           }
@@ -16826,7 +17413,8 @@
                 },
                 "example": {
                   "name": "Oil change",
-                  "description": "Replace oil and filter"
+                  "description": "Replace oil and filter",
+                  "indicator": "oil"
                 }
               }
             }
@@ -16892,7 +17480,8 @@
               },
               "example": {
                 "name": "Engine oil change",
-                "description": "Replace oil and filter"
+                "description": "Replace oil and filter",
+                "indicator": "oil"
               }
             }
           }
@@ -21148,8 +21737,60 @@
           "Service schedules"
         ],
         "summary": "Check fleet service reminders",
-        "description": "One entry per enabled rule on an active vehicle and service, excluding completed one-time work. Either limit can make work due or overdue. Unknown means a comparison lacks evidence and no known limit is due. Use as_of and observed_on to judge freshness. Sorted by vehicle name and ID, service name and schedule ID.\n\nMinimum role is **viewer**.",
+        "description": "One entry per enabled rule on an active vehicle and service, excluding completed one-time work. Either limit can make work due or overdue. Unknown means a comparison lacks evidence and no known limit is due. An unknown rolling reminder with within_first_interval needs no history check yet. Look for projected_history_gap when planning travel. Use as_of and observed_on to judge freshness. Filter by vehicle_id or compare the current status with projected_status after adding months and travel to each vehicle. Only the comparison changes. No work or readings are added. Sorted by vehicle name and ID, service name and schedule ID.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "vehicle_id",
+            "in": "query",
+            "required": false,
+            "example": "01947b6a-cb00-7000-8000-000000000001",
+            "description": "Limit results to one vehicle.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "example": 6,
+            "description": "Whole months after the workshop day, clamped to month end.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1200,
+              "default": 0
+            }
+          },
+          {
+            "name": "distance",
+            "in": "query",
+            "required": false,
+            "example": 18000,
+            "description": "Additional whole units of travel. Supply unit with distance.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "unit",
+            "in": "query",
+            "required": false,
+            "example": "mi",
+            "description": "Travel unit. Omit when distance is absent.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mi",
+                "km"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Check fleet service reminders.",
@@ -21159,6 +21800,8 @@
                   "$ref": "#/components/schemas/ServiceReminders"
                 },
                 "example": {
+                  "as_of": "2026-06-15",
+                  "projected_on": "2026-12-15",
                   "reminders": [
                     {
                       "service_schedule_id": "01947b6a-cb00-7000-8000-000000000040",
@@ -21177,7 +21820,28 @@
                       "distance_unit": "mi",
                       "status": "upcoming",
                       "occurrence": 2,
-                      "due_odometer": 50000
+                      "due_odometer": 50000,
+                      "indicator": "oil",
+                      "projected_status": "overdue"
+                    },
+                    {
+                      "service_schedule_id": "01947b6a-cb00-7000-8000-000000000041",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "display_name": "Example",
+                      "service_id": "01947b6a-cb00-7000-8000-000000000021",
+                      "service_name": "Transmission service",
+                      "source": "owner",
+                      "schedule_kind": "rolling",
+                      "as_of": "2026-06-15",
+                      "reading": 32010,
+                      "unit": "mi",
+                      "observed_on": "2026-06-14",
+                      "distance_unit": "mi",
+                      "status": "unknown",
+                      "first_interval_odometer": 45000,
+                      "within_first_interval": true,
+                      "projected_status": "unknown",
+                      "projected_history_gap": true
                     }
                   ]
                 }
@@ -22348,7 +23012,7 @@
           "Vehicles"
         ],
         "summary": "Read the current vehicle state and active squawks",
-        "description": "Current odometer when unambiguous, latest completed work date, registration coverage when applicable, and open squawks including closed reports with unreleased holds.\n\nMinimum role is **viewer**.",
+        "description": "Current odometer when unambiguous, latest completed work date, registration coverage and open squawks including closed reports with unreleased holds. A renewal deadline includes the term's remind_on or, if absent, the workshop's registration_warning_days when configured.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -22374,8 +23038,12 @@
                 "example": {
                   "as_of": "2026-02-06",
                   "last_work_on": "2026-01-03",
-                  "coverage_status": "no_record",
-                  "squawks": []
+                  "coverage_status": "current",
+                  "current_expires_on": "2026-02-28",
+                  "renew_by": "2026-02-28",
+                  "registration_warning_days": 30,
+                  "squawks": [],
+                  "open_work_count": 0
                 }
               }
             }

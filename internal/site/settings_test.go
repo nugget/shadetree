@@ -3,10 +3,40 @@ package site
 import (
 	"bytes"
 	"image"
+	"image/color"
 	"image/png"
 	"strings"
 	"testing"
 )
+
+func TestOpaqueIndicator(t *testing.T) {
+	t.Parallel()
+	src := image.NewGray(image.Rect(0, 0, 3, 3))
+	src.SetGray(0, 0, color.Gray{Y: 255})
+	src.SetGray(1, 1, color.Gray{Y: 160})
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, src); err != nil {
+		t.Fatal(err)
+	}
+	mask, err := PrepareIndicator(buf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := png.Decode(bytes.NewReader(mask))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []uint32{0, 95, 255} {
+		_, _, _, alpha := img.At(i, i).RGBA()
+		if alpha != want*257 {
+			t.Errorf("alpha at %d = %d, want %d", i, alpha, want*257)
+		}
+	}
+	again, err := PrepareIndicator(mask)
+	if err != nil || !bytes.Equal(again, mask) {
+		t.Errorf("replacing a service changed the indicator mask: %v", err)
+	}
+}
 
 func TestSettings(t *testing.T) {
 	t.Parallel()

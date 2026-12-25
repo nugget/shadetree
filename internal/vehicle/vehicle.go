@@ -31,6 +31,7 @@ type Summary struct {
 	DisplayColor          *string      `json:"display_color,omitempty"`
 	ThumbnailAttachmentID *pgtype.UUID `json:"thumbnail_attachment_id,omitempty"`
 	ThumbnailMediaID      *pgtype.UUID `json:"thumbnail_media_id,omitempty"`
+	GenerationCode        *string      `json:"generation_code,omitempty"`
 }
 
 // Vehicle holds the writable profile of a physical vehicle. Only DisplayName
@@ -45,6 +46,11 @@ type Summary struct {
 // independent of paint. Writes accept either case and reads use lowercase.
 // ThumbnailAttachmentID selects an image attached directly to this
 // vehicle after creation. Clients choose the icon shape.
+//
+// Build details describe the factory configuration. Record later changes
+// with the work that made them. BuildYear can stand alone. BuildMonth
+// is 1 to 12 and requires a year. DisplacementCC is the total engine
+// displacement in cubic centimeters. Codes and serials retain leading zeros.
 type Vehicle struct {
 	DisplayName        string       `json:"display_name"`
 	VehicleType        *string      `json:"vehicle_type,omitempty"`
@@ -65,6 +71,31 @@ type Vehicle struct {
 
 	DisplayColor          *string      `json:"display_color,omitempty"`
 	ThumbnailAttachmentID *pgtype.UUID `json:"thumbnail_attachment_id,omitempty"`
+
+	GenerationCode     *string `json:"generation_code,omitempty"`
+	BodyStyle          *string `json:"body_style,omitempty"`
+	OriginalMarket     *string `json:"original_market,omitempty"`
+	BuildYear          *int16  `json:"build_year,omitempty"`
+	BuildMonth         *int16  `json:"build_month,omitempty"`
+	SteeringPosition   *string `json:"steering_position,omitempty"`
+	BrakePackage       *string `json:"brake_package,omitempty"`
+	OptionCodes        *string `json:"option_codes,omitempty"`
+	Engine             *string `json:"engine,omitempty"`
+	EngineCode         *string `json:"engine_code,omitempty"`
+	EngineSerial       *string `json:"engine_serial,omitempty"`
+	DisplacementCC     *int32  `json:"displacement_cc,omitempty"`
+	FuelType           *string `json:"fuel_type,omitempty"`
+	Transmission       *string `json:"transmission,omitempty"`
+	TransmissionCode   *string `json:"transmission_code,omitempty"`
+	TransmissionSerial *string `json:"transmission_serial,omitempty"`
+	DriveType          *string `json:"drive_type,omitempty"`
+	AxleCode           *string `json:"axle_code,omitempty"`
+	PaintName          *string `json:"paint_name,omitempty"`
+	PaintCode          *string `json:"paint_code,omitempty"`
+	InteriorTrim       *string `json:"interior_trim,omitempty"`
+	InteriorTrimCode   *string `json:"interior_trim_code,omitempty"`
+	RoofColor          *string `json:"roof_color,omitempty"`
+	RoofCode           *string `json:"roof_code,omitempty"`
 }
 
 // Validate checks profile fields, including the six hexadecimal digits of
@@ -72,6 +103,15 @@ type Vehicle struct {
 func (v Vehicle) Validate() error {
 	if strings.TrimSpace(v.DisplayName) == "" {
 		return validation.Error("vehicle needs a display name")
+	}
+	if v.BuildYear != nil && (*v.BuildYear < 1 || *v.BuildYear > 9999) {
+		return validation.Error("build year must be between 1 and 9999")
+	}
+	if v.BuildMonth != nil && (v.BuildYear == nil || *v.BuildMonth < 1 || *v.BuildMonth > 12) {
+		return validation.Error("build month must be between 1 and 12 and needs a build year")
+	}
+	if v.DisplacementCC != nil && *v.DisplacementCC <= 0 {
+		return validation.Error("engine displacement must be positive")
 	}
 	if v.OdometerUnit != nil && !validUnit(*v.OdometerUnit) {
 		return validation.Error("expected odometer unit must be mi or km")

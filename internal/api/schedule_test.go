@@ -18,7 +18,7 @@ const (
 func fleetReminders(t *testing.T, h http.Handler, token string) map[string]store.ServiceReminder {
 	t.Helper()
 	body := request(t, h, 200, "GET", remindersPath, token, "", "").Body.Bytes()
-	var page remindersResponse
+	var page store.ReminderPage
 	if err := json.Unmarshal(body, &page); err != nil || page.Reminders == nil {
 		t.Fatalf("missing reminders: %v", err)
 	}

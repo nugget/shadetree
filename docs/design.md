@@ -94,6 +94,10 @@ keep the original event IDs and move participation into `event_vehicles`.
 [Event readings](../internal/database/migrations/0028_event_odometer_readings.sql)
 preserve the checkpoint roles in `event_odometer_readings` and add an
 optional origin to each independent reading.
+[Service indicators](../internal/database/migrations/0029_service_indicators.sql)
+give each service an optional built-in symbol or custom lamp mask.
+[Vehicle details](../internal/database/migrations/0030_vehicle_details.sql)
+add optional factory specifications without rewriting imported names or notes.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -385,10 +389,12 @@ white `--on-accent` text, whichever has higher contrast. The settings
 preview applies the same rule locally to the save button. Vehicle colors
 and status indicators stay independent of the workshop accent.
 
-A vehicle's display color surrounds its fleet tile image
-and tints its picker row. The picker chooses text colors against the
-blended row background. A check identifies the current destination
-independently of color.
+A vehicle's display color frames its thumbnail and tints its picker row
+and dashboard banner. The banner shares the picker's authenticated image
+request. If the image is unavailable, the banner shows racing stripes.
+The lamp strip keeps its own warning colors. The picker chooses text
+colors against the blended row background. A check identifies the
+current destination independently of color.
 
 The [shared stylesheet](../internal/api/app/styles.css) orders the cascade
 in three layers. `base` sets named colors, type, spacing and native control
@@ -665,6 +671,23 @@ browser before shipping an update.
 All roles can read profiles. Members and administrators can create and
 replace them. Profiles include private identifiers and notes. Keep them out of logs. Vehicle profiles have no DELETE route.
 
+The garage name (`display_name`) is independent of model year, marque
+(`make`), model, trim and generation. The dashboard, fleet and picker
+use those fields for a second line. Of the new factory details, only
+`generation_code` appears in the fleet summary. Keep the factory build
+on the profile and record later modifications as dated work. An original
+brake package alone cannot identify the parts fitted today.
+
+Use `build_year` for the calendar year of manufacture. Add `build_month`
+only when known. Keep option codes, paint codes and component serials
+as text, including leading zeros. Use whole cubic centimeters for
+`displacement_cc`. Leave unknown values unset.
+
+At `/app/vehicle/{id}/edit`, members and administrators edit one draft
+across sections. Save from the full GET and its ETag. Keep untouched fields,
+including the two odometer checkpoint links. If the dashboard has an
+unfinished note or file upload, open the editor in a separate tab.
+
 - `POST /api/v1/vehicles` creates a profile. Supply a new nonzero UUID in
   `Idempotency-Key` for each logical creation. A display name is sufficient,
   for example `{"display_name":"Example trailer"}`. A successful request
@@ -705,16 +728,15 @@ in the client so different charts can share the same base color.
 
 The workshop and vehicle editors share a color field. Its text input
 distinguishes an empty value from black. Clearing an accent restores the
-workshop default. Clearing a display color removes it. **Edit color**
-reads the full vehicle and replaces it with its current ETag, changing
-only `display_color`. The picker updates in place to preserve work in
-other forms on the page.
+workshop default. Clearing a display color leaves `paint_name` and
+`paint_code` intact.
 
-In the browser, **Set thumbnail** creates a separate attachment named
-`thumbnail.png`. The browser keeps both retry keys until the crop is
-attached. It checks the selection against the current vehicle profile
-before replacing it. A failed profile update can leave the crop attached
-without changing the picker. Replacing a thumbnail keeps the earlier file.
+**Use crop** stages the thumbnail locally. **Save changes** checks the
+profile version before uploading and attaching `thumbnail.png`. The
+browser keeps both retry keys until the crop is attached. A failed
+profile update can leave the crop attached without changing the picker.
+After a lost PUT response, retry checks every field against the submitted
+profile before accepting the change. Replacing a thumbnail keeps the earlier file.
 
 To choose an attachment through the API, follow these steps.
 
@@ -768,9 +790,21 @@ All roles can read both endpoints for an active or retired vehicle.
 
 `GET /api/v1/vehicles/{id}/overview` reports the workshop day, the
 [current odometer](#current-odometer), the last completed work date
-through that day and registration coverage. Retired
-vehicles have no renewal projection. The vehicle's active squawks use
+through that day and registration coverage. For a known [renewal
+deadline](#registration-renewals), the overview includes the term's
+`remind_on` or, when absent, the configured `registration_warning_days`.
+Retired vehicles have no renewal projection. The vehicle's active squawks use
 the fleet queue order and include closed requests with unreleased holds.
+The overview counts open visits and gives the ID and summary of the most
+recently filed one. For an active vehicle, `distance_owned` subtracts the
+linked acquisition reading from the current odometer. The readings must
+use the same unit, be in date order and show no decrease. Neither can be
+synthetic. The overview never substitutes the oldest reading for acquisition.
+
+The vehicle page groups adjacent fillups within the latest page of
+activity. Each group expands in place. Every record keeps its own timeline
+entry. The browser stores the icon-only display choice for this workshop
+alongside the picker tint. Neither setting contains vehicle or account data.
 
 `GET /api/v1/vehicles/{id}/activity` combines work records, events,
 measurement sets, squawks, logbook entries, odometer readings, fillups,
@@ -972,6 +1006,10 @@ precedes the start. A term's `plate` records what the document shows
 and leaves the profile unchanged. Keep the total `cost` and original
 `currency` when known. [Attach the receipt](#media-and-attachments)
 using the new `registration_id`.
+
+The dashboard's plate symbol means **vehicle registration**. A multi-year
+specialty plate purchase cannot establish registration coverage for those
+years. Keep any plate fee on the renewal receipt in the registration total.
 
 Read `GET /api/v1/registrations/{id}` using a history ID, the
 `current_registration_id` or the `renewal_registration_id` from the
@@ -1279,6 +1317,23 @@ for an external provider. Append `/{id}` to read or replace one active
 entry. Renaming it changes the label everywhere. An administrator can
 retire it with DELETE.
 
+The service owns its optional dashboard symbol. Its schedules determine
+which vehicles show reminders and when they light up. Set `indicator` to
+`oil`, `brakes`, `tires`, `battery`, `coolant` or `air_filter` to group
+reminders under a built-in lamp. Omit both symbol fields for the shared
+service wrench. A shared lamp keeps separate deadlines and credits for
+each rule. A current deadline takes priority over a projected one.
+If neither is reached, an unexplained gap in service history lights the
+lamp amber with a question mark. A missing visit within the first interval
+is expected. Only `due` and `overdue` rules count as due.
+
+For a separate lamp, send `indicator_png` alone as a base64-encoded square
+PNG up to 64 pixels wide. Shadetree keeps only a monochrome mask. It uses
+the alpha channel for transparent images and darkness for opaque images.
+The saved shape must have both visible ink and clear space. The catalog
+is workshop-wide. A service with an interval on just one vehicle is still
+available when recording work on another vehicle.
+
 The technician directory uses the account display name or, when blank,
 the username. Disabled accounts stay visible for attribution. The
 directory exposes no preferences, tokens or account administration.
@@ -1551,6 +1606,44 @@ applicable limits can be checked, or `unknown` when evidence is missing.
 See [current odometer](#current-odometer) for conflicting readings.
 A rolling rule with no completed work needs explicit first limits or an
 anchor to establish a first cycle. An incomplete archive alone cannot do that.
+
+Without that baseline, the deadline stays `unknown`. Shadetree sets
+`within_first_interval` when every configured interval can be checked
+from new and none has been exceeded. Compare the total odometer with
+`interval_distance` and count `interval_months` from `first_in_service_on`.
+The reminder reports the known limits as `first_interval_odometer` and
+`first_interval_on` so a projection can detect changes to either limit.
+At the exact limit the lamp stays dark. A missing required reading or date
+leaves the question mark visible. This exception never applies to a
+credited visit with a missing meter reading.
+
+### Look ahead
+
+Use `GET /api/v1/service-reminders?months=3&distance=2500&unit=mi` to
+compare today's reminders with those after three months and 2,500 miles.
+Add `vehicle_id` to limit either view to one car. A filter with no matching
+active rules returns an empty list. Time and travel are independent.
+Supply whole `months` from 0 to 1200 and whole `distance` from 0 to
+2147483647. Supply `unit` (`mi` or `km`) exactly when supplying distance.
+
+The response gives the workshop day in `as_of` and, for nonzero time or
+travel, the comparison date in `projected_on`. These dates let the vehicle
+page check registration renewal even when `reminders` is empty. The plate
+compares both dates with the same warning date and `renew_by` from the
+overview. The browser defaults to 30 days of warning. Reaching the warning
+date lights the plate. Only reaching the deadline counts as newly due.
+Each reminder retains its current `as_of` and `status` and adds
+`projected_status` for a nonzero projection. If a vehicle still within its
+first interval passes either limit, `projected_history_gap` lights the
+question mark. Both statuses remain `unknown`.
+[Schedule.Project](../internal/work/deadline.go) compares the same targets
+twice. It advances the workshop day, clamping to the end of a short month,
+and adds travel to the latest known reading. A missing reading stays
+unknown. The projection never writes a reading, credits work or advances a
+milestone. An overdue service remains overdue. The browser compares the
+recorded fields of every reminder with the original list. If a target,
+credit or other recorded field changes, it keeps the original warnings
+visible and asks the user to reload.
 
 ## Wheels and tires
 

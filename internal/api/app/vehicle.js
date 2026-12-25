@@ -3,7 +3,7 @@ import {onSave} from './forms.js';
 import {calendar, count} from './format.js';
 import {attachment, fileThumbnails, uploadOriginal} from './media.js';
 import {$, creator, element, Notice, read, setStatus, start} from './shell.js';
-import {selectedVehicle, vehicleModel} from './vehicles.js';
+import {selectedVehicle, thumbnail, vehicleModel} from './vehicles.js';
 import {fuelSummary, logLink} from './fuel.js';
 import {activityLoader, overview} from './overview.js';
 import {dashboard} from './dashboard.js';
@@ -118,7 +118,9 @@ start(async (user, preferences) => {
   const data = await selectedVehicle(id, user, preferences.data);
   document.title = data.display_name + ' · ' + $('.brand strong').textContent;
   $('#vehicle').textContent = $('#crumb').textContent = data.display_name;
-  $('.vehicle-sketch').style.setProperty('--vehicle-color', data.display_color || '');
+  const banner = $('.fascia');
+  banner.style.setProperty('--vehicle-color', data.display_color || '');
+  banner.append(thumbnail(data, ''));
   $('#model').textContent = vehicleModel(data);
   const recentActivity = activityLoader(id);
   if (user.role !== 'viewer') {

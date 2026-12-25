@@ -68,29 +68,3 @@
   </svg>
 </template>
 {{end}}
-
-{{define "sketch-wheel"}}
-<circle r="29.5" fill="#13171c" stroke="#7f888e"/><circle r="23.5" fill="#090e12" stroke="#d3dadd"/>
-<circle r="18" fill="#3d444a" stroke="#9ba2a8" stroke-width=".7"/><circle r="15" stroke="#131a22" stroke-dasharray="1.3 3.8"/>
-<path fill="#e7b339" stroke="none" d="M11-10l6 1 2 8-4 9-4 1Z"/>
-<path stroke="#96a2ad" stroke-width="3" d="M0-20V20M-11.8-16.2l23.6 32.4M-19-6.2l38 12.4M-19 6.2l38-12.4M-11.8 16.2l23.6-32.4"/>
-<circle r="5" fill="#14191c"/><circle r="1.9" fill="#b8bdbe"/>
-{{end}}
-
-{{define "vehicle-sketch"}}
-<svg class="vehicle-sketch" viewBox="0 3 400 132" aria-hidden="true">
-  <g stroke-width="1.8" stroke="#cdd6d9" stroke-linecap="round" stroke-linejoin="round" fill="none">
-    <path d="M3 125h392" stroke="#626c79" stroke-width=".85"/>
-    <path d="M11 93 14 82 23 79Q34 62 72 58L110 53 169 21Q188 12 232 14c45 2 79 24 113 36l38 9 7 14-4 5 5 6-3 10-34 3Q353 61 320 61T284 99H116Q116 62 81 62T46 98L10 97Z" fill="currentColor" fill-opacity=".19"/>
-    <path d="M122 53 176 24q13-7 54-5l-12 34zM239 20q43 5 82 30l-94 3z" fill="#11181e"/>
-    <path d="M117 95h166l-4 4H119zm2-13h164v7H120z" stroke="none" fill="currentColor"/>
-    <path d="M120 79h165M16 97h30m310-1h28" stroke="currentColor"/>
-    <path d="M42 93q1-35 39-35t38 35M281 93q3-35 39-35t39 35M124 57l157-3" stroke="#88949a" stroke-width="1"/>
-    <path d="M342 50l-2-11h-12l-4-4h61l-3 4-24 1-4 12m-9-3-3-9h13l-4 10M377 58l-31 1 12 8h29M14 82l26-4M17 86h21l-5 8H12M221 54q1 25-8 39h-88l-2-32 4-7m77 7h11M284 32l28 4 26 11M80 58l30 1 13-3M379 78l-15 6-2 10M366 88h24M34 72q9-10 23-11l-9 8zM28 77l17-4"/>
-    <path d="M138 52v-5l-6-3 3-3 10-1 4 3-2 4-7 1 4 6" fill="currentColor" stroke-width="1.2"/>
-    <path d="M146 70h103l23-6m95 9h19M102 55l12 1" stroke="#a1adb5" stroke-width=".7"/>
-    <g transform="translate(81 94)">{{template "sketch-wheel"}}</g>
-    <g transform="translate(320 94)">{{template "sketch-wheel"}}</g>
-  </g>
-</svg>
-{{end}}

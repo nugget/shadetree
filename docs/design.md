@@ -389,10 +389,12 @@ white `--on-accent` text, whichever has higher contrast. The settings
 preview applies the same rule locally to the save button. Vehicle colors
 and status indicators stay independent of the workshop accent.
 
-A vehicle's display color surrounds its fleet tile image
-and tints its picker row. The picker chooses text colors against the
-blended row background. A check identifies the current destination
-independently of color.
+A vehicle's display color frames its thumbnail and tints its picker row
+and dashboard banner. The banner shares the picker's authenticated image
+request. If the image is unavailable, the banner shows racing stripes.
+The lamp strip keeps its own warning colors. The picker chooses text
+colors against the blended row background. A check identifies the
+current destination independently of color.
 
 The [shared stylesheet](../internal/api/app/styles.css) orders the cascade
 in three layers. `base` sets named colors, type, spacing and native control

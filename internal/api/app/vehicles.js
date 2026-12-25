@@ -25,8 +25,8 @@ export function orderedVehicles(vehicles, user, preferences) {
   return sortVehicles(vehicles, preferences, history);
 }
 
-function thumbnail(vehicle) {
-  const thumb = element('span', [...vehicle.display_name].slice(0, 2).join(''), 'thumb');
+export function thumbnail(vehicle, fallback = [...vehicle.display_name].slice(0, 2).join('')) {
+  const thumb = element('span', fallback, 'thumb');
   thumb.setAttribute('aria-hidden', 'true');
   if (vehicle.thumbnail_media_id) {
     thumb.dataset.media = vehicle.thumbnail_media_id;
@@ -85,7 +85,7 @@ const images = new IntersectionObserver(entries => {
       delete thumb.dataset.media;
     }
     request('media/' + id + '/content').then(response => displayImage(response, copies)).catch(() => {
-      // A withdrawn or unavailable image leaves the initials in place.
+      // A withdrawn or unavailable image leaves the initials or banner stripes in place.
     });
   }
 });

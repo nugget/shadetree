@@ -635,8 +635,14 @@ you can change the default unit for future readings or retire the vehicle
 while keeping its history.
 
 Under **Appearance**, select the swatch or enter a six-digit hex color.
+The display color tints the dashboard banner and frames the thumbnail.
 **Clear color** removes the display color. Neither action changes the paint
-code. Select **Choose thumbnail** or drop a picture on the button, then
+code.
+
+The dashboard uses the same square thumbnail as the fleet and vehicle
+picker. It shows racing stripes if the photo is unavailable. Narrow windows
+hide both the photo and the stripes to leave room for the readings.
+Select **Choose thumbnail** or drop a picture on the button, then
 select **Use crop** to preview it. Saving attaches only the crop. Earlier
 thumbnails remain attached. Use **Add files** to keep the full photograph.
 

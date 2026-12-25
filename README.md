@@ -30,8 +30,9 @@ no per-vehicle permissions.
 - **Check a vehicle.** See its odometer, distance since acquisition when
   known, registration, open work and recent activity. A problem report is
   called a *squawk*. Check whether it still restricts driving after a repair.
-- **Edit a vehicle.** Give it a garage name and preview how it will look
-  in the fleet. [Record factory details](docs/install.md#editing-a-vehicle)
+- **Edit a vehicle.** Preview its garage name in the fleet. Choose a photo
+  and color to recognize it in the picker and on its dashboard.
+  [Record factory details](docs/install.md#editing-a-vehicle)
   such as its engine code, brake package and paint code. Keep later changes
   with the work that made them.
 - **Plan service.** Select a [dashboard lamp](docs/install.md#vehicle-history)

@@ -5,6 +5,42 @@ import {closeCrop, saveCrop, selectImage} from './controls.mjs';
 const brakes = '.lamp[data-key=brakes]';
 const plate = '.lamp[data-key=registration]';
 
+async function checkBannerResize() {
+  await call('Emulation.setDeviceMetricsOverride', {width: 832, height: 960, deviceScaleFactor: 1, mobile: false});
+  if (!await evaluate(`(() => {
+    const banner = document.querySelector('.fascia');
+    const style = getComputedStyle(banner);
+    return !banner.querySelector('.thumb').getClientRects().length &&
+      banner.firstElementChild.offsetWidth === banner.clientWidth - parseFloat(style.paddingInlineStart) -
+        parseFloat(style.paddingInlineEnd);
+  })()`)) throw new Error('Narrow banner kept space for the vehicle artwork');
+  await call('Emulation.setDeviceMetricsOverride', {width: 833, height: 960, deviceScaleFactor: 1, mobile: false});
+  await visible('.fascia .thumb');
+}
+
+async function checkBannerPhoto() {
+  await visible('.fascia .thumb img');
+  await checkBannerResize();
+  if (!await evaluate(`(() => {
+    const banner = document.querySelector('.fascia');
+    const photo = banner.querySelector('.thumb img');
+    return photo.src === document.querySelector('#switcher .thumb img').src &&
+      photo.width === photo.height && photo.width === 144 &&
+      getComputedStyle(photo.parentElement).boxShadow.includes('rgb(121, 77, 225)') &&
+      getComputedStyle(banner).backgroundImage.includes('radial-gradient') &&
+      !getComputedStyle(document.querySelector('#lamps')).getPropertyValue('--vehicle-color');
+  })()`)) throw new Error('Dashboard lost its shared square photo or vehicle tint');
+}
+
+async function checkBannerStripes() {
+  await visible('.fascia .thumb:empty');
+  if (!await evaluate(`(() => {
+    const stripes = document.querySelector('.fascia .thumb');
+    return getComputedStyle(stripes).backgroundImage.includes('linear-gradient') &&
+      stripes.offsetHeight === stripes.parentElement.clientHeight;
+  })()`)) throw new Error('Missing full-height stripes for an unavailable photo');
+}
+
 async function checkLampRows(width, expected) {
   await call('Emulation.setDeviceMetricsOverride', {width, height: 1150, deviceScaleFactor: 1, mobile: false});
   await until(`(() => {
@@ -209,6 +245,8 @@ async function checkCustomLamp() {
 
 await run(async () => {
   await coupe();
+  const coupeURL = await evaluate('location.href');
+  await checkBannerPhoto();
   await checkProjection();
   await checkChangedInterval();
   await checkCustomLamp();
@@ -231,6 +269,8 @@ await run(async () => {
   await visible('.lamp-name');
   await text('#lamp-format', 'Icons only');
   await checkPage('empty service panel');
+  await checkBannerResize();
+  await checkBannerStripes();
   await call('Emulation.setDeviceMetricsOverride', {width: 1280, height: 1150, deviceScaleFactor: 1, mobile: false});
   await visible(plate + '[data-state=upcoming][title*="Renew by"]');
   await click('#look-ahead');
@@ -279,4 +319,11 @@ await run(async () => {
   await until(`document.querySelector("#outlook").textContent.includes("Projection") &&
     document.querySelector("#outlook").textContent !== ${JSON.stringify(start)}`, 'date-only projection');
   await checkPage('projection without a reading');
+
+  const unavailable = await call('Page.addScriptToEvaluateOnNewDocument', {source: interceptOnce('/content')});
+  await navigate(coupeURL);
+  await until('window.requestCount === 1', 'unavailable vehicle thumbnail');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier: unavailable.identifier});
+  await text('#switcher .thumb', 'Te');
+  await checkBannerStripes();
 });

@@ -105,7 +105,24 @@
   .service-panel, .recent { gap: var(--gap); }
   .service-panel > .row, .recent > .row { min-height: var(--touch); margin-block: -.5rem; }
   .active-reports { border-block: 1px solid var(--line); padding-block: var(--space); gap: var(--tight); }
-  .active-reports:focus { outline: var(--focus); outline-offset: 3px; }
+  .active-reports:focus { position: relative; isolation: isolate; outline: none; }
+  .active-reports:focus-visible h3 {
+    margin-inline-start: calc(-.25rem - 3px); padding-inline-start: .25rem; border-inline-start: 3px solid var(--ink);
+  }
+  .active-reports:focus::before {
+    --tint: color-mix(in srgb, var(--vehicle-color, var(--quiet)) 70%, var(--ink));
+    content: ''; position: absolute; inset: -1px -.625rem; z-index: -1; pointer-events: none;
+    border-radius: var(--corner); border: 1px solid color-mix(in srgb, var(--tint) 70%, transparent);
+    background: color-mix(in srgb, var(--tint) 7%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--tint) 10%, transparent);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .active-reports:focus::before { animation: squawk-highlight 3s ease-out forwards; }
+  }
+  @keyframes squawk-highlight {
+    15% { opacity: 1; }
+    to { opacity: 0; }
+  }
   .active-reports .report-row { font-size: var(--small); }
   .record-links { display: grid; gap: var(--gap); }
   .record-links a { display: grid; grid-template-columns: 1fr auto; text-decoration: none; gap: .2rem var(--gap); }

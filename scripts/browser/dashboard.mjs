@@ -84,14 +84,36 @@ async function checkCompact() {
 }
 
 async function checkSquawkLamp() {
+  await call('Emulation.setEmulatedMedia', {features: [
+    {name: 'prefers-color-scheme', value: 'light'}, {name: 'prefers-reduced-motion', value: 'no-preference'}
+  ]});
   await click(squawk + '[data-state=hold][aria-controls=active-squawks]');
   await visible('#active-squawks:focus');
   await text('#squawks details[open] .record-body', 'Check inner pad wear');
   if (!await evaluate(`(() => {
     const panel = document.querySelector('#active-squawks');
     const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
-    return Math.abs(panel.getBoundingClientRect().top - top) < 2 && getComputedStyle(panel).outlineStyle === 'solid';
+    const frame = getComputedStyle(panel, '::before');
+    return Math.abs(panel.getBoundingClientRect().top - top) < 2 &&
+      frame.getPropertyValue('--vehicle-color').trim() === '#794de1' &&
+      frame.borderStyle === 'solid' && parseFloat(frame.borderRadius) > 0 && frame.pointerEvents === 'none';
   })()`)) throw new Error('Squawk lamp did not bring the active list into view and highlight it');
+  if (!await evaluate(`(() => {
+    const panel = document.querySelector('#active-squawks');
+    const fade = panel.getAnimations({subtree: true}).find(a => a.animationName === 'squawk-highlight');
+    if (!fade) return false;
+    fade.currentTime = fade.effect.getTiming().duration / 2;
+    const halfway = Number(getComputedStyle(panel, '::before').opacity);
+    fade.finish();
+    return halfway > 0 && halfway < 1 && getComputedStyle(panel, '::before').opacity === '0' &&
+      getComputedStyle(panel).opacity === '1' && panel.matches(':focus');
+  })()`)) throw new Error('The squawk highlight should fade without dimming the report or moving focus');
+  await evaluate('document.querySelector(".lamp[data-key=squawk]").focus()');
+  await press('Enter', 13);
+  await visible('#active-squawks:focus-visible');
+  if (await evaluate('getComputedStyle(document.querySelector("#squawk-title")).borderInlineStartStyle !== "solid"')) {
+    throw new Error('Missing keyboard focus marker on the active squawks heading');
+  }
   await checkPage('active squawk detail');
   await click('#squawks summary');
 }
@@ -298,7 +320,9 @@ await run(async () => {
   await evaluate(`import('/app/shell.js').then(({creator}) => creator('squawks')({
     vehicle_id: location.pathname.split('/').pop(), observed_on: '2025-12-09', summary: 'Check cabin light'
   }))`);
-  await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: 'dark'}]});
+  await call('Emulation.setEmulatedMedia', {features: [
+    {name: 'prefers-color-scheme', value: 'dark'}, {name: 'prefers-reduced-motion', value: 'reduce'}
+  ]});
   await phone();
   await navigate(await evaluate('location.href'));
   await visible('.compact ' + brakes);
@@ -310,6 +334,9 @@ await run(async () => {
   await touch('touchEnd');
   await visible('#active-squawks:focus');
   await text('#active-count', '(2)');
+  if (await evaluate(`getComputedStyle(document.querySelector('#active-squawks'), '::before').animationName !== 'none'`)) {
+    throw new Error('Squawk highlight ignored reduced motion');
+  }
   if (await evaluate('!!document.querySelector("#squawks details[open]")')) {
     throw new Error('The squawk lamp chose one of several active reports');
   }

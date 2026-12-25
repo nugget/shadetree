@@ -535,9 +535,10 @@ an ended session still requires you to check sign-in.
 Select a vehicle to check the latest unambiguous odometer reading (**ODO**), last
 completed work, registration and active squawks. A closed squawk can
 still restrict or ground the vehicle until someone explicitly releases
-the hold. Select the **Squawks** lamp to jump to the active list. A single
-report opens automatically to show its notes and decisions. With no active
-reports, the lamp opens the vehicle's squawk history.
+the hold. Select the **Squawks** lamp to jump to the active list. The
+vehicle's display color briefly highlights the list. A single report
+opens automatically to show its notes and decisions. With no active reports,
+the lamp opens the vehicle's squawk history.
 
 Select a service lamp for its reminders, limits and credited work.
 Solid amber means the service is due or overdue. Amber with a **?** means

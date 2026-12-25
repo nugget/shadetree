@@ -120,6 +120,7 @@ start(async (user, preferences) => {
   $('#vehicle').textContent = $('#crumb').textContent = data.display_name;
   const banner = $('.fascia');
   banner.style.setProperty('--vehicle-color', data.display_color || '');
+  $('#active-squawks').style.setProperty('--vehicle-color', data.display_color || '');
   banner.append(thumbnail(data, ''));
   $('#model').textContent = vehicleModel(data);
   const recentActivity = activityLoader(id);

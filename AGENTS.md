@@ -88,6 +88,13 @@ commit messages, pull requests, issues, and release notes.
   risks. No hype or marketing words, no hedging, and no filler.
 - Prefer short sentences, plain words, the active voice, and concrete
   specifics: commands, paths, routes, versions, and numbers.
+- Write the README for a garage or shop deciding whether to self-host.
+  Distinguish browser workflows from API-only writes. Keep setup details in
+  `docs/install.md` and maintainer steps in the [release checklist](docs/release-checklist.md).
+- Update the upcoming `docs/releases/vX.Y.Z.md` during development when a
+  change affects adoption, deployment, upgrades or client behavior. Keep
+  the first line `# Shadetree vX.Y.Z`, a blank line and the authored body.
+  Use `just release-notes vX.Y.Z` to read the committed copy.
 - Release notes are for the person deploying or upgrading, not a changelog.
   Lead with what the release lets them do, then how to deploy it, then what
   is in it, most important first, then what does not work yet. The generated

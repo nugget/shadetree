@@ -55,11 +55,12 @@
     <div id="lamps" class="lamps" role="group" aria-label="Vehicle indicators" hidden></div>
   </section>
   <p role="status" id="overview-status"></p>
-  <div class="row lamp-tools" hidden>
+  <div class="row lamp-tools">
     <p class="muted" id="lamp-summary"></p>
     <div class="actions">
-      <button id="look-ahead" aria-expanded="false" aria-controls="projection">Look ahead</button>
-      <button id="lamp-format" aria-controls="lamps">Icons only</button>
+      <a class="button" id="schedule-link">Service schedule</a>
+      <button id="look-ahead" hidden aria-expanded="false" aria-controls="projection">Look ahead</button>
+      <button id="lamp-format" hidden aria-controls="lamps">Icons only</button>
     </div>
   </div>
   <section id="projection" class="panel stack projection" aria-label="Look ahead" hidden>

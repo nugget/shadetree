@@ -256,7 +256,7 @@ export function dashboard(vehicle, view, role) {
     if (selected && selected !== 'all' && !groups.some(item => item.key === selected)) selected = null;
     const buttons = groups.map(lamp => lampButton(lamp, lamp.key === selected, select));
     panel.replaceChildren(...buttons);
-    panel.hidden = $('.lamp-tools').hidden = false;
+    panel.hidden = toggle.hidden = $('#lamp-format').hidden = false;
     balanceLamps(panel);
     if (focus) buttons.find(b => b.dataset.key === focus)?.focus({preventScroll: true});
     const n = rows.filter(r => due(r.status)).length;

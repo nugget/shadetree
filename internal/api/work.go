@@ -17,6 +17,12 @@ type directoryResponse struct {
 	Entries []store.DirectoryEntry `json:"entries"`
 }
 
+type servicesResponse struct {
+	Entries []store.ServiceEntry `json:"entries"`
+}
+
+func serviceList(rows []store.ServiceEntry) servicesResponse { return servicesResponse{rows} }
+
 type queueResponse struct {
 	Squawks []store.SquawkEntry `json:"squawks"`
 }

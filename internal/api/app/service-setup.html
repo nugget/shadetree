@@ -9,17 +9,7 @@
     <p id="setup-loading" role="status"></p>
     <form id="symbol-form" class="stack" hidden>
       <label id="new-service">Service name<input name="name" required maxlength="160" placeholder="Brake pad inspection"></label>
-      <div>
-        <label for="service-symbol">Dashboard symbol</label>
-        <div class="symbol-picker">
-          <span id="symbol-preview" class="symbol-preview" aria-hidden="true"></span>
-          <select id="service-symbol"></select>
-          <label id="symbol-file" class="button file-button">
-            Custom image<input type="file" accept="image/*" aria-haspopup="dialog">
-          </label>
-        </div>
-      </div>
-      <p class="muted">This symbol follows the service across the fleet. Use a transparent image or dark ink on white.</p>
+      {{template "service-symbol"}}
       <div class="actions"><button id="save-symbol"></button><p role="status"></p></div>
     </form>
     <form id="interval-form" class="stack" hidden>
@@ -39,6 +29,7 @@
     </form>
     <button type="button" id="discard-create" hidden>Discard unconfirmed entry</button>
     <p id="setup-message" role="status"></p>
+    <div class="row"><a id="setup-schedule">Service schedule</a><a href="/app/services">Service catalog</a></div>
   </div>
 </dialog>
 {{end}}

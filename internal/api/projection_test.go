@@ -14,6 +14,39 @@ import (
 	"github.com/nugget/shadetree/internal/work"
 )
 
+func TestServiceDirectory(t *testing.T) {
+	t.Parallel()
+	h, _, member, admin := adminFixture(t)
+	id := createdID(t, h, servicesPath, member, testKey, `{"name":"Oil service","description":"Oil and filter","indicator":"oil"}`)
+	path := servicesPath + "/" + id
+	for _, retired := range []bool{false, true} {
+		if retired {
+			request(t, h, 204, "DELETE", path, admin, workTag(t, h, path, admin), "")
+		}
+		var list servicesResponse
+		if err := json.Unmarshal(request(t, h, 200, "GET", servicesPath, member, "", "").Body.Bytes(), &list); err != nil {
+			t.Fatalf("service directory: %v", err)
+		}
+		var entry store.ServiceEntry
+		for _, candidate := range list.Entries {
+			if candidate.ID.String() == id {
+				entry = candidate
+				break
+			}
+		}
+		if entry.ID.String() != id || entry.Name != "Oil service" || entry.Inactive != retired {
+			t.Fatal("lost service identity")
+		}
+		if retired {
+			if entry.Description != "" || entry.Indicator != nil {
+				t.Fatal("retired definition exposed more than its name")
+			}
+		} else if entry.Description != "Oil and filter" || entry.Indicator == nil || *entry.Indicator != "oil" {
+			t.Fatal("missing service details")
+		}
+	}
+}
+
 func TestServiceProjection(t *testing.T) {
 	t.Parallel()
 	h, db, viewer, member := historyFixture(t)

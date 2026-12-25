@@ -320,7 +320,9 @@ commit messages, pull requests, issues, and release notes.
   fixed during Look ahead. Reject projections that change the recorded
   reminders. Keep date, mileage and renewal projections available with
   no service schedules. Symbols belong to workshop services. Only the
-  vehicle's enabled schedules supply service reminders. Keep the compact
+  vehicle's enabled schedules supply service reminders. Keep the service
+  catalog workshop-wide. List disabled rules on each vehicle's schedule
+  and join reminders by schedule ID. Keep the compact
   lamp preference local to the workshop's browser profile.
 - Keep squawk decisions and timeline entries in one transaction. A visit
   never closes a request. Closure never releases a restriction. Require

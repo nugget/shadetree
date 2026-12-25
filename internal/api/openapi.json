@@ -5543,6 +5543,64 @@
         ],
         "type": "object"
       },
+      "ServiceDirectory": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ServiceEntry"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      },
+      "ServiceEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "inactive": {
+            "type": "boolean"
+          },
+          "indicator": {
+            "description": "Shared dashboard symbol. Omit both indicator fields for the service wrench.",
+            "enum": [
+              "oil",
+              "brakes",
+              "tires",
+              "battery",
+              "coolant",
+              "air_filter"
+            ],
+            "type": "string"
+          },
+          "indicator_png": {
+            "contentEncoding": "base64",
+            "contentMediaType": "image/png",
+            "description": "Custom lamp instead of indicator. Supply a base64 square PNG up to 64 pixels wide with transparency or dark ink on white. Only the monochrome mask is kept.",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "inactive"
+        ],
+        "type": "object"
+      },
       "ServiceReminder": {
         "additionalProperties": false,
         "properties": {
@@ -17233,7 +17291,7 @@
           "Workshop"
         ],
         "summary": "List services",
-        "description": "Sorted by name and ID. Inactive entries identify earlier work. Read an active entry by ID for its details.\n\nMinimum role is **viewer**.",
+        "description": "Active entries include their description and dashboard symbol when set. Retired entries keep their ID and name for earlier work. Sorted by name and ID. Read the individual service for its current ETag before editing.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "responses": {
           "200": {
@@ -17241,13 +17299,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Directory"
+                  "$ref": "#/components/schemas/ServiceDirectory"
                 },
                 "example": {
                   "entries": [
                     {
                       "id": "01947b6a-cb00-7000-8000-000000000020",
                       "name": "Oil change",
+                      "description": "Engine oil and filter",
+                      "indicator": "oil",
                       "inactive": false
                     }
                   ]

@@ -594,9 +594,8 @@ history**. Shadetree counts age from **First in service** in **Edit vehicle**.
 If a date or reading needed for the comparison is missing, the lamp shows
 **?**. A mileage-only interval needs just the odometer.
 
-Use the [API](design.md#service-schedules) for manufacturer rules, special
-first limits, anchors, multiple rolling intervals on the same service or
-fixed and one-time milestones.
+Choose **Service schedule** for the [full list of intervals](#managing-service-schedules),
+including disabled rules and manufacturer recommendations.
 
 **Recent activity** groups consecutive fillups on the latest page.
 Expand the group to see each purchase or use the timeline for older ones.
@@ -642,6 +641,34 @@ Older browsers that cannot preserve those digits ask you to upgrade.
 The agent needs its own authenticated access. The vehicle page also keeps
 the logbook and original files, including files attached directly to the
 vehicle without a dated record.
+
+### Managing service schedules
+
+Open **Service catalog** from the fleet to find a service by name or
+description. Members and administrators can add services, change their
+names and descriptions, and choose dashboard symbols. These changes apply
+to every vehicle. Retiring a service stops its reminders across the fleet.
+Only an administrator can retire it. Earlier work keeps the service name.
+
+Open **Service schedule** on a vehicle to see its manufacturer and owner
+rules, including disabled ones. Search the notes for a handbook page or
+filter by source or status. Expand a row to see the notes and, when
+available, follow the link to the visit that set the deadline.
+
+Choose **Add interval** or expand a rule and choose **Edit interval**.
+Set a distance, a number of months or both. The first limit reached makes
+the service due. A separate first limit replaces both ordinary limits for
+the initial cycle. The calendar starts on the chosen date or the vehicle's
+first day in service.
+
+- **Rolling** starts the next interval from the last completed service.
+- **Fixed** keeps the original milestones. Work at 29,000 miles can count
+  toward the 30,000-mile milestone without moving the next one.
+- **One-time** ends after the first milestone receives credit.
+
+Record the work and [credit milestones through the API](design.md#service-schedules).
+To change a credited milestone's targets, disable its rule and add another.
+You can disable one vehicle's interval without affecting the rest of the fleet.
 
 ### Editing a vehicle
 

@@ -61,6 +61,33 @@ func Services() Catalog[work.Service] {
 		serviceDest, serviceArgs, prepareService}
 }
 
+// ServiceEntry includes the description and dashboard symbol for an
+// active service. Retired services retain only their ID and name.
+type ServiceEntry struct {
+	ID pgtype.UUID `json:"id"`
+	work.Service
+	Inactive bool `json:"inactive"`
+}
+
+// ServiceDirectory lists workshop services by name and ID. Read an active
+// definition with [Catalog.Get] for the version required to edit it.
+func ServiceDirectory(ctx context.Context, db *pgxpool.Pool) ([]ServiceEntry, error) {
+	rows, err := db.Query(ctx, "SELECT s.id,"+serviceColumns+`,s.deleted IS NOT NULL FROM public.services s ORDER BY s.name COLLATE "C",s.id`)
+	if err != nil {
+		return nil, recordError(err)
+	}
+	entries, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ServiceEntry, error) {
+		var e ServiceEntry
+		dest := append([]any{&e.ID}, serviceDest(&e.Service)...)
+		err := row.Scan(append(dest, &e.Inactive)...)
+		if e.Inactive {
+			e.Service = work.Service{Name: e.Name}
+		}
+		return e, err
+	})
+	return entries, recordError(err)
+}
+
 func prepareService(v *work.Service) error {
 	if err := v.Validate(); err != nil {
 		return err

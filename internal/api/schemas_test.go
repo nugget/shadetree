@@ -152,7 +152,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 				continue
 			case reflect.TypeFor[measurement.Observation](), reflect.TypeFor[measurement.Set](), reflect.TypeFor[measurement.Metric](), reflect.TypeFor[measurement.Result]():
 				continue
-			case reflect.TypeFor[work.Schedule](), reflect.TypeFor[work.Deadline](), reflect.TypeFor[work.Report](), reflect.TypeFor[work.Request](), reflect.TypeFor[work.Squawk](), reflect.TypeFor[work.Record](), reflect.TypeFor[work.Visit]():
+			case reflect.TypeFor[work.Service](), reflect.TypeFor[work.Schedule](), reflect.TypeFor[work.Deadline](), reflect.TypeFor[work.Report](), reflect.TypeFor[work.Request](), reflect.TypeFor[work.Squawk](), reflect.TypeFor[work.Record](), reflect.TypeFor[work.Visit]():
 				continue
 			case reflect.TypeFor[wheel.Set](), reflect.TypeFor[wheel.Wheel](), reflect.TypeFor[wheel.Tire](), reflect.TypeFor[wheel.Mounting](), reflect.TypeFor[wheel.Checkpoint](), reflect.TypeFor[wheel.Change](), reflect.TypeFor[wheel.Installation]():
 				continue

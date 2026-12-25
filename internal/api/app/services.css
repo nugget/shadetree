@@ -1,0 +1,31 @@
+@layer views {
+  .service-list { --attention: light-dark(#884600, #ffbb39); gap: var(--gap); }
+  .list-controls label:first-child { width: min(19rem, 100%); }
+  .catalog-row, .rule-summary {
+    display: grid; gap: var(--space); align-items: center; padding-block: var(--gap);
+    border-top: 1px solid var(--line); font-variant-numeric: tabular-nums;
+  }
+  .catalog-row { grid-template-columns: 3.5rem 1fr 9rem 5rem; }
+  .catalog-row p { white-space: pre-wrap; font-size: var(--small); }
+  .rule-summary { grid-template-columns: 3.5rem 1.1fr 1fr 1fr .7rem; padding-right: var(--gap); }
+  .rule-summary small { display: block; font-size: var(--small); color: var(--quiet); }
+  .rule-summary .attention { color: var(--attention); }
+  .rule-info { padding: var(--tight) var(--gap) var(--space) 4.5rem; }
+  .rule-info .record-fields { padding: 0; }
+  .rule-editor { width: min(38rem, calc(100% - 1.5rem)); }
+  .paired { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
+  .paired + .muted { margin-top: calc(var(--tight) - var(--space)); }
+  @media (max-width: 46rem) {
+    .catalog-row, .rule-summary { grid-template-columns: 3rem 1fr auto; gap: var(--tight) var(--gap); }
+    .rule-summary::after { grid-area: 1/3; }
+    .catalog-row small, .rule-summary > :nth-child(n + 3) { grid-column: 2 / -1; }
+    .catalog-row button { grid-area: 1/3; }
+    .rule-info { padding-inline: 0; }
+  }
+  @media (max-width: 32rem) {
+    .list-controls { width: 100%; }
+    .list-controls label { flex: 1; }
+    .list-controls label:first-child { flex-basis: 100%; }
+    .paired { grid-template-columns: 1fr; }
+  }
+}

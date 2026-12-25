@@ -69,7 +69,7 @@ func TestBrowserPages(t *testing.T) {
 		if strings.HasSuffix(path, ".js") || strings.HasSuffix(path, ".css") {
 			continue
 		}
-		fuel := strings.HasPrefix(path, "/app/vehicle/") && !strings.HasSuffix(path, "/timeline") && !strings.HasSuffix(path, "/edit")
+		fuel := pattern == "/app/vehicle/{id}" || strings.HasPrefix(pattern, "/app/vehicle/{id}/fuel")
 		if strings.Contains(rec.Body.String(), `href="/app/fuel.css"`) != fuel {
 			t.Fatalf("wrong fuel stylesheet dependency at %s", path)
 		}
@@ -98,7 +98,7 @@ func TestBrowserWorkflow(t *testing.T) {
 	}
 	selected := os.Getenv("SHADETREE_TEST_AREA")
 	ran := false
-	for _, area := range []string{"preferences", "timeline", "dashboard", "vehicle", "fillups", "media", "administration"} {
+	for _, area := range []string{"preferences", "timeline", "dashboard", "services", "vehicle", "fillups", "media", "administration"} {
 		if selected != "" && selected != area {
 			continue
 		}
@@ -161,7 +161,7 @@ func browserArea(t *testing.T, area string) {
 
 	vehicle := `{"vehicle_id":"` + id + `",`
 	service := createdID(t, b.h, servicesPath, token, workKey(301), `{"name":"Oil and filter","indicator":"oil"}`)
-	if area == "dashboard" {
+	if area == "dashboard" || area == "services" {
 		// A newly imported vehicle can have a meter and a registration
 		// deadline before anyone has configured a service schedule.
 		var renewal, warning string

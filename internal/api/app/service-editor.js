@@ -122,10 +122,10 @@ export function serviceBadge(service) {
   return badge;
 }
 
-// A lost response may follow a committed create. Preserve the exact request
-// and its receipt key across dialog closes until a retry or explicit discard.
-export function serviceCreation(dialog, discard) {
-  const reset = dialog.querySelector('#discard-create');
+// A lost response may follow a committed save. Creates must replay the
+// original request and key. Edits can reconcile against the saved record.
+export function serviceDraft(dialog, discard) {
+  const reset = dialog.querySelector('#discard-draft');
   let retry, locked;
   function clear() {
     for (const field of locked || []) field.disabled = false;
@@ -133,11 +133,11 @@ export function serviceCreation(dialog, discard) {
     reset.hidden = true;
   }
   reset.onclick = () => {
-    if (!confirm('Discard this draft? The server may already have saved it. Check the records before creating it again.')) return;
+    if (!confirm('Discard this draft? The server may already have saved it. Check the records before trying again.')) return;
     clear();
     discard();
   };
-  async function save(path, value) {
+  async function create(path, value) {
     if (!retry) {
       const post = creator(path);
       retry = () => post(value);
@@ -157,5 +157,12 @@ export function serviceCreation(dialog, discard) {
       throw new Notice('Could not confirm the save. Save again to retry this entry.');
     }
   }
-  return {save, pending: () => !!retry};
+  async function edit(path, record, value) {
+    try {
+      await saveEdit(path, record, value);
+    } finally {
+      reset.hidden = !record.attempted;
+    }
+  }
+  return {create, edit, pending: record => !!(retry || record?.attempted)};
 }

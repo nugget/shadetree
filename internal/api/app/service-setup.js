@@ -1,6 +1,6 @@
 import {onSave} from './forms.js';
 import {labels} from './indicators.js';
-import {saveEdit, serviceCreation, symbolInput, vehicleSchedules} from './service-editor.js';
+import {saveEdit, serviceDraft, symbolInput, vehicleSchedules} from './service-editor.js';
 import {$, Notice, pageSignal, read, sectionLoader, setStatus} from './shell.js';
 
 export function serviceSetup(vehicle, view, selection, refresh) {
@@ -15,7 +15,7 @@ export function serviceSetup(vehicle, view, selection, refresh) {
   const status = form.querySelector('[role=status]');
   const intervalStatus = schedule.querySelector('[role=status]');
   let service, interval;
-  const creation = serviceCreation(dialog, () => choose(choice.value, {reload: true}));
+  const draft = serviceDraft(dialog, () => choose(choice.value, {reload: true}));
 
   const artwork = symbolInput(status, value => {
     const original = service?.data;
@@ -83,7 +83,7 @@ export function serviceSetup(vehicle, view, selection, refresh) {
   $('#manage-services').onclick = () => {
     const ids = new Set(selection()?.rules?.map(rule => rule.service_id));
     dialog.showModal();
-    if (!form.hidden && (creation.pending() || service?.attempted || interval?.attempted)) return;
+    if (!form.hidden && (draft.pending(service) || interval?.attempted)) return;
     choose(ids.size === 1 ? [...ids][0] : '', {reload: true});
   };
   $('#close-setup').onclick = () => dialog.close();
@@ -97,7 +97,7 @@ export function serviceSetup(vehicle, view, selection, refresh) {
     if (id) {
       await saveEdit('services/' + id, service, value);
     } else {
-      id = await creation.save('services', value);
+      id = await draft.create('services', value);
     }
     if (pageSignal.aborted) return;
     if (service) {
@@ -118,7 +118,7 @@ export function serviceSetup(vehicle, view, selection, refresh) {
     value.distance_unit = fields.distance.value ? fields.unit.value : undefined;
     value.enabled = fields.enabled.checked;
     if (interval) await saveEdit(interval.path, interval, value);
-    else await creation.save('service-schedules', value);
+    else await draft.create('service-schedules', value);
     if (pageSignal.aborted) return;
     refresh();
     dialog.close();

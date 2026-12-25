@@ -7,6 +7,7 @@ async function select(css, value) {
 
 const rule = '#edit-rule';
 const service = '#edit-service';
+const picker = selector(rule + ' [name=service_id]');
 
 await run(async () => {
   await coupe();
@@ -27,13 +28,30 @@ await run(async () => {
   await press('Enter', 13);
   await click('#rules details[open] button');
   await visible(rule + '[open]');
-  if (!await evaluate('document.querySelector("#edit-rule [name=service_id]").disabled')) throw new Error('Schedule service was editable');
+  if (!await evaluate(picker + '.disabled')) throw new Error('Schedule service was editable');
+  const brake = await evaluate(picker + '.value');
+  if (!brake) throw new Error('Missing brake service');
   await checkPage('one-time interval');
   await fill('[name=first_distance]', '15000');
   await fill('[name=notes]', 'Handbook page 7');
   await click('[name=enabled]');
+  await evaluate(interceptOnce('/api/v1/service-schedules/', {method: 'PUT'}));
   await click(rule + ' .primary');
+  await text(rule + ' [role=status]', 'Could not confirm');
+  await click('#cancel');
+  await click('#add-rule');
+  await visible(rule + '[open]');
+  if (await evaluate(picker + '.value') !== brake) throw new Error('Add interval lost the unconfirmed edit');
+  await evaluate(interceptOnce('/service-schedules?', {hold: true, fail: false}));
+  await click(rule + ' .primary');
+  await until('window.requestCount === 1', 'schedule refresh held');
+  await click('#rules details[open] button');
+  await visible(rule + '[open]');
+  if (await evaluate(selector(rule) + '.inert')) throw new Error('List refresh blocked the next interval edit');
+  await evaluate('window.releaseRequest()');
   await text('#rules', 'Disabled');
+  if (await evaluate(picker + '.value') !== brake) throw new Error('Refresh cleared the interval service');
+  await click('#cancel');
   await input('#search', 'handbook');
   await text('#rules', '15,000 mi');
   await click('#rules summary');
@@ -56,8 +74,30 @@ await run(async () => {
   await evaluate(interceptOnce('/api/v1/services/', {method: 'PUT'}));
   await click(service + ' .primary');
   await text(service + ' [role=status]', 'Could not confirm');
+  await click('#cancel');
+  await input('#search', 'Brake inspection');
+  await click('#catalog button');
+  await visible(service + '[open]');
+  if (await evaluate(selector(service + ' [name=name]') + '.value') !== 'Coolant service') {
+    throw new Error('Editing another service lost the unconfirmed edit');
+  }
   await click(service + ' .primary');
   await text('#catalog', 'Coolant service');
+  await text('#catalog', 'Brake inspection');
+  await input('#search', 'Coolant service');
+  await click('#catalog button');
+  await visible(service + '[open]');
+  await fill(service + ' [name=name]', 'Discard this edit');
+  await evaluate(interceptOnce('/api/v1/services/', {method: 'PUT'}));
+  await click(service + ' .primary');
+  await visible('#discard-draft');
+  await click('#retire');
+  await text(service + ' [role=status]', 'Confirm or discard');
+  await evaluate('window.confirm = () => true');
+  await click('#discard-draft');
+  await click('#add-service');
+  await text('#service-title', 'Add service');
+  await click('#cancel');
   await click('#return-schedule');
   await text('#results', '3 intervals');
   await click('#add-rule');
@@ -76,7 +116,7 @@ await run(async () => {
   await text(rule + ' [role=status]', 'Could not confirm');
   await click('#cancel');
   await click('#add-rule');
-  await visible('#discard-create');
+  await visible('#discard-draft');
   await click(rule + ' .primary');
   await text('#results', '4 intervals');
   await input('#search', 'coolant');

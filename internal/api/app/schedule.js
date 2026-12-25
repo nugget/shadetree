@@ -2,7 +2,7 @@ import {calendar, count, quantity} from './format.js';
 import {onSave} from './forms.js';
 import {due, missingHistory} from './indicators.js';
 import {field} from './records.js';
-import {saveEdit, serviceBadge, serviceCreation, vehicleSchedules} from './service-editor.js';
+import {serviceBadge, serviceDraft, vehicleSchedules} from './service-editor.js';
 import {$, element, Notice, pageAction, pageSignal, read, sectionLoader, setStatus} from './shell.js';
 import {startVehiclePage} from './vehicles.js';
 
@@ -68,7 +68,7 @@ function scheduleRow({rule, service, reminder}, edit) {
   if (edit && !service.inactive) {
     const button = element('button', 'Edit interval');
     button.setAttribute('aria-haspopup', 'dialog');
-    button.onclick = () => edit(rule.id);
+    button.onclick = () => edit(rule.id, [service]);
     actions.append(button);
   }
   if (reminder?.work_record_id) {
@@ -90,11 +90,12 @@ function ruleEditor(vehicle, refresh) {
   const fields = form.elements;
   const kind = fields.schedule_kind;
   const limits = ['interval_distance', 'interval_months', 'first_months', 'first_distance'];
-  const creation = serviceCreation(dialog, () => {
+  let record, path, opening;
+  const draft = serviceDraft(dialog, () => {
+    record = null;
     dialog.close();
     refresh();
   });
-  let record, path, opening;
   kind.onchange = () => {
     const once = kind.value === 'one_time';
     fields.interval_distance.disabled = fields.interval_months.disabled = once;
@@ -116,18 +117,18 @@ function ruleEditor(vehicle, refresh) {
     if (value.interval_distance || value.first_distance) value.distance_unit = fields.distance_unit.value;
     if (fields.anchor_on.value) value.anchor_on = fields.anchor_on.value;
     if (fields.notes.value) value.notes = fields.notes.value;
-    if (record) await saveEdit(path, record, value);
-    else await creation.save('service-schedules', value);
+    if (record) await draft.edit(path, record, value);
+    else await draft.create('service-schedules', value);
     if (pageSignal.aborted) return;
     dialog.close();
     setStatus($('#saved'), 'Interval saved for ' + vehicle.display_name + '.');
-    await refresh();
-    if (!pageSignal.aborted) search.focus({preventScroll: true});
+    refresh();
+    search.focus({preventScroll: true});
   }, dialog);
 
-  const open = pageAction(async id => {
+  return pageAction(async (id, services) => {
     if (opening || dialog.open) return;
-    if (creation.pending() || (record?.attempted && path === 'service-schedules/' + id)) {
+    if (draft.pending(record)) {
       dialog.showModal();
       return;
     }
@@ -138,6 +139,8 @@ function ruleEditor(vehicle, refresh) {
       if (pageSignal.aborted) return;
       const data = record?.data;
       $('#rule-title').textContent = (id ? 'Edit interval' : 'Add interval') + ' · ' + vehicle.display_name;
+      // A list refresh can finish while the next editor is already open.
+      fields.service_id.replaceChildren(new Option('Choose a service…', ''), ...services.map(s => new Option(s.name, s.id)));
       fields.service_id.disabled = !!id;
       fields.service_id.value = data?.service_id ?? '';
       fields.source.value = data?.source ?? 'owner';
@@ -152,8 +155,6 @@ function ruleEditor(vehicle, refresh) {
       opening = false;
     }
   }, id => 'schedule:' + id);
-  add.onclick = () => open();
-  return open;
 }
 
 function match({rule, service, reminder}) {
@@ -191,8 +192,7 @@ startVehiclePage(async (vehicle, user) => {
     $('#schedule-caption').textContent = join(vehicle.display_name, 'As of ' + calendar(data.as_of));
     if (edit) {
       const active = catalog.data.entries.filter(s => !s.inactive);
-      const picker = $('#edit-rule select[name=service_id]');
-      picker.replaceChildren(new Option('Choose a service…', ''), ...active.map(s => new Option(s.name, s.id)));
+      add.onclick = () => edit(null, active);
       add.hidden = !active.length;
       if (add.hidden) $('#schedule-caption').textContent = 'Add a workshop service in the catalog before setting an interval.';
     }

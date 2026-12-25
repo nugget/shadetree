@@ -1,7 +1,7 @@
 import {count} from './format.js';
 import {onSave, runSave} from './forms.js';
 import {labels} from './indicators.js';
-import {saveEdit, serviceBadge, serviceCreation, symbolInput} from './service-editor.js';
+import {serviceBadge, serviceDraft, symbolInput} from './service-editor.js';
 import {$, element, Notice, pageAction, pageSignal, read, rememberedContext, request, sectionLoader, setStatus} from './shell.js';
 import {startWithPicker} from './vehicles.js';
 
@@ -17,27 +17,32 @@ function serviceEditor(user, refresh) {
   const artwork = symbolInput(status);
   const name = form.elements.namedItem('name');
   const retire = $('#retire');
-  const creation = serviceCreation(dialog, () => {
+  let record, path, opening;
+  const draft = serviceDraft(dialog, () => {
+    record = null;
     dialog.close();
     refresh();
   });
-  let record, path, opening;
 
-  async function finish(message, state) {
+  function finish(message, state) {
     if (pageSignal.aborted) return;
     dialog.close();
     setStatus($('#saved'), message);
     filter.value = state;
     search.value = '';
-    await refresh();
-    if (!pageSignal.aborted) search.focus({preventScroll: true});
+    refresh();
+    search.focus({preventScroll: true});
   }
 
   retire.onclick = () => {
+    if (record.attempted) {
+      setStatus(status, 'Confirm or discard the pending edit before retiring this service.', true);
+      return;
+    }
     if (!confirm('Retire “' + record.data.name + '” for the whole workshop? Reminders stop on every vehicle. Earlier work keeps its service name.')) return;
     runSave(dialog, status, async () => {
       await request(path, {method: 'DELETE', version: record.version});
-      await finish('Service retired.', 'retired');
+      finish('Service retired.', 'retired');
     });
   };
   $('#cancel').onclick = () => dialog.close();
@@ -45,14 +50,14 @@ function serviceEditor(user, refresh) {
     const value = {name: name.value.trim(), ...artwork.value()};
     if (!value.name) throw new Notice('Enter a service name.');
     if (form.elements.description.value) value.description = form.elements.description.value;
-    if (record) await saveEdit(path, record, value);
-    else await creation.save('services', value);
-    await finish('Saved ' + value.name + ' for the workshop.', 'active');
+    if (record) await draft.edit(path, record, value);
+    else await draft.create('services', value);
+    finish('Saved ' + value.name + ' for the workshop.', 'active');
   }, dialog);
 
   const open = pageAction(async id => {
     if (opening || dialog.open) return;
-    if (creation.pending() || (record?.attempted && path === 'services/' + id)) {
+    if (draft.pending(record)) {
       dialog.showModal();
       return;
     }

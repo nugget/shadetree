@@ -670,6 +670,11 @@ Record the work and [credit milestones through the API](design.md#service-schedu
 To change a credited milestone's targets, disable its rule and add another.
 You can disable one vehicle's interval without affecting the rest of the fleet.
 
+If a save is interrupted in the catalog or schedule, choosing **Add** or
+**Edit** on the same page reopens the unconfirmed draft. Save again to
+check the server and retry. **Discard unconfirmed entry** clears the
+draft. It cannot undo a save that reached the server.
+
 ### Editing a vehicle
 
 Members and administrators can choose **Edit vehicle** on the dashboard.

@@ -98,7 +98,7 @@ func TestBrowserWorkflow(t *testing.T) {
 	}
 	selected := os.Getenv("SHADETREE_TEST_AREA")
 	ran := false
-	for _, area := range []string{"preferences", "timeline", "fillups", "media", "administration"} {
+	for _, area := range []string{"preferences", "timeline", "dashboard", "fillups", "media", "administration"} {
 		if selected != "" && selected != area {
 			continue
 		}
@@ -160,7 +160,14 @@ func browserArea(t *testing.T, area string) {
 		"volume":4,"volume_unit":"gal_imperial","notes":"Earlier receipt"}`)
 
 	vehicle := `{"vehicle_id":"` + id + `",`
-	service := createdID(t, b.h, servicesPath, token, workKey(301), `{"name":"Oil and filter"}`)
+	service := createdID(t, b.h, servicesPath, token, workKey(301), `{"name":"Oil and filter","indicator":"oil"}`)
+	if area == "dashboard" {
+		brakes := createdID(t, b.h, servicesPath, token, workKey(315), `{"name":"Brake inspection","indicator":"brakes"}`)
+		createdID(t, b.h, schedulesPath, token, workKey(313), vehicle+`"service_id":"`+brakes+`","source":"manufacturer",
+			"schedule_kind":"one_time","first_distance":14500,"distance_unit":"mi","enabled":true}`)
+		createdID(t, b.h, schedulesPath, token, workKey(314), vehicle+`"service_id":"`+service+`","source":"owner",
+			"schedule_kind":"rolling","interval_months":6,"enabled":true}`)
+	}
 	var tech string
 	if err := db.QueryRow(t.Context(), "SELECT id::text FROM users WHERE username='other'").Scan(&tech); err != nil {
 		t.Fatal(err)

@@ -94,6 +94,8 @@ keep the original event IDs and move participation into `event_vehicles`.
 [Event readings](../internal/database/migrations/0028_event_odometer_readings.sql)
 preserve the checkpoint roles in `event_odometer_readings` and add an
 optional origin to each independent reading.
+[Service indicators](../internal/database/migrations/0029_service_indicators.sql)
+give each service an optional built-in symbol or custom lamp mask.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -771,6 +773,16 @@ All roles can read both endpoints for an active or retired vehicle.
 through that day and registration coverage. Retired
 vehicles have no renewal projection. The vehicle's active squawks use
 the fleet queue order and include closed requests with unreleased holds.
+The overview counts open visits and gives the ID and summary of the most
+recently filed one. For an active vehicle, `distance_owned` subtracts the
+linked acquisition reading from the current odometer. The readings must
+use the same unit, be in date order and show no decrease. Neither can be
+synthetic. The overview never substitutes the oldest reading for acquisition.
+
+The vehicle page groups adjacent fillups within the latest page of
+activity. Each group expands in place. Every record keeps its own timeline
+entry. The browser stores the icon-only display choice for this workshop
+alongside the picker tint. Neither setting contains vehicle or account data.
 
 `GET /api/v1/vehicles/{id}/activity` combines work records, events,
 measurement sets, squawks, logbook entries, odometer readings, fillups,
@@ -1279,6 +1291,20 @@ for an external provider. Append `/{id}` to read or replace one active
 entry. Renaming it changes the label everywhere. An administrator can
 retire it with DELETE.
 
+The service owns its optional dashboard symbol. Its schedules determine
+which vehicles show reminders and when they light up. Set `indicator` to
+`oil`, `brakes`, `tires`, `battery`, `coolant` or `air_filter` to group
+reminders under a built-in lamp. Omit both symbol fields for the shared
+service wrench. A shared lamp keeps separate deadlines and credits for
+each rule. An existing warning takes precedence over a projected one.
+
+For a separate lamp, send `indicator_png` alone as a base64-encoded square
+PNG up to 64 pixels wide. Shadetree keeps only a monochrome mask. It uses
+the alpha channel for transparent images and darkness for opaque images.
+The saved shape must have both visible ink and clear space. The catalog
+is workshop-wide. A service with an interval on just one vehicle is still
+available when recording work on another vehicle.
+
 The technician directory uses the account display name or, when blank,
 the username. Disabled accounts stay visible for attribution. The
 directory exposes no preferences, tokens or account administration.
@@ -1551,6 +1577,23 @@ applicable limits can be checked, or `unknown` when evidence is missing.
 See [current odometer](#current-odometer) for conflicting readings.
 A rolling rule with no completed work needs explicit first limits or an
 anchor to establish a first cycle. An incomplete archive alone cannot do that.
+
+### Look ahead
+
+Use `GET /api/v1/service-reminders?months=3&distance=2500&unit=mi` to
+compare today's reminders with those after three months and 2,500 miles.
+Add `vehicle_id` to limit either view to one car. A filter with no matching
+active rules returns an empty list. Time and travel are independent.
+Supply whole `months` from 0 to 1200 and whole `distance` from 0 to
+2147483647. Supply `unit` (`mi` or `km`) exactly when supplying distance.
+
+For a nonzero projection, each reminder includes `projected_on` and
+`projected_status` alongside the current `as_of` and `status`.
+[Schedule.Project](../internal/work/deadline.go) compares the same targets
+twice. It advances the workshop day, clamping to the end of a short month,
+and adds travel to the latest known reading. A missing reading stays
+unknown. The projection never writes a reading, credits work or advances a
+milestone. An overdue service remains overdue.
 
 ## Wheels and tires
 

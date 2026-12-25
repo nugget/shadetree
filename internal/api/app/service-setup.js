@@ -1,0 +1,165 @@
+import {onSave} from './forms.js';
+import {imagePicker} from './image.js';
+import {labels, symbol} from './indicators.js';
+import {$, creator, Notice, pageSignal, read, request, sectionLoader, setStatus} from './shell.js';
+
+// A vehicle can have multiple alternatives. The small editor only changes
+// a single owner interval with no separate first cycle or calendar anchor.
+async function ownerIntervals(vehicle) {
+  const rules = [];
+  let offset = 0;
+  do {
+    const {data} = await read('vehicles/' + vehicle + '/service-schedules?offset=' + offset);
+    rules.push(...data.schedules.filter(s => s.source === 'owner' && s.schedule_kind === 'rolling'));
+    offset = data.next_offset;
+  } while (offset != null);
+  return rules;
+}
+
+export function serviceSetup(vehicle, view, selection, refresh) {
+  const dialog = $('#service-setup');
+  const choice = $('#service-choice');
+  const form = $('#symbol-form');
+  const name = form.elements.namedItem('name');
+  const picker = $('#service-symbol');
+  const preview = $('#symbol-preview');
+  const schedule = $('#interval-form');
+  const fields = schedule.elements;
+  const message = $('#setup-message');
+  const status = form.querySelector('[role=status]');
+  const intervalStatus = schedule.querySelector('[role=status]');
+  let service, interval, png, create = creator('services'), add = creator('service-schedules');
+
+  picker.add(new Option('Service wrench', 'service'));
+  for (const [key, label] of Object.entries(labels)) picker.add(new Option(label, key));
+  function showSymbol(value, image) {
+    png = image;
+    if (picker.lastElementChild.value === 'custom') picker.lastElementChild.remove();
+    if (png) picker.add(new Option('Custom image', 'custom'));
+    picker.value = png ? 'custom' : value || 'service';
+    picker.onchange();
+  }
+  picker.onchange = () => {
+    const custom = picker.value === 'custom';
+    preview.replaceChildren(symbol(picker.value, custom ? png : null));
+    const original = service?.data;
+    const changed = !original || picker.value !== (original.indicator_png ? 'custom' : original.indicator || 'service') ||
+      (custom && png !== original.indicator_png);
+    schedule.hidden = changed || interval === null;
+    $('#save-symbol').disabled = !changed;
+  };
+
+  const load = sectionLoader($('#setup-loading'), 'service setup', async (id, {reload, symbolOnly}) => {
+    if (symbolOnly) return {record: await read('services/' + id)};
+    const catalog = reload ? (await read('services')).data.entries.filter(s => !s.inactive) : null;
+    if (!id) return {catalog};
+    const [record, rules] = await Promise.all([read('services/' + id), ownerIntervals(vehicle.id)]);
+    const matches = rules.filter(s => s.service_id === id);
+    const rule = matches[0];
+    let existing;
+    if (matches.length > 1 || rule?.anchor_on || rule?.first_distance || rule?.first_months) existing = null;
+    else if (rule) {
+      const path = 'service-schedules/' + rule.id;
+      const {data, version} = await read(path);
+      if (data.source !== 'owner' || data.schedule_kind !== 'rolling' || data.anchor_on || data.first_months || data.first_distance) existing = null;
+      else existing = {path, data, version};
+    }
+    return {catalog, record, existing};
+  }, ({catalog, record, existing}, id, {symbolOnly}) => {
+    if (catalog) choice.replaceChildren(new Option('New service…', ''), ...catalog.map(s => new Option(s.name, s.id)));
+    choice.value = id;
+    choice.disabled = false;
+    if (!dialog.open) return choice;
+    if (choice.value !== id) throw new Notice('This service changed. Reopen setup to try again.');
+    service = record;
+    form.hidden = false;
+    if (symbolOnly) {
+      // Saving a shared symbol must preserve the car's draft and its ETag.
+      showSymbol(record.data.indicator, record.data.indicator_png);
+      return choice;
+    }
+    interval = existing;
+    name.disabled = $('#new-service').hidden = !!id;
+    name.value = '';
+    $('#save-symbol').textContent = id ? 'Save workshop symbol' : 'Create service';
+    $('#interval-heading').textContent = 'Owner interval · ' + vehicle.display_name;
+    fields.months.value = interval?.data.interval_months ?? '';
+    fields.distance.value = interval?.data.interval_distance ?? '';
+    fields.unit.value = interval?.data.distance_unit || view.unit || vehicle.odometer_unit || 'mi';
+    fields.enabled.checked = interval?.data.enabled ?? true;
+    schedule.querySelector('button').textContent = interval ? 'Save interval' : 'Add owner interval';
+    if (interval === null) setStatus(message, 'This service has multiple or special owner intervals. Edit them in the API reference.');
+    const key = selection()?.key;
+    const suggested = !id && Object.hasOwn(labels, key) ? key : null;
+    showSymbol(record?.data.indicator || suggested, record?.data.indicator_png);
+    return choice;
+  });
+
+  function choose(id, options = {}) {
+    form.hidden = schedule.hidden = true;
+    choice.disabled = !!options.reload;
+    setStatus(status);
+    setStatus(intervalStatus);
+    setStatus(message, options.feedback);
+    return load(id, options);
+  }
+  choice.onchange = () => choose(choice.value);
+  $('#manage-services').onclick = () => {
+    const ids = new Set(selection()?.rules?.map(rule => rule.service_id));
+    dialog.showModal();
+    choose(ids.size === 1 ? [...ids][0] : '', {reload: true});
+  };
+  $('#close-setup').onclick = () => dialog.close();
+  imagePicker($('#symbol-file'), {
+    title: 'Custom indicator', action: 'Use crop', limit: 64, status,
+    description: 'Crop to the symbol. The workshop will keep only its silhouette.',
+    async save(blob) {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      if (pageSignal.aborted) return;
+      showSymbol(null, btoa(String.fromCharCode(...bytes)));
+    }
+  });
+
+  onSave(form, status, async () => {
+    const value = service ? {...service.data} : {name: name.value.trim()};
+    if (!value.name) throw new Notice('Enter a service name.');
+    delete value.indicator;
+    delete value.indicator_png;
+    if (picker.value === 'custom') value.indicator_png = png;
+    else if (picker.value !== 'service') value.indicator = picker.value;
+    let id = choice.value;
+    if (id) {
+      await request('services/' + id, {method: 'PUT', version: service.version, value});
+    } else {
+      id = await create(value);
+      create = creator('services');
+    }
+    if (pageSignal.aborted) return;
+    if (service) {
+      refresh();
+      await choose(id, {symbolOnly: true, feedback: 'Workshop symbol saved.'});
+    } else {
+      await choose(id, {reload: true, feedback: 'Service created. Set the interval for this vehicle.'});
+    }
+  }, dialog);
+
+  onSave(schedule, intervalStatus, async () => {
+    const value = interval ? {...interval.data} : {
+      service_id: choice.value, vehicle_id: vehicle.id, source: 'owner', schedule_kind: 'rolling'
+    };
+    if (!fields.months.value && !fields.distance.value) throw new Notice('Enter at least one limit.');
+    value.interval_months = fields.months.value ? fields.months.valueAsNumber : undefined;
+    value.interval_distance = fields.distance.value ? fields.distance.valueAsNumber : undefined;
+    value.distance_unit = fields.distance.value ? fields.unit.value : undefined;
+    value.enabled = fields.enabled.checked;
+    if (interval) await request(interval.path, {method: 'PUT', version: interval.version, value});
+    else {
+      await add(value);
+      add = creator('service-schedules');
+    }
+    if (pageSignal.aborted) return;
+    refresh();
+    dialog.close();
+    $('#manage-services').focus({preventScroll: true});
+  }, dialog);
+}

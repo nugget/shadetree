@@ -2,12 +2,15 @@
 {{define "styles"}}
 <link rel="stylesheet" href="/app/fuel.css">
 <link rel="stylesheet" href="/app/activity.css">
+<link rel="stylesheet" href="/app/dashboard.css">
 {{end}}
 {{define "module"}}<script type="module" src="/app/vehicle.js"></script>{{end}}
 {{define "content"}}
 <div class="stack">
   <div class="row vehicle-heading">
-    <div><h1 id="vehicle"></h1><p class="muted" id="model"></p></div>
+    <nav class="actions trail" aria-label="Breadcrumb">
+      <a href="/">Fleet</a>{{template "icon-next"}}<strong id="crumb"></strong>{{template "icon-next"}}<span aria-current="page">Overview</span>
+    </nav>
     <div class="actions vehicle-actions">
       {{template "log-link"}}
       <button class="primary" id="attach" aria-controls="upload" aria-expanded="false" hidden>Add files</button>
@@ -60,30 +63,72 @@
     <label>Notes<textarea name="body" required rows="4"></textarea></label>
     <div class="actions"><button>Save note</button><p role="status"></p></div>
   </form>
-  <section aria-label="Vehicle overview" class="panel overview" id="overview" tabindex="-1">
-    <div id="meter"></div>
-    <a id="last-work"></a>
-    <a id="coverage"></a>
-    <a id="record-count"></a>
+  {{template "dashboard-icons"}}
+  <section class="instruments" aria-label="Vehicle overview" id="overview" tabindex="-1">
+    <div class="fascia">
+      <div>
+        <h1 id="vehicle"></h1><p id="model"></p>
+        <div class="actions instrument-stats">
+          <a id="meter"></a>
+          <span id="ownership" hidden></span>
+        </div>
+      </div>
+      {{template "vehicle-sketch"}}
+    </div>
+    <div id="lamps" class="lamps" role="group" aria-label="Vehicle indicators" hidden></div>
   </section>
   <p role="status" id="overview-status"></p>
+  <div class="row lamp-tools" hidden>
+    <p class="muted" id="lamp-summary"></p>
+    <div class="actions">
+      <button id="look-ahead" aria-expanded="false" aria-controls="projection">Look ahead</button>
+      <button id="test-lamps" aria-pressed="false">Test lamps</button>
+      <button id="lamp-format" aria-controls="lamps">Icons only</button>
+    </div>
+  </div>
+  <section id="projection" class="panel stack projection" aria-label="Look ahead" hidden>
+    <div class="row">
+      <h2>Look ahead</h2>
+      <button id="end-projection">Back to today</button>
+    </div>
+    <p class="muted">Add time or travel to the latest reading. The archive stays unchanged.</p>
+    <div class="fields">
+      <div>
+        <div class="row"><label for="distance">Additional distance</label><strong id="travel"></strong></div>
+        <input id="distance" type="range" min="0" max="15000" step="50" value="0">
+      </div>
+      <div>
+        <div class="row"><label for="months">Time ahead</label><strong id="elapsed"></strong></div>
+        <input id="months" type="range" min="0" max="24" value="0">
+      </div>
+    </div>
+    <p id="outlook" aria-live="polite"></p>
+  </section>
+  <p role="status" id="service-status"></p>
+  {{template "service-setup"}}
   <div class="vehicle-activity">
-    <div class="stack vehicle-aside">
-      <section class="panel stack active-reports">
+    <section class="panel stack service-panel" hidden>
+      <div class="row">
+        <h2 id="service-title" tabindex="-1">Needs attention</h2>
+        <div class="actions">
+          <button id="show-services">All services</button>
+          <button id="manage-services" aria-haspopup="dialog" hidden>Set up</button>
+        </div>
+      </div>
+      <div id="reminders"></div>
+      <a class="instrument-record" id="open-work" hidden></a>
+      <div class="stack active-reports" tabindex="-1">
         <div class="row">
-          <h2>Active squawks <span class="muted" id="active-count"></span></h2>
+          <h3>Active squawks <span class="muted" id="active-count"></span></h3>
           <a id="squawk-history">History</a>
         </div>
         <div id="squawks" class="list"></div>
-      </section>
-      <section class="panel stack by-year" hidden>
-        <div class="row">
-          <h2>Activity by year</h2>
-          <a id="added">Recently added</a>
-        </div>
-        <nav id="years" aria-label="Records by year"></nav>
-      </section>
-    </div>
+      </div>
+      <div class="record-links">
+        <a id="coverage"></a>
+        <a id="last-work"></a>
+      </div>
+    </section>
     <section class="panel stack recent">
       <div class="row">
         <h2>Recent activity</h2>
@@ -95,6 +140,14 @@
       <p role="status" id="activity-status"></p>
     </section>
   </div>
+  <section class="panel stack by-year" hidden>
+    <div class="row">
+      <h2>Activity by year</h2>
+      <a id="record-count"></a>
+      <a id="added">Recently added</a>
+    </div>
+    <nav id="years" aria-label="Records by year"></nav>
+  </section>
   {{template "fuel-summary" false}}
   <div class="history">
     <section class="panel stack">

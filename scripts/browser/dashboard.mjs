@@ -1,0 +1,133 @@
+import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, origin, phone,
+  press, run, text, touch, until, visible} from './driver.mjs';
+import {closeCrop, saveCrop, selectImage} from './controls.mjs';
+
+const brakes = '.lamp[data-key=brakes]';
+
+async function checkCompact() {
+  await visible('.lamp-name');
+  const height = await evaluate('document.querySelector("#lamps").offsetHeight');
+  await click('#lamp-format');
+  await text('#lamp-format', 'Show labels');
+  await visible('.compact ' + brakes + '[aria-label="Brakes · Upcoming"][title="Brakes · Upcoming"]');
+  if (await evaluate(`document.querySelector("#lamps").offsetHeight >= ${height} ||
+    [...document.querySelectorAll(".lamp-name")].some(label => label.offsetHeight)`)) {
+    throw new Error('Compact panel did not shrink and hide the labels');
+  }
+  await checkPage('compact dashboard');
+}
+
+async function checkProjection() {
+  await visible(brakes + '[data-state=upcoming]');
+  await call('Emulation.setDeviceMetricsOverride', {width: 1280, height: 1150, deviceScaleFactor: 1, mobile: false});
+  await visible('.lamp[data-key=squawk][data-state=hold]');
+  await text('#lamp-summary', 'squawk');
+  await text('#recent-activity .fill-group', 'fillups');
+  await click('.fill-group');
+  await text('#recent-activity details[open]', 'Example Stop');
+  await click('.fill-group');
+  await click('#test-lamps');
+  await visible('.lamps.testing');
+  await click('#test-lamps');
+  await visible('.lamps:not(.testing)');
+  await checkCompact();
+  await evaluate('document.querySelector(".lamp[data-key=oil]").focus()');
+  await press('Enter', 13);
+  await visible('.service-row[open] a[href^="/app/work/"]');
+  await checkPage('credited oil service');
+  await click('#look-ahead');
+  await input('#distance', 2500);
+  await text('#outlook', '14,500 mi');
+  await text('#outlook', 'Brake inspection');
+  await text('#meter', '12,000 mi');
+  await visible('.compact ' + brakes + '[data-state=future] .lamp-mark');
+  await visible('.lamp[data-key=squawk][data-state=hold]');
+  await checkPage('look ahead');
+  await evaluate(interceptOnce('&months=4', {hold: true}));
+  await input('#months', 4);
+  await until('window.requestCount === 1', 'pending projection');
+  await click('#end-projection');
+  await visible(brakes + '[data-state=upcoming]');
+  await evaluate('window.releaseRequest(); new Promise(resolve => requestAnimationFrame(() => resolve(true)))');
+  if (await evaluate('!!document.querySelector("#service-status.error, .lamp[data-state=future]")')) {
+    throw new Error('Stale projection survived return to today');
+  }
+  await click('#look-ahead');
+  await evaluate(interceptOnce('&months=5'));
+  await input('#months', 5);
+  await visible('#service-status.error');
+  await evaluate('document.querySelector("#service-status + button").focus()');
+  await press('Enter', 13);
+  await visible('#service-title:focus');
+  await text('#outlook', 'Projection');
+  await click('#end-projection');
+}
+
+async function checkCustomLamp() {
+  await click('#manage-services');
+  await visible('#symbol-form input[name=name]');
+  await fill('#symbol-form input[name=name]', 'Track inspection');
+  await selectImage('#symbol-file input', 180);
+  await saveCrop();
+  await closeCrop();
+  await visible('#symbol-preview .custom-symbol');
+  await checkPage('create a service');
+  await click('#save-symbol');
+  await visible('#interval-form button');
+  await fill('#interval-form input[name=months]', 6);
+  await fill('#interval-form input[name=distance]', 2000);
+  await checkPage('set owner interval');
+  await click('#interval-form button');
+  await visible('.compact .lamp[data-state=unknown] .custom-symbol');
+  await text('#reminders', 'Track inspection');
+  const service = await evaluate('document.querySelector(".lamp:has(.custom-symbol)").dataset.key');
+  await click('.lamp:has(.custom-symbol)');
+  await text('.service-row[open]', 'No credited visit');
+  await click('#manage-services');
+  await text('#interval-form button', 'Save interval');
+  await visible('#interval-form button');
+  if (await evaluate('document.querySelector("#service-choice").value') !== service) throw new Error('Lost selected lamp');
+  await click('#interval-form input[name=enabled]');
+  await click('#interval-form button');
+  await until('!document.querySelector(".lamp .custom-symbol")', 'disabled service disappeared');
+  await checkPage('changed owner interval');
+
+  await click('.lamp[data-key=oil]');
+  await click('#manage-services');
+  await visible('#interval-form button');
+  await fill('#interval-form input[name=months]', 9);
+  await fill('#service-symbol', 'service');
+  await evaluate('document.querySelector("#service-symbol").dispatchEvent(new Event("change"))');
+  await click('#save-symbol');
+  await visible('#interval-form button');
+  if (await evaluate('document.querySelector("#interval-form input[name=months]").value') !== '9') {
+    throw new Error('Symbol update replaced the interval draft');
+  }
+  await click('#close-setup');
+  await visible('.lamp[data-key=service]');
+  await visible('.lamp[data-key=oil][data-state=unset]');
+}
+
+await run(async () => {
+  await coupe();
+  await checkProjection();
+  await checkCustomLamp();
+  await call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value: 'dark'}]});
+  await phone();
+  await navigate(await evaluate('location.href'));
+  await visible('.compact ' + brakes);
+  await touch('touchStart', brakes);
+  await touch('touchEnd');
+  await text('#service-title', 'Brakes');
+  await checkPage('phone service lamp');
+  await navigate(origin + '/');
+  await visible('#vehicles a:has(img)');
+  await click('#vehicles a:not(:has(img))');
+  await text('#lamp-summary', 'No active reminders');
+  await visible('.compact ' + brakes);
+  await evaluate('document.querySelector("#lamp-format").focus()');
+  await press('Enter', 13);
+  await visible('.lamp-name');
+  await text('#lamp-format', 'Icons only');
+  await checkPage('empty service panel');
+});

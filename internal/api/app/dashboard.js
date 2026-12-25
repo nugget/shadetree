@@ -1,0 +1,272 @@
+import {calendar, count, quantity} from './format.js';
+import {coming, due, indicator, lamps, symbol} from './indicators.js';
+import {serviceSetup} from './service-setup.js';
+import {$, element, Notice, pageSignal, read, sectionLoader} from './shell.js';
+
+const states = {
+  due: 'Due now', future: 'Coming due', unknown: 'Incomplete history', upcoming: 'Upcoming',
+  unset: 'No active reminder', hold: 'Driving restriction', open: 'Open', idle: 'None open'
+};
+const join = (...parts) => parts.filter(Boolean).join(' · ');
+
+function lampButton(lamp, active, select) {
+  const button = element('button', null, 'lamp');
+  button.dataset.key = lamp.key;
+  button.dataset.state = lamp.state;
+  if (lamp.rules) {
+    button.setAttribute('aria-pressed', String(active));
+    button.setAttribute('aria-controls', 'reminders');
+  }
+  button.title = lamp.label + ' · ' + states[lamp.state];
+  button.setAttribute('aria-label', button.title);
+  button.append(symbol(lamp.key, lamp.png), element('span', lamp.label, 'lamp-name'));
+  if (lamp.state === 'unknown' || lamp.state === 'future') {
+    button.append(element('span', lamp.state === 'future' ? '+' : '?', 'lamp-mark'));
+  }
+  button.onclick = () => select(lamp.key);
+  return button;
+}
+
+function lampFormat(panel) {
+  const button = $('#lamp-format');
+  const key = 'shadetree.lamps.compact';
+  function apply(compact) {
+    panel.classList.toggle('compact', compact);
+    button.textContent = compact ? 'Show labels' : 'Icons only';
+  }
+  try {
+    apply(localStorage.getItem(key) === 'true');
+  } catch {
+    // Leave the labels visible if this browser blocks storage.
+  }
+  button.onclick = () => {
+    const compact = !panel.classList.contains('compact');
+    apply(compact);
+    try {
+      localStorage.setItem(key, String(compact));
+    } catch {
+      // The choice still applies for this page.
+    }
+  };
+}
+
+function reminderLabel(rule) {
+  if (coming(rule)) return 'Coming due';
+  if (rule.status === 'overdue') {
+    if (rule.unit === rule.distance_unit && rule.reading > rule.due_odometer) {
+      const delta = quantity(rule.reading - rule.due_odometer, rule.unit);
+      return delta + ' overdue';
+    }
+    if (rule.due_on < rule.as_of) {
+      const days = (Date.parse(rule.as_of) - Date.parse(rule.due_on)) / 86400000;
+      return count(days, 'day') + ' overdue';
+    }
+    return 'Overdue';
+  }
+  return states[rule.status];
+}
+
+function reminderRow(rule, expanded) {
+  const row = element('details', null, 'service-row');
+  row.open = expanded;
+  const head = element('summary', null, 'disclosure service-brief');
+  head.dataset.tone = due(rule.status) ? 'due' : coming(rule) ? 'future' : rule.status;
+  const title = element('span');
+  const credit = rule.completed_on ? 'Last done ' + calendar(rule.completed_on) : 'No credited visit';
+  title.append(element('strong', rule.service_name), element('small', credit));
+  head.append(symbol(indicator(rule), rule.indicator_png), title, element('span', reminderLabel(rule), 'rule-state'));
+  const body = element('div', null, 'service-evidence');
+  const kind = {rolling: 'Rolling', fixed: 'Fixed', one_time: 'One-time'}[rule.schedule_kind];
+  body.append(element('small', join(rule.source === 'owner' ? 'Owner' : 'Manufacturer', kind,
+    rule.occurrence && 'Milestone ' + quantity(rule.occurrence))));
+  const limits = [rule.due_on && calendar(rule.due_on), quantity(rule.due_odometer, rule.distance_unit)].filter(Boolean);
+  if (limits.length) body.append(element('p', 'Due at ' + limits.join(' or ')));
+  if (rule.status === 'unknown') body.append(element('p', 'The records leave at least one limit unknown.'));
+  if (rule.projected_status) {
+    const projected = {overdue: 'Overdue', due: 'Due'}[rule.projected_status] || states[rule.projected_status];
+    body.append(element('p', 'At projection · ' + projected));
+  }
+  if (rule.work_record_id) {
+    const link = element('a', 'Open credited work');
+    link.href = '/app/work/' + rule.work_record_id;
+    body.append(link);
+  }
+  row.append(head, body);
+  return row;
+}
+
+function serviceRows(groups, rules, selected, projecting) {
+  const group = groups.find(item => item.key === selected);
+  const list = $('#reminders');
+  list.replaceChildren();
+  const title = $('#service-title');
+  title.textContent = group?.label || (selected === 'all' ? 'All services' : 'Needs attention');
+  $('#show-services').textContent = selected ? 'Overview' : 'All services';
+  if (selected) {
+    const matches = group?.rules || rules;
+    list.append(...matches.map(row => reminderRow(row, !!group)));
+    if (!matches.length) list.append(element('p', 'No active reminder for this selection.', 'muted'));
+    return;
+  }
+  const now = rules.filter(row => due(row.status));
+  const next = rules.filter(coming);
+  const unknown = rules.filter(row => row.status === 'unknown' && !coming(row));
+  if (!now.length) {
+    const message = !rules.length ? 'No active service reminders.' :
+      unknown.length ? 'No confirmed service deadline reached.' : 'No scheduled service due today.';
+    list.append(element('p', message, 'muted'));
+  }
+  list.append(...now.map(row => reminderRow(row, false)));
+  if (projecting && next.length) {
+    list.append(element('h3', 'Coming due'), ...next.map(row => reminderRow(row, false)));
+  }
+  if (unknown.length) {
+    list.append(element('h3', 'Incomplete history'), ...unknown.map(row => reminderRow(row, false)));
+  }
+}
+
+function showOpenWork(view, timeline) {
+  const link = $('#open-work');
+  if (!view.open_work_count) return;
+  link.hidden = false;
+  link.href = view.open_work_count === 1 ? '/app/work/' + view.open_work_id : timeline + '#kind=work';
+  const info = element('span');
+  info.append(element('strong', view.open_work_summary), element('small', count(view.open_work_count, 'open visit')));
+  link.append(symbol('work'), info);
+}
+
+export function dashboard(vehicle, view, role) {
+  const timeline = '/app/vehicle/' + vehicle.id + '/timeline';
+  const panel = $('#lamps');
+  const test = $('#test-lamps');
+  const toggle = $('#look-ahead');
+  const projection = $('#projection');
+  const months = $('#months');
+  const distance = $('#distance');
+  const setup = $('#manage-services');
+  const summary = $('#lamp-summary');
+  const outlook = $('#outlook');
+  const path = 'service-reminders?vehicle_id=' + vehicle.id;
+  let selected, current, rows, pending;
+  showOpenWork(view, timeline);
+  lampFormat(panel);
+
+  function testing(on) {
+    panel.classList.toggle('testing', on);
+    test.setAttribute('aria-pressed', String(on));
+    test.textContent = on ? 'End lamp test' : 'Test lamps';
+  }
+
+  function select(key) {
+    testing(false);
+    if (key === 'work') {
+      location.href = view.open_work_count ? $('#open-work').href : timeline + '#kind=work';
+      return;
+    }
+    if (key === 'squawk') {
+      $('.active-reports').focus();
+      return;
+    }
+    selected = selected === key ? null : key;
+    render();
+    if (key && key !== 'all') panel.querySelector('[data-key="' + key + '"]').focus({preventScroll: true});
+    else $('#show-services').focus({preventScroll: true});
+  }
+
+  function render() {
+    const groups = lamps(rows, view);
+    const focus = panel.contains(document.activeElement) && document.activeElement.dataset.key;
+    if (selected && selected !== 'all' && !groups.some(item => item.key === selected)) selected = null;
+    const buttons = groups.map(lamp => lampButton(lamp, lamp.key === selected, select));
+    panel.replaceChildren(...buttons);
+    if (focus) buttons.find(b => b.dataset.key === focus)?.focus({preventScroll: true});
+    panel.hidden = $('.lamp-tools').hidden = false;
+    const n = rows.filter(r => due(r.status)).length;
+    const unknown = rows.filter(r => r.status === 'unknown').length;
+    summary.textContent = join(rows.length ? quantity(n) + ' due' : 'No active reminders',
+      unknown && quantity(unknown) + ' unknown', view.open_work_count && count(view.open_work_count, 'open visit'),
+      view.squawks.length && count(view.squawks.length, 'squawk'), calendar(view.as_of));
+    serviceRows(groups, rows, selected, !projection.hidden);
+    setup.hidden = role === 'viewer' || !projection.hidden || !view.coverage_status;
+    toggle.disabled = projection.hidden && !rows.length;
+  }
+
+  const load = sectionLoader($('#service-status'), 'service reminders', async (travel = 0, time = 0, restore = false) => {
+    // Supersede the old load as soon as a slider moves, including during
+    // the pause before sending the next query.
+    const attempt = pending = {};
+    if (restore) return current;
+    if (travel || time) {
+      await new Promise(resolve => setTimeout(resolve, 120));
+      if (attempt !== pending || pageSignal.aborted) return;
+    }
+    let url = path;
+    if (travel) url += '&distance=' + travel + '&unit=' + view.unit;
+    if (time) url += '&months=' + time;
+    const {data} = await read(url);
+    if (data.reminders.some(r => r.as_of !== view.as_of || r.reading !== view.reading ||
+      r.unit !== view.unit || r.observed_on !== view.observed_on)) {
+      throw new Notice('The odometer or workshop day changed. Reload to compare reminders.');
+    }
+    return data.reminders;
+  }, (rules, travel = 0) => {
+    rows = rules;
+    current = rows.map(rule => ({...rule, projected_status: undefined, projected_on: undefined}));
+    if (!projection.hidden) {
+      const date = rows[0]?.projected_on || view.as_of;
+      const names = rows.filter(coming).map(r => r.service_name);
+      if (view.renew_by > view.as_of && view.renew_by <= date) names.push('Registration');
+      outlook.textContent = join('Projection', calendar(date), view.reading != null && quantity(view.reading + travel, view.unit),
+        names.length ? 'Newly due · ' + names.join(', ') : 'No additional deadlines reached');
+    }
+    render();
+    return $('#service-title');
+  }, () => {
+    if (!projection.hidden) {
+      rows = current;
+      render();
+      outlook.textContent = 'Projection unavailable. Showing recorded status.';
+    }
+  });
+
+  function adjust() {
+    const travel = distance.valueAsNumber;
+    const time = months.valueAsNumber;
+    $('#travel').textContent = distance.disabled ? 'No reading' : '+' + quantity(travel, view.unit);
+    $('#elapsed').textContent = '+' + count(time, 'month');
+    distance.setAttribute('aria-valuetext', $('#travel').textContent);
+    months.setAttribute('aria-valuetext', $('#elapsed').textContent);
+    outlook.textContent = 'Checking projection…';
+    load(travel, time, !travel && !time);
+  }
+
+  function switchProjection(on) {
+    testing(false);
+    selected = null;
+    projection.hidden = !on;
+    toggle.setAttribute('aria-expanded', String(on));
+    toggle.textContent = on ? 'End projection' : 'Look ahead';
+    distance.value = months.value = '0';
+    distance.disabled = view.reading == null;
+    if (on) {
+      render();
+      adjust();
+    } else {
+      load(0, 0, true);
+      toggle.focus({preventScroll: true});
+    }
+  }
+
+  distance.oninput = months.oninput = adjust;
+  toggle.onclick = () => switchProjection(projection.hidden);
+  $('#end-projection').onclick = () => switchProjection(false);
+  test.onclick = () => testing(!panel.classList.contains('testing'));
+  $('#show-services').onclick = () => select(selected ? null : 'all');
+  if (role !== 'viewer') {
+    serviceSetup(vehicle, view, () => lamps(rows, view).find(item => item.key === selected), () => {
+      toggle.disabled = true;
+      load();
+    });
+  }
+  load();
+}

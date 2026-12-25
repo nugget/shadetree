@@ -308,7 +308,11 @@ commit messages, pull requests, issues, and release notes.
   intervals follow the latest matching completion. Fixed and one-time
   milestones require explicit occurrence credit. Keep missing evidence
   unknown and compare converted distances before rounding. Keep
-  reminders read-only.
+  reminders read-only. Use `work.Schedule.Project` for both current and
+  projected comparisons. Keep the recorded day, meter, credits and targets
+  fixed during Look ahead. Symbols belong to workshop services. Only the
+  vehicle's enabled schedules supply service reminders. Keep the compact
+  lamp preference local to the workshop's browser profile.
 - Keep squawk decisions and timeline entries in one transaction. A visit
   never closes a request. Closure never releases a restriction. Require
   explicit release before withdrawing a restricted or grounded report.

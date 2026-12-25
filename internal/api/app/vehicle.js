@@ -8,6 +8,7 @@ import {colorField} from './color.js';
 import {imagePicker} from './image.js';
 import {fuelSummary, logLink} from './fuel.js';
 import {activityLoader, overview} from './overview.js';
+import {dashboard} from './dashboard.js';
 
 const id = location.pathname.split('/').pop();
 const vehicle = 'vehicles/' + id;
@@ -56,6 +57,7 @@ function editColor(current) {
     }
     if (!dialog.isConnected) return;
     updatePickerColor(color);
+    $('.vehicle-sketch').style.setProperty('--vehicle-color', color);
     button.style.setProperty('--vehicle-color', color);
     dialog.close();
   });
@@ -210,7 +212,8 @@ function uploads() {
 start(async (user, preferences) => {
   const data = await selectedVehicle(id, user, preferences.data);
   document.title = data.display_name + ' · ' + $('.brand strong').textContent;
-  $('#vehicle').textContent = data.display_name;
+  $('#vehicle').textContent = $('#crumb').textContent = data.display_name;
+  $('.vehicle-sketch').style.setProperty('--vehicle-color', data.display_color || '');
   $('#model').textContent = [data.model_year, data.make, data.model, data.trim].filter(Boolean).join(' ');
   const recentActivity = activityLoader(id);
   if (user.role !== 'viewer') {
@@ -227,7 +230,7 @@ start(async (user, preferences) => {
     uploads();
   }
   logLink(id, user);
-  overview(id);
+  overview(id, view => dashboard(data, view, user.role));
   recentActivity();
   files();
   entries();

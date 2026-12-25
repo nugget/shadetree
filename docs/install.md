@@ -537,6 +537,33 @@ completed work, registration and active squawks. A closed squawk can
 still restrict or ground the vehicle until someone explicitly releases
 the hold. Expand the report for notes and decisions.
 
+Select a dashboard lamp for its reminders, limits and credited work.
+Amber marks service due or open work and squawks. Red marks an unreleased
+driving restriction. A question mark flags missing service history. A dark
+lamp can also mean no interval is set. These are archive reminders. Shadetree
+doesn't read the car's sensors. Choose **Icons only** to hide the labels
+or **Show labels** to restore them. This browser remembers the choice for
+all vehicles and accounts at this workshop.
+
+Choose **Look ahead** to add time or distance to today's comparison.
+A dashed lamp with a plus marks a newly reached deadline. The banner keeps
+the recorded meter. **Back to today** clears the projection. You need an
+active reminder to use this view and a known odometer to add travel.
+
+Members and administrators can choose **Set up** to select or create a
+workshop service. Pick a symbol or crop a custom image. Use a silhouette
+on a transparent background or dark ink on white. Saving the symbol
+changes it across the workshop. Adding an owner interval applies only to
+the vehicle on this page. For example, set a brake inspection every 12
+months or 10,000 miles. The first limit reached since the last credited
+visit lights the lamp. With no credit the interval stays unknown.
+Use the [API](design.md#service-schedules) for manufacturer rules, special
+first limits, anchors, multiple rolling intervals on the same service or
+fixed and one-time milestones.
+
+**Recent activity** groups consecutive fillups on the latest page.
+Expand the group to see each purchase or use the timeline for older ones.
+
 You can start a fillup, add a note or attach files while the sections
 load. Choose **Retry** in a failed section to fetch just that data.
 If a later page of files, notes, fillups or work details fails, the
@@ -873,6 +900,11 @@ schedules, measurements, wheels, tires, expenses, work costs and attachments.
 Revoke tokens whose holders should have less access. There is no
 summary-only token scope.
 
+Migration `0029` adds optional service symbols and leaves existing services
+and schedules unchanged. Reminders without symbols share the wrench lamp.
+When replacing a service, retain `indicator` or `indicator_png` from the GET
+response unless you mean to change or clear the symbol.
+
 **Update event clients before upgrading past v0.2.0.** Migrations `0027`
 and `0028` keep each event ID, dates, notes and linked records. Each former
 vehicle becomes one entry in `vehicles`. Existing readings retain their IDs
@@ -1091,9 +1123,10 @@ or set `SHADETREE_TEST_CHROME` to its full path before running `just ci`.
 Each workflow uses its own temporary browser profile, virtual passkey,
 database and local test server. The check fails if it cannot find a browser.
 Run `just browser-area fillups` to check only fuel history and entry.
-The other areas are `preferences`, `timeline`, `media` and `administration`.
+The other areas are `preferences`, `dashboard`, `timeline`, `media` and
+`administration`.
 Run `just web-lint` for JavaScript and CSS linting or `just web-test` for
-formatting, vehicle order, distance and trip tests without launching a browser.
+formatting, indicator, vehicle order, distance and trip tests without launching a browser.
 
 `just test` and `just ci` start PostgreSQL 19 in Docker on
 `127.0.0.1:55432`. Each integration test gets a disposable database.

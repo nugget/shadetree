@@ -27,9 +27,13 @@ no per-vehicle permissions.
 
 ### What you can do in the browser
 
-- **Check a vehicle.** See its odometer, registration, most recent work and
-  open problems. A problem report is called a *squawk*. Check whether it
-  still restricts driving, even after a repair.
+- **Check a vehicle.** See its odometer, distance since acquisition when
+  known, registration, open work and recent activity. A problem report is
+  called a *squawk*. Check whether it still restricts driving after a repair.
+- **Plan service.** Select a [dashboard lamp](docs/install.md#vehicle-history)
+  to see the deadline and the work that set it. Try **Look ahead** to
+  see what a 2,500-mile trip would bring due. Members can add services,
+  choose workshop symbols and set a rolling interval on each car.
 - **Find the evidence.** [Filter the timeline](docs/install.md#vehicle-history)
   by year or record type. Open a shop visit to see the work, measurements,
   costs and attached files together. [Photo and PDF previews](docs/install.md#photo-and-pdf-previews)
@@ -45,8 +49,9 @@ no per-vehicle permissions.
 ### Where you still need the API
 
 Use the [interactive API reference](docs/install.md#interactive-api-reference)
-to create vehicles, enter shop visits, file squawks and set service
-schedules. You can plan a track weekend before choosing the cars, then
+to create vehicles, enter shop visits, file squawks and set manufacturer
+schedules, first limits or fixed and one-time milestones.
+You can plan a track weekend before choosing the cars, then
 record which cars and trailers went. The same event appears in each
 listed vehicle's timeline. Find each vehicle's readings during the weekend
 and keep any start and finish readings the original log identified.
@@ -81,8 +86,9 @@ There is no in-place upgrade from that application.
 
 ## Roadmap
 
-The current milestone is a usable workshop in the browser. The dashboard,
-timeline, file viewer and fillup form use the same records as API clients.
+The current milestone is a usable workshop in the browser. The vehicle
+dashboard, service reminders, timeline, file viewer and fillup form use
+the same records as API clients.
 Day-to-day use in the garage will guide which entry forms come next.
 Every workflow needs to preserve the original evidence, allow corrections
 and let you retry a save if the connection drops.

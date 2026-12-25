@@ -34,7 +34,7 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 	routes := map[string]http.HandlerFunc{
 		"/{$}":                       s.appPage("app/fleet.html"),
 		"/api/v1/auth/{$}":           s.browserPage("signin/index.html", "signin/form.html"),
-		"/app/vehicle/{id}":          s.appPage("app/vehicle.html", "app/color.html", "app/image.html", "app/fuel.html"),
+		"/app/vehicle/{id}":          s.appPage("app/vehicle.html", "app/service-setup.html", "app/color.html", "app/image.html", "app/fuel.html"),
 		"/app/vehicle/{id}/timeline": s.appPage("app/timeline.html"),
 		"/app/vehicle/{id}/fuel":     s.appPage("app/fuel-history.html", "app/fuel.html"),
 		"/app/vehicle/{id}/fuel/new": s.appPage("app/fillup.html", "app/fuel.html"),
@@ -60,12 +60,12 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 	for _, section := range []string{"contact", "defaults"} {
 		routes["/app/settings/"+section] = s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/"+section+".html")
 	}
-	for _, name := range []string{"styles", "work", "activity", "fuel", "picker", "settings"} {
+	for _, name := range []string{"styles", "dashboard", "work", "activity", "fuel", "picker", "settings"} {
 		path := "app/" + name + ".css"
 		routes["/"+path] = browserAsset(path, "text/css")
 	}
 	for _, name := range []string{
-		"forms", "format", "records", "session", "shell", "vehicles", "picker", "fleet", "vehicle", "activity", "overview", "timeline", "work", "file", "reader", "media", "personal", "profile",
+		"forms", "format", "records", "session", "shell", "vehicles", "picker", "fleet", "vehicle", "dashboard", "indicators", "service-setup", "activity", "overview", "timeline", "work", "file", "reader", "media", "personal", "profile",
 		"appearance", "preferences", "vehicle-order", "order", "reorder", "accounts", "about", "settings", "color", "image",
 		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map",
 		"fill-distance", "street-map", "fill-checks", "fill-trip",

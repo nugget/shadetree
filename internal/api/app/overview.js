@@ -1,6 +1,7 @@
 import {calendar, count, meter, quantity} from './format.js';
 import {$, element, read, sectionLoader} from './shell.js';
 import {activityRow, disclosure, total} from './activity.js';
+import {hasHold, recentGroups, symbol} from './indicators.js';
 
 function stat(target, label, value, detail, href) {
   const box = $(target);
@@ -9,7 +10,7 @@ function stat(target, label, value, detail, href) {
 }
 
 export function squawk(item, vehicle, outcome) {
-  const held = ['restricted', 'grounded'].includes(item.impact) && !(item.released && item.released_by);
+  const held = hasHold(item);
   const summary = element('summary', null, 'report-row disclosure');
   const info = element('span');
   if (held) {
@@ -27,12 +28,23 @@ export function squawk(item, vehicle, outcome) {
     recorded_at: item.added, reading_id: item.odometer_reading_id}, vehicle, summary);
 }
 
-export function overview(id) {
+export function overview(id, show) {
   const timeline = '/app/vehicle/' + id + '/timeline';
   const status = $('#overview-status');
   $('#squawk-history').href = timeline + '#kind=squawk';
   const load = sectionLoader(status, 'vehicle status and active squawks', () => read('vehicles/' + id + '/overview'), ({data}) => {
-    stat('#meter', 'Odometer', meter(data) || 'Unknown', data.observed_on ? calendar(data.observed_on) : 'No clear latest reading');
+    const current = $('#meter');
+    current.href = timeline;
+    current.replaceChildren(element('strong', meter(data) || 'Unknown'),
+      element('small', data.observed_on ? 'Odometer · ' + calendar(data.observed_on) : 'No clear odometer reading'));
+    if (data.distance_owned != null || data.acquired_on) {
+      const ownership = $('#ownership');
+      ownership.hidden = false;
+      const when = data.acquired_on ? ' · ' + data.acquired_on.slice(0, 4) : '';
+      ownership.replaceChildren(element('strong', quantity(data.distance_owned, data.unit) || 'Unknown'),
+        element('small', 'Since acquisition' + when));
+    }
+    $('.service-panel').hidden = false;
     stat('#last-work', 'Last completed work', data.last_work_on ? calendar(data.last_work_on) : 'None recorded',
       data.last_work_summary || 'Work records', timeline + '#kind=work');
     const coverage = {current: 'Current', expired: 'Expired', upcoming: 'Upcoming', unknown: 'Incomplete', no_record: 'None recorded'};
@@ -42,6 +54,7 @@ export function overview(id) {
     const queue = $('#squawks');
     if (!data.squawks.length) queue.append(element('p', 'No open reports or active holds.', 'muted'));
     else queue.replaceChildren(...data.squawks.map(item => squawk(item, id)));
+    show(data);
     return $('#overview');
   });
   load();
@@ -82,8 +95,26 @@ export function activityLoader(id) {
     const span = historyYears(data.counts, timeline);
     stat('#record-count', 'Activity', count(n, 'record'), span || 'View timeline', timeline);
     const recent = $('#recent-activity');
-    recent.replaceChildren(...data.activity.slice(0, 5).map(item => activityRow(item, id)));
+    recent.replaceChildren(...recentGroups(data.activity).map(items => recentRow(items, id)));
     if (!n) recent.append(element('p', 'No activity recorded yet.', 'muted'));
     return $('#timeline');
   });
+}
+
+function recentRow(items, id) {
+  const first = items[0];
+  const key = {measurement: 'odometer', wheels: 'tires', expense: 'logbook'}[first.kind] || first.kind;
+  const row = element('div', null, 'recent-row');
+  row.append(symbol(key));
+  if (items.length === 1) {
+    row.append(activityRow(first, id));
+    return row;
+  }
+  const group = element('details');
+  const summary = element('summary', null, 'disclosure fill-group');
+  summary.append(element('strong', count(items.length, 'fillup')),
+    element('small', calendar(items.at(-1).day) + ' – ' + calendar(first.day)));
+  group.append(summary, ...items.map(item => activityRow(item, id)));
+  row.append(group);
+  return row;
 }

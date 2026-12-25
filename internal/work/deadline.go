@@ -27,11 +27,24 @@ type Baseline struct {
 // service due. Status is unknown if no limit has been reached and evidence
 // for an applicable comparison is missing. Odometer targets use the rule's
 // unit and four decimal places. Occurrence is absent on rolling rules.
+// ProjectedStatus compares those same targets at ProjectedOn with the
+// assumed extra travel. Status always describes the original evidence.
 type Deadline struct {
-	Status      string          `json:"status"`
-	Occurrence  *int64          `json:"occurrence,omitempty"`
-	DueOn       *pgtype.Date    `json:"due_on,omitempty"`
-	DueOdometer *pgtype.Numeric `json:"due_odometer,omitempty"`
+	Status          string          `json:"status"`
+	Occurrence      *int64          `json:"occurrence,omitempty"`
+	DueOn           *pgtype.Date    `json:"due_on,omitempty"`
+	DueOdometer     *pgtype.Numeric `json:"due_odometer,omitempty"`
+	ProjectedOn     *pgtype.Date    `json:"projected_on,omitempty"`
+	ProjectedStatus string          `json:"projected_status,omitempty"`
+}
+
+// Horizon advances the workshop day by whole months and the last known
+// odometer by whole miles or kilometres. Its zero value means today.
+// Travel cannot establish a missing odometer reading.
+type Horizon struct {
+	Months   int
+	Distance int
+	Unit     string
 }
 
 // Next calculates a validated schedule's next deadline. A completed
@@ -39,7 +52,17 @@ type Deadline struct {
 // first limit or anchor. Missing service records alone cannot establish
 // that the vehicle is still on its first interval.
 func (s Schedule) Next(b Baseline) (*Deadline, error) {
-	d := &Deadline{Status: "upcoming"}
+	return s.Project(b, Horizon{})
+}
+
+// Project returns [Schedule.Next] with a second comparison for nonzero
+// time or travel. Only the comparison point moves. Future work earns no
+// credit and crossing a target never advances an occurrence.
+func (s Schedule) Project(b Baseline, ahead Horizon) (*Deadline, error) {
+	if ahead.Months < 0 || ahead.Distance < 0 || (ahead.Distance > 0 && ahead.Unit != "mi" && ahead.Unit != "km") {
+		return nil, fmt.Errorf("invalid service horizon")
+	}
+	d := &Deadline{}
 	var credited int64
 	if s.ScheduleKind != "rolling" {
 		if b.Occurrence != nil {
@@ -53,32 +76,47 @@ func (s Schedule) Next(b Baseline) (*Deadline, error) {
 	}
 	day, distance, unknown := s.targets(b, credited)
 	d.DueOn = day
-	// A known limit reached on either axis overrides missing evidence
-	// on the other. A future target alone cannot show that service is current.
-	state := -1
-	if day != nil {
-		state = b.Today.Time.Compare(day.Time)
-	}
+	current := s.convert(b.LatestReading, b.LatestUnit)
 	if distance != nil {
 		d.DueOdometer = &pgtype.Numeric{}
 		if err := d.DueOdometer.Scan(distance.FloatString(4)); err != nil {
 			return nil, fmt.Errorf("encode odometer target: %w", err)
 		}
-		if current := s.convert(b.LatestReading, b.LatestUnit); current != nil {
-			state = max(state, current.Cmp(distance))
-		} else {
-			unknown = true
+	}
+	d.Status = compareTargets(b.Today, current, day, distance, unknown)
+	if ahead.Months != 0 || ahead.Distance != 0 {
+		d.ProjectedOn = monthTarget(&b.Today, int64(ahead.Months))
+		if d.ProjectedOn == nil {
+			return nil, fmt.Errorf("projected date exceeds calendar")
 		}
+		if current != nil && ahead.Distance > 0 {
+			extra := pgtype.Numeric{Int: big.NewInt(int64(ahead.Distance)), Valid: true}
+			current.Add(current, s.convert(&extra, &ahead.Unit))
+		}
+		d.ProjectedStatus = compareTargets(*d.ProjectedOn, current, day, distance, unknown)
+	}
+	return d, nil
+}
+
+// A known limit reached on either axis overrides missing evidence on the
+// other. Compare exact converted readings before rounding for display.
+func compareTargets(on pgtype.Date, current *big.Rat, day *pgtype.Date, distance *big.Rat, unknown bool) string {
+	state := -1
+	if day != nil {
+		state = on.Time.Compare(day.Time)
+	}
+	if distance != nil && current != nil {
+		state = max(state, current.Cmp(distance))
 	}
 	switch {
 	case state > 0:
-		d.Status = "overdue"
+		return "overdue"
 	case state == 0:
-		d.Status = "due"
-	case unknown:
-		d.Status = "unknown"
+		return "due"
+	case unknown || (distance != nil && current == nil):
+		return "unknown"
 	}
-	return d, nil
+	return "upcoming"
 }
 
 // Return the applicable day and meter target, and whether an expected

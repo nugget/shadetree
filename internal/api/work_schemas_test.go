@@ -92,6 +92,16 @@ func workListSchema(t *testing.T, typ reflect.Type) map[string]any {
 
 func describeWorkshopField(typ reflect.Type, name string, p map[string]any, direction schemaDirection) {
 	switch name {
+	case "indicator":
+		p["enum"] = work.ServiceIndicators()
+		p["description"] = "Shared dashboard symbol. Omit both indicator fields for the service wrench."
+	case "indicator_png":
+		p["description"] = "Custom lamp instead of indicator. Supply a base64 square PNG up to 64 pixels wide with transparency or dark ink on white. Only the monochrome mask is kept."
+	case "projected_on":
+		p["description"] = "Workshop day advanced by the requested months. Only present for nonzero time or travel."
+	case "projected_status":
+		p["enum"] = []any{"overdue", "due", "upcoming", "unknown"}
+		p["description"] = "Status at projected_on with the requested extra travel. The targets and evidence stay fixed."
 	case "splits":
 		p["description"] = "Shares must add up exactly to cost. Keep the complete list on PUT or send [] to clear it. Services and payment belong to the visit."
 		if direction == requestSchema {

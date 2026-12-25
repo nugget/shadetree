@@ -334,19 +334,19 @@ func scheduleArgs(id pgtype.UUID, v work.Schedule) []any {
 	return []any{id, v.VehicleID, v.ServiceID, v.Source, v.ScheduleKind, v.FirstMonths, v.FirstDistance, v.IntervalMonths, v.IntervalDistance, v.DistanceUnit, v.AnchorOn, v.Enabled, v.Notes}
 }
 
-const serviceColumns = `s."name", s."description"`
+const serviceColumns = `s."name", s."description", s."indicator", s."indicator_png"`
 
 func serviceDest(v *work.Service) []any {
-	return []any{&v.Name, &v.Description}
+	return []any{&v.Name, &v.Description, &v.Indicator, &v.IndicatorPNG}
 }
 
-const serviceInsert = `INSERT INTO public.services (id, "name", "description")
-    VALUES ($1, $2, $3)`
-const serviceUpdate = `UPDATE public.services SET "name"=$2, "description"=$3
+const serviceInsert = `INSERT INTO public.services (id, "name", "description", "indicator", "indicator_png")
+    VALUES ($1, $2, $3, $4, $5)`
+const serviceUpdate = `UPDATE public.services SET "name"=$2, "description"=$3, "indicator"=$4, "indicator_png"=$5
     WHERE id=$1 AND deleted IS NULL`
 
 func serviceArgs(id pgtype.UUID, v work.Service) []any {
-	return []any{id, v.Name, v.Description}
+	return []any{id, v.Name, v.Description, v.Indicator, v.IndicatorPNG}
 }
 
 const workshopColumns = `w."name", w."notes"`
@@ -436,7 +436,7 @@ func archiveGrants() []writeGrants {
 		{"public.measurement_sets", []string{"id", "vehicle_id", "observed_on", "observed_at", "time_zone", "odometer_reading_id", "event_id", "work_record_id", "squawk_id", "notes"}, []string{"observed_on", "observed_at", "time_zone", "odometer_reading_id", "event_id", "work_record_id", "squawk_id", "notes", "vehicle_id", "deleted"}},
 		{"public.measurements", []string{"measurement_set_id", "metric_id", "position", "point", "tire_id", "value", "unit", "qualifier", "boolean_value", "notes"}, []string{"metric_id", "position", "point", "tire_id", "value", "unit", "qualifier", "boolean_value", "notes", "deleted"}},
 		{"public.service_schedules", []string{"id", "vehicle_id", "service_id", "source", "schedule_kind", "first_months", "first_distance", "interval_months", "interval_distance", "distance_unit", "anchor_on", "enabled", "notes"}, []string{"source", "schedule_kind", "first_months", "first_distance", "interval_months", "interval_distance", "distance_unit", "anchor_on", "enabled", "notes", "deleted"}},
-		{"public.services", []string{"id", "name", "description"}, []string{"name", "description", "deleted"}},
+		{"public.services", []string{"id", "name", "description", "indicator", "indicator_png"}, []string{"name", "description", "indicator", "indicator_png", "deleted"}},
 		{"public.workshops", []string{"id", "name", "notes"}, []string{"name", "notes", "deleted"}},
 		{"public.work_records", []string{"id", "vehicle_id", "provider_kind", "workshop_id", "summary", "notes", "started_on", "completed_on", "odometer_in_id", "odometer_out_id", "invoice_number", "cost", "currency", "payment_source", "payment_wallet", "card_present", "work_kind", "expected"}, []string{"provider_kind", "workshop_id", "summary", "notes", "started_on", "completed_on", "odometer_in_id", "odometer_out_id", "invoice_number", "cost", "currency", "payment_source", "payment_wallet", "card_present", "work_kind", "expected", "vehicle_id", "deleted"}},
 		{"public.squawks", []string{"id", "vehicle_id", "summary", "origin", "notes", "observed_on", "observed_at", "time_zone", "odometer_reading_id", "assigned_to", "workshop_id", "scheduled_for", "due_on", "review_on", "review_odometer", "review_unit", "event_id", "event_phase", "impact", "restriction", "reported_by", "status"}, []string{"summary", "origin", "notes", "observed_on", "observed_at", "time_zone", "odometer_reading_id", "assigned_to", "workshop_id", "scheduled_for", "due_on", "review_on", "review_odometer", "review_unit", "event_id", "event_phase", "impact", "restriction", "status", "disposition", "closed", "closed_by", "released", "released_by", "vehicle_id", "deleted"}},

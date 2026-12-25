@@ -375,7 +375,15 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	hasOffset, hasStatus := false, false
 	var pairOption, readingTag bool
+	var projection map[string]bool
+	if want.output == "ServiceReminders" {
+		projection = map[string]bool{"months": true, "distance": true, "unit": true, "vehicle_id": true}
+	}
 	for _, p := range op.Parameters {
+		if projection[p.Name] && p.In == "query" && !p.Required && p.Example != nil {
+			delete(projection, p.Name)
+			continue
+		}
 		if op.ID == "withdrawFill" && !p.Required {
 			if p.In == "query" && p.Name == "withdraw_odometer" && p.Example == true {
 				pairOption = true
@@ -404,6 +412,9 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		if !p.Required || p.Example == "" || p.Example == nil {
 			t.Errorf("%s needs a required %s with an example", pattern, p.Name)
 		}
+	}
+	if len(projection) != 0 {
+		t.Errorf("missing optional projection parameters with examples: %v", projection)
 	}
 	if strings.Contains(pattern, "{reading_id}") != (op.example("path", "reading_id") != "") ||
 		strings.Contains(pattern, "{link_id}") != (op.example("path", "link_id") != "") ||

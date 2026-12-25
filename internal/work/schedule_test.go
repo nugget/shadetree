@@ -123,3 +123,52 @@ func TestDeadlines(t *testing.T) {
 		})
 	}
 }
+
+func TestServiceHorizon(t *testing.T) {
+	t.Parallel()
+	var start pgtype.Date
+	if err := start.Scan("2024-01-31"); err != nil {
+		t.Fatal(err)
+	}
+	km, mi := "km", "mi"
+	months := int32(1)
+	var target, reading pgtype.Numeric
+	if err := target.Scan("1.6093"); err != nil {
+		t.Fatal(err)
+	}
+	if err := reading.Scan("0"); err != nil {
+		t.Fatal(err)
+	}
+	rule := Schedule{ScheduleKind: "one_time", AnchorOn: &start, FirstMonths: &months, FirstDistance: &target, DistanceUnit: &km}
+	for _, tc := range []struct {
+		name                 string
+		extra                Horizon
+		missing              bool
+		want, projected, day string
+	}{
+		{"today", Horizon{}, false, "upcoming", "", ""},
+		{"leap day", Horizon{Months: 1}, false, "upcoming", "due", "2024-02-29"},
+		{"unrounded mile", Horizon{Distance: 1, Unit: mi}, false, "upcoming", "overdue", "2024-01-31"},
+		{"unreliable meter", Horizon{Distance: 3, Unit: mi}, true, "unknown", "unknown", "2024-01-31"},
+		{"date still wins", Horizon{Months: 2}, true, "unknown", "overdue", "2024-03-31"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			b := Baseline{Today: start}
+			if !tc.missing {
+				b.LatestReading, b.LatestUnit = &reading, &km
+			}
+			d, err := rule.Project(b, tc.extra)
+			if err != nil || d == nil {
+				t.Fatalf("missing projection: %v", err)
+			}
+			day := ""
+			if d.ProjectedOn != nil {
+				day = d.ProjectedOn.Time.Format("2006-01-02")
+			}
+			if d.Status != tc.want || d.ProjectedStatus != tc.projected || day != tc.day || d.Occurrence == nil || *d.Occurrence != 1 ||
+				d.DueOn == nil || d.DueOn.Time.Format("2006-01-02") != "2024-02-29" || reading.Int.Sign() != 0 {
+				t.Fatalf("changed evidence or incorrect projection: %+v", d)
+			}
+		})
+	}
+}

@@ -257,6 +257,11 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 	}
 	var prop map[string]any
 	switch typ {
+	case reflect.TypeFor[[]byte]():
+		if name != "indicator_png" {
+			t.Fatalf("define the byte encoding for %s", name)
+		}
+		prop = map[string]any{"type": "string", "contentEncoding": "base64", "contentMediaType": "image/png"}
 	case reflect.TypeFor[account.PendingLink]():
 		return map[string]any{"$ref": "#/components/schemas/PendingLink"}
 	case reflect.TypeFor[[]account.User]():
@@ -441,7 +446,7 @@ func decimalSchema(t *testing.T, name string) map[string]any {
 		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 10000000000
 	case "due_odometer":
 		prop["description"] = "Absolute target in distance_unit, rounded to four decimal places after conversion."
-	case "reading", "cost", "review_odometer", "amount":
+	case "reading", "cost", "review_odometer", "amount", "distance_owned":
 		prop["minimum"], prop["exclusiveMaximum"] = 0, 10000000000
 		if name == "cost" {
 			prop["description"] = "Total paid in major units of the recorded currency."

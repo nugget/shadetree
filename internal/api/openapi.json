@@ -5299,6 +5299,24 @@
           "description": {
             "type": "string"
           },
+          "indicator": {
+            "description": "Shared dashboard symbol. Omit both indicator fields for the service wrench.",
+            "enum": [
+              "oil",
+              "brakes",
+              "tires",
+              "battery",
+              "coolant",
+              "air_filter"
+            ],
+            "type": "string"
+          },
+          "indicator_png": {
+            "contentEncoding": "base64",
+            "contentMediaType": "image/png",
+            "description": "Custom lamp instead of indicator. Supply a base64 square PNG up to 64 pixels wide with transparency or dark ink on white. Only the monochrome mask is kept.",
+            "type": "string"
+          },
           "name": {
             "minLength": 1,
             "type": "string"
@@ -5391,6 +5409,24 @@
             "format": "date",
             "type": "string"
           },
+          "indicator": {
+            "description": "Shared dashboard symbol. Omit both indicator fields for the service wrench.",
+            "enum": [
+              "oil",
+              "brakes",
+              "tires",
+              "battery",
+              "coolant",
+              "air_filter"
+            ],
+            "type": "string"
+          },
+          "indicator_png": {
+            "contentEncoding": "base64",
+            "contentMediaType": "image/png",
+            "description": "Custom lamp instead of indicator. Supply a base64 square PNG up to 64 pixels wide with transparency or dark ink on white. Only the monochrome mask is kept.",
+            "type": "string"
+          },
           "observed_on": {
             "description": "Local calendar day at the vehicle.",
             "format": "date",
@@ -5401,6 +5437,21 @@
             "format": "int64",
             "minimum": 1,
             "type": "integer"
+          },
+          "projected_on": {
+            "description": "Workshop day advanced by the requested months. Only present for nonzero time or travel.",
+            "format": "date",
+            "type": "string"
+          },
+          "projected_status": {
+            "description": "Status at projected_on with the requested extra travel. The targets and evidence stay fixed.",
+            "enum": [
+              "overdue",
+              "due",
+              "upcoming",
+              "unknown"
+            ],
+            "type": "string"
           },
           "reading": {
             "exclusiveMaximum": 10000000000,
@@ -6986,6 +7037,10 @@
       "VehicleOverview": {
         "additionalProperties": false,
         "properties": {
+          "acquired_on": {
+            "format": "date",
+            "type": "string"
+          },
           "as_of": {
             "description": "Workshop day in the configured site time zone, or UTC when unset.",
             "format": "date",
@@ -7007,6 +7062,12 @@
             "format": "date",
             "type": "string"
           },
+          "distance_owned": {
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
           "last_work_on": {
             "format": "date",
             "type": "string"
@@ -7017,6 +7078,17 @@
           "observed_on": {
             "description": "Local calendar day at the vehicle.",
             "format": "date",
+            "type": "string"
+          },
+          "open_work_count": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "open_work_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "open_work_summary": {
             "type": "string"
           },
           "reading": {
@@ -7046,6 +7118,7 @@
         },
         "required": [
           "as_of",
+          "open_work_count",
           "squawks"
         ],
         "type": "object"
@@ -16725,7 +16798,8 @@
               },
               "example": {
                 "name": "Oil change",
-                "description": "Replace oil and filter"
+                "description": "Replace oil and filter",
+                "indicator": "oil"
               }
             }
           }
@@ -16826,7 +16900,8 @@
                 },
                 "example": {
                   "name": "Oil change",
-                  "description": "Replace oil and filter"
+                  "description": "Replace oil and filter",
+                  "indicator": "oil"
                 }
               }
             }
@@ -16892,7 +16967,8 @@
               },
               "example": {
                 "name": "Engine oil change",
-                "description": "Replace oil and filter"
+                "description": "Replace oil and filter",
+                "indicator": "oil"
               }
             }
           }
@@ -21148,8 +21224,60 @@
           "Service schedules"
         ],
         "summary": "Check fleet service reminders",
-        "description": "One entry per enabled rule on an active vehicle and service, excluding completed one-time work. Either limit can make work due or overdue. Unknown means a comparison lacks evidence and no known limit is due. Use as_of and observed_on to judge freshness. Sorted by vehicle name and ID, service name and schedule ID.\n\nMinimum role is **viewer**.",
+        "description": "One entry per enabled rule on an active vehicle and service, excluding completed one-time work. Either limit can make work due or overdue. Unknown means a comparison lacks evidence and no known limit is due. Use as_of and observed_on to judge freshness. Filter by vehicle_id or compare the current status with projected_status after adding months and travel to each vehicle. Only the comparison changes. No work or readings are added. Sorted by vehicle name and ID, service name and schedule ID.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "vehicle_id",
+            "in": "query",
+            "required": false,
+            "example": "01947b6a-cb00-7000-8000-000000000001",
+            "description": "Limit results to one vehicle.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "example": 6,
+            "description": "Whole months after the workshop day, clamped to month end.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 1200,
+              "default": 0
+            }
+          },
+          {
+            "name": "distance",
+            "in": "query",
+            "required": false,
+            "example": 18000,
+            "description": "Additional whole units of travel. Supply unit with distance.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647
+            }
+          },
+          {
+            "name": "unit",
+            "in": "query",
+            "required": false,
+            "example": "mi",
+            "description": "Travel unit. Omit when distance is absent.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "mi",
+                "km"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Check fleet service reminders.",
@@ -21177,7 +21305,10 @@
                       "distance_unit": "mi",
                       "status": "upcoming",
                       "occurrence": 2,
-                      "due_odometer": 50000
+                      "due_odometer": 50000,
+                      "indicator": "oil",
+                      "projected_on": "2026-12-15",
+                      "projected_status": "overdue"
                     }
                   ]
                 }
@@ -22375,7 +22506,8 @@
                   "as_of": "2026-02-06",
                   "last_work_on": "2026-01-03",
                   "coverage_status": "no_record",
-                  "squawks": []
+                  "squawks": [],
+                  "open_work_count": 0
                 }
               }
             }

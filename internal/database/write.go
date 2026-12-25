@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -26,16 +27,26 @@ var ErrKeyConflict = errors.New("different input with the same key")
 // Write runs change in a single transaction attributed to actor. Authenticate
 // and authorize the account before calling Write. The actor is local to the
 // transaction. Return an error from change to roll back all its writes.
+// [Diagnose] identifies the failed stage. Wrapped errors retain their causes.
 func Write(ctx context.Context, db *pgxpool.Pool, actor pgtype.UUID, change func(pgx.Tx) error) error {
 	if !actor.Valid {
 		return errors.New("write requires an actor")
 	}
-	return pgx.BeginTxFunc(ctx, db, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+	stage := "begin"
+	started := time.Now()
+	err := pgx.BeginTxFunc(ctx, db, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		stage, started = "set_actor", time.Now()
 		if _, err := tx.Exec(ctx, "SELECT set_config('shadetree.user_id',$1,true)", actor.String()); err != nil {
-			return fmt.Errorf("set actor: %w", Redact(err))
+			return atStage(Redact(err), stage, started)
 		}
-		return change(tx)
+		stage, started = "change", time.Now()
+		if err := change(tx); err != nil {
+			return atStage(err, stage, started)
+		}
+		stage, started = "commit", time.Now()
+		return nil
 	})
+	return atStage(err, stage, started)
 }
 
 // CreateRecord runs a retryable create through [Write]. Supply an authenticated
@@ -72,14 +83,17 @@ func CreateRecordWithLock(ctx context.Context, conn *pgxpool.Pool, actor, key pg
 	digest := sha256.Sum256(append([]byte(operation+"\n"), encoded...))
 	err = Write(ctx, conn, actor, func(tx pgx.Tx) error {
 		if lock != nil {
+			started := time.Now()
 			if err := lock(tx); err != nil {
-				return err
+				return atStage(err, "lock", started)
 			}
 		}
+		started := time.Now()
 		err := tx.QueryRow(ctx, claim, key, digest[:]).Scan(&id)
 		if errors.Is(err, pgx.ErrNoRows) {
+			started = time.Now()
 			if err := tx.QueryRow(ctx, replay, key, digest[:]).Scan(&id); err != nil {
-				return fmt.Errorf("retry: %w", err)
+				return atStage(err, "replay", started)
 			}
 			if !id.Valid {
 				return ErrKeyConflict
@@ -87,9 +101,10 @@ func CreateRecordWithLock(ctx context.Context, conn *pgxpool.Pool, actor, key pg
 			return nil
 		}
 		if err != nil {
-			return fmt.Errorf("claim: %w", err)
+			return atStage(err, "claim", started)
 		}
-		return insert(tx, id)
+		started = time.Now()
+		return atStage(insert(tx, id), "insert", started)
 	})
 	if err != nil {
 		return pgtype.UUID{}, err

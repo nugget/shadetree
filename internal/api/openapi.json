@@ -8273,6 +8273,16 @@
       },
       "InternalError": {
         "description": "An internal error prevented the operation.",
+        "headers": {
+          "X-Request-ID": {
+            "description": "Server-generated identifier for finding this request in the application log.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "JMIBNWL5KK24EUFQY3ZLQXK7NM"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {
@@ -8286,6 +8296,16 @@
       },
       "Unavailable": {
         "description": "A dependency is unavailable, the request timed out or server shutdown interrupted it. Check the saved state before repeating an edit.",
+        "headers": {
+          "X-Request-ID": {
+            "description": "Server-generated identifier for finding this request in the application log.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "JMIBNWL5KK24EUFQY3ZLQXK7NM"
+          }
+        },
         "content": {
           "application/json": {
             "schema": {

@@ -603,6 +603,14 @@ Use the status code for control flow. The wording can change. Only
 [validation errors](../internal/validation/error.go) supply public details.
 Driver diagnostics and submitted values stay out of the response.
 
+Each matched request gets a fresh `X-Request-ID` response header. The
+server ignores incoming IDs. The request context carries a logger with
+the same `request_id` and registered route pattern through authentication
+and storage. Classify database errors at the API boundary using fixed
+labels and validated SQLSTATE codes. Keep raw errors, URLs, account IDs,
+record IDs and file details out of [request logs](install.md#request-failures)
+at every level.
+
 Server shutdown can interrupt database work or preview rendering while
 the client is still connected. Return 503 in that case. A handler panic
 returns 500 if no final headers have been sent. Once a response starts,

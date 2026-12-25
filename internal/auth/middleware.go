@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/nugget/shadetree/internal/requestlog"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -84,7 +85,7 @@ func Current(r *http.Request) store.Login {
 // [Enrollment] requires a viewer or better when a session is presented.
 func (m *Middleware) Require(mode Mode, minimum store.Role, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ctx, cancel := context.WithTimeout(r.Context(), m.timeout)
+		ctx, cancel := requestlog.WithTimeout(r.Context(), m.timeout)
 		defer cancel()
 		bounded := r.WithContext(ctx)
 		login, err := m.authenticate(bounded, mode, minimum)

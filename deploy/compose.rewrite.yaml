@@ -41,6 +41,7 @@ services:
         condition: service_healthy
     environment:
       SHADETREE_DATABASE_URL: postgres://shadetree:${SHADETREE_DB_PASSWORD:?set the application password}@postgres:5432/shadetree?sslmode=disable&require_auth=scram-sha-256
+      SHADETREE_LOG_LEVEL: ${SHADETREE_LOG_LEVEL:-info}
       SHADETREE_WEB_ORIGIN: ${SHADETREE_WEB_ORIGIN:-}
       SHADETREE_PREVIEW_URL: http://preview:8081
       SHADETREE_LISTEN: "0.0.0.0:8080"

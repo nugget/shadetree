@@ -89,6 +89,12 @@ func TestOpenAPIContract(t *testing.T) {
 	if !strings.HasPrefix(doc.Version, "3.1.") || len(doc.Servers) != 1 || doc.Servers[0].URL != "/api/v1" {
 		t.Fatal("expected an OpenAPI 3.1 document on the current origin")
 	}
+	for _, name := range []string{"InternalError", "Unavailable"} {
+		header := doc.Components.Responses[name].Headers["X-Request-ID"]
+		if !header.Required || header.Example == "" {
+			t.Errorf("%s lacks the diagnostic request ID", name)
+		}
+	}
 	auth := doc.Components.Schemes["bearer"]
 	if auth.Type != "http" || auth.Scheme != "bearer" || len(doc.Security) != 2 || doc.Security[0]["bearer"] == nil || doc.Security[1]["session"] == nil || doc.Security[1]["sessionID"] == nil {
 		t.Fatal("expected bearer or explicit session authentication")

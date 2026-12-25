@@ -12,13 +12,12 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/auth"
-	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/passkey"
 	"github.com/nugget/shadetree/internal/preview"
+	"github.com/nugget/shadetree/internal/requestlog"
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
@@ -45,6 +44,7 @@ type errorResponse struct {
 
 // New returns a concurrent handler for the v1 API and GET /healthz. Supply
 // the application pool checked by [store.CheckAccess] and a non-nil logger.
+// Matched requests get a fresh X-Request-ID that identifies their log events.
 // The caller owns the pool and sets the default socket deadlines. Requests
 // have five seconds for database work. Authenticated media transfers have
 // five minutes for the file and a separate five seconds to fetch it or
@@ -82,7 +82,7 @@ func NewWithPreviews(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site, 
 		s.web = newWebAuth(site)
 	}
 	s.access = auth.New(db, origin, databaseTimeout, s.deny)
-	return s.recoverPanics(s.routes().dispatch)
+	return s.routes().dispatch
 }
 
 // Keep the ServeMux private so page and reference handlers register through
@@ -90,10 +90,11 @@ func NewWithPreviews(db *pgxpool.Pool, logger *slog.Logger, site *passkey.Site, 
 type routeMux struct {
 	dispatch *http.ServeMux
 	patterns []string
+	wrap     func(http.Handler) http.Handler
 }
 
 func (m *routeMux) Handle(pattern string, handler http.Handler) {
-	m.dispatch.Handle(pattern, handler)
+	m.dispatch.Handle(pattern, m.wrap(handler))
 	m.patterns = append(m.patterns, pattern)
 }
 
@@ -102,7 +103,7 @@ func (m *routeMux) HandleFunc(pattern string, handler http.HandlerFunc) {
 }
 
 func (s server) routes() *routeMux {
-	mux := &routeMux{dispatch: http.NewServeMux()}
+	mux := &routeMux{dispatch: http.NewServeMux(), wrap: s.serveRoute}
 	mux.HandleFunc("GET /healthz", s.health)
 	s.reference(mux)
 	for pattern, handle := range s.publicRoutes() {
@@ -364,7 +365,7 @@ func apiHandler(next http.Handler) http.HandlerFunc {
 		switch r.Pattern {
 		case uploadPattern, downloadPattern, thumbnailPattern, previewPattern, siteUploadPattern, pictureUploadPattern:
 		default:
-			ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
+			ctx, cancel := requestlog.WithTimeout(r.Context(), databaseTimeout)
 			defer cancel()
 			r = r.WithContext(ctx)
 		}
@@ -373,13 +374,17 @@ func apiHandler(next http.Handler) http.HandlerFunc {
 }
 
 func (s server) deny(w http.ResponseWriter, r *http.Request, err error) {
+	s.denyAccess(w, r, "authenticate", err)
+}
+
+func (s server) denyAccess(w http.ResponseWriter, r *http.Request, operation string, err error) {
 	switch {
 	case errors.Is(err, store.ErrUnauthorized):
 		s.unauthorized(w, r)
 	case errors.Is(err, auth.ErrForbidden):
 		s.fail(r.Context(), w, http.StatusForbidden)
 	default:
-		s.databaseError(w, r, "authenticate", err)
+		s.databaseError(w, r, operation, err)
 	}
 }
 
@@ -415,62 +420,6 @@ func (s server) vehicles(w http.ResponseWriter, r *http.Request, _ store.Actor) 
 	s.write(r.Context(), w, http.StatusOK, fleetResponse{list})
 }
 
-type shutdownKey struct{}
-
-// WithServerShutdown marks the server lifetime in [http.Server.BaseContext].
-// Requests canceled by shutdown may still have a connected client waiting
-// for a response. A client disconnect cancels only the child request.
-func WithServerShutdown(ctx context.Context) context.Context {
-	return context.WithValue(ctx, shutdownKey{}, ctx.Done())
-}
-
-// Returning silently on shutdown would let net/http send an empty 200.
-func (s server) handleCancellation(ctx context.Context, w http.ResponseWriter) bool {
-	if ctx.Err() != context.Canceled {
-		return false
-	}
-	stopped, _ := ctx.Value(shutdownKey{}).(<-chan struct{})
-	select {
-	case <-stopped:
-		s.fail(ctx, w, http.StatusServiceUnavailable)
-	default:
-		// The client disconnected. There is nobody left to answer.
-	}
-	return true
-}
-
-func (s server) databaseError(w http.ResponseWriter, r *http.Request, operation string, err error) {
-	ctx := r.Context()
-	if s.handleCancellation(ctx, w) {
-		return
-	}
-	status := http.StatusInternalServerError
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) || database.Unavailable(err) {
-		status = http.StatusServiceUnavailable
-	}
-	// Log only the registered pattern and fixed labels. Paths include IDs
-	// and driver messages may include submitted values or credentials.
-	attrs := []slog.Attr{slog.String("route", r.Pattern), slog.String("operation", operation), slog.Int("status", status)}
-	var pe *pgconn.PgError
-	if errors.As(err, &pe) && validSQLState(pe.Code) {
-		attrs = append(attrs, slog.String("sqlstate", pe.Code))
-	}
-	s.log.LogAttrs(ctx, slog.LevelError, "database request failed", attrs...)
-	s.fail(ctx, w, status)
-}
-
-func validSQLState(code string) bool {
-	if len(code) != 5 {
-		return false
-	}
-	for _, c := range code {
-		if (c < '0' || c > '9') && (c < 'A' || c > 'Z') {
-			return false
-		}
-	}
-	return true
-}
-
 func (s server) fail(ctx context.Context, w http.ResponseWriter, status int) {
 	s.write(ctx, w, status, errorResponse{Error: http.StatusText(status)})
 }
@@ -478,6 +427,6 @@ func (s server) fail(ctx context.Context, w http.ResponseWriter, status int) {
 func (s server) write(ctx context.Context, w http.ResponseWriter, status int, body any) {
 	w.WriteHeader(status)
 	if err := json.NewEncoder(w).Encode(body); err != nil && !errors.Is(ctx.Err(), context.Canceled) {
-		s.log.ErrorContext(ctx, "write response failed", "status", status)
+		s.requestLogger(ctx).ErrorContext(ctx, "write response failed", "status", status)
 	}
 }

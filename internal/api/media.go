@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"mime"
 	"mime/multipart"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/preview"
+	"github.com/nugget/shadetree/internal/requestlog"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -34,18 +36,23 @@ func (s server) upload(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 		return
 	}
 	var u media.Upload
+	start := time.Now()
 	if !s.readUpload(w, r, &u) {
 		return
 	}
 
+	if s.log.Enabled(r.Context(), slog.LevelDebug) {
+		s.requestLogger(r.Context()).DebugContext(r.Context(), "upload received", "body_read_ms", time.Since(start).Milliseconds())
+	}
+
 	// Access may have changed while the file was in transit. Recheck it
 	// before claiming a retry key or writing bytes.
-	ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
+	ctx, cancel := requestlog.WithTimeout(r.Context(), databaseTimeout)
 	defer cancel()
 	r = r.WithContext(ctx)
 	actor, err := s.access.Recheck(r, uploadRole)
 	if err != nil {
-		s.deny(w, r, err)
+		s.denyAccess(w, r, "recheck_access", err)
 		return
 	}
 	saveRecord(s, w, r, actor, key, u, store.CreateMedia)
@@ -92,7 +99,7 @@ func (s server) readUpload(w http.ResponseWriter, r *http.Request, u *media.Uplo
 		return false
 	}
 	if err := uploadDeadlines(w, r); err != nil {
-		s.log.ErrorContext(r.Context(), "set upload deadlines failed", "status", http.StatusInternalServerError)
+		s.requestLogger(r.Context()).ErrorContext(r.Context(), "set upload deadlines failed", "status", http.StatusInternalServerError)
 		s.fail(r.Context(), w, http.StatusInternalServerError)
 		return false
 	}
@@ -227,7 +234,7 @@ func (s server) download(w http.ResponseWriter, r *http.Request, _ store.Actor) 
 		s.fail(r.Context(), w, http.StatusBadRequest)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
+	ctx, cancel := requestlog.WithTimeout(r.Context(), databaseTimeout)
 	defer cancel()
 	data, err := store.Content(ctx, s.db, id)
 	if err != nil {
@@ -237,7 +244,7 @@ func (s server) download(w http.ResponseWriter, r *http.Request, _ store.Actor) 
 	controller := http.NewResponseController(w)
 	end := transferDeadline(r.Context(), transferTimeout)
 	if err := controller.SetWriteDeadline(end); err != nil && !errors.Is(err, http.ErrNotSupported) {
-		s.log.ErrorContext(r.Context(), "set download deadline failed", "status", http.StatusInternalServerError)
+		s.requestLogger(r.Context()).ErrorContext(r.Context(), "set download deadline failed", "status", http.StatusInternalServerError)
 		s.fail(r.Context(), w, http.StatusInternalServerError)
 		return
 	}
@@ -247,7 +254,7 @@ func (s server) download(w http.ResponseWriter, r *http.Request, _ store.Actor) 
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))
 	if _, err := w.Write(data); err != nil && !errors.Is(r.Context().Err(), context.Canceled) {
-		s.log.ErrorContext(r.Context(), "write download failed", "status", http.StatusOK)
+		s.requestLogger(r.Context()).ErrorContext(r.Context(), "write download failed", "status", http.StatusOK)
 	}
 }
 

@@ -54,11 +54,13 @@ func TestHandlerPanic(t *testing.T) {
 	}
 	var event struct {
 		Route           string   `json:"route"`
+		RequestID       string   `json:"request_id"`
 		Status          int      `json:"status"`
 		ResponseStarted bool     `json:"response_started"`
 		Stack           []string `json:"stack"`
 	}
 	if err := json.Unmarshal(logs.Bytes(), &event); err != nil || event.Route != "PUT /api/v1/vehicles/{id}" ||
+		event.RequestID == "" || event.RequestID != w.Header().Get("X-Request-ID") ||
 		event.Status != 500 || event.ResponseStarted || !strings.Contains(strings.Join(event.Stack, "\n"), "panicReader.Read (recovery_test.go:") {
 		t.Fatal("missing registered route, status or panic call site")
 	}
@@ -91,7 +93,7 @@ func TestPanicAfterResponseStart(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			var logs bytes.Buffer
 			s := server{log: slog.New(slog.NewJSONHandler(&logs, nil))}
-			h := s.recoverPanics(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			h := s.serveRoute(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				if err := tc.start(w); err != nil {
 					t.Error(err)
 				}
@@ -114,7 +116,7 @@ func TestPanicAfterResponseStart(t *testing.T) {
 func TestPanicInterruptsDownload(t *testing.T) {
 	t.Parallel()
 	s := server{log: slog.New(slog.DiscardHandler)}
-	ts := httptest.NewServer(s.recoverPanics(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	ts := httptest.NewServer(s.serveRoute(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Length", "1024")
 		if _, err := io.WriteString(w, "partial"); err != nil {
 			t.Error(err)
@@ -148,7 +150,7 @@ func TestDeliberateAbort(t *testing.T) {
 	t.Parallel()
 	var logs bytes.Buffer
 	s := server{log: slog.New(slog.NewJSONHandler(&logs, nil))}
-	h := s.recoverPanics(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	h := s.serveRoute(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
 	rec := httptest.NewRecorder()
 	defer func() {
 		if err, ok := recover().(error); !ok || !errors.Is(err, http.ErrAbortHandler) || rec.Body.Len() != 0 || logs.Len() != 0 {

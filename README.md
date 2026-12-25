@@ -212,10 +212,12 @@ retry an uncertain submission and find the evidence again.
    Administrators can also manage accounts, workshop settings
    and public artwork under site settings. CI exercises the embedded pages
    in Chromium and checks accessibility and responsive layouts.
-6. **Operation.** [Check interrupted requests](docs/install.md#request-failures)
-   before retrying an edit. Rehearse first boot, account creation and recovery with
-   `just install-check`. Verify production backups and rehearse any data
-   transfer separately before considering a cutover.
+6. **Operation.** Match a failed request's `X-Request-ID` to the
+   [server log](docs/install.md#request-failures) to check the cause,
+   timing and transaction stage before retrying an edit. Rehearse first
+   boot, account creation and recovery with `just install-check`.
+   Verify production backups and rehearse any data transfer separately
+   before considering a cutover.
 
 See [design decisions](docs/design.md) for the working model. The schema
 can describe a record before any command or endpoint supports it.

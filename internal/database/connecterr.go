@@ -3,9 +3,7 @@ package database
 import (
 	"context"
 	"errors"
-	"io"
 	"net"
-	"strings"
 	"syscall"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -44,7 +42,7 @@ func newConnectFailure(err error) error {
 	var pgErr *pgconn.PgError
 	var dnsErr *net.DNSError
 	switch {
-	case errors.As(err, &pgErr):
+	case errors.As(err, &pgErr) && validSQLState(pgErr.Code):
 		reason = "the server refused it with SQLSTATE " + pgErr.Code
 		if known, ok := refusalReasons[pgErr.Code]; ok {
 			reason += ": " + known
@@ -76,34 +74,4 @@ func Redact(err error) error {
 		return newConnectFailure(err)
 	}
 	return err
-}
-
-// Unavailable reports whether err means the database could not be reached or
-// did not answer in time, rather than refusing a statement. That covers:
-//   - a failed connection;
-//   - a lost or closed connection;
-//   - a timeout or a passed deadline;
-//   - a server error of SQLSTATE class 08 (connection exception) or 57
-//     (operator intervention), such as a server shutting down or not yet
-//     accepting connections.
-//
-// Such a failure is usually temporary, so a caller can answer it as an
-// outage, such as HTTP 503, rather than as a fault. Unavailable reports false
-// for nil and for every other error, such as a constraint violation, and it
-// sees through [Redact].
-func Unavailable(err error) bool {
-	var connectErr *pgconn.ConnectError
-	var netErr net.Error
-	var pgErr *pgconn.PgError
-	switch {
-	case err == nil:
-		return false
-	case errors.As(err, &connectErr), pgconn.Timeout(err), errors.Is(err, context.DeadlineExceeded),
-		errors.Is(err, pgconn.ErrConnClosed), errors.As(err, &netErr),
-		errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
-		return true
-	case errors.As(err, &pgErr):
-		return strings.HasPrefix(pgErr.Code, "08") || strings.HasPrefix(pgErr.Code, "57")
-	}
-	return false
 }

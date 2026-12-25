@@ -103,7 +103,7 @@ func (s server) compressedScript(bundle, policy string) http.HandlerFunc {
 		body, err := expand()
 		if err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
-			s.log.ErrorContext(r.Context(), "expand script bundle failed")
+			s.requestLogger(r.Context()).ErrorContext(r.Context(), "expand script bundle failed", "status", http.StatusInternalServerError)
 			return
 		}
 		w.Header().Set("ETag", identity)

@@ -3,9 +3,12 @@ package api
 import (
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"path/filepath"
 	"runtime"
+
+	"github.com/nugget/shadetree/internal/requestlog"
 )
 
 // Track final headers without buffering original files or previews.
@@ -48,8 +51,12 @@ func limitedBody(w http.ResponseWriter, body io.ReadCloser, limit int64) io.Read
 	return http.MaxBytesReader(w, body, limit)
 }
 
-func (s server) recoverPanics(next http.Handler) http.Handler {
+// Wrap each registered handler after ServeMux has resolved the route pattern.
+func (s server) serveRoute(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx, id := requestlog.Start(r.Context(), s.log, r.Pattern)
+		w.Header().Set("X-Request-ID", id)
+		r = r.WithContext(ctx)
 		response := &trackedResponse{ResponseWriter: w}
 		defer func() {
 			// Only the exact sentinel means abort. A panic value may have
@@ -64,7 +71,7 @@ func (s server) recoverPanics(next http.Handler) http.Handler {
 			if status == 0 {
 				status = http.StatusInternalServerError
 			}
-			s.log.ErrorContext(r.Context(), "HTTP handler panic", "route", r.Pattern,
+			s.requestLogger(ctx).ErrorContext(ctx, "HTTP handler panic",
 				"status", status, "response_started", response.status != 0, "stack", panicStack())
 			if response.status != 0 {
 				// Let net/http abort the transfer without logging the panic value.
@@ -72,10 +79,18 @@ func (s server) recoverPanics(next http.Handler) http.Handler {
 			}
 			// Discard any staged cookies, lengths or other representation headers.
 			clear(w.Header())
+			w.Header().Set("X-Request-ID", id)
 			apiHeaders(w)
 			s.fail(r.Context(), w, status)
 		}()
 		next.ServeHTTP(response, r)
+		if s.log.Enabled(ctx, slog.LevelDebug) && ctx.Err() == nil && r.Pattern != "GET /healthz" {
+			status := response.status
+			if status == 0 {
+				status = http.StatusOK
+			}
+			s.requestLogger(ctx).DebugContext(ctx, "request complete", "status", status)
+		}
 	})
 }
 

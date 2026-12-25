@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/nugget/shadetree/internal/requestlog"
 	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/store"
 )
@@ -77,12 +78,12 @@ func (s server) editPNG(w http.ResponseWriter, r *http.Request, actor store.Acto
 		}
 		// Small PNGs use the ordinary socket deadline. Give the access
 		// recheck and write their own budget after the upload completes.
-		ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
+		ctx, cancel := requestlog.WithTimeout(r.Context(), databaseTimeout)
 		defer cancel()
 		r = r.WithContext(ctx)
 		current, err := s.access.Recheck(r, minimum)
 		if err != nil {
-			s.deny(w, r, err)
+			s.denyAccess(w, r, "recheck_access", err)
 			return
 		}
 		if current.ID != actor.ID {

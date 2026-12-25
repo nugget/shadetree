@@ -69,3 +69,35 @@ func TestWriteBoundary(t *testing.T) {
 	}
 	check(1)
 }
+
+func TestWriteFailureStage(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	db := dbtest.NewPool(t)
+	var actor, key pgtype.UUID
+	if err := db.QueryRow(ctx, "INSERT INTO users(username) VALUES ('editor') RETURNING id, uuidv7()").Scan(&actor, &key); err != nil {
+		t.Fatal(err)
+	}
+	// A deferred constraint distinguishes an insert error from a commit error.
+	if _, err := db.Exec(ctx, `CREATE TABLE deferred_check (
+		actor uuid REFERENCES users(id) DEFERRABLE INITIALLY DEFERRED)`); err != nil {
+		t.Fatal(err)
+	}
+	insert := func(tx pgx.Tx, id pgtype.UUID) error {
+		_, err := tx.Exec(ctx, "INSERT INTO deferred_check VALUES ($1)", id)
+		return err
+	}
+	create := func() database.Failure {
+		_, err := database.CreateRecord(ctx, db, actor, key, "test", "example", insert)
+		return database.Diagnose(err)
+	}
+	if f := create(); f.Stage != "commit" || f.SQLState != "23503" {
+		t.Fatalf("expected deferred constraint at commit, got %+v", f)
+	}
+	if _, err := db.Exec(ctx, "ALTER TABLE api_writes RENAME TO missing_receipts"); err != nil {
+		t.Fatal(err)
+	}
+	if f := create(); f.Stage != "claim" || f.SQLState != "42P01" {
+		t.Fatalf("expected missing receipt table at claim, got %+v", f)
+	}
+}

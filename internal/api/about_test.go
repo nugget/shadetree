@@ -19,9 +19,9 @@ func TestAboutLinks(t *testing.T) {
 	}{
 		{name: "release", info: buildinfo.Info{Version: "v1.2.3", Revision: commit, Source: source},
 			release: source + "/releases/tag/v1.2.3", commit: source + "/commit/" + commit},
-		{name: "image from main", info: buildinfo.Info{Version: "sha-" + commit, Revision: commit, Source: source},
+		{name: "between releases", info: buildinfo.Info{Version: "v1.2.3-4-g0123456", Branch: "main", Revision: commit, Source: source},
 			commit: source + "/commit/" + commit},
-		{name: "local describe", info: buildinfo.Info{Version: "v1.2.3-4-g0123456", Revision: commit, Source: source},
+		{name: "dirty checkout", info: buildinfo.Info{Version: "v1.2.3-4-g0123456-dirty", Modified: true, Revision: commit, Source: source},
 			commit: source + "/commit/" + commit},
 		{name: "modified release tree", info: buildinfo.Info{Version: "v1.2.3", Revision: commit, Modified: true, Source: source},
 			commit: source + "/commit/" + commit},
@@ -32,6 +32,10 @@ func TestAboutLinks(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			got := about(tc.info, time.Time{}, 0)
+			if got.Version != tc.info.Version || got.Branch != tc.info.Branch || got.Revision != tc.info.Revision {
+				t.Errorf("build = %q on %q at %q, want %q on %q at %q", got.Version, got.Branch, got.Revision,
+					tc.info.Version, tc.info.Branch, tc.info.Revision)
+			}
 			if got.ReleaseURL != tc.release || got.CommitURL != tc.commit || got.SourceURL != tc.info.Source {
 				t.Errorf("links = %q %q %q, want %q %q %q", got.ReleaseURL, got.CommitURL, got.SourceURL, tc.release, tc.commit, tc.info.Source)
 			}

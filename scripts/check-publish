@@ -2,13 +2,14 @@
 # Exercise both promotion paths offline. Stub all GitHub, Git and registry
 # operations so that a PR test can never publish an image.
 set -eu
-for script in scripts/checked-main scripts/latest scripts/promote-image scripts/release scripts/verify-release; do
+for script in scripts/checked-main scripts/describe scripts/latest scripts/promote-image scripts/release scripts/verify-release; do
     sh -n "$script"
 done
 
 stubdir=$(mktemp -d)
 trap 'rm -rf "$stubdir"' EXIT
 export stubdir
+export GITHUB_OUTPUT="$stubdir/outputs"
 unset branch dirty tip ci weekly result observed login owner
 export GITHUB_SHA=0123456789abcdef0123456789abcdef01234567
 export GITHUB_REPOSITORY=owner/archive GITHUB_REPOSITORY_OWNER=owner
@@ -24,6 +25,8 @@ case "$*" in
     'rev-parse HEAD') echo "$GITHUB_SHA" ;;
     'symbolic-ref --quiet --short HEAD') echo "${branch-main}" ;;
     'status --porcelain --untracked-files=no') echo "${dirty-}" ;;
+    'status --porcelain') echo "${dirty-}"; exit "${result-0}" ;;
+    'describe --always --match v[0-9]*') echo v1.10.0-4-g0123456 ;;
     'fetch --quiet --tags origin main') ;;
     'rev-parse origin/main') echo "${tip-$GITHUB_SHA}" ;;
     *) echo "unexpected stub arguments: $*" >&2; exit 2 ;;
@@ -112,8 +115,8 @@ grep -Fxq "ghcr.io/$GITHUB_REPOSITORY@$digest" "$stubdir/output"
 grep -Fxq "ghcr.io/$GITHUB_REPOSITORY@$renderer" "$stubdir/output"
 reject env result=1 scripts/latest
 
-# A dispatch must also pass the checks on the runner.
-scripts/checked-main --dispatch > /dev/null
+# Only a verified dispatch supplies the build version for both images.
+test ! -e "$GITHUB_OUTPUT"
 reject env ci='10 in_progress/' scripts/checked-main --dispatch
 reject env GITHUB_ACTOR=other scripts/checked-main --dispatch
 reject env GITHUB_TRIGGERING_ACTOR=other scripts/checked-main --dispatch
@@ -121,6 +124,10 @@ reject env GITHUB_REF=refs/heads/other scripts/checked-main --dispatch
 reject env REQUESTED_REVISION=other scripts/checked-main --dispatch
 reject env tip=other scripts/checked-main --dispatch
 reject env ci='10 completed/failure' scripts/checked-main --dispatch
+reject env result=1 scripts/checked-main --dispatch
+test ! -e "$GITHUB_OUTPUT"
+test "$(scripts/checked-main --dispatch)" = "$GITHUB_SHA"
+test "$(cat "$GITHUB_OUTPUT")" = version=v1.10.0-4-g0123456
 
 # Only a release on the current main can move both tags. Retrying an
 # older release must leave both in place.

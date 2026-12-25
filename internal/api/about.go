@@ -30,8 +30,8 @@ type aboutResponse struct {
 	CommitURL     string `json:"commit_url,omitempty"`
 }
 
-// releaseTag matches the tags the release workflow accepts. Only those
-// builds have release notes; a sha- or describe version links its commit.
+// releaseTag matches the tags the release workflow accepts. Builds between
+// releases link to their commit and have no release notes of their own.
 var releaseTag = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 
 func about(info buildinfo.Info, started time.Time, uptime time.Duration) aboutResponse {

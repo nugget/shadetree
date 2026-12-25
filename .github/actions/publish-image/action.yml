@@ -1,8 +1,11 @@
 name: Publish Shadetree image
-description: Build and attest the checked-out commit under its version or commit tag.
+description: Build and attest the checked-out commit under its registry tag.
 inputs:
   version:
-    description: Release or commit tag, with the preview- prefix for the renderer
+    description: Release tag or git describe version for the binary and OCI metadata
+    required: true
+  tag:
+    description: Registry tag, including the preview- prefix for the renderer
     required: true
   dockerfile:
     description: Dockerfile for the archive or renderer
@@ -80,7 +83,7 @@ runs:
           manifest:org.opencontainers.image.created=${{ steps.stamp.outputs.date }}
           manifest:org.opencontainers.image.base.name=${{ steps.stamp.outputs.base_name }}
           manifest:org.opencontainers.image.base.digest=${{ steps.stamp.outputs.base_digest }}
-        tags: ghcr.io/${{ github.repository }}:${{ inputs.version }}
+        tags: ghcr.io/${{ github.repository }}:${{ inputs.tag }}
     - name: Attest the image's build provenance
       uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
       with:

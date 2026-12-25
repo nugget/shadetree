@@ -276,6 +276,7 @@ export function dashboard(vehicle, view, role) {
     rows = data.reminders;
     groups = lamps(rows, view, data.projected_on);
     render();
+    $('#show-services').disabled = false;
   }
 
   const load = sectionLoader($('#service-status'), 'service reminders', async ahead => {

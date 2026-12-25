@@ -7,6 +7,25 @@ const battery = '.lamp[data-key=battery]';
 const plate = '.lamp[data-key=registration]';
 const squawk = '.lamp[data-key=squawk]';
 
+async function checkInitialReminders() {
+  const held = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: interceptOnce('/service-reminders?', {hold: true})
+  });
+  await coupe();
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier: held.identifier});
+  await until('window.requestCount === 1', 'pending initial reminders');
+  await visible('.service-panel');
+  await until('document.querySelector("#show-services").disabled', 'service list disabled while loading');
+  await evaluate('window.releaseRequest()');
+  await visible('#service-status.error');
+  await until('document.querySelector("#show-services").disabled', 'service list disabled after load failure');
+  await click('#service-status + button');
+  await click('#show-services');
+  await text('#service-title', 'All services');
+  await click('#show-services');
+  await text('#service-title', 'Needs attention');
+}
+
 async function checkBannerResize() {
   await call('Emulation.setDeviceMetricsOverride', {width: 832, height: 960, deviceScaleFactor: 1, mobile: false});
   if (!await evaluate(`(() => {
@@ -311,7 +330,7 @@ async function checkCustomLamp() {
 }
 
 await run(async () => {
-  await coupe();
+  await checkInitialReminders();
   const coupeURL = await evaluate('location.href');
   await checkBannerPhoto();
   await checkProjection();

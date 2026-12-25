@@ -1,8 +1,10 @@
 # Shadetree design
 
-The [roadmap](../README.md#roadmap) distinguishes the working design from
-the features the command supports today. The first goal is a trustworthy
-archive that a person can maintain through the API.
+The web UI and API share one fleet, one permission model and one archive
+of original evidence. This document describes the data model, contracts
+and implementation decisions. See the [README](../README.md#scope) for
+what you can do in the browser, the [operator guide](install.md) for setup
+and the [roadmap](../README.md#roadmap) for the current scope.
 
 ## Fixed decisions
 
@@ -1810,15 +1812,22 @@ Consult its tests and parsers in Git history when checking assumptions.
 
 Only the maintainer publishes images. Both commands check that tracked
 files are clean, `main` matches `origin/main` and the newest CI or weekly
-run for that commit passed. A branch push alone runs CI.
+run for that commit passed. Opening or updating a pull request runs CI.
+Merging to `main` runs it again without publishing an image. Follow the
+[release checklist](release-checklist.md) for preparation and verification.
 
 - `just latest` dispatches [Latest](../.github/workflows/latest.yml) with
   the exact commit. The workflow checks the owner, revision and existing
   CI result before building `:sha-<full-commit-id>` and
   `:preview-sha-<full-commit-id>`. The command follows that run and
   reads the two digests from `image.txt` and `preview.txt`.
-- `just release` pushes a signed version tag. [Release](../.github/workflows/release.yml)
-  checks the tag, runs CI again and publishes an immutable GitHub release.
+- `just release` reads `docs/releases/<tag>.md` from the candidate commit
+  before it pushes a signed version tag. [Release](../.github/workflows/release.yml)
+  checks the tag, runs CI again and reads the [same notes](../scripts/release-notes)
+  from the tagged commit before building images. The GitHub release uses
+  the heading as its title and the body as its introduction, followed by
+  both image digests and GitHub's generated changes. The tag and assets
+  are immutable. Keep editorial corrections in the repository.
   Only the newest release can move `:release`. Keep the tag ruleset,
   required Go CI check, signing keys and release immutability in place.
   `just verify-release` checks the tag against a trusted signing key.

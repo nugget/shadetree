@@ -4,9 +4,9 @@
 #   scripts/release [--dry-run] [vMAJOR.MINOR.PATCH]
 #
 # It checks that main is checked out, has no uncommitted changes to tracked
-# files, matches origin/main, and passed CI. Then it creates an annotated
-# version tag signed with your git signing key, pushes it, and follows the
-# release workflow that the tag starts. That workflow builds, attests, and
+# files, matches origin/main, passed CI and contains the release notes.
+# Then it signs and pushes an annotated version tag with your Git signing
+# key and follows the release workflow. That workflow builds, attests, and
 # publishes the release, and fails unless the release is immutable, which the
 # repository settings must turn on first; see docs/design.md.
 #
@@ -65,6 +65,8 @@ fi
 if [ -n "$latest" ] && ! newer "$version" "$latest"; then
     die "$version is not newer than the latest release, $latest"
 fi
+
+scripts/release-notes "$version" "$head" >/dev/null
 
 subject=$(git log -1 --format=%s "$head")
 if $dry_run; then

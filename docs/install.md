@@ -1,12 +1,28 @@
 # Running Shadetree
 
-The image runs `start` to apply pending migrations and serve the API.
-The default listener is loopback. Use a fresh PostgreSQL 19 database for
-a new archive or [upgrade an existing rewrite database](#upgrading-a-rewrite-database).
-Never point the rewrite at a legacy database. Use `version` to inspect a
-build without opening a database.
+The image runs `start` to apply pending migrations and serve the archive.
+The default listener is loopback. Browser access is off until you set a
+stable HTTPS origin. Use `version` to inspect a build without opening a database.
+
+- **New workshop.** [Start the archive](#fresh-compose-install),
+  [configure HTTPS](#https-reverse-proxy), [enroll a passkey](#browser-sign-in) and
+  [create a vehicle](#first-vehicle).
+- **Existing workshop.** [Choose an image](#choosing-an-image) and
+  [review the migrations](#upgrading-a-rewrite-database). For all v0.0.x
+  builds, [keep the legacy installation separate](#existing-installations).
+- **Using the web UI.** Start with the [dashboard](#workshop-dashboard),
+  [vehicle history](#vehicle-history), [files](#original-files-and-vehicle-appearance)
+  or [fillups](#logging-a-fillup).
+- **API clients.** [Set up the API](#local-fleet-api) or open the
+  [interactive reference](#interactive-api-reference).
+- **Troubleshooting.** [Find a request in the logs](#request-failures)
+  or [restore a backup](#backup-and-restore).
 
 ## Existing installations
+
+For v0.1.0 and later, [check the upgrade steps](#upgrading-a-rewrite-database).
+All v0.0.x builds use the legacy database and file store. The last published
+legacy release was v0.0.8. The v0.0.9 source tag also uses the old schema.
 
 Use the instructions and stack from the version you run, such as the
 [v0.0.8 installation guide](https://github.com/nugget/shadetree/blob/v0.0.8/docs/install.md).
@@ -41,9 +57,15 @@ For an archive on the current schema, choose how to follow
   Rebuilding the same commit can change its digest. Save the printed
   `ghcr.io/nugget/shadetree@sha256:…` reference to pin the exact image.
 
-Publishing an image leaves running containers alone. For a stack using
-`SHADETREE_IMAGE`, set it to `ghcr.io/nugget/shadetree:latest` once, then
-pull the image and redeploy when ready. Members and administrators can
+Publishing an image leaves running containers alone. The
+[development stack](../deploy/compose.rewrite.yaml) uses
+`SHADETREE_REWRITE_IMAGE` for the archive and expects local images.
+Pull a published image before recreating the service or change the
+pull policy in your own stack. Match the [renderer](#photo-and-pdf-previews)
+to the archive version if you use previews. Keep the legacy stack's
+`SHADETREE_IMAGE` pinned to its legacy digest.
+
+Members and administrators can
 check the revision under **About Shadetree** at the bottom of the profile
 menu. You can also read the `starting` event at the top of the container
 log or run `/shadetree version` inside the new container.
@@ -98,83 +120,41 @@ PDF decoders and fonts. Rebuild it for Alpine security updates and run
 `just preview-check` after decoder changes. Restarting Shadetree removes
 its in-memory preview cache. Restore only the archive database.
 
-## Development
+## Fresh Compose install
 
-Run `just version` from a checkout. It needs no application settings.
-`just ci` requires Node.js with npm and a current Chrome or Chromium.
-Use the [Node version pinned for CI](../tools/_web/.node-version).
-The recipes install the [locked development tools](../tools/_web/package-lock.json)
-under `tools/_web` with npm lifecycle scripts disabled. The server and
-deployment image have no Node or browser dependency.
+This starts a persistent archive from source. Use Git,
+[just](https://just.systems/), OpenSSL and Docker with Compose and Buildx.
+To check the installation without keeping any data,
+[rehearse installation and restore](#rehearse-installation-and-restore) instead.
 
-`just browser-check` looks on your path and in the usual macOS application
-locations. To choose another executable, run `just browser-check /path/to/chromium`
-or set `SHADETREE_TEST_CHROME` to its full path before running `just ci`.
-Each workflow uses its own temporary browser profile, virtual passkey,
-database and local test server. The check fails if it cannot find a browser.
-Run `just browser-area fillups` to check only fuel history and entry.
-The other areas are `preferences`, `timeline`, `media` and `administration`.
-Run `just web-lint` for JavaScript and CSS linting or `just web-test` for
-formatting, vehicle order, distance and trip tests without launching a browser.
-
-`just test` and `just ci` start PostgreSQL 19 in Docker on
-`127.0.0.1:55432`. Each integration test gets a disposable database.
-`just db-down` removes the development container and keeps the volume.
-`just db-destroy` also deletes that volume.
-
-To use another dedicated test server, set `SHADETREE_TEST_DATABASE_URL`
-to a lowercase `postgres://` or `postgresql://` URL. The test role needs
-permission to create databases and roles. Never use production credentials
-or a production server for these tests.
-
-### Fresh Compose install
-
-Run `just install-check` to try first boot and recovery with disposable
-data. It builds both local amd64 images, issues a member token and
-creates a vehicle with a thumbnail and color, a registration, a track day,
-a logbook entry, a pad check, a scheduled inspection with a split bill,
-a warranty purchase, a mounted tire, a fill with a reading and an attached
-file over HTTP.
-It compares the costs, event links and matching fills,
-the sticker deadline, next service milestone, installed wheel, tire mileage,
-reading IDs and exact measurements before and after recovery.
-It grants administrator access to set workshop details and publish a mark.
-It creates a second user through the API, issues a passkey invitation and
-checks that disabling the user cancels it.
-It changes the account to viewer, saves a profile picture and preferences,
-then restores a dump into a second project with fresh database passwords.
-It checks the workshop settings, artwork, account, picture and preferences
-and verifies the viewer cannot repeat an archive write. It restores
-member access, retries the writes with the original token and keys,
-compares the histories and checks both archive files byte for byte.
-It checks JPEG previews before and after recovery, then stops the
-renderer and verifies that a new upload still downloads intact.
-It removes both projects and their volumes on exit.
-It leaves the legacy stack and its files alone.
-
-For a persistent development archive, use the
-[rewrite stack](../deploy/compose.rewrite.yaml) on a local Docker Engine
+Use the [rewrite stack](../deploy/compose.rewrite.yaml) on a local Docker Engine
 28 or newer with current Compose and support for amd64 images. Choose an unused
 project name. Keep it and both passwords for subsequent starts. Generate
 the passwords once in a private terminal and store them outside Git.
 Use hexadecimal values so the application password is safe in a URL.
 
 ```sh
+git clone https://github.com/nugget/shadetree.git
+cd shadetree
 just image
 export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
 export SHADETREE_DB_PASSWORD="$(openssl rand -hex 32)"
 archive() { docker compose -p garage-dev -f deploy/compose.rewrite.yaml "$@"; }
 archive up -d --wait
 archive exec -T shadetree /shadetree user add editor --admin
-archive exec -T shadetree /shadetree token issue editor workshop
 ```
 
-Keep the token output private. This admin token can create other administrators.
-Use it with the [fleet API](#local-fleet-api)
-on `127.0.0.1:8080`. Set `SHADETREE_HTTP_PORT` to change the host port.
+The API is now available on `127.0.0.1:8080`. Keep this shell open for
+the `archive` commands below. For the web UI, [configure the proxy](#https-reverse-proxy)
+and [invite the administrator](#browser-sign-in). For API-only use,
+[issue a token and create the first vehicle](#first-vehicle).
+
+Set `SHADETREE_HTTP_PORT` to change the host port.
 The PostgreSQL port stays unpublished. `archive down` keeps the volume.
 Reusing a volume skips initialization, even if you rename the database.
 Changing the Compose passwords cannot reset an existing login.
+
+### Backup and restore
 
 To test recovery, save a private custom dump and use a different, unused
 project. Start only PostgreSQL there so the init script creates the roles
@@ -197,7 +177,7 @@ revoked tokens, passkeys, sessions and unused enrollment links, including
 links consumed after the dump. Keep the restored archive private until
 you reconcile access. The development stack has no scheduled backup.
 
-### HTTPS reverse proxy
+## HTTPS reverse proxy
 
 Shadetree speaks plain HTTP. Keep the default `127.0.0.1:8080` for a
 local process. A proxy on the same host can forward HTTPS requests to the
@@ -234,7 +214,7 @@ network access. The API ignores forwarded identity headers. The local
 `/shadetree health` command probes `GET /healthz` over loopback. It succeeds
 only when the running server can reach PostgreSQL.
 
-### Request failures
+## Request failures
 
 For a 500 or 503, copy the `X-Request-ID` response header from the
 browser's Network panel or your API client. Search Shadetree's JSON logs
@@ -283,7 +263,7 @@ locations. The server omits arguments and the panic value. If the response
 had already started, the status is the one sent before the failure.
 Discard any partial download and fetch the original again.
 
-### Workshop identity
+## Workshop identity
 
 Set the workshop name before issuing passkey invitations so the provider
 receives it during registration. A rename preserves existing passkeys.
@@ -397,7 +377,7 @@ POST `/api/v1/admin/users/{id}/enable` to allow fresh sign-ins with retained
 passkeys. Previously revoked tokens, links and sessions stay revoked.
 Only the CLI issues bearer tokens.
 
-### Browser sign-in
+## Browser sign-in
 
 Browser access is off by default. Choose a stable, dedicated HTTPS hostname
 before enrolling anyone. Passkeys are bound to that hostname. Changing it
@@ -464,6 +444,31 @@ The account must already have a passkey. Old keys and sessions keep working unti
 registration succeeds. Success revokes all previous passkeys and sessions
 and signs in the new browser. Bearer tokens are separate. Revoke any
 affected token with `token revoke ID`.
+
+### First vehicle
+
+An empty fleet is expected on first sign-in. Use the interactive API
+reference once to create the first vehicle. It runs against this archive.
+A passkey sign-in to the dashboard does not authenticate the explorer.
+
+1. With the [Compose setup](#fresh-compose-install), run
+   `archive exec -T shadetree /shadetree token issue editor setup`.
+   Keep the returned `id` for revocation. Keep the `token` private.
+   The example uses the first administrator, so this token can also
+   manage accounts. A member token is sufficient if you have one.
+2. Open `/api/v1/docs/` on your workshop's HTTPS host or
+   [the loopback explorer](http://127.0.0.1:8080/api/v1/docs/).
+   Paste only the token under **Authentication**.
+3. Choose **Create a vehicle** and **Test Request**. Set
+   `Idempotency-Key` to a fresh UUID, for example from `uuidgen`.
+   Replace the entire example body with your vehicle's display name,
+   such as `{"display_name":"Workshop van"}`. Send the request.
+4. Look for HTTP 201 and the new vehicle ID. If the result is uncertain,
+   retry the same body with the same key. Give each new vehicle its own key.
+5. Reload the explorer to clear the token. Revoke the temporary setup
+   token with `archive exec -T shadetree /shadetree token revoke ID`,
+   replacing `ID` with the token ID from step 1. Open or reload the
+   [dashboard](#workshop-dashboard) and select the vehicle.
 
 ### Workshop dashboard
 
@@ -682,7 +687,7 @@ tab and check **Fuel history** before entering the purchase again.
 After an interruption, retry from the draft to finish the same purchase.
 Discarding it cannot undo a confirmed write or remove an uploaded file.
 
-### Interactive API reference
+## Interactive API reference
 
 Open `/api/v1/docs/` on the archive's HTTPS hostname or use
 [the local explorer](http://127.0.0.1:8080/api/v1/docs/). The page and
@@ -767,7 +772,7 @@ Withdrawing a fill keeps its reading and returns the linked ID in
 `If-Match-Odometer` alongside the fill's `If-Match`. Another active use
 of the reading blocks the whole request.
 
-### Local fleet API
+## Local fleet API
 
 Use a fresh PostgreSQL 19 database and synthetic records. The image and
 all database commands take one `SHADETREE_DATABASE_URL`. The login can
@@ -845,7 +850,16 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
    A valid token with insufficient access receives HTTP 403.
    Use `dist/shadetree token revoke ID` to withdraw a credential.
 
-### Upgrading a rewrite database
+## Upgrading a rewrite database
+
+Review the migration and access changes below for each version you cross.
+[The v0.1.0 rewrite](releases/v0.1.0.md) introduced the current archive,
+[v0.1.1](releases/v0.1.1.md) expanded account access and
+[v0.2.0](releases/v0.2.0.md) adds the web UI.
+[Back up and verify a restore](#backup-and-restore) before upgrading.
+Stop all older writers, then run the new image with `start` or
+[apply migrations separately](#separate-migrations). To roll back,
+restore the pre-upgrade database with its matching image.
 
 **Review existing tokens before upgrading.** Every enabled account can
 download original files, including receipt details and embedded photo
@@ -1030,3 +1044,64 @@ GRANT shadetree TO shadetree_api WITH INHERIT TRUE, SET FALSE;
 Set `SHADETREE_DATABASE_URL` for each invocation. The server checks
 the schema and permissions without running migrations. All record routes
 require a valid bearer token or an authenticated browser session.
+
+## Development
+
+Use Git, just, Docker with Compose and Buildx, Go with toolchain selection
+and a C compiler for the race detector. Run `just version` from a checkout
+to inspect the build without application settings. Use `just bindings`
+for [storage bindings](design.md#record-bindings) and `just openapi` for
+[API schemas and permissions](design.md#api-reference).
+See [development and CI](design.md#development-and-ci) for the full gate.
+`just ci` requires Node.js with npm and a current Chrome or Chromium.
+Use the [Node version pinned for CI](../tools/_web/.node-version).
+The recipes install the [locked development tools](../tools/_web/package-lock.json)
+under `tools/_web` with npm lifecycle scripts disabled. The server and
+deployment image have no Node or browser dependency.
+
+`just browser-check` looks on your path and in the usual macOS application
+locations. To choose another executable, run `just browser-check /path/to/chromium`
+or set `SHADETREE_TEST_CHROME` to its full path before running `just ci`.
+Each workflow uses its own temporary browser profile, virtual passkey,
+database and local test server. The check fails if it cannot find a browser.
+Run `just browser-area fillups` to check only fuel history and entry.
+The other areas are `preferences`, `timeline`, `media` and `administration`.
+Run `just web-lint` for JavaScript and CSS linting or `just web-test` for
+formatting, vehicle order, distance and trip tests without launching a browser.
+
+`just test` and `just ci` start PostgreSQL 19 in Docker on
+`127.0.0.1:55432`. Each integration test gets a disposable database.
+`just db-down` removes the development container and keeps the volume.
+`just db-destroy` also deletes that volume.
+
+To use another dedicated test server, set `SHADETREE_TEST_DATABASE_URL`
+to a lowercase `postgres://` or `postgresql://` URL. The test role needs
+permission to create databases and roles. Never use production credentials
+or a production server for these tests.
+
+### Rehearse installation and restore
+
+Use the tools for a [fresh Compose install](#fresh-compose-install) plus
+curl. From a checkout, run `just install-check`. The check uses disposable
+data and removes both Compose projects and their volumes on exit.
+It leaves the legacy stack and its files alone.
+
+It builds both local amd64 images, issues a member token and
+creates a vehicle with a thumbnail and color, a registration, a track day,
+a logbook entry, a pad check, a scheduled inspection with a split bill,
+a warranty purchase, a mounted tire, a fill with a reading and an attached
+file over HTTP.
+It compares the costs, event links and matching fills,
+the sticker deadline, next service milestone, installed wheel, tire mileage,
+reading IDs and exact measurements before and after recovery.
+It grants administrator access to set workshop details and publish a mark.
+It creates a second user through the API, issues a passkey invitation and
+checks that disabling the user cancels it.
+It changes the account to viewer, saves a profile picture and preferences,
+then restores a dump into a second project with fresh database passwords.
+It checks the workshop settings, artwork, account, picture and preferences
+and verifies the viewer cannot repeat an archive write. It restores
+member access, retries the writes with the original token and keys,
+compares the histories and checks both archive files byte for byte.
+It checks JPEG previews before and after recovery, then stops the
+renderer and verifies that a new upload still downloads intact.

@@ -69,7 +69,7 @@ func TestBrowserPages(t *testing.T) {
 		if strings.HasSuffix(path, ".js") || strings.HasSuffix(path, ".css") {
 			continue
 		}
-		fuel := strings.HasPrefix(path, "/app/vehicle/") && !strings.HasSuffix(path, "/timeline")
+		fuel := strings.HasPrefix(path, "/app/vehicle/") && !strings.HasSuffix(path, "/timeline") && !strings.HasSuffix(path, "/edit")
 		if strings.Contains(rec.Body.String(), `href="/app/fuel.css"`) != fuel {
 			t.Fatalf("wrong fuel stylesheet dependency at %s", path)
 		}
@@ -98,7 +98,7 @@ func TestBrowserWorkflow(t *testing.T) {
 	}
 	selected := os.Getenv("SHADETREE_TEST_AREA")
 	ran := false
-	for _, area := range []string{"preferences", "timeline", "dashboard", "fillups", "media", "administration"} {
+	for _, area := range []string{"preferences", "timeline", "dashboard", "vehicle", "fillups", "media", "administration"} {
 		if selected != "" && selected != area {
 			continue
 		}

@@ -2,10 +2,8 @@ import {pagedList} from './records.js';
 import {onSave} from './forms.js';
 import {calendar, count} from './format.js';
 import {attachment, fileThumbnails, uploadOriginal} from './media.js';
-import {$, creator, element, Notice, pageAction, read, request, setStatus, start} from './shell.js';
-import {selectedVehicle, updatePickerColor, updatePickerThumbnail} from './vehicles.js';
-import {colorField} from './color.js';
-import {imagePicker} from './image.js';
+import {$, creator, element, Notice, read, setStatus, start} from './shell.js';
+import {selectedVehicle, vehicleModel} from './vehicles.js';
 import {fuelSummary, logLink} from './fuel.js';
 import {activityLoader, overview} from './overview.js';
 import {dashboard} from './dashboard.js';
@@ -14,54 +12,6 @@ const id = location.pathname.split('/').pop();
 const vehicle = 'vehicles/' + id;
 const note = $('#note');
 const upload = $('#upload');
-
-function editColor(current) {
-  const button = $('#edit-color');
-  const dialog = $('#vehicle-color');
-  const form = dialog.querySelector('form');
-  const status = form.querySelector('[role=status]');
-  const input = form.elements.display_color;
-  const sync = colorField(input);
-  let profile;
-  button.hidden = false;
-  button.style.setProperty('--vehicle-color', current.display_color || '');
-
-  button.onclick = pageAction(async () => {
-    button.disabled = true;
-    try {
-      // PUT replaces the whole profile. The fleet summary omits private fields.
-      profile = await read(vehicle);
-      if (!dialog.isConnected) return;
-      $('#display_color-label').textContent = profile.data.display_name;
-      input.value = profile.data.display_color || '';
-      sync();
-      setStatus(status);
-      dialog.showModal();
-    } finally {
-      button.disabled = false;
-    }
-  });
-  $('#cancel-color').onclick = () => dialog.close();
-  // A queued close event can arrive after the editor has reopened.
-  dialog.onclose = () => {
-    if (dialog.open) return;
-    profile = null;
-    button.focus({preventScroll: true});
-  };
-  onSave(form, status, async () => {
-    if (!profile) return;
-    const color = input.value.toLowerCase();
-    if (color !== (profile.data.display_color || '')) {
-      await request(vehicle, {method: 'PUT', version: profile.version,
-        value: {...profile.data, display_color: color || null}});
-    }
-    if (!dialog.isConnected) return;
-    updatePickerColor(color);
-    $('.vehicle-sketch').style.setProperty('--vehicle-color', color);
-    button.style.setProperty('--vehicle-color', color);
-    dialog.close();
-  });
-}
 
 function addButton(button, form) {
   button.hidden = false;
@@ -114,51 +64,6 @@ function notes(recentActivity) {
 async function attach(item, source, caption) {
   item.mediaID ??= await uploadOriginal(item.file, item.key, source);
   return item.link({vehicle_id: id, media_id: item.mediaID, caption: caption || undefined});
-}
-
-function editThumbnail(current) {
-  const button = $('#edit-thumbnail');
-  const status = $('#thumbnail-status');
-  button.hidden = false;
-  let pending;
-  imagePicker(button, {
-    title: 'Vehicle thumbnail', action: 'Save thumbnail', limit: 512, status,
-    description: 'Only the crop is attached to this vehicle. Use Add files to keep the full photo.',
-    async save(blob) {
-      setStatus(status);
-      // Each crop has its own upload and attachment receipts. Keep both
-      // across retries, even if the profile update lost its response.
-      if (pending?.blob !== blob) {
-        pending = {blob, file: new File([blob], 'thumbnail.png', {type: blob.type}),
-          key: crypto.randomUUID(), link: creator('media-attachments')};
-      }
-      const {data, version} = await read(vehicle);
-      const alreadySelected = pending.attachmentID && data.thumbnail_attachment_id === pending.attachmentID;
-      if (!alreadySelected && data.thumbnail_attachment_id !== current.thumbnail_attachment_id) {
-        throw new Notice('The vehicle thumbnail changed. Reload to see it before choosing another.');
-      }
-      try {
-        pending.attachmentID ??= await attach(pending, 'Vehicle thumbnail', '');
-        if (!alreadySelected) {
-          await request(vehicle, {method: 'PUT', version,
-            value: {...data, thumbnail_attachment_id: pending.attachmentID}});
-        }
-      } catch (error) {
-        if (pending.attachmentID) {
-          status.textContent = 'The crop is attached. Check the thumbnail before uploading again.';
-        }
-        throw error;
-      } finally {
-        if (pending.mediaID) files();
-      }
-      if (!button.isConnected) return;
-      current.thumbnail_attachment_id = pending.attachmentID;
-      current.thumbnail_media_id = pending.mediaID;
-      pending = null;
-      updatePickerThumbnail(current);
-      setStatus(status, 'Thumbnail saved.');
-    }
-  });
 }
 
 function uploads() {
@@ -214,18 +119,17 @@ start(async (user, preferences) => {
   document.title = data.display_name + ' · ' + $('.brand strong').textContent;
   $('#vehicle').textContent = $('#crumb').textContent = data.display_name;
   $('.vehicle-sketch').style.setProperty('--vehicle-color', data.display_color || '');
-  $('#model').textContent = [data.model_year, data.make, data.model, data.trim].filter(Boolean).join(' ');
+  $('#model').textContent = vehicleModel(data);
   const recentActivity = activityLoader(id);
   if (user.role !== 'viewer') {
-    const customize = $('#customize');
-    const appearance = $('#vehicle-style');
-    customize.hidden = false;
-    customize.onclick = () => {
-      appearance.hidden = !appearance.hidden;
-      customize.setAttribute('aria-expanded', String(!appearance.hidden));
+    const edit = $('#edit-vehicle');
+    edit.href = location.pathname + '/edit';
+    edit.hidden = false;
+    // Keep an in-progress note or upload alive in its original tab.
+    edit.onclick = () => {
+      const draft = [...note.elements, ...upload.elements].some(control => control.value);
+      edit.target = draft ? '_blank' : '_self';
     };
-    editColor(data);
-    editThumbnail(data);
     notes(recentActivity);
     uploads();
   }

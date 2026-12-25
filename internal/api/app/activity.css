@@ -1,6 +1,6 @@
 @layer views {
   .vehicle-actions { margin-left: auto; }
-  .vehicle-heading > button { font-size: var(--small); color: var(--quiet); }
+  .vehicle-heading > .button { font-size: var(--small); color: var(--quiet); }
   .vehicle-activity, .timeline-layout {
     display: grid; gap: var(--space); align-items: start;
   }

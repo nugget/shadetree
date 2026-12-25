@@ -30,6 +30,10 @@ no per-vehicle permissions.
 - **Check a vehicle.** See its odometer, distance since acquisition when
   known, registration, open work and recent activity. A problem report is
   called a *squawk*. Check whether it still restricts driving after a repair.
+- **Edit a vehicle.** Give it a garage name and preview how it will look
+  in the fleet. [Record factory details](docs/install.md#editing-a-vehicle)
+  such as its engine code, brake package and paint code. Keep later changes
+  with the work that made them.
 - **Plan service.** Select a [dashboard lamp](docs/install.md#vehicle-history)
   to see the deadline and the work that set it. Try **Look ahead** to
   see what a 2,500-mile trip would bring due. The license plate lights
@@ -89,7 +93,7 @@ There is no in-place upgrade from that application.
 ## Roadmap
 
 The current milestone is a usable workshop in the browser. The vehicle
-dashboard, service reminders, timeline, file viewer and fillup form use
+dashboard, profile editor, service reminders, timeline, file viewer and fillup form use
 the same records as API clients.
 Day-to-day use in the garage will guide which entry forms come next.
 Every workflow needs to preserve the original evidence, allow corrections

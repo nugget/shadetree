@@ -96,6 +96,8 @@ preserve the checkpoint roles in `event_odometer_readings` and add an
 optional origin to each independent reading.
 [Service indicators](../internal/database/migrations/0029_service_indicators.sql)
 give each service an optional built-in symbol or custom lamp mask.
+[Vehicle details](../internal/database/migrations/0030_vehicle_details.sql)
+add optional factory specifications without rewriting imported names or notes.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -667,6 +669,23 @@ browser before shipping an update.
 All roles can read profiles. Members and administrators can create and
 replace them. Profiles include private identifiers and notes. Keep them out of logs. Vehicle profiles have no DELETE route.
 
+The garage name (`display_name`) is independent of model year, marque
+(`make`), model, trim and generation. The dashboard, fleet and picker
+use those fields for a second line. Of the new factory details, only
+`generation_code` appears in the fleet summary. Keep the factory build
+on the profile and record later modifications as dated work. An original
+brake package alone cannot identify the parts fitted today.
+
+Use `build_year` for the calendar year of manufacture. Add `build_month`
+only when known. Keep option codes, paint codes and component serials
+as text, including leading zeros. Use whole cubic centimeters for
+`displacement_cc`. Leave unknown values unset.
+
+At `/app/vehicle/{id}/edit`, members and administrators edit one draft
+across sections. Save from the full GET and its ETag. Keep untouched fields,
+including the two odometer checkpoint links. If the dashboard has an
+unfinished note or file upload, open the editor in a separate tab.
+
 - `POST /api/v1/vehicles` creates a profile. Supply a new nonzero UUID in
   `Idempotency-Key` for each logical creation. A display name is sufficient,
   for example `{"display_name":"Example trailer"}`. A successful request
@@ -707,16 +726,15 @@ in the client so different charts can share the same base color.
 
 The workshop and vehicle editors share a color field. Its text input
 distinguishes an empty value from black. Clearing an accent restores the
-workshop default. Clearing a display color removes it. **Edit color**
-reads the full vehicle and replaces it with its current ETag, changing
-only `display_color`. The picker updates in place to preserve work in
-other forms on the page.
+workshop default. Clearing a display color leaves `paint_name` and
+`paint_code` intact.
 
-In the browser, **Set thumbnail** creates a separate attachment named
-`thumbnail.png`. The browser keeps both retry keys until the crop is
-attached. It checks the selection against the current vehicle profile
-before replacing it. A failed profile update can leave the crop attached
-without changing the picker. Replacing a thumbnail keeps the earlier file.
+**Use crop** stages the thumbnail locally. **Save changes** checks the
+profile version before uploading and attaching `thumbnail.png`. The
+browser keeps both retry keys until the crop is attached. A failed
+profile update can leave the crop attached without changing the picker.
+After a lost PUT response, retry checks every field against the submitted
+profile before accepting the change. Replacing a thumbnail keeps the earlier file.
 
 To choose an attachment through the API, follow these steps.
 

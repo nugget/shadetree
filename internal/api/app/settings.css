@@ -18,6 +18,19 @@
   .detail .artwork { margin-top: .5rem; }
   .profile-summary > span:last-child { flex: 1; }
 
+  .vehicle-editor .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vehicle-editor .sections { padding-top: var(--space); }
+  .vehicle-editor .sections a { gap: .5rem; min-height: 3.25rem; }
+  .vehicle-editor .section-choice { display: none; }
+  .vehicle-editor .change-marker {
+    margin-left: auto; width: .55rem; height: .55rem; border-radius: 50%;
+    overflow: hidden; color: var(--link); background: currentColor; font-size: 0;
+  }
+  .vehicle-preview { margin-top: var(--space); border-top: 1px solid var(--line); padding-top: var(--space); }
+  .vehicle-preview h3 { color: var(--quiet); font-size: var(--small); margin-bottom: var(--gap); }
+  .vehicle-preview .thumb + span { flex: 1; }
+  .vehicle-preview small { margin-top: .25rem; }
+
   /* The active link covers one pixel of the pane border. Two quarter circles
      continue that border around the join without shifting the label. */
   @media (width > 42rem) {
@@ -54,6 +67,10 @@
     .sections a::after { content: '›'; margin-left: auto; color: var(--quiet); font-size: 1.4rem; }
     .detail { border: none; padding: 0; background: none; }
     .settings.index .detail, .settings:not(.index) .sections { display: none; }
+    .vehicle-editor .section-choice { display: block; margin-bottom: var(--space); }
+  }
+  @media (max-width: 32rem) {
+    .vehicle-editor .fields { grid-template-columns: 1fr; }
   }
 
   .order > .row { gap: .4rem; }

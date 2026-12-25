@@ -35,8 +35,10 @@ export function overview(id, show) {
   const load = sectionLoader(status, 'vehicle status and active squawks', () => read('vehicles/' + id + '/overview'), ({data}) => {
     const current = $('#meter');
     current.href = timeline;
-    current.replaceChildren(element('strong', meter(data) || 'Unknown'),
-      element('small', data.observed_on ? 'Odometer · ' + calendar(data.observed_on) : 'No clear odometer reading'));
+    const odo = element('abbr', 'ODO', 'odo');
+    odo.title = 'Odometer';
+    current.replaceChildren(odo, element('strong', meter(data) || 'Unknown'),
+      element('small', data.observed_on ? 'Recorded ' + calendar(data.observed_on) : 'No clear odometer reading'));
     if (data.distance_owned != null || data.acquired_on) {
       const ownership = $('#ownership');
       ownership.hidden = false;

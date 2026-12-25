@@ -2,6 +2,7 @@
 const workflows = {
   preferences: () => import('./preferences.mjs'),
   dashboard: () => import('./dashboard.mjs'),
+  vehicle: () => import('./vehicle.mjs'),
   timeline: () => import('./timeline.mjs'),
   fillups: () => import('./fillups.mjs'),
   media: () => import('./media.mjs'),

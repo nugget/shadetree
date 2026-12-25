@@ -254,6 +254,10 @@ commit messages, pull requests, issues, and release notes.
 - Use `database.CreateRecord` for retryable creates and `database.Write`
   for attributed edits. A full vehicle replacement requires the current
   profile version. Never build a replacement from the fleet summary.
+  Keep the garage name independent of model details. Preserve factory
+  specifications separately from later work. Keep codes as text.
+  Stage vehicle edits and crops until the user saves the whole profile.
+  Preserve untouched fields and both odometer checkpoint links.
   Keep display color independent of paint. Share the color field between
   workshop and vehicle editors. Keep an empty color distinct from black.
   Normalize validated sRGB hex to lowercase before retry hashing and

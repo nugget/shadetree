@@ -270,9 +270,14 @@ async function viewer(invite) {
   await text('#files', 'b.txt');
   await text('#entries', 'A note from the workshop');
   await visible('main');
-  if (await evaluate(`['#attach', '#write', '#customize', '#edit-color', '#edit-thumbnail', '#log-fillup'].some(css => document.querySelector(css).offsetWidth)`)) {
+  if (await evaluate(`['#attach', '#write', '#edit-vehicle', '#log-fillup'].some(css => document.querySelector(css).offsetWidth)`)) {
     throw new Error('Viewer write control');
   }
+  const overview = await evaluate('location.href');
+  await navigate(overview + '/edit');
+  await text('#status', 'Only members and administrators');
+  if (!await evaluate(selector('#vehicle-editor') + '.hidden')) throw new Error('Viewer opened vehicle editor');
+  await navigate(overview);
   await click('#last-work');
   await text('#activity', 'Winter service');
   await click('#activity a.activity-row');

@@ -11,7 +11,7 @@ stable HTTPS origin. Use `version` to inspect a build without opening a database
   [review the migrations](#upgrading-a-rewrite-database). For all v0.0.x
   builds, [keep the legacy installation separate](#existing-installations).
 - **Using the web UI.** Start with the [dashboard](#workshop-dashboard),
-  [vehicle history](#vehicle-history), [files](#original-files-and-vehicle-appearance)
+  [vehicle history](#vehicle-history), [vehicle editor](#editing-a-vehicle), [files](#original-files)
   or [fillups](#logging-a-fillup).
 - **API clients.** [Set up the API](#local-fleet-api) or open the
   [interactive reference](#interactive-api-reference).
@@ -532,7 +532,7 @@ an ended session still requires you to check sign-in.
 
 ### Vehicle history
 
-Select a vehicle to check the latest unambiguous odometer reading, last
+Select a vehicle to check the latest unambiguous odometer reading (**ODO**), last
 completed work, registration and active squawks. A closed squawk can
 still restrict or ground the vehicle until someone explicitly releases
 the hold. Expand the report for notes and decisions.
@@ -619,7 +619,33 @@ The agent needs its own authenticated access. The vehicle page also keeps
 the logbook and original files, including files attached directly to the
 vehicle without a dated record.
 
-### Original files and vehicle appearance
+### Editing a vehicle
+
+Members and administrators can choose **Edit vehicle** on the dashboard.
+Only the garage name is required. Use **Identity** to preview the name,
+model year, marque, model, trim and generation in the fleet. Shortening
+an imported name leaves its records and links intact.
+
+Use **Factory build**, **Powertrain**, **Paint & trim** and **Identifiers**
+to copy details from the build sheet or labels on the vehicle. Leave
+unknown fields blank. A build year is enough if the month is unknown.
+**Factory color** and **Paint code** are separate, so a name such as
+Ocean blue can sit alongside a code such as `031`. Under **Ownership**,
+you can change the default unit for future readings or retire the vehicle
+while keeping its history.
+
+Under **Appearance**, select the swatch or enter a six-digit hex color.
+**Clear color** removes the display color. Neither action changes the paint
+code. Select **Choose thumbnail** or drop a picture on the button, then
+select **Use crop** to preview it. Saving attaches only the crop. Earlier
+thumbnails remain attached. Use **Add files** to keep the full photograph.
+
+A dot marks each section with unsaved changes. **Save changes** saves
+all sections and returns to the dashboard. **Cancel** discards the draft.
+If the connection drops during a save, retry in the same tab. If someone
+else edited the profile, copy your changes before reloading to review theirs.
+
+### Original files
 
 Select a file name or thumbnail to open its own page. The picker selects
 the vehicle if the file appears in exactly one vehicle's history. Otherwise
@@ -643,18 +669,6 @@ file page, metadata and original. Paste this reference into a session
 that already has access to the workshop. The reference carries no token,
 session or file contents. The agent needs separate authentication. If
 clipboard access is blocked, copy the selected text manually.
-
-Members and administrators can choose **Appearance** on the vehicle
-page. **Edit color** sets the vehicle's display color for everyone.
-Select the swatch or enter a six-digit hex color, then choose **Save
-color**. To remove it, choose **Clear color** and save. This leaves the
-workshop accent and your browser's tint alone.
-
-Choose **Set thumbnail** and select a picture, or drop it on that button.
-**Save thumbnail** attaches the cropped image to the vehicle and updates
-the picker. If the connection drops, use **Retry** in the same window.
-Earlier thumbnails remain attached. Use **Add files** to archive the
-full photograph separately.
 
 Members and administrators can use **Add note** to record a dated observation
 or **Add files** to keep photos, scans and exports. The source and caption
@@ -913,6 +927,11 @@ schedules, measurements, wheels, tires, expenses, work costs and attachments.
 Revoke tokens whose holders should have less access. There is no
 summary-only token scope.
 
+Migration `0030` adds optional factory details to existing vehicles.
+Imported names, notes and identifiers stay as entered. Update clients
+that replace vehicles to preserve the full profile from GET. Omitting
+fields on PUT clears them, including the new build details.
+
 Migration `0029` adds optional service symbols and leaves existing services
 and schedules unchanged. Reminders without symbols share the wrench lamp.
 When replacing a service, retain `indicator` or `indicator_png` from the GET
@@ -1136,7 +1155,7 @@ or set `SHADETREE_TEST_CHROME` to its full path before running `just ci`.
 Each workflow uses its own temporary browser profile, virtual passkey,
 database and local test server. The check fails if it cannot find a browser.
 Run `just browser-area fillups` to check only fuel history and entry.
-The other areas are `preferences`, `dashboard`, `timeline`, `media` and
+The other areas are `preferences`, `dashboard`, `vehicle`, `timeline`, `media` and
 `administration`.
 Run `just web-lint` for JavaScript and CSS linting or `just web-test` for
 formatting, indicator, vehicle order, distance and trip tests without launching a browser.

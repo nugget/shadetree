@@ -1,8 +1,7 @@
 import {setTimeout as delay} from 'node:timers/promises';
-import {atHome, call, checkPage, click, coupe, desktop, evaluate, interceptOnce, fill, input,
+import {atHome, call, checkPage, click, coupe, desktop, evaluate, interceptOnce, fill,
   navigate, origin, phone, press, profile, run, selector, text, touch, until,
   visible, withTab} from './driver.mjs';
-import {closeCrop, crop, saveCrop, selectImage} from './controls.mjs';
 
 async function tapAttachment(name) {
   // Other sections can still move the file list after it first appears.
@@ -121,7 +120,7 @@ async function checkPDF() {
   await call('Emulation.setDeviceMetricsOverride', desktop);
   await navigate(file);
   await text('#context', 'Test coupe');
-  await text('#switcher .thumb', 'Te');
+  await visible('#switcher .thumb img');
   await click('#zoom-in');
   await click('#zoom-in');
   await visible('[data-page="1"][data-size="4096"] img');
@@ -308,145 +307,25 @@ async function checkDownloadRetry(href) {
   })()`)) throw new Error('Download retry cleared the wrong page error');
 }
 
-async function checkVehicleColor() {
-  const picker = '#vehicle-color [type=color]';
-  const open = async () => {
-    await click('#edit-color');
-    await visible('#vehicle-color[open] #display_color');
-  };
-  const save = async () => {
-    await click('#vehicle-color .primary');
-    await until('!document.querySelector("#vehicle-color").open', 'vehicle color saved');
-  };
-  const record = () => evaluate(`import('/app/shell.js').then(async ({read}) =>
-    (await read('vehicles/' + location.pathname.split('/').pop())).data)`);
-  const original = await record();
-  if (!original.notes || !original.thumbnail_attachment_id) throw new Error('Expected full profile fixture');
-  await open();
-  await checkPage('vehicle color editor');
-  await input(picker, '#000000');
-  await click('#cancel-color');
-  await open();
-  if (await evaluate(selector(picker) + '.value') !== original.display_color) throw new Error('Color cancel');
-  await input(picker, '#000000');
-  await evaluate(interceptOnce('/api/v1/vehicles/', {method: 'PUT', hold: true}));
-  await evaluate(`{
-    const submit = document.querySelector('#vehicle-color .primary');
-    submit.focus();
-    submit.click();
-    submit.form.requestSubmit(submit);
-  }`);
-  await until('window.requestCount === 1', 'one pending save');
-  await press('Escape', 27);
-  await visible('#vehicle-color[open] form[inert]');
-  if (await evaluate('window.requestCount') !== 1) throw new Error('Duplicate vehicle save');
-  await evaluate('window.releaseRequest()');
-  await visible('#vehicle-color .error');
-  await visible('#vehicle-color .primary:focus');
-  await checkPage('vehicle save failed');
-  await save();
-  await until('!!document.querySelector("#vehicle-color [role=status]:empty:not(.error)")', 'save error cleared');
-  await click('#switcher');
-  await visible('#choices .colored[aria-current]');
-  if (await evaluate(`document.querySelector('#choices [aria-current]').style.getPropertyValue('--vehicle-color')`)
-      !== '#000000') throw new Error('Picker lost black');
-  await press('Escape', 27);
-  await open();
-  await click('#vehicle-color .color-field button');
-  await save();
-  const cleared = await record();
-  if ('display_color' in cleared || await evaluate('!!document.querySelector("#choices .colored[aria-current]")')) {
-    throw new Error('Color was not cleared');
+async function checkNoteDraft() {
+  await click('#write');
+  await fill('[name=occurred_on]', '2026-01-05');
+  await fill('[name=body]', 'A note from the workshop');
+  const editor = await evaluate(selector('#edit-vehicle') + '.href');
+  await click('#edit-vehicle');
+  const deadline = Date.now() + 8000;
+  let tab;
+  while (!tab && Date.now() < deadline) {
+    tab = (await call('Target.getTargets')).targetInfos.find(t => t.type === 'page' && t.url === editor);
+    if (!tab) await delay(40);
   }
-  await open();
-  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
-    const path = 'vehicles/' + location.pathname.split('/').pop();
-    const {data, version} = await read(path);
-    await request(path, {method:'PUT', version, value:{...data, notes:'Concurrent edit'}});
-  })`);
-  await input('#display_color', '#AABBCC');
-  await click('#vehicle-color .primary');
-  await text('#vehicle-color [role=status]', 'changed');
-  await click('#cancel-color');
-  await open();
-  await input('#display_color', original.display_color.toUpperCase());
-  await save();
-  if (JSON.stringify(await record()) !== JSON.stringify({...original, notes:'Concurrent edit'})) {
-    throw new Error('Editing the display color changed another profile field');
-  }
+  if (!tab) throw new Error('Editor replaced the draft note');
+  await withTab(tab.targetId, () => visible('[name=display_name]'));
   if (await evaluate(selector('#note textarea') + '.value') !== 'A note from the workshop') {
-    throw new Error('Color change discarded the note draft');
+    throw new Error('Opening the editor discarded the note draft');
   }
-}
-
-async function checkThumbnail() {
-  const profile = () => evaluate(`import('/app/shell.js').then(async ({read}) =>
-    (await read('vehicles/' + location.pathname.split('/').pop())).data)`);
-  const before = await profile();
-  await selectImage('#edit-thumbnail input', 2400, 1200, true);
-  await checkPage('phone thumbnail crop');
-  const canvas = crop + ' canvas';
-  const point = await evaluate(`(() => {
-    const r = ${selector(canvas)}.getBoundingClientRect();
-    return {x:r.left + r.width * 0.8, y:r.top + r.height / 2};
-  })()`);
-  await touch('touchStart', canvas);
-  await call('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[point]});
-  await touch('touchEnd');
-  await until(`(() => {
-    const c = ${selector(canvas)};
-    return c.getContext('2d').getImageData(c.width * 0.6, c.height / 2, 1, 1).data[0] < 100;
-  })()`, 'touch crop repositioned');
-  // Both a lost attachment receipt and a lost PUT response must be retryable.
-  await evaluate(`{
-    const original = window.fetch;
-    let lostAttachment = false;
-    window.fetch = async (path, options) => {
-      const response = await original(path, options);
-      if (!lostAttachment && path === '/api/v1/media-attachments' && response.ok) {
-        lostAttachment = true;
-        throw new TypeError('Lost attachment receipt');
-      }
-      if (options.method === 'PUT' && response.ok) {
-        window.fetch = original;
-        throw new TypeError('Lost profile response');
-      }
-      return response;
-    };
-  }`);
-  for (let i = 0; i < 2; i++) {
-    await saveCrop();
-    await until(selector(crop + ' form') + '?.inert === false', 'thumbnail attempt');
-    await text(crop + ' [role=status]', 'Could not confirm');
-  }
-  await saveCrop();
-  await closeCrop();
-  await text('#thumbnail-status', 'Thumbnail saved');
-  await until(`['#switcher', '#choices [aria-current]'].every(s =>
-    document.querySelector(s + ' .thumb img')?.naturalWidth === 512)`, 'refreshed thumbnail');
-  const after = await profile();
-  if (!after.thumbnail_attachment_id || after.thumbnail_attachment_id === before.thumbnail_attachment_id ||
-      JSON.stringify(after) !== JSON.stringify({...before, thumbnail_attachment_id: after.thumbnail_attachment_id})) {
-    throw new Error('Unexpected vehicle profile after thumbnail update');
-  }
-  if (await evaluate(selector('#note textarea') + '.value') !== 'A note from the workshop') {
-    throw new Error('Thumbnail discarded note draft');
-  }
-  await text('#files', 'thumbnail.png');
-  if (await evaluate("document.querySelectorAll('#files button').length") !== 4) throw new Error('Duplicate thumbnail');
-
-  // A concurrent removal must not let this page silently install another crop.
-  await selectImage('#edit-thumbnail input', 32);
-  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
-    const path = 'vehicles/' + location.pathname.split('/').pop();
-    const {data, version} = await read(path);
-    await request(path, {method:'PUT', version, value:{...data, thumbnail_attachment_id:null}});
-  })`);
-  await saveCrop();
-  await text(crop + ' [role=status]', 'thumbnail changed');
-  await click(crop + ' .cancel');
-  await closeCrop();
-  if ((await profile()).thumbnail_attachment_id) throw new Error('Replaced concurrent thumbnail selection');
+  await click('#note button');
+  await text('#entries', 'A note from the workshop');
 }
 
 await run(async () => {
@@ -455,17 +334,8 @@ await run(async () => {
   await phone();
   await navigate(await evaluate('location.href'));
   await text('#files', 'Lab report');
-  await click('#write');
-  await fill('[name=occurred_on]', '2026-01-05');
-  await fill('[name=body]', 'A note from the workshop');
-  await click('#customize');
-  await checkVehicleColor();
-  await checkThumbnail();
-  await click('#note button');
-  await text('#entries', 'A note from the workshop');
+  await checkNoteDraft();
 
-  // Linux Chromium can suppress the next tap after the crop drag. Start
-  // the upload in a fresh document and tap the new rows without reloading.
   const car = await evaluate('location.href');
   // Keep the original file list in flight until the upload refresh wins.
   const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
@@ -529,7 +399,7 @@ await run(async () => {
   await text('#files', 'receipt.bin');
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
-  if (await evaluate("document.querySelectorAll('#files button').length") !== 7) throw new Error('Duplicate attachment');
+  if (await evaluate("document.querySelectorAll('#files button').length") !== 6) throw new Error('Duplicate attachment');
   await checkDownloadRetry(failedDownload);
   await tapAttachment('b.txt');
   await text('#preview-status', 'No preview');

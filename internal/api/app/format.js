@@ -66,7 +66,11 @@ export function quantity(value, unit) {
   return decimal.format(value) + (unit ? ' ' + unit : '');
 }
 
-export const meter = item => quantity(item.reading, item.unit);
+export function meter(item) {
+  const value = quantity(item.reading, item.unit);
+  const origin = item.reading_origin ?? item.origin;
+  return value && (origin === 'synthetic' || origin === 'reported') ? value + ' (' + origin + ')' : value;
+}
 export const volume = item => quantity(item.volume, units[item.volume_unit]);
 
 export function money(value, currency) {

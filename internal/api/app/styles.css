@@ -387,11 +387,11 @@
   .signin summary { cursor: pointer; font-size: var(--label); color: var(--link); font-weight: var(--medium); }
   .signin details p { margin-top: var(--gap); font-size: var(--label); }
 
-  .edit-color { display: inline-flex; align-items: center; gap: var(--tight); }
-  .edit-color::before {
-    content: ''; width: .875rem; height: .875rem; border-radius: 50%;
-    border: 1px solid var(--edge); background: var(--vehicle-color, transparent);
-  }
+  .trail { gap: .45rem; font-size: var(--small); }
+  .trail a, .trail .icon { color: var(--quiet); }
+  .trail a { text-decoration: none; }
+  .trail :where(a:hover) { text-decoration: underline; }
+  .trail .icon { --icon-size: .85rem; }
   .history {
     display: grid; align-items: start; gap: var(--space);
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));

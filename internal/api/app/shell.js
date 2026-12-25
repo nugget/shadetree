@@ -234,7 +234,7 @@ export function rememberedContext(user) {
 
 function navigation(user) {
   if (location.pathname === '/') rememberContext(user, '');
-  const settings = $('.settings');
+  const settings = $('#settings-navigation');
   if (!settings) return;
   const section = [...document.querySelectorAll('.sections a')].find(a => a.pathname === location.pathname);
   if (section) {

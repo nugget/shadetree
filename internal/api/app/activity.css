@@ -1,21 +1,9 @@
 @layer views {
   .vehicle-actions { margin-left: auto; }
-  .vehicle-heading > button { font-size: var(--small); color: var(--quiet); }
-  .overview, .vehicle-activity, .timeline-layout {
+  .vehicle-heading > .button { font-size: var(--small); color: var(--quiet); }
+  .vehicle-activity, .timeline-layout {
     display: grid; gap: var(--space); align-items: start;
   }
-  .overview {
-    grid-template-columns: repeat(4, 1fr); font-variant-numeric: tabular-nums;
-  }
-  .overview > * { display: grid; gap: .2rem; text-decoration: none; }
-  .overview strong { font-size: clamp(1.05rem, 2vw, 1.5rem); letter-spacing: -.025em; }
-  .overview :where(a small:last-child) {
-    display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-  }
-  .overview a small:first-child::after { content: ' ›'; }
-  .vehicle-activity { grid-template-columns: 1.8fr 1fr; }
-  .vehicle-aside { grid-column: 2; grid-row: 1; }
-  .vehicle-aside :where(.row a) { font-size: var(--small); }
   .by-year nav { max-height: 14rem; overflow-y: auto; font-variant-numeric: tabular-nums; }
   .by-year nav :where(a) {
     display: grid; grid-template-columns: 4.25rem 1fr 3.75rem; gap: var(--gap); align-items: center;
@@ -61,7 +49,7 @@
   }
   .kind-list a[aria-current] { background: var(--surface); font-weight: var(--strong); }
   .kind-list span { color: var(--quiet); font-size: var(--small); }
-  .overview a:hover strong, .kind-list a:hover { text-decoration: underline; }
+  .kind-list a:hover { text-decoration: underline; }
   .order-label { display: flex; align-items: center; gap: var(--gap); }
   .order-label select { margin: 0; width: auto; }
   .mobile-kind, .paging:has(a:first-child[hidden] + a[hidden]) { display: none; }
@@ -78,10 +66,7 @@
   }
   @media (max-width: 52rem) {
     .vehicle-activity, .timeline-layout { grid-template-columns: 1fr; }
-    .vehicle-aside { display: contents; }
-    .by-year { order: 1; }
     .vehicle-actions { order: 1; width: 100%; }
-    .overview { grid-template-columns: 1fr 1fr; }
     .timeline-layout > nav { grid-template-columns: 1fr 1.25fr; gap: var(--gap); }
     .mobile-kind { display: block; }
     .kind-list { display: none; }
@@ -92,10 +77,8 @@
     .vehicle-actions :is(button, .button) {
       font-size: var(--small); padding-inline: .375rem; flex: auto; justify-content: center;
     }
-    .vehicle-activity, .timeline-layout, .timeline, .overview { gap: var(--gap); }
-    .overview, .vehicle-activity .panel, .timeline-page { padding: var(--gap); }
-    .overview small { font-size: var(--meta-size); }
-    .overview strong { font-size: 1.03rem; }
+    .vehicle-activity, .timeline-layout, .timeline { gap: var(--gap); }
+    .vehicle-activity .panel, .timeline-page { padding: var(--gap); }
     .order-label { justify-content: space-between; width: 100%; }
     .vehicle-activity h2 { font-size: 1.05rem; }
   }

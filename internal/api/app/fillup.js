@@ -22,7 +22,7 @@ function purchase(vehicleID, fields, draft) {
     volume_unit: volume_unit.value,
     cost: cost.value ? cost.valueAsNumber : undefined,
     currency: (cost.value || draft.currencyEdited) && currency.value ? currency.value.toUpperCase() : undefined,
-    odometer: reading.value ? {reading: reading.valueAsNumber, unit: unit.value} : undefined,
+    odometer: reading.value ? {reading: reading.valueAsNumber, unit: unit.value, origin: 'observed'} : undefined,
     partial: partial.checked,
     fuel_economy_reset: fuel_economy_reset.checked,
     station: station.value.trim() || undefined,

@@ -24,7 +24,7 @@ func addWorkSchemas(t *testing.T, schemas map[string]any) {
 		"ScheduleEntry":    reflect.TypeFor[store.ScheduleEntry](),
 		"ScheduleHistory":  reflect.TypeFor[schedulesResponse](),
 		"ServiceReminder":  reflect.TypeFor[store.ServiceReminder](),
-		"ServiceReminders": reflect.TypeFor[remindersResponse](),
+		"ServiceReminders": reflect.TypeFor[store.ReminderPage](),
 		"Directory":        reflect.TypeFor[directoryResponse](),
 		"DirectoryEntry":   reflect.TypeFor[store.DirectoryEntry](),
 		"Service":          reflect.TypeFor[work.Service](),
@@ -92,6 +92,24 @@ func workListSchema(t *testing.T, typ reflect.Type) map[string]any {
 
 func describeWorkshopField(typ reflect.Type, name string, p map[string]any, direction schemaDirection) {
 	switch name {
+	case "indicator":
+		p["enum"] = work.ServiceIndicators()
+		p["description"] = "Shared dashboard symbol. Omit both indicator fields for the service wrench."
+	case "indicator_png":
+		p["description"] = "Custom lamp instead of indicator. Supply a base64 square PNG up to 64 pixels wide with transparency or dark ink on white. Only the monochrome mask is kept."
+	case "projected_on":
+		p["description"] = "Workshop day advanced by the requested months. Present for nonzero time or travel, even if reminders is empty."
+	case "first_interval_on":
+		p["description"] = "First day in service plus the rolling interval. Used only to check for missing history when there is no baseline."
+	case "first_interval_odometer":
+		p["description"] = "Rolling interval measured from zero in distance_unit. Used only to check for missing history when there is no baseline."
+	case "within_first_interval":
+		p["description"] = "True when a rolling rule lacks a credit, anchor and explicit first limits, and every configured interval can be checked from new and is still within its limit. Status remains unknown."
+	case "projected_history_gap":
+		p["description"] = "True when the projection passes a limit that is still within the first interval today. Check for missing work. Neither status counts as due."
+	case "projected_status":
+		p["enum"] = []any{"overdue", "due", "upcoming", "unknown"}
+		p["description"] = "Status at projected_on with the requested extra travel. The targets and evidence stay fixed."
 	case "splits":
 		p["description"] = "Shares must add up exactly to cost. Keep the complete list on PUT or send [] to clear it. Services and payment belong to the visit."
 		if direction == requestSchema {
@@ -134,8 +152,11 @@ func describeWorkshopField(typ reflect.Type, name string, p map[string]any, dire
 			p["items"] = map[string]string{"$ref": "#/components/schemas/PerformedInput"}
 		}
 	case "origin":
-		p["enum"] = []any{"operator", "vehicle", "maintenance", "schedule"}
-		p["default"] = "operator"
+		switch typ {
+		case reflect.TypeFor[work.Request](), reflect.TypeFor[work.Correction](), reflect.TypeFor[store.SquawkDetail](), reflect.TypeFor[store.SquawkEntry]():
+			p["enum"] = []any{"operator", "vehicle", "maintenance", "schedule"}
+			p["default"] = "operator"
+		}
 	case "impact":
 		p["enum"] = []any{"advisory", "restricted", "grounded"}
 		if typ == reflect.TypeFor[work.Decision]() {

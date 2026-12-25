@@ -4,6 +4,7 @@
 package work
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -14,9 +15,33 @@ import (
 
 // Service identifies a kind of work shared across the fleet. Renaming
 // a service leaves existing completions attached to the same identity.
+// Indicator groups reminders visually. A custom IndicatorPNG gives the
+// service its own lamp. Omit both fields for the general service wrench.
 type Service struct {
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
+	Name         string  `json:"name"`
+	Description  string  `json:"description,omitempty"`
+	Indicator    *string `json:"indicator,omitempty"`
+	IndicatorPNG *[]byte `json:"indicator_png,omitempty"`
+}
+
+// ServiceIndicators returns the optional dashboard symbols in panel order.
+func ServiceIndicators() []string {
+	return []string{"oil", "brakes", "tires", "battery", "coolant", "air_filter"}
+}
+
+// Validate checks the shared label and optional symbol. A symbol never
+// determines how work is credited or when it is due.
+func (s Service) Validate() error {
+	if strings.TrimSpace(s.Name) == "" {
+		return validation.Error("supply a nonblank name")
+	}
+	if s.Indicator != nil && !slices.Contains(ServiceIndicators(), *s.Indicator) {
+		return validation.Error("unknown service indicator")
+	}
+	if s.Indicator != nil && s.IndicatorPNG != nil {
+		return validation.Error("choose a built-in indicator or a custom PNG")
+	}
+	return nil
 }
 
 // Workshop describes an external provider, including an independent shop

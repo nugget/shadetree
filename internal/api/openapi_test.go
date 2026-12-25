@@ -221,25 +221,27 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"GET " + tiresPath + "/{id}/media-attachments":   {success: "200", output: "AttachmentHistory", errors: []int{404}},
 		"GET " + mileagePath:                             {success: "200", output: "TireMileageList"},
 
-		"GET " + fleetPath + "/{id}/events":          {success: "200", output: "EventHistory", errors: []int{404}},
-		"POST " + eventsPath:                         post("EventInput"),
-		"GET " + eventsPath + "/{id}":                get("Event"),
-		"PUT " + eventsPath + "/{id}":                edit("EventInput"),
-		"PATCH " + eventsPath + "/{id}":              edit("HistoryReassignment"),
-		"DELETE " + eventsPath + "/{id}":             {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
-		"GET " + eventsPath + "/{id}/fuel-fills":     {success: "200", output: "FillHistory", errors: []int{404}},
-		"GET " + fleetPath + "/{id}/expenses":        {success: "200", output: "ExpenseHistory", errors: []int{404}},
-		"POST " + expensePath:                        post("ExpenseInput"),
-		"GET " + expensePath + "/{id}":               get("Expense"),
-		"PUT " + expensePath + "/{id}":               edit("ExpenseInput"),
-		"PATCH " + expensePath + "/{id}":             edit("HistoryReassignment"),
-		"DELETE " + expensePath + "/{id}":            withdraw,
-		"GET " + fleetPath + "/{id}/logbook-entries": {success: "200", output: "LogbookHistory", errors: []int{404}},
-		"POST " + logbookPath:                        post("LogbookInput"),
-		"GET " + logbookPath + "/{id}":               get("LogbookEntry"),
-		"PUT " + logbookPath + "/{id}":               edit("LogbookInput"),
-		"PATCH " + logbookPath + "/{id}":             edit("HistoryReassignment"),
-		"DELETE " + logbookPath + "/{id}":            withdraw,
+		"GET " + fleetPath + "/{id}/events":             {success: "200", output: "EventHistory", errors: []int{404}},
+		"GET " + eventsPath:                             {success: "200", output: "EventHistory"},
+		"POST " + eventsPath:                            post("EventInput"),
+		"GET " + eventsPath + "/{id}":                   get("Event"),
+		"PUT " + eventsPath + "/{id}":                   edit("EventReplacement"),
+		"GET " + eventsPath + "/{id}/media-attachments": {success: "200", output: "AttachmentHistory", errors: []int{404}},
+		"DELETE " + eventsPath + "/{id}":                {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
+		"GET " + eventsPath + "/{id}/odometer-readings": {success: "200", output: "ReadingHistory", errors: []int{404}},
+		"GET " + eventsPath + "/{id}/fuel-fills":        {success: "200", output: "FillHistory", errors: []int{404}},
+		"GET " + fleetPath + "/{id}/expenses":           {success: "200", output: "ExpenseHistory", errors: []int{404}},
+		"POST " + expensePath:                           post("ExpenseInput"),
+		"GET " + expensePath + "/{id}":                  get("Expense"),
+		"PUT " + expensePath + "/{id}":                  edit("ExpenseInput"),
+		"PATCH " + expensePath + "/{id}":                edit("HistoryReassignment"),
+		"DELETE " + expensePath + "/{id}":               withdraw,
+		"GET " + fleetPath + "/{id}/logbook-entries":    {success: "200", output: "LogbookHistory", errors: []int{404}},
+		"POST " + logbookPath:                           post("LogbookInput"),
+		"GET " + logbookPath + "/{id}":                  get("LogbookEntry"),
+		"PUT " + logbookPath + "/{id}":                  edit("LogbookInput"),
+		"PATCH " + logbookPath + "/{id}":                edit("HistoryReassignment"),
+		"DELETE " + logbookPath + "/{id}":               withdraw,
 
 		"GET " + metricsPath:                                 {success: "200", output: "MetricDirectory"},
 		"GET " + metricsPath + "/{id}":                       get("Metric"),
@@ -373,7 +375,15 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	hasOffset, hasStatus := false, false
 	var pairOption, readingTag bool
+	var projection map[string]bool
+	if want.output == "ServiceReminders" {
+		projection = map[string]bool{"months": true, "distance": true, "unit": true, "vehicle_id": true}
+	}
 	for _, p := range op.Parameters {
+		if projection[p.Name] && p.In == "query" && !p.Required && p.Example != nil {
+			delete(projection, p.Name)
+			continue
+		}
 		if op.ID == "withdrawFill" && !p.Required {
 			if p.In == "query" && p.Name == "withdraw_odometer" && p.Example == true {
 				pairOption = true
@@ -402,6 +412,9 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		if !p.Required || p.Example == "" || p.Example == nil {
 			t.Errorf("%s needs a required %s with an example", pattern, p.Name)
 		}
+	}
+	if len(projection) != 0 {
+		t.Errorf("missing optional projection parameters with examples: %v", projection)
 	}
 	if strings.Contains(pattern, "{reading_id}") != (op.example("path", "reading_id") != "") ||
 		strings.Contains(pattern, "{link_id}") != (op.example("path", "link_id") != "") ||

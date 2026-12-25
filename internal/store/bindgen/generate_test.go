@@ -69,7 +69,8 @@ import (
 		{"checkpoint", "wheel_changes", "c", reflect.TypeFor[wheel.Checkpoint](), []string{"vehicle_id"}},
 		{"installation", "", "i", reflect.TypeFor[wheel.Installation](), nil},
 		{"mileage", "", "d", reflect.TypeFor[wheel.Mileage](), nil},
-		{"event", "events", "e", reflect.TypeFor[vehicle.Event](), []string{"vehicle_id"}},
+		{"event", "events", "e", reflect.TypeFor[vehicle.EventDetails](), nil},
+		{"participant", "event_vehicles", "p", reflect.TypeFor[vehicle.Participation](), []string{"vehicle_id"}},
 		{"expense", "expenses", "x", reflect.TypeFor[vehicle.Expense](), []string{"vehicle_id"}},
 		{"workCost", "", "c", reflect.TypeFor[work.Cost](), nil},
 		{"logbook", "logbook_entries", "l", reflect.TypeFor[vehicle.LogbookEntry](), []string{"vehicle_id"}},
@@ -94,6 +95,7 @@ import (
 	// These child rows are written in sets under their parent's version.
 	// PostgreSQL assigns their IDs. Timeline entries are append-only.
 	grants.WriteString(`
+        {"public.event_odometer_readings", []string{"event_id","vehicle_id","odometer_reading_id","role"}, []string{"deleted"}},
         {"public.wheel_installations", []string{"vehicle_id","position","wheel_id","tire_mounting_id","installed_change_id"}, []string{"removed_change_id","deleted"}},
         {"public.work_record_splits", []string{"work_record_id","amount","work_kind","expected"}, []string{"deleted"}},
         {"public.work_record_services", []string{"work_record_id","service_id","notes","service_schedule_id","occurrence","schedule_vehicle_id"}, []string{"notes","deleted","service_schedule_id","occurrence","schedule_vehicle_id"}},
@@ -175,7 +177,7 @@ func (b binding) write(out, grants *strings.Builder) error {
 	}
 	join := func(s []string) string { return strings.Join(s, ", ") }
 	fmt.Fprintf(out, "\nconst %sColumns = `%s`\n", b.name, join(selectList))
-	if b.table != "measurements" { // Results are aggregated by name with their set.
+	if b.table != "measurements" && b.table != "event_vehicles" { // Child records are aggregated by name.
 		fmt.Fprintf(out, `
 func %sDest(v *%s) []any {
     return []any{%s}
@@ -203,6 +205,9 @@ func %sDest(v *%s) []any {
 		// choices have dedicated operations outside profile replacement.
 		predicates = []string{"id=$1"}
 		writable = append(writable, "disabled", "preferences", "profile_picture")
+	case "event_vehicles":
+		columns[0], insert[0] = "event_id", "event_id"
+		writable = append(writable, "deleted")
 	case "measurements":
 		// The first argument identifies the set on insert and the reading
 		// on update. PostgreSQL supplies each new reading ID.
@@ -222,7 +227,12 @@ func %sInsertArgs(id pgtype.UUID, v %s) []any {
 }
 `, b.name, b.record, join(insertArgs))
 	}
-	fmt.Fprintf(out, "const %sUpdate = `UPDATE public.%s SET %s\n    WHERE %s`\n", b.name, b.table, join(assignments), strings.Join(predicates, " AND "))
+	if b.table == "event_vehicles" {
+		// Rejoining restores the existing pair, including its original creator.
+		fmt.Fprintf(out, "const participantUpsert = participantInsert + `\n    ON CONFLICT (event_id, vehicle_id) DO UPDATE SET %s, deleted=NULL`\n", join(assignments))
+	} else {
+		fmt.Fprintf(out, "const %sUpdate = `UPDATE public.%s SET %s\n    WHERE %s`\n", b.name, b.table, join(assignments), strings.Join(predicates, " AND "))
+	}
 	fmt.Fprintf(out, `
 func %sArgs(id pgtype.UUID, v %s) []any {
     return []any{%s}
@@ -231,7 +241,7 @@ func %sArgs(id pgtype.UUID, v %s) []any {
 	// A dedicated reassignment can update vehicle_id. The ordinary
 	// replacement still matches it in WHERE and never assigns it.
 	switch b.table {
-	case "expenses", "fuel_fills", "odometer_readings", "registrations", "events", "logbook_entries", "work_records", "squawks", "measurement_sets":
+	case "expenses", "fuel_fills", "odometer_readings", "registrations", "logbook_entries", "work_records", "squawks", "measurement_sets":
 		writable = append(writable, "vehicle_id")
 	}
 	// Withdrawal is a separate operation, never a client-writable field.

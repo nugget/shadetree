@@ -89,6 +89,15 @@ add one optional PNG per user and expose its availability in the technician dire
 sets the reporting day and updates renewal deadlines.
 [Current odometer](../internal/database/migrations/0025_latest_odometer.sql)
 shares one meter reading across the overview, reminders and tire mileage.
+[Shared events](../internal/database/migrations/0027_shared_events.sql)
+keep the original event IDs and move participation into `event_vehicles`.
+[Event readings](../internal/database/migrations/0028_event_odometer_readings.sql)
+preserve the checkpoint roles in `event_odometer_readings` and add an
+optional origin to each independent reading.
+[Service indicators](../internal/database/migrations/0029_service_indicators.sql)
+give each service an optional built-in symbol or custom lamp mask.
+[Vehicle details](../internal/database/migrations/0030_vehicle_details.sql)
+add optional factory specifications without rewriting imported names or notes.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -380,10 +389,12 @@ white `--on-accent` text, whichever has higher contrast. The settings
 preview applies the same rule locally to the save button. Vehicle colors
 and status indicators stay independent of the workshop accent.
 
-A vehicle's display color surrounds its fleet tile image
-and tints its picker row. The picker chooses text colors against the
-blended row background. A check identifies the current destination
-independently of color.
+A vehicle's display color frames its thumbnail and tints its picker row
+and dashboard banner. The banner shares the picker's authenticated image
+request. If the image is unavailable, the banner shows racing stripes.
+The lamp strip keeps its own warning colors. The picker chooses text
+colors against the blended row background. A check identifies the
+current destination independently of color.
 
 The [shared stylesheet](../internal/api/app/styles.css) orders the cascade
 in three layers. `base` sets named colors, type, spacing and native control
@@ -660,6 +671,23 @@ browser before shipping an update.
 All roles can read profiles. Members and administrators can create and
 replace them. Profiles include private identifiers and notes. Keep them out of logs. Vehicle profiles have no DELETE route.
 
+The garage name (`display_name`) is independent of model year, marque
+(`make`), model, trim and generation. The dashboard, fleet and picker
+use those fields for a second line. Of the new factory details, only
+`generation_code` appears in the fleet summary. Keep the factory build
+on the profile and record later modifications as dated work. An original
+brake package alone cannot identify the parts fitted today.
+
+Use `build_year` for the calendar year of manufacture. Add `build_month`
+only when known. Keep option codes, paint codes and component serials
+as text, including leading zeros. Use whole cubic centimeters for
+`displacement_cc`. Leave unknown values unset.
+
+At `/app/vehicle/{id}/edit`, members and administrators edit one draft
+across sections. Save from the full GET and its ETag. Keep untouched fields,
+including the two odometer checkpoint links. If the dashboard has an
+unfinished note or file upload, open the editor in a separate tab.
+
 - `POST /api/v1/vehicles` creates a profile. Supply a new nonzero UUID in
   `Idempotency-Key` for each logical creation. A display name is sufficient,
   for example `{"display_name":"Example trailer"}`. A successful request
@@ -700,16 +728,15 @@ in the client so different charts can share the same base color.
 
 The workshop and vehicle editors share a color field. Its text input
 distinguishes an empty value from black. Clearing an accent restores the
-workshop default. Clearing a display color removes it. **Edit color**
-reads the full vehicle and replaces it with its current ETag, changing
-only `display_color`. The picker updates in place to preserve work in
-other forms on the page.
+workshop default. Clearing a display color leaves `paint_name` and
+`paint_code` intact.
 
-In the browser, **Set thumbnail** creates a separate attachment named
-`thumbnail.png`. The browser keeps both retry keys until the crop is
-attached. It checks the selection against the current vehicle profile
-before replacing it. A failed profile update can leave the crop attached
-without changing the picker. Replacing a thumbnail keeps the earlier file.
+**Use crop** stages the thumbnail locally. **Save changes** checks the
+profile version before uploading and attaching `thumbnail.png`. The
+browser keeps both retry keys until the crop is attached. A failed
+profile update can leave the crop attached without changing the picker.
+After a lost PUT response, retry checks every field against the submitted
+profile before accepting the change. Replacing a thumbnail keeps the earlier file.
 
 To choose an attachment through the API, follow these steps.
 
@@ -763,9 +790,21 @@ All roles can read both endpoints for an active or retired vehicle.
 
 `GET /api/v1/vehicles/{id}/overview` reports the workshop day, the
 [current odometer](#current-odometer), the last completed work date
-through that day and registration coverage. Retired
-vehicles have no renewal projection. The vehicle's active squawks use
+through that day and registration coverage. For a known [renewal
+deadline](#registration-renewals), the overview includes the term's
+`remind_on` or, when absent, the configured `registration_warning_days`.
+Retired vehicles have no renewal projection. The vehicle's active squawks use
 the fleet queue order and include closed requests with unreleased holds.
+The overview counts open visits and gives the ID and summary of the most
+recently filed one. For an active vehicle, `distance_owned` subtracts the
+linked acquisition reading from the current odometer. The readings must
+use the same unit, be in date order and show no decrease. Neither can be
+synthetic. The overview never substitutes the oldest reading for acquisition.
+
+The vehicle page groups adjacent fillups within the latest page of
+activity. Each group expands in place. Every record keeps its own timeline
+entry. The browser stores the icon-only display choice for this workshop
+alongside the picker tint. Neither setting contains vehicle or account data.
 
 `GET /api/v1/vehicles/{id}/activity` combines work records, events,
 measurement sets, squawks, logbook entries, odometer readings, fillups,
@@ -805,51 +844,104 @@ date means in progress and a visit without dates is pending.
 
 ### Events and logbook
 
-Use one event per vehicle for a road trip, track day or other outing.
-A logbook entry can stand alone, including a photo or a note about the
-vehicle before you owned it. Neither record earns service credit.
+Record a road trip or track weekend once for the fleet. You can plan an
+outing before choosing a vehicle, or enter an old weekend before you know
+which cars went. A road trip and a track day during that trip can have
+different dates and vehicles. Give each its own event ID. Overlapping dates
+do not link events. Neither an event nor a logbook entry earns service credit.
+
+Manage participation through the API. The vehicle timeline shows the
+event's dates, kind, shared notes and the selected vehicle's checkpoint.
+The venue, participant list, attendance and individual notes stay in the API.
 
 | Action | Event | Logbook entry |
 | --- | --- | --- |
 | POST with a fresh `Idempotency-Key` | `/api/v1/events` | `/api/v1/logbook-entries` |
-| GET, PUT, PATCH or DELETE | `/api/v1/events/{id}` | `/api/v1/logbook-entries/{id}` |
+| GET, PUT or DELETE | `/api/v1/events/{id}` | `/api/v1/logbook-entries/{id}` |
 | GET vehicle history | `/api/v1/vehicles/{id}/events` | `/api/v1/vehicles/{id}/logbook-entries` |
 
-Start with a vehicle ID, a `kind` such as `road_trip` or `track_day` and
-a `name`. Sites can use other kinds. Dates and checkpoints are optional.
+GET `/api/v1/events` lists each event once, including those without
+vehicles. Both lists return the complete vehicle list in vehicle ID order.
+POST requires a `kind` such as `road_trip` or `track_day` and a `name`.
+Other kinds are allowed. You can keep the source's location as text.
+
+```json
+{
+  "kind": "track_day",
+  "name": "Club weekend",
+  "location": "Example Raceway",
+  "planned_start_on": "2027-03-13",
+  "planned_finish_on": "2027-03-14",
+  "vehicles": [
+    {"vehicle_id": "01947b6a-cb00-7000-8000-000000000001", "planned": true},
+    {"vehicle_id": "01947b6a-cb00-7000-8000-000000000009", "planned": true, "notes": "Trailer"}
+  ]
+}
+```
+
+GET the event and PUT the complete record with its quoted `ETag` in
+`If-Match`. One version covers shared details and all participants. Supply
+`vehicles` on every PUT, even if empty. List each vehicle at most once.
+Omitting a vehicle removes its participation. Correct or withdraw its active
+linked records first. A removal preserves the underlying readings and files.
+
+Keep the planned dates when adding `started_on` and `finished_on`. Both
+finish dates are inclusive. A one-day event can start and finish on the
+same date. Record `planned` and `attended` independently for each vehicle.
+Omit either flag when unknown. For a car prepared but left at home, use
+`"planned": true, "attended": false`. Its preparation stays in the timeline.
+
+To see what happened during the event, GET `/api/v1/events/{id}/odometer-readings`
+or `/api/v1/events/{id}/fuel-fills`. Both use the inclusive actual local dates
+and return an empty list if either date is missing. Readings use their own
+observation day and purchases use their fill day. Both include attendees
+and vehicles with both flags unknown. A plan alone or `attended: false`
+excludes that vehicle. A reading or purchase can appear in a road trip and
+a track weekend during it. A new reading needs only the vehicle, local day,
+value and unit. These lookups never write links or change the event version.
+
+For a source that identifies specific readings, include `odometer_readings`
+on the corresponding entry in `vehicles`. For example, a log might identify
+arrival, a midday check and departure.
 
 ```json
 {
   "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
-  "kind": "track_day",
-  "name": "Club day",
-  "planned_start_on": "2026-01-15",
-  "planned_finish_on": "2026-01-15"
+  "attended": true,
+  "odometer_readings": [
+    {"odometer_reading_id": "01947b6a-cb00-7000-8000-000000000002", "role": "start"},
+    {"odometer_reading_id": "01947b6a-cb00-7000-8000-000000000003"},
+    {"odometer_reading_id": "01947b6a-cb00-7000-8000-000000000004", "role": "finish"}
+  ]
 }
 ```
 
-Use the returned ID as `event_id` on a [squawk](#squawks) for that vehicle.
-Set `event_phase` to `pre` for an inspection or `post` for a follow-up.
-Omit the phase for an unphased concern. Rescheduling or finishing the
-event leaves requests, deadlines and restrictions alone.
+Each link must identify a reading on that vehicle. The source may identify
+one start, one finish, both or neither. A stationary vehicle can use the
+same reading for both roles. GET returns start first, other links in reading
+ID order and finish last. Include every link to retain on PUT. Omitting a
+link removes it without withdrawing the reading. Explicit links survive date
+edits and can fall outside the actual dates. The event GET includes them
+even if the date lookup is empty.
 
-To record what happened, GET the event and PUT the complete record with
-its quoted `ETag` in `If-Match`. Keep the plan and add `started_on` and
-`finished_on`, even if both are the same day. Use `odometer_in_id` and
-`odometer_out_id` for existing readings on that vehicle. Omitting an
-optional field on PUT clears it.
+A fuel stop after leaving the track can be the last reading on the same
+calendar day. It does not replace the recorded finish. Even two explicit
+boundaries can include a drive to a hotel. Shadetree does not infer on-track
+mileage from these observations.
 
-- GET `/api/v1/events/{id}/fuel-fills` for purchases by that vehicle from
-  the actual first local day through the last, inclusive. Missing either
-  date returns an empty `fills` array. Overlapping events can show the
-  same purchase. Correcting the dates updates the results immediately.
-- Use `event_id` explicitly on a [measurement set](#measurement-records)
-  or logbook entry and on an [expense](#expenses-and-work-costs) such as
-  an advance entry fee. A pad check three days after the track day keeps its
-  own observation date. A note on the track day can remain unrelated.
-- Attach a route file or photo with `event_id`. For a dated photo entry,
-  POST `vehicle_id` and `occurred_on`, then attach the original with
-  `logbook_entry_id`. Each use can have its own caption.
+Other records can refer to the event independently.
+
+- Set `event_id` explicitly on a listed vehicle's [squawk](#squawks),
+  [measurement set](#measurement-records), logbook entry or
+  [expense](#expenses-and-work-costs). These records can predate or follow
+  the weekend. A squawk can use `event_phase` of `pre` or `post`. Event
+  edits never change squawk deadlines, decisions or restrictions.
+- Attach the schedule or other shared evidence using `event_id`. GET
+  `/api/v1/events/{id}/media-attachments` lists those files even before
+  vehicles are known. A shared file appears in each listed vehicle's
+  history. For a dated photo of one car, create a logbook entry with
+  `vehicle_id` and `occurred_on`, then attach the original with
+  `logbook_entry_id`. An entry can stand alone, even before acquisition.
 
 Logbook entries accept an optional `title`, Markdown `body`, existing
 `odometer_reading_id` and [local time](#local-dates-and-times) in
@@ -858,7 +950,7 @@ directory to credit a contributor. Omit it for an unattributed entry.
 An existing credit can remain after the account is disabled. The archive
 records who filed and edited the entry separately.
 
-Use [history pagination](#vehicle-history-api) for all three lists.
+Use [history pagination](#vehicle-history-api) for these lists.
 `events` sorts by actual start, falling back to actual finish, planned
 start and planned finish, latest first with undated events last.
 `logbook_entries` and `fills` sort by local day and time, newest first.
@@ -919,6 +1011,10 @@ and leaves the profile unchanged. Keep the total `cost` and original
 `currency` when known. [Attach the receipt](#media-and-attachments)
 using the new `registration_id`.
 
+The dashboard's plate symbol means **vehicle registration**. A multi-year
+specialty plate purchase cannot establish registration coverage for those
+years. Keep any plate fee on the renewal receipt in the registration total.
+
 Read `GET /api/v1/registrations/{id}` using a history ID, the
 `current_registration_id` or the `renewal_registration_id` from the
 renewal list. The latter identifies the term supplying the deadline.
@@ -977,7 +1073,7 @@ with `Content-Type: application/json` and its current quoted ETag in
 `If-Match`. Members and administrators can make this correction. Send only
 `{"vehicle_id":"01947b6a-cb00-7000-8000-000000000009"}` for a registration, a
 standalone reading, a fill without a reading or an unlinked work record,
-measurement set, event, logbook entry or expense.
+measurement set, logbook entry or expense. Change an [event's vehicle list](#events-and-logbook) with PUT.
 A [squawk](#squawks) uses a reassignment decision with notes. Vehicle-specific
 links can prevent a move even when the linked record has been withdrawn.
 
@@ -1043,6 +1139,19 @@ observation keeps its own unit, local day and optional instant and zone.
 PostgreSQL stores four decimal places. Go rejects readings that would
 overflow or lose precision. An observed zero is distinct from no reading.
 
+Use `origin` to distinguish a dashboard observation (`observed`), a value
+recorded by another source (`reported`) and a reconstruction (`synthetic`).
+Leave the field out when unknown. A source that reports a mileage and a
+date supplies a reported reading even when it gives no time. Never add a
+clock time to make the readings sort. Keep the origin when replacing the
+record. An omitted origin clears it on PUT.
+
+Synthetic readings stay in history and can document event boundaries.
+They cannot supply the current reading, order other readings, set a service
+distance baseline, establish tire mileage or link to a fuel purchase.
+Unlink an active purchase before reclassifying its reading as synthetic.
+Reported readings and earlier readings of unknown origin remain eligible.
+
 Acquisition and retirement use explicit reading IDs. To record a vehicle
 with its initial reading, the test creates the vehicle, records the
 observation and links it back in one transaction. The database rejects
@@ -1054,7 +1163,7 @@ hides it and its readings until the vehicle is restored.
 
 The overview, service reminders and open tire installations all use
 `latest_odometer`. Consider readings through the workshop day, excluding
-withdrawn records. Compare timed readings by instant. An earlier instant
+withdrawn and synthetic records. Compare timed readings by instant. An earlier instant
 can have a later local date across the international date line.
 
 A visit or event orders same-day readings when times alone cannot. A
@@ -1090,6 +1199,8 @@ Record card presence only when known, independently of the payment wallet.
 
 To log an observation at the pump, include `odometer` on the fill POST.
 The reading starts with the fill’s vehicle, day, instant and source zone.
+The browser marks the reading `observed`. API clients can supply `observed`
+or `reported` inside `odometer` or leave the origin unknown.
 One transaction saves both records and the retry receipt.
 
 ```json
@@ -1209,6 +1320,23 @@ site wants to track. POST a `name` and optional `notes` to `/workshops`
 for an external provider. Append `/{id}` to read or replace one active
 entry. Renaming it changes the label everywhere. An administrator can
 retire it with DELETE.
+
+The service owns its optional dashboard symbol. Its schedules determine
+which vehicles show reminders and when they light up. Set `indicator` to
+`oil`, `brakes`, `tires`, `battery`, `coolant` or `air_filter` to group
+reminders under a built-in lamp. Omit both symbol fields for the shared
+service wrench. A shared lamp keeps separate deadlines and credits for
+each rule. A current deadline takes priority over a projected one.
+If neither is reached, an unexplained gap in service history lights the
+lamp amber with a question mark. A missing visit within the first interval
+is expected. Only `due` and `overdue` rules count as due.
+
+For a separate lamp, send `indicator_png` alone as a base64-encoded square
+PNG up to 64 pixels wide. Shadetree keeps only a monochrome mask. It uses
+the alpha channel for transparent images and darkness for opaque images.
+The saved shape must have both visible ink and clear space. The catalog
+is workshop-wide. A service with an interval on just one vehicle is still
+available when recording work on another vehicle.
 
 The technician directory uses the account display name or, when blank,
 the username. Disabled accounts stay visible for attribution. The
@@ -1482,6 +1610,44 @@ applicable limits can be checked, or `unknown` when evidence is missing.
 See [current odometer](#current-odometer) for conflicting readings.
 A rolling rule with no completed work needs explicit first limits or an
 anchor to establish a first cycle. An incomplete archive alone cannot do that.
+
+Without that baseline, the deadline stays `unknown`. Shadetree sets
+`within_first_interval` when every configured interval can be checked
+from new and none has been exceeded. Compare the total odometer with
+`interval_distance` and count `interval_months` from `first_in_service_on`.
+The reminder reports the known limits as `first_interval_odometer` and
+`first_interval_on` so a projection can detect changes to either limit.
+At the exact limit the lamp stays dark. A missing required reading or date
+leaves the question mark visible. This exception never applies to a
+credited visit with a missing meter reading.
+
+### Look ahead
+
+Use `GET /api/v1/service-reminders?months=3&distance=2500&unit=mi` to
+compare today's reminders with those after three months and 2,500 miles.
+Add `vehicle_id` to limit either view to one car. A filter with no matching
+active rules returns an empty list. Time and travel are independent.
+Supply whole `months` from 0 to 1200 and whole `distance` from 0 to
+2147483647. Supply `unit` (`mi` or `km`) exactly when supplying distance.
+
+The response gives the workshop day in `as_of` and, for nonzero time or
+travel, the comparison date in `projected_on`. These dates let the vehicle
+page check registration renewal even when `reminders` is empty. The plate
+compares both dates with the same warning date and `renew_by` from the
+overview. The browser defaults to 30 days of warning. Reaching the warning
+date lights the plate. Only reaching the deadline counts as newly due.
+Each reminder retains its current `as_of` and `status` and adds
+`projected_status` for a nonzero projection. If a vehicle still within its
+first interval passes either limit, `projected_history_gap` lights the
+question mark. Both statuses remain `unknown`.
+[Schedule.Project](../internal/work/deadline.go) compares the same targets
+twice. It advances the workshop day, clamping to the end of a short month,
+and adds travel to the latest known reading. A missing reading stays
+unknown. The projection never writes a reading, credits work or advances a
+milestone. An overdue service remains overdue. The browser compares the
+recorded fields of every reminder with the original list. If a target,
+credit or other recorded field changes, it keeps the original warnings
+visible and asks the user to reload.
 
 ## Wheels and tires
 

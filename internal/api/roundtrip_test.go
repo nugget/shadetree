@@ -138,7 +138,8 @@ func TestArchiveReplacements(t *testing.T) {
 		{fleetPath, carID, `{"display_name":"Example","vehicle_type":"car","make":"Manufacturer","model":"Sample","trim":"Sport",
             "model_year":2021,"vin":"synthetic","manufacturer_serial":"demo","first_in_service_on":"2021-04-01",
             "notes":"corrected","acquired_on":"2025-12-01","odometer_in_id":"` + start + `","retired_on":"2026-05-31",
-            "odometer_out_id":"` + end + `","plate":"example","odometer_unit":"mi"}`,
+            "odometer_out_id":"` + end + `","plate":"example","odometer_unit":"mi","generation_code":"S2",
+            "build_year":2020,"build_month":12,"paint_name":"Ocean blue","paint_code":"031","displacement_cc":1998}`,
 			"SELECT to_jsonb(v) FROM vehicles v WHERE id=$1"},
 		{readingPath, end, `{"vehicle_id":"` + carID + `","observed_on":"2026-05-31","reading":54321.1234,
             "unit":"km","observed_at":"2026-05-31T12:00:00.123456Z","time_zone":"UTC"}`,
@@ -183,6 +184,7 @@ func TestPreviousRecordContracts(t *testing.T) {
 		file  = "00000000-0000-0000-0000-000000000012"
 		link  = "00000000-0000-0000-0000-000000000013"
 		visit = "00000000-0000-0000-0000-000000000014"
+		event = "00000000-0000-0000-0000-000000000015"
 	)
 	upload := []string{"file", "archive", "content_type", "text/plain", "original_filename", "receipt.txt", "source", "scanner", "source_reference", "item-1"}
 	_, err := db.Exec(ctx, `INSERT INTO vehicles(id,display_name,vehicle_type,make,model,trim,model_year,vin,
@@ -212,7 +214,16 @@ func TestPreviousRecordContracts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, err = db.Exec(ctx, `WITH trip AS (INSERT INTO events(id,kind,name,started_on,notes)
+        VALUES ($1,'road_trip','Test trip','2026-01-01','Source') RETURNING id),
+        car AS (INSERT INTO event_vehicles(event_id,vehicle_id) SELECT id,$2 FROM trip RETURNING event_id,vehicle_id)
+        INSERT INTO event_odometer_readings(event_id,vehicle_id,odometer_reading_id,role) SELECT event_id,vehicle_id,$3,'start' FROM car`, event, car, meter)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, tc := range []struct{ route, id, input, hash, etag string }{
+		{eventsPath, event, `{"vehicles":[{"vehicle_id":"` + car + `","odometer_readings":[{"odometer_reading_id":"` + meter + `","role":"start"}]}],"kind":"road_trip","name":"Test trip","started_on":"2026-01-01","notes":"Source"}`,
+			"10996684734e02e5ba72d3c45c10c0f1dacc627137f8335063af724de1237e18", `"e9e69a04cdf9d62cf7d4fc7082e64ba2c3d8b38ac79a7f9046ae440b6a80154c"`},
 		{workPath, visit, `{"vehicle_id":"00000000-0000-0000-0000-000000000010","provider_kind":"external","summary":"Inspection","invoice_number":"00042","cost":85.2500,"currency":"USD","work_kind":"maintenance","expected":false}`,
 			"469a32f5c74398c3007278473863da2f9809ff2e59f4885dd61ec66bbcd2cd68",
 			`"8c9f808b60563f4ccca2111b55ee2f4c1bb24191d9f87631fd05844fc980ef33"`},

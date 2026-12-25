@@ -69,7 +69,7 @@ func TestBrowserPages(t *testing.T) {
 		if strings.HasSuffix(path, ".js") || strings.HasSuffix(path, ".css") {
 			continue
 		}
-		fuel := strings.HasPrefix(path, "/app/vehicle/") && !strings.HasSuffix(path, "/timeline")
+		fuel := strings.HasPrefix(path, "/app/vehicle/") && !strings.HasSuffix(path, "/timeline") && !strings.HasSuffix(path, "/edit")
 		if strings.Contains(rec.Body.String(), `href="/app/fuel.css"`) != fuel {
 			t.Fatalf("wrong fuel stylesheet dependency at %s", path)
 		}
@@ -98,7 +98,7 @@ func TestBrowserWorkflow(t *testing.T) {
 	}
 	selected := os.Getenv("SHADETREE_TEST_AREA")
 	ran := false
-	for _, area := range []string{"preferences", "timeline", "fillups", "media", "administration"} {
+	for _, area := range []string{"preferences", "timeline", "dashboard", "vehicle", "fillups", "media", "administration"} {
 		if selected != "" && selected != area {
 			continue
 		}
@@ -135,7 +135,7 @@ func browserArea(t *testing.T, area string) {
 	}
 	const profile = `{"display_name":"Test coupe","model_year":2020,"notes":"Keep this note","display_color":"#794de1"}`
 	id := createdID(t, b.h, fleetPath, token, testKey, profile)
-	createdID(t, b.h, fleetPath, token, workKey(4), `{"display_name":"Test van","odometer_unit":"km"}`)
+	van := createdID(t, b.h, fleetPath, token, workKey(4), `{"display_name":"Test van","odometer_unit":"km"}`)
 	createdID(t, b.h, fleetPath, token, workKey(5),
 		`{"display_name":"Retired support truck with a very long workshop nickname","retired_on":"2001-05-05"}`)
 	// Exercise a scrolling picker with both extremes of the display palette.
@@ -160,7 +160,31 @@ func browserArea(t *testing.T, area string) {
 		"volume":4,"volume_unit":"gal_imperial","notes":"Earlier receipt"}`)
 
 	vehicle := `{"vehicle_id":"` + id + `",`
-	service := createdID(t, b.h, servicesPath, token, workKey(301), `{"name":"Oil and filter"}`)
+	service := createdID(t, b.h, servicesPath, token, workKey(301), `{"name":"Oil and filter","indicator":"oil"}`)
+	if area == "dashboard" {
+		// A newly imported vehicle can have a meter and a registration
+		// deadline before anyone has configured a service schedule.
+		var renewal, warning string
+		if err := db.QueryRow(t.Context(), "SELECT (evaluated_on+45)::text,evaluated_on::text FROM workshop_calendar").Scan(&renewal, &warning); err != nil {
+			t.Fatal(err)
+		}
+		createdID(t, b.h, readingPath, token, workKey(316),
+			`{"vehicle_id":"`+van+`","observed_on":"2025-01-01","reading":8000,"unit":"km"}`)
+		createdID(t, b.h, registrationPath, token, workKey(317),
+			`{"vehicle_id":"`+van+`","starts_on":"2025-01-01","expires_on":"`+renewal+`"}`)
+		createdID(t, b.h, registrationPath, token, workKey(318),
+			vehicle+`"starts_on":"2025-01-01","expires_on":"`+renewal+`","remind_on":"`+warning+`"}`)
+		brakes := createdID(t, b.h, servicesPath, token, workKey(315), `{"name":"Brake inspection","indicator":"brakes"}`)
+		createdID(t, b.h, schedulesPath, token, workKey(313), vehicle+`"service_id":"`+brakes+`","source":"manufacturer",
+			"schedule_kind":"one_time","first_distance":14500,"distance_unit":"mi","enabled":true}`)
+		createdID(t, b.h, schedulesPath, token, workKey(314), vehicle+`"service_id":"`+service+`","source":"owner",
+			"schedule_kind":"rolling","interval_months":6,"enabled":true}`)
+		battery := createdID(t, b.h, servicesPath, token, workKey(319), `{"name":"Battery check","indicator":"battery"}`)
+		createdID(t, b.h, schedulesPath, token, workKey(320), vehicle+`"service_id":"`+battery+`","source":"manufacturer",
+			"schedule_kind":"rolling","interval_distance":13000,"distance_unit":"mi","enabled":true}`)
+	} else {
+		createdID(t, b.h, registrationPath, token, workKey(307), vehicle+`"starts_on":"2025-01-01","expires_on":"2030-01-01"}`)
+	}
 	var tech string
 	if err := db.QueryRow(t.Context(), "SELECT id::text FROM users WHERE username='other'").Scan(&tech); err != nil {
 		t.Fatal(err)
@@ -183,9 +207,8 @@ func browserArea(t *testing.T, area string) {
         {"metric_id":"`+metal+`","value":0.0000100,"qualifier":"<","unit":"ppm"},
         {"metric_id":"`+particles+`","value":9007199254740993,"unit":"particles"}]}`)
 	createdID(t, b.h, attachmentPath, token, workKey(312), `{"media_id":"`+file+`","measurement_set_id":"`+set+`","caption":"Lab report"}`)
-	createdID(t, b.h, eventsPath, token, workKey(305), vehicle+`"name":"Club day","kind":"track_day",
+	createdID(t, b.h, eventsPath, token, workKey(305), `{"vehicles":[{"vehicle_id":"`+id+`"}],"name":"Club day","kind":"track_day",
         "started_on":"2025-12-07","finished_on":"2025-12-08"}`)
-	createdID(t, b.h, registrationPath, token, workKey(307), vehicle+`"starts_on":"2025-01-01","expires_on":"2030-01-01"}`)
 
 	server.Config.Handler = b.h
 	server.StartTLS()

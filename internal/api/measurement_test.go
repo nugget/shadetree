@@ -283,7 +283,7 @@ func TestMeasurementHistory(t *testing.T) {
 	panel := sampleDay + `"readings":[` + strings.Join(results, ",") + "]}"
 	sample := createdID(t, h, setsPath, member, workKey(150), panel)
 	// A post-event spot check can be days later and refer to a stored tire.
-	event := createdID(t, h, eventsPath, member, workKey(153), workVehicle+`"kind":"track_day","name":"Example","finished_on":"2026-01-31"}`)
+	event := createdID(t, h, eventsPath, member, workKey(153), eventVehicle+`"kind":"track_day","name":"Example","finished_on":"2026-01-31"}`)
 	tire := createdID(t, h, tiresPath, member, workKey(154), `{"name":"Example"}`)
 	metric := createdID(t, h, metricsPath, member, workKey(151), `{"name":"Tread depth","result_kind":"numeric"}`)
 	spot := sampleDay + `"event_id":"` + event + `","observed_at":"2026-02-03T02:00:00Z","readings":[{"metric_id":"` + metric + `","tire_id":"` + tire + `","position":"right_rear","point":"outer","value":4.20,"unit":"mm","notes":"Before storage"}]}`

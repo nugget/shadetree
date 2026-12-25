@@ -30,7 +30,8 @@ BEGIN
     PERFORM set_config('shadetree.user_id',filer::text,true);
     INSERT INTO public.vehicles(display_name,acquired_on) VALUES('Test car','2020-01-01') RETURNING id INTO car;
     INSERT INTO public.vehicles(display_name) VALUES('Second car') RETURNING id INTO other_car;
-    INSERT INTO public.events(vehicle_id,kind,name,started_on) VALUES(car,'road_trip','Test trip','2025-06-02') RETURNING id INTO trip;
+    INSERT INTO public.events(kind,name,started_on) VALUES('road_trip','Test trip','2025-06-02') RETURNING id INTO trip;
+    INSERT INTO public.event_vehicles(event_id,vehicle_id) VALUES(trip,car);
     INSERT INTO public.odometer_readings(vehicle_id,observed_on,reading,unit) VALUES(car,'2025-06-02',15000,'mi') RETURNING id INTO checkpoint;
     INSERT INTO public.logbook_entries(vehicle_id,occurred_on,body,author_id)
         VALUES(car,'1980-04-10','Family history',writer) RETURNING id INTO story;

@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"net/http"
+	"net/url"
+	"strconv"
 
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -89,11 +91,61 @@ type schedulesResponse struct {
 	NextOffset *int                  `json:"next_offset,omitempty"`
 }
 
-type remindersResponse struct {
-	Reminders []store.ServiceReminder `json:"reminders"`
-}
-
 func schedulePage(rows []store.ScheduleEntry, next *int) schedulesResponse {
 	return schedulesResponse{rows, next}
 }
-func reminders(rows []store.ServiceReminder) remindersResponse { return remindersResponse{rows} }
+
+func (s server) serviceReminders(w http.ResponseWriter, r *http.Request, _ store.Actor) {
+	var id pgtype.UUID
+	var ahead work.Horizon
+	if r.ContentLength != 0 || len(r.TransferEncoding) != 0 || !reminderParams(r.URL.RawQuery, &id, &ahead) {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return
+	}
+	page, err := store.ProjectReminders(r.Context(), s.db, id, ahead)
+	if err != nil {
+		s.recordError(w, r, "service_reminders", err)
+		return
+	}
+	s.write(r.Context(), w, http.StatusOK, page)
+}
+
+func reminderParams(raw string, id *pgtype.UUID, ahead *work.Horizon) bool {
+	params, err := url.ParseQuery(raw)
+	if err != nil {
+		return false
+	}
+	for key, values := range params {
+		if len(values) != 1 || values[0] == "" {
+			return false
+		}
+		value := values[0]
+		switch key {
+		case "vehicle_id":
+			if !parseID(value, id) {
+				return false
+			}
+		case "months", "distance":
+			n, err := strconv.ParseUint(value, 10, 31)
+			if err != nil {
+				return false
+			}
+			if key == "months" {
+				if n > 1200 {
+					return false
+				}
+				ahead.Months = int(n)
+			} else {
+				ahead.Distance = int(n)
+			}
+		case "unit":
+			if value != "mi" && value != "km" {
+				return false
+			}
+			ahead.Unit = value
+		default:
+			return false
+		}
+	}
+	return params.Has("distance") == params.Has("unit")
+}

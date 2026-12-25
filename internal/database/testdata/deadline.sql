@@ -24,8 +24,8 @@ BEGIN
     PERFORM set_config('shadetree.user_id',tech::text,true);
     INSERT INTO public.vehicles(display_name) VALUES('Test track car') RETURNING id INTO car;
     INSERT INTO public.vehicles(display_name) VALUES('Other vehicle') RETURNING id INTO other_car;
-    INSERT INTO public.events(vehicle_id,kind,name,planned_start_on,planned_finish_on)
-        VALUES(car,'track_day','Sample weekend','2029-12-30','2030-01-01') RETURNING planned_finish_on INTO weekend_end;
+    INSERT INTO public.events(kind,name,planned_start_on,planned_finish_on)
+        VALUES('track_day','Sample weekend','2029-12-30','2030-01-01') RETURNING planned_finish_on INTO weekend_end;
     INSERT INTO public.squawks(vehicle_id,reported_by,summary,origin,status,due_on)
         VALUES(car,tech,'Driver harness','maintenance','monitoring','2029-12-31') RETURNING id INTO driver;
     INSERT INTO public.squawks(vehicle_id,reported_by,summary,origin,status,due_on)

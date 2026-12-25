@@ -11,7 +11,7 @@ stable HTTPS origin. Use `version` to inspect a build without opening a database
   [review the migrations](#upgrading-a-rewrite-database). For all v0.0.x
   builds, [keep the legacy installation separate](#existing-installations).
 - **Using the web UI.** Start with the [dashboard](#workshop-dashboard),
-  [vehicle history](#vehicle-history), [files](#original-files-and-vehicle-appearance)
+  [vehicle history](#vehicle-history), [vehicle editor](#editing-a-vehicle), [files](#original-files)
   or [fillups](#logging-a-fillup).
 - **API clients.** [Set up the API](#local-fleet-api) or open the
   [interactive reference](#interactive-api-reference).
@@ -532,10 +532,74 @@ an ended session still requires you to check sign-in.
 
 ### Vehicle history
 
-Select a vehicle to check the latest unambiguous odometer reading, last
+Select a vehicle to check the latest unambiguous odometer reading (**ODO**), last
 completed work, registration and active squawks. A closed squawk can
 still restrict or ground the vehicle until someone explicitly releases
-the hold. Expand the report for notes and decisions.
+the hold. Select the **Squawks** lamp to jump to the active list. The
+vehicle's display color briefly highlights the list. A single report
+opens automatically to show its notes and decisions. With no active reports,
+the lamp opens the vehicle's squawk history.
+
+Select a service lamp for its reminders, limits and credited work.
+Solid amber means the service is due or overdue. Amber with a **?** means
+the records leave a deadline unknown. The summary
+counts these gaps separately from services due. A service lamp stays dark
+when the service is current, the first visit is still within its interval
+or there is no active reminder.
+
+Amber also marks open work and squawks. Red marks an unreleased driving
+restriction. These are archive reminders. Shadetree doesn't read the car's
+sensors. Choose **Icons only** to hide the labels or **Show labels** to
+restore them. This browser remembers the choice for all vehicles and
+accounts at this workshop.
+
+The license plate lights amber when it's time to renew the registration.
+Select it to open registration history. The warning starts on the term's
+reminder date or, if absent, the number of days before renewal set under
+**Site settings → Defaults**. A blank setting gives 30 days of warning.
+Enter 0 to wait until the deadline. The lamp follows the vehicle's
+registration deadline. Shadetree does not track a separate expiration
+for a personalized plate.
+
+Choose **Look ahead** to advance the workshop date or add distance to
+the latest reading. You can check mileage and registration renewal even
+before setting up service reminders. Without a known odometer, you can
+still advance the date. A dashed lamp with a plus marks a newly reached
+service deadline or registration warning. **Newly due** lists registration
+only when you reach the renewal deadline. The banner keeps the recorded
+meter. **Back to today** restores the original reminders. If the service
+records change during a projection, reload the page to start from the
+updated records.
+
+Members and administrators can choose **Set up** to select or create a
+workshop service. Pick a symbol or crop a custom image. Use a silhouette
+on a transparent background or dark ink on white. Saving the symbol
+changes it across the workshop. Adding an owner interval applies only to
+the vehicle on this page. For example, set a brake inspection every 12
+months or 10,000 miles. The first limit reached since the last credited
+visit makes the inspection due.
+
+If Shadetree cannot confirm a symbol or interval change, save again in the
+same tab. It checks the saved record before retrying. You can close and
+reopen **Set up** to resume an unconfirmed change. New entries keep their
+original fields and retry key until confirmed or discarded. Discarding a
+draft cannot undo a save that reached the server. Confirming a symbol
+keeps your unsaved interval. If someone else edited the record, review
+their changes before saving.
+
+On a new car with no recorded inspection, the lamp stays dark through
+12 months and 10,000 miles. Once either limit is exceeded, **?** prompts
+you to check the history. **Look ahead** lists that change under **Check
+history**. Shadetree counts age from **First in service** in **Edit vehicle**.
+If a date or reading needed for the comparison is missing, the lamp shows
+**?**. A mileage-only interval needs just the odometer.
+
+Use the [API](design.md#service-schedules) for manufacturer rules, special
+first limits, anchors, multiple rolling intervals on the same service or
+fixed and one-time milestones.
+
+**Recent activity** groups consecutive fillups on the latest page.
+Expand the group to see each purchase or use the timeline for older ones.
 
 You can start a fillup, add a note or attach files while the sections
 load. Choose **Retry** in a failed section to fetch just that data.
@@ -579,7 +643,39 @@ The agent needs its own authenticated access. The vehicle page also keeps
 the logbook and original files, including files attached directly to the
 vehicle without a dated record.
 
-### Original files and vehicle appearance
+### Editing a vehicle
+
+Members and administrators can choose **Edit vehicle** on the dashboard.
+Only the garage name is required. Use **Identity** to preview the name,
+model year, marque, model, trim and generation in the fleet. Shortening
+an imported name leaves its records and links intact.
+
+Use **Factory build**, **Powertrain**, **Paint & trim** and **Identifiers**
+to copy details from the build sheet or labels on the vehicle. Leave
+unknown fields blank. A build year is enough if the month is unknown.
+**Factory color** and **Paint code** are separate, so a name such as
+Ocean blue can sit alongside a code such as `031`. Under **Ownership**,
+you can change the default unit for future readings or retire the vehicle
+while keeping its history.
+
+Under **Appearance**, select the swatch or enter a six-digit hex color.
+The display color tints the dashboard banner and frames the thumbnail.
+**Clear color** removes the display color. Neither action changes the paint
+code.
+
+The dashboard uses the same square thumbnail as the fleet and vehicle
+picker. It shows racing stripes if the photo is unavailable. Narrow windows
+hide both the photo and the stripes to leave room for the readings.
+Select **Choose thumbnail** or drop a picture on the button, then
+select **Use crop** to preview it. Saving attaches only the crop. Earlier
+thumbnails remain attached. Use **Add files** to keep the full photograph.
+
+A dot marks each section with unsaved changes. **Save changes** saves
+all sections and returns to the dashboard. **Cancel** discards the draft.
+If the connection drops during a save, retry in the same tab. If someone
+else edited the profile, copy your changes before reloading to review theirs.
+
+### Original files
 
 Select a file name or thumbnail to open its own page. The picker selects
 the vehicle if the file appears in exactly one vehicle's history. Otherwise
@@ -603,18 +699,6 @@ file page, metadata and original. Paste this reference into a session
 that already has access to the workshop. The reference carries no token,
 session or file contents. The agent needs separate authentication. If
 clipboard access is blocked, copy the selected text manually.
-
-Members and administrators can choose **Appearance** on the vehicle
-page. **Edit color** sets the vehicle's display color for everyone.
-Select the swatch or enter a six-digit hex color, then choose **Save
-color**. To remove it, choose **Clear color** and save. This leaves the
-workshop accent and your browser's tint alone.
-
-Choose **Set thumbnail** and select a picture, or drop it on that button.
-**Save thumbnail** attaches the cropped image to the vehicle and updates
-the picker. If the connection drops, use **Retry** in the same window.
-Earlier thumbnails remain attached. Use **Add files** to archive the
-full photograph separately.
 
 Members and administrators can use **Add note** to record a dated observation
 or **Add files** to keep photos, scans and exports. The source and caption
@@ -715,9 +799,13 @@ Use **Record a confirmed registration** for a completed renewal. Attach
 the notice to the expiring term and the receipt to the new one. See
 [registration renewals](design.md#registration-renewals).
 
-Use **Plan or record an event** to save a trip or track day. Copy the ID
-into `event_id` on a squawk, measurement set, logbook entry or expense. Use
-**Find fills during an event** after saving both actual dates.
+Use **Plan or record an event** to save a trip or track day. You can leave
+the vehicle list empty. Find the plan under **List fleet events**. Use
+**Update an event** to add cars and trailers, then record actual attendance.
+Copy the ID into `event_id` on a listed vehicle's squawk, measurement set,
+logbook entry or expense. Use **Find fills during an event** or **Find odometer readings
+during an event** after saving both actual dates. A reading can appear on
+several events without any manual assignment.
 See [events and logbook](design.md#events-and-logbook).
 
 For [wheels and tires](design.md#wheels-and-tires), create a wheel and
@@ -734,7 +822,8 @@ for its current ETag and use **Add a finding or record a decision**.
 For [maintenance reminders](design.md#service-schedules), use **Define a
 service schedule** with an existing vehicle and service. Set `enabled` to
 true and use **Check fleet service reminders**. A rolling rule without
-known work or an explicit first cycle shows `unknown`.
+known work or an explicit first cycle shows `unknown`. The
+`within_first_interval` flag means no visit is expected yet.
 
 Use **Record a standalone expense** for a purchase such as an extended
 warranty. For a mixed shop bill, enter the total and `splits` on the
@@ -868,6 +957,31 @@ fuel fills, registrations, events, logbook entries, workshop history,
 schedules, measurements, wheels, tires, expenses, work costs and attachments.
 Revoke tokens whose holders should have less access. There is no
 summary-only token scope.
+
+Migration `0030` adds optional factory details to existing vehicles.
+Imported names, notes and identifiers stay as entered. Update clients
+that replace vehicles to preserve the full profile from GET. Omitting
+fields on PUT clears them, including the new build details.
+
+Migration `0029` adds optional service symbols and leaves existing services
+and schedules unchanged. Reminders without symbols share the wrench lamp.
+When replacing a service, retain `indicator` or `indicator_png` from the GET
+response unless you mean to change or clear the symbol.
+
+**Update event clients before upgrading past v0.2.0.** Migrations `0027`
+and `0028` keep each event ID, dates, notes and linked records. Each former
+vehicle becomes one entry in `vehicles`. Existing readings retain their IDs
+and have unknown origin. The upgrade leaves both participation flags unknown
+and keeps separate events distinct. Allow time for PostgreSQL to validate
+the new foreign keys.
+
+Move `vehicle_id` into a `vehicles` entry. Move `odometer_in_id` and
+`odometer_out_id` into that entry’s `odometer_readings` array, each as
+`odometer_reading_id` with role `start` or `finish` respectively. Use GET
+and PUT with the current ETag to edit the complete list and its links.
+The former event PATCH route is gone. To retry an
+earlier creation, submit the same fields in the [new shape](design.md#events-and-logbook)
+with the original key. Leave new fields unset to preserve the receipt.
 
 Migration `0026` preserves earlier squawk attempts when a visit or report
 moves to another vehicle. Allow time during startup for PostgreSQL to lock
@@ -1072,9 +1186,10 @@ or set `SHADETREE_TEST_CHROME` to its full path before running `just ci`.
 Each workflow uses its own temporary browser profile, virtual passkey,
 database and local test server. The check fails if it cannot find a browser.
 Run `just browser-area fillups` to check only fuel history and entry.
-The other areas are `preferences`, `timeline`, `media` and `administration`.
+The other areas are `preferences`, `dashboard`, `vehicle`, `timeline`, `media` and
+`administration`.
 Run `just web-lint` for JavaScript and CSS linting or `just web-test` for
-formatting, vehicle order, distance and trip tests without launching a browser.
+formatting, indicator, vehicle order, distance and trip tests without launching a browser.
 
 `just test` and `just ci` start PostgreSQL 19 in Docker on
 `127.0.0.1:55432`. Each integration test gets a disposable database.

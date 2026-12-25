@@ -132,10 +132,12 @@ type Purchase struct {
 }
 
 // Meter is a new reading in mi or km. It shares the vehicle, local day,
-// optional instant and source zone of the purchase.
+// optional instant and source zone of the purchase. Origin can be observed
+// or reported. Leave it nil if unknown. A fill cannot use a synthetic value.
 type Meter struct {
 	Reading pgtype.Numeric `json:"reading"`
 	Unit    string         `json:"unit"`
+	Origin  *string        `json:"origin,omitempty"`
 }
 
 // Replacement edits a fill alone by default. To correct its existing

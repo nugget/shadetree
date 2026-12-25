@@ -25,8 +25,8 @@ export function orderedVehicles(vehicles, user, preferences) {
   return sortVehicles(vehicles, preferences, history);
 }
 
-function thumbnail(vehicle) {
-  const thumb = element('span', [...vehicle.display_name].slice(0, 2).join(''), 'thumb');
+export function thumbnail(vehicle, fallback = [...vehicle.display_name].slice(0, 2).join('')) {
+  const thumb = element('span', fallback, 'thumb');
   thumb.setAttribute('aria-hidden', 'true');
   if (vehicle.thumbnail_media_id) {
     thumb.dataset.media = vehicle.thumbnail_media_id;
@@ -40,28 +40,19 @@ function vehicleColor(target, color) {
   target.style.setProperty('--vehicle-color', color || '');
 }
 
-// Keep a draft note or upload intact when a color changes on this page.
-export function updatePickerColor(color) {
-  const row = $('#choices [aria-current]');
-  vehicleColor(row, color);
-  // The next open recalculates contrast for rows that still have a color.
-  row.classList.remove('faint');
-  for (const key of ['--fill', '--text', '--meta']) row.style.removeProperty(key);
-  $('#tune').hidden = !$('#choices .colored');
-}
-
-export function updatePickerThumbnail(current) {
-  for (const copy of document.querySelectorAll('#switcher .thumb, #choices [aria-current] .thumb')) {
-    images.unobserve(copy);
-    copy.replaceWith(thumbnail(current));
-  }
+export function vehicleModel(vehicle) {
+  const model = [vehicle.model_year, vehicle.make, vehicle.model, vehicle.trim].filter(Boolean).join(' ');
+  const code = vehicle.generation_code?.trim();
+  // A garage name imported from a trip log can already contain the generation.
+  const words = ((vehicle.display_name || '') + ' ' + model).toLowerCase().split(/\s+/);
+  return code && !words.includes(code.toLowerCase()) ? [model, code].filter(Boolean).join(' · ') : model;
 }
 
 export function describeVehicle(target, vehicle) {
   vehicleColor(target, vehicle.display_color);
   const text = element('span');
   text.append(element('strong', vehicle.display_name),
-    element('small', [vehicle.model_year, vehicle.make, vehicle.model].filter(Boolean).join(' ')));
+    element('small', vehicleModel(vehicle)));
   target.append(thumbnail(vehicle), text);
 }
 
@@ -94,7 +85,7 @@ const images = new IntersectionObserver(entries => {
       delete thumb.dataset.media;
     }
     request('media/' + id + '/content').then(response => displayImage(response, copies)).catch(() => {
-      // A withdrawn or unavailable image leaves the initials in place.
+      // A withdrawn or unavailable image leaves the initials or banner stripes in place.
     });
   }
 });

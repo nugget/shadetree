@@ -1,0 +1,139 @@
+{{define "title"}}Edit vehicle{{end}}
+{{define "styles"}}<link rel="stylesheet" href="/app/settings.css">{{end}}
+{{define "module"}}<script type="module" src="/app/vehicle-edit.js"></script>{{end}}
+{{define "content"}}
+<div class="stack">
+  <nav class="actions trail" aria-label="Breadcrumb">
+    <a href="/">Fleet</a>{{template "icon-next"}}<a id="vehicle-link"><span></span></a>{{template "icon-next"}}<span aria-current="page">Edit vehicle</span>
+  </nav>
+  <p id="profile-status" role="status"></p>
+  <form id="vehicle-editor" class="stack vehicle-editor" autocomplete="off" novalidate hidden>
+    <div class="row">
+      <h1>Edit vehicle</h1>
+      <div class="actions">
+        <button type="button" id="cancel">Cancel</button>
+        <button class="primary" disabled>Save changes</button>
+      </div>
+    </div>
+    <p role="status" id="save-status"></p>
+    <div class="settings">
+      <nav class="menu sections" aria-label="Vehicle details">
+        <a href="#vehicle-identity"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2zM6 10h4M6 14h4M14 9h4M14 13h4M14 16h2"/></svg>Identity</a>
+        <a href="#build"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h3m3 0h2M8 16h6"/></svg>Factory build</a>
+        <a href="#powertrain"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v6m0-3h3M5 8h4l2-3h4l2 3h2v3h3v6h-3v2H9l-4-4zM10 2h6m-3 0v3"/></svg>Powertrain</a>
+        <a href="#paint"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3 3 11a2 2 0 0 0 0 3l6 6a2 2 0 0 0 3 0l8-8zM4 12h16M6 2l6 6M20 16q-4 5 0 6 4-1 0-6"/></svg>Paint &amp; trim</a>
+        <a href="#identifiers"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M7 5v11M11 5v14M14 5v11M18 5v14M21 5v11"/></svg>Identifiers</a>
+        <a href="#ownership"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v16H3zM3 10h18M7 3v4M17 3v4M7 15h2M12 15h2"/></svg>Ownership</a>
+        <a href="#appearance">{{template "icon-appearance"}}Appearance</a>
+      </nav>
+      <div class="panel detail">
+        <label class="section-choice">Section<select id="section"></select></label>
+        <section class="stack" id="vehicle-identity">
+          <h2>Vehicle identity</h2>
+          <p class="muted">Use the name you call this vehicle in the garage. Only the garage name is required.</p>
+          <div class="fields">
+            <label>Garage name<input name="display_name" required pattern=".*\S.*" title="Enter a garage name"></label>
+            <label>Model year<input type="number" name="model_year" min="1" max="9999"></label>
+            <label>Marque<input name="make"></label>
+            <label>Model<input name="model"></label>
+            <label>Trim or variant<input name="trim"></label>
+            <label>Generation code<input name="generation_code" placeholder="e.g. 997, NC, ND3"></label>
+          </div>
+        </section>
+        <section class="stack" id="build" hidden>
+          <h2>Factory build</h2>
+          <p class="muted">Use the build sheet or door label. Leave unknown details blank.</p>
+          <div class="fields">
+            <label>Vehicle type<input name="vehicle_type" placeholder="e.g. Car, truck, trailer"></label>
+            <label>Body style<input name="body_style" placeholder="e.g. Coupe, crew cab"></label>
+            <label>Build year<input type="number" name="build_year" min="1" max="9999"></label>
+            <label>Build month<select name="build_month">
+              <option value="">Unknown</option>
+              <option value="1">January</option><option value="2">February</option><option value="3">March</option>
+              <option value="4">April</option><option value="5">May</option><option value="6">June</option>
+              <option value="7">July</option><option value="8">August</option><option value="9">September</option>
+              <option value="10">October</option><option value="11">November</option><option value="12">December</option>
+            </select></label>
+            <label>Original market<input name="original_market"></label>
+            <label>Steering position<input name="steering_position" list="steering"></label>
+            <datalist id="steering"><option>Left</option><option>Right</option><option>Center</option></datalist>
+          </div>
+          <label>Brake package<input name="brake_package"></label>
+          <label>Factory option codes<textarea name="option_codes" rows="3" spellcheck="false"></textarea></label>
+        </section>
+        <section class="stack" id="powertrain" hidden>
+          <h2>Factory powertrain</h2>
+          <p class="muted">Record later replacements and conversions with the work that changed them.</p>
+          <div class="fields">
+            <label>Engine<input name="engine" placeholder="Description or family"></label>
+            <label>Engine code<input name="engine_code"></label>
+            <label>Fuel or energy source<input name="fuel_type"></label>
+            <label>Displacement (cm³)<input type="number" name="displacement_cc" min="1" max="2147483647"></label>
+            <label>Transmission<input name="transmission" placeholder="e.g. 6-speed manual"></label>
+            <label>Transmission code<input name="transmission_code"></label>
+            <label>Driven wheels<input name="drive_type" list="drive"></label>
+            <datalist id="drive"><option>FWD</option><option>RWD</option><option>AWD</option><option>4WD</option></datalist>
+            <label>Axle or differential code<input name="axle_code"></label>
+          </div>
+        </section>
+        <section class="stack" id="paint" hidden>
+          <h2>Factory paint and trim</h2>
+          <p class="muted">Use the original finish codes here. Choose the color Shadetree uses for this vehicle under Appearance.</p>
+          <div class="fields">
+            <label>Factory color<input name="paint_name"></label>
+            <label>Paint code<input name="paint_code"></label>
+            <label>Interior trim<input name="interior_trim"></label>
+            <label>Interior trim code<input name="interior_trim_code"></label>
+            <label>Roof or top color<input name="roof_color"></label>
+            <label>Roof or top code<input name="roof_code"></label>
+          </div>
+        </section>
+        <section class="stack" id="identifiers" hidden>
+          <h2>Vehicle identifiers</h2>
+          <p class="muted">Changing the plate here leaves the registration history intact.</p>
+          <label>VIN<input name="vin" spellcheck="false"></label>
+          <div class="fields">
+            <label>Manufacturer serial<input name="manufacturer_serial"></label>
+            <label>Current plate<input name="plate"></label>
+            <label>Original engine serial<input name="engine_serial"></label>
+            <label>Original transmission serial<input name="transmission_serial"></label>
+          </div>
+        </section>
+        <section class="stack" id="ownership" hidden>
+          <h2>Ownership and use</h2>
+          <p class="muted">Retiring a vehicle moves it out of the active fleet on that date. Its history stays available.</p>
+          <div class="fields">
+            <label>First in service<input type="date" name="first_in_service_on"></label>
+            <label>Default odometer unit<select name="odometer_unit">
+              <option value="">Unspecified</option><option value="mi">Miles</option><option value="km">Kilometers</option>
+            </select></label>
+            <label>Acquired on<input type="date" name="acquired_on"></label>
+            <label>Retired on<input type="date" name="retired_on"></label>
+          </div>
+          <label>Vehicle notes<textarea name="notes" rows="5"></textarea></label>
+        </section>
+        <section class="stack" id="appearance" hidden>
+          <h2>Appearance</h2>
+          <p class="muted">Everyone in the workshop sees the same color and thumbnail.</p>
+          <div>
+            <label for="display_color" id="display_color-label">Display color</label>
+            {{template "color" "display_color"}}
+          </div>
+          <div class="actions">
+            <label id="edit-thumbnail" class="button file-button">
+              Choose thumbnail<input type="file" accept="image/*" aria-haspopup="dialog">
+            </label>
+            <button type="button" id="remove-thumbnail" hidden>Remove thumbnail</button>
+          </div>
+          <p class="muted">Saving attaches only the crop. Use Add files to keep the original photo. Removing a thumbnail keeps its file in the archive.</p>
+        </section>
+        <div class="vehicle-preview" id="preview">
+          <h3>Fleet preview</h3>
+          <div class="actions framed"></div>
+        </div>
+      </div>
+    </div>
+  </form>
+  {{template "image-editor"}}
+</div>
+{{end}}

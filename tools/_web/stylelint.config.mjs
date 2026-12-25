@@ -9,7 +9,7 @@ const references = value => value.matchAll(/\bvar\(\s*(--[\w-]+)/g);
 const properties = stylelint.createPlugin(ruleName, () => (root, result) => {
   const declared = new Set([
     '--accent', '--on-accent', '--vehicle-color', '--swatch',
-    '--fill', '--text', '--meta', '--amount', '--sample',
+    '--fill', '--text', '--meta', '--amount', '--sample', '--lamp-tracks',
   ]);
   const used = new Set();
   for (const sheet of [root, ...result.stylelint.referenceRoots]) {

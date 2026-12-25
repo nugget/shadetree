@@ -10,6 +10,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/measurement"
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/validation"
 	"github.com/nugget/shadetree/internal/work"
 )
@@ -51,19 +52,33 @@ type Catalog[T work.Service | work.Workshop | measurement.Metric] struct {
 	path, table, alias, columns, insert, update string
 	dest                                        func(*T) []any
 	args                                        func(pgtype.UUID, T) []any
-	validate                                    func(T) error
+	prepare                                     func(*T) error
 }
 
 // Services returns the catalog of work the site tracks.
 func Services() Catalog[work.Service] {
 	return Catalog[work.Service]{"POST /api/v1/services", "public.services", "s", serviceColumns, serviceInsert, serviceUpdate,
-		serviceDest, serviceArgs, func(v work.Service) error { return validateName(v.Name) }}
+		serviceDest, serviceArgs, prepareService}
+}
+
+func prepareService(v *work.Service) error {
+	if err := v.Validate(); err != nil {
+		return err
+	}
+	if v.IndicatorPNG != nil {
+		mask, err := site.PrepareIndicator(*v.IndicatorPNG)
+		if err != nil {
+			return err
+		}
+		v.IndicatorPNG = &mask
+	}
+	return checkReplacementSize(v, MaxRecordBytes, "service is too large to edit")
 }
 
 // Workshops returns the catalog of external providers.
 func Workshops() Catalog[work.Workshop] {
 	return Catalog[work.Workshop]{"POST /api/v1/workshops", "public.workshops", "w", workshopColumns, workshopInsert, workshopUpdate,
-		workshopDest, workshopArgs, func(v work.Workshop) error { return validateName(v.Name) }}
+		workshopDest, workshopArgs, func(v *work.Workshop) error { return validateName(v.Name) }}
 }
 
 func validateName(name string) error {
@@ -77,7 +92,7 @@ func validateName(name string) error {
 // A metric's result kind is fixed when created.
 func Metrics() Catalog[measurement.Metric] {
 	return Catalog[measurement.Metric]{"POST /api/v1/metrics", "public.metrics", "k", metricColumns, metricInsert, metricUpdate,
-		metricDest, metricArgs, measurement.Metric.Validate}
+		metricDest, metricArgs, func(v *measurement.Metric) error { return v.Validate() }}
 }
 
 // MetricEntry includes the result kind needed for entry and the label for older readings.
@@ -110,10 +125,11 @@ func (c Catalog[T]) List(ctx context.Context, db *pgxpool.Pool) ([]DirectoryEntr
 // Create adds a named definition. A retry with the same actor, key and
 // input returns the original ID even if the definition has since retired.
 func (c Catalog[T]) Create(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, v T) (pgtype.UUID, error) {
-	if err := c.validate(v); err != nil {
+	input := v
+	if err := c.prepare(&v); err != nil {
 		return pgtype.UUID{}, err
 	}
-	return database.CreateRecord(ctx, db, actor, key, c.path, v, func(tx pgx.Tx, id pgtype.UUID) error {
+	return database.CreateRecord(ctx, db, actor, key, c.path, input, func(tx pgx.Tx, id pgtype.UUID) error {
 		_, err := tx.Exec(ctx, c.insert, c.args(id, v)...)
 		return recordError(err)
 	})
@@ -137,10 +153,10 @@ func (c Catalog[T]) read(ctx context.Context, db rowReader, id pgtype.UUID, lock
 	return v, version, err
 }
 
-// Replace corrects the name or description at the version from [Catalog.Get].
+// Replace updates a definition at the version from [Catalog.Get].
 // All uses continue to refer to this ID.
 func (c Catalog[T]) Replace(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, v T) error {
-	if err := c.validate(v); err != nil {
+	if err := c.prepare(&v); err != nil {
 		return err
 	}
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {

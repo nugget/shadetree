@@ -6,6 +6,9 @@ import {calendar, count, duration, fileSize, instant, meter, money, monthHeading
 test('zero is known and optional values stay absent', () => {
   assert.equal(meter({reading: 0, unit: 'mi'}), '0 mi');
   assert.equal(meter({}), '');
+  assert.equal(meter({reading: 0, unit: 'mi', origin: 'observed'}), '0 mi');
+  assert.equal(meter({reading: 0, unit: 'mi', origin: 'reported'}), '0 mi (reported)');
+  assert.equal(meter({reading: 100, unit: 'km', reading_origin: 'synthetic'}), '100 km (synthetic)');
   assert.equal(volume({volume: 0, volume_unit: 'gal_us'}), '0 US gal');
   assert.equal(volume({}), '');
   assert.equal(money(0, 'USD'), '0.00 USD');

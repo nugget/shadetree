@@ -3,6 +3,7 @@ import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, nav
 import {closeCrop, saveCrop, selectImage} from './controls.mjs';
 
 const brakes = '.lamp[data-key=brakes]';
+const plate = '.lamp[data-key=registration]';
 
 async function checkCompact() {
   await visible('.lamp-name');
@@ -10,6 +11,7 @@ async function checkCompact() {
   await click('#lamp-format');
   await text('#lamp-format', 'Show labels');
   await visible('.compact ' + brakes + '[aria-label="Brakes · Upcoming"][title="Brakes · Upcoming"]');
+  await visible('.compact ' + plate + '[aria-label^="Vehicle registration · Due soon"][title*="Renew by"]');
   if (await evaluate(`document.querySelector("#lamps").offsetHeight >= ${height} ||
     [...document.querySelectorAll(".lamp-name")].some(label => label.offsetHeight)`)) {
     throw new Error('Compact panel did not shrink and hide the labels');
@@ -22,6 +24,8 @@ async function checkProjection() {
   await call('Emulation.setDeviceMetricsOverride', {width: 1280, height: 1150, deviceScaleFactor: 1, mobile: false});
   await visible('.lamp[data-key=squawk][data-state=hold]');
   await text('#lamp-summary', 'squawk');
+  await visible(plate + '[data-state=soon] [data-symbol=registration]');
+  await text('#lamp-summary', 'Registration due');
   await text('#recent-activity .fill-group', 'fillups');
   await click('.fill-group');
   await text('#recent-activity details[open]', 'Example Stop');
@@ -41,6 +45,7 @@ async function checkProjection() {
   await text('#outlook', 'Brake inspection');
   await text('#meter', '12,000 mi');
   await visible('.compact ' + brakes + '[data-state=future] .lamp-mark');
+  await visible(plate + '[data-state=soon]');
   await visible('.lamp[data-key=squawk][data-state=hold]');
   await checkPage('look ahead');
   await evaluate(interceptOnce('&months=4', {hold: true}));
@@ -189,35 +194,52 @@ await run(async () => {
   await visible('#vehicles a:has(img)');
   await click('#vehicles a:not(:has(img))');
   await text('#vehicle', 'Test van');
-  await text('#lamp-summary', 'No active reminders');
+  await text('#lamp-summary', 'No active service reminders');
   await visible('.compact ' + brakes);
   await evaluate('document.querySelector("#lamp-format").focus()');
   await press('Enter', 13);
   await visible('.lamp-name');
   await text('#lamp-format', 'Icons only');
   await checkPage('empty service panel');
+  await call('Emulation.setDeviceMetricsOverride', {width: 1280, height: 1150, deviceScaleFactor: 1, mobile: false});
+  await visible(plate + '[data-state=upcoming][title*="Renew by"]');
   await click('#look-ahead');
   await text('#outlook', '8,000 km');
   await text('#outlook', 'No active service reminders');
   const today = await evaluate('document.querySelector("#outlook").textContent');
   await input('#distance', 1500);
   await text('#outlook', '9,500 km');
+  await visible(plate + '[data-state=upcoming]');
   await input('#months', 1);
+  await text('#outlook', 'Registration reminder · Renew by');
+  await visible(plate + '[data-state=future][aria-label*="Upcoming reminder"] .lamp-mark');
+  await click(brakes);
+  await visible(plate + '[data-state=future] .lamp-mark');
+  await input('#months', 2);
   await text('#outlook', 'Newly due · Registration');
+  await visible(plate + '[data-state=future][aria-label*="Coming due"] .lamp-mark');
   await text('#outlook', '9,500 km');
   await text('#meter', '8,000 km');
   await checkPage('projection without service schedules');
   await input('#months', 0);
   await input('#distance', 0);
   await text('#outlook', today);
+  await visible(plate + '[data-state=upcoming]');
+  await input('#months', 2);
+  await visible(plate + '[data-state=future]');
   await click('#end-projection');
+  await visible(plate + '[data-state=upcoming]');
   await visible('#manage-services');
   await text('#reminders', 'Set up');
+  await click(plate);
+  await visible('#kind-list a[aria-current=true][href="#kind=registration"]');
+  await text('#activity', 'Registration');
 
   const truck = await evaluate(`import('/app/shell.js').then(async ({read}) =>
     (await read('vehicles')).data.vehicles.find(v => v.display_name === 'Truck 0').id)`);
   await navigate(origin + '/app/vehicle/' + truck);
   await text('#meter', 'Unknown');
+  await visible(plate + '[data-state=unset][title="Vehicle registration · No renewal date"]');
   await click('#look-ahead');
   await text('#travel', 'No reading');
   if (!await evaluate('document.querySelector("#distance").disabled')) throw new Error('Enabled distance without a reading');

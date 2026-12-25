@@ -16,13 +16,15 @@ func addSiteSchemas(t *testing.T, schemas map[string]any) {
 }
 
 func describeSiteField(typ reflect.Type, name string, p map[string]any) {
+	if name == "registration_warning_days" {
+		p["minimum"] = 0
+		p["description"] = "Calendar days before renew_by when remind_on is absent. Zero means the day itself."
+		return
+	}
 	if typ != reflect.TypeFor[site.Settings]() && typ != reflect.TypeFor[publicIdentity]() {
 		return
 	}
 	switch name {
-	case "registration_warning_days":
-		p["minimum"] = 0
-		p["description"] = "Calendar days before renew_by when remind_on is absent. Zero means the day itself."
 	case "accent_color":
 		p["pattern"] = `^#[0-9a-fA-F]{6}$`
 		p["description"] = "Public sRGB accent. Reads use lowercase."

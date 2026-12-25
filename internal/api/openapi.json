@@ -7103,6 +7103,17 @@
             "multipleOf": 0.0001,
             "type": "number"
           },
+          "registration_warning_days": {
+            "description": "Calendar days before renew_by when remind_on is absent. Zero means the day itself.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "remind_on": {
+            "description": "Optional date to begin reminders. Otherwise use registration_warning_days from /site/settings when set, then the client's lead time.",
+            "format": "date",
+            "type": "string"
+          },
           "renew_by": {
             "description": "Deadline through confirmed renewals up to a recorded gap. A missing start can extend the deadline without proving coverage. Check coverage_status.",
             "format": "date",
@@ -22486,7 +22497,7 @@
           "Vehicles"
         ],
         "summary": "Read the current vehicle state and active squawks",
-        "description": "Current odometer when unambiguous, latest completed work date, registration coverage when applicable, and open squawks including closed reports with unreleased holds.\n\nMinimum role is **viewer**.",
+        "description": "Current odometer when unambiguous, latest completed work date, registration coverage and open squawks including closed reports with unreleased holds. A renewal deadline includes the term's remind_on or, if absent, the workshop's registration_warning_days when configured.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -22512,7 +22523,10 @@
                 "example": {
                   "as_of": "2026-02-06",
                   "last_work_on": "2026-01-03",
-                  "coverage_status": "no_record",
+                  "coverage_status": "current",
+                  "current_expires_on": "2026-02-28",
+                  "renew_by": "2026-02-28",
+                  "registration_warning_days": 30,
                   "squawks": [],
                   "open_work_count": 0
                 }

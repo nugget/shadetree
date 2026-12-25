@@ -32,8 +32,9 @@ no per-vehicle permissions.
   called a *squawk*. Check whether it still restricts driving after a repair.
 - **Plan service.** Select a [dashboard lamp](docs/install.md#vehicle-history)
   to see the deadline and the work that set it. Try **Look ahead** to
-  see what a 2,500-mile trip would bring due. You can check mileage and
-  registration renewal before setting any intervals. Members can add services,
+  see what a 2,500-mile trip would bring due. The license plate lights
+  when registration renewal approaches, even before you set any service
+  intervals. Select it to see the registration history. Members can add services,
   choose workshop symbols and set a rolling interval on each car.
 - **Find the evidence.** [Filter the timeline](docs/install.md#vehicle-history)
   by year or record type. Open a shop visit to see the work, measurements,

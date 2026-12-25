@@ -322,7 +322,10 @@ commit messages, pull requests, issues, and release notes.
   original vehicle and outcome after unlinking so either parent can move.
 - Record each confirmed registration as a separate term. Attach notices to
   the expiring term and receipts to the new term. Use `registration_renewals`
-  for fleet deadlines. A sticker without a start can extend the renewal
+  for fleet deadlines and the registration lamp. Use the term's `remind_on`,
+  then the workshop warning period, then 30 days in the browser. Keep the
+  warning separate from the deadline in Look ahead.
+  A sticker without a start can extend the renewal
   deadline. It cannot prove current coverage or erase a recorded gap.
 - Store one fleet event with zero or more vehicles. Save the complete list
   under the event ETag. Keep planned and actual dates separate, and each

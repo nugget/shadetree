@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nugget/shadetree/internal/store"
 )
@@ -120,6 +121,41 @@ func TestVehicleOverview(t *testing.T) {
 		strings.Replace(standalone, `"reading":0`, `"reading":9,"observed_at":"2026-01-01T09:00:00Z"`, 1))
 	if view = get(); view.Reading != nil || len(view.Squawks) != 1 || view.Squawks[0].VehicleImpact != nil {
 		t.Fatal("ambiguous meter or released hold still shown")
+	}
+}
+
+func TestOverviewRegistrationWarning(t *testing.T) {
+	t.Parallel()
+	h, db, viewer, member := historyFixture(t)
+	if _, err := db.Exec(t.Context(), `UPDATE users SET role='viewer' WHERE username='tech';
+		UPDATE vehicles SET plate='EXAMPLE';
+		UPDATE site_settings SET registration_warning_days=0`); err != nil {
+		t.Fatal(err)
+	}
+	get := func() store.Overview {
+		t.Helper()
+		var result store.Overview
+		path := fleetPath + "/" + otherID + "/overview"
+		if err := json.Unmarshal(request(t, h, 200, "GET", path, viewer, "", "").Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	if view := get(); view.RenewBy != nil || view.RemindOn != nil || view.RegistrationWarningDays != nil {
+		t.Fatal("plate number alone produced a registration reminder")
+	}
+	createdID(t, h, registrationPath, member, workKey(1),
+		termInput+`"starts_on":"2025-01-01","expires_on":"2099-12-31"}`)
+	if view := get(); view.RegistrationWarningDays == nil || *view.RegistrationWarningDays != 0 || view.RemindOn != nil {
+		t.Fatal("lost the workshop's deadline-only warning")
+	}
+	createdID(t, h, registrationPath, member, workKey(2),
+		termInput+`"starts_on":"2100-01-01","expires_on":"2100-12-31","remind_on":"2100-11-01"}`)
+	view := get()
+	if view.CurrentExpiresOn == nil || view.CurrentExpiresOn.Time.Year() != 2099 ||
+		view.RenewBy == nil || view.RenewBy.Time.Year() != 2100 || view.RegistrationWarningDays != nil ||
+		view.RemindOn == nil || view.RemindOn.Time.Format(time.DateOnly) != "2100-11-01" {
+		t.Fatal("expected the confirmed renewal's own reminder")
 	}
 }
 

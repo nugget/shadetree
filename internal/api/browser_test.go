@@ -164,19 +164,23 @@ func browserArea(t *testing.T, area string) {
 	if area == "dashboard" {
 		// A newly imported vehicle can have a meter and a registration
 		// deadline before anyone has configured a service schedule.
-		var renewal string
-		if err := db.QueryRow(t.Context(), "SELECT (evaluated_on+14)::text FROM workshop_calendar").Scan(&renewal); err != nil {
+		var renewal, warning string
+		if err := db.QueryRow(t.Context(), "SELECT (evaluated_on+45)::text,evaluated_on::text FROM workshop_calendar").Scan(&renewal, &warning); err != nil {
 			t.Fatal(err)
 		}
 		createdID(t, b.h, readingPath, token, workKey(316),
 			`{"vehicle_id":"`+van+`","observed_on":"2025-01-01","reading":8000,"unit":"km"}`)
 		createdID(t, b.h, registrationPath, token, workKey(317),
 			`{"vehicle_id":"`+van+`","starts_on":"2025-01-01","expires_on":"`+renewal+`"}`)
+		createdID(t, b.h, registrationPath, token, workKey(318),
+			vehicle+`"starts_on":"2025-01-01","expires_on":"`+renewal+`","remind_on":"`+warning+`"}`)
 		brakes := createdID(t, b.h, servicesPath, token, workKey(315), `{"name":"Brake inspection","indicator":"brakes"}`)
 		createdID(t, b.h, schedulesPath, token, workKey(313), vehicle+`"service_id":"`+brakes+`","source":"manufacturer",
 			"schedule_kind":"one_time","first_distance":14500,"distance_unit":"mi","enabled":true}`)
 		createdID(t, b.h, schedulesPath, token, workKey(314), vehicle+`"service_id":"`+service+`","source":"owner",
 			"schedule_kind":"rolling","interval_months":6,"enabled":true}`)
+	} else {
+		createdID(t, b.h, registrationPath, token, workKey(307), vehicle+`"starts_on":"2025-01-01","expires_on":"2030-01-01"}`)
 	}
 	var tech string
 	if err := db.QueryRow(t.Context(), "SELECT id::text FROM users WHERE username='other'").Scan(&tech); err != nil {
@@ -202,7 +206,6 @@ func browserArea(t *testing.T, area string) {
 	createdID(t, b.h, attachmentPath, token, workKey(312), `{"media_id":"`+file+`","measurement_set_id":"`+set+`","caption":"Lab report"}`)
 	createdID(t, b.h, eventsPath, token, workKey(305), `{"vehicles":[{"vehicle_id":"`+id+`"}],"name":"Club day","kind":"track_day",
         "started_on":"2025-12-07","finished_on":"2025-12-08"}`)
-	createdID(t, b.h, registrationPath, token, workKey(307), vehicle+`"starts_on":"2025-01-01","expires_on":"2030-01-01"}`)
 
 	server.Config.Handler = b.h
 	server.StartTLS()

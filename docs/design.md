@@ -770,8 +770,10 @@ All roles can read both endpoints for an active or retired vehicle.
 
 `GET /api/v1/vehicles/{id}/overview` reports the workshop day, the
 [current odometer](#current-odometer), the last completed work date
-through that day and registration coverage. Retired
-vehicles have no renewal projection. The vehicle's active squawks use
+through that day and registration coverage. For a known [renewal
+deadline](#registration-renewals), the overview includes the term's
+`remind_on` or, when absent, the configured `registration_warning_days`.
+Retired vehicles have no renewal projection. The vehicle's active squawks use
 the fleet queue order and include closed requests with unreleased holds.
 The overview counts open visits and gives the ID and summary of the most
 recently filed one. For an active vehicle, `distance_owned` subtracts the
@@ -984,6 +986,10 @@ precedes the start. A term's `plate` records what the document shows
 and leaves the profile unchanged. Keep the total `cost` and original
 `currency` when known. [Attach the receipt](#media-and-attachments)
 using the new `registration_id`.
+
+The dashboard's plate symbol means **vehicle registration**. A multi-year
+specialty plate purchase cannot establish registration coverage for those
+years. Keep any plate fee on the renewal receipt in the registration total.
 
 Read `GET /api/v1/registrations/{id}` using a history ID, the
 `current_registration_id` or the `renewal_registration_id` from the
@@ -1589,8 +1595,11 @@ Supply whole `months` from 0 to 1200 and whole `distance` from 0 to
 
 The response gives the workshop day in `as_of` and, for nonzero time or
 travel, the comparison date in `projected_on`. These dates let the vehicle
-page check registration renewal even when `reminders` is empty. Each
-reminder retains its current `as_of` and `status` and adds
+page check registration renewal even when `reminders` is empty. The plate
+compares both dates with the same warning date and `renew_by` from the
+overview. The browser defaults to 30 days of warning. Reaching the warning
+date lights the plate. Only reaching the deadline counts as newly due.
+Each reminder retains its current `as_of` and `status` and adds
 `projected_status` for a nonzero projection.
 [Schedule.Project](../internal/work/deadline.go) compares the same targets
 twice. It advances the workshop day, clamping to the end of a short month,

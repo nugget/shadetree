@@ -537,7 +537,7 @@ completed work, registration and active squawks. A closed squawk can
 still restrict or ground the vehicle until someone explicitly releases
 the hold. Expand the report for notes and decisions.
 
-Select a dashboard lamp for its reminders, limits and credited work.
+Select a service lamp for its reminders, limits and credited work.
 Amber marks service due or open work and squawks. Red marks an unreleased
 driving restriction. A question mark flags missing service history. A dark
 lamp can also mean no interval is set. These are archive reminders. Shadetree
@@ -545,13 +545,23 @@ doesn't read the car's sensors. Choose **Icons only** to hide the labels
 or **Show labels** to restore them. This browser remembers the choice for
 all vehicles and accounts at this workshop.
 
+The license plate lights amber when it's time to renew the registration.
+Select it to open registration history. The warning starts on the term's
+reminder date or, if absent, the number of days before renewal set under
+**Site settings → Defaults**. A blank setting gives 30 days of warning.
+Enter 0 to wait until the deadline. The lamp follows the vehicle's
+registration deadline. Shadetree does not track a separate expiration
+for a personalized plate.
+
 Choose **Look ahead** to advance the workshop date or add distance to
 the latest reading. You can check mileage and registration renewal even
 before setting up service reminders. Without a known odometer, you can
 still advance the date. A dashed lamp with a plus marks a newly reached
-service deadline. The banner keeps the recorded meter. **Back to today**
-restores the original reminders. If the service records change during a
-projection, reload the page to start from the updated records.
+service deadline or registration warning. **Newly due** lists registration
+only when you reach the renewal deadline. The banner keeps the recorded
+meter. **Back to today** restores the original reminders. If the service
+records change during a projection, reload the page to start from the
+updated records.
 
 Members and administrators can choose **Set up** to select or create a
 workshop service. Pick a symbol or crop a custom image. Use a silhouette

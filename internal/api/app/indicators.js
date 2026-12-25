@@ -31,7 +31,29 @@ export function sameReminders(current, projected) {
   });
 }
 
-export function lamps(rules, overview) {
+// Use the confirmed renewal deadline even when a sticker leaves today's
+// coverage uncertain. ISO calendar days compare independently of browser time.
+export function registrationLamp(view, projectedOn) {
+  const lamp = {key: 'registration', label: 'Registration', renewBy: view.renew_by};
+  if (!view.renew_by) {
+    lamp.state = view.coverage_status === 'unknown' ? 'unknown' : 'unset';
+    return lamp;
+  }
+  const deadline = Date.parse(view.renew_by);
+  const warning = view.remind_on ? Date.parse(view.remind_on) :
+    deadline - (view.registration_warning_days ?? 30) * 86400000;
+  function status(day) {
+    if (day >= view.renew_by) return day === view.renew_by ? 'due' : 'overdue';
+    return Date.parse(day) >= warning ? 'soon' : 'upcoming';
+  }
+  lamp.status = status(view.as_of);
+  lamp.projected_status = status(projectedOn ?? view.as_of);
+  lamp.state = due(lamp.status) ? 'due' : lamp.status === 'soon' ? 'soon' :
+    lamp.projected_status !== lamp.status ? 'future' : 'upcoming';
+  return lamp;
+}
+
+export function lamps(rules, overview, projectedOn) {
   const groups = new Map(Object.entries(labels).map(([key, label]) => [key, {key, label, rules: []}]));
   for (const rule of rules) {
     const key = indicator(rule);
@@ -46,6 +68,7 @@ export function lamps(rules, overview) {
     lamp.state = rows.some(r => due(r.status)) ? 'due' : rows.some(coming) ? 'future' :
       rows.some(r => r.status === 'unknown') ? 'unknown' : rows.length ? 'upcoming' : 'unset';
   }
+  result.push(registrationLamp(overview, projectedOn));
   result.push({key: 'work', label: 'Work', state: overview.open_work_count ? 'open' : 'idle'});
   const state = overview.squawks.some(hasHold) ? 'hold' : overview.squawks.length ? 'open' : 'idle';
   result.push({key: 'squawk', label: 'Squawks', state});

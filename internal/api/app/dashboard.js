@@ -9,6 +9,16 @@ const states = {
 };
 const join = (...parts) => parts.filter(Boolean).join(' · ');
 
+function registrationLabel(lamp) {
+  if (!lamp.renewBy) return lamp.state === 'unknown' ? 'Renewal date unknown' : 'No renewal date';
+  const date = calendar(lamp.renewBy);
+  if (lamp.status === 'overdue') return 'Overdue · Due ' + date;
+  if (lamp.status === 'due') return 'Due today · ' + date;
+  if (coming(lamp)) return 'Coming due · ' + date;
+  if (lamp.state === 'future') return 'Upcoming reminder · Renew by ' + date;
+  return join(lamp.state === 'soon' && 'Due soon', 'Renew by ' + date);
+}
+
 function lampButton(lamp, active, select) {
   const button = element('button', null, 'lamp');
   button.dataset.key = lamp.key;
@@ -17,7 +27,8 @@ function lampButton(lamp, active, select) {
     button.setAttribute('aria-pressed', String(active));
     button.setAttribute('aria-controls', 'reminders');
   }
-  button.title = lamp.label + ' · ' + states[lamp.state];
+  button.title = lamp.key === 'registration' ? join('Vehicle registration', registrationLabel(lamp)) :
+    join(lamp.label, states[lamp.state]);
   button.setAttribute('aria-label', button.title);
   button.append(symbol(lamp.key, lamp.png), element('span', lamp.label, 'lamp-name'));
   if (lamp.state === 'unknown' || lamp.state === 'future') {
@@ -136,17 +147,21 @@ function showOpenWork(view, timeline) {
   link.append(symbol('work'), info);
 }
 
-function projectionSummary(view, data, travel) {
+function projectionSummary(view, data, travel, plate) {
   const date = data.projected_on ?? data.as_of;
   const meter = view.reading != null && quantity(view.reading + travel, view.unit);
   const names = data.reminders.filter(coming).map(r => r.service_name);
-  const renewal = view.renew_by && calendar(view.renew_by);
-  if (view.renew_by > view.as_of && view.renew_by <= date) names.push('Registration (' + renewal + ')');
+  const renewal = plate.renewBy && calendar(plate.renewBy);
+  let reminder;
+  if (coming(plate)) names.push('Registration (' + renewal + ')');
+  else if (plate.state === 'future') reminder = 'Registration reminder · Renew by ' + renewal;
+  else if (!data.reminders.length && renewal) {
+    reminder = plate.status === 'overdue' ? 'Registration overdue · ' + renewal : 'Registration due ' + renewal;
+  }
   let deadlines;
   if (names.length) deadlines = 'Newly due · ' + names.join(', ');
-  else if (data.reminders.length) deadlines = 'No additional deadlines reached';
-  else if (renewal) deadlines = 'Registration due ' + renewal;
-  return join('Projection', calendar(date), meter, deadlines, !data.reminders.length && 'No active service reminders');
+  else if (data.reminders.length && !reminder) deadlines = 'No additional deadlines reached';
+  return join('Projection', calendar(date), meter, deadlines, reminder, !data.reminders.length && 'No active service reminders');
 }
 
 export function dashboard(vehicle, view, role) {
@@ -161,7 +176,7 @@ export function dashboard(vehicle, view, role) {
   const summary = $('#lamp-summary');
   const outlook = $('#outlook');
   const path = 'service-reminders?vehicle_id=' + vehicle.id;
-  let selected, current, rows, pending;
+  let selected, current, rows, groups, pending;
   showOpenWork(view, timeline);
   lampFormat(panel);
 
@@ -173,6 +188,10 @@ export function dashboard(vehicle, view, role) {
 
   function select(key) {
     testing(false);
+    if (key === 'registration') {
+      location.href = $('#coverage').href;
+      return;
+    }
     if (key === 'work') {
       location.href = view.open_work_count ? $('#open-work').href : timeline + '#kind=work';
       return;
@@ -188,7 +207,6 @@ export function dashboard(vehicle, view, role) {
   }
 
   function render() {
-    const groups = lamps(rows, view);
     const focus = panel.contains(document.activeElement) && document.activeElement.dataset.key;
     if (selected && selected !== 'all' && !groups.some(item => item.key === selected)) selected = null;
     const buttons = groups.map(lamp => lampButton(lamp, lamp.key === selected, select));
@@ -197,11 +215,21 @@ export function dashboard(vehicle, view, role) {
     panel.hidden = $('.lamp-tools').hidden = false;
     const n = rows.filter(r => due(r.status)).length;
     const unknown = rows.filter(r => r.status === 'unknown').length;
-    summary.textContent = join(rows.length ? quantity(n) + ' due' : 'No active reminders',
-      unknown && quantity(unknown) + ' unknown', view.open_work_count && count(view.open_work_count, 'open visit'),
+    const plate = groups.find(item => item.key === 'registration');
+    let renewal;
+    if (plate.status === 'overdue') renewal = 'Registration overdue';
+    else if (plate.status === 'due' || plate.status === 'soon') renewal = 'Registration due ' + calendar(plate.renewBy);
+    summary.textContent = join(rows.length ? count(n, 'service') + ' due' : 'No active service reminders',
+      unknown && quantity(unknown) + ' unknown', renewal, view.open_work_count && count(view.open_work_count, 'open visit'),
       view.squawks.length && count(view.squawks.length, 'squawk'), calendar(view.as_of));
     setup.hidden = role === 'viewer' || !projection.hidden || !view.coverage_status;
     serviceRows(groups, rows, selected, !projection.hidden);
+  }
+
+  function show(data) {
+    rows = data.reminders;
+    groups = lamps(rows, view, data.projected_on);
+    render();
   }
 
   const load = sectionLoader($('#service-status'), 'service reminders', async ahead => {
@@ -226,18 +254,18 @@ export function dashboard(vehicle, view, role) {
     }
     return data;
   }, (data, ahead) => {
-    rows = data.reminders;
     if (!ahead) {
       current = data;
       toggle.disabled = false;
     }
-    if (!projection.hidden) outlook.textContent = projectionSummary(view, data, ahead.travel);
-    render();
+    show(data);
+    if (!projection.hidden) {
+      outlook.textContent = projectionSummary(view, data, ahead.travel, groups.find(item => item.key === 'registration'));
+    }
     return $('#service-title');
   }, () => {
     if (!projection.hidden) {
-      rows = current.reminders;
-      render();
+      show(current);
       outlook.textContent = 'Projection unavailable. Showing recorded status.';
     }
   });
@@ -276,7 +304,7 @@ export function dashboard(vehicle, view, role) {
   test.onclick = () => testing(!panel.classList.contains('testing'));
   $('#show-services').onclick = () => select(selected ? null : 'all');
   if (role !== 'viewer') {
-    serviceSetup(vehicle, view, () => lamps(rows, view).find(item => item.key === selected), () => {
+    serviceSetup(vehicle, view, () => groups.find(item => item.key === selected), () => {
       toggle.disabled = true;
       load();
     });

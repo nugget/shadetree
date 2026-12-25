@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {coming, lamps, recentGroups, sameReminders} from '../../internal/api/app/indicators.js';
+import {coming, lamps, recentGroups, registrationLamp, sameReminders} from '../../internal/api/app/indicators.js';
 
 const empty = {squawks: [], open_work_count: 0};
 const oil = {service_id: 'engine', indicator: 'oil', status: 'upcoming', projected_status: 'due'};
@@ -30,6 +30,44 @@ test('symbols aggregate independent rules and keep present warnings lit', () => 
   assert.equal(coming(filter), false);
   assert.equal(coming(oil), true);
   assert.equal(group([{...oil, status: 'unknown', projected_status: 'unknown'}]).state, 'unknown');
+});
+
+test('registration follows the confirmed renewal and distinguishes a warning from the deadline', () => {
+  const car = {...empty, as_of: '2026-12-25', current_expires_on: '2026-12-31', renew_by: '2027-01-31'};
+  for (const [date, state, status, newlyDue] of [
+    ['2026-12-25', 'upcoming', 'upcoming', false],
+    ['2026-12-31', 'upcoming', 'upcoming', false],
+    ['2027-01-01', 'future', 'soon', false],
+    ['2027-01-31', 'future', 'due', true],
+    ['2027-02-01', 'future', 'overdue', true]
+  ]) {
+    const lamp = lamps([], car, date).find(item => item.key === 'registration');
+    assert.equal(lamp.state, state, date);
+    assert.equal(lamp.projected_status, status, date);
+    assert.equal(coming(lamp), newlyDue, date);
+  }
+  const lit = registrationLamp({...car, as_of: '2027-01-01'}, '2027-02-01');
+  assert.equal(lit.state, 'soon');
+  assert.equal(coming(lit), true);
+  for (const date of ['2027-01-31', '2027-02-01']) {
+    const lamp = registrationLamp({...car, as_of: date}, '2027-03-01');
+    assert.equal(lamp.state, 'due');
+    assert.equal(coming(lamp), false);
+  }
+});
+
+test('registration uses the term reminder, then the workshop lead, then 30 calendar days', () => {
+  const car = {as_of: '2028-02-29', renew_by: '2028-03-30', coverage_status: 'unknown'};
+  assert.equal(registrationLamp(car).state, 'soon');
+  assert.equal(registrationLamp({...car, registration_warning_days: 29}).state, 'upcoming');
+  assert.equal(registrationLamp({...car, registration_warning_days: 0}, '2028-03-29').state, 'upcoming');
+  assert.equal(registrationLamp({...car, registration_warning_days: 0}, '2028-03-30').state, 'future');
+  assert.equal(registrationLamp({...car, registration_warning_days: 0, remind_on: '2028-02-29'}).state, 'soon');
+  assert.equal(registrationLamp({...car, remind_on: '2028-03-15'}).state, 'upcoming');
+  assert.equal(registrationLamp({...car, as_of: car.renew_by, remind_on: '2028-04-01'}).state, 'due');
+  assert.equal(registrationLamp({coverage_status: 'unknown'}).state, 'unknown');
+  assert.equal(registrationLamp({coverage_status: 'no_record'}).state, 'unset');
+  assert.equal(registrationLamp(empty, '2029-01-01').state, 'unset');
 });
 
 test('a custom lamp follows the scheduled service on this vehicle', () => {

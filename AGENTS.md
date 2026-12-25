@@ -45,8 +45,12 @@ scope and read existing code before making changes.
   context with `context.Background()`; detached cleanup needs a deliberate,
   bounded lifetime. Keep HTTP handlers thin and bound their database work as
   well as socket reads and writes.
-- Use structured `slog` events with stable snake_case keys. Do not leave print
-  debugging in committed code. Document exported identifiers and package purpose.
+- Use structured `slog` events with stable snake_case keys. Use INFO for
+  lifecycle events, DEBUG for troubleshooting, WARN for degraded service
+  and ERROR for failures. Use `s.requestLogger(ctx)` at the event site and
+  `requestlog.WithTimeout` for timed request work. Keep normal requests
+  quiet at INFO. Do not leave print debugging in committed code.
+  Document exported identifiers and package purpose.
 
 ## Documentation
 
@@ -326,8 +330,9 @@ commit messages, pull requests, issues, and release notes.
 - Bound HTTP work with timeouts, body limits, and validation. Trust forwarded
   headers only from configured proxies.
 - Return only fixed `validation.Error` messages in 422 details. Log the
-  registered route pattern, operation, status and SQLSTATE for database
-  failures. Never log a raw driver error or request URL.
+  registered route pattern, operation, cause, status and validated SQLSTATE
+  for database failures. Keep the server-generated `X-Request-ID` on error
+  responses. Never log a raw driver error, request URL or client-supplied ID.
   Distinguish server shutdown from a client disconnect. Return 503 for
   interrupted database work and previews. On handler panic, log code
   locations without arguments or panic values. Abort a started response.

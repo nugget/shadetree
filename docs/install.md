@@ -236,13 +236,41 @@ only when the running server can reach PostgreSQL.
 
 ### Request failures
 
-For a database failure, check the application log for `route`, `operation`,
-`status` and, when available, PostgreSQL's `sqlstate`. The route uses a
-template such as `GET /api/v1/vehicles/{id}/fuel-fills`. A failure during
-`authenticate` happens before the archive query runs. A database deadline
-or a server shutdown that interrupts database work or preview rendering
-returns 503 while the connection is still available. Client disconnects
-do not generate database error reports.
+For a 500 or 503, copy the `X-Request-ID` response header from the
+browser's Network panel or your API client. Search Shadetree's JSON logs
+on stderr for that `request_id`. With the [local Compose setup](#fresh-compose-install),
+use `archive logs --no-log-prefix shadetree | grep -F 'JMIBNWL5KK24EUFQY3ZLQXK7NM'`
+with your ID. Each attempt gets a fresh ID. A proxy that rejects the
+request before Shadetree handles it has no Shadetree ID to return.
+
+The default `SHADETREE_LOG_LEVEL=info` includes startup, shutdown, warnings
+and errors. For a short investigation, set `SHADETREE_LOG_LEVEL=debug`
+on the archive server and restart it. With the local stack, run
+`SHADETREE_LOG_LEVEL=debug archive up -d shadetree`. Debug adds the status
+and elapsed time of completed requests except health checks. An
+`upload received` event gives the time spent reading the original in
+`body_read_ms`. Run `SHADETREE_LOG_LEVEL=info archive up -d shadetree`
+afterward to limit log volume.
+Other levels prevent startup.
+
+For a `database request failed` event, check these fields together.
+
+- `route` is a registered pattern. `operation=authenticate` means the
+  initial access check failed. `recheck_access` means the second check
+  failed after an upload or preview.
+- `cause` distinguishes an expired deadline (`deadline_exceeded`) from
+  connection and network failures or a PostgreSQL error (`postgres`).
+  Check `sqlstate` when present. A 503 alone cannot identify the cause.
+- `elapsed_ms` measures time since dispatch. Compare `budget_elapsed_ms`
+  with `budget_ms` for the current operation. The upload's five-second
+  write budget starts after the body arrives and includes the access recheck.
+- For a transaction failure, `stage` and `stage_elapsed_ms` identify where
+  it failed and how long that step took. For example, `claim` reserves the
+  retry key, `insert` creates the record and `commit` finishes the transaction.
+
+Shutdown can interrupt database work or preview rendering. Look for
+`cause=server_shutdown` and status 503. A client disconnect generates
+no database error report.
 
 After an interrupted edit, read the record again before retrying. The
 database may have committed the change before the response was interrupted.

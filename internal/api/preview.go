@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/nugget/shadetree/internal/preview"
+	"github.com/nugget/shadetree/internal/requestlog"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -62,12 +63,13 @@ func (s server) preview(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 		s.fail(r.Context(), w, http.StatusBadRequest)
 		return
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), previewTimeout)
+	ctx, cancel := requestlog.WithTimeout(r.Context(), previewTimeout)
 	defer cancel()
 	// Leave room to send a timeout response or the JPEG itself.
 	end := transferDeadline(r.Context(), previewTimeout+5*time.Second)
 	r = r.WithContext(ctx)
 	if err := http.NewResponseController(w).SetWriteDeadline(end); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		s.requestLogger(ctx).ErrorContext(ctx, "set preview deadline failed", "status", http.StatusInternalServerError)
 		s.fail(ctx, w, http.StatusInternalServerError)
 		return
 	}
@@ -86,20 +88,31 @@ func (s server) preview(w http.ResponseWriter, r *http.Request, _ store.Actor) {
 		s.writePreview(w, r, data)
 		return
 	}
+	// Get may wait for another render or find the image cached. Start the
+	// database timer only when loading and keep it for failure reporting.
+	loadCtx := ctx
+	var stopLoad context.CancelFunc
 	data, err := s.previews.Get(ctx, digest, view, func(ctx context.Context) ([]byte, error) {
-		dbctx, stop := context.WithTimeout(ctx, databaseTimeout)
-		defer stop()
-		return store.Content(dbctx, s.db, id)
+		loadCtx, stopLoad = requestlog.WithTimeout(ctx, databaseTimeout)
+		return store.Content(loadCtx, s.db, id)
 	})
+	if stopLoad != nil {
+		defer stopLoad()
+	}
 	if errors.Is(err, preview.ErrUnavailable) {
-		if !s.handleCancellation(ctx, w) {
-			s.log.WarnContext(ctx, "renderer unavailable", "route", r.Pattern, "status", http.StatusServiceUnavailable)
+		if !s.handleCancellation(ctx, w, "render_preview") {
+			cause := "renderer_unavailable"
+			if ctx.Err() == context.DeadlineExceeded {
+				cause = "deadline_exceeded"
+			}
+			s.requestLogger(ctx).WarnContext(ctx, "renderer unavailable", "operation", "render_preview",
+				"cause", cause, "status", http.StatusServiceUnavailable)
 			s.fail(ctx, w, http.StatusServiceUnavailable)
 		}
 		return
 	}
 	if err != nil {
-		s.recordError(w, r, "preview_content", err)
+		s.recordError(w, r.WithContext(loadCtx), "preview_content", err)
 		return
 	}
 	// Rendering or waiting for the worker may outlast a login or withdrawal.
@@ -124,17 +137,17 @@ func (s server) writePreview(w http.ResponseWriter, r *http.Request, img *previe
 	w.Header().Set("Content-Type", "image/jpeg")
 	w.Header().Set("Content-Length", strconv.Itoa(len(img.JPEG)))
 	if _, err := w.Write(img.JPEG); err != nil && ctx.Err() == nil {
-		s.log.ErrorContext(ctx, "write preview failed", "status", http.StatusOK)
+		s.requestLogger(ctx).ErrorContext(ctx, "write preview failed", "status", http.StatusOK)
 	}
 }
 
 func (s server) visibleDigest(w http.ResponseWriter, r *http.Request, id pgtype.UUID, recheck bool) (string, bool) {
-	ctx, cancel := context.WithTimeout(r.Context(), databaseTimeout)
+	ctx, cancel := requestlog.WithTimeout(r.Context(), databaseTimeout)
 	defer cancel()
 	r = r.WithContext(ctx)
 	if recheck {
 		if _, err := s.access.Recheck(r, store.Viewer); err != nil {
-			s.deny(w, r, err)
+			s.denyAccess(w, r, "recheck_access", err)
 			return "", false
 		}
 	}

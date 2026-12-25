@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -45,7 +44,7 @@ func browserFixture(t *testing.T, origin string, previews *preview.Client) (*bro
 	a := dbtest.NewArchive(t)
 	db := dbtest.OpenPool(t, a.AppURL)
 	owner := dbtest.OpenPool(t, a.OwnerURL)
-	logger := slog.New(slog.DiscardHandler)
+	logger := fixtureLogger(t)
 	if err := database.Migrate(ctx, db, logger); err != nil {
 		t.Fatal(err)
 	}

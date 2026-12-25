@@ -338,15 +338,18 @@ func TestMediaSize(t *testing.T) {
 			rec := httptest.NewRecorder()
 			h.ServeHTTP(rec, r)
 			if rec.Code != tc.status {
-				t.Fatalf("status = %d, want %d", rec.Code, tc.status)
+				t.Fatalf("status = %d, want %d (request_id=%s)", rec.Code, tc.status, rec.Header().Get("X-Request-ID"))
 			}
 		})
 	}
-	var ok bool
-	err := db.QueryRow(t.Context(), `SELECT count(*)=1 AND min(byte_size)=$1
-        AND (SELECT count(*) FROM api_writes)=1 FROM media`, limit).Scan(&ok)
-	if err != nil || !ok {
-		t.Fatalf("expected one full-size original and one receipt: %v", err)
+	var originals, size, receipts int64
+	err := db.QueryRow(t.Context(), `SELECT count(*), coalesce(min(byte_size), 0),
+        (SELECT count(*) FROM api_writes) FROM media`).Scan(&originals, &size, &receipts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if originals != 1 || size != limit || receipts != 1 {
+		t.Fatalf("originals=%d min_bytes=%d receipts=%d, want 1, %d, 1", originals, size, receipts, limit)
 	}
 }
 

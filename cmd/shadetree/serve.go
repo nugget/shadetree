@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"log/slog"
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/nugget/shadetree/internal/api"
@@ -69,8 +71,22 @@ func health(ctx context.Context, getenv func(string) string) error {
 
 // Name the build before any check that can refuse startup, so a failed
 // deploy's logs say which binary failed.
+func serverLogger(ctx context.Context, stderr io.Writer, setting string) (*slog.Logger, error) {
+	level := slog.LevelInfo
+	var err error
+	switch strings.ToLower(setting) {
+	case "", "info":
+	case "debug":
+		level = slog.LevelDebug
+	default:
+		err = errors.New("SHADETREE_LOG_LEVEL must be info or debug")
+	}
+	logger := jsonLogger(stderr, level)
+	logger.InfoContext(ctx, "starting", "build", buildinfo.Read(), "log_level", level.String())
+	return logger, err
+}
+
 func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string, autoMigrate bool) error {
-	logger.InfoContext(ctx, "starting", "build", buildinfo.Read())
 	addr, err := listenAddress(getenv)
 	if err != nil {
 		return err
@@ -148,6 +164,7 @@ func runServer(ctx context.Context, ln net.Listener, handler http.Handler, logge
 	case err := <-done:
 		return errors.Join(fmt.Errorf("serve API: %w", err), srv.Close())
 	case <-ctx.Done():
+		logger.InfoContext(ctx, "shutting down")
 	}
 	// The parent has canceled request work. Give active connections a
 	// bounded interval to close before releasing the database pool.

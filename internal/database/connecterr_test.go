@@ -36,6 +36,11 @@ func TestConnectFailureOmitsConnectionText(t *testing.T) {
 			want:  "connect to database: the server refused it with SQLSTATE 42704",
 		},
 		{
+			name:  "invalid SQLSTATE",
+			cause: &pgconn.PgError{Code: fragment},
+			want:  "connect to database: the connection failed",
+		},
+		{
 			name:  "unresolved host",
 			cause: fmt.Errorf("hostname resolving error: %w", &net.DNSError{Err: "no such host", Name: fragment, IsNotFound: true}),
 			want:  "connect to database: a host name did not resolve",
@@ -100,30 +105,33 @@ func TestRedact(t *testing.T) {
 	}
 }
 
-func TestUnavailable(t *testing.T) {
+func TestDiagnose(t *testing.T) {
 	t.Parallel()
 	_, connectErr := pgconn.Connect(t.Context(), "postgres://exampleuser@127.0.0.1:1/exampledb?connect_timeout=2")
-	tests := []struct {
-		name string
-		err  error
-		want bool
+	for _, tc := range []struct {
+		name         string
+		err          error
+		cause, state string
+		unavailable  bool
 	}{
-		{name: "nil", err: nil, want: false},
-		{name: "a failed connection", err: fmt.Errorf("list vehicles: %w", connectErr), want: true},
-		{name: "a redacted connection failure", err: Redact(connectErr), want: true},
-		{name: "a passed deadline", err: fmt.Errorf("list vehicles: %w", context.DeadlineExceeded), want: true},
-		{name: "a closed connection", err: fmt.Errorf("list vehicles: %w", pgconn.ErrConnClosed), want: true},
-		{name: "a reset connection", err: &net.OpError{Op: "read", Net: "tcp", Err: syscall.ECONNRESET}, want: true},
-		{name: "a dropped connection", err: fmt.Errorf("list vehicles: %w", io.ErrUnexpectedEOF), want: true},
-		{name: "a server shutting down", err: &pgconn.PgError{Code: "57P01"}, want: true},
-		{name: "a connection failure the server reports", err: &pgconn.PgError{Code: "08006"}, want: true},
-		{name: "a unique violation", err: &pgconn.PgError{Code: "23505"}, want: false},
-		{name: "a canceled request", err: context.Canceled, want: false},
-		{name: "a fault", err: errors.New("scan vehicle: unexpected type"), want: false},
-	}
-	for _, test := range tests {
-		if got := Unavailable(test.err); got != test.want {
-			t.Errorf("Unavailable(%s) = %t, want %t", test.name, got, test.want)
+		{"nil", nil, "", "", false},
+		{"connect", fmt.Errorf("list vehicles: %w", connectErr), "connect_failed", "", true},
+		{"redacted", Redact(connectErr), "connect_failed", "", true},
+		{"deadline", fmt.Errorf("list vehicles: %w", context.DeadlineExceeded), "deadline_exceeded", "", true},
+		{"closed", fmt.Errorf("list vehicles: %w", pgconn.ErrConnClosed), "connection_lost", "", true},
+		{"reset", &net.OpError{Op: "read", Net: "tcp", Err: syscall.ECONNRESET}, "network_error", "", true},
+		{"dropped", fmt.Errorf("list vehicles: %w", io.ErrUnexpectedEOF), "connection_lost", "", true},
+		{"shutdown", &pgconn.PgError{Code: "57P01"}, "postgres", "57P01", true},
+		{"server connection error", &pgconn.PgError{Code: "08006"}, "postgres", "08006", true},
+		{"unique violation", &pgconn.PgError{Code: "23505"}, "postgres", "23505", false},
+		{"invalid code", &pgconn.PgError{Code: "wrong", Message: "private"}, "postgres", "", false},
+		{"long code", &pgconn.PgError{Code: "PRIVATE"}, "postgres", "", false},
+		{"canceled", context.Canceled, "internal", "", false},
+		{"fault", errors.New("scan vehicle: unexpected type"), "internal", "", false},
+	} {
+		want := Failure{Cause: tc.cause, SQLState: tc.state, Unavailable: tc.unavailable}
+		if got := Diagnose(tc.err); got != want {
+			t.Errorf("Diagnose(%s) = %+v, want %+v", tc.name, got, want)
 		}
 	}
 }

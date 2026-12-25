@@ -118,7 +118,7 @@ func (s server) browserPage(files ...string) http.HandlerFunc {
 		staticHeaders(w, "text/html; charset=utf-8", policy)
 		w.Header().Set("Cache-Control", "no-store")
 		if err := page.Execute(w, publicSite(v)); err != nil {
-			s.log.ErrorContext(r.Context(), "write browser page failed")
+			s.requestLogger(r.Context()).ErrorContext(r.Context(), "write browser page failed")
 		}
 	})
 }

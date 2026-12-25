@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
@@ -42,7 +41,7 @@ func historyWithPreviews(t *testing.T, previews *preview.Client) (http.Handler, 
 	ctx := t.Context()
 	a := dbtest.NewArchive(t)
 	db := dbtest.OpenPool(t, a.AppURL)
-	logger := slog.New(slog.DiscardHandler)
+	logger := fixtureLogger(t)
 	if err := database.Migrate(ctx, db, logger); err != nil {
 		t.Fatal(err)
 	}

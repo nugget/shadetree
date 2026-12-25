@@ -129,11 +129,13 @@ func setBrowserCookie(w http.ResponseWriter, name, value string, expires time.Ti
 
 func (s server) begin(w http.ResponseWriter, r *http.Request, options json.RawMessage, p attempt, err error) {
 	if err != nil {
+		s.requestLogger(r.Context()).ErrorContext(r.Context(), "passkey challenge failed", "status", http.StatusInternalServerError)
 		s.fail(r.Context(), w, http.StatusInternalServerError)
 		return
 	}
 	secret := s.web.start(r, p)
 	if secret == "" {
+		s.requestLogger(r.Context()).WarnContext(r.Context(), "passkey challenge limit reached", "status", http.StatusServiceUnavailable)
 		s.fail(r.Context(), w, http.StatusServiceUnavailable)
 		return
 	}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -49,7 +50,7 @@ func startServer(t *testing.T, command, raw, secret string) (string, context.Can
 	done := make(chan error, 1)
 	getenv := func(key string) string {
 		switch key {
-		case "SHADETREE_WEB_ORIGIN", "SHADETREE_PREVIEW_URL":
+		case "SHADETREE_WEB_ORIGIN", "SHADETREE_PREVIEW_URL", "SHADETREE_LOG_LEVEL":
 			return ""
 		case "SHADETREE_LISTEN":
 			return "127.0.0.1:0"
@@ -284,5 +285,27 @@ func TestUserRoleCommand(t *testing.T) {
 	}
 	if err := runme(ctx, io.Discard, io.Discard, []string{"user", "set-role", "absent", "--member"}, env); err == nil {
 		t.Fatal("role change created an account")
+	}
+}
+
+func TestServerLogLevel(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		value string
+		debug bool
+	}{
+		{"", false}, {"info", false}, {"DEBUG", true},
+	} {
+		log, err := serverLogger(t.Context(), io.Discard, tc.value)
+		if err != nil || log.Enabled(t.Context(), slog.LevelDebug) != tc.debug {
+			t.Errorf("unexpected log level for %q: %v", tc.value, err)
+		}
+	}
+	for _, command := range []string{"start", "serve"} {
+		var logs bytes.Buffer
+		err := runme(t.Context(), io.Discard, &logs, []string{command}, setting("SHADETREE_LOG_LEVEL", "private"))
+		if err == nil || !strings.Contains(err.Error(), "SHADETREE_LOG_LEVEL") || strings.Contains(logs.String(), "private") {
+			t.Errorf("%s must reject invalid log levels without disclosing the value", command)
+		}
 	}
 }

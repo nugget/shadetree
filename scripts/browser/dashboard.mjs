@@ -324,6 +324,39 @@ async function checkIntervalConflict() {
   }
 }
 
+// Lose the service request before delivery and the interval response
+// after commit. Reopening must leave both the draft and receipt intact.
+async function retryCreate(form, delivered) {
+  await evaluate(`{
+    const send = window.fetch;
+    let first;
+    window.retriedCreate = false;
+    window.fetch = async (url, options) => {
+      if (options?.method !== 'POST') return send(url, options);
+      const key = options.headers['Idempotency-Key'];
+      if (first) {
+        window.fetch = send;
+        window.retriedCreate = !!key && key === first.key && options.body === first.body && url === first.url;
+        return send(url, options);
+      }
+      first = {url, key, body: options.body};
+      if (${delivered} && !(await send(url, options)).ok) throw new Error('Setup create failed');
+      throw new TypeError('Interrupted create');
+    };
+  }`);
+  await click(form + ' button');
+  await text(form + ' [role=status]', 'Could not confirm the save');
+  await click('#close-setup');
+  await click('#manage-services');
+  await visible('#discard-create');
+  if (await evaluate('!!document.querySelector("#service-setup :is(input, select):enabled")')) {
+    throw new Error('Unconfirmed creation can change before a retry');
+  }
+  if (!delivered) await checkInk();
+  await click(form + ' button');
+  await until('window.retriedCreate', 'same create body and key');
+}
+
 async function checkCustomLamp() {
   await click('#manage-services');
   await visible('#symbol-form input[name=name]');
@@ -334,13 +367,13 @@ async function checkCustomLamp() {
   await visible('#symbol-preview .custom-symbol');
   await cropOpaqueImage();
   await checkPage('create a service');
-  await click('#save-symbol');
+  await retryCreate('#symbol-form', false);
   await visible('#interval-form button');
   await checkInk();
   await fill('#interval-form input[name=months]', 6);
   await fill('#interval-form input[name=distance]', 2000);
   await checkPage('set owner interval');
-  await click('#interval-form button');
+  await retryCreate('#interval-form', true);
   await visible('.compact .lamp[data-state=unknown] .custom-symbol');
   await checkLampRows(375, [4, 3, 3]);
   await checkUnknownLamp();

@@ -581,7 +581,9 @@ visit makes the inspection due.
 
 If Shadetree cannot confirm a symbol or interval change, save again in the
 same tab. It checks the saved record before retrying. You can close and
-reopen **Set up** to resume an unconfirmed change. Confirming a symbol
+reopen **Set up** to resume an unconfirmed change. New entries keep their
+original fields and retry key until confirmed or discarded. Discarding a
+draft cannot undo a save that reached the server. Confirming a symbol
 keeps your unsaved interval. If someone else edited the record, review
 their changes before saving.
 

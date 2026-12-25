@@ -94,7 +94,8 @@ export function serviceSetup(vehicle, view, selection, refresh) {
   const message = $('#setup-message');
   const status = form.querySelector('[role=status]');
   const intervalStatus = schedule.querySelector('[role=status]');
-  let service, interval, png, create = creator('services'), add = creator('service-schedules');
+  let service, interval, png;
+  const creation = serviceCreation(dialog, () => choose(choice.value, {reload: true}));
 
   picker.add(new Option('Service wrench', 'service'));
   for (const [key, label] of Object.entries(labels)) picker.add(new Option(label, key));
@@ -174,7 +175,7 @@ export function serviceSetup(vehicle, view, selection, refresh) {
   $('#manage-services').onclick = () => {
     const ids = new Set(selection()?.rules?.map(rule => rule.service_id));
     dialog.showModal();
-    if (!form.hidden && (service?.attempted || interval?.attempted)) return;
+    if (!form.hidden && (creation.pending() || service?.attempted || interval?.attempted)) return;
     choose(ids.size === 1 ? [...ids][0] : '', {reload: true});
   };
   $('#close-setup').onclick = () => dialog.close();
@@ -199,8 +200,7 @@ export function serviceSetup(vehicle, view, selection, refresh) {
     if (id) {
       await saveEdit('services/' + id, service, value);
     } else {
-      id = await create(value);
-      create = creator('services');
+      id = await creation.save('services', value);
     }
     if (pageSignal.aborted) return;
     if (service) {
@@ -221,13 +221,48 @@ export function serviceSetup(vehicle, view, selection, refresh) {
     value.distance_unit = fields.distance.value ? fields.unit.value : undefined;
     value.enabled = fields.enabled.checked;
     if (interval) await saveEdit(interval.path, interval, value);
-    else {
-      await add(value);
-      add = creator('service-schedules');
-    }
+    else await creation.save('service-schedules', value);
     if (pageSignal.aborted) return;
     refresh();
     dialog.close();
     $('#manage-services').focus({preventScroll: true});
   }, dialog);
+}
+
+// A lost response may follow a committed create. Preserve the exact request
+// and its receipt key across dialog closes until a retry or explicit discard.
+function serviceCreation(dialog, discard) {
+  const reset = dialog.querySelector('#discard-create');
+  let retry, locked;
+  function clear() {
+    for (const field of locked || []) field.disabled = false;
+    locked = retry = undefined;
+    reset.hidden = true;
+  }
+  reset.onclick = () => {
+    if (!confirm('Discard this draft? The server may already have saved it. Check the records before creating it again.')) return;
+    clear();
+    discard();
+  };
+  async function save(path, value) {
+    if (!retry) {
+      const post = creator(path);
+      retry = () => post(value);
+    }
+    try {
+      const id = await retry();
+      clear();
+      return id;
+    } catch (error) {
+      if (error instanceof Notice || pageSignal.aborted) {
+        clear();
+        throw error;
+      }
+      locked ??= dialog.querySelectorAll('input:enabled, select:enabled, textarea:enabled');
+      for (const field of locked) field.disabled = true;
+      reset.hidden = false;
+      throw new Notice('Could not confirm the save. Save again to retry this entry.');
+    }
+  }
+  return {save, pending: () => !!retry};
 }

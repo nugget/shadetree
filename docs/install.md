@@ -1090,51 +1090,65 @@ or a production server for these tests.
 
 Run `just dev` after editing the checkout, then refresh the browser.
 The [local stack](../deploy/compose.dev.yaml) builds both architectures
-and waits for the host variant to pass its health check. It uses the
-same embedded pages as a release. It never publishes or pulls Shadetree
-images. Builds can fetch base images, Go modules and Alpine packages.
+and runs `start` against its own PostgreSQL 19 volume. It keeps local
+changes across rebuilds. It publishes no host ports or images.
 
-**Saves change the connected archive.** Use a separate archive for
-destructive testing or branches with schema changes. The local app runs
-`serve`, which checks the schema and refuses a mismatch. It never runs
-migrations. Prefer a [restricted login](#separate-migrations).
+**Run `just dev-clone` to discard local changes.** It copies the source
+archive, replaces the local database and runs the checkout’s migrations.
+Use it to rehearse an upgrade again or return to a branch compatible
+with the source schema. It cannot downgrade a newer source. No changes
+flow back to the source.
 
-1. Choose a stable hostname that resolves to your development Traefik
-   instance. Restrict access to your development clients. Use its Docker
-   provider, existing network, HTTPS entry point and DNS challenge
-   resolver. Follow the [proxy logging precautions](#https-reverse-proxy).
-   The stack publishes no host ports.
-2. Create a private `.env.dev` in the checkout root with mode `0600`.
-   Replace these examples. The database must be reachable from the
-   container. Use your server's TLS settings. Shell variables override
-   the file, so unset any conflicting `DEV_*` values.
+1. Use an existing Traefik network, HTTPS entry point, DNS challenge
+   resolver and stable hostname. Restrict access to development clients
+   and follow the [proxy logging precautions](#https-reverse-proxy).
+2. Keep `.env.dev` private in the checkout root with mode `0600`.
+   If upgrading, rename `DEV_DATABASE_URL` to `DEV_SOURCE_DATABASE_URL`.
+   Remove the old variable so older checkouts cannot connect directly.
+   Keep the existing Traefik values. Generate two different local
+   passwords with `openssl rand -hex 32` and retain them for the life of
+   the volume. Unset conflicting shell variables before running Compose.
 
    ```dotenv
    DEV_HOSTNAME=ui.garage.example
    DEV_EDGE_NETWORK=traefik
    DEV_ENTRYPOINT=websecure
    DEV_CERTRESOLVER=dns
-   DEV_DATABASE_URL='postgres://shadetree_api:replace-me@db.garage.example/shadetree?sslmode=verify-full'
+   POSTGRES_PASSWORD=replace-with-local-bootstrap-password
+   SHADETREE_DB_PASSWORD=replace-with-local-app-password
+   DEV_SOURCE_DATABASE_URL='postgres://shadetree:replace-me@db.garage.example/shadetree?sslmode=verify-full&require_auth=scram-sha-256'
    ```
 
-3. Run `just dev` and open the configured HTTPS origin. For a shared
-   archive use a dedicated account, preferably a viewer for browsing.
-   Issue its [invitation](#browser-sign-in) with the development origin
-   using the administration CLI. Passkeys belong to a hostname, but the
-   archive counts all keys on the account together when checking whether
-   the last key would be revoked.
+3. Run `just dev-clone` for a populated workshop or `just dev` for an
+   empty first install. Only cloning needs the source URL. Open the
+   configured HTTPS origin after the health check passes.
 
-The first run also builds the private preview renderer if its local image
-is missing. Run `just dev-preview` followed by `just dev` after changing
-the renderer. Run `just dev-down` to remove the local containers. The
-database and Traefik remain in place. All checkouts on one Docker host
-share the `shadetree-ui` project.
+Use Node.js 24 and a trusted rewrite archive reachable from a Docker
+container. The dump login must be able to assume `shadetree_owner`.
+The URL accepts `sslmode` and `require_auth` query parameters. The dump
+client reads the URL directly from the file. The local app never receives
+it. The clone includes original files, user accounts and passkey records.
+Protect the local volume like a backup. Sessions, bearer tokens and
+pending enrollment links are excluded. Sign in again with a passkey
+enrolled for the development hostname. A passkey enrolled only on the
+local copy disappears at the next refresh.
+
+Allow space for the current archive, the incoming archive and PostgreSQL
+transaction logs. A failed dump or restore leaves the previous database
+in place. The app stops for the database swap. If a migration fails,
+fix the checkout and run `just dev` to retry or clone again to reset.
+
+The first run builds the private renderer if missing. After renderer
+changes run `just dev-preview` then `just dev`. Run `just dev-down` to
+remove the containers while keeping the database volume. All checkouts
+on one Docker host share the `shadetree-ui` project and its local data.
 
 ### Rehearse installation and restore
 
 Use the tools for a [fresh Compose install](#fresh-compose-install) plus
-curl. From a checkout, run `just install-check`. The check uses disposable
-data and removes both Compose projects and their volumes on exit.
+curl and Node.js 24. Run `just install-check` to rehearse recovery and
+development refreshes with synthetic data. It removes all three Compose
+projects and their volumes on exit.
 It leaves the legacy stack and its files alone.
 
 It builds both images for both architectures, issues a member token and

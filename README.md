@@ -96,8 +96,9 @@ come from the records and evidence we already keep.
 ## Development
 
 Use [`just dev`](docs/install.md#iterate-on-the-ui) to try uncommitted
-changes behind Traefik against an existing archive. It builds locally
-without publishing an image. Saves affect the connected archive.
+changes behind Traefik with local PostgreSQL. Run `just dev-clone` to
+replace local data with a copy of an existing workshop and exercise
+the checkout’s migrations. Neither command publishes images.
 
 See the [development setup](docs/install.md#development) and
 [design decisions](docs/design.md#fixed-decisions). Run `just ci` for

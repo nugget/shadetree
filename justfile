@@ -24,12 +24,20 @@ dev_compose := "docker compose --env-file .env.dev -f deploy/compose.dev.yaml -p
 default:
     just --list
 
-# Build the checkout locally and serve it behind Traefik without migrating.
-dev:
+# Rebuild and migrate the local workshop, keeping local data.
+dev: _dev-build
+    {{dev_compose}} up -d --wait --wait-timeout 120 --no-build --pull never
+
+# Replace local data from the configured source before running this branch.
+dev-clone: _dev-build
+    scripts/dev-clone .env.dev shadetree-ui
+    {{dev_compose}} up -d --wait --wait-timeout 120 --no-build --pull never
+
+_dev-build:
     {{dev_compose}} config --quiet
     if ! docker image inspect shadetree-preview:local-ui-amd64 shadetree-preview:local-ui-arm64 shadetree-preview:local-ui >/dev/null 2>&1; then just dev-preview; fi
     scripts/build-image Dockerfile shadetree:local-ui
-    {{dev_compose}} up -d --wait --wait-timeout 60 --no-build --pull never
+    {{dev_compose}} up -d --wait --wait-timeout 60 postgres
 
 # Rebuild the private renderer after decoder changes.
 dev-preview:
@@ -282,11 +290,27 @@ compose-check:
     grep -Fqx '    image: {{db_image}}' deploy/compose.rewrite.yaml
     echo SHADETREE_DB_PASSWORD=archive-check >> "$env_file"
     docker compose --project-name archive-check --file deploy/compose.rewrite.yaml --env-file "$env_file" config --quiet
-    printf '%s\n' DEV_DATABASE_URL=synthetic DEV_HOSTNAME=garage.invalid \
+    printf '%s\n' DEV_HOSTNAME=garage.invalid \
         DEV_EDGE_NETWORK=compose-check DEV_CERTRESOLVER=compose-check >> "$env_file"
-    docker compose --file deploy/compose.dev.yaml --env-file "$env_file" config --quiet
-    # The image defaults to start, which would migrate the connected archive.
-    grep -Fqx '    command: ["serve"]' deploy/compose.dev.yaml
+    export DEV_SOURCE_DATABASE_URL=source-sentinel DEV_DATABASE_URL=legacy-sentinel
+    rendered=$(mktemp)
+    trap 'rm -f "$env_file" "$rendered"' EXIT
+    docker compose -p shadetree-ui --file deploy/compose.dev.yaml --env-file "$env_file" config --format json > "$rendered"
+    node -e '
+      const assert = require("node:assert/strict");
+      const config = require("node:fs").readFileSync(process.argv[1], "utf8");
+      assert.doesNotMatch(config, /source-sentinel|legacy-sentinel/);
+      const {services, networks} = JSON.parse(config);
+      assert.deepEqual(services.shadetree.command, ["start"]);
+      const url = new URL(services.shadetree.environment.SHADETREE_DATABASE_URL);
+      assert.equal(url.hostname, "postgres.shadetree-ui_database");
+      assert.equal(url.pathname, "/shadetree");
+      assert.equal(networks.database.internal, true);
+      assert.deepEqual(Object.keys(services.postgres.networks), ["database"]);
+      assert.equal(services.postgres.ports, undefined);
+    ' "$rendered"
+    bash -n scripts/dev-clone
+    node --check scripts/dev-dump.mjs
     sh -n scripts/check-install
 
 # Exercise first boot, authenticated writes and disaster recovery locally.

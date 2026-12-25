@@ -352,8 +352,10 @@ commit messages, pull requests, issues, and release notes.
   fixtures are synthetic.
 - Keep `deploy/compose.yaml` and `just backup-check` for legacy releases.
   Use `deploy/compose.rewrite.yaml` for fresh development installs.
-  Keep `deploy/compose.dev.yaml` on `serve` for local UI work against an
-  existing archive. Never point automated checks at that archive. Keep
+  Keep `deploy/compose.dev.yaml` on `start` with its own PostgreSQL volume.
+  Only the dump client for `just dev-clone` reads `DEV_SOURCE_DATABASE_URL`.
+  Run restores and database replacement over the local container socket.
+  Never point automated checks at a real archive. Keep
   real deployment settings out of Git. Only the maintainer deploys.
 
 ## Checks and tests
@@ -361,7 +363,7 @@ commit messages, pull requests, issues, and release notes.
 - Use the recipes in `justfile`. `just ci` is the full local gate and must pass
   before every push. Do not rely on GitHub CI to find what can be caught locally.
 - Run `just install-check` for changes to first boot, the rewrite stack or
-  recovery. It creates and removes two disposable Compose projects.
+  recovery. It creates and removes three disposable Compose projects.
 - Keep the test names in `browser-check` and `preview-check` current.
   Both recipes require a passing result from the named test.
 - `just preview-check` runs the native renderer tests in the isolated

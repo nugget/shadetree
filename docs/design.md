@@ -1774,6 +1774,12 @@ by mistake, withdraw the original to block downloads everywhere.
 
 ## Development and CI
 
+The [UI development stack](install.md#iterate-on-the-ui) runs normal
+startup migrations on its own PostgreSQL volume. A refresh streams a
+read-only dump into a staging database on that volume. Only a successful
+restore can replace the local archive. The source URL is never an
+application or migration setting.
+
 `just ci` runs locally and in GitHub Actions. The gate checks formatting,
 module consistency, lint, vet, race tests, coverage generation, known
 vulnerabilities, pure Go builds for Linux amd64 and arm64, both images

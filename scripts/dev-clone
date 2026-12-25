@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# The source is only visible to the dump client. Every other operation uses
+# a Unix socket inside this project's postgres service, never a caller URL.
+set -euo pipefail
+env_file=$1
+project=$2
+case "$project" in
+    shadetree-ui|shadetree-test-*-dev) ;;
+    *) echo "Expected a local development project" >&2; exit 1 ;;
+esac
+compose() {
+    docker compose --env-file "$env_file" -p "$project" -f deploy/compose.dev.yaml "$@"
+}
+local_db() {
+    compose exec -T postgres "$@" -h /var/run/postgresql -U postgres
+}
+sql() {
+    local_db psql -Xq -v ON_ERROR_STOP=1 -d postgres
+}
+
+# Serialize refreshes and release the lock even when a pipeline fails.
+compose exec -T postgres mkdir /tmp/shadetree-clone.lock
+cleanup() {
+    compose exec -T postgres rmdir /tmp/shadetree-clone.lock
+}
+trap cleanup EXIT
+
+# FleetAware grants SELECT to this extra role. Restore its ACLs without
+# creating a working database login. The app keeps its original grants.
+sql <<'SQL'
+SELECT 'CREATE ROLE fleetaware_reader NOLOGIN'
+    WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'fleetaware_reader') \gexec
+DROP DATABASE IF EXISTS shadetree_import;
+CREATE DATABASE shadetree_import OWNER shadetree_owner TEMPLATE template0;
+SQL
+
+# Stream directly into a staging database. Never write originals to the
+# checkout or replace a working workshop after a partial dump or restore.
+image=$(compose config --images postgres)
+node scripts/dev-dump.mjs "$env_file" "$image" "${3:-bridge}" |
+    local_db pg_restore --exit-on-error --single-transaction --no-owner \
+        --role=shadetree_owner -d shadetree_import
+local_db psql -Xq -v ON_ERROR_STOP=1 -d shadetree_import <<'SQL'
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT FROM public.schema_migrations) THEN
+        RAISE EXCEPTION 'Expected a migrated Shadetree archive';
+    END IF;
+END $$;
+SELECT count(*) AS cloned_vehicles FROM public.vehicles;
+SQL
+
+compose stop shadetree
+sql <<'SQL'
+DROP DATABASE IF EXISTS shadetree_previous;
+BEGIN;
+ALTER DATABASE shadetree RENAME TO shadetree_previous;
+ALTER DATABASE shadetree_import RENAME TO shadetree;
+COMMIT;
+DROP DATABASE shadetree_previous;
+SQL

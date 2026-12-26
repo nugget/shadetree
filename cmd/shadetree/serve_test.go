@@ -45,11 +45,18 @@ func (l *listenerLog) Write(p []byte) (int, error) {
 
 func startServer(t *testing.T, command, raw, secret string) (string, context.CancelFunc) {
 	t.Helper()
+	return startConfiguredServer(t, command, raw, secret, "")
+}
+
+func startConfiguredServer(t *testing.T, command, raw, secret, guests string) (string, context.CancelFunc) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	diagnostics := listenerLog{ready: make(chan string, 1)}
 	done := make(chan error, 1)
 	getenv := func(key string) string {
 		switch key {
+		case "SHADETREE_GUEST_ACCESS":
+			return guests
 		case "SHADETREE_WEB_ORIGIN", "SHADETREE_PREVIEW_URL", "SHADETREE_LOG_LEVEL":
 			return ""
 		case "SHADETREE_LISTEN":

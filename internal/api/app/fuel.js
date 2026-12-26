@@ -1,6 +1,6 @@
 import {field} from './records.js';
 import {calendar, meter, money, unitPrice, volume} from './format.js';
-import {$, element, read, sectionLoader} from './shell.js';
+import {canEdit, $, element, read, sectionLoader} from './shell.js';
 import {hasDraft} from './fill-draft.js';
 
 export function describeFill(fill) {
@@ -15,7 +15,7 @@ export function describeFill(fill) {
 }
 
 export function logLink(id, user) {
-  if (user.role === 'viewer') return;
+  if (!canEdit(user.role)) return;
   const link = $('#log-fillup');
   link.href = '/app/vehicle/' + id + '/fuel/new';
   link.hidden = false;

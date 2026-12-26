@@ -21,7 +21,7 @@ import (
 type Mode uint8
 
 const (
-	// Archive accepts explicit bearer or session authentication.
+	// Archive accepts bearer or session authentication and opt-in guest reads.
 	Archive Mode = iota + 1
 	// Browser requires a session and its matching public ID.
 	Browser
@@ -47,6 +47,7 @@ var ErrForbidden = errors.New("forbidden")
 // Middleware is safe for concurrent use. It owns neither the pool nor the
 // request deadline. Use a bounded context for all credential checks.
 type Middleware struct {
+	guests  bool
 	db      *pgxpool.Pool
 	timeout time.Duration
 	origin  string
@@ -55,12 +56,12 @@ type Middleware struct {
 }
 
 // New constructs middleware for the server's configured HTTPS origin. An
-// empty origin permits bearer access only. Never derive it from a request.
+// empty origin disables browser sessions. Guests require explicit opt-in and database consent. Never derive it from a request.
 // The timeout bounds authentication without shortening file transfers.
 // The non-nil deny handler must write a safe response without logging
 // raw errors, which may contain credential material.
-func New(db *pgxpool.Pool, origin string, timeout time.Duration, deny func(http.ResponseWriter, *http.Request, error)) *Middleware {
-	return &Middleware{db: db, origin: origin, timeout: timeout, deny: deny, csrf: http.NewCrossOriginProtection()}
+func New(db *pgxpool.Pool, origin string, timeout time.Duration, deny func(http.ResponseWriter, *http.Request, error), guests bool) *Middleware {
+	return &Middleware{guests: guests, db: db, origin: origin, timeout: timeout, deny: deny, csrf: http.NewCrossOriginProtection()}
 }
 
 type loginKey struct{}
@@ -74,7 +75,8 @@ func Grant(r *http.Request) store.Enrollment {
 }
 
 // Current returns the verified login scoped to this request. Bearer clients
-// have an actor but no session. Public ceremonies return the zero value.
+// have an actor but no session. Guests have only the [store.Guest] role.
+// Public ceremonies return the zero value.
 func Current(r *http.Request) store.Login {
 	login, _ := r.Context().Value(loginKey{}).(store.Login)
 	return login
@@ -119,6 +121,19 @@ func (m *Middleware) authenticate(r *http.Request, mode Mode, minimum store.Role
 	headers := r.Header.Values(SessionHeader)
 	tokens := r.Header.Values("Authorization")
 	if mode == Archive && len(headers) == 0 {
+		if m.guests && minimum == store.Guest && len(tokens) == 0 &&
+			(r.Method == http.MethodGet || r.Method == http.MethodHead) &&
+			len(r.Header.Values("X-Shadetree-Provision")) == 0 && len(r.CookiesNamed(SessionCookie)) == 0 {
+			allowed, err := store.GuestAuthorized(r.Context(), m.db)
+			if err != nil {
+				return l, err
+			}
+			if !allowed {
+				return l, store.ErrUnauthorized
+			}
+			l.Actor.Role = store.Guest
+			return l, nil
+		}
 		// Never fall back to a session on an invalid token.
 		l.Actor, err = store.Authenticate(r.Context(), m.db, bearer(tokens))
 	} else {

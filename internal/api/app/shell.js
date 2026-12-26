@@ -105,14 +105,18 @@ function lock(message) {
 // Pin all reads and writes to the session discovered on this page. Never
 // discover a replacement and repeat an operation after a session change.
 export async function request(path, {method = 'GET', value, body, version, key} = {}) {
-  const headers = {'X-Shadetree-Session': sessionID};
+  const guest = role === 'guest';
+  if (guest && method !== 'GET') throw new Notice('Sign in to make changes.');
+  const headers = guest ? {} : {'X-Shadetree-Session': sessionID};
   if (version) headers['If-Match'] = version;
   if (key) headers['Idempotency-Key'] = key;
   if (value !== undefined) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(value);
   }
-  const response = await fetch('/api/v1/' + path, {...options, method, headers, body, signal: lifetime.signal});
+  const response = await fetch('/api/v1/' + path, {
+    ...options, credentials: guest ? 'omit' : 'same-origin', method, headers, body, signal: lifetime.signal
+  });
   if (response.ok) return response;
   switch (response.status) {
     case 401:
@@ -255,10 +259,35 @@ function navigation(user) {
 
 export const canReadAbout = role => role === 'member' || role === 'admin';
 
+export const canEdit = role => role === 'member' || role === 'admin';
+
+async function showGuest(show) {
+  role = 'guest';
+  const login = element('button', 'Sign in', 'menu-trigger');
+  login.id = 'guest-signin';
+  login.onclick = () => {
+    history.replaceState(null, '', location.pathname + '#signin');
+    location.reload();
+  };
+  $('#identity').replaceChildren(login);
+  $('#workspace').hidden = $('#identity').hidden = false;
+  status.textContent = '';
+  const user = {id: 'guest', role};
+  navigation(user);
+  const directory = await read('technicians');
+  if (pageSignal.aborted) return;
+  await show(user, {data: {appearance: 'system', vehicle_sort: 'name'}}, directory.data.entries);
+  if (!pageSignal.aborted) $('main').hidden = false;
+}
+
 export async function start(show, admin = false) {
   try {
     const session = await discover();
     if (!session) {
+      if ($('[data-guest-page]') && location.hash !== '#signin') {
+        await showGuest(show);
+        return;
+      }
       await import('/api/v1/auth/auth.js');
       return;
     }
@@ -292,7 +321,7 @@ export async function start(show, admin = false) {
 }
 
 window.addEventListener('pagehide', () => {
-  if (sessionID) lock('Checking session…');
+  if (sessionID || role === 'guest') lock('Checking session…');
 });
 window.addEventListener('pageshow', event => {
   if (event.persisted) location.reload();
@@ -301,7 +330,7 @@ window.addEventListener('pageshow', event => {
 // current form, focus and scroll position alone. Auth rejections still lock
 // in request(), and a changed role invalidates the page even on reconnect.
 async function checkSession() {
-  if (document.visibilityState !== 'visible' || !role || pageSignal.aborted) return;
+  if (document.visibilityState !== 'visible' || !role || role === 'guest' || pageSignal.aborted) return;
   let account;
   try {
     account = await read('me');

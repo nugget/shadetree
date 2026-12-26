@@ -11,7 +11,7 @@ import (
 )
 
 // The startup check and catalog test use the same set of archive relations.
-const archiveRelations = `'public.api_tokens'::regclass,
+const archiveRelations = `'public.guest_access'::regclass,'public.api_tokens'::regclass,
 		'public.users'::regclass,'public.site_settings'::regclass,'public.workshop_calendar'::regclass,'public.passkeys'::regclass,'public.sessions'::regclass,
         'public.provisioning_tokens'::regclass, 'public.vehicles'::regclass, 'public.api_writes'::regclass,
 		'public.metrics'::regclass,'public.measurement_sets'::regclass,'public.measurements'::regclass,

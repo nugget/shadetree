@@ -1,7 +1,7 @@
 import {calendar, count, quantity} from './format.js';
 import {coming, due, indicator, lampRows, lamps, missingHistory, sameReminders, symbol} from './indicators.js';
 import {serviceSetup} from './service-setup.js';
-import {$, element, Notice, pageSignal, read, sectionLoader} from './shell.js';
+import {canEdit, $, element, Notice, pageSignal, read, sectionLoader} from './shell.js';
 
 const states = {
   due: 'Due now', future: 'Coming due', unknown: 'Incomplete history', upcoming: 'Upcoming',
@@ -268,7 +268,7 @@ export function dashboard(vehicle, view, role) {
     summary.textContent = join(rows.length ? count(n, 'service') + ' due' : 'No active service reminders',
       unknown && quantity(unknown) + ' unknown', renewal, view.open_work_count && count(view.open_work_count, 'open visit'),
       view.squawks.length && count(view.squawks.length, 'squawk'), calendar(view.as_of));
-    setup.hidden = role === 'viewer' || !projection.hidden || !view.coverage_status;
+    setup.hidden = !canEdit(role) || !projection.hidden || !view.coverage_status;
     serviceRows(groups, rows, selected, !projection.hidden);
   }
 
@@ -348,7 +348,7 @@ export function dashboard(vehicle, view, role) {
   toggle.onclick = () => switchProjection(projection.hidden);
   $('#end-projection').onclick = () => switchProjection(false);
   $('#show-services').onclick = () => select(selected ? null : 'all');
-  if (role !== 'viewer') {
+  if (canEdit(role)) {
     serviceSetup(vehicle, view, () => groups.find(item => item.key === selected), () => {
       toggle.disabled = true;
       load();

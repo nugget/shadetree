@@ -9676,7 +9676,7 @@
   "info": {
     "title": "Shadetree API",
     "version": "v1",
-    "description": "**Requests run against this archive.** POST, PUT, PATCH and DELETE change real records.\n\nEnter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Each account can change its own display preferences and profile picture. Only signed-in users can see profile pictures. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Only administrators can manage users, change site settings and artwork, list uploads and withdraw records. Reload the page to clear the token from the explorer.\n\nBrowser clients can instead use a session cookie with X-Shadetree-Session set to the current session UUID. Browser writes require the configured HTTPS Origin. Use exactly one authentication scheme.\n\nA missing archive record in the URL returns 404. An unavailable reference submitted in a field returns 422 with the field name. Use actual dates from 1885 through tomorrow on the workshop calendar. Planned dates, registration terms and scheduled fleet retirement can be later."
+    "description": "**Requests run against this archive.** POST, PUT, PATCH and DELETE change real records.\n\nWhen guest access is enabled, fleet reads marked guest accept requests without credentials. Enter your token under **Authentication** without the `Bearer` prefix. Start with **List fleet vehicles**. Each account can change its own display preferences and profile picture. Only signed-in users can see profile pictures. Viewers can read the whole fleet, including full profiles and original files. Members and administrators can also create and edit records and upload originals. Only administrators can manage users, change site settings and artwork, list uploads and withdraw records. Reload the page to clear the token from the explorer.\n\nBrowser clients can instead use a session cookie with X-Shadetree-Session set to the current session UUID. Browser writes require the configured HTTPS Origin. Use exactly one authentication scheme.\n\nA missing archive record in the URL returns 404. An unavailable reference submitted in a field returns 422 with the field name. Use actual dates from 1885 through tomorrow on the workshop calendar. Planned dates, registration terms and scheduled fleet retirement can be later."
   },
   "servers": [
     {
@@ -11316,8 +11316,8 @@
           "Vehicles"
         ],
         "summary": "List fleet vehicles",
-        "description": "Lists active vehicles by default. Use status=retired to find former vehicles or status=all for both. Withdrawn vehicles never appear. Summaries omit private profile fields and sort by display name, then ID. Use display_color for charts and thumbnail_media_id for the icon download. A withdrawn attachment or original hides both thumbnail IDs.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Lists active vehicles by default. Use status=retired to find former vehicles or status=all for both. Withdrawn vehicles never appear. Summaries omit private profile fields and sort by display name, then ID. Use display_color for charts and thumbnail_media_id for the icon download. A withdrawn attachment or original hides both thumbnail IDs.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "status",
@@ -11376,7 +11376,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createVehicle",
@@ -11487,8 +11497,8 @@
           "Vehicles"
         ],
         "summary": "Read the full profile",
-        "description": "Includes private fields when present. Retired vehicles remain available by ID. Save the full JSON response and its quoted `ETag` before editing.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Includes private fields when present. Retired vehicles remain available by ID. Save the full JSON response and its quoted `ETag` before editing.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -11556,7 +11566,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceVehicle",
@@ -11663,8 +11683,8 @@
           "Odometer"
         ],
         "summary": "List a vehicle’s odometer readings",
-        "description": "Up to 50 records per page, newest local day first. Timed entries precede date-only entries on that day. Use the record ID for an individual GET before editing. The last page omits next_offset.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Up to 50 records per page, newest local day first. Timed entries precede date-only entries on that day. Use the record ID for an individual GET before editing. The last page omits next_offset.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -11731,7 +11751,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/odometer-readings": {
@@ -11837,8 +11867,8 @@
           "Odometer"
         ],
         "summary": "Read a saved odometer reading",
-        "description": "Save the full response and its quoted ETag before correcting this record.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Save the full response and its quoted ETag before correcting this record.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -11897,7 +11927,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceReading",
@@ -12142,8 +12182,8 @@
           "Fuel"
         ],
         "summary": "List a vehicle’s fuel fills",
-        "description": "Up to 50 records per page, newest local day first. Timed entries precede date-only entries on that day. Use the record ID for an individual GET before editing. The last page omits next_offset.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Up to 50 records per page, newest local day first. Timed entries precede date-only entries on that day. Use the record ID for an individual GET before editing. The last page omits next_offset.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -12228,7 +12268,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/fuel-fills": {
@@ -12344,8 +12394,8 @@
           "Fuel"
         ],
         "summary": "List fill attachments",
-        "description": "Originals attached directly to a fuel fill, newest link first. Follow next_offset for more.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Originals attached directly to a fuel fill, newest link first. Follow next_offset for more.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -12419,7 +12469,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/fuel-fills/{id}": {
@@ -12429,8 +12489,8 @@
           "Fuel"
         ],
         "summary": "Read a saved fuel fill",
-        "description": "Save the full response and its quoted ETag before correcting this record.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Save the full response and its quoted ETag before correcting this record.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -12498,7 +12558,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceFill",
@@ -12787,8 +12857,8 @@
           "Registrations"
         ],
         "summary": "Check fleet renewal deadlines",
-        "description": "One row per active vehicle on the workshop calendar, earliest deadline first and unknown deadlines last. A confirmed renewal advances renew_by unless a recorded start shows a gap. Check coverage_status separately. A missing record does not establish a lapse. The plate comes from the vehicle profile.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "One row per active vehicle on the workshop calendar, earliest deadline first and unknown deadlines last. A confirmed renewal advances renew_by unless a recorded start shows a gap. Check coverage_status separately. A missing record does not establish a lapse. The plate comes from the vehicle profile.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "responses": {
           "200": {
             "description": "Renewal status for the active fleet. The example shows an early renewal as of December 10, 2026.",
@@ -12831,7 +12901,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/wheel-sets": {
@@ -12841,8 +12921,8 @@
           "Wheels and tires"
         ],
         "summary": "List wheel sets",
-        "description": "All named groups, sorted by name.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "All named groups, sorted by name.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "responses": {
           "200": {
             "description": "List wheel sets.",
@@ -12878,7 +12958,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createWheelSet",
@@ -12980,8 +13070,8 @@
           "Wheels and tires"
         ],
         "summary": "Get a wheel set",
-        "description": "Read the editable fields and keep the quoted ETag.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Read the editable fields and keep the quoted ETag.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -13038,7 +13128,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceWheelSet",
@@ -13198,8 +13298,8 @@
           "Wheels and tires"
         ],
         "summary": "List wheels",
-        "description": "All wheels by name, including retired rims.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "All wheels by name, including retired rims.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "responses": {
           "200": {
             "description": "List wheels.",
@@ -13236,7 +13336,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createWheel",
@@ -13339,8 +13449,8 @@
           "Wheels and tires"
         ],
         "summary": "Get a wheel",
-        "description": "Read the editable fields and keep the quoted ETag.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Read the editable fields and keep the quoted ETag.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -13398,7 +13508,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceWheel",
@@ -13559,8 +13679,8 @@
           "Wheels and tires"
         ],
         "summary": "List tires",
-        "description": "All tires by name, including retired tires.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "All tires by name, including retired tires.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "responses": {
           "200": {
             "description": "List tires.",
@@ -13596,7 +13716,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createTire",
@@ -13698,8 +13828,8 @@
           "Wheels and tires"
         ],
         "summary": "Get a tire",
-        "description": "Read the editable fields and keep the quoted ETag.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Read the editable fields and keep the quoted ETag.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -13756,7 +13886,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceTire",
@@ -13916,8 +14056,8 @@
           "Wheels and tires"
         ],
         "summary": "List tire mountings",
-        "description": "Pairings by mount date, newest first with unknown days last. Omit dismounted_on while a tire remains on the wheel, including in storage.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Pairings by mount date, newest first with unknown days last. Omit dismounted_on while a tire remains on the wheel, including in storage.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "responses": {
           "200": {
             "description": "List tire mountings.",
@@ -13954,7 +14094,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createTireMounting",
@@ -14057,8 +14207,8 @@
           "Wheels and tires"
         ],
         "summary": "Get a tire mounting",
-        "description": "Read the editable fields and keep the quoted ETag.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Read the editable fields and keep the quoted ETag.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -14116,7 +14266,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceTireMounting",
@@ -14277,8 +14437,8 @@
           "Wheels and tires"
         ],
         "summary": "List wheel changes",
-        "description": "Newest changes first. On the same day, the last change filed appears first. Follow next_offset for more.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Newest changes first. On the same day, the last change filed appears first. Follow next_offset for more.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -14351,7 +14511,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/wheel-changes": {
@@ -14463,8 +14633,8 @@
           "Wheels and tires"
         ],
         "summary": "Get a wheel change",
-        "description": "Read the editable fields and keep the quoted ETag.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Read the editable fields and keep the quoted ETag.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -14529,7 +14699,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceWheelChange",
@@ -14697,8 +14877,8 @@
           "Wheels and tires"
         ],
         "summary": "List wheel installations",
-        "description": "Current positions first, followed by earlier periods. Readings before installation or after removal leave the distance unknown. Check from_reading_id and through_reading_id for the evidence. Follow next_offset for more.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Current positions first, followed by earlier periods. Readings before installation or after removal leave the distance unknown. Check from_reading_id and through_reading_id for the evidence. Follow next_offset for more.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -14768,7 +14948,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/tire-mileage": {
@@ -14778,8 +14968,8 @@
           "Wheels and tires"
         ],
         "summary": "List tire mileage",
-        "description": "Totals for each tire by ID, including retired tires. Only measured periods count. Totals are absent without usable readings. Check incomplete before quoting a total.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Totals for each tire by ID, including retired tires. Only measured periods count. Totals are absent without usable readings. Check incomplete before quoting a total.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "responses": {
           "200": {
             "description": "List tire mileage.",
@@ -14815,7 +15005,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/tires/{id}/media-attachments": {
@@ -14825,8 +15025,8 @@
           "Wheels and tires"
         ],
         "summary": "List tire attachments",
-        "description": "Receipts and other files linked to the tire or any of its retained mountings, including in storage. Follow next_offset for more.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Receipts and other files linked to the tire or any of its retained mountings, including in storage. Follow next_offset for more.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -14900,7 +15100,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/vehicles/{id}/events": {
@@ -14910,8 +15120,8 @@
           "Events"
         ],
         "summary": "List vehicle events",
-        "description": "Each event includes its complete vehicle list. Latest first by actual dates, then planned dates when actual dates are missing. Undated events appear last. Follow next_offset for more.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Each event includes its complete vehicle list. Latest first by actual dates, then planned dates when actual dates are missing. Undated events appear last. Follow next_offset for more.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -14984,7 +15194,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/events": {
@@ -14994,8 +15214,8 @@
           "Events"
         ],
         "summary": "List fleet events",
-        "description": "Includes plans and events without vehicles. Latest first by actual dates, then planned dates when actual dates are missing. Undated events appear last. Follow next_offset for more.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Includes plans and events without vehicles. Latest first by actual dates, then planned dates when actual dates are missing. Undated events appear last. Follow next_offset for more.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "offset",
@@ -15050,7 +15270,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createEvent",
@@ -15155,8 +15385,8 @@
           "Events"
         ],
         "summary": "Read an event",
-        "description": "Save the complete response and quoted ETag. Each vehicle lists only explicit reading links. Use the event odometer history for automatic date matches. Attach files to the event. Link squawks, measurements, logbook entries and expenses to a vehicle on its list.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Save the complete response and quoted ETag. Each vehicle lists only explicit reading links. Use the event odometer history for automatic date matches. Attach files to the event. Link squawks, measurements, logbook entries and expenses to a vehicle on its list.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -15230,7 +15460,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceEvent",
@@ -15402,8 +15642,8 @@
           "Events"
         ],
         "summary": "List files attached to an event",
-        "description": "Originals attached directly to the event, including before vehicles are known. Newest link first. Follow next_offset for more.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Originals attached directly to the event, including before vehicles are known. Newest link first. Follow next_offset for more.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -15477,7 +15717,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/events/{id}/odometer-readings": {
@@ -15487,8 +15737,8 @@
           "Events"
         ],
         "summary": "Find odometer readings during an event",
-        "description": "Match readings on both actual local dates and the days between for attendees and vehicles with neither flag specified. Plans alone, known absences and incomplete date ranges yield no matches. Newest local day first, timed readings before date-only readings. Follow next_offset for more. Read the event for explicit links, which can fall outside these dates. This list never assigns boundaries or calculates track miles.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Match readings on both actual local dates and the days between for attendees and vehicles with neither flag specified. Plans alone, known absences and incomplete date ranges yield no matches. Newest local day first, timed readings before date-only readings. Follow next_offset for more. Read the event for explicit links, which can fall outside these dates. This list never assigns boundaries or calculates track miles.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -15556,7 +15806,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/events/{id}/fuel-fills": {
@@ -15566,8 +15826,8 @@
           "Events"
         ],
         "summary": "Find fills during an event",
-        "description": "Match fills on both actual local dates and the days between. Include attendees and vehicles with neither flag specified. Exclude plans alone and known absences. Missing either date returns an empty list. No links are saved. Follow next_offset for more.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Match fills on both actual local dates and the days between. Include attendees and vehicles with neither flag specified. Exclude plans alone and known absences. Missing either date returns an empty list. No links are saved. Follow next_offset for more.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -15652,7 +15912,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/vehicles/{id}/expenses": {
@@ -15662,8 +15932,8 @@
           "Expenses"
         ],
         "summary": "List standalone expenses",
-        "description": "Newest local transaction day first, then descending ID. Use next_offset to continue.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Newest local transaction day first, then descending ID. Use next_offset to continue.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -15735,7 +16005,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/expenses": {
@@ -15846,8 +16126,8 @@
           "Expenses"
         ],
         "summary": "Read an expense",
-        "description": "Save the quoted ETag for corrections. Look up receipts by expense_id in the vehicle attachment list.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Save the quoted ETag for corrections. Look up receipts by expense_id in the vehicle attachment list.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -15911,7 +16191,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceExpense",
@@ -16159,8 +16449,8 @@
           "Work records"
         ],
         "summary": "List work costs",
-        "description": "Newest completion first. Open visits come last. Each balanced share replaces its portion of the visit total. An unsplit or unbalanced visit appears once with its original cost if known. Sum across pages within each currency and count distinct work_record_id values for visit counts. Use next_offset to continue.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Newest completion first. Open visits come last. Each balanced share replaces its portion of the visit total. An unsplit or unbalanced visit appears once with its original cost if known. Sum across pages within each currency and count distinct work_record_id values for visit counts. Use next_offset to continue.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -16240,7 +16530,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/vehicles/{id}/logbook-entries": {
@@ -16250,8 +16550,8 @@
           "Logbook"
         ],
         "summary": "List logbook entries",
-        "description": "Newest local day first. Timed entries precede date-only entries on that day. Use next_offset for the next page.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Newest local day first. Timed entries precede date-only entries on that day. Use next_offset for the next page.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -16318,7 +16618,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/logbook-entries": {
@@ -16424,8 +16734,8 @@
           "Logbook"
         ],
         "summary": "Read a logbook entry",
-        "description": "Use the quoted ETag for corrections. Find photos in the vehicle attachment list by logbook_entry_id.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Use the quoted ETag for corrections. Find photos in the vehicle attachment list by logbook_entry_id.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -16484,7 +16794,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceLogbookEntry",
@@ -16726,8 +17046,8 @@
           "Registrations"
         ],
         "summary": "List registration history",
-        "description": "Includes retired vehicles. Up to 50 terms per page, newest first by start date, falling back to expiration then issue date. Undated terms come last. Use next_offset for the next page.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Includes retired vehicles. Up to 50 terms per page, newest first by start date, falling back to expiration then issue date. Undated terms come last. Use next_offset for the next page.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -16806,7 +17126,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/registrations": {
@@ -16918,8 +17248,8 @@
           "Registrations"
         ],
         "summary": "Read a registration",
-        "description": "Save the full response and its quoted ETag before correcting this term. Use registration_id in the vehicle’s media attachments to find its documents.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Save the full response and its quoted ETag before correcting this term. Use registration_id in the vehicle’s media attachments to find its documents.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -16984,7 +17314,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceRegistration",
@@ -17233,8 +17573,8 @@
           "Workshop"
         ],
         "summary": "List services",
-        "description": "Sorted by name and ID. Inactive entries identify earlier work. Read an active entry by ID for its details.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Sorted by name and ID. Inactive entries identify earlier work. Read an active entry by ID for its details.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "responses": {
           "200": {
             "description": "List services.",
@@ -17270,7 +17610,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createService",
@@ -17373,8 +17723,8 @@
           "Workshop"
         ],
         "summary": "Read a service",
-        "description": "Read an active definition and its quoted ETag before changing it.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Read an active definition and its quoted ETag before changing it.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -17432,7 +17782,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceService",
@@ -17589,8 +17949,8 @@
           "Workshop"
         ],
         "summary": "List workshops",
-        "description": "Sorted by name and ID. Inactive entries identify earlier work. Read an active entry by ID for its details.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Sorted by name and ID. Inactive entries identify earlier work. Read an active entry by ID for its details.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "responses": {
           "200": {
             "description": "List workshops.",
@@ -17626,7 +17986,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createWorkshop",
@@ -17728,8 +18098,8 @@
           "Workshop"
         ],
         "summary": "Read a workshop",
-        "description": "Read an active definition and its quoted ETag before changing it.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Read an active definition and its quoted ETag before changing it.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -17786,7 +18156,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceWorkshop",
@@ -17942,8 +18322,8 @@
           "Workshop"
         ],
         "summary": "List technicians",
-        "description": "Sorted by name and ID. Inactive entries identify earlier work. Only enabled users with a picture include picture_url. The name falls back to the username. Administrators manage accounts separately under /admin/users.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Sorted by name and ID. Inactive entries identify earlier work. Only enabled users with a picture include picture_url. The name falls back to the username. Administrators manage accounts separately under /admin/users.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "responses": {
           "200": {
             "description": "List technicians.",
@@ -17980,7 +18360,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/users/{id}/picture": {
@@ -18056,8 +18446,8 @@
           "Squawks"
         ],
         "summary": "List outstanding squawks",
-        "description": "Open reports and closed reports with unreleased restrictions. Groundings precede restrictions and advisories. Within a group the earliest deadline comes first, then the oldest report.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Open reports and closed reports with unreleased restrictions. Groundings precede restrictions and advisories. Within a group the earliest deadline comes first, then the oldest report.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "responses": {
           "200": {
             "description": "List outstanding squawks.",
@@ -18100,7 +18490,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createSquawk",
@@ -18205,8 +18605,8 @@
           "Squawks"
         ],
         "summary": "List a vehicle’s squawk history",
-        "description": "Includes closed requests. Up to 50 reports, newest filing first. Continue with next_offset.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Includes closed requests. Up to 50 reports, newest filing first. Continue with next_offset.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -18278,7 +18678,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/squawks/{id}": {
@@ -18288,8 +18698,8 @@
           "Squawks"
         ],
         "summary": "Read a squawk and its timeline",
-        "description": "Includes ordered updates and linked visit IDs when present. Use the quoted ETag to correct the report, append a decision or withdraw the record.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Includes ordered updates and linked visit IDs when present. Use the quoted ETag to correct the report, append a decision or withdraw the record.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -18353,7 +18763,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceSquawk",
@@ -18604,8 +19024,8 @@
           "Work records"
         ],
         "summary": "List a vehicle’s work history",
-        "description": "Up to 50 visits by completion date, falling back to start date. Newest first and undated last. Use next_offset to continue.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Up to 50 visits by completion date, falling back to start date. Newest first and undated last. Use next_offset to continue.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -18703,7 +19123,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/vehicles/{id}/service-credits": {
@@ -18713,8 +19143,8 @@
           "Work records"
         ],
         "summary": "List completed services",
-        "description": "Up to 50 performances, newest completion first. The reading is the outgoing checkpoint if available, otherwise intake. Use work_record_service_id to link a tire mounting. Retired services retain credit. Use next_offset to continue.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Up to 50 performances, newest completion first. The reading is the outgoing checkpoint if available, otherwise intake. Use work_record_service_id to link a tire mounting. Retired services retain credit. Use next_offset to continue.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -18783,7 +19213,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/work-records": {
@@ -18893,8 +19333,8 @@
           "Work records"
         ],
         "summary": "List files linked to a visit",
-        "description": "List originals linked to a visit, its odometer readings, squawks, measurement sets, individual results and service mountings. Each attachment retains its own destination and caption. Newest links first. Up to 50 per page.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "List originals linked to a visit, its odometer readings, squawks, measurement sets, individual results and service mountings. Each attachment retains its own destination and caption. Newest links first. Up to 50 per page.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -18968,7 +19408,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/work-records/{id}/measurement-sets": {
@@ -18978,8 +19428,8 @@
           "Work records"
         ],
         "summary": "List measurements for a visit",
-        "description": "List measurements linked explicitly to a visit, latest observation day first. Up to 50 per page.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "List measurements linked explicitly to a visit, latest observation day first. Up to 50 per page.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -19076,7 +19526,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/work-records/{id}/squawks": {
@@ -19086,8 +19546,8 @@
           "Work records"
         ],
         "summary": "List squawks linked to a visit",
-        "description": "List the current reports linked to a visit, newest filing first. The visit records the outcome of each attempt. Up to 50 per page.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "List the current reports linked to a visit, newest filing first. The visit records the outcome of each attempt. Up to 50 per page.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -19159,7 +19619,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/work-records/{id}/wheel-changes": {
@@ -19169,8 +19639,8 @@
           "Work records"
         ],
         "summary": "List wheel changes for a visit",
-        "description": "List wheel changes linked to the visit, latest day first. Up to 50 per page.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "List wheel changes linked to the visit, latest day first. Up to 50 per page.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -19245,7 +19715,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/work-records/{id}/tire-mountings": {
@@ -19255,8 +19735,8 @@
           "Work records"
         ],
         "summary": "List tire mountings for a visit",
-        "description": "List tire mountings linked through performed services, latest day first and undated last. Up to 50 per page.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "List tire mountings linked through performed services, latest day first and undated last. Up to 50 per page.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -19323,7 +19803,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/work-records/{id}": {
@@ -19333,8 +19823,8 @@
           "Work records"
         ],
         "summary": "Read a work record",
-        "description": "Save the complete visit and its quoted ETag. The version covers services, technicians, squawk outcomes and cost splits.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Save the complete visit and its quoted ETag. The version covers services, technicians, squawk outcomes and cost splits.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -19397,7 +19887,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceWorkRecord",
@@ -19839,8 +20339,8 @@
           "Media"
         ],
         "summary": "Read original file metadata",
-        "description": "Returns the description, size in bytes and SHA-256 digest. Use the content route for the file itself.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Returns the description, size in bytes and SHA-256 digest. Use the content route for the file itself.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -19917,7 +20417,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceMetadata",
@@ -20075,8 +20585,8 @@
           "Media"
         ],
         "summary": "Download the original file",
-        "description": "Returns the exact stored bytes as an attachment. The server allows five minutes for the transfer. Read the name and declared MIME type separately from the metadata.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Returns the exact stored bytes as an attachment. The server allows five minutes for the transfer. Read the name and declared MIME type separately from the metadata.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -20129,7 +20639,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/media/{id}/thumbnail": {
@@ -20139,8 +20659,8 @@
           "Media"
         ],
         "summary": "Get a thumbnail of an original",
-        "description": "Returns a JPEG up to 320 pixels on the long edge. PDFs show the first page only. Use the preview route for other pages. If rendering fails temporarily, retry later.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Returns a JPEG up to 320 pixels on the long edge. PDFs show the first page only. Use the preview route for other pages. If rendering fails temporarily, retry later.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -20196,7 +20716,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/media/{id}/preview": {
@@ -20206,8 +20736,8 @@
           "Media"
         ],
         "summary": "Preview an image or a PDF page",
-        "description": "Returns a JPEG of the image or the requested PDF page. Omit both parameters for a standard preview. Retry temporary renderer failures later.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Returns a JPEG of the image or the requested PDF page. Omit both parameters for a standard preview. Retry temporary renderer failures later.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -20297,7 +20827,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/media-attachments": {
@@ -20402,8 +20942,8 @@
           "Media"
         ],
         "summary": "Read an attachment",
-        "description": "Copy the response and its quoted ETag before changing the caption.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Copy the response and its quoted ETag before changing the caption.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -20461,7 +21001,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceAttachment",
@@ -20618,8 +21168,8 @@
           "Media"
         ],
         "summary": "List a vehicle’s attachments",
-        "description": "Includes links to the vehicle, its fills, readings, registrations, work records, squawks, service schedules, events, logbook entries, expenses, measurement sets, individual results and tires or mountings used on this vehicle. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Includes links to the vehicle, its fills, readings, registrations, work records, squawks, service schedules, events, logbook entries, expenses, measurement sets, individual results and tires or mountings used on this vehicle. Up to 50 links per page, newest attachment first. Use next_offset for the next page and media_id for downloads.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -20693,7 +21243,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/metrics": {
@@ -20703,8 +21263,8 @@
           "Measurements"
         ],
         "summary": "List measurement metrics",
-        "description": "Use active IDs for new results. Retired entries keep their name, description and result kind for history.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Use active IDs for new results. Retired entries keep their name, description and result kind for history.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "responses": {
           "200": {
             "description": "List measurement metrics.",
@@ -20748,7 +21308,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createMetric",
@@ -20851,8 +21421,8 @@
           "Measurements"
         ],
         "summary": "Read an active metric",
-        "description": "Use the quoted ETag to correct or retire this definition.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Use the quoted ETag to correct or retire this definition.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -20910,7 +21480,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceMetric",
@@ -21067,8 +21647,8 @@
           "Measurements"
         ],
         "summary": "List a vehicle’s measurements",
-        "description": "Up to 50 sets, newest local date first. Within each day, timed observations appear newest first, followed by date-only observations. Use next_offset to continue.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Up to 50 sets, newest local date first. Within each day, timed observations appear newest first, followed by date-only observations. Use next_offset to continue.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -21164,7 +21744,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/measurement-sets": {
@@ -21295,8 +21885,8 @@
           "Measurements"
         ],
         "summary": "Read a measurement set",
-        "description": "Each reading has a stable ID. Use the set ID for a shared report or a reading ID for individual evidence. The quoted ETag covers the entire set.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Each reading has a stable ID. Use the set ID for a shared report or a reading ID for individual evidence. The quoted ETag covers the entire set.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -21384,7 +21974,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceMeasurementSet",
@@ -21732,8 +22332,8 @@
           "Service schedules"
         ],
         "summary": "Check fleet service reminders",
-        "description": "One entry per enabled rule on an active vehicle and service, excluding completed one-time work. Either limit can make work due or overdue. Unknown means a comparison lacks evidence and no known limit is due. An unknown rolling reminder with within_first_interval needs no history check yet. Look for projected_history_gap when planning travel. Use as_of and observed_on to judge freshness. Filter by vehicle_id or compare the current status with projected_status after adding months and travel to each vehicle. Only the comparison changes. No work or readings are added. Sorted by vehicle name and ID, service name and schedule ID.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "One entry per enabled rule on an active vehicle and service, excluding completed one-time work. Either limit can make work due or overdue. Unknown means a comparison lacks evidence and no known limit is due. An unknown rolling reminder with within_first_interval needs no history check yet. Look for projected_history_gap when planning travel. Use as_of and observed_on to judge freshness. Filter by vehicle_id or compare the current status with projected_status after adding months and travel to each vehicle. Only the comparison changes. No work or readings are added. Sorted by vehicle name and ID, service name and schedule ID.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "vehicle_id",
@@ -21858,7 +22458,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/vehicles/{id}/service-schedules": {
@@ -21868,8 +22478,8 @@
           "Service schedules"
         ],
         "summary": "List vehicle service schedules",
-        "description": "Includes disabled rules. Up to 50 per page, enabled first, then by service ID and schedule ID. Continue with next_offset.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Includes disabled rules. Up to 50 per page, enabled first, then by service ID and schedule ID. Continue with next_offset.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -21940,7 +22550,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/service-schedules": {
@@ -22050,8 +22670,8 @@
           "Service schedules"
         ],
         "summary": "Read a service schedule",
-        "description": "Save the rule and its quoted ETag for correction or withdrawal.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Save the rule and its quoted ETag for correction or withdrawal.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -22114,7 +22734,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceServiceSchedule",
@@ -23007,8 +23637,8 @@
           "Vehicles"
         ],
         "summary": "Read the current vehicle state and active squawks",
-        "description": "Current odometer when unambiguous, latest completed work date, registration coverage and open squawks including closed reports with unreleased holds. A renewal deadline includes the term's remind_on or, if absent, the workshop's registration_warning_days when configured.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Current odometer when unambiguous, latest completed work date, registration coverage and open squawks including closed reports with unreleased holds. A renewal deadline includes the term's remind_on or, if absent, the workshop's registration_warning_days when configured.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -23061,7 +23691,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/vehicles/{id}/activity": {
@@ -23071,8 +23711,8 @@
           "Vehicles"
         ],
         "summary": "Audit vehicle history across record types",
-        "description": "Up to 50 records per page. Counts cover all visible records by kind and year. Sort by local day or filing time. Unknown local dates sort last in day order. A reading on the same day as its parent appears with the parent. Use kind and id to fetch the complete record. Heading and detail may be shortened.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
+        "description": "Up to 50 records per page. Counts cover all visible records by kind and year. Sort by local day or filing time. Unknown local dates sort last in day order. A reading on the same day as its parent appears with the parent. Use kind and id to fetch the complete record. Heading and detail may be shortened.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
             "name": "id",
@@ -23194,7 +23834,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     }
   }

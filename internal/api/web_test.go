@@ -34,10 +34,10 @@ type browser struct {
 
 func webFixture(t *testing.T) (*browser, *pgxpool.Pool, string) {
 	t.Helper()
-	return browserFixture(t, testOrigin, nil)
+	return browserFixture(t, testOrigin, nil, false)
 }
 
-func browserFixture(t *testing.T, origin string, previews *preview.Client) (*browser, *pgxpool.Pool, string) {
+func browserFixture(t *testing.T, origin string, previews *preview.Client, guests bool) (*browser, *pgxpool.Pool, string) {
 	t.Helper()
 	ctx := t.Context()
 	a := apiTemplate.Clone(t)
@@ -62,7 +62,12 @@ func browserFixture(t *testing.T, origin string, previews *preview.Client) (*bro
 	if err := store.CheckAccess(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	return &browser{h: NewWithPreviews(db, logger, site, previews)}, owner, strings.TrimPrefix(link.URL, origin+"/api/v1/auth/#")
+	if guests {
+		if err := store.SetGuestAccess(ctx, owner, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return &browser{h: NewWithPreviews(db, logger, site, previews, guests)}, owner, strings.TrimPrefix(link.URL, origin+"/api/v1/auth/#")
 }
 
 func (b *browser) request(t *testing.T, method, path string, body any) *http.Request {

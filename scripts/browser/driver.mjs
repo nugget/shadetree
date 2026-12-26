@@ -210,7 +210,7 @@ async function enroll() {
     hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true
   }});
   await navigate(origin + '/');
-  await atHome('#personal');
+  await atHome(process.env.TEST_AREA === 'guest' ? '#vehicles a' : '#personal');
   await navigate(invitation);
   await visible('#recovery');
   await text('form button', 'Create passkey');

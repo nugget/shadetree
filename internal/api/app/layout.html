@@ -90,6 +90,7 @@
     </div>
   </header>
   <div class="wrap">
+    {{if .Guests}}<p id="guests"{{if .GuestPage}} data-guest-page{{end}}><strong>Guest access enabled.</strong> Anyone who can connect to this Shadetree server can view the entire fleet and download original files.</p>{{end}}
     <noscript>Enable JavaScript to sign in and use the workshop.</noscript>
     <p id="status" class="page-status" role="status">Checking this browser’s session…</p>
     <a id="continue" class="continue" hidden href="/">Check sign-in</a>

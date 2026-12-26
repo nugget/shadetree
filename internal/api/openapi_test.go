@@ -130,8 +130,17 @@ func TestOpenAPIContract(t *testing.T) {
 				delete(web, pattern)
 				continue
 			}
-			if routes[pattern].handle == nil || op.Security != nil {
-				t.Fatalf("unexpected route, operation ID or security override for %s", pattern)
+			if routes[pattern].handle == nil {
+				t.Fatalf("unexpected route for %s", pattern)
+			}
+			if routes[pattern].minimum == store.Guest {
+				var actual []map[string][]string
+				want := append(doc.Security, map[string][]string{})
+				if json.Unmarshal(op.Security, &actual) != nil || !reflect.DeepEqual(actual, want) {
+					t.Errorf("%s must allow authenticated and anonymous reads", pattern)
+				}
+			} else if op.Security != nil {
+				t.Errorf("%s must inherit authentication requirements", pattern)
 			}
 			if routes[pattern].minimum != op.Minimum || !strings.HasSuffix(op.Description, roleNote(op.Minimum)) {
 				t.Errorf("refresh the role for %s with just openapi", pattern)

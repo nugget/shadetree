@@ -146,7 +146,7 @@ func (s server) visibleDigest(w http.ResponseWriter, r *http.Request, id pgtype.
 	defer cancel()
 	r = r.WithContext(ctx)
 	if recheck {
-		if _, err := s.access.Recheck(r, store.Viewer); err != nil {
+		if _, err := s.access.Recheck(r, store.Guest); err != nil {
 			s.denyAccess(w, r, "recheck_access", err)
 			return "", false
 		}

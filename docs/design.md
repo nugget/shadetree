@@ -222,6 +222,13 @@ describes who performed work and carries no additional permissions.
 | `member` | Also create and correct records, upload files, attach them and check the running build. |
 | `admin` | Member access, plus managing accounts, editing workshop settings and artwork, listing uploads and withdrawing records. |
 
+The virtual `guest` role has no account ID, credentials or session. It
+cannot be assigned to a user. Only explicitly marked fleet GET operations
+(and their HEAD requests) admit guests. Each request requires both the
+server setting and current [database consent](install.md#guest-access).
+A failed credential check never grants guest privileges. Account operations,
+profile pictures and installation settings retain their existing roles.
+
 Create the first administrator with `user add NAME --admin`. The CLI
 defaults to member. Both the API and `user set-role` require an explicit role.
 The CLI can change a disabled account's role without restoring access.
@@ -330,13 +337,15 @@ validators. Rendered workshop pages use `no-store`.
 
 `GET /` serves the workshop directly. The page checks the browser session
 and shows either the passkey form or the fleet dashboard at the same URL.
-A signed-out visit to a workshop page shows sign-in at `/`. After sign-in
+With guest access enabled, signed-out visitors can read fleet pages and
+choose **Sign in**. Other signed-out visits show sign-in at `/`. After sign-in
 the browser reopens just that page's path. Signing out returns to `/`.
 The dedicated `/api/v1/auth/` page handles invitation and recovery links
 and returns to `/` after enrollment.
 
 Page requests carry no explicit session ID. Render only public workshop
-identity into HTML. The [page script](../internal/api/app/shell.js) discovers
+identity and the guest access notice into HTML. Guest pages omit credentials
+and use local display defaults. For accounts, the [page script](../internal/api/app/shell.js) discovers
 the session once per page, checks `/me` and reads protected data through the
 API. It removes private content on sign-out or session rejection. Navigation
 reflects the account role. The API authorizes every operation.

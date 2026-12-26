@@ -407,7 +407,8 @@ commit messages, pull requests, issues, and release notes.
   interrupted requests and `checkPage` for overflow and axe-core checks.
   Test keyboard and touch behavior directly. Use `just browser-area media`
   to run one area and `just browser-check` for the complete set.
-- Keep the local and GitHub gates equivalent. Pin Go and tool versions in module
+- Keep the local and GitHub gates equivalent. Add checks to `ci-go`,
+  `ci-web` or `ci-images` so both gates run them. Pin Go and tool versions in module
   manifests, and keep tool dependencies out of the application module.
 - `just lint` enforces GoDoc and error, context, resource, security, and structured
   logging checks through the pinned golangci-lint configuration. Do not add

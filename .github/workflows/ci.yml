@@ -20,8 +20,20 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
-    name: Go CI
+  suite:
+    name: just ci-${{ matrix.suite }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Give each suite its own Go cache so the first job to finish
+        # cannot populate the other jobs' caches with unrelated builds.
+        include:
+          - suite: go
+            dependencies: tools/**/go.sum
+          - suite: web
+            dependencies: tools/_web/package-lock.json
+          - suite: images
+            dependencies: Dockerfile.preview
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -36,8 +48,9 @@ jobs:
           cache-dependency-path: |
             go.mod
             go.sum
-            tools/**/go.sum
+            ${{ matrix.dependencies }}
       - name: Set up Node for browser checks
+        if: matrix.suite == 'web'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: tools/_web/.node-version
@@ -48,15 +61,27 @@ jobs:
         with:
           just-version: '1.58.0'
       - name: Enable arm64 execution for image tests
+        if: matrix.suite == 'images'
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         with:
           platforms: arm64
-      - name: Run local CI gate
-        run: just ci
+      - run: just ci-${{ matrix.suite }}
       - name: Upload coverage
+        if: matrix.suite == 'go'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage
           path: coverage.out
           if-no-files-found: error
           retention-days: 14
+
+  # Keep the required check stable and fail it if a suite fails or skips.
+  check:
+    name: Go CI
+    needs: suite
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all suites to pass
+        run: test "${{ needs.suite.result }}" = success

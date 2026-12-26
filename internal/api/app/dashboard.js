@@ -19,14 +19,11 @@ function registrationLabel(lamp) {
   return join(lamp.state === 'soon' && 'Due soon', 'Renew by ' + date);
 }
 
-function lampButton(lamp, active, select) {
+function lampButton(lamp, select) {
   const button = element('button', null, 'lamp');
   button.dataset.key = lamp.key;
   button.dataset.state = lamp.state;
-  if (lamp.rules) {
-    button.setAttribute('aria-pressed', String(active));
-    button.setAttribute('aria-controls', 'reminders');
-  }
+  if (lamp.rules) button.setAttribute('aria-controls', 'reminders');
   button.title = lamp.key === 'registration' ? join('Vehicle registration', registrationLabel(lamp)) :
     join(lamp.label, states[lamp.state]);
   if (lamp.state === 'unknown' && lamp.rules && !lamp.rules.some(missingHistory)) {
@@ -232,6 +229,13 @@ export function dashboard(vehicle, view, role) {
   showOpenWork(view, timeline);
   lampFormat(panel);
 
+  function showSelection() {
+    for (const lamp of panel.querySelectorAll('[aria-controls=reminders]')) {
+      lamp.setAttribute('aria-pressed', String(lamp.dataset.key === selected));
+    }
+    serviceRows(groups, rows, selected, !projection.hidden);
+  }
+
   function select(key) {
     if (key === 'registration') {
       location.href = $('#coverage').href;
@@ -246,15 +250,22 @@ export function dashboard(vehicle, view, role) {
       return;
     }
     selected = selected === key ? null : key;
-    render();
-    if (key && key !== 'all') panel.querySelector('[data-key="' + key + '"]').focus({preventScroll: true});
-    else $('#show-services').focus({preventScroll: true});
+    showSelection();
+    if (key === 'all') return;
+    if (selected) {
+      $('#service-title').focus({preventScroll: true});
+      $('.service-selection').scrollIntoView({block: 'nearest'});
+    } else {
+      const lamp = panel.querySelector('[data-key="' + key + '"]');
+      lamp.focus({preventScroll: true});
+      lamp.scrollIntoView({block: 'nearest'});
+    }
   }
 
   function render() {
     const focus = panel.contains(document.activeElement) && document.activeElement.dataset.key;
     if (selected && selected !== 'all' && !groups.some(item => item.key === selected)) selected = null;
-    const buttons = groups.map(lamp => lampButton(lamp, lamp.key === selected, select));
+    const buttons = groups.map(lamp => lampButton(lamp, select));
     panel.replaceChildren(...buttons);
     panel.hidden = toggle.hidden = $('#lamp-format').hidden = false;
     balanceLamps(panel);
@@ -269,7 +280,7 @@ export function dashboard(vehicle, view, role) {
       unknown && quantity(unknown) + ' unknown', renewal, view.open_work_count && count(view.open_work_count, 'open visit'),
       view.squawks.length && count(view.squawks.length, 'squawk'), calendar(view.as_of));
     setup.hidden = !canEdit(role) || !projection.hidden || !view.coverage_status;
-    serviceRows(groups, rows, selected, !projection.hidden);
+    showSelection();
   }
 
   function show(data) {
@@ -347,7 +358,7 @@ export function dashboard(vehicle, view, role) {
   distance.oninput = months.oninput = adjust;
   toggle.onclick = () => switchProjection(projection.hidden);
   $('#end-projection').onclick = () => switchProjection(false);
-  $('#show-services').onclick = () => select(selected ? null : 'all');
+  $('#show-services').onclick = () => select(selected || 'all');
   if (canEdit(role)) {
     serviceSetup(vehicle, view, () => groups.find(item => item.key === selected), () => {
       toggle.disabled = true;

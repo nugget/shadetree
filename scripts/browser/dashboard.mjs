@@ -3,6 +3,7 @@ import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, nav
 import {closeCrop, saveCrop, selectImage} from './controls.mjs';
 
 const brakes = '.lamp[data-key=brakes]';
+const oil = '.lamp[data-key=oil]';
 const battery = '.lamp[data-key=battery]';
 const plate = '.lamp[data-key=registration]';
 const squawk = '.lamp[data-key=squawk]';
@@ -158,10 +159,17 @@ async function checkProjection() {
   await click(battery);
   await text('.service-row[open]', 'Within first interval');
   await text('.service-row[open]', 'First interval ends at 13,000 mi');
-  await evaluate('document.querySelector(".lamp[data-key=oil]").focus()');
+  await evaluate('window.scrollTo(0, 0); document.querySelector(".lamp[data-key=oil]").focus()');
   await press('Enter', 13);
+  await visible('#service-title:focus-visible');
   await visible('.service-row[open] a[href^="/app/work/"]');
+  if (await evaluate('scrollY')) throw new Error('Selecting a visible service scrolled the dashboard');
   await checkPage('credited oil service');
+  await press('Tab', 9);
+  await visible('#show-services:focus-visible');
+  await press('Enter', 13);
+  await visible(oil + '[aria-pressed=false]:focus-visible');
+  await text('#service-title', 'Needs attention');
   await click('#look-ahead');
   await input('#distance', 1000);
   await text('#outlook', '13,000 mi');
@@ -422,6 +430,29 @@ async function checkCustomLamp() {
   await visible('.lamp[data-key=oil][data-state=unset]');
 }
 
+async function checkPhoneService() {
+  await visible('.compact ' + brakes);
+  await touch('touchStart', brakes);
+  await touch('touchEnd');
+  await text('#service-title:focus', 'Brakes');
+  await visible(brakes + '[aria-pressed=true]');
+  await text('.service-row[open]', '14,500 mi');
+  if (!await evaluate(`(() => {
+    const rect = css => document.querySelector(css).getBoundingClientRect();
+    const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
+    return rect('#service-title').top >= top && rect('.service-row[open]').bottom <= innerHeight;
+  })()`)) throw new Error('Phone service details outside the viewport');
+  await checkPage('phone service lamp');
+  await touch('touchStart', '#show-services');
+  await touch('touchEnd');
+  await visible(brakes + '[aria-pressed=false]:focus');
+  await text('#service-title', 'Needs attention');
+  if (!await evaluate(`document.activeElement.getBoundingClientRect().top >=
+    parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)`)) {
+    throw new Error('Overview left the selected lamp behind the header');
+  }
+}
+
 await run(async () => {
   await checkInitialReminders();
   const coupeURL = await evaluate('location.href');
@@ -437,11 +468,13 @@ await run(async () => {
   ]});
   await phone();
   await navigate(await evaluate('location.href'));
-  await visible('.compact ' + brakes);
-  await touch('touchStart', brakes);
-  await touch('touchEnd');
-  await text('#service-title', 'Brakes');
-  await checkPage('phone service lamp');
+  await checkPhoneService();
+  await click('#look-ahead');
+  await input('#distance', 2500);
+  await text('#outlook', '14,500 mi');
+  await checkPhoneService();
+  await click('#end-projection');
+  await visible(brakes + '[data-state=upcoming]');
   await touch('touchStart', squawk);
   await touch('touchEnd');
   await visible('#active-squawks:focus');

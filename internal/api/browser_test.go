@@ -98,7 +98,7 @@ func TestBrowserWorkflow(t *testing.T) {
 	}
 	selected := os.Getenv("SHADETREE_TEST_AREA")
 	ran := false
-	for _, area := range []string{"preferences", "timeline", "dashboard", "vehicle", "fillups", "media", "administration"} {
+	for _, area := range []string{"guest", "preferences", "timeline", "dashboard", "vehicle", "fillups", "media", "administration"} {
 		if selected != "" && selected != area {
 			continue
 		}
@@ -120,7 +120,7 @@ func browserArea(t *testing.T, area string) {
 		t.Fatal(err)
 	}
 	origin := "https://garage.example:" + port
-	b, db, _ := browserFixture(t, origin, testRenderer(t, nil))
+	b, db, _ := browserFixture(t, origin, testRenderer(t, nil), area == "guest")
 	site, err := passkey.New(origin)
 	if err != nil {
 		t.Fatal(err)

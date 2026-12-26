@@ -2,7 +2,7 @@ import {pagedList} from './records.js';
 import {onSave} from './forms.js';
 import {calendar, count} from './format.js';
 import {attachment, fileThumbnails, uploadOriginal} from './media.js';
-import {$, creator, element, Notice, read, setStatus, start} from './shell.js';
+import {canEdit, $, creator, element, Notice, read, setStatus, start} from './shell.js';
 import {selectedVehicle, thumbnail, vehicleModel} from './vehicles.js';
 import {fuelSummary, logLink} from './fuel.js';
 import {activityLoader, overview} from './overview.js';
@@ -124,7 +124,7 @@ start(async (user, preferences) => {
   banner.append(thumbnail(data, ''));
   $('#model').textContent = vehicleModel(data);
   const recentActivity = activityLoader(id);
-  if (user.role !== 'viewer') {
+  if (canEdit(user.role)) {
     const edit = $('#edit-vehicle');
     edit.href = location.pathname + '/edit';
     edit.hidden = false;

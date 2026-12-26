@@ -165,6 +165,7 @@
           </details>
         </div>
         <section class="panel stack album">
+          {{if .Guests}}<p>Anyone who can connect to this Shadetree server can download these photos.</p>{{end}}
           <div class="row">
             <h2>Photos <span class="muted" id="photo-count"></span></h2>
             <button type="button" class="quiet-action" id="more-photos">+ Add photos</button>

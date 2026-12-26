@@ -209,10 +209,56 @@ and additional copies made while reading the request or communicating
 with PostgreSQL. Concurrent transfers multiply that memory use. Each full
 database backup includes the originals.
 
-Clients need the public HTTPS URL and a browser session or a token. They need no private
+By default, fleet clients need the HTTPS URL and a browser session or a token. They need no private
 network access. The API ignores forwarded identity headers. The local
 `/shadetree health` command probes `GET /healthz` over loopback. It succeeds
 only when the running server can reach PostgreSQL.
+
+## Guest access
+
+**Anyone who can connect to this Shadetree server can read the entire fleet
+when guest access is enabled.** This includes API clients, even if you
+haven’t enabled the browser interface. Guests can see current restrictions,
+activity, VINs, locations, costs and technician names (including usernames
+when no display name exists). They can download original files with embedded
+metadata. There is no per-vehicle filtering or redaction. Review existing
+records and agree on what people can upload before enabling access.
+
+Guests can choose **Sign in** to make changes. Signing out returns to the
+guest view. Account settings, profile pictures, private installation settings
+and administrative operations still require authentication.
+
+Access is off by default. To enable it on a migrated installation, run the
+following commands with the [Compose helper](#fresh-compose-install).
+
+```sh
+archive exec -T shadetree /shadetree guest enable --acknowledge-unrestricted-reads
+export SHADETREE_GUEST_ACCESS=enabled
+archive up -d --wait
+```
+
+For other deployments run the same CLI command against the intended database
+and set `SHADETREE_GUEST_ACCESS=enabled` on the server process. Keep the
+setting in your deployment configuration across restarts. Both `start` and
+`serve` refuse to listen if the setting is enabled without database consent.
+An unset, empty or `disabled` setting keeps the fleet private. Other values
+are invalid. Verify that a fresh browser shows the guest notice and
+`GET /api/v1/vehicles` without credentials returns 200.
+
+To stop new guest reads immediately and keep the next startup private, run
+
+```sh
+archive exec -T shadetree /shadetree guest disable
+unset SHADETREE_GUEST_ACCESS
+archive up -d --wait
+```
+
+Verify that the same request returns 401. Revocation cannot recall downloads,
+open pages or transfers already authorized. Database backups include consent.
+Keep guest access disabled when restoring until you verify the data and
+intended audience. The application has only SELECT on the consent table
+during ordinary requests. The CLI needs permission to assume the database
+owner role. Protect the database credentials accordingly.
 
 ## Request failures
 

@@ -1,7 +1,7 @@
 import {onSave, runSave} from './forms.js';
 import {count as formatCount} from './format.js';
 import {startVehiclePage} from './vehicles.js';
-import {$, Notice, report, request, setStatus} from './shell.js';
+import {canEdit, $, Notice, report, request, setStatus} from './shell.js';
 import {describeFill, fuelSummary} from './fuel.js';
 import {openDraft} from './fill-draft.js';
 import {now, setupStop} from './fill-stop.js';
@@ -104,7 +104,7 @@ function saved(vehicle, draft) {
 }
 
 startVehiclePage(async (vehicle, user) => {
-  if (user.role === 'viewer') throw new Notice('Only members and administrators can log fillups.');
+  if (!canEdit(user.role)) throw new Notice('Only members and administrators can log fillups.');
   const form = $('#fillup');
   const fields = form.elements;
   const status = $('#fill-status');

@@ -64,7 +64,7 @@ func describeRoles(t *testing.T, raw jsontext.Value) jsontext.Value {
 		if route, ok := web[pattern]; ok {
 			role = route.minimum
 			delete(web, pattern)
-		} else if !role.Allows(store.Viewer) {
+		} else if !role.Allows(store.Guest) {
 			t.Fatalf("missing operation or role for %s", pattern)
 		}
 		var op documentedOperation
@@ -93,6 +93,9 @@ func describeRoles(t *testing.T, raw jsontext.Value) jsontext.Value {
 }
 
 func roleNote(role store.Role) string {
+	if role == store.Guest {
+		return "\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token."
+	}
 	if role == "" {
 		return ""
 	}
@@ -115,7 +118,9 @@ func expectedMinimum(pattern, input string) store.Role {
 		return store.Admin
 	case input != "", pattern == "GET /api/v1/about":
 		return store.Member
-	default:
+	case strings.HasPrefix(pattern, "GET /api/v1/me/"), pattern == "GET /api/v1/me", pattern == "GET "+settingsPath, strings.HasPrefix(pattern, "GET /api/v1/users/"):
 		return store.Viewer
+	default:
+		return store.Guest
 	}
 }

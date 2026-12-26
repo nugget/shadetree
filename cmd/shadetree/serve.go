@@ -91,6 +91,11 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string,
 	if err != nil {
 		return err
 	}
+	setting := getenv("SHADETREE_GUEST_ACCESS")
+	if setting != "" && setting != "disabled" && setting != "enabled" {
+		return errors.New("SHADETREE_GUEST_ACCESS must be enabled or disabled")
+	}
+	guests := setting == "enabled"
 	site, err := webSite(getenv)
 	if err != nil {
 		return err
@@ -124,6 +129,16 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string,
 	if err := store.CheckAccess(startup, db); err != nil {
 		return err
 	}
+	if guests {
+		ok, err := store.GuestAuthorized(startup, db)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return errors.New("guest access has not been authorized for this installation")
+		}
+		logger.WarnContext(ctx, "guest access enabled", "unrestricted_fleet_reads", true)
+	}
 	var lc net.ListenConfig
 	// Go's "tcp" listener can expose both families for a wildcard bind.
 	network := "tcp6"
@@ -136,7 +151,7 @@ func serve(ctx context.Context, logger *slog.Logger, getenv func(string) string,
 	}
 	cancel()
 	logger.InfoContext(ctx, "listening", "address", ln.Addr().String())
-	return runServer(ctx, ln, api.NewWithPreviews(db, logger, site, previews), logger)
+	return runServer(ctx, ln, api.NewWithPreviews(db, logger, site, previews, guests), logger)
 }
 
 // net/http diagnostics can include raw request details and panic values.

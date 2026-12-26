@@ -59,7 +59,7 @@ func historyWithPreviews(t *testing.T, previews *preview.Client) (http.Handler, 
 	if err := store.CheckAccess(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	return NewWithPreviews(db, logger, nil, previews), owner, tech, editor
+	return NewWithPreviews(db, logger, nil, previews, false), owner, tech, editor
 }
 
 func createdID(t *testing.T, h http.Handler, collection, token, key, body string) string {

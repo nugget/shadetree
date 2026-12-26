@@ -20,6 +20,7 @@
   </div>
   {{template "image-editor"}}
   <form class="panel stack" id="upload" hidden>
+    {{if .Guests}}<p>Anyone who can connect to this Shadetree server can download these files.</p>{{end}}
     <p class="muted">Attach photos, scans or exports to this vehicle. Files stay intact. Uploading an export does not create fuel or service records.</p>
     <label>Files (128 MiB each)<input type="file" multiple required name="files"></label>
     <div class="fields">

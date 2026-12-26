@@ -1,0 +1,34 @@
+import {checkPage, click, coupe, evaluate, profile, run, text, visible} from './driver.mjs';
+
+await run(async () => {
+  await text('#guests', 'Anyone who can connect');
+  await profile('#logout');
+  await visible('#guest-signin');
+  await visible('#vehicles .thumb img');
+  await checkPage('guest fleet');
+  await coupe();
+  await visible('.service-panel');
+  if (await evaluate('document.querySelector("#write:not([hidden]), #attach:not([hidden]), #edit-vehicle:not([hidden]), #log-fillup:not([hidden]), #manage-services:not([hidden])") !== null')) {
+    throw new Error('Guest offered a write');
+  }
+  await checkPage('guest vehicle');
+  await click('#schedule-link');
+  await text('#rules', 'Brake inspection');
+  if (await evaluate('document.querySelector("#rules button, #add-rule:not([hidden])") !== null')) {
+    throw new Error('Guest offered an interval edit');
+  }
+  await checkPage('guest service schedule');
+  await click('a[href="/app/services"]');
+  await text('#catalog', 'Oil and filter');
+  if (await evaluate('document.querySelector("#catalog button, #add-service:not([hidden])") !== null')) {
+    throw new Error('Guest offered a service edit');
+  }
+  await checkPage('guest service catalog');
+  await click('#return-schedule');
+  await click('#vehicle-link');
+  await visible('.service-panel');
+  await click('#guest-signin');
+  await visible('#personal');
+  await click('form button');
+  await visible('#edit-vehicle');
+});

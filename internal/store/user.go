@@ -16,6 +16,8 @@ import (
 type Role string
 
 const (
+	// Guest permits only designated fleet reads. It cannot be assigned to an account.
+	Guest Role = "guest"
 	// Viewer can read the entire fleet, including original files, and
 	// change the account's own preferences and profile picture.
 	Viewer Role = "viewer"
@@ -29,6 +31,8 @@ const (
 // Unknown roles on either side always deny access.
 func (r Role) Allows(minimum Role) bool {
 	switch minimum {
+	case Guest:
+		return r == Guest || r.Allows(Viewer)
 	case Viewer:
 		return r == Viewer || r == Member || r == Admin
 	case Member:
@@ -40,7 +44,7 @@ func (r Role) Allows(minimum Role) bool {
 	}
 }
 
-// Actor is the local account behind a request. Permissions belong to the
+// Actor identifies a local account or a virtual [Guest] with an invalid ID. Permissions belong to the
 // account and must be resolved again on each request.
 type Actor struct {
 	ID   pgtype.UUID

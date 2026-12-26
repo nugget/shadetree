@@ -24,6 +24,7 @@ type documentedOperation struct {
 	Parameters  jsontext.Value            `json:"parameters,omitzero"`
 	RequestBody jsontext.Value            `json:"requestBody,omitzero"`
 	Responses   map[string]jsontext.Value `json:"responses"`
+	Security    jsontext.Value            `json:"security,omitzero"`
 }
 
 // Keep the hand-written path order in the explorer. Rewrite only operation
@@ -61,10 +62,11 @@ func describeRoles(t *testing.T, raw jsontext.Value) jsontext.Value {
 			continue
 		}
 		role := routes[pattern].minimum
-		if route, ok := web[pattern]; ok {
+		route, browser := web[pattern]
+		if browser {
 			role = route.minimum
 			delete(web, pattern)
-		} else if !role.Allows(store.Viewer) {
+		} else if !role.Allows(store.Guest) {
 			t.Fatalf("missing operation or role for %s", pattern)
 		}
 		var op documentedOperation
@@ -75,6 +77,13 @@ func describeRoles(t *testing.T, raw jsontext.Value) jsontext.Value {
 			t.Fatalf("missing responses for %s", pattern)
 		}
 		op.setRole(role)
+		if !browser {
+			// Account-only operations inherit the document's security requirements.
+			op.Security = nil
+			if role == store.Guest {
+				op.Security = jsontext.Value(`[{"bearer":[]},{"session":[],"sessionID":[]},{}]`)
+			}
+		}
 		if err := json.MarshalEncode(enc, op, json.Deterministic(true)); err != nil {
 			t.Fatal(err)
 		}
@@ -93,6 +102,9 @@ func describeRoles(t *testing.T, raw jsontext.Value) jsontext.Value {
 }
 
 func roleNote(role store.Role) string {
+	if role == store.Guest {
+		return "\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token."
+	}
 	if role == "" {
 		return ""
 	}
@@ -115,7 +127,9 @@ func expectedMinimum(pattern, input string) store.Role {
 		return store.Admin
 	case input != "", pattern == "GET /api/v1/about":
 		return store.Member
-	default:
+	case strings.HasPrefix(pattern, "GET /api/v1/me/"), pattern == "GET /api/v1/me", pattern == "GET "+settingsPath, strings.HasPrefix(pattern, "GET /api/v1/users/"):
 		return store.Viewer
+	default:
+		return store.Guest
 	}
 }

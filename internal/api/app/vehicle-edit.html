@@ -114,7 +114,7 @@
         </section>
         <section class="stack" id="appearance" hidden>
           <h2>Appearance</h2>
-          <p class="muted">Everyone in the workshop sees the same color and thumbnail.</p>
+          <p class="muted">{{if .Guests}}Anyone who can connect to this Shadetree server can see this thumbnail.{{else}}Everyone in the workshop sees the same color and thumbnail.{{end}}</p>
           <div>
             <label for="display_color" id="display_color-label">Display color</label>
             {{template "color" "display_color"}}

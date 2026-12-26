@@ -164,6 +164,11 @@ commit messages, pull requests, issues, and release notes.
   reverse proxy without publishing the HTTP port. Keep `/healthz` local
   to the server. Use one application pool for
   authentication and archive operations. All roles read the shared fleet.
+  Guest access requires both explicit server opt-in and current database
+  consent. Only the CLI may change consent. Keep guests virtual and restrict
+  them to designated fleet reads. Never retry failed credentials as a guest.
+  Guest browser requests omit credentials. Keep account and settings routes
+  protected and show the guest access warning to signed-in users too.
   Members and administrators also create and edit records. Reserve
   destructive actions for administrators. Authorize before parsing input
   or replaying a receipt. Use only

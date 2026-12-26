@@ -3,7 +3,7 @@ import {onSave} from './forms.js';
 import {due, missingHistory} from './indicators.js';
 import {field} from './records.js';
 import {serviceBadge, serviceDraft, vehicleSchedules} from './service-editor.js';
-import {$, element, Notice, pageAction, pageSignal, read, sectionLoader, setStatus} from './shell.js';
+import {canEdit, $, element, Notice, pageAction, pageSignal, read, sectionLoader, setStatus} from './shell.js';
 import {startVehiclePage} from './vehicles.js';
 
 const add = $('#add-rule');
@@ -171,7 +171,7 @@ function match({rule, service, reminder}) {
 }
 
 startVehiclePage(async (vehicle, user) => {
-  const edit = user.role !== 'viewer' && ruleEditor(vehicle, () => load());
+  const edit = canEdit(user.role) && ruleEditor(vehicle, () => load());
   let rows;
   function render() {
     const matches = rows.filter(match);

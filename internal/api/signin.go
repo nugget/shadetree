@@ -32,17 +32,17 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 	profile := s.appPage("app/sections.html", "app/personal.html", "app/profile.html", "app/image.html")
 	identity := s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/identity.html", "app/color.html", "app/image.html")
 	routes := map[string]http.HandlerFunc{
-		"/{$}":                       s.appPage("app/fleet.html"),
-		"/api/v1/auth/{$}":           s.browserPage("signin/index.html", "signin/form.html"),
-		"/app/services":              s.appPage("app/services.html", "app/image.html"),
-		"/app/vehicle/{id}/schedule": s.appPage("app/schedule.html"),
-		"/app/vehicle/{id}":          s.appPage("app/vehicle.html", "app/service-setup.html", "app/image.html", "app/fuel.html"),
+		"/{$}":                       s.guestPage("app/fleet.html"),
+		"/api/v1/auth/{$}":           s.browserPage(false, "signin/index.html", "signin/form.html"),
+		"/app/services":              s.guestPage("app/services.html", "app/image.html"),
+		"/app/vehicle/{id}/schedule": s.guestPage("app/schedule.html"),
+		"/app/vehicle/{id}":          s.guestPage("app/vehicle.html", "app/service-setup.html", "app/image.html", "app/fuel.html"),
 		"/app/vehicle/{id}/edit":     s.appPage("app/vehicle-edit.html", "app/color.html", "app/image.html"),
-		"/app/vehicle/{id}/timeline": s.appPage("app/timeline.html"),
-		"/app/vehicle/{id}/fuel":     s.appPage("app/fuel-history.html", "app/fuel.html"),
+		"/app/vehicle/{id}/timeline": s.guestPage("app/timeline.html"),
+		"/app/vehicle/{id}/fuel":     s.guestPage("app/fuel-history.html", "app/fuel.html"),
 		"/app/vehicle/{id}/fuel/new": s.appPage("app/fillup.html", "app/fuel.html"),
-		"/app/work/{id}":             s.appPage("app/work.html"),
-		"/app/media/{id}":            s.appPage("app/file.html"),
+		"/app/work/{id}":             s.guestPage("app/work.html"),
+		"/app/media/{id}":            s.guestPage("app/file.html"),
 		"/app/about":                 s.appPage("app/about.html"),
 		"/app/preferences":           profile,
 		"/app/preferences/profile":   profile,
@@ -81,7 +81,16 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 }
 
 func (s server) appPage(files ...string) http.HandlerFunc {
-	return s.browserPage(append([]string{"app/layout.html", "app/components.html", "app/icons.html", "signin/form.html"}, files...)...)
+	return s.browserPage(false, appTemplates(files)...)
+}
+
+// Only pages that can render without an account may skip the sign-in form.
+func (s server) guestPage(files ...string) http.HandlerFunc {
+	return s.browserPage(true, appTemplates(files)...)
+}
+
+func appTemplates(files []string) []string {
+	return append([]string{"app/layout.html", "app/components.html", "app/icons.html", "signin/form.html"}, files...)
 }
 
 func browserAsset(path, contentType string) http.HandlerFunc {
@@ -94,7 +103,7 @@ func browserAsset(path, contentType string) http.HandlerFunc {
 
 // A page navigation carries no session ID. Render only public identity here.
 // Each page loads its data through the same protected API as other clients.
-func (s server) browserPage(files ...string) http.HandlerFunc {
+func (s server) browserPage(guestPage bool, files ...string) http.HandlerFunc {
 	policy := referencePolicy
 	if slices.Contains(files, "app/fillup.html") {
 		policy = mapPolicy
@@ -112,7 +121,19 @@ func (s server) browserPage(files ...string) http.HandlerFunc {
 		}
 		staticHeaders(w, "text/html; charset=utf-8", policy)
 		w.Header().Set("Cache-Control", "no-store")
-		if err := page.Execute(w, publicSite(v)); err != nil {
+		data := struct {
+			publicIdentity
+			Guests    bool
+			GuestPage bool
+		}{publicIdentity: publicSite(v), GuestPage: guestPage}
+		if s.guests {
+			data.Guests, err = store.GuestAuthorized(r.Context(), s.db)
+			if err != nil {
+				s.databaseError(w, r, "check_guest_access", err)
+				return
+			}
+		}
+		if err := page.Execute(w, data); err != nil {
 			s.requestLogger(r.Context()).ErrorContext(r.Context(), "write browser page failed")
 		}
 	})

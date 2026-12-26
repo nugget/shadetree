@@ -1,5 +1,6 @@
 // The test server selects exactly one workflow for this disposable profile.
 const workflows = {
+  guest: () => import('./guest.mjs'),
   preferences: () => import('./preferences.mjs'),
   dashboard: () => import('./dashboard.mjs'),
   services: () => import('./services.mjs'),

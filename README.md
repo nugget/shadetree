@@ -25,6 +25,11 @@ have read-only access to the archive. Members can add and correct records.
 Administrators can also manage accounts and withdraw records. There are
 no per-vehicle permissions.
 
+By default, fleet access requires an account. With [guest access](docs/install.md#guest-access),
+anyone who can connect to this Shadetree server can check current vehicle
+status, follow activity and download original files without signing in.
+Only enable it if you can share the entire fleet with that audience.
+
 ### What you can do in the browser
 
 - **Check a vehicle.** See its odometer, distance since acquisition when

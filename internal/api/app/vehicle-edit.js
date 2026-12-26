@@ -1,4 +1,4 @@
-import {$, creator, displayImage, element, Notice, pageSignal, read, request, sectionLoader, setStatus} from './shell.js';
+import {canEdit, $, creator, displayImage, element, Notice, pageSignal, read, request, sectionLoader, setStatus} from './shell.js';
 import {describeVehicle, startVehiclePage, vehicleModel} from './vehicles.js';
 import {colorField} from './color.js';
 import {imagePicker} from './image.js';
@@ -211,7 +211,7 @@ function editor(vehicle, path, profile) {
 }
 
 startVehiclePage((vehicle, user) => {
-  if (user.role === 'viewer') throw new Notice('Only members and administrators can edit vehicles.');
+  if (!canEdit(user.role)) throw new Notice('Only members and administrators can edit vehicles.');
   const path = 'vehicles/' + vehicle.id;
   return sectionLoader($('#profile-status'), 'vehicle details', () => read(path),
     profile => editor(vehicle, path, profile))();

@@ -2,7 +2,7 @@ import {count} from './format.js';
 import {onSave, runSave} from './forms.js';
 import {labels} from './indicators.js';
 import {serviceBadge, serviceDraft, symbolInput} from './service-editor.js';
-import {$, element, Notice, pageAction, pageSignal, read, rememberedContext, request, sectionLoader, setStatus} from './shell.js';
+import {canEdit, $, element, Notice, pageAction, pageSignal, read, rememberedContext, request, sectionLoader, setStatus} from './shell.js';
 import {startWithPicker} from './vehicles.js';
 
 const search = $('#search');
@@ -106,7 +106,7 @@ startWithPicker(async user => {
     link.textContent = 'Back to service schedule';
     link.hidden = false;
   }
-  const edit = user.role !== 'viewer' && serviceEditor(user, () => load());
+  const edit = canEdit(user.role) && serviceEditor(user, () => load());
   let services;
   function render() {
     const needle = search.value.trim().toLowerCase();

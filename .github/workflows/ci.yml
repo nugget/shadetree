@@ -29,7 +29,6 @@ jobs:
         # cannot populate the other jobs' caches with unrelated builds.
         include:
           - suite: go
-            dependencies: tools/**/go.sum
           - suite: web
             dependencies: tools/_web/package-lock.json
           - suite: images
@@ -42,13 +41,37 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Go
+        id: go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+          cache: ${{ matrix.suite != 'go' }}
           cache-dependency-path: |
             go.mod
             go.sum
             ${{ matrix.dependencies }}
+      - name: Cache Go modules
+        if: matrix.suite == 'go'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.go.outputs.GOMODCACHE }}
+          key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum', 'tools/**/go.mod', 'tools/**/go.sum') }}
+      - name: Select daily build cache
+        if: matrix.suite == 'go'
+        id: build
+        run: |
+          echo "day=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+          echo "GOLANGCI_LINT_CACHE=$RUNNER_TEMP/golangci-lint" >> "$GITHUB_ENV"
+      - name: Restore Go builds and lint analysis
+        if: matrix.suite == 'go'
+        id: analysis
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: &build-paths |
+            ${{ steps.go.outputs.GOCACHE }}
+            ${{ runner.temp }}/golangci-lint
+          key: builds-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-${{ steps.build.outputs.day }}
+          restore-keys: builds-${{ runner.os }}-${{ runner.arch }}-${{ steps.go.outputs.go-version }}-
       - name: Set up Node for browser checks
         if: matrix.suite == 'web'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -74,6 +97,15 @@ jobs:
           path: coverage.out
           if-no-files-found: error
           retention-days: 14
+      # Only the first successful main push of the UTC day writes a snapshot.
+      - name: Save Go builds and lint analysis
+        if: >-
+          matrix.suite == 'go' && github.event_name == 'push' &&
+          github.ref == 'refs/heads/main' && steps.analysis.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: *build-paths
+          key: ${{ steps.analysis.outputs.cache-primary-key }}
 
   # Keep the required check stable and fail it if a suite fails or skips.
   check:

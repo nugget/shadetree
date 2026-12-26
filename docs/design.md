@@ -1953,6 +1953,12 @@ and Go checks, `just ci-web` for web and browser tests, and `just ci-images`
 for container and renderer checks. The required **Go CI** check waits for
 all three groups to pass.
 
+The Go job caches module downloads by manifest and checksum. It restores
+the latest build and lint cache for the runner platform and Go version.
+The first successful Go job on a main push each UTC day saves a snapshot.
+Pull requests reuse it without uploading another build cache. Race and
+browser tests still run on every invocation.
+
 The gate checks formatting,
 module consistency, lint, vet, race tests, coverage generation, known
 vulnerabilities, pure Go builds for Linux amd64 and arm64, both images

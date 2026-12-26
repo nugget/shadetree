@@ -102,8 +102,9 @@
   }
   .projection p:last-child { font-weight: var(--medium); font-size: var(--small); }
   .vehicle-activity { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .service-panel, .recent { gap: var(--gap); }
-  .service-panel > .row, .recent > .row { min-height: var(--touch); margin-block: -.5rem; }
+  .service-panel, .service-selection, .recent { gap: var(--gap); }
+  .service-selection { scroll-margin-block: var(--space); }
+  .service-selection > .row, .recent > .row { min-height: var(--touch); margin-block: -.5rem; }
   .active-reports { border-block: 1px solid var(--line); padding-block: var(--space); gap: var(--tight); }
   .active-reports:focus { position: relative; isolation: isolate; outline: none; }
   .active-reports:focus-visible h3 {

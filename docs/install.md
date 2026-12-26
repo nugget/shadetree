@@ -586,7 +586,10 @@ vehicle's display color briefly highlights the list. A single report
 opens automatically to show its notes and decisions. With no active reports,
 the lamp opens the vehicle's squawk history.
 
-Select a service lamp for its reminders, limits and credited work.
+Select a service lamp to bring its reminders, limits and credited work
+into view. Choose **Overview** to return to that lamp and restore the
+**Needs attention** list.
+
 Solid amber means the service is due or overdue. Amber with a **?** means
 the records leave a deadline unknown. The summary
 counts these gaps separately from services due. A service lamp stays dark

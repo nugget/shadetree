@@ -44,9 +44,10 @@ Only enable it if you can share the entire fleet with that audience.
 - **Plan service.** A solid amber service lamp means work is due. An amber
   question mark flags incomplete history. On a new vehicle, the lamp stays
   dark while age and mileage are within the first interval.
-  Select a [dashboard lamp](docs/install.md#vehicle-history)
-  to check the deadline and the work that set it. Try **Look ahead** to
-  see what a 2,500-mile trip would bring due. The license plate lights
+  Select a [service lamp](docs/install.md#vehicle-history)
+  to see the deadline and the work that set it. Choose **Overview**
+  to return to that lamp. Try **Look ahead** to see what a 2,500-mile
+  trip would bring due. The license plate lights
   when registration renewal approaches, even before you set any service
   intervals. Select it to see the registration history.
 - **Manage service intervals.** Choose a name and dashboard symbol in the

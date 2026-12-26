@@ -12,6 +12,21 @@ await run(async () => {
     throw new Error('Guest offered a write');
   }
   await checkPage('guest vehicle');
+  await click('#schedule-link');
+  await text('#rules', 'Brake inspection');
+  if (await evaluate('document.querySelector("#rules button, #add-rule:not([hidden])") !== null')) {
+    throw new Error('Guest offered an interval edit');
+  }
+  await checkPage('guest service schedule');
+  await click('a[href="/app/services"]');
+  await text('#catalog', 'Oil and filter');
+  if (await evaluate('document.querySelector("#catalog button, #add-service:not([hidden])") !== null')) {
+    throw new Error('Guest offered a service edit');
+  }
+  await checkPage('guest service catalog');
+  await click('#return-schedule');
+  await click('#vehicle-link');
+  await visible('.service-panel');
   await click('#guest-signin');
   await visible('#personal');
   await click('form button');

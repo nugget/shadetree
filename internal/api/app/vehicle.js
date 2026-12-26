@@ -123,6 +123,7 @@ start(async (user, preferences) => {
   $('#active-squawks').style.setProperty('--vehicle-color', data.display_color || '');
   banner.append(thumbnail(data, ''));
   $('#model').textContent = vehicleModel(data);
+  $('#schedule-link').href = location.pathname + '/schedule';
   const recentActivity = activityLoader(id);
   if (canEdit(user.role)) {
     const edit = $('#edit-vehicle');

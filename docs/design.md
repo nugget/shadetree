@@ -1322,7 +1322,10 @@ quoted ETag in `If-Match`. After a change, read it again for the new tag.
 
 GET `/services`, `/workshops` or `/technicians` for `entries` ordered
 by name and ID. Use the ID to link a record. An `inactive` entry still
-identifies earlier work. New links require active entries.
+identifies earlier work. New links require active entries. Active service
+entries include the description and dashboard symbol when present. A
+retired service exposes only its ID, name and inactive status. Fetch the
+individual record and its ETag before editing.
 
 POST a `name` and optional `description` to `/services` for work the
 site wants to track. POST a `name` and optional `notes` to `/workshops`
@@ -1541,6 +1544,12 @@ the active fleet. Each enabled rule produces a reminder unless the service
 has retired or its one-time milestone is complete. Reading this list never
 creates a squawk. To request work, [file a squawk](#squawks) with
 `origin` set to `schedule`.
+
+The workshop catalog at `/app/services` manages service definitions.
+The vehicle schedule at `/app/vehicle/{id}/schedule` lists all retained
+rules. Match reminders to rules by schedule ID. Several rules can refer
+to the same service. A rule without a reminder has no computed deadline
+to display. Keep disabled rules and retired service names visible.
 
 ### Define a vehicle rule
 

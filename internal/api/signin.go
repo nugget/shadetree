@@ -34,6 +34,8 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 	routes := map[string]http.HandlerFunc{
 		"/{$}":                       s.guestPage("app/fleet.html"),
 		"/api/v1/auth/{$}":           s.browserPage(false, "signin/index.html", "signin/form.html"),
+		"/app/services":              s.guestPage("app/services.html", "app/image.html"),
+		"/app/vehicle/{id}/schedule": s.guestPage("app/schedule.html"),
 		"/app/vehicle/{id}":          s.guestPage("app/vehicle.html", "app/service-setup.html", "app/image.html", "app/fuel.html"),
 		"/app/vehicle/{id}/edit":     s.appPage("app/vehicle-edit.html", "app/color.html", "app/image.html"),
 		"/app/vehicle/{id}/timeline": s.guestPage("app/timeline.html"),
@@ -61,12 +63,13 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 	for _, section := range []string{"contact", "defaults"} {
 		routes["/app/settings/"+section] = s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/"+section+".html")
 	}
-	for _, name := range []string{"styles", "dashboard", "work", "activity", "fuel", "picker", "settings"} {
+	for _, name := range []string{"styles", "dashboard", "services", "work", "activity", "fuel", "picker", "settings"} {
 		path := "app/" + name + ".css"
 		routes["/"+path] = browserAsset(path, "text/css")
 	}
 	for _, name := range []string{
-		"forms", "format", "records", "session", "shell", "vehicles", "picker", "fleet", "vehicle", "vehicle-edit", "dashboard", "indicators", "service-setup", "activity", "overview", "timeline", "work", "file", "reader", "media", "personal", "profile",
+		"forms", "format", "records", "session", "shell", "vehicles", "picker", "fleet", "vehicle", "vehicle-edit", "dashboard", "indicators", "service-setup", "service-editor", "services", "schedule",
+		"activity", "overview", "timeline", "work", "file", "reader", "media", "personal", "profile",
 		"appearance", "preferences", "vehicle-order", "order", "reorder", "accounts", "about", "settings", "color", "image",
 		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map",
 		"fill-distance", "street-map", "fill-checks", "fill-trip",

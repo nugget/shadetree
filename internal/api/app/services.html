@@ -1,0 +1,56 @@
+{{define "title"}}Service catalog{{end}}
+{{define "styles"}}
+<link rel="stylesheet" href="/app/dashboard.css">
+<link rel="stylesheet" href="/app/services.css">
+{{end}}
+{{define "module"}}<script type="module" src="/app/services.js"></script>{{end}}
+{{define "content"}}
+<div class="stack compact-status">
+  <nav class="actions trail" aria-label="Breadcrumb">
+    <a href="/">Fleet</a>{{template "icon-next"}}<span aria-current="page">Service catalog</span>
+  </nav>
+  <div class="row">
+    <div>
+      <h1>Service catalog</h1>
+      <p class="muted">Names and dashboard symbols are shared across the fleet. Set intervals on each vehicle.</p>
+    </div>
+    <div class="actions">
+      <a id="return-schedule" hidden></a>
+      <button id="add-service" class="primary" aria-haspopup="dialog" hidden>Add service</button>
+    </div>
+  </div>
+  <p id="saved" role="status"></p>
+  <div class="panel stack service-list" hidden>
+    <div class="row">
+      <div class="actions list-controls">
+        <label><span class="sr-only">Search services</span><input id="search" type="search" placeholder="Search services"></label>
+        <label><span class="sr-only">Service status</span><select id="filter">
+          <option value="active">Active</option><option value="retired">Retired</option><option value="all">All services</option>
+        </select></label>
+      </div>
+      <p id="results" class="muted" aria-live="polite"></p>
+    </div>
+    <div id="catalog"></div>
+  </div>
+  <p id="list-status" role="status"></p>
+  {{template "dashboard-icons"}}
+  {{template "image-editor"}}
+  <dialog id="edit-service" class="compact-status" aria-labelledby="service-title">
+    <form class="stack">
+      <h2 id="service-title">Add service</h2>
+      <label>Service name<input name="name" required autofocus></label>
+      <label>Description<textarea name="description" rows="3"></textarea></label>
+      {{template "service-symbol"}}
+      <p role="status"></p>
+      <button type="button" id="discard-draft" hidden>Discard unconfirmed entry</button>
+      <div class="row">
+        <button type="button" id="retire" hidden>Retire service</button>
+        <div class="actions">
+          <button type="button" id="cancel">Cancel</button>
+          <button class="primary">Save service</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+</div>
+{{end}}

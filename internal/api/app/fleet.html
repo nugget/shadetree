@@ -4,9 +4,12 @@
 <div class="stack">
   <div class="row">
     <h1>Fleet</h1>
-    <label><span class="sr-only">Vehicles</span>
-      <select id="fleet"><option value="active">Active vehicles</option><option value="retired">Retired vehicles</option></select>
-    </label>
+    <div class="actions">
+      <a class="button" href="/app/services">Service catalog</a>
+      <label><span class="sr-only">Vehicles</span>
+        <select id="fleet"><option value="active">Active vehicles</option><option value="retired">Retired vehicles</option></select>
+      </label>
+    </div>
   </div>
   <p role="status" id="fleet-status"></p>
   <div id="vehicles" class="tiles"></div>

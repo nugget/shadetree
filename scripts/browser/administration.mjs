@@ -274,6 +274,14 @@ async function viewer(invite) {
     throw new Error('Viewer write control');
   }
   const overview = await evaluate('location.href');
+  await click('#schedule-link');
+  await text('#results', '0 intervals');
+  if (!await evaluate(selector('#add-rule') + '.hidden')) throw new Error('Viewer can add an interval');
+  await click('a[href="/app/services"]');
+  await text('#catalog', 'Oil and filter');
+  if (await evaluate('document.querySelector("#catalog button, #add-service:not([hidden])") !== null')) {
+    throw new Error('Viewer can edit a workshop service');
+  }
   await navigate(overview + '/edit');
   await text('#status', 'Only members and administrators');
   if (!await evaluate(selector('#vehicle-editor') + '.hidden')) throw new Error('Viewer opened vehicle editor');

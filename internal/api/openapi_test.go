@@ -271,7 +271,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"GET " + schedulesPath + "/{id}":               get("ServiceSchedule"),
 		"PUT " + schedulesPath + "/{id}":               edit("ScheduleInput"),
 		"DELETE " + schedulesPath + "/{id}":            {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
-		"GET " + servicesPath:                          {success: "200", output: "Directory"},
+		"GET " + servicesPath:                          {success: "200", output: "ServiceDirectory"},
 		"GET " + shopsPath:                             {success: "200", output: "Directory"},
 		"GET " + crewPath:                              {success: "200", output: "Directory"},
 		"GET " + squawkPath:                            {success: "200", output: "SquawkQueue"},

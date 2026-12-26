@@ -48,8 +48,11 @@ Only enable it if you can share the entire fleet with that audience.
   to check the deadline and the work that set it. Try **Look ahead** to
   see what a 2,500-mile trip would bring due. The license plate lights
   when registration renewal approaches, even before you set any service
-  intervals. Select it to see the registration history. Members can add services,
-  choose workshop symbols and set a rolling interval on each car.
+  intervals. Select it to see the registration history.
+- **Manage service intervals.** Choose a name and dashboard symbol in the
+  [workshop catalog](docs/install.md#managing-service-schedules). Keep factory
+  and owner intervals side by side on each vehicle. Check the next target
+  and the visit that set it, or disable a rule while keeping its notes.
 - **Find the evidence.** [Filter the timeline](docs/install.md#vehicle-history)
   by year or record type. Open a shop visit to see the work, measurements,
   costs and attached files together. [Photo and PDF previews](docs/install.md#photo-and-pdf-previews)
@@ -65,8 +68,7 @@ Only enable it if you can share the entire fleet with that audience.
 ### Where you still need the API
 
 Use the [interactive API reference](docs/install.md#interactive-api-reference)
-to create vehicles, enter shop visits, file squawks and set manufacturer
-schedules, first limits or fixed and one-time milestones.
+to create vehicles, enter shop visits, credit milestones and file squawks.
 You can plan a track weekend before choosing the cars, then
 record which cars and trailers went. The same event appears in each
 listed vehicle's timeline. Use the API to see attendance, venue and
@@ -104,8 +106,8 @@ There is no in-place upgrade from that application.
 ## Roadmap
 
 The current milestone is a usable workshop in the browser. The vehicle
-dashboard, profile editor, service reminders, timeline, file viewer and fillup form use
-the same records as API clients.
+dashboard, profile editor, service catalog, schedules, timeline, file viewer
+and fillup form use the same records as API clients.
 Day-to-day use in the garage will guide which entry forms come next.
 Every workflow needs to preserve the original evidence, allow corrections
 and let you retry a save if the connection drops.

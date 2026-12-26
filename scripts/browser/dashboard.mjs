@@ -348,7 +348,7 @@ async function retryCreate(form, delivered) {
   await text(form + ' [role=status]', 'Could not confirm the save');
   await click('#close-setup');
   await click('#manage-services');
-  await visible('#discard-create');
+  await visible('#discard-draft');
   if (await evaluate('!!document.querySelector("#service-setup :is(input, select):enabled")')) {
     throw new Error('Unconfirmed creation can change before a retry');
   }

@@ -216,7 +216,7 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"PATCH /api/v1/registrations/{id}":        {store.Member, editRecord(s, store.ReassignRegistration)},
 		"DELETE /api/v1/registrations/{id}":       {store.Admin, withdrawRecord(s, store.WithdrawRegistration)},
 
-		"GET /api/v1/services":         {store.Guest, listRecords(s, services.List, directory)},
+		"GET /api/v1/services":         {store.Guest, listRecords(s, store.ServiceDirectory, serviceList)},
 		"POST /api/v1/services":        {store.Member, createRecord(s, services.Create)},
 		"GET /api/v1/services/{id}":    {store.Guest, readRecord(s, services.Get)},
 		"PUT /api/v1/services/{id}":    {store.Member, editRecord(s, services.Replace)},

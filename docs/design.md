@@ -1947,7 +1947,13 @@ optional workshop name and accent overrides there before replacing
 the local archive. The source URL is never an
 application or migration setting.
 
-`just ci` runs locally and in GitHub Actions. The gate checks formatting,
+`just ci` runs three groups in sequence locally. GitHub Actions runs the
+same recipes in parallel on separate runners. Run `just ci-go` for repository
+and Go checks, `just ci-web` for web and browser tests, and `just ci-images`
+for container and renderer checks. The required **Go CI** check waits for
+all three groups to pass.
+
+The gate checks formatting,
 module consistency, lint, vet, race tests, coverage generation, known
 vulnerabilities, pure Go builds for Linux amd64 and arm64, both images
 and native decoder tests on both architectures, and all three Compose
@@ -1960,8 +1966,7 @@ The browser and renderer checks require a passing result from
 `TestBrowserWorkflow` and `TestNativeRenderer`, respectively. A skipped
 test or an empty selection fails the gate.
 
-The same gate runs `just web-lint`, `just web-test` and `just browser-check`. Keep the
-required GitHub check named **Go CI**. The [web tools](../tools/_web)
+The web group runs `just web-lint`, `just web-test` and `just browser-check`. The [web tools](../tools/_web)
 live outside Go package discovery because npm packages can include Go
 files. ESLint checks browser and Node modules. Stylelint checks CSS syntax,
 ID selectors, SVG styling, color literals and custom property references.

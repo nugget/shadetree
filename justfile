@@ -437,5 +437,11 @@ build-check:
     CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=true -o dist/linux-amd64/ ./...
     CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=true -o dist/linux-arm64/ ./...
 
-# Identical full gate for developers and GitHub Actions.
-ci: check publish-check compose-check fmt-check mod-tidy-check mod-verify lint-config-check web-lint web-test vet lint test browser-check vuln build-check image-check preview-check
+# GitHub runs these groups on separate runners. Locally, share setup once.
+ci: ci-go ci-web ci-images
+
+ci-go: check publish-check compose-check fmt-check mod-tidy-check mod-verify lint-config-check vet lint test vuln build-check
+
+ci-web: web-lint web-test browser-check
+
+ci-images: image-check preview-check

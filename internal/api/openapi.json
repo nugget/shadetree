@@ -11376,7 +11376,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createVehicle",
@@ -11556,7 +11566,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceVehicle",
@@ -11731,7 +11751,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/odometer-readings": {
@@ -11897,7 +11927,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceReading",
@@ -12228,7 +12268,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/fuel-fills": {
@@ -12419,7 +12469,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/fuel-fills/{id}": {
@@ -12498,7 +12558,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceFill",
@@ -12831,7 +12901,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/wheel-sets": {
@@ -12878,7 +12958,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createWheelSet",
@@ -13038,7 +13128,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceWheelSet",
@@ -13236,7 +13336,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createWheel",
@@ -13398,7 +13508,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceWheel",
@@ -13596,7 +13716,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createTire",
@@ -13756,7 +13886,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceTire",
@@ -13954,7 +14094,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createTireMounting",
@@ -14116,7 +14266,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceTireMounting",
@@ -14351,7 +14511,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/wheel-changes": {
@@ -14529,7 +14699,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceWheelChange",
@@ -14768,7 +14948,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/tire-mileage": {
@@ -14815,7 +15005,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/tires/{id}/media-attachments": {
@@ -14900,7 +15100,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/vehicles/{id}/events": {
@@ -14984,7 +15194,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/events": {
@@ -15050,7 +15270,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createEvent",
@@ -15230,7 +15460,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceEvent",
@@ -15477,7 +15717,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/events/{id}/odometer-readings": {
@@ -15556,7 +15806,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/events/{id}/fuel-fills": {
@@ -15652,7 +15912,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/vehicles/{id}/expenses": {
@@ -15735,7 +16005,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/expenses": {
@@ -15911,7 +16191,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceExpense",
@@ -16240,7 +16530,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/vehicles/{id}/logbook-entries": {
@@ -16318,7 +16618,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/logbook-entries": {
@@ -16484,7 +16794,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceLogbookEntry",
@@ -16806,7 +17126,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/registrations": {
@@ -16984,7 +17314,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceRegistration",
@@ -17270,7 +17610,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createService",
@@ -17432,7 +17782,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceService",
@@ -17626,7 +17986,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createWorkshop",
@@ -17786,7 +18156,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceWorkshop",
@@ -17980,7 +18360,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/users/{id}/picture": {
@@ -18100,7 +18490,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createSquawk",
@@ -18278,7 +18678,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/squawks/{id}": {
@@ -18353,7 +18763,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceSquawk",
@@ -18703,7 +19123,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/vehicles/{id}/service-credits": {
@@ -18783,7 +19213,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/work-records": {
@@ -18968,7 +19408,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/work-records/{id}/measurement-sets": {
@@ -19076,7 +19526,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/work-records/{id}/squawks": {
@@ -19159,7 +19619,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/work-records/{id}/wheel-changes": {
@@ -19245,7 +19715,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/work-records/{id}/tire-mountings": {
@@ -19323,7 +19803,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/work-records/{id}": {
@@ -19397,7 +19887,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceWorkRecord",
@@ -19917,7 +20417,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceMetadata",
@@ -20129,7 +20639,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/media/{id}/thumbnail": {
@@ -20196,7 +20716,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/media/{id}/preview": {
@@ -20297,7 +20827,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/media-attachments": {
@@ -20461,7 +21001,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceAttachment",
@@ -20693,7 +21243,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/metrics": {
@@ -20748,7 +21308,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "post": {
         "operationId": "createMetric",
@@ -20910,7 +21480,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceMetric",
@@ -21164,7 +21744,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/measurement-sets": {
@@ -21384,7 +21974,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceMeasurementSet",
@@ -21858,7 +22458,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/vehicles/{id}/service-schedules": {
@@ -21940,7 +22550,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/service-schedules": {
@@ -22114,7 +22734,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       },
       "put": {
         "operationId": "replaceServiceSchedule",
@@ -23061,7 +23691,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     },
     "/vehicles/{id}/activity": {
@@ -23194,7 +23834,17 @@
           "503": {
             "$ref": "#/components/responses/Unavailable"
           }
-        }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
       }
     }
   }

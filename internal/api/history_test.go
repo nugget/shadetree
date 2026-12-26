@@ -10,7 +10,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/fuel"
 	"github.com/nugget/shadetree/internal/preview"
@@ -39,12 +38,10 @@ func historyFixture(t *testing.T) (http.Handler, *pgxpool.Pool, string, string) 
 func historyWithPreviews(t *testing.T, previews *preview.Client) (http.Handler, *pgxpool.Pool, string, string) {
 	t.Helper()
 	ctx := t.Context()
-	a := dbtest.NewArchive(t)
+	a := apiTemplate.Clone(t)
 	db := dbtest.OpenPool(t, a.AppURL)
 	logger := fixtureLogger(t)
-	if err := database.Migrate(ctx, db, logger); err != nil {
-		t.Fatal(err)
-	}
+
 	// Fixture dates use CURRENT_DATE to match the unset workshop's UTC day.
 	owner := dbtest.OpenPool(t, dbtest.WithSetting(t, a.OwnerURL, "TimeZone", "UTC"))
 	if _, err := owner.Exec(ctx, `INSERT INTO users(username) VALUES ('tech'),('editor');
@@ -52,17 +49,13 @@ func historyWithPreviews(t *testing.T, previews *preview.Client) (http.Handler, 
 		t.Fatal(err)
 	}
 	issue := func(name string) string {
-		_, token, err := store.IssueToken(ctx, db, name, "test", nil)
+		_, token, err := store.IssueToken(ctx, owner, name, "test", nil)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return token
 	}
 	tech, editor := issue("tech"), issue("editor")
-	control := dbtest.OpenPool(t, a.AdminURL)
-	if _, err := control.Exec(ctx, "REVOKE "+a.Owner+" FROM "+a.Login); err != nil {
-		t.Fatal(err)
-	}
 	if err := store.CheckAccess(ctx, db); err != nil {
 		t.Fatal(err)
 	}

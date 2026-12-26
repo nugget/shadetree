@@ -13,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nugget/shadetree/internal/auth"
-	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/database/dbtest"
 	"github.com/nugget/shadetree/internal/passkey"
 	"github.com/nugget/shadetree/internal/preview"
@@ -41,29 +40,23 @@ func webFixture(t *testing.T) (*browser, *pgxpool.Pool, string) {
 func browserFixture(t *testing.T, origin string, previews *preview.Client) (*browser, *pgxpool.Pool, string) {
 	t.Helper()
 	ctx := t.Context()
-	a := dbtest.NewArchive(t)
+	a := apiTemplate.Clone(t)
 	db := dbtest.OpenPool(t, a.AppURL)
 	owner := dbtest.OpenPool(t, a.OwnerURL)
 	logger := fixtureLogger(t)
-	if err := database.Migrate(ctx, db, logger); err != nil {
+
+	if _, err := store.AddUser(ctx, owner, "reader", store.Viewer); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.AddUser(ctx, db, "reader", store.Viewer); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := store.AddUser(ctx, db, "other", store.Admin); err != nil {
+	if _, err := store.AddUser(ctx, owner, "other", store.Admin); err != nil {
 		t.Fatal(err)
 	}
 	site, err := passkey.New(origin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	link, err := store.Provision(ctx, db, site, "reader", false)
+	link, err := store.Provision(ctx, owner, site, "reader", false)
 	if err != nil {
-		t.Fatal(err)
-	}
-	admin := dbtest.OpenPool(t, a.AdminURL)
-	if _, err := admin.Exec(ctx, "REVOKE "+a.Owner+" FROM "+a.Login); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.CheckAccess(ctx, db); err != nil {

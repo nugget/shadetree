@@ -1971,6 +1971,11 @@ live outside Go package discovery because npm packages can include Go
 files. ESLint checks browser and Node modules. Stylelint checks CSS syntax,
 ID selectors, SVG styling, color literals and custom property references.
 
+The API history and browser fixtures migrate an empty PostgreSQL database
+once per test process. Each fixture copies it before adding any data.
+The copies share a restricted login that cannot assume the owner role.
+Tests that change roles or exercise migrations use separate archives.
+
 The [browser workflows](../scripts/browser) exercise the HTTPS handler
 with synthetic records and a restricted database login. Each Go subtest
 creates its own database, server, browser profile and passkey. Failure in

@@ -419,6 +419,8 @@ commit messages, pull requests, issues, and release notes.
   split it by concern instead of raising the limit.
 - Write meaningful, preferably table-driven tests for changed behavior. Run tests
   with the race detector through the recipes.
+- Use `dbtest.NewArchive` for migration and role changes. API template
+  clones share roles and isolate data in separate databases.
 - As layers arrive, cover real PostgreSQL migrations and constraints, importer
   repeatability on synthetic fixtures, anonymous denial, ordinary account access,
   expired or revoked tokens, and transaction rollback on failure.

@@ -17,6 +17,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/url"
 	"os"
@@ -58,27 +60,21 @@ const testPoolMaxConns = "4"
 // is reported with t.Errorf.
 func NewDatabase(t testing.TB) string {
 	t.Helper()
+	return newDatabase(t, "", testCleanup(t))
+}
+
+func newDatabase(t testing.TB, options string, cleanup func(func() error)) string {
+	t.Helper()
 	adminURL, adminConfig := admin(t)
 	name := "shadetree_test_" + randomSuffix(t)
 
 	conn := connect(t.Context(), t, adminConfig)
 	defer closeConn(t, conn)
-	if _, err := conn.Exec(t.Context(), "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()); err != nil {
+	if _, err := conn.Exec(t.Context(), "CREATE DATABASE "+pgx.Identifier{name}.Sanitize()+options); err != nil {
 		t.Fatalf("create test database: %v", database.Redact(err))
 	}
-	t.Cleanup(func() {
-		// t.Fatal here would hide the reason when the test has subtests.
-		ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
-		defer cancel()
-		conn, err := pgx.ConnectConfig(ctx, adminConfig)
-		if err != nil {
-			t.Errorf("drop test database %s: connect: %v", name, database.Redact(err))
-			return
-		}
-		defer closeConn(t, conn)
-		if _, err := conn.Exec(ctx, "DROP DATABASE "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)"); err != nil {
-			t.Errorf("drop test database %s: %v", name, database.Redact(err))
-		}
+	cleanup(func() error {
+		return drop(adminConfig, "DROP DATABASE "+pgx.Identifier{name}.Sanitize()+" WITH (FORCE)")
 	})
 
 	return testDatabaseURL(adminURL, name)
@@ -222,4 +218,29 @@ func randomSuffix(t testing.TB) string {
 		t.Fatalf("generate test database name: %v", err)
 	}
 	return hex.EncodeToString(b[:])
+}
+
+func testCleanup(t testing.TB) func(func() error) {
+	return func(f func() error) {
+		t.Cleanup(func() {
+			if err := f(); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+}
+
+// A template can outlive the test that first needed it.
+func drop(config *pgx.ConnConfig, query string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), cleanupTimeout)
+	defer cancel()
+	conn, err := pgx.ConnectConfig(ctx, config)
+	if err != nil {
+		return fmt.Errorf("connect for test cleanup: %w", database.Redact(err))
+	}
+	_, err = conn.Exec(ctx, query)
+	if err = errors.Join(err, conn.Close(ctx)); err != nil {
+		return fmt.Errorf("drop test resources: %w", database.Redact(err))
+	}
+	return nil
 }

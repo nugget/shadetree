@@ -48,7 +48,7 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 		"/app/preferences/profile":   profile,
 		"/app/settings":              identity,
 		"/app/settings/identity":     identity,
-		"/app/settings/accounts":     s.appPage("app/sections.html", "app/site.html", "app/accounts.html"),
+		"/app/settings/accounts":     s.appPage("app/sections.html", "app/site.html", "app/accounts.html", "app/image.html"),
 
 		"/api/v1/auth/auth.js":        browserAsset("signin/auth.js", "text/javascript"),
 		"/app/exifr.js":               browserAsset("exifr/lite.esm.js", "text/javascript"),
@@ -69,7 +69,7 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 	}
 	for _, name := range []string{
 		"forms", "format", "records", "session", "shell", "vehicles", "picker", "fleet", "vehicle", "vehicle-edit", "dashboard", "indicators", "service-setup", "service-editor", "services", "schedule",
-		"activity", "overview", "instrument", "timeline", "work", "file", "reader", "media", "personal", "profile",
+		"activity", "overview", "instrument", "timeline", "work", "file", "reader", "media", "personal", "profile", "picture",
 		"appearance", "preferences", "vehicle-order", "order", "reorder", "accounts", "about", "settings", "color", "image",
 		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map",
 		"fill-distance", "street-map", "fill-checks", "fill-trip",

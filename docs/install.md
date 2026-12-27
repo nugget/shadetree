@@ -396,12 +396,24 @@ token for an API client. After that, routine account management needs no
 shell or database access.
 
 Open the profile menu and choose **Site settings → Accounts**.
-Choose **New account**, enter a username and select a role.
-After creation, choose **Issue invitation**. Copy the link before closing
-the dialog. **Manage** lets you edit a profile, replace or cancel a link,
-disable access or restore a disabled account. Disabling someone preserves
-their history and revokes sessions, tokens and pending links. Restoring them
-allows fresh sign-ins with retained passkeys.
+Choose **New account**, enter a username and select a role. After
+creation, the account opens so you can add a picture and choose
+**Issue invitation**. Copy the link before closing the dialog.
+
+Search by username or display name and choose **Manage** to edit an account.
+
+- Under **Account details**, edit the username, display name or role and
+  choose **Save changes**. Changing a username or role cancels pending links.
+  Another administrator must change your own role.
+- Under **Profile picture**, choose or drop a photo, adjust the crop and
+  choose **Save picture**. Anyone signed in can see it. **Remove picture**
+  restores the initial. Both actions take effect immediately and leave
+  unsaved account details in the form.
+- Under **Sign-in access**, issue, replace or cancel a link, disable access
+  or restore an account. Disabling someone preserves their work history and
+  hides their picture. It revokes sessions, tokens and pending links.
+  Restoring access shows the picture again and allows fresh sign-ins with
+  retained passkeys.
 
 If the account list fails to refresh after a change, choose **Retry**
 beside the list. This reads the latest accounts without repeating the
@@ -1064,6 +1076,12 @@ schedules, measurements, wheels, tires, expenses, work costs and attachments.
 Revoke tokens whose holders should have less access. There is no
 summary-only token scope.
 
+**Profile picture clients** must use `/api/v1/users/{id}/picture` for GET,
+PUT and DELETE. The `/api/v1/me/picture` route was removed. Get your ID from
+`/api/v1/me`. An empty picture now returns 204 with the ETag needed for
+the first upload. Existing administrator tokens can change pictures for
+any enabled account. See [profile pictures](design.md#profile-pictures).
+
 Migration `0030` adds optional factory details to existing vehicles.
 Imported names, notes and identifiers stay as entered. Update clients
 that replace vehicles to preserve the full profile from GET. Omitting
@@ -1112,8 +1130,8 @@ Both migrations update reporting views and leave saved records intact.
 Migration `0023` adds [profile pictures](design.md#profile-pictures).
 Existing accounts start without a picture. Anyone signed in, including a
 viewer, can see pictures and update their own by token or browser session.
-The standard proxy rule covers `/api/v1/me/picture` and
-`/api/v1/users/{id}/picture`. PostgreSQL backups include the pictures.
+The standard proxy rule covers `/api/v1/users/{id}/picture`. PostgreSQL
+backups include the pictures.
 No new configuration is required.
 
 Migration `0022` lets the application login update the display name of a

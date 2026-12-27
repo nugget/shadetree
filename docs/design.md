@@ -270,6 +270,11 @@ a body.
 | POST `/recover` | Issue a recovery link for another enabled account with a passkey. Only a browser session with passkey verification in the last five minutes can do this. |
 | DELETE `/links/{link_id}` | Cancel the pending link for this account, including any enrollment in progress. |
 
+Edit [profile pictures](#profile-pictures) with the picture's own ETag.
+Adding the first picture or removing one changes the account's
+`picture_url` and therefore its ETag. Read the account again before the
+next profile or access change.
+
 The API prevents administrators from disabling or demoting themselves.
 Writes lock both accounts in UUID order and recheck the administrator's
 role. Two administrators cannot simultaneously remove each other's access.
@@ -440,7 +445,12 @@ when the order changes. The engine outline has no data source yet.
 | Site settings · `/app/settings` (administrators) | `/identity`, `/contact`, `/defaults`, `/accounts` |
 
 Append the section path to its group path. Accounts are at
-`/app/settings/accounts`. Each workshop form sends only the
+`/app/settings/accounts`. **Manage** opens one account in the settings
+pane. The picture editor saves separately so an upload can leave a draft
+name or role in place. After a picture change the editor adopts a new
+account version only if all other saved details still match.
+
+Each workshop form sends only the
 changed fields in its section with the version of the full settings record.
 
 Members and administrators can open **About Shadetree** at `/app/about`
@@ -529,11 +539,12 @@ another tab. The next sign-in replaces the unusable cookie.
 
 ### Profile pictures
 
-All roles can set their own profile picture. Anyone signed in can see it.
-The header shows the account's initial until the picture loads. Select
-your name in **Personal settings** to edit the picture. The header,
-settings index and editor share one authenticated read of `/me/picture`
-and refresh after a change. If a write loses its response, the editor
+Anyone signed in can see profile pictures and change their own under
+**Personal settings**. Administrators can also change another enabled
+account's picture under **Site settings → Accounts**. The header shows
+the account's initial until the picture loads. The header, personal
+settings index and editor share one authenticated read and refresh after
+a change. If a write loses its response, the editor
 reads the picture again. It offers a retry only if the ETag still matches.
 If the version changed, review the current image. If the read fails,
 reload the page before editing again.
@@ -542,16 +553,19 @@ When a picture is available, `GET /api/v1/me`, the technician directory and
 the administrator's user list and detail responses include `picture_url`.
 Fetch this same-origin path (`/api/v1/users/{id}/picture`) with the usual
 API credentials. A browser needs the session ID header as well as the
-cookie. The path returns 404 if the picture is gone or the account is
-disabled. Re-enabling the account restores access to the saved picture.
+cookie. Missing or disabled accounts return 404. Re-enabling the account
+restores access to the saved picture.
 
-1. GET `/api/v1/me/picture`. The response contains the PNG (200) or an
-   empty body (204) if you have no picture. Both include a quoted `ETag`.
+1. GET `/api/v1/users/{id}/picture`. Use the ID from `GET /api/v1/me` for
+   your own picture or the selected account ID from the admin list.
+   The response contains the PNG (200) or an empty body (204) for an
+   enabled account without a picture. Both include a quoted `ETag`.
 2. PUT a square PNG to the same path with `Content-Type: image/png` and
    that tag in `If-Match`. Each side can be up to 2048 pixels. Both the
    upload and the re-encoded PNG must fit in 2 MiB. To remove the picture,
    send DELETE with `If-Match` and no body.
 3. Success returns 204. Read the picture again for its current tag.
+   Editing someone else's picture without administrator access returns 403.
    A missing tag returns 428. A stale tag returns 412. Check the current
    picture before retrying.
 

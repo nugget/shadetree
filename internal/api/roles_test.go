@@ -22,12 +22,11 @@ func TestViewerAccess(t *testing.T) {
 		}
 		path = strings.ReplaceAll(path, "{id}", carID)
 		request(t, h, 401, method, path, "", "", "")
-		if pattern == "PATCH "+preferencesPath || path == picturePath {
-			// Viewer writes are limited to their own preferences and picture.
+		if pattern == "PATCH "+preferencesPath {
 			request(t, h, 428, method, path, viewer, "", "")
 			continue
 		}
-		if method == "DELETE" || pattern == "GET "+mediaPath || strings.HasPrefix(path, "/api/v1/site/") || strings.HasPrefix(path, "/api/v1/admin/") {
+		if method == "DELETE" || pattern == pictureUploadPattern || pattern == "GET "+mediaPath || strings.HasPrefix(path, "/api/v1/site/") || strings.HasPrefix(path, "/api/v1/admin/") {
 			request(t, h, 403, method, path, member, "", "")
 		}
 		r := request(t, h, 403, method, path, viewer, "", "")

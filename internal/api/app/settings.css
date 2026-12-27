@@ -57,6 +57,7 @@
       display: inline-flex; align-items: center; gap: .4rem; min-height: var(--touch);
       margin: -.5rem 0 .5rem; text-decoration: none; font-weight: var(--medium); font-size: var(--label);
     }
+    .settings:has(.account-editor) .settings-home { display: none; }
     .settings-home span { font-size: 1.5rem; }
     .sections { padding: 0; gap: 0; }
     .sections h1 { margin: 0 0 1rem; font-size: 1.55rem; }
@@ -144,7 +145,10 @@
   .access-list > div { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--gap); }
   .access-list small { margin-top: .2rem; text-wrap: pretty; }
   .access-list .current { font-weight: var(--strong); color: var(--link); }
-  .account-list > div { display: grid; grid-template-columns: 2fr 1fr 1.4fr auto; align-items: center; gap: .8rem; }
+  .account-list > div { display: grid; grid-template-columns: auto 2fr 1fr 1.4fr auto; align-items: center; gap: .8rem; }
+  .account-editor .section-link { min-height: var(--touch); border: 0; padding: 0; background: none; font-size: var(--small); }
+  .account-editor label + small { margin-top: calc(var(--tight) - var(--space)); }
+  .account-editor .actions > small { flex: 1 1 15rem; }
   .account-list strong { display: block; }
   .account-list .mine { color: var(--quiet); font-size: var(--small); }
   .asset { display: grid; grid-template-columns: auto minmax(7rem, 1fr) auto; align-items: center; gap: var(--gap); }
@@ -156,9 +160,10 @@
     .asset img { width: 4rem; }
     .asset .actions { grid-column: 1/-1; }
   }
-  @media (max-width: 42rem) {
-    .account-list > div { grid-template-columns: 1fr auto; gap: .25rem .75rem; }
-    .account-list button { grid-row: 1 / 4; grid-column: 2; }
-    .account-list span { font-size: var(--label); }
+  @media (max-width: 55rem) {
+    .account-list > div { grid-template-columns: auto 1fr auto; gap: .15rem .75rem; }
+    .account-list .avatar { grid-row: 1 / 4; }
+    .account-list button { grid-row: 1 / 4; grid-column: 3; }
+    .account-list span:not(.avatar) { font-size: var(--small); color: var(--quiet); }
   }
 }

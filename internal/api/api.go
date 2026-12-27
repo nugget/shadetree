@@ -54,8 +54,8 @@ type errorResponse struct {
 // and edit its own preferences and profile picture. Members and administrators
 // can create or edit archive records, upload originals and read which build
 // is running and since when. Only administrators can list uploads, withdraw
-// records and manage accounts, site settings and artwork. Issuing enrollment
-// links requires [NewWithSite] and an origin.
+// records and manage accounts, other users’ pictures, site settings and
+// artwork. Issuing enrollment links requires [NewWithSite] and an origin.
 // Site names, the accent color, public images and the API reference require
 // no token. Workshop contact details require authentication.
 // The probe accepts only loopback peers
@@ -153,10 +153,9 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		siteUploadPattern:                    {store.Admin, s.editAsset},
 		"DELETE /api/v1/site/assets/{asset}": {store.Admin, s.editAsset},
 
-		"GET /api/v1/users/{id}/picture": {store.Viewer, s.picture},
-		"GET /api/v1/me/picture":         {store.Viewer, s.picture},
-		pictureUploadPattern:             {store.Viewer, s.editPicture},
-		"DELETE /api/v1/me/picture":      {store.Viewer, s.editPicture},
+		"GET /api/v1/users/{id}/picture":    {store.Viewer, s.picture},
+		pictureUploadPattern:                {store.Viewer, s.editPicture},
+		"DELETE /api/v1/users/{id}/picture": {store.Viewer, s.editPicture},
 
 		"GET /api/v1/me":               {store.Viewer, s.me},
 		"GET /api/v1/me/preferences":   {store.Viewer, s.preferences},

@@ -21,24 +21,20 @@ func addAccountSchemas(t *testing.T, schemas map[string]any) {
 	schemas["ProvisionedLink"] = objectSchema(t, responseSchema, reflect.TypeFor[store.ProvisionedLink]())
 }
 
-// Both PNG reads support revalidation. The owner also needs a version
-// before the first upload, even though there are no bytes to return.
+// Revalidate an existing picture or fetch the empty slot's first version.
 func pictureResponses(t *testing.T, pattern string, op operation) int {
 	t.Helper()
-	if pattern != "GET "+picturePath && pattern != "GET /api/v1/users/{id}/picture" {
+	if pattern != "GET "+picturePath {
 		return 0
 	}
 	if op.Responses["304"].Description == "" || op.Responses["304"].Content != nil {
 		t.Errorf("missing revalidation response for %s", pattern)
 	}
-	if pattern == "GET "+picturePath {
-		empty := op.Responses["204"]
-		if !empty.Headers["ETag"].Required || empty.Content != nil {
-			t.Error("missing empty picture ETag")
-		}
-		return 2
+	empty := op.Responses["204"]
+	if !empty.Headers["ETag"].Required || empty.Content != nil {
+		t.Error("missing empty picture ETag")
 	}
-	return 1
+	return 2
 }
 
 func describeUserField(typ reflect.Type, name string, prop map[string]any) {

@@ -63,6 +63,84 @@ async function checkAccountRefresh(manage) {
   }
 }
 
+async function checkAccountPicture() {
+  const image = '#account-picture .avatar img';
+  const status = '#account-picture [role=status]';
+  const choose = '#account-picture input:enabled';
+  await visible(choose);
+  await selectImage(choose, 1200, 800, true);
+  await text('.image-editor h2', 'helper');
+  await press('ArrowLeft', 37);
+  await saveCrop();
+  await closeCrop();
+  await text(status, 'Picture saved');
+  if (!await evaluate(`document.querySelector('${image}').naturalWidth === 640 &&
+    document.querySelector('#avatar img').naturalWidth === 96 &&
+    document.querySelector('[name=display_name]').value === 'Helper'`)) {
+    throw new Error('Account crop changed the administrator picture or lost draft details');
+  }
+  await checkPage('account picture on phone');
+  await call('Emulation.setDeviceMetricsOverride', desktop);
+  await checkPage('account picture on desktop');
+  await selectImage(choose, 45);
+  await saveCrop();
+  await closeCrop();
+  await until(selector(image) + '?.naturalWidth === 45', 'replaced account picture');
+  await click('#account-picture .danger');
+  await text(status, 'Picture removed');
+  if (await evaluate('!!' + selector(image))) throw new Error('Removed account picture still visible');
+  await phone();
+  await selectImage(choose, 72);
+  await saveCrop();
+  await closeCrop();
+  await text(status, 'Picture saved');
+}
+
+async function checkAdminProfile() {
+  await click('#users > div:has(.mine) button');
+  await visible('#account-picture .avatar img');
+  if (!await evaluate(`document.querySelector('[name=role]').disabled &&
+    !document.querySelector('#toggle').getClientRects().length`)) {
+    throw new Error('Administrator can change their own access');
+  }
+  await selectImage('#account-picture input:enabled', 96);
+  await saveCrop();
+  await closeCrop();
+  await text('#account-picture [role=status]', 'Picture saved');
+  await until('document.querySelector("#avatar img")?.naturalWidth === 96', 'updated administrator picture');
+  await click('#close');
+  await visible('#users > div:has(.mine) button:focus');
+}
+
+async function checkConcurrentProfile(manage) {
+  // Another client changes the profile while this editor has a draft.
+  // Saving the picture must not silently accept that newer account ETag.
+  await click(manage);
+  await visible('#account-picture input:enabled');
+  await fill('[name=display_name]', 'Local edit');
+  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const path = 'admin/users/' + ${selector(manage)}.dataset.id;
+    const {data, version} = await read(path);
+    await request(path, {method: 'PUT', version, value: {
+      username: data.username, display_name: 'Concurrent edit', role: data.role
+    }});
+  })`);
+  await click('#account-picture .danger');
+  await text('#profile-status.error', 'Reopen');
+  await click('#save');
+  await text('#profile-status.error', 'changed');
+  await click('#close');
+  await text('#users', 'Concurrent edit');
+  await click(manage);
+  await visible('#account-picture input:enabled');
+  await fill('[name=display_name]', 'Helper');
+  await selectImage('#account-picture input:enabled', 72);
+  await saveCrop();
+  await closeCrop();
+  await click('#save');
+  await text('#users', 'Helper');
+}
+
 async function inviteViewer() {
   await profile('#site-link');
   await visible('.sections');
@@ -70,6 +148,7 @@ async function inviteViewer() {
   await click('#switcher');
   if (await evaluate(selector('.detail') + '.offsetWidth')) throw new Error('Mobile index exposed detail');
   await section('accounts');
+  await checkAdminProfile();
   await click('#add');
   await fill('[name=username]', 'helper');
   await fill('[name=role]', 'member');
@@ -83,15 +162,32 @@ async function inviteViewer() {
   await text('#account-heading', 'helper');
   await checkPage('account editor');
   await fill('[name=display_name]', 'Helper');
-  await fill('[name=role]', 'viewer');
+  await input('[name=role]', 'viewer');
+  await text('#role-help', 'Viewers');
+  await checkAccountPicture();
   await click('#save');
   await text('#users', 'Helper');
   const manage = '[aria-label="Manage helper"]';
+  await input('#find-user', 'missing');
+  await visible('#no-match');
+  await input('#find-user', 'HELP');
+  await visible('#users > div:not([hidden]) .avatar img');
+  if (!await evaluate('document.querySelectorAll("#users > div:not([hidden])").length === 1')) {
+    throw new Error('Account search included unrelated users');
+  }
+  await input('#find-user', '');
+  await checkPage('accounts on phone');
+  await checkConcurrentProfile(manage);
   await click(manage);
+  await visible('#account-picture .avatar img');
   await checkAccountRefresh(manage);
+  if (await evaluate('document.querySelector("#account-picture").getClientRects().length')) {
+    throw new Error('Disabled account exposed its picture');
+  }
   await click('#toggle');
-  await until('!document.querySelector("#editor").open && !document.querySelector("#users").textContent.includes("Disabled")', 'restored account');
+  await until('!document.querySelector("#editor") && !document.querySelector("#users").textContent.includes("Disabled")', 'restored account');
   await click(manage);
+  await visible('#account-picture .avatar img');
   await click('#issue');
   await visible('#secret');
   await fits('link dialog');
@@ -102,7 +198,7 @@ async function inviteViewer() {
   await click('#done');
   await click(manage);
   await click('#cancel');
-  await until('!document.querySelector("#editor").open && !' + selector(manage) + '.parentElement.textContent.includes("Invited")', 'link cancellation');
+  await until('!document.querySelector("#editor") && !' + selector(manage) + '.parentElement.textContent.includes("Invited")', 'link cancellation');
   await click(manage);
   await click('#issue');
   await visible('#secret');
@@ -242,7 +338,7 @@ async function memberAbout(invite) {
 async function viewer(invite) {
   await switchAccount(invite);
   await text('#role', 'Viewer');
-  if (await evaluate('!!document.querySelector("#avatar img")')) throw new Error('Previous account picture persisted');
+  await until('document.querySelector("#avatar img")?.naturalWidth === 72', 'picture saved by the administrator');
   // Device tint survives a change of account. The viewer uses the light canvas.
   await click('#switcher');
   await checkTint('All rows', 50, 'rgb(188, 166, 240)');
@@ -329,7 +425,7 @@ await run(async () => {
   await phone();
   await profile('a[href="/app/preferences"]');
   await section('profile');
-  await savePicture(96);
+  await savePicture(84);
   await security();
   await click('#passkeys button');
   await fill('#label', 'Workshop key');

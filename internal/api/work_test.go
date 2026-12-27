@@ -44,7 +44,7 @@ func TestWorkRecord(t *testing.T) {
 		t.Helper()
 		return createdID(t, h, path, member, workKey(key), body)
 	}
-	service := add(1, servicesPath, `{"name":"Oil change","description":"Engine oil and filter"}`)
+	service := add(1, servicesPath, `{"name":"Oil change","description":"Engine oil and filter","indicator":"oil"}`)
 	report := add(2, squawkPath, simpleReport+"}")
 	in := add(3, readingPath, standalone)
 	out := add(4, readingPath, strings.Replace(standalone, `"reading":0`, `"reading":9`, 1))
@@ -87,6 +87,21 @@ func TestWorkRecord(t *testing.T) {
 	if list := credits(); len(list) != 1 || list[0].OdometerReadingID == nil || list[0].OdometerReadingID.String() != out ||
 		list[0].WorkRecordID.String() != id || list[0].ServiceID.String() != service || list[0].Notes != "Filter changed" {
 		t.Fatal("incorrect completed service credit")
+	}
+	for _, filter := range []string{"lamp=oil&offset=0", "lamp=brakes", "lamp=service", "lamp=" + service, "lamp=oil&offset=1"} {
+		result := request(t, h, 200, "GET", creditList+"?"+filter, member, "", "").Body.String()
+		if filter == "lamp=oil&offset=0" {
+			for _, want := range []string{`"service_name":"Oil change"`, `"reading":9`, `"unit":"mi"`, `"observed_on":"2026-01-01"`} {
+				if !strings.Contains(result, want) {
+					t.Fatalf("credit missing %s: %s", want, result)
+				}
+			}
+		} else if !strings.Contains(result, `"credits":[]`) {
+			t.Fatalf("unexpected match for %s: %s", filter, result)
+		}
+	}
+	for _, filter := range []string{"lamp=", "lamp=oil&lamp=brakes", "lamp=tire", "lamp=oil&offset=-1", "lamp=oil&bad=x"} {
+		request(t, h, 400, "GET", creditList+"?"+filter, member, "", "")
 	}
 	detail := request(t, h, 200, "GET", squawkPath+"/"+report, member, "", "")
 	if !strings.Contains(detail.Body.String(), id) || !strings.Contains(detail.Body.String(), `"status":"reported"`) {

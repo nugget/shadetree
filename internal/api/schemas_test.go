@@ -438,7 +438,7 @@ func decimalSchema(t *testing.T, name string) map[string]any {
 	switch name {
 	case "value":
 		return map[string]any{"type": "number", "description": "Exact decimal in the original unit. Keep the recorded precision, including zeros."}
-	case "known_km", "known_miles":
+	case "known_km", "known_miles", "recorded_total", "fuel_total", "work_total", "registration_total", "expense_total":
 		prop["minimum"] = 0
 	case "distance_km":
 		prop["minimum"], prop["multipleOf"] = 0, 0.0000000001

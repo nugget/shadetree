@@ -20,6 +20,10 @@ async function checkInitialReminders() {
   await evaluate('window.releaseRequest()');
   await visible('#service-status.error');
   await until('document.querySelector("#show-services").disabled', 'service list disabled after load failure');
+  await click('#configuration-link');
+  await text('#subject', 'Keep this note');
+  await click('.vehicle-home');
+  await visible('.recent');
   await click('#service-status + button');
   await click('#show-services');
   await text('#service-title', 'All services');
@@ -33,8 +37,8 @@ async function checkBannerResize() {
     const banner = document.querySelector('.fascia');
     const style = getComputedStyle(banner);
     return !banner.querySelector('.thumb').getClientRects().length &&
-      banner.firstElementChild.offsetWidth === banner.clientWidth - parseFloat(style.paddingInlineStart) -
-        parseFloat(style.paddingInlineEnd);
+      Math.abs(banner.querySelector('.vehicle-actions').getBoundingClientRect().right -
+        banner.getBoundingClientRect().right + parseFloat(style.paddingInlineEnd)) < 1;
   })()`)) throw new Error('Narrow banner kept space for the vehicle artwork');
   await call('Emulation.setDeviceMetricsOverride', {width: 833, height: 960, deviceScaleFactor: 1, mobile: false});
   await visible('.fascia .thumb');
@@ -84,7 +88,7 @@ async function checkLampRows(width, expected) {
 async function checkCompact() {
   await visible('.lamp-name');
   await checkLampRows(950, [5, 4]);
-  await checkLampRows(520, [3, 3, 3]);
+  await checkLampRows(520, [9]);
   await checkLampRows(1280, [9]);
   const height = await evaluate('document.querySelector("#lamps").offsetHeight');
   await evaluate('document.querySelector("#look-ahead").focus()');
@@ -99,7 +103,7 @@ async function checkCompact() {
     throw new Error('Compact panel did not shrink and hide the labels');
   }
   await checkPage('compact dashboard');
-  await checkLampRows(520, [5, 4]);
+  await checkLampRows(520, [9]);
   await checkLampRows(1280, [9]);
 }
 
@@ -114,7 +118,7 @@ async function checkSquawkLamp() {
     const panel = document.querySelector('#active-squawks');
     const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);
     const frame = getComputedStyle(panel, '::before');
-    return Math.abs(panel.getBoundingClientRect().top - top) < 2 &&
+    return panel.getBoundingClientRect().top >= top && panel.getBoundingClientRect().bottom <= innerHeight &&
       frame.getPropertyValue('--vehicle-color').trim() === '#794de1' &&
       frame.borderStyle === 'solid' && parseFloat(frame.borderRadius) > 0 && frame.pointerEvents === 'none';
   })()`)) throw new Error('Squawk lamp did not bring the active list into view and highlight it');
@@ -136,6 +140,52 @@ async function checkSquawkLamp() {
   }
   await checkPage('active squawk detail');
   await click('#squawks summary');
+  await click('.vehicle-home');
+  await visible('.recent');
+}
+
+async function checkVehiclePages() {
+  await text('#costs', '1,674.50 USD');
+  await text('#costs', '2 records excluded');
+  await visible('#costs a[href$="kind=work"]');
+  await text('#hold', 'No track use');
+  for (const [width, height] of [[834, 1194], [1366, 1024]]) {
+    await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: true});
+    await until(`Math.abs(document.querySelector('.recent').getBoundingClientRect().top -
+      document.querySelector('.service-panel').getBoundingClientRect().top) < 1`, 'tablet overview columns');
+    await checkPage('tablet overview ' + width);
+  }
+  await click('#write');
+  await fill('#note textarea', 'Keep this draft');
+  await click('#write');
+  await click('#configuration-link');
+  await visible('#configuration-link[aria-current=page]');
+  await text('#subject', 'Keep this note');
+  await text('#subject', 'Model year');
+  await checkPage('vehicle configuration');
+  await evaluate(interceptOnce('/service-credits?lamp=brakes', {hold: true}));
+  await click(brakes);
+  await until('window.requestCount === 1', 'pending service credit request');
+  await click('.lamp[data-key=work]');
+  await text('#subject', 'Winter service');
+  await visible('#subject .activity-list a[href^="/app/work/"]');
+  await evaluate('window.releaseRequest()');
+  await checkPage('work lamp');
+  if (await evaluate(`document.querySelector('.recent').offsetHeight ||
+    document.querySelector('.overview-records').offsetHeight || document.querySelector('#subject .error')`)) {
+    throw new Error('Work lamp retained unrelated sections');
+  }
+  await evaluate('history.back()');
+  await visible(brakes + '[aria-current=page]');
+  await text('#subject', 'No completed services');
+  await evaluate('history.forward()');
+  await text('#subject', 'Winter service');
+  await click('.vehicle-home');
+  await visible('.recent');
+  if (await evaluate(`location.hash || document.querySelector('#note textarea').value !== 'Keep this draft'`)) {
+    throw new Error('Returning from a lamp lost the vehicle overview or draft');
+  }
+  await fill('#note textarea', '');
 }
 
 async function checkProjection() {
@@ -145,6 +195,8 @@ async function checkProjection() {
   await text('#lamp-summary', 'squawk');
   await visible(plate + '[data-state=soon] [data-symbol=registration]');
   await text('#lamp-summary', 'Registration due');
+  await text('#recent-activity', 'Winter service');
+  await click('input[name=recent][value=""]');
   await text('#recent-activity .fill-group', 'fillups');
   await click('.fill-group');
   await text('#recent-activity details[open]', 'Example Stop');
@@ -164,11 +216,13 @@ async function checkProjection() {
   await visible('#service-title:focus-visible');
   await visible('.service-row[open] a[href^="/app/work/"]');
   if (await evaluate('scrollY')) throw new Error('Selecting a visible service scrolled the dashboard');
+  await text('.service-row[open]', 'Every 6 months');
+  await text('.credits', 'Replaced filter');
   await checkPage('credited oil service');
   await press('Tab', 9);
   await visible('#show-services:focus-visible');
   await press('Enter', 13);
-  await visible(oil + '[aria-pressed=false]:focus-visible');
+  await visible(oil + ':not([aria-current]):focus-visible');
   await text('#service-title', 'Needs attention');
   await click('#look-ahead');
   await input('#distance', 1000);
@@ -383,7 +437,7 @@ async function checkCustomLamp() {
   await checkPage('set owner interval');
   await retryCreate('#interval-form', true);
   await visible('.compact .lamp[data-state=unknown] .custom-symbol');
-  await checkLampRows(375, [4, 3, 3]);
+  await checkLampRows(375, [5, 5]);
   await checkUnknownLamp();
   await checkLampRows(950, [10]);
   await click('#lamp-format');
@@ -394,8 +448,21 @@ async function checkCustomLamp() {
   await click('#lamp-format');
   await text('#reminders', 'Track inspection');
   const service = await evaluate('document.querySelector(".lamp:has(.custom-symbol)").dataset.key');
+  await evaluate(`import('/app/shell.js').then(async ({creator}) => {
+    const vehicle_id = location.pathname.split('/').pop();
+    for (const [completed_on, reading] of [['2025-03-01', 300], ['2025-04-01', 750]]) {
+      const odometer_out_id = await creator('odometer-readings')({vehicle_id, observed_on: completed_on, reading, unit: 'mi'});
+      await creator('work-records')({vehicle_id, completed_on, odometer_out_id, summary: 'Track check', provider_kind: 'in_house',
+        services: [{service_id: '${service}', notes: 'Track log'}]});
+    }
+  })`);
+  await evaluate(interceptOnce('/service-credits?lamp=' + service));
   await click('.lamp:has(.custom-symbol)');
-  await text('.service-row[open]', 'No credited visit');
+  await visible('#subject .error + button');
+  await click('#subject .error + button');
+  await text('.credits .interval', '31 days · 450 mi');
+  await visible('.credits a[href^="/app/work/"]');
+  await checkPage('custom service intervals');
   await click('#manage-services');
   await text('#interval-form button', 'Save interval');
   await visible('#interval-form button');
@@ -435,7 +502,7 @@ async function checkPhoneService() {
   await touch('touchStart', brakes);
   await touch('touchEnd');
   await text('#service-title:focus', 'Brakes');
-  await visible(brakes + '[aria-pressed=true]');
+  await visible(brakes + '[aria-current=page]');
   await text('.service-row[open]', '14,500 mi');
   if (!await evaluate(`(() => {
     const rect = css => document.querySelector(css).getBoundingClientRect();
@@ -445,7 +512,7 @@ async function checkPhoneService() {
   await checkPage('phone service lamp');
   await touch('touchStart', '#show-services');
   await touch('touchEnd');
-  await visible(brakes + '[aria-pressed=false]:focus');
+  await visible(brakes + ':not([aria-current]):focus');
   await text('#service-title', 'Needs attention');
   if (!await evaluate(`document.activeElement.getBoundingClientRect().top >=
     parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)`)) {
@@ -457,6 +524,7 @@ await run(async () => {
   await checkInitialReminders();
   const coupeURL = await evaluate('location.href');
   await checkBannerPhoto();
+  await checkVehiclePages();
   await checkProjection();
   await checkChangedInterval();
   await checkCustomLamp();
@@ -467,7 +535,21 @@ await run(async () => {
     {name: 'prefers-color-scheme', value: 'dark'}, {name: 'prefers-reduced-motion', value: 'reduce'}
   ]});
   await phone();
-  await navigate(await evaluate('location.href'));
+  await navigate(coupeURL);
+  await text('#active-count', '(2)');
+  await visible(brakes);
+  if (await evaluate(`document.querySelector('.lamp-name').offsetHeight || document.querySelector('#meter small').offsetHeight ||
+    document.querySelector('#lamp-format').offsetHeight`)) throw new Error('Phone retained lamp labels or meter date');
+  await touch('touchStart', '#configuration-link');
+  await touch('touchEnd');
+  await text('#subject', 'Keep this note');
+  await touch('touchStart', '.vehicle-home');
+  await touch('touchEnd');
+  await visible('.recent');
+  await touch('touchStart', '#switcher .icon');
+  await touch('touchEnd');
+  await visible('#picker:popover-open');
+  await press('Escape', 27);
   await checkPhoneService();
   await click('#look-ahead');
   await input('#distance', 2500);
@@ -491,6 +573,10 @@ await run(async () => {
   await text('#vehicle', 'Test van');
   await text('#lamp-summary', 'No active service reminders');
   await visible('.compact ' + brakes);
+  await text('#recent-activity', 'Registration');
+  await visible('input[name=recent][value=""]:checked');
+  await checkPage('phone without service schedules');
+  await call('Emulation.setDeviceMetricsOverride', {width: 834, height: 1194, deviceScaleFactor: 1, mobile: true});
   await evaluate('document.querySelector("#lamp-format").focus()');
   await press('Enter', 13);
   await visible('.lamp-name');
@@ -527,8 +613,14 @@ await run(async () => {
   await click('#end-projection');
   await visible(plate + '[data-state=upcoming]');
   await visible('#manage-services');
+  await click('#vehicle');
   await text('#reminders', 'Set up');
   await click(plate);
+  await text('#service-title', 'Registration');
+  await text('#subject', 'Current coverage ends');
+  await text('#subject .activity-list', 'Registration');
+  await checkPage('registration lamp');
+  await click('#subject a[href$="kind=registration"]');
   await visible('#kind-list a[aria-current=true][href="#kind=registration"]');
   await text('#activity', 'Registration');
 
@@ -549,6 +641,8 @@ await run(async () => {
   await visible(squawk + '[data-state=idle][title*="View history"]');
   await evaluate('document.querySelector(".lamp[data-key=squawk]").focus()');
   await press('Enter', 13);
+  await text('#subject .activity-list', 'Nothing recorded yet');
+  await click('#subject a[href$="kind=squawk"]');
   await visible('#kind-list a[aria-current=true][href="#kind=squawk"]');
   await text('#activity-range', 'No matching records');
 

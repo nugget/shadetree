@@ -32,10 +32,13 @@ Only enable it if you can share the entire fleet with that audience.
 
 ### What you can do in the browser
 
-- **Check a vehicle.** See its odometer, distance since acquisition when
-  known, registration, open work and recent activity. A problem report is
-  called a *squawk*. Select the **Squawks** lamp to check active reports
-  and driving restrictions. If none remain, it opens the vehicle's squawk history.
+- **Check a vehicle.** Start with outstanding problems, open work and recent
+  visits. Select any lamp for its history. **Squawks** shows problem reports
+  and driving restrictions. **Tires** shows what's fitted and its known
+  mileage. Select the vehicle name to return to the overview.
+- **Check running costs.** See recorded spending by currency and open the
+  records behind it. The overview counts completed visits, fuel, registration
+  and other expenses. It flags records missing a price or currency.
 - **Edit a vehicle.** Preview its garage name in the fleet. Choose a photo
   and color to recognize it in the picker and on its dashboard.
   [Record factory details](docs/install.md#editing-a-vehicle)
@@ -45,8 +48,8 @@ Only enable it if you can share the entire fleet with that audience.
   question mark flags incomplete history. On a new vehicle, the lamp stays
   dark while age and mileage are within the first interval.
   Select a [service lamp](docs/install.md#vehicle-history)
-  to see the deadline and the work that set it. Choose **Overview**
-  to return to that lamp. Try **Look ahead** to see what a 2,500-mile
+  to see the deadline, the visit that set it and how far apart earlier
+  services were. Try **Look ahead** on the overview to see what a 2,500-mile
   trip would bring due. The license plate lights
   when registration renewal approaches, even before you set any service
   intervals. Select it to see the registration history.
@@ -119,7 +122,7 @@ backup before moving an archive.
 
 ### Parked
 
-Further dashboard views, native clients, automated document intake,
+A dashboard editor, native clients, automated document intake,
 parts inventory, report design and integrations can wait for experience
 with the current workflows. An eventual vehicle history portfolio should
 come from the records and evidence we already keep.

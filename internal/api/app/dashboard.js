@@ -1,5 +1,6 @@
 import {calendar, count, quantity} from './format.js';
 import {coming, due, indicator, lampRows, lamps, missingHistory, sameReminders, symbol} from './indicators.js';
+import {instrument} from './instrument.js';
 import {serviceSetup} from './service-setup.js';
 import {canEdit, $, element, Notice, pageSignal, read, sectionLoader} from './shell.js';
 
@@ -19,32 +20,32 @@ function registrationLabel(lamp) {
   return join(lamp.state === 'soon' && 'Due soon', 'Renew by ' + date);
 }
 
-function lampButton(lamp, select) {
-  const button = element('button', null, 'lamp');
-  button.dataset.key = lamp.key;
-  button.dataset.state = lamp.state;
-  if (lamp.rules) button.setAttribute('aria-controls', 'reminders');
-  button.title = lamp.key === 'registration' ? join('Vehicle registration', registrationLabel(lamp)) :
+function lampLink(lamp) {
+  const link = element('a', null, 'lamp');
+  link.href = '#lamp=' + lamp.key;
+  link.dataset.key = lamp.key;
+  link.dataset.state = lamp.state;
+  if (lamp.rules) link.setAttribute('aria-controls', 'reminders');
+  link.title = lamp.key === 'registration' ? join('Vehicle registration', registrationLabel(lamp)) :
     join(lamp.label, states[lamp.state]);
   if (lamp.state === 'unknown' && lamp.rules && !lamp.rules.some(missingHistory)) {
-    button.title = join(lamp.label, 'Check history at projection');
+    link.title = join(lamp.label, 'Check history at projection');
   }
   if (lamp.key === 'squawk') {
-    if (lamp.state !== 'idle') button.setAttribute('aria-controls', 'active-squawks');
-    button.title = join(button.title, lamp.state === 'idle' ? 'View history' : 'Show active squawks');
+    if (lamp.state !== 'idle') link.setAttribute('aria-controls', 'active-squawks');
+    link.title = join(link.title, lamp.state === 'idle' ? 'View history' : 'Show active squawks');
   }
-  button.setAttribute('aria-label', button.title);
-  button.append(symbol(lamp.key, lamp.png), element('span', lamp.label, 'lamp-name'));
+  link.setAttribute('aria-label', link.title);
+  link.append(symbol(lamp.key, lamp.png), element('span', lamp.label, 'lamp-name'));
   if (lamp.state === 'unknown' || lamp.state === 'future') {
-    button.append(element('span', lamp.state === 'future' ? '+' : '?', 'lamp-mark'));
+    link.append(element('span', lamp.state === 'future' ? '+' : '?', 'lamp-mark'));
   }
-  button.onclick = () => select(lamp.key);
-  return button;
+  return link;
 }
 
 function balanceLamps(panel) {
   if (!panel.childElementCount) return;
-  const lampWidth = panel.classList.contains('compact') ? 72 : 104;
+  const lampWidth = matchMedia('(max-width: 36rem)').matches ? 37 : panel.classList.contains('compact') ? 72 : 104;
   const capacity = Math.max(4, Math.floor(panel.clientWidth / lampWidth));
   const rows = lampRows(panel.childElementCount, capacity);
   const starts = panel.querySelectorAll('[data-row-start]');
@@ -119,6 +120,8 @@ function reminderRow(rule, expanded) {
     const values = [day && calendar(day), quantity(reading, rule.distance_unit)].filter(Boolean);
     if (values.length) body.append(element('p', label + values.join(' or ')));
   }
+  const interval = [count(rule.interval_months, 'month'), quantity(rule.interval_distance, rule.distance_unit)].filter(Boolean);
+  if (interval.length) body.append(element('p', 'Every ' + interval.join(' or ')));
   limits('Due at ', rule.due_on, rule.due_odometer);
   limits('First interval ends at ', rule.first_interval_on, rule.first_interval_odometer);
   if (missingHistory(rule)) body.append(element('p', 'The records leave at least one limit unknown.'));
@@ -137,13 +140,11 @@ function reminderRow(rule, expanded) {
   return row;
 }
 
-function serviceRows(groups, rules, selected, projecting) {
-  const group = groups.find(item => item.key === selected);
+function serviceRows(group, rules, selected, projecting) {
   const list = $('#reminders');
   list.replaceChildren();
-  const title = $('#service-title');
-  title.textContent = group?.label || (selected === 'all' ? 'All services' : 'Needs attention');
-  $('#show-services').textContent = selected ? 'Overview' : 'All services';
+  list.hidden = !rules || !!selected && selected !== 'all' && !group?.rules;
+  if (list.hidden) return;
   if (selected) {
     const matches = group?.rules || rules;
     list.append(...matches.map(row => reminderRow(row, !!group)));
@@ -183,16 +184,12 @@ function showOpenWork(view, timeline) {
 }
 
 function showSquawks(squawks) {
-  if (!squawks.length) {
-    location.href = $('#squawk-history').href;
-    return;
-  }
   const reports = $('#active-squawks');
   const queue = $('#squawks');
   if (squawks.length === 1) queue.querySelector('details').open = true;
   queue.scrollTop = 0;
   reports.focus({preventScroll: true});
-  reports.scrollIntoView({block: 'start'});
+  reports.scrollIntoView({block: 'nearest'});
 }
 
 function projectionSummary(view, data, travel, plate) {
@@ -225,51 +222,86 @@ export function dashboard(vehicle, view, role) {
   const summary = $('#lamp-summary');
   const outlook = $('#outlook');
   const path = 'service-reminders?vehicle_id=' + vehicle.id;
-  let selected, current, rows, groups, pending;
+  let selected, current, rows, pending;
+  // The banner and active holds are usable during a reminder outage.
+  // Wait for the schedules before deciding a custom lamp has disappeared.
+  let groups = lamps([], view);
   showOpenWork(view, timeline);
   lampFormat(panel);
 
-  function showSelection() {
-    for (const lamp of panel.querySelectorAll('[aria-controls=reminders]')) {
-      lamp.setAttribute('aria-pressed', String(lamp.dataset.key === selected));
+  const title = document.title;
+  const subject = $('#subject');
+  const configuration = $('#configuration-link');
+  const home = $('#vehicle');
+
+  function showSelection(refresh = false) {
+    const previous = selected;
+    const key = new URLSearchParams(location.hash.slice(1)).get('lamp');
+    const group = groups.find(item => item.key === key);
+    selected = group?.key ?? ({'#configuration': 'configuration', '#services': 'all'}[location.hash]);
+    if (rows && key && !group) history.replaceState(null, '', home.href);
+    for (const link of [...panel.children, configuration]) {
+      if ((link.dataset.key || 'configuration') === selected) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
     }
-    serviceRows(groups, rows, selected, !projection.hidden);
+    const label = group?.label || ({all: 'All services', configuration: 'Configuration'}[selected] ?? 'Needs attention');
+    $('#service-title').textContent = label;
+    $('#show-services').textContent = selected ? 'Overview' : 'All services';
+    $('#show-services').disabled = !rows && !selected;
+    document.title = selected ? label + ' · ' + title : title;
+    setup.hidden = !rows || !canEdit(role) || !projection.hidden || !view.coverage_status ||
+      !!selected && selected !== 'all' && !group?.rules;
+    serviceRows(group, rows, selected, !projection.hidden);
+    $('.vehicle-activity').classList.toggle('detail-view', !!selected);
+    $('.history-column').hidden = $('.overview-records').hidden = $('.lamp-tools').hidden = !!selected;
+    $('#open-work').hidden = !view.open_work_count || !!selected && selected !== 'work';
+    $('#active-squawks').hidden = !!selected && selected !== 'squawk';
+    $('#coverage').hidden = !!selected && selected !== 'registration';
+    $('#last-work').hidden = !!selected && selected !== 'work';
+    $('.record-links').hidden = $('#coverage').hidden && $('#last-work').hidden;
+    if (refresh || previous !== selected) {
+      subject.replaceChildren();
+      subject.hidden = !selected || selected === 'all';
+      if (!subject.hidden) instrument(subject, vehicle, view, selected);
+    }
   }
 
-  function select(key) {
-    if (key === 'registration') {
-      location.href = $('#coverage').href;
-      return;
-    }
-    if (key === 'work') {
-      location.href = view.open_work_count ? $('#open-work').href : timeline + '#kind=work';
-      return;
-    }
-    if (key === 'squawk') {
-      showSquawks(view.squawks);
-      return;
-    }
-    selected = selected === key ? null : key;
+  function navigate(url, fromName = false) {
+    const previous = selected;
+    if (url !== location.href) history.pushState(null, '', url);
     showSelection();
-    if (key === 'all') return;
-    if (selected) {
+    if (fromName) {
+      $('#overview').focus({preventScroll: true});
+      $('#overview').scrollIntoView({block: 'start'});
+    } else if (selected === 'squawk') {
+      showSquawks(view.squawks);
+    } else if (selected) {
       $('#service-title').focus({preventScroll: true});
       $('.service-selection').scrollIntoView({block: 'nearest'});
     } else {
-      const lamp = panel.querySelector('[data-key="' + key + '"]');
-      lamp.focus({preventScroll: true});
-      lamp.scrollIntoView({block: 'nearest'});
+      const target = [...panel.children].find(link => link.dataset.key === previous) ||
+        (previous === 'configuration' ? configuration : $('#show-services'));
+      target.focus({preventScroll: true});
+      target.scrollIntoView({block: 'nearest'});
     }
   }
 
-  function render() {
+  function follow(event) {
+    const link = event.target.closest('a');
+    if (!link || event.button || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
+    event.preventDefault();
+    navigate(link.href, link.classList.contains('home-link'));
+  }
+  for (const target of [panel, home, $('.vehicle-home'), configuration, $('#hold')]) target.onclick = follow;
+  window.addEventListener('popstate', () => showSelection(), {signal: pageSignal});
+
+  function render(refresh) {
     const focus = panel.contains(document.activeElement) && document.activeElement.dataset.key;
-    if (selected && selected !== 'all' && !groups.some(item => item.key === selected)) selected = null;
-    const buttons = groups.map(lamp => lampButton(lamp, select));
-    panel.replaceChildren(...buttons);
+    const links = groups.map(lampLink);
+    panel.replaceChildren(...links);
     panel.hidden = toggle.hidden = $('#lamp-format').hidden = false;
     balanceLamps(panel);
-    if (focus) buttons.find(b => b.dataset.key === focus)?.focus({preventScroll: true});
+    if (focus) links.find(link => link.dataset.key === focus)?.focus({preventScroll: true});
     const n = rows.filter(r => due(r.status)).length;
     const unknown = rows.filter(missingHistory).length;
     const plate = groups.find(item => item.key === 'registration');
@@ -279,15 +311,13 @@ export function dashboard(vehicle, view, role) {
     summary.textContent = join(rows.length ? count(n, 'service') + ' due' : 'No active service reminders',
       unknown && quantity(unknown) + ' unknown', renewal, view.open_work_count && count(view.open_work_count, 'open visit'),
       view.squawks.length && count(view.squawks.length, 'squawk'), calendar(view.as_of));
-    setup.hidden = !canEdit(role) || !projection.hidden || !view.coverage_status;
-    showSelection();
+    showSelection(refresh);
   }
 
-  function show(data) {
+  function show(data, refresh = false) {
     rows = data.reminders;
     groups = lamps(rows, view, data.projected_on);
-    render();
-    $('#show-services').disabled = false;
+    render(refresh);
   }
 
   const load = sectionLoader($('#service-status'), 'service reminders', async ahead => {
@@ -312,11 +342,12 @@ export function dashboard(vehicle, view, role) {
     }
     return data;
   }, (data, ahead) => {
+    const refreshed = !ahead && !!current;
     if (!ahead) {
       current = data;
       toggle.disabled = false;
     }
-    show(data);
+    show(data, refreshed);
     if (!projection.hidden) {
       outlook.textContent = projectionSummary(view, data, ahead.travel, groups.find(item => item.key === 'registration'));
     }
@@ -340,7 +371,6 @@ export function dashboard(vehicle, view, role) {
   }
 
   function switchProjection(on) {
-    selected = null;
     projection.hidden = !on;
     toggle.setAttribute('aria-expanded', String(on));
     toggle.textContent = on ? 'End projection' : 'Look ahead';
@@ -349,21 +379,23 @@ export function dashboard(vehicle, view, role) {
     if (on) {
       render();
       adjust();
+      projection.scrollIntoView({block: 'nearest'});
     } else {
       load({travel: 0, months: 0});
-      toggle.focus({preventScroll: true});
+      (selected ? $('#service-title') : toggle).focus({preventScroll: true});
     }
   }
 
   distance.oninput = months.oninput = adjust;
   toggle.onclick = () => switchProjection(projection.hidden);
   $('#end-projection').onclick = () => switchProjection(false);
-  $('#show-services').onclick = () => select(selected || 'all');
+  $('#show-services').onclick = () => navigate(home.href + (selected ? '' : '#services'));
   if (canEdit(role)) {
     serviceSetup(vehicle, view, () => groups.find(item => item.key === selected), () => {
       toggle.disabled = true;
       load();
     });
   }
+  showSelection();
   load();
 }

@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -227,5 +228,38 @@ func TestCostReplacementSizes(t *testing.T) {
 			request(t, h, 413, "PUT", path, editor, tag, saved.Body.String()+" ")
 			request(t, h, 204, "PUT", path, editor, tag, saved.Body.String())
 		})
+	}
+}
+
+func TestOverviewRecordedCosts(t *testing.T) {
+	t.Parallel()
+	h, _, member, admin := adminFixture(t)
+	add := func(i int, path, body string) string {
+		t.Helper()
+		return createdID(t, h, path, member, workKey(i), body)
+	}
+	add(1, fillPath, minimalFill+`,"cost":0,"currency":"CAD"}`)
+	add(2, workPath, simpleVisit+`,"completed_on":"2025-02-01","cost":10.1125,"currency":"USD","splits":[{"amount":10},{"amount":0.1125}]}`)
+	add(3, workPath, simpleVisit+`,"cost":180,"currency":"USD"}`)
+	add(4, expensePath, workVehicle+`"incurred_on":"2025-02-01","description":"Toll","cost":4,"currency":"USD"}`)
+	add(5, registrationPath, workVehicle+`"expires_on":"2025-02-01","cost":25,"currency":"USD"}`)
+	add(6, fillPath, minimalFill+`,"currency":"USD"}`)
+	add(7, workPath, simpleVisit+`,"completed_on":"2025-02-02","cost":99}`)
+	add(8, workPath, strings.Replace(simpleVisit, carID, otherID, 1)+`,"completed_on":"2025-02-02","cost":120,"currency":"USD"}`)
+	path := workPath + "/" + add(9, workPath, simpleVisit+`,"completed_on":"2025-02-02","cost":42,"currency":"USD"}`)
+	request(t, h, 204, "DELETE", path, admin, workTag(t, h, path, member), "")
+	var view struct {
+		Costs []map[string]any `json:"recorded_costs"`
+	}
+	if err := json.Unmarshal(request(t, h, 200, "GET", overviewPath, member, "", "").Body.Bytes(), &view); err != nil {
+		t.Fatal(err)
+	}
+	want := []map[string]any{
+		{"currency": "CAD", "records": 1.0, "fuel_total": 0.0, "recorded_total": 0.0},
+		{"currency": "USD", "records": 3.0, "work_total": 10.1125, "registration_total": 25.0, "expense_total": 4.0, "recorded_total": 39.1125},
+		{"records": 2.0},
+	}
+	if !reflect.DeepEqual(view.Costs, want) {
+		t.Fatalf("recorded costs = %v, want %v", view.Costs, want)
 	}
 }

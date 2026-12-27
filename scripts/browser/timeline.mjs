@@ -108,7 +108,13 @@ async function checkActivityCorrection() {
   await click('#work-mountings summary');
   await text('#work-mountings', 'Balanced');
   await checkPage('wheel service');
-  await navigate(origin + '/app/vehicle/' + vehicle + '/timeline#kind=wheels');
+  await navigate(origin + '/app/vehicle/' + vehicle + '#lamp=tires');
+  await text('.fitment', 'Winter tire');
+  await text('.fitment', 'Front rim');
+  await text('.fitment', 'Mounted Jan 4, 2025');
+  await text('.fitment', 'Mileage unknown');
+  await checkPage('current tires');
+  await click('#subject a[href$="kind=wheels"]');
   await text('#activity .activity-kind', 'Wheels');
   await click('#activity summary');
   await text('#activity .record-body', 'Front rim');
@@ -128,6 +134,7 @@ async function checkActivity() {
   await text('#last-work', 'Winter service');
   await text('#squawks', 'No track use');
   await text('#recent-activity', 'Winter service');
+  await click('input[name=recent][value=""]');
   await text('#recent-activity', 'Crack observed · No');
   await text('#years a[href$="year=2025"]', '55');
   await click('#squawks summary');
@@ -204,6 +211,7 @@ async function checkActivity() {
 
 async function checkPhoneActivity() {
   await text('#squawks', 'No track use');
+  await click('input[name=recent][value=""]');
   await text('#recent-activity', 'Club day');
   await checkPage('phone overview');
   const job = '#recent-activity a.activity-row';

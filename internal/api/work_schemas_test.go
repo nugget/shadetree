@@ -14,6 +14,7 @@ import (
 func addWorkSchemas(t *testing.T, schemas map[string]any) {
 	t.Helper()
 	for name, typ := range map[string]reflect.Type{
+		"RecordedCost":     reflect.TypeFor[store.RecordedCost](),
 		"Expense":          reflect.TypeFor[vehicle.Expense](),
 		"ExpenseEntry":     reflect.TypeFor[store.ExpenseEntry](),
 		"ExpenseHistory":   reflect.TypeFor[expensesResponse](),
@@ -68,6 +69,7 @@ func workListSchema(t *testing.T, typ reflect.Type) map[string]any {
 		return map[string]any{"type": "array", "items": map[string]string{"type": "string", "format": "uuid"}, "uniqueItems": true}
 	}
 	schema := map[reflect.Type]string{
+		reflect.TypeFor[[]store.RecordedCost]():    "RecordedCost",
 		reflect.TypeFor[[]store.ExpenseEntry]():    "ExpenseEntry",
 		reflect.TypeFor[[]work.Cost]():             "WorkCost",
 		reflect.TypeFor[[]work.Split]():            "WorkSplit",
@@ -95,6 +97,8 @@ func workListSchema(t *testing.T, typ reflect.Type) map[string]any {
 
 func describeWorkshopField(typ reflect.Type, name string, p map[string]any, direction schemaDirection) {
 	switch name {
+	case "recorded_costs":
+		p["description"] = "All recorded fuel, completed visits, registrations and standalone expenses by currency. A final row without currency counts records missing an amount or currency. Absent categories have no known total."
 	case "indicator":
 		p["enum"] = work.ServiceIndicators()
 		p["description"] = "Shared dashboard symbol. Omit both indicator fields for the service wrench."

@@ -1,4 +1,4 @@
-import {calendar, count, meter, quantity} from './format.js';
+import {calendar, count, meter, money, quantity} from './format.js';
 import {$, element, read, sectionLoader} from './shell.js';
 import {activityRow, disclosure, total} from './activity.js';
 import {hasHold, recentGroups, symbol} from './indicators.js';
@@ -15,8 +15,8 @@ export function squawk(item, vehicle, outcome) {
   const info = element('span');
   if (held) {
     const state = item.impact === 'grounded' ? 'Grounded' : 'Restricted';
-    info.append(element('strong', state + (item.closed ? ' · Closed, hold remains' : ''), 'error'));
-    info.append(element('span', item.restriction));
+    info.append(element('strong', state + (item.closed ? ' · Closed, hold remains' : ''), 'error report-hold'));
+    info.append(element('span', item.restriction, 'report-hold'));
   }
   info.append(element('strong', item.summary));
   const due = item.due_on && 'Due ' + calendar(item.due_on);
@@ -33,6 +33,7 @@ export function overview(id, show) {
   const status = $('#overview-status');
   $('#squawk-history').href = timeline + '#kind=squawk';
   const load = sectionLoader(status, 'vehicle status and active squawks', () => read('vehicles/' + id + '/overview'), ({data}) => {
+    recordedCosts(data.recorded_costs, timeline);
     const current = $('#meter');
     current.href = timeline;
     const odo = element('abbr', 'ODO', 'odo');
@@ -43,7 +44,7 @@ export function overview(id, show) {
       const ownership = $('#ownership');
       ownership.hidden = false;
       const when = data.acquired_on ? ' · ' + data.acquired_on.slice(0, 4) : '';
-      ownership.replaceChildren(element('strong', quantity(data.distance_owned, data.unit) || 'Unknown'),
+      ownership.replaceChildren(element('span', 'Owned', 'owned'), element('strong', quantity(data.distance_owned, data.unit) || 'Unknown'),
         element('small', 'Since acquisition' + when));
     }
     $('.service-panel').hidden = false;
@@ -52,6 +53,17 @@ export function overview(id, show) {
     const coverage = {current: 'Current', expired: 'Expired', upcoming: 'Upcoming', unknown: 'Incomplete', no_record: 'None recorded'};
     const renewal = data.renew_by ? 'Renew by ' + calendar(data.renew_by) : 'Registration history';
     stat('#coverage', 'Registration', coverage[data.coverage_status] || 'Not tracked', renewal, timeline + '#kind=registration');
+    const holds = data.squawks.filter(hasHold);
+    if (holds.length) {
+      const hold = $('#hold');
+      hold.hidden = false;
+      for (const item of holds) {
+        const line = element('span');
+        const state = item.impact === 'grounded' ? 'Grounded' : 'Restricted';
+        line.append(element('strong', state + (item.closed ? ' · Closed, hold remains' : '')), ' · ' + item.restriction);
+        hold.append(line);
+      }
+    }
     $('#active-count').textContent = '(' + quantity(data.squawks.length) + ')';
     const queue = $('#squawks');
     if (!data.squawks.length) queue.append(element('p', 'No open reports or active holds.', 'muted'));
@@ -60,6 +72,31 @@ export function overview(id, show) {
     return $('#overview');
   });
   load();
+}
+
+function recordedCosts(costs, timeline) {
+  if (!costs) return;
+  const list = $('#costs');
+  for (const row of costs) {
+    if (!row.currency) {
+      list.append(element('small', count(row.records, 'record') + ' excluded for missing price or currency.'));
+      continue;
+    }
+    const group = element('div');
+    const total = element('div', null, 'row');
+    total.append(element('strong', money(row.recorded_total, row.currency)), element('small', count(row.records, 'record')));
+    group.append(total);
+    for (const [key, label] of [['work', 'Completed work'], ['fuel', 'Fuel'], ['registration', 'Registration'], ['expense', 'Other expenses']]) {
+      const value = row[key + '_total'];
+      if (value == null) continue;
+      const link = element('a', null, 'row');
+      link.href = timeline + '#kind=' + key;
+      link.append(element('span', label), element('span', money(value, row.currency)));
+      group.append(link);
+    }
+    list.append(group);
+  }
+  $('.recorded-costs').hidden = false;
 }
 
 function historyYears(counts, timeline) {
@@ -92,15 +129,35 @@ export function activityLoader(id) {
   const timeline = '/app/vehicle/' + id + '/timeline';
   $('#timeline').href = timeline;
   const status = $('#activity-status');
-  return sectionLoader(status, 'recent activity', () => read('vehicles/' + id + '/activity'), ({data}) => {
+  const recent = $('#recent-activity');
+  const path = 'vehicles/' + id + '/activity';
+  let chosen = false;
+  const load = sectionLoader(status, 'recent activity', async kind => {
+    const {data} = await read(path + (kind ? '?kind=' + kind : ''));
+    if (kind && !chosen && !data.activity.length && total(data.counts)) {
+      return {data: (await read(path)).data, kind: ''};
+    }
+    return {data, kind};
+  }, ({data, kind}) => {
+    $('input[name=recent][value="' + kind + '"]').checked = true;
     const n = total(data.counts);
     const span = historyYears(data.counts, timeline);
     stat('#record-count', 'Activity', count(n, 'record'), span || 'View timeline', timeline);
-    const recent = $('#recent-activity');
     recent.replaceChildren(...recentGroups(data.activity).map(items => recentRow(items, id)));
-    if (!n) recent.append(element('p', 'No activity recorded yet.', 'muted'));
+    if (!data.activity.length) {
+      recent.append(element('p', n && kind ? 'No work recorded yet.' : 'No activity recorded yet.', 'muted'));
+    }
     return $('#timeline');
   });
+  const refresh = () => load($('input[name=recent]:checked').value);
+  for (const radio of document.querySelectorAll('input[name=recent]')) {
+    radio.onchange = () => {
+      chosen = true;
+      recent.replaceChildren();
+      refresh();
+    };
+  }
+  return refresh;
 }
 
 function recentRow(items, id) {

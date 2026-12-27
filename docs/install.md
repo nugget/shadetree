@@ -519,7 +519,8 @@ A passkey sign-in to the dashboard does not authenticate the explorer.
 ### Workshop dashboard
 
 Open the workshop's HTTPS address at `/` with JavaScript enabled.
-Select **Fleet** or the current vehicle in the upper left to switch vehicles.
+Select the arrow in the upper left to switch vehicles. On the vehicle
+page, the name beside it takes you back to that vehicle's overview.
 The workshop mark in the picker represents **All vehicles**. The centered
 workshop name opens the fleet and uses the short name on narrow screens.
 The picker follows your saved order. Use **Retired vehicles** on the fleet
@@ -578,17 +579,28 @@ an ended session still requires you to check sign-in.
 
 ### Vehicle history
 
-Select a vehicle to check the latest unambiguous odometer reading (**ODO**), last
-completed work, registration and active squawks. A closed squawk can
-still restrict or ground the vehicle until someone explicitly releases
-the hold. Select the **Squawks** lamp to jump to the active list. The
-vehicle's display color briefly highlights the list. A single report
-opens automatically to show its notes and decisions. With no active reports,
-the lamp opens the vehicle's squawk history.
+Select a vehicle to see **Needs attention** beside **Recent history**.
+The banner shows the latest unambiguous odometer reading (**ODO**) and
+distance since acquisition when known. Choose **Configuration** to see
+identifiers, factory specifications, notes and the wheels and tires
+currently fitted.
 
-Select a service lamp to bring its reminders, limits and credited work
-into view. Choose **Overview** to return to that lamp and restore the
-**Needs attention** list.
+Select any lamp, even a dark one, for its own page. Choose another lamp to
+switch topics. Select the vehicle name or **Overview** to return. You can
+bookmark a lamp or use the browser's Back button.
+
+- **Work** shows open work and recent visits. Open a visit for its notes,
+  measurements, invoice and supporting files.
+- **Squawks** shows active reports and their history. Selecting the lamp
+  opens a single active report automatically. A closed report can still
+  restrict or ground the vehicle until someone releases the hold.
+- **Tires** shows each recorded position. A mounting date tells you when
+  the tire went onto the rim. It doesn't establish the tire's manufacture
+  date. A partial mileage total covers only measured installations.
+- Service lamps show the schedule, deadlines and completed services.
+  Select a completion to open the visit. Bars compare days between
+  consecutive visits for the same service. Distance appears when the
+  checkpoints are comparable.
 
 Solid amber means the service is due or overdue. Amber with a **?** means
 the records leave a deadline unknown. The summary
@@ -598,12 +610,12 @@ or there is no active reminder.
 
 Amber also marks open work and squawks. Red marks an unreleased driving
 restriction. These are archive reminders. Shadetree doesn't read the car's
-sensors. Choose **Icons only** to hide the labels or **Show labels** to
-restore them. This browser remembers the choice for all vehicles and
-accounts at this workshop.
+sensors. On wider screens, choose **Icons only** or **Show labels** on
+the overview. This browser remembers the choice for all vehicles and
+accounts at this workshop. Phones always hide the labels and meter dates.
 
 The license plate lights amber when it's time to renew the registration.
-Select it to open registration history. The warning starts on the term's
+Select it to see coverage, the renewal deadline and past terms. The warning starts on the term's
 reminder date or, if absent, the number of days before renewal set under
 **Site settings → Defaults**. A blank setting gives 30 days of warning.
 Enter 0 to wait until the deadline. The lamp follows the vehicle's
@@ -646,8 +658,14 @@ If a date or reading needed for the comparison is missing, the lamp shows
 Choose **Service schedule** for the [full list of intervals](#managing-service-schedules),
 including disabled rules and manufacturer recommendations.
 
-**Recent activity** groups consecutive fillups on the latest page.
-Expand the group to see each purchase or use the timeline for older ones.
+**Recent history** starts with work. Choose **All activity** for other
+records. Shadetree selects it automatically when the vehicle has history
+but no visits. Consecutive fillups on the latest page expand as a group.
+
+**Recorded costs** totals the vehicle's entire history by currency.
+Select a category to review its timeline. Each completed workshop bill
+counts once, even when split. Open jobs stay out of the totals. The
+overview counts records missing a price or currency separately.
 
 You can start a fillup, add a note or attach files while the sections
 load. Choose **Retry** in a failed section to fetch just that data.
@@ -663,7 +681,7 @@ always uses the record's local date. **Undated** keeps records with
 missing dates visible. Bookmark the filtered page to return to it.
 **Refresh** picks up new imports. Changes can shift the records on a page.
 
-Select a work record in recent activity or the timeline to open its own
+Select a work record in recent history or the timeline to open its own
 page. **Pending** means neither date is recorded. **In progress** means
 only the start date is known. Any completion date means **Complete**.
 The page shows the provider, technicians, dates, odometer readings,

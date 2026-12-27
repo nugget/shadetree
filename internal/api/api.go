@@ -238,7 +238,7 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 
 		"GET /api/v1/vehicles/{id}/work-records":    {store.Guest, listHistory(s, store.WorkHistory, visitPage)},
 		"GET /api/v1/vehicles/{id}/work-costs":      {store.Guest, listHistory(s, store.WorkCosts, workCostPage)},
-		"GET /api/v1/vehicles/{id}/service-credits": {store.Guest, listHistory(s, store.ServiceCredits, creditPage)},
+		"GET /api/v1/vehicles/{id}/service-credits": {store.Guest, s.serviceCredits},
 		"POST /api/v1/work-records":                 {store.Member, createRecord(s, store.CreateWorkRecord)},
 		"GET /api/v1/work-records/{id}":             {store.Guest, readRecord(s, store.WorkRecord)},
 		"PUT /api/v1/work-records/{id}":             {store.Member, editRecord(s, store.ReplaceWorkRecord)},

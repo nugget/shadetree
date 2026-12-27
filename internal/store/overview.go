@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -15,8 +16,11 @@ import (
 // when configured. Squawks includes closed reports still imposing a hold.
 // DistanceOwned requires an explicit acquisition checkpoint comparable to
 // the current meter and uses Unit. OpenWorkID identifies the most recently
-// filed incomplete visit when OpenWorkCount is positive.
+// filed incomplete visit when OpenWorkCount is positive. RecordedCosts
+// includes all retained purchases and completed visits across the vehicle's
+// history, regardless of acquisition day. It is omitted for an empty history.
 type Overview struct {
+	RecordedCosts           []RecordedCost  `json:"recorded_costs,omitempty"`
 	AsOf                    pgtype.Date     `json:"as_of"`
 	Reading                 *pgtype.Numeric `json:"reading,omitempty"`
 	Unit                    *string         `json:"unit,omitempty"`
@@ -74,5 +78,50 @@ WHERE v.id=$1 AND v.deleted IS NULL`
 		return Overview{}, recordError(err)
 	}
 	result.Squawks, err = activeQueue(ctx, db, id)
+	if err != nil {
+		return Overview{}, err
+	}
+	result.RecordedCosts, err = recordedCosts(ctx, db, id)
 	return result, err
+}
+
+// RecordedCost summarizes all recorded purchases and completed visits in
+// one currency. Nil category amounts mean no priced records. A final row
+// without a currency counts records missing either an amount or a currency
+// and has no totals. Each visit counts once regardless of its cost splits.
+type RecordedCost struct {
+	Currency          *string         `json:"currency,omitempty"`
+	Records           int             `json:"records"`
+	RecordedTotal     *pgtype.Numeric `json:"recorded_total,omitempty"`
+	FuelTotal         *pgtype.Numeric `json:"fuel_total,omitempty"`
+	WorkTotal         *pgtype.Numeric `json:"work_total,omitempty"`
+	RegistrationTotal *pgtype.Numeric `json:"registration_total,omitempty"`
+	ExpenseTotal      *pgtype.Numeric `json:"expense_total,omitempty"`
+}
+
+func recordedCosts(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) ([]RecordedCost, error) {
+	const query = `
+WITH purchases AS (
+    SELECT 'work' AS kind,currency,sum(cost) AS cost FROM public.work_costs
+        WHERE vehicle_id=$1 AND completed_on IS NOT NULL GROUP BY work_record_id,currency
+    UNION ALL SELECT 'fuel',currency,cost FROM public.fuel_fills WHERE vehicle_id=$1 AND deleted IS NULL
+    UNION ALL SELECT 'registration',currency,cost FROM public.registrations WHERE vehicle_id=$1 AND deleted IS NULL
+    UNION ALL SELECT 'expense',currency,cost FROM public.expenses WHERE vehicle_id=$1 AND deleted IS NULL
+), priced AS (
+    SELECT kind,CASE WHEN cost IS NOT NULL THEN currency END AS currency,
+        CASE WHEN currency IS NOT NULL THEN cost END AS amount FROM purchases
+)
+SELECT currency,count(*),sum(amount),sum(amount) FILTER (WHERE kind='fuel'),sum(amount) FILTER (WHERE kind='work'),
+    sum(amount) FILTER (WHERE kind='registration'),sum(amount) FILTER (WHERE kind='expense')
+FROM priced GROUP BY currency ORDER BY currency`
+	rows, err := db.Query(ctx, query, numericText(), id)
+	if err != nil {
+		return nil, recordError(err)
+	}
+	totals, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (RecordedCost, error) {
+		var c RecordedCost
+		err := row.Scan(&c.Currency, &c.Records, &c.RecordedTotal, &c.FuelTotal, &c.WorkTotal, &c.RegistrationTotal, &c.ExpenseTotal)
+		return c, err
+	})
+	return totals, recordError(err)
 }

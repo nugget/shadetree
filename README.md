@@ -62,9 +62,10 @@ Only enable it if you can share the entire fleet with that audience.
   check the trip distance and unit price, and attach photos. Resume an
   unfinished entry in the same browser. You can also add a dated note or
   attach a scan directly to a vehicle.
-- **Share the workshop.** Administrators can [invite people](docs/install.md#managing-users)
-  and set the workshop name and artwork. Each person signs in with a
-  passkey and can choose their own vehicle order and appearance.
+- **Share the workshop.** Administrators can [invite people](docs/install.md#managing-users),
+  edit names, roles and profile pictures, and set the workshop name and
+  artwork. Each person signs in with a passkey and can choose their own
+  vehicle order and appearance.
 
 ### Where you still need the API
 

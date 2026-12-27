@@ -243,10 +243,12 @@ commit messages, pull requests, issues, and release notes.
   behind authentication. Never serve archive media as public branding.
   Use the workshop name for passkey display and the configured origin
   for verification. A rename must preserve existing credentials.
-- Scope `/me` to the authenticated actor. All roles can edit their own
-  profile picture and preferences. Reuse the site PNG checks for square
-  profile pictures. Keep reads authenticated and hide disabled users'
-  pictures. Require the picture's own ETag for replacement and removal.
+- Scope `/me` and preferences to the authenticated actor. Use one
+  `/api/v1/users/{id}/picture` route for reads and writes. All signed-in
+  users can read pictures and edit their own. Require administrator access
+  to edit another account's picture. Hide disabled users' pictures.
+  Reuse the site PNG checks for square images. Require the picture's own
+  ETag for every write, including the first upload.
   Preserve omitted and unrelated preference keys on PATCH and reset
   explicit nulls. Keep the complete custom vehicle order across fleet
   changes. Keep hidden IDs in their saved slots when reordering active

@@ -284,7 +284,7 @@ async function checkInterruptedPicture() {
     const original = window.fetch;
     let writes = 0;
     window.fetch = async (path, options) => {
-      if (path === '/api/v1/me/picture' && options.method === 'PUT') {
+      if (path.endsWith('/picture') && options.method === 'PUT') {
         writes++;
         if (writes === 1) {
           const response = await original(path, options);
@@ -320,7 +320,7 @@ async function checkInterruptedPicture() {
   await evaluate(`{
     const original = window.fetch;
     window.fetch = async (path, options) => {
-      if (path === '/api/v1/me/picture') throw new TypeError('Offline');
+      if (path.endsWith('/picture')) throw new TypeError('Offline');
       return original(path, options);
     };
   }`);
@@ -377,9 +377,10 @@ async function checkPictureEditor() {
     document.querySelector('#person').textContent[0].toUpperCase()`)) throw new Error('Missing initial after removal');
   await savePicture(48);
   // An edit in another client must not be overwritten by the open form.
-  await evaluate(`import('/app/shell.js').then(async ({request}) => {
-    const current = await request('me/picture');
-    await request('me/picture', {method: 'DELETE', version: current.headers.get('ETag')});
+  await evaluate(`import('/app/shell.js').then(async ({picturePath, read, request}) => {
+    const path = picturePath((await read('me')).data.id);
+    const current = await request(path);
+    await request(path, {method: 'DELETE', version: current.headers.get('ETag')});
   })`);
   await selectImage('#picture-file', 32);
   await saveCrop();
@@ -690,7 +691,7 @@ await run(async () => {
   await checkPage('fleet');
   await visible('#avatar img');
   if (!await evaluate(`document.querySelector('#avatar img').naturalWidth === 96 &&
-    performance.getEntriesByType('resource').filter(e => e.name.endsWith('/me/picture')).length === 1`)) {
+    performance.getEntriesByType('resource').filter(e => e.name.endsWith('/picture')).length === 1`)) {
     throw new Error('Missing or duplicate profile picture after signing in again');
   }
   if (await evaluate('document.documentElement.style.colorScheme') !== 'dark') throw new Error('Lost appearance');

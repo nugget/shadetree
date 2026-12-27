@@ -227,6 +227,14 @@
   .interval-fields, .symbol-picker { display: grid; grid-template-columns: 1fr 1fr 5rem; gap: var(--gap); }
   .symbol-picker { grid-template-columns: 3.5rem 1fr auto; align-items: center; margin-top: var(--tight); }
   .symbol-preview { display: grid; place-items: center; border-radius: var(--radius); height: 3rem; color: var(--amber); --icon-size: 2rem; }
+  @container (width < 24rem) {
+    .recent > .row { gap: var(--tight); }
+    .recent .section-link { text-decoration: underline; }
+    .recent .section-link .icon { display: none; }
+  }
+  @media (46rem < width <= 60rem) {
+    .lamp-tools a, .lamp-tools button { font-size: var(--meta-size); padding-inline: 0; }
+  }
   @media (max-width: 52rem) {
     .lamp { --icon-size: 2.25rem; min-height: 4.9rem; }
     .fascia { --banner-glow: transparent; grid-template-columns: 1fr auto; padding-inline: var(--space); min-height: 0; }

@@ -211,7 +211,7 @@ function projectionSummary(view, data, travel, plate) {
     !data.reminders.length && 'No active service reminders');
 }
 
-export function dashboard(vehicle, view, role) {
+export function dashboard(vehicle, view, role, loadFiles) {
   const timeline = '/app/vehicle/' + vehicle.id + '/timeline';
   const panel = $('#lamps');
   const toggle = $('#look-ahead');
@@ -232,19 +232,20 @@ export function dashboard(vehicle, view, role) {
   const title = document.title;
   const subject = $('#subject');
   const configuration = $('#configuration-link');
+  const files = $('#files-link');
   const home = $('#vehicle');
 
   function showSelection(refresh = false) {
     const previous = selected;
     const key = new URLSearchParams(location.hash.slice(1)).get('lamp');
     const group = groups.find(item => item.key === key);
-    selected = group?.key ?? ({'#configuration': 'configuration', '#services': 'all'}[location.hash]);
+    selected = group?.key ?? ({'#configuration': 'configuration', '#services': 'all', '#originals': 'files'}[location.hash]);
     if (rows && key && !group) history.replaceState(null, '', home.href);
     for (const link of [...panel.children, configuration]) {
       if ((link.dataset.key || 'configuration') === selected) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    const label = group?.label || ({all: 'All services', configuration: 'Configuration'}[selected] ?? 'Needs attention');
+    const label = group?.label || ({all: 'All services', configuration: 'Configuration', files: 'Original files'}[selected] ?? 'Needs attention');
     $('#service-title').textContent = label;
     $('#show-services').textContent = selected ? 'Overview' : 'All services';
     $('#show-services').disabled = !rows && !selected;
@@ -259,9 +260,11 @@ export function dashboard(vehicle, view, role) {
     $('#coverage').hidden = !!selected && selected !== 'registration';
     $('#last-work').hidden = !!selected && selected !== 'work';
     $('.record-links').hidden = $('#coverage').hidden && $('#last-work').hidden;
+    $('#file-history').hidden = selected !== 'files';
+    if (selected === 'files' && previous !== selected) loadFiles();
     if (refresh || previous !== selected) {
       subject.replaceChildren();
-      subject.hidden = !selected || selected === 'all';
+      subject.hidden = !selected || selected === 'all' || selected === 'files';
       if (!subject.hidden) instrument(subject, vehicle, view, selected);
     }
   }
@@ -280,7 +283,7 @@ export function dashboard(vehicle, view, role) {
       $('.service-selection').scrollIntoView({block: 'nearest'});
     } else {
       const target = [...panel.children].find(link => link.dataset.key === previous) ||
-        (previous === 'configuration' ? configuration : $('#show-services'));
+        ({configuration, files}[previous] || $('#show-services'));
       target.focus({preventScroll: true});
       target.scrollIntoView({block: 'nearest'});
     }
@@ -292,7 +295,7 @@ export function dashboard(vehicle, view, role) {
     event.preventDefault();
     navigate(link.href, link.classList.contains('home-link'));
   }
-  for (const target of [panel, home, $('.vehicle-home'), configuration, $('#hold')]) target.onclick = follow;
+  for (const target of [panel, home, $('.vehicle-home'), configuration, files, $('#hold')]) target.onclick = follow;
   window.addEventListener('popstate', () => showSelection(), {signal: pageSignal});
 
   function render(refresh) {

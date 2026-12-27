@@ -300,7 +300,6 @@ async function checkVehicleRecovery() {
   await visible('#log-fillup[href]');
   await text('#recent-activity', 'Winter service');
   await text('#entries-status', 'Checking');
-  await text('#files-status.error', 'original files');
   await text('#overview-status.error', 'vehicle status');
   await checkPage('vehicle with interrupted sections');
   await evaluate('document.querySelector("#overview-status + button").focus()');
@@ -310,6 +309,8 @@ async function checkVehicleRecovery() {
   await text('#meter', '12,000 mi');
   await text('#squawks', 'No track use');
   await visible('#log-fillup:focus');
+  await click('#files-link');
+  await text('#files-status.error', 'original files');
   await evaluate('document.querySelector("#files-status + button").focus()');
   await press(' ', 32);
   await until('!!window.failFiles', 'pending file retry');
@@ -334,6 +335,7 @@ async function checkVehicleRecovery() {
   await press(' ', 32);
   await until('window.linkCount > 1 && document.querySelectorAll("#files .file-link").length === window.linkCount', 'recovered file page');
   await visible('#files > :nth-child(2) .file-link:focus');
+  await click('#vehicle');
   await evaluate('window.releaseLogbook()');
   await text('#entries-status.error', 'logbook entries');
   await evaluate('document.querySelector("#entries-status + button").focus()');

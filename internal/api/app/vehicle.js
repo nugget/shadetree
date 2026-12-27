@@ -109,7 +109,7 @@ function uploads() {
       discard.hidden = false;
       throw new Notice((chosen.length - queue.length) + ' attached. ' + detail + saved + ' Retry here to resume.');
     } finally {
-      files();
+      if (!$('#file-history').hidden) files();
     }
   });
 }
@@ -147,9 +147,8 @@ start(async (user, preferences) => {
     uploads();
   }
   logLink(id, user);
-  overview(id, view => dashboard(data, view, user.role));
+  overview(id, view => dashboard(data, view, user.role, files));
   recentActivity();
-  files();
   entries();
   fuelSummary(id);
 });

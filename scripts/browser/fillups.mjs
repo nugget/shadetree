@@ -143,7 +143,9 @@ async function checkFuelHistory() {
   })`)) failures.add('Fillup draft isolation failed after clearing a draft');
   await click('#cancel-fillup');
   await text('#vehicle', 'Test coupe');
+  await click('#files-link');
   await visible('#files .file-link img');
+  await click('#vehicle');
 }
 
 // Synthetic JPEG APP1. The camera recorded Jan 2 at 23:12:04 -06:00,
@@ -461,6 +463,7 @@ await run(async () => {
   await phone();
   await navigate(await evaluate('location.href'));
   await checkFuelEntry();
+  await click('#files-link');
   await text('#files', 'pump.jpg');
   await text('#files', 'gray.jpg');
 }, serveMap);

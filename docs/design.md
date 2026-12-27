@@ -361,9 +361,11 @@ share vehicle order, thumbnails and selection history. The vehicle page at
 `/app/vehicle/{id}` keeps separate retry keys for each original and its
 attachment until both writes succeed.
 
-Once the browser identifies the vehicle, the overview, activity, files,
-logbook and fuel summary load independently. Each section owns its retry
-control. While a retry is pending, the button keeps keyboard focus and
+Once the browser identifies the vehicle, the overview, activity, logbook
+and fuel summary load independently. The file list loads when the user
+opens **Files** (`#originals`). Uploads refresh it only while that view
+is open. Each section owns its retry control. While a retry is pending,
+the button keeps keyboard focus and
 ignores repeat activation. On success, focus moves to the recovered section
 only if it was still on the button. A refresh after a save supersedes an
 earlier read, including a late failure. On the fillup form only a successful

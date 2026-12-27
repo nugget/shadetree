@@ -59,7 +59,9 @@ Only enable it if you can share the entire fleet with that audience.
   and the visit that set it, or disable a rule while keeping its notes.
 - **Find the evidence.** [Filter the timeline](docs/install.md#vehicle-history)
   by year or record type. Open a shop visit to see the work, measurements,
-  costs and attached files together. [Photo and PDF previews](docs/install.md#photo-and-pdf-previews)
+  costs and attached files together. Choose [**Files**](docs/install.md#original-files)
+  on the overview for scans attached directly to the vehicle.
+  [Photo and PDF previews](docs/install.md#photo-and-pdf-previews)
   are optional. Original downloads work without them.
 - **Record a stop.** [Log a fillup](docs/install.md#logging-a-fillup),
   check the trip distance and unit price, and attach photos. Resume an

@@ -108,7 +108,8 @@ For a private Compose deployment, follow these steps.
    originals. Give it no credentials, persistent volumes or host mounts.
    Retain the read-only filesystem, dropped capabilities, 256 MiB temporary
    filesystem, 128-process limit, two CPUs and 1 GiB memory limit.
-4. Recreate both containers. Open a known photo and PDF in **Original files**.
+4. Recreate both containers. On a vehicle, choose **Files** and open a
+   known photo and PDF.
    Check the thumbnail, turn to page two of a multi-page PDF, zoom in
    and try **Open PDF**. Check **Download original** separately.
    If the renderer stops, uncached requests can fail while the archive
@@ -705,9 +706,7 @@ details retain the original decimal digits, including trailing zeros.
 Older browsers that cannot preserve those digits ask you to upgrade.
 
 **Copy for agent** on a record copies the vehicle ID and its API address.
-The agent needs its own authenticated access. The vehicle page also keeps
-the logbook and original files, including files attached directly to the
-vehicle without a dated record.
+The agent needs its own authenticated access.
 
 ### Managing service schedules
 
@@ -778,6 +777,10 @@ If the connection drops during a save, retry in the same tab. If someone
 else edited the profile, copy your changes before reloading to review theirs.
 
 ### Original files
+
+On the vehicle overview, choose **Files** beside **View timeline** to
+browse all attachments. This includes files attached directly to the
+vehicle without a dated record. Select the vehicle name to return.
 
 Select a file name or thumbnail to open its own page. The picker selects
 the vehicle if the file appears in exactly one vehicle's history. Otherwise

@@ -101,6 +101,11 @@
         <a id="last-work"></a>
       </div>
       <div id="subject" class="stack subject" hidden></div>
+      <div id="file-history" class="stack" hidden>
+        <div class="list" id="files" tabindex="-1"></div>
+        <p role="status" id="files-status"></p>
+        <button id="older-files" hidden>Show older files</button>
+      </div>
       <div class="stack lamp-tools">
         <p class="muted lamp-summary" id="lamp-summary"></p>
         <div class="actions">
@@ -114,9 +119,10 @@
       <section class="panel stack recent">
         <div class="row">
           <h2>Recent history</h2>
-          <a id="timeline" class="section-link">View timeline
-            {{template "icon-next"}}
-          </a>
+          <div class="actions">
+            <a id="files-link" class="section-link" href="#originals">Files {{template "icon-next"}}</a>
+            <a id="timeline" class="section-link">View timeline {{template "icon-next"}}</a>
+          </div>
         </div>
         <div class="segments" role="group" aria-label="Recent history">
           <label><input type="radio" name="recent" value="work" checked>Work</label>
@@ -141,20 +147,12 @@
       <nav id="years" aria-label="Records by year"></nav>
     </section>
     {{template "fuel-summary" false}}
-    <div class="history">
-      <section class="panel stack">
-        <h2>Original files</h2>
-        <div class="list" id="files" tabindex="-1"></div>
-        <p role="status" id="files-status"></p>
-        <button id="older-files" hidden>Show older files</button>
-      </section>
-      <section class="panel stack">
-        <h2>Logbook</h2>
-        <div class="list" id="entries" tabindex="-1"></div>
-        <p role="status" id="entries-status"></p>
-        <button id="older-entries" hidden>Show older notes</button>
-      </section>
-    </div>
+    <section class="panel stack">
+      <h2>Logbook</h2>
+      <div class="list" id="entries" tabindex="-1"></div>
+      <p role="status" id="entries-status"></p>
+      <button id="older-entries" hidden>Show older notes</button>
+    </section>
   </div>
 </div>
 {{end}}

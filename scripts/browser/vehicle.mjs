@@ -83,6 +83,7 @@ async function checkVehicleColor() {
   await click('#cancel');
   await visible('#edit-vehicle');
   if (JSON.stringify(await record()) !== JSON.stringify(original)) throw new Error('Vehicle cancel');
+  await click('#files-link');
   await text('#files', 'Lab report');
   if (await evaluate("document.querySelectorAll('#files button').length") !== 3) throw new Error('Uploaded cancelled crop');
   await openAppearance();
@@ -183,6 +184,7 @@ async function checkThumbnail() {
       JSON.stringify(after) !== JSON.stringify({...before, thumbnail_attachment_id: after.thumbnail_attachment_id})) {
     throw new Error('Unexpected vehicle profile after thumbnail update');
   }
+  await click('#files-link');
   await text('#files', 'thumbnail.png');
   if (await evaluate("document.querySelectorAll('#files button').length") !== 4) throw new Error('Duplicate thumbnail');
 
@@ -199,6 +201,7 @@ async function checkThumbnail() {
   await click(submit);
   await text('#save-status', 'changed');
   await click('#cancel');
+  await click('#files-link');
   await text('#files', 'thumbnail.png');
   if ((await record()).thumbnail_attachment_id || await evaluate("document.querySelectorAll('#files button').length") !== 4) {
     throw new Error('Uploaded a stale crop or replaced concurrent thumbnail selection');

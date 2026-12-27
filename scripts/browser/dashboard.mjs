@@ -47,6 +47,40 @@ async function checkInitialReminders() {
   await checkOverview();
 }
 
+async function checkBannerPosition(url) {
+  const gap = () => evaluate(`document.querySelector('#overview').getBoundingClientRect().top -
+    document.querySelector('.masthead').getBoundingClientRect().bottom`);
+  await navigate(origin + '/');
+  await visible('#vehicles a');
+  await navigate(url);
+  await visible(oil);
+  const start = await gap();
+  async function check(step) {
+    const current = await gap();
+    const offset = await evaluate('scrollY');
+    if (Math.abs(current - start) > 1 || offset) {
+      throw new Error(step + ' moved the banner from ' + start + ' to ' + current + 'px at scrollY ' + offset);
+    }
+  }
+  await navigate(origin + '/');
+  await visible('#vehicles a');
+  await navigate(url + '#lamp=oil');
+  await visible(oil + '[aria-current=page]');
+  await text('.credits', 'Replaced filter');
+  await check('Opening a lamp directly');
+  for (const link of ['.vehicle-home', '#vehicle']) {
+    await click(link);
+    await visible('#overview:focus');
+    await check('Returning through ' + link);
+    await click(oil);
+    await visible('#service-title:focus');
+    await check('Selecting oil');
+  }
+  await click('#back-to-overview');
+  await visible(oil + ':focus');
+  await check('Returning from oil');
+}
+
 async function checkBannerResize() {
   await call('Emulation.setDeviceMetricsOverride', {width: 832, height: 960, deviceScaleFactor: 1, mobile: false});
   if (!await evaluate(`(() => {
@@ -546,6 +580,7 @@ async function checkPhoneService() {
 await run(async () => {
   await checkInitialReminders();
   const coupeURL = await evaluate('location.href');
+  await checkBannerPosition(coupeURL);
   await checkBannerPhoto();
   await checkVehiclePages();
   await checkProjection();

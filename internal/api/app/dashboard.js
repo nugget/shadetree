@@ -259,7 +259,8 @@ export function dashboard(vehicle, view, role, loadFiles) {
     showSelection();
     if (fromName) {
       $('#overview').focus({preventScroll: true});
-      $('#overview').scrollIntoView({block: 'start'});
+      // Restore the page's own top spacing, including any guest notice.
+      window.scrollTo(0, 0);
     } else if (selected === 'squawk') {
       showSquawks(view.squawks);
     } else if (selected) {

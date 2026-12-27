@@ -150,7 +150,7 @@ async function inviteViewer() {
   await section('accounts');
   await checkAdminProfile();
   await click('#add');
-  await fill('[name=username]', 'helper');
+  await fill('[name=username][data-1p-ignore]', 'helper');
   await fill('[name=role]', 'member');
   await evaluate(interceptOnce('/admin/users/', {hold: true, fail: false}));
   await click('#save');
@@ -161,14 +161,14 @@ async function inviteViewer() {
   await evaluate('window.releaseRequest()');
   await text('#account-heading', 'helper');
   await checkPage('account editor');
-  await fill('[name=display_name]', 'Helper');
+  await fill('[name=display_name][data-1p-ignore]', 'Helper');
   await input('[name=role]', 'viewer');
   await text('#role-help', 'Viewers');
   await checkAccountPicture();
   await click('#save');
   await text('#users', 'Helper');
   const manage = '[aria-label="Manage helper"]';
-  await input('#find-user', 'missing');
+  await input('#find-user[data-1p-ignore]', 'missing');
   await visible('#no-match');
   await input('#find-user', 'HELP');
   await visible('#users > div:not([hidden]) .avatar img');
@@ -189,7 +189,7 @@ async function inviteViewer() {
   await click(manage);
   await visible('#account-picture .avatar img');
   await click('#issue');
-  await visible('#secret');
+  await visible('#secret[data-1p-ignore]');
   await fits('link dialog');
   await evaluate("Object.defineProperty(navigator, 'clipboard', {value: null}); void 0");
   await click('#copy');

@@ -2,7 +2,7 @@
 {{define "section"}}
 <div class="stack" id="directory">
   <div class="row"><h2>Accounts</h2><button class="primary" id="add">New account</button></div>
-  <input type="search" id="find-user" aria-label="Find an account" placeholder="Search by name or username" autocomplete="off">
+  <input type="search" id="find-user" aria-label="Find an account" placeholder="Search by name or username" autocomplete="off" data-1p-ignore>
   <p id="users-status" role="status"></p>
   <div class="list account-list" id="users"></div>
   <p class="muted" id="no-match" role="status" hidden>No accounts match this search.</p>
@@ -23,8 +23,8 @@
     <form id="profile" class="stack" autocomplete="off">
       <h3>Account details</h3>
       <div class="fields">
-        <label>Username<input name="username" required maxlength="256" autocapitalize="none" spellcheck="false"></label>
-        <label>Display name<input name="display_name" maxlength="256" placeholder="Defaults to username"></label>
+        <label>Username<input name="username" required maxlength="256" autocapitalize="none" spellcheck="false" data-1p-ignore></label>
+        <label>Display name<input name="display_name" maxlength="256" placeholder="Defaults to username" data-1p-ignore></label>
       </div>
       <label>Role
         <select name="role" required aria-describedby="role-help">
@@ -59,7 +59,7 @@
   <div class="stack">
     <h2 id="link-heading"></h2>
     <p>Share this link privately. Anyone with it can register a passkey. You can only see the URL here once.</p>
-    <label>One-time link<input readonly autocomplete="off" id="secret"></label>
+    <label>One-time link<input readonly autocomplete="off" id="secret" data-1p-ignore></label>
     <small id="expiry"></small>
     <div class="actions"><button id="copy" class="primary">Copy link</button><button id="done">Done</button></div>
     <p role="status"></p>

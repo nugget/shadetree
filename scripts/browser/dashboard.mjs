@@ -504,6 +504,8 @@ async function checkCustomLamp() {
   await checkUnknownLamp();
   await checkLampRows(1280, [10]);
   await click('#lamp-format');
+  const fragment = '#lamp=track_inspection_and_brake_fluid_check';
+  await visible('.lamp[href="' + fragment + '"] .custom-symbol');
   const service = await evaluate('document.querySelector(".lamp:has(.custom-symbol)").dataset.key');
   await evaluate(`import('/app/shell.js').then(async ({creator}) => {
     const vehicle_id = location.pathname.split('/').pop();
@@ -515,11 +517,19 @@ async function checkCustomLamp() {
   })`);
   await evaluate(interceptOnce('/service-credits?lamp=' + service));
   await click('.lamp:has(.custom-symbol)');
+  if (await evaluate('location.hash') !== fragment) throw new Error('Custom lamp lost its readable link');
   await visible('#subject .error + button');
   await click('#subject .error + button');
   await text('.credits .interval', '31 days · 450 mi');
   await visible('.credits a[href^="/app/work/"]');
   await checkPage('custom service intervals');
+  const bookmark = await evaluate('location.href');
+  await navigate(origin + '/');
+  await visible('#vehicles a');
+  await navigate(bookmark);
+  await visible('.lamp[aria-current=page] .custom-symbol');
+  await text('#service-title', 'Track inspection and brake fluid check');
+  await text('.credits .interval', '31 days · 450 mi');
   await click('#manage-services');
   await text('#interval-form button', 'Save interval');
   await visible('#interval-form button');

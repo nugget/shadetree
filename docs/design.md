@@ -834,7 +834,14 @@ currency. A missing category has no known total. Zero remains explicit.
 
 On `/app/vehicle/{id}`, the name in the header and banner opens the
 overview. The banner links to `#configuration` and each lamp links to
-`#lamp={key}`. These views share the instrument panel, active driving
+`#lamp={slug}`. Built-in lamps use their symbol keys. A custom lamp uses
+the lowercased words in the service name joined by underscores, or
+`custom` if there are no words. If names on the panel collide with
+each other or a fixed key (including `service`), the browser numbers
+the custom links in service ID order, starting at `-1`. It still queries
+completed work by service ID.
+
+These views share the instrument panel, active driving
 restrictions and in-progress note and upload forms. The selected lamp
 loads its own records. A late response can only update its original view.
 The overview shows open work and active squawks beside recent history.

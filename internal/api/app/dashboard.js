@@ -22,7 +22,7 @@ function registrationLabel(lamp) {
 
 function lampLink(lamp) {
   const link = element('a', null, 'lamp');
-  link.href = '#lamp=' + lamp.key;
+  link.href = '#lamp=' + encodeURIComponent(lamp.slug);
   link.dataset.key = lamp.key;
   link.dataset.state = lamp.state;
   if (lamp.rules) link.setAttribute('aria-controls', 'reminders');
@@ -222,10 +222,10 @@ export function dashboard(vehicle, view, role, loadFiles) {
 
   function showSelection(refresh = false) {
     const previous = selected;
-    const key = new URLSearchParams(location.hash.slice(1)).get('lamp');
-    const group = groups.find(item => item.key === key);
+    const slug = new URLSearchParams(location.hash.slice(1)).get('lamp');
+    const group = groups.find(item => item.slug === slug);
     selected = group?.key ?? ({'#configuration': 'configuration', '#services': 'all', '#originals': 'files'}[location.hash]);
-    if (rows && key && !group) history.replaceState(null, '', home.href);
+    if (rows && slug && !group) history.replaceState(null, '', home.href);
     for (const link of [...panel.children, configuration]) {
       if ((link.dataset.key || 'configuration') === selected) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');

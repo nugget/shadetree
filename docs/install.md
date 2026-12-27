@@ -600,7 +600,10 @@ currently fitted.
 
 Select any lamp, even a dark one, for its own page. Choose another lamp to
 switch topics. Select the vehicle name or **Overview** to return. You can
-bookmark a lamp or use the browser's Back button.
+bookmark a lamp or use the browser's Back button. A custom lamp's link
+uses the service name, such as `#lamp=spark_plug_replacement`. Shadetree
+numbers matching names on the same panel. Check your bookmarks after
+renaming a service or changing which lamps share a name.
 
 - **Work** shows open work and recent visits. Open a visit for its notes,
   measurements, invoice and supporting files.

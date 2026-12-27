@@ -62,6 +62,31 @@ export function registrationLamp(view, projectedOn) {
   return lamp;
 }
 
+// A custom lamp keeps its service ID for credits. Only its link uses the
+// name. Reserve the wrench even on vehicles where it isn't currently shown.
+function nameLampLinks(panel) {
+  const reserved = new Set(['service']);
+  const custom = new Map();
+  for (const lamp of panel) {
+    if (!lamp.png) {
+      lamp.slug = lamp.key;
+      reserved.add(lamp.key);
+      continue;
+    }
+    const words = lamp.label.toLowerCase().normalize().match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu);
+    const slug = words?.join('_') || 'custom';
+    if (!custom.has(slug)) custom.set(slug, []);
+    custom.get(slug).push(lamp);
+  }
+  // Number every ambiguous name in service ID order, independent of which
+  // schedule came first. A hyphen cannot occur in a name-derived slug.
+  for (const [slug, matches] of custom) {
+    const numbered = matches.length > 1 || reserved.has(slug);
+    matches.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+    matches.forEach((lamp, i) => { lamp.slug = numbered ? slug + '-' + (i + 1) : slug; });
+  }
+}
+
 export function lamps(rules, overview, projectedOn) {
   const groups = new Map(Object.entries(labels).map(([key, label]) => [key, {key, label, rules: []}]));
   for (const rule of rules) {
@@ -81,6 +106,7 @@ export function lamps(rules, overview, projectedOn) {
   result.push({key: 'work', label: 'Work', state: overview.open_work_count ? 'open' : 'idle'});
   const state = overview.squawks.some(hasHold) ? 'hold' : overview.squawks.length ? 'open' : 'idle';
   result.push({key: 'squawk', label: 'Squawks', state});
+  nameLampLinks(result);
   return result;
 }
 

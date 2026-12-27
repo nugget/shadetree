@@ -33,8 +33,8 @@ Only enable it if you can share the entire fleet with that audience.
 ### What you can do in the browser
 
 - **Check a vehicle.** Start with outstanding problems, open work and recent
-  visits. Select any lamp for its history. **Squawks** shows problem reports
-  and driving restrictions. **Tires** shows what's fitted and its known
+  visits. Bookmark any lamp for its history. **Squawks** shows problem
+  reports and driving restrictions. **Tires** shows what's fitted and its known
   mileage. Select the vehicle name to return to the overview.
 - **Check running costs.** See recorded spending by currency and open the
   records behind it. The overview counts completed visits, fuel, registration

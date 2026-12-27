@@ -101,12 +101,34 @@ test('registration uses the term reminder, then the workshop lead, then 30 calen
 });
 
 test('a custom lamp follows the scheduled service on this vehicle', () => {
-  const custom = {service_id: 'track', indicator_png: 'mask', service_name: 'Inspection', status: 'unknown'};
+  const custom = {service_id: 'track', indicator_png: 'mask', service_name: 'Spark Plug Replacement', status: 'unknown'};
   const rows = lamps([custom, {...custom, status: 'due'}, {status: 'overdue'}], empty);
   assert.equal(rows.filter(lamp => lamp.key === 'track').length, 1);
-  assert.equal(rows.find(lamp => lamp.key === 'track').state, 'due');
+  const lamp = rows.find(lamp => lamp.slug === 'spark_plug_replacement');
+  assert.equal(lamp.key, 'track');
+  assert.equal(lamp.state, 'due');
+  assert.equal(lamp.rules.length, 2);
+  for (const fixed of rows.filter(item => !item.png)) assert.equal(fixed.slug, fixed.key);
   assert.equal(rows.find(lamp => lamp.key === 'service').state, 'due');
   assert.equal(lamps([], empty).some(lamp => lamp.key === 'track'), false);
+});
+
+test('custom links stay distinct from each other, fixed lamps and the optional wrench', () => {
+  const cases = [
+    ['Air filter', 'air_filter-1'], ['WORK', 'work-1'], ['Registration', 'registration-1'],
+    ['Squawk', 'squawk-1'], ['Service', 'service-1'], ['⚙️', 'custom'],
+    ['Inspect & clean', 'inspect_clean-1'], ['Inspect / clean', 'inspect_clean-2'],
+    ['Inspect & clean', 'inspect_clean-3'], ['Inspect-clean 1', 'inspect_clean_1'],
+    ['Révision #2 + 点検', 'révision_2_点検']
+  ];
+  const rules = cases.map(([service_name], i) => ({service_id: 'id-' + i, service_name, indicator_png: 'mask'}));
+  for (const input of [rules, [...rules].reverse()]) {
+    const panel = lamps(input, empty);
+    assert.equal(new Set(panel.map(lamp => lamp.slug)).size, panel.length);
+    for (const [i, rule] of rules.entries()) {
+      assert.equal(panel.find(lamp => lamp.key === rule.service_id).slug, cases[i][1], rule.service_name);
+    }
+  }
 });
 
 test('a closed report still lights the restriction until explicitly released', () => {

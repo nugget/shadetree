@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {coming, lampRows, lamps, recentGroups, registrationLamp, sameReminders} from '../../internal/api/app/indicators.js';
+import {coming, lampRows, lamps, recentGroups, registrationLamp, sameReminders, serviceIntervals} from '../../internal/api/app/indicators.js';
 
 const empty = {squawks: [], open_work_count: 0};
 const oil = {service_id: 'engine', indicator: 'oil', status: 'upcoming', projected_status: 'due'};
@@ -123,4 +123,21 @@ test('collapse adjacent fills without crossing work or omitting the end of a gro
   const groups = recentGroups(records, 3);
   assert.deepEqual(groups.map(g => g.length), [2, 1, 2]);
   assert.deepEqual(groups.flat(), records.slice(0, 5));
+});
+
+test('historical intervals stay with one service and wait for unambiguous consecutive visits', () => {
+  const recent = {...oil, completed_on: '2026-03-11', observed_on: '2026-03-11', reading: 100, unit: 'mi'};
+  const first = {...oil, completed_on: '2026-03-01', observed_on: '2026-03-01', reading: 0, unit: 'mi'};
+  const other = {...first, service_id: filter.service_id, completed_on: '2026-03-07'};
+  const credits = [recent, other, first];
+  assert.deepEqual([...serviceIntervals(credits)], [[recent, {days: 10, distance: 100}]]);
+  assert.equal(serviceIntervals(credits, true).size, 0);
+  assert.equal(serviceIntervals([...credits, {...first, reading: 12}]).size, 0);
+  assert.equal(serviceIntervals([recent, ...credits]).size, 0);
+  for (const change of [{reading: 101}, {unit: 'km'}, {reading: undefined}, {reading_origin: 'synthetic'},
+    {observed_on: recent.observed_on}, {observed_on: '2026-03-12'}]) {
+    const spans = serviceIntervals([recent, {...first, ...change}]);
+    assert.deepEqual(spans.get(recent), {days: 10, distance: null});
+  }
+  assert.equal(serviceIntervals([recent, {...first, reading: 100}]).get(recent).distance, 0);
 });

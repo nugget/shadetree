@@ -366,10 +366,12 @@ share vehicle order, thumbnails and selection history. The vehicle page at
 `/app/vehicle/{id}` keeps separate retry keys for each original and its
 attachment until both writes succeed.
 
-Once the browser identifies the vehicle, the overview, activity, files,
-logbook and fuel summary load independently. Each section owns its retry
-control. While a retry is pending, the button keeps keyboard focus and
-ignores repeat activation. On success, focus moves to the recovered section
+Once the browser identifies the vehicle, the overview, activity, logbook
+and fuel summary load independently. The file list loads when the user
+opens **Files** (`#originals`). Uploads refresh it only while that view
+is open. Each section owns its retry control. While a retry is pending,
+the button keeps keyboard focus and ignores repeat activation.
+On success, focus moves to the recovered section
 only if it was still on the button. A refresh after a save supersedes an
 earlier read, including a late failure. On the fillup form only a successful
 history read can establish that there are no earlier purchases.
@@ -824,10 +826,25 @@ linked acquisition reading from the current odometer. The readings must
 use the same unit, be in date order and show no decrease. Neither can be
 synthetic. The overview never substitutes the oldest reading for acquisition.
 
-The vehicle page groups adjacent fillups within the latest page of
-activity. Each group expands in place. Every record keeps its own timeline
-entry. The browser stores the icon-only display choice for this workshop
-alongside the picker tint. Neither setting contains vehicle or account data.
+The overview also returns `recorded_costs` when there are purchases or
+completed visits. It groups the entire archive for that vehicle by currency.
+It counts each completed visit once after summing its `work_costs` rows.
+The final row without a currency counts records missing an amount or
+currency. A missing category has no known total. Zero remains explicit.
+
+On `/app/vehicle/{id}`, the name in the header and banner opens the
+overview. The banner links to `#configuration` and each lamp links to
+`#lamp={key}`. These views share the instrument panel, active driving
+restrictions and in-progress note and upload forms. The selected lamp
+loads its own records. A late response can only update its original view.
+The overview shows open work and active squawks beside recent history.
+Service reminders appear on their lamp and in **All services** (`#services`).
+Recent history starts with work. **All activity** groups adjacent fillups
+within the latest page. Every record keeps its own timeline entry.
+
+The browser stores the icon-only display choice for this workshop alongside
+the picker tint. Neither setting contains vehicle or account data. At
+widths up to 36 rem, the panel hides labels regardless of that choice.
 
 `GET /api/v1/vehicles/{id}/activity` combines work records, events,
 measurement sets, squawks, logbook entries, odometer readings, fillups,
@@ -1473,8 +1490,21 @@ entries. Only explicit links count, even when several visits share a day.
 GET `/vehicles/{id}/work-records` for jobs, newest completion or start
 first. GET `/vehicles/{id}/service-credits` for services performed on
 completed jobs. A credit links the visit, service, completion date and
-outgoing reading, falling back to intake. Follow `next_offset` on
-vehicle histories as for [fuel fills](#vehicle-history-api).
+outgoing reading, falling back to intake. Synthetic readings retain
+their ID and origin but supply no value. Follow `next_offset` on vehicle
+histories as for [fuel fills](#vehicle-history-api).
+
+The optional `lamp` filter uses the service's current symbol. Use a
+built-in key such as `oil`, `service` for the shared wrench, or the
+service UUID for a custom symbol. The filter runs before pagination and
+includes completed work even without an enabled schedule. Changing a
+symbol regroups the display while preserving the original credits.
+
+The browser compares consecutive completions of the same service ID.
+It leaves intervals blank for ties on either completion day and waits
+for the next page when a day could span two pages. Distances require
+two readings in the same unit with increasing observation days and
+nondecreasing values.
 
 ## Expenses and work costs
 

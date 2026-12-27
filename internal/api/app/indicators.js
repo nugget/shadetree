@@ -96,3 +96,29 @@ export function recentGroups(items, limit = 6) {
   }
   return groups;
 }
+
+// Compare consecutive completions of the same service, even when several
+// services share a lamp. A tie at either end leaves the order ambiguous.
+// A page boundary can split a day, so wait for that day's remaining rows.
+export function serviceIntervals(credits, more) {
+  const earlier = new Map();
+  const days = new Map();
+  const result = new Map();
+  for (const row of credits) {
+    const key = row.service_id + row.completed_on;
+    days.set(key, (days.get(key) || 0) + 1);
+  }
+  for (let i = credits.length - 1; i >= 0; i--) {
+    const row = credits[i];
+    const prior = earlier.get(row.service_id);
+    const unique = days.get(row.service_id + row.completed_on) === 1;
+    earlier.set(row.service_id, unique ? row : null);
+    if (!unique || !prior || (more && prior.completed_on === credits.at(-1).completed_on)) continue;
+    const daysApart = (Date.parse(row.completed_on) - Date.parse(prior.completed_on)) / 86400000;
+    const comparable = row.reading != null && prior.reading != null && row.unit === prior.unit &&
+      row.reading >= prior.reading && row.observed_on > prior.observed_on &&
+      row.reading_origin !== 'synthetic' && prior.reading_origin !== 'synthetic';
+    result.set(row, {days: daysApart, distance: comparable ? row.reading - prior.reading : null});
+  }
+  return result;
+}

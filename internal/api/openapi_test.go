@@ -381,7 +381,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	if !ok {
 		t.Fatalf("add contract checks for %s", pattern)
 	}
-	hasOffset, hasStatus := false, false
+	hasOffset, hasStatus, hasLamp := false, false, false
 	var pairOption, readingTag bool
 	var projection map[string]bool
 	if want.output == "ServiceReminders" {
@@ -401,6 +401,10 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 				readingTag = true
 				continue
 			}
+		}
+		if p.In == "query" && p.Name == "lamp" && !p.Required && p.Example == "oil" {
+			hasLamp = true
+			continue
 		}
 		if want.output == "ActivityHistory" && p.In == "query" && !p.Required && (p.Name == "year" || p.Name == "kind" || p.Name == "sort") {
 			continue
@@ -426,7 +430,8 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 	}
 	if strings.Contains(pattern, "{reading_id}") != (op.example("path", "reading_id") != "") ||
 		strings.Contains(pattern, "{link_id}") != (op.example("path", "link_id") != "") ||
-		hasStatus != (want.output == "Fleet") || hasOffset != (strings.HasSuffix(want.output, "History") || want.output == "MediaList") ||
+		hasLamp != (want.output == "CreditHistory") || hasStatus != (want.output == "Fleet") ||
+		hasOffset != (strings.HasSuffix(want.output, "History") || want.output == "MediaList") ||
 		strings.Contains(pattern, "{id}") != (op.example("path", "id") != "") ||
 		(want.requestHeader != "" && op.example("header", want.requestHeader) == "") {
 		t.Errorf("%s has incorrect path or header parameters", pattern)

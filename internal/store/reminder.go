@@ -30,6 +30,8 @@ type ServiceReminder struct {
 	Unit              *string         `json:"unit,omitempty"`
 	ObservedOn        *pgtype.Date    `json:"observed_on,omitempty"`
 	DistanceUnit      *string         `json:"distance_unit,omitempty"`
+	IntervalMonths    *int32          `json:"interval_months,omitempty"`
+	IntervalDistance  *pgtype.Numeric `json:"interval_distance,omitempty"`
 	work.Deadline
 }
 
@@ -133,6 +135,7 @@ func readReminder(row pgx.Row, ahead work.Horizon) (*ServiceReminder, error) {
 		return nil, err
 	}
 	r.VehicleID, r.ServiceID, r.Source, r.ScheduleKind = s.VehicleID, s.ServiceID, s.Source, s.ScheduleKind
+	r.IntervalMonths, r.IntervalDistance = s.IntervalMonths, s.IntervalDistance
 	r.AsOf, r.CompletedOn, r.DistanceUnit = b.Today, b.CompletedOn, s.DistanceUnit
 	r.Reading, r.Unit, r.Deadline = b.LatestReading, b.LatestUnit, *d
 	return &r, nil

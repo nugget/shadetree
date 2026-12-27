@@ -331,6 +331,13 @@ commit messages, pull requests, issues, and release notes.
   catalog workshop-wide. List disabled rules on each vehicle's schedule
   and join reminders by schedule ID. Keep the compact
   lamp preference local to the workshop's browser profile.
+  Keep the vehicle name linked to the overview and lamps linked to their
+  own views. Hide labels on phones without changing the saved preference.
+  Keep service reminder rows in lamp views and **All services**.
+  Load the vehicle's attachment list only when **Files** is open.
+  Group completed work by the current symbol. Compare historical intervals
+  only within a single service ID. Keep overview costs separate by currency
+  and count each completed visit once across its shares.
 - Keep squawk decisions and timeline entries in one transaction. A visit
   never closes a request. Closure never releases a restriction. Require
   explicit release before withdrawing a restricted or grounded report.

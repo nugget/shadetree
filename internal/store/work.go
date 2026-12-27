@@ -55,33 +55,46 @@ func WorkHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, o
 
 // ServiceCredit identifies one performance on a completed visit. The meter
 // ID refers to the outgoing reading when present, otherwise the intake.
+// A synthetic checkpoint retains its ID and origin but supplies no distance.
 // An explicit schedule and occurrence identify a fixed or one-time milestone.
 // WorkRecordServiceID identifies the performed service for tire mountings.
 type ServiceCredit struct {
-	WorkRecordID        pgtype.UUID  `json:"work_record_id"`
-	ServiceID           pgtype.UUID  `json:"service_id"`
-	CompletedOn         pgtype.Date  `json:"completed_on"`
-	OdometerReadingID   *pgtype.UUID `json:"odometer_reading_id,omitempty"`
-	Notes               string       `json:"notes,omitempty"`
-	ServiceScheduleID   *pgtype.UUID `json:"service_schedule_id,omitempty"`
-	Occurrence          *int32       `json:"occurrence,omitempty"`
-	WorkRecordServiceID pgtype.UUID  `json:"work_record_service_id"`
+	ServiceName         string          `json:"service_name"`
+	Reading             *pgtype.Numeric `json:"reading,omitempty"`
+	Unit                *string         `json:"unit,omitempty"`
+	ObservedOn          *pgtype.Date    `json:"observed_on,omitempty"`
+	ReadingOrigin       *string         `json:"reading_origin,omitempty"`
+	WorkRecordID        pgtype.UUID     `json:"work_record_id"`
+	ServiceID           pgtype.UUID     `json:"service_id"`
+	CompletedOn         pgtype.Date     `json:"completed_on"`
+	OdometerReadingID   *pgtype.UUID    `json:"odometer_reading_id,omitempty"`
+	Notes               string          `json:"notes,omitempty"`
+	ServiceScheduleID   *pgtype.UUID    `json:"service_schedule_id,omitempty"`
+	Occurrence          *int32          `json:"occurrence,omitempty"`
+	WorkRecordServiceID pgtype.UUID     `json:"work_record_service_id"`
 }
 
 // ServiceCredits lists up to [HistoryPageSize] performances by completion
-// date, newest first. Retiring a service preserves past credit. A nil next
-// offset marks the last page.
-func ServiceCredits(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]ServiceCredit, *int, error) {
-	const query = `SELECT w.id,s.service_id,w.completed_on,coalesce(w.odometer_out_id,w.odometer_in_id),s.notes,s.service_schedule_id,s.occurrence,s.id
+// date, newest first. An empty lamp includes all services. Otherwise the
+// current catalog symbol selects a built-in group, "service" for the wrench,
+// or one custom symbol by service UUID. Retired services retain their credit.
+// A nil next offset marks the last page.
+func ServiceCredits(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int, lamp string) ([]ServiceCredit, *int, error) {
+	const query = `SELECT w.id,s.service_id,w.completed_on,coalesce(w.odometer_out_id,w.odometer_in_id),s.notes,s.service_schedule_id,s.occurrence,s.id,
+            k.name,CASE WHEN m.origin IS DISTINCT FROM 'synthetic' THEN m.reading END,m.unit,m.observed_on,m.origin
         FROM public.work_records w JOIN public.vehicles v ON v.id=w.vehicle_id
         JOIN public.work_record_services s ON s.work_record_id=w.id
+        JOIN public.services k ON k.id=s.service_id
+        LEFT JOIN public.odometer_readings m ON m.id=coalesce(w.odometer_out_id,w.odometer_in_id) AND m.vehicle_id=w.vehicle_id AND m.deleted IS NULL
         WHERE w.vehicle_id=$1 AND w.completed_on IS NOT NULL AND w.deleted IS NULL AND v.deleted IS NULL AND s.deleted IS NULL
+          AND ($4::text='' OR $4=CASE WHEN k.indicator_png IS NOT NULL THEN k.id::text ELSE coalesce(k.indicator,'service') END)
         ORDER BY w.completed_on DESC,w.id DESC,s.service_id LIMIT $2 OFFSET $3`
 	return historyPage(ctx, db, vehicleID, offset, query, func(row pgx.CollectableRow) (ServiceCredit, error) {
 		var c ServiceCredit
-		err := row.Scan(&c.WorkRecordID, &c.ServiceID, &c.CompletedOn, &c.OdometerReadingID, &c.Notes, &c.ServiceScheduleID, &c.Occurrence, &c.WorkRecordServiceID)
+		err := row.Scan(&c.WorkRecordID, &c.ServiceID, &c.CompletedOn, &c.OdometerReadingID, &c.Notes, &c.ServiceScheduleID, &c.Occurrence,
+			&c.WorkRecordServiceID, &c.ServiceName, &c.Reading, &c.Unit, &c.ObservedOn, &c.ReadingOrigin)
 		return c, err
-	})
+	}, lamp)
 }
 
 // WorkRecord returns the writable visit and a version covering all its links.

@@ -42,7 +42,7 @@ func describeEventField(typ reflect.Type, name string, prop map[string]any) {
 		}
 	case "origin", "reading_origin":
 		switch typ {
-		case reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[store.ReadingEntry](), reflect.TypeFor[store.ActivityEntry]():
+		case reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[store.ReadingEntry](), reflect.TypeFor[store.ActivityEntry](), reflect.TypeFor[store.ServiceCredit]():
 			prop["enum"] = []any{"observed", "reported", "synthetic"}
 			prop["description"] = "Direct observation, value reported by another source, or reconstruction. Omit if unknown. Synthetic readings cannot establish fuel, service or tire mileage or the current odometer."
 		case reflect.TypeFor[fuel.Meter]():

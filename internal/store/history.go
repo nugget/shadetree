@@ -143,15 +143,16 @@ func numericText() pgx.QueryResultFormatsByOID {
 const HistoryPageSize = 50
 
 func historyPage[T any](ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int,
-	query string, scan func(pgx.CollectableRow) (T, error)) ([]T, *int, error) {
-	return historyPageFor(ctx, db, vehicleID, offset, query, "SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL", scan)
+	query string, scan func(pgx.CollectableRow) (T, error), filters ...any) ([]T, *int, error) {
+	return historyPageFor(ctx, db, vehicleID, offset, query, "SELECT 1 FROM public.vehicles WHERE id=$1 AND deleted IS NULL", scan, filters...)
 }
 
 // Read one extra row to distinguish the last full page from a continuation.
 // Check the parent separately only for an empty page.
 func historyPageFor[T any](ctx context.Context, db *pgxpool.Pool, parentID pgtype.UUID, offset int,
-	query, parent string, scan func(pgx.CollectableRow) (T, error)) ([]T, *int, error) {
-	rows, err := db.Query(ctx, query, numericText(), parentID, HistoryPageSize+1, offset)
+	query, parent string, scan func(pgx.CollectableRow) (T, error), filters ...any) ([]T, *int, error) {
+	args := append([]any{numericText(), parentID, HistoryPageSize + 1, offset}, filters...)
+	rows, err := db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("query history: %w", database.Redact(err))
 	}

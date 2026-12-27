@@ -392,9 +392,5 @@
   .trail a { text-decoration: none; }
   .trail :where(a:hover) { text-decoration: underline; }
   .trail .icon { --icon-size: .85rem; }
-  .history {
-    display: grid; align-items: start; gap: var(--space);
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
-  }
   .entry { white-space: pre-wrap; margin-top: .5rem; }
 }

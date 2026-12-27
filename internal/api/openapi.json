@@ -4905,6 +4905,49 @@
         ],
         "type": "object"
       },
+      "RecordedCost": {
+        "additionalProperties": false,
+        "properties": {
+          "currency": {
+            "description": "Original ISO 4217 code, including historical currencies.",
+            "pattern": "^[A-Z]{3}$",
+            "type": "string"
+          },
+          "expense_total": {
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "fuel_total": {
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "recorded_total": {
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "records": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "registration_total": {
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "work_total": {
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "type": "object"
+      },
       "Registration": {
         "additionalProperties": false,
         "properties": {
@@ -5507,6 +5550,11 @@
           "notes": {
             "type": "string"
           },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
           "occurrence": {
             "description": "One-based milestone number. One-time schedules use 1. Rolling rules omit this field.",
             "format": "int32",
@@ -5517,12 +5565,37 @@
             "format": "uuid",
             "type": "string"
           },
+          "reading": {
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "reading_origin": {
+            "description": "Direct observation, value reported by another source, or reconstruction. Omit if unknown. Synthetic readings cannot establish fuel, service or tire mileage or the current odometer.",
+            "enum": [
+              "observed",
+              "reported",
+              "synthetic"
+            ],
+            "type": "string"
+          },
           "service_id": {
             "format": "uuid",
             "type": "string"
           },
+          "service_name": {
+            "type": "string"
+          },
           "service_schedule_id": {
             "format": "uuid",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
             "type": "string"
           },
           "work_record_id": {
@@ -5536,6 +5609,7 @@
           }
         },
         "required": [
+          "service_name",
           "work_record_id",
           "service_id",
           "completed_on",
@@ -5665,6 +5739,17 @@
             "contentMediaType": "image/png",
             "description": "Custom lamp instead of indicator. Supply a base64 square PNG up to 64 pixels wide with transparency or dark ink on white. Only the monochrome mask is kept.",
             "type": "string"
+          },
+          "interval_distance": {
+            "exclusiveMaximum": 10000000000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "interval_months": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
           },
           "observed_on": {
             "description": "Local calendar day at the vehicle.",
@@ -7451,6 +7536,13 @@
             "minimum": 0,
             "multipleOf": 0.0001,
             "type": "number"
+          },
+          "recorded_costs": {
+            "description": "All recorded fuel, completed visits, registrations and standalone expenses by currency. A final row without currency counts records missing an amount or currency. Absent categories have no known total.",
+            "items": {
+              "$ref": "#/components/schemas/RecordedCost"
+            },
+            "type": "array"
           },
           "registration_warning_days": {
             "description": "Calendar days before renew_by when remind_on is absent. Zero means the day itself.",
@@ -19178,7 +19270,7 @@
           "Work records"
         ],
         "summary": "List completed services",
-        "description": "Up to 50 performances, newest completion first. The reading is the outgoing checkpoint if available, otherwise intake. Use work_record_service_id to link a tire mounting. Retired services retain credit. Use next_offset to continue.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "description": "Up to 50 performances, newest completion first. The reading is the outgoing checkpoint if available, otherwise intake. Synthetic readings retain their ID and origin but omit the value. The optional lamp filter groups completed work by the current catalog symbol, even without an enabled schedule. Use work_record_service_id to link a tire mounting. Retired services retain credit. Use next_offset to continue.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
         "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
@@ -19191,6 +19283,16 @@
               "format": "uuid"
             },
             "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "lamp",
+            "in": "query",
+            "required": false,
+            "description": "Use oil, brakes, tires, battery, coolant, air_filter, service for the shared wrench, or a service UUID for its custom symbol.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "oil"
           },
           {
             "name": "offset",
@@ -19221,6 +19323,7 @@
                       "completed_on": "2026-04-16",
                       "service_id": "01947b6a-cb00-7000-8000-000000000020",
                       "work_record_service_id": "01947b6a-cb00-7000-8000-000000000087",
+                      "service_name": "Oil change",
                       "notes": "Filter replaced",
                       "service_schedule_id": "01947b6a-cb00-7000-8000-000000000040",
                       "occurrence": 1
@@ -23697,6 +23800,18 @@
                 },
                 "example": {
                   "as_of": "2026-02-06",
+                  "recorded_costs": [
+                    {
+                      "currency": "USD",
+                      "records": 2,
+                      "recorded_total": 105.25,
+                      "fuel_total": 36.25,
+                      "work_total": 69
+                    },
+                    {
+                      "records": 1
+                    }
+                  ],
                   "last_work_on": "2026-01-03",
                   "coverage_status": "current",
                   "current_expires_on": "2026-02-28",

@@ -109,7 +109,7 @@ function uploads() {
       discard.hidden = false;
       throw new Notice((chosen.length - queue.length) + ' attached. ' + detail + saved + ' Retry here to resume.');
     } finally {
-      files();
+      if (!$('#file-history').hidden) files();
     }
   });
 }
@@ -117,7 +117,16 @@ function uploads() {
 start(async (user, preferences) => {
   const data = await selectedVehicle(id, user, preferences.data);
   document.title = data.display_name + ' · ' + $('.brand strong').textContent;
-  $('#vehicle').textContent = $('#crumb').textContent = data.display_name;
+  const home = $('#vehicle');
+  home.textContent = data.display_name;
+  home.href = location.pathname;
+  const link = element('a', null, 'vehicle-home home-link');
+  link.href = home.href;
+  link.title = data.display_name + ' overview';
+  link.append($('#context'));
+  const picker = $('#switcher');
+  picker.querySelector('.sr-only').textContent += data.display_name;
+  picker.before(link);
   const banner = $('.fascia');
   banner.style.setProperty('--vehicle-color', data.display_color || '');
   $('#active-squawks').style.setProperty('--vehicle-color', data.display_color || '');
@@ -138,9 +147,8 @@ start(async (user, preferences) => {
     uploads();
   }
   logLink(id, user);
-  overview(id, view => dashboard(data, view, user.role));
+  overview(id, view => dashboard(data, view, user.role, files));
   recentActivity();
-  files();
   entries();
   fuelSummary(id);
 });

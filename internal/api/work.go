@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 
 	"github.com/jackc/pgx/v5/pgtype"
@@ -88,8 +89,36 @@ func squawkPage(rows []store.SquawkEntry, next *int) squawksResponse {
 	return squawksResponse{rows, next}
 }
 func visitPage(rows []store.WorkEntry, next *int) visitsResponse { return visitsResponse{rows, next} }
-func creditPage(rows []store.ServiceCredit, next *int) creditsResponse {
-	return creditsResponse{rows, next}
+
+func (s server) serviceCredits(w http.ResponseWriter, r *http.Request, _ store.Actor) {
+	var id, custom pgtype.UUID
+	query, err := url.ParseQuery(r.URL.RawQuery)
+	if err != nil || r.ContentLength != 0 || len(r.TransferEncoding) != 0 || !parseID(r.PathValue("id"), &id) {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return
+	}
+	lamp := query.Get("lamp")
+	if query.Has("lamp") {
+		if len(query["lamp"]) != 1 || (lamp != "service" && !slices.Contains(work.ServiceIndicators(), lamp) && !parseID(lamp, &custom)) {
+			s.fail(r.Context(), w, http.StatusBadRequest)
+			return
+		}
+		if custom.Valid {
+			lamp = custom.String()
+		}
+		query.Del("lamp")
+	}
+	offset, ok := historyOffset(query)
+	if !ok {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return
+	}
+	rows, next, err := store.ServiceCredits(r.Context(), s.db, id, offset, lamp)
+	if err != nil {
+		s.recordError(w, r, "service_credits", err)
+		return
+	}
+	s.write(r.Context(), w, http.StatusOK, creditsResponse{rows, next})
 }
 
 type schedulesResponse struct {

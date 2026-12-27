@@ -328,12 +328,27 @@ async function checkNoteDraft() {
   await text('#entries', 'A note from the workshop');
 }
 
+async function checkOverview() {
+  await visible('#lamps');
+  if (await evaluate(`document.querySelector('#file-history').getClientRects().length || performance.getEntriesByType('resource')
+    .some(entry => entry.name.includes('/media-attachments?'))`)) throw new Error('Overview loaded the file list');
+}
+
 await run(async () => {
   await coupe();
+  await checkOverview();
+  await click('#files-link');
+  await text('#service-title', 'Original files');
   await checkFilePage();
   await phone();
-  await navigate(await evaluate('location.href'));
   await text('#files', 'Lab report');
+  await click('#back-to-overview');
+  await visible('#files-link:focus');
+  if (!await evaluate(`['#files-link', '#timeline'].every(link => {
+    const heading = document.querySelector('.recent h2').getBoundingClientRect();
+    const bounds = document.querySelector(link).getBoundingClientRect();
+    return bounds.top < heading.bottom && bounds.bottom > heading.top;
+  })`)) throw new Error('History links added a second row on the phone');
   await checkNoteDraft();
 
   const car = await evaluate('location.href');
@@ -352,6 +367,8 @@ await run(async () => {
     }`
   });
   await navigate(car);
+  await visible('#lamps');
+  await click('#files-link');
   await until('!!window.releaseFiles', 'pending file page');
   await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
   await click('#write[aria-expanded=false]');
@@ -405,10 +422,21 @@ await run(async () => {
   await text('#preview-status', 'No preview');
   await visible('#download');
   await checkPage('phone file without preview');
-  await navigate(car);
+  await navigate(car + '#originals');
   await visible('#files .file-link');
   await tapAttachment('receipt.bin');
   await checkPDF();
   await navigate(car);
-  await visible('#files .file-link');
+  await visible('#lamps');
+  await click('#attach');
+  await evaluate(`{
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['note'], 'overview.txt', {type: 'text/plain'}));
+    document.querySelector('#upload input').files = transfer.files;
+  }`);
+  await click('#upload button');
+  await text('#upload [role=status]', 'File attached.');
+  await checkOverview();
+  await click('#files-link');
+  await text('#files', 'overview.txt');
 });

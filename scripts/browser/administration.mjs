@@ -363,7 +363,9 @@ async function viewer(invite) {
   if (!await evaluate(selector('#site-link') + '.hidden')) throw new Error('Viewer admin link');
   if (!await evaluate(selector('#about-link') + '.hidden')) throw new Error('Viewer About link');
   await click('#vehicles a');
+  await click('#files-link');
   await text('#files', 'b.txt');
+  await click('#vehicle');
   await text('#entries', 'A note from the workshop');
   await visible('main');
   if (await evaluate(`['#attach', '#write', '#edit-vehicle', '#log-fillup'].some(css => document.querySelector(css).offsetWidth)`)) {

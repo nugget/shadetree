@@ -6,18 +6,30 @@
 {{end}}
 {{define "module"}}<script type="module" src="/app/vehicle.js"></script>{{end}}
 {{define "content"}}
-<div class="stack">
-  <div class="row vehicle-heading">
-    <nav class="actions trail" aria-label="Breadcrumb">
-      <a href="/">Fleet</a>{{template "icon-next"}}<strong id="crumb"></strong>{{template "icon-next"}}<span aria-current="page">Overview</span>
-    </nav>
-    <div class="actions vehicle-actions">
-      {{template "log-link"}}
-      <button class="primary" id="attach" aria-controls="upload" aria-expanded="false" hidden>Add files</button>
-      <button id="write" aria-controls="note" aria-expanded="false" hidden>Add note</button>
+<div class="stack vehicle-page">
+  {{template "dashboard-icons"}}
+  <section class="instruments" aria-label="Vehicle overview" id="overview" tabindex="-1">
+    <div class="fascia">
+      <div>
+        <div class="actions banner-title">
+          <h1><a id="vehicle" class="home-link"></a></h1>
+          <a class="section-link configuration" id="configuration-link" href="#configuration">Configuration {{template "icon-next"}}</a>
+        </div>
+        <p id="model"></p>
+        <div class="actions instrument-stats">
+          <a id="meter"></a>
+          <span id="ownership" hidden></span>
+        </div>
+      </div>
+      <div class="actions vehicle-actions">
+        {{template "log-link"}}
+        <button id="attach" aria-controls="upload" aria-expanded="false" hidden>Add files</button>
+        <button id="write" aria-controls="note" aria-expanded="false" hidden>Add note</button>
+        <a class="button" id="edit-vehicle" rel="noopener" hidden>Edit<span> vehicle</span></a>
+      </div>
     </div>
-    <a class="button" id="edit-vehicle" rel="noopener" hidden>Edit vehicle</a>
-  </div>
+    <nav id="lamps" class="lamps" aria-label="Vehicle indicators" hidden></nav>
+  </section>
   {{template "image-editor"}}
   <form class="panel stack" id="upload" hidden>
     {{if .Guests}}<p>Anyone who can connect to this Shadetree server can download these files.</p>{{end}}
@@ -42,28 +54,8 @@
     <label>Notes<textarea name="body" required rows="4"></textarea></label>
     <div class="actions"><button>Save note</button><p role="status"></p></div>
   </form>
-  {{template "dashboard-icons"}}
-  <section class="instruments" aria-label="Vehicle overview" id="overview" tabindex="-1">
-    <div class="fascia">
-      <div>
-        <h1 id="vehicle"></h1><p id="model"></p>
-        <div class="actions instrument-stats">
-          <a id="meter"></a>
-          <span id="ownership" hidden></span>
-        </div>
-      </div>
-    </div>
-    <div id="lamps" class="lamps" role="group" aria-label="Vehicle indicators" hidden></div>
-  </section>
   <p role="status" id="overview-status"></p>
-  <div class="row lamp-tools">
-    <p class="muted" id="lamp-summary"></p>
-    <div class="actions">
-      <a class="button" id="schedule-link">Service schedule</a>
-      <button id="look-ahead" hidden aria-expanded="false" aria-controls="projection">Look ahead</button>
-      <button id="lamp-format" hidden aria-controls="lamps">Icons only</button>
-    </div>
-  </div>
+  <a id="hold" class="driving-hold" href="#lamp=squawk" hidden></a>
   <section id="projection" class="panel stack projection" aria-label="Look ahead" hidden>
     <div class="row">
       <h2>Look ahead</h2>
@@ -80,17 +72,17 @@
         <input id="months" type="range" min="0" max="24" value="0">
       </div>
     </div>
-    <p id="outlook" aria-live="polite"></p>
+    <p id="outlook" aria-live="polite" tabindex="-1"></p>
   </section>
   <p role="status" id="service-status"></p>
   {{template "service-setup"}}
   <div class="vehicle-activity">
     <section class="panel stack service-panel" hidden>
-      <div class="stack service-selection">
+      <div class="stack service-selection" hidden>
         <div class="row">
-          <h2 id="service-title" tabindex="-1">Needs attention</h2>
+          <h2 id="service-title" tabindex="-1"></h2>
           <div class="actions">
-            <button id="show-services" disabled>All services</button>
+            <button id="back-to-overview">Overview</button>
             <button id="manage-services" aria-haspopup="dialog" hidden>Set up</button>
           </div>
         </div>
@@ -99,7 +91,7 @@
       <a class="instrument-record" id="open-work" hidden></a>
       <section class="stack active-reports" id="active-squawks" aria-labelledby="squawk-title" tabindex="-1">
         <div class="row">
-          <h3 id="squawk-title">Active squawks <span class="muted" id="active-count"></span></h3>
+          <h2 id="squawk-title">Active squawks <span class="muted" id="active-count"></span></h2>
           <a id="squawk-history">History</a>
         </div>
         <div id="squawks" class="list"></div>
@@ -108,34 +100,51 @@
         <a id="coverage"></a>
         <a id="last-work"></a>
       </div>
-    </section>
-    <section class="panel stack recent">
-      <div class="row">
-        <h2>Recent activity</h2>
-        <a id="timeline" class="section-link">View timeline
-          {{template "icon-next"}}
-        </a>
+      <div id="subject" class="stack subject" hidden></div>
+      <div id="file-history" class="stack" hidden>
+        <div class="list" id="files" tabindex="-1"></div>
+        <p role="status" id="files-status"></p>
+        <button id="older-files" hidden>Show older files</button>
       </div>
-      <div id="recent-activity" class="activity-list"></div>
-      <p role="status" id="activity-status"></p>
+      <div class="actions lamp-tools">
+        <a id="all-services" href="#services" hidden>All services</a>
+        <a id="schedule-link" aria-label="Service schedule">Schedule</a>
+        <button id="look-ahead" hidden aria-expanded="false" aria-controls="projection">Look ahead</button>
+        <button id="lamp-format" class="lamp-format" hidden aria-controls="lamps">Icons only</button>
+      </div>
     </section>
-  </div>
-  <section class="panel stack by-year" hidden>
-    <div class="row">
-      <h2>Activity by year</h2>
-      <a id="record-count"></a>
-      <a id="added">Recently added</a>
+    <div class="stack history-column">
+      <section class="panel stack recent">
+        <div class="row">
+          <h2>Recent history</h2>
+          <div class="actions">
+            <a id="files-link" class="section-link" href="#originals">Files {{template "icon-next"}}</a>
+            <a id="timeline" class="section-link">View timeline {{template "icon-next"}}</a>
+          </div>
+        </div>
+        <div class="segments" role="group" aria-label="Recent history">
+          <label><input type="radio" name="recent" value="work" checked>Work</label>
+          <label><input type="radio" name="recent" value="">All activity</label>
+        </div>
+        <div id="recent-activity" class="activity-list"></div>
+        <p role="status" id="activity-status"></p>
+      </section>
+      <section class="panel stack recorded-costs" hidden>
+        <div class="row"><h2>Recorded costs</h2><small>All history</small></div>
+        <div id="costs" class="list"></div>
+      </section>
     </div>
-    <nav id="years" aria-label="Records by year"></nav>
-  </section>
-  {{template "fuel-summary" false}}
-  <div class="history">
-    <section class="panel stack">
-      <h2>Original files</h2>
-      <div class="list" id="files" tabindex="-1"></div>
-      <p role="status" id="files-status"></p>
-      <button id="older-files" hidden>Show older files</button>
+  </div>
+  <div class="stack overview-records">
+    <section class="panel stack by-year" hidden>
+      <div class="row">
+        <h2>Activity by year</h2>
+        <a id="record-count"></a>
+        <a id="added">Recently added</a>
+      </div>
+      <nav id="years" aria-label="Records by year"></nav>
     </section>
+    {{template "fuel-summary" false}}
     <section class="panel stack">
       <h2>Logbook</h2>
       <div class="list" id="entries" tabindex="-1"></div>

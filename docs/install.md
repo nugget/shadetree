@@ -108,7 +108,8 @@ For a private Compose deployment, follow these steps.
    originals. Give it no credentials, persistent volumes or host mounts.
    Retain the read-only filesystem, dropped capabilities, 256 MiB temporary
    filesystem, 128-process limit, two CPUs and 1 GiB memory limit.
-4. Recreate both containers. Open a known photo and PDF in **Original files**.
+4. Recreate both containers. On a vehicle, choose **Files** and open a
+   known photo and PDF.
    Check the thumbnail, turn to page two of a multi-page PDF, zoom in
    and try **Open PDF**. Check **Download original** separately.
    If the renderer stops, uncached requests can fail while the archive
@@ -531,7 +532,8 @@ A passkey sign-in to the dashboard does not authenticate the explorer.
 ### Workshop dashboard
 
 Open the workshop's HTTPS address at `/` with JavaScript enabled.
-Select **Fleet** or the current vehicle in the upper left to switch vehicles.
+Select the arrow in the upper left to switch vehicles. On the vehicle
+page, the name beside it takes you back to that vehicle's overview.
 The workshop mark in the picker represents **All vehicles**. The centered
 workshop name opens the fleet and uses the short name on narrow screens.
 The picker follows your saved order. Use **Retired vehicles** on the fleet
@@ -590,32 +592,43 @@ an ended session still requires you to check sign-in.
 
 ### Vehicle history
 
-Select a vehicle to check the latest unambiguous odometer reading (**ODO**), last
-completed work, registration and active squawks. A closed squawk can
-still restrict or ground the vehicle until someone explicitly releases
-the hold. Select the **Squawks** lamp to jump to the active list. The
-vehicle's display color briefly highlights the list. A single report
-opens automatically to show its notes and decisions. With no active reports,
-the lamp opens the vehicle's squawk history.
+Select a vehicle to see open work, active squawks and recent history.
+The banner shows the latest unambiguous odometer reading (**ODO**) and
+distance since acquisition when known. Choose **Configuration** to see
+identifiers, factory specifications, notes and the wheels and tires
+currently fitted.
 
-Select a service lamp to bring its reminders, limits and credited work
-into view. Choose **Overview** to return to that lamp and restore the
-**Needs attention** list.
+Select any lamp, even a dark one, for its own page. Choose another lamp to
+switch topics. Select the vehicle name or **Overview** to return. You can
+bookmark a lamp or use the browser's Back button.
+
+- **Work** shows open work and recent visits. Open a visit for its notes,
+  measurements, invoice and supporting files.
+- **Squawks** shows active reports and their history. Selecting the lamp
+  opens a single active report automatically. A closed report can still
+  restrict or ground the vehicle until someone releases the hold.
+- **Tires** shows each recorded position. A mounting date tells you when
+  the tire went onto the rim. It doesn't establish the tire's manufacture
+  date. A partial mileage total covers only measured installations.
+- Service lamps show the schedule, deadlines and completed services.
+  Select a completion to open the visit. Bars compare days between
+  consecutive visits for the same service. Distance appears when the
+  checkpoints are comparable.
 
 Solid amber means the service is due or overdue. Amber with a **?** means
-the records leave a deadline unknown. The summary
-counts these gaps separately from services due. A service lamp stays dark
-when the service is current, the first visit is still within its interval
-or there is no active reminder.
+the records leave a deadline unknown. Choose **All services** to see every
+active reminder, with separate counts for due and unknown services.
+A service lamp stays dark when the service is current, the first visit
+is still within its interval or there is no active reminder.
 
 Amber also marks open work and squawks. Red marks an unreleased driving
 restriction. These are archive reminders. Shadetree doesn't read the car's
-sensors. Choose **Icons only** to hide the labels or **Show labels** to
-restore them. This browser remembers the choice for all vehicles and
-accounts at this workshop.
+sensors. On wider screens, choose **Icons only** or **Show labels** on
+the overview. This browser remembers the choice for all vehicles and
+accounts at this workshop. Phones always hide the labels and meter dates.
 
 The license plate lights amber when it's time to renew the registration.
-Select it to open registration history. The warning starts on the term's
+Select it to see coverage, the renewal deadline and past terms. The warning starts on the term's
 reminder date or, if absent, the number of days before renewal set under
 **Site settings → Defaults**. A blank setting gives 30 days of warning.
 Enter 0 to wait until the deadline. The lamp follows the vehicle's
@@ -632,9 +645,10 @@ meter. **Back to today** restores the original reminders. If the service
 records change during a projection, reload the page to start from the
 updated records.
 
-Members and administrators can choose **Set up** to select or create a
-workshop service. Pick a symbol or crop a custom image. Use a silhouette
-on a transparent background or dark ink on white. Saving the symbol
+From a service lamp or **All services**, members and administrators can
+choose **Set up** to select or create a workshop service. Pick a symbol
+or crop a custom image. Use a silhouette on a transparent background
+or dark ink on white. Saving the symbol
 changes it across the workshop. Adding an owner interval applies only to
 the vehicle on this page. For example, set a brake inspection every 12
 months or 10,000 miles. The first limit reached since the last credited
@@ -655,11 +669,17 @@ history**. Shadetree counts age from **First in service** in **Edit vehicle**.
 If a date or reading needed for the comparison is missing, the lamp shows
 **?**. A mileage-only interval needs just the odometer.
 
-Choose **Service schedule** for the [full list of intervals](#managing-service-schedules),
+Choose **Schedule** for the [full list of intervals](#managing-service-schedules),
 including disabled rules and manufacturer recommendations.
 
-**Recent activity** groups consecutive fillups on the latest page.
-Expand the group to see each purchase or use the timeline for older ones.
+**Recent history** starts with work. Choose **All activity** for other
+records. Shadetree selects it automatically when the vehicle has history
+but no visits. Consecutive fillups on the latest page expand as a group.
+
+**Recorded costs** totals the vehicle's entire history by currency.
+Select a category to review its timeline. Each completed workshop bill
+counts once, even when split. Open jobs stay out of the totals. The
+overview counts records missing a price or currency separately.
 
 You can start a fillup, add a note or attach files while the sections
 load. Choose **Retry** in a failed section to fetch just that data.
@@ -675,7 +695,7 @@ always uses the record's local date. **Undated** keeps records with
 missing dates visible. Bookmark the filtered page to return to it.
 **Refresh** picks up new imports. Changes can shift the records on a page.
 
-Select a work record in recent activity or the timeline to open its own
+Select a work record in recent history or the timeline to open its own
 page. **Pending** means neither date is recorded. **In progress** means
 only the start date is known. Any completion date means **Complete**.
 The page shows the provider, technicians, dates, odometer readings,
@@ -699,9 +719,7 @@ details retain the original decimal digits, including trailing zeros.
 Older browsers that cannot preserve those digits ask you to upgrade.
 
 **Copy for agent** on a record copies the vehicle ID and its API address.
-The agent needs its own authenticated access. The vehicle page also keeps
-the logbook and original files, including files attached directly to the
-vehicle without a dated record.
+The agent needs its own authenticated access.
 
 ### Managing service schedules
 
@@ -714,7 +732,7 @@ names and descriptions, and choose dashboard symbols. These changes apply
 to every vehicle. Retiring a service stops its reminders across the fleet.
 Only an administrator can retire it. Earlier work keeps the service name.
 
-Open **Service schedule** on a vehicle to see its manufacturer and owner
+Open **Schedule** on a vehicle to see its manufacturer and owner
 rules, including disabled ones. Search the notes for a handbook page or
 filter by source or status. Expand a row to see the notes and, when
 available, follow the link to the visit that set the deadline.
@@ -772,6 +790,10 @@ If the connection drops during a save, retry in the same tab. If someone
 else edited the profile, copy your changes before reloading to review theirs.
 
 ### Original files
+
+On the vehicle overview, choose **Files** beside **View timeline** to
+browse all attachments. This includes files attached directly to the
+vehicle without a dated record. Select the vehicle name to return.
 
 Select a file name or thumbnail to open its own page. The picker selects
 the vehicle if the file appears in exactly one vehicle's history. Otherwise

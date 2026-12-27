@@ -38,7 +38,17 @@ func pageOffset(r *http.Request) (int, bool) {
 		return 0, true
 	}
 	query, err := url.ParseQuery(r.URL.RawQuery)
-	if err != nil || len(query) != 1 || len(query["offset"]) != 1 {
+	if err != nil || len(query) == 0 {
+		return 0, false
+	}
+	return historyOffset(query)
+}
+
+func historyOffset(query url.Values) (int, bool) {
+	if len(query) == 0 {
+		return 0, true
+	}
+	if len(query) != 1 || len(query["offset"]) != 1 {
 		return 0, false
 	}
 	offset, err := strconv.ParseUint(query.Get("offset"), 10, 31)

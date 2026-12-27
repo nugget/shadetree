@@ -1,6 +1,4 @@
 @layer views {
-  .vehicle-actions { margin-left: auto; }
-  .vehicle-heading > .button { font-size: var(--small); color: var(--quiet); }
   .vehicle-activity, .timeline-layout {
     display: grid; gap: var(--space); align-items: start;
   }
@@ -65,18 +63,13 @@
     .activity-row::after { grid-area: 1 / 3 / 3; }
   }
   @media (max-width: 52rem) {
-    .vehicle-activity, .timeline-layout { grid-template-columns: 1fr; }
-    .vehicle-actions { order: 1; width: 100%; }
+    .timeline-layout { grid-template-columns: 1fr; }
     .timeline-layout > nav { grid-template-columns: 1fr 1.25fr; gap: var(--gap); }
     .mobile-kind { display: block; }
     .kind-list { display: none; }
     .order-label { font-size: var(--small); }
   }
   @media (max-width: 30rem) {
-    .vehicle-actions { gap: var(--tight); }
-    .vehicle-actions :is(button, .button) {
-      font-size: var(--small); padding-inline: .375rem; flex: auto; justify-content: center;
-    }
     .vehicle-activity, .timeline-layout, .timeline { gap: var(--gap); }
     .vehicle-activity .panel, .timeline-page { padding: var(--gap); }
     .order-label { justify-content: space-between; width: 100%; }

@@ -331,6 +331,7 @@ commit messages, pull requests, issues, and release notes.
   lamp preference local to the workshop's browser profile.
   Keep the vehicle name linked to the overview and lamps linked to their
   own views. Hide labels on phones without changing the saved preference.
+  Keep service reminder rows in lamp views and **All services**.
   Load the vehicle's attachment list only when **Files** is open.
   Group completed work by the current symbol. Compare historical intervals
   only within a single service ID. Keep overview costs separate by currency

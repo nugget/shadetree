@@ -118,15 +118,15 @@
     }
   }
   .lamp[data-state=hold] { color: var(--red); }
-  .lamp-tools { gap: var(--tight); border-top: 1px solid var(--line); padding-top: var(--gap); }
-  .lamp-tools .actions { justify-content: space-between; gap: var(--tight); }
+  .lamp-tools { justify-content: space-between; gap: var(--tight); border-top: 1px solid var(--line); padding-top: var(--tight); }
+  .lamp-tools a, .recent .section-link { display: inline-flex; align-items: center; min-height: var(--touch); }
   .lamp-tools a, .subject :where(.row) a { font-size: var(--small); }
   .lamp-tools button, .projection button, .service-panel .row button {
     background: transparent; color: var(--ink); border: 0; padding: .45rem .2rem;
     min-height: var(--touch); font-size: var(--small); font-weight: var(--strong);
   }
   .lamp-tools button:hover, .projection button:hover, .service-panel .row button:hover { text-decoration: underline; }
-  .lamp-tools .muted, .service-panel :where(.row) a, .recent .section-link { font-size: var(--small); }
+  .service-panel :where(.row) a, .recent .section-link { font-size: var(--small); }
   .projection { gap: var(--gap); }
   .projection strong { font-size: var(--small); font-variant-numeric: tabular-nums; }
   .projection input[type=range] {
@@ -156,10 +156,13 @@
   .recorded-costs :where(a:hover) { text-decoration: underline; }
   .service-panel, .service-selection, .recent { gap: var(--gap); }
   .service-selection { scroll-margin-block: var(--space); }
-  .service-selection > .row, .recent > .row { min-height: var(--touch); margin-block: -.5rem; }
-  .active-reports { border-block: 1px solid var(--line); padding-block: var(--space); gap: var(--tight); }
+  .service-selection > .row, .recent > .row, .active-reports > .row { min-height: var(--touch); margin-block: -.5rem; }
+  .active-reports { border-bottom: 1px solid var(--line); padding-bottom: var(--gap); gap: var(--gap); }
+  :where(.instrument-record:not([hidden])) + .active-reports, .detail-view .active-reports {
+    border-top: 1px solid var(--line); padding-top: var(--gap);
+  }
   .active-reports:focus { position: relative; isolation: isolate; outline: none; }
-  .active-reports:focus-visible h3 {
+  .active-reports:focus-visible h2 {
     margin-inline-start: calc(-.25rem - 3px); padding-inline-start: .25rem; border-inline-start: 3px solid var(--ink);
   }
   .active-reports:focus::before {
@@ -185,7 +188,6 @@
   .record-links :where(a:hover small:first-child) { text-decoration: underline; }
   .by-year .row a { font-size: var(--small); }
   .by-year .row a :is(small:first-child, small:last-child) { display: none; }
-  .service-panel h3:not(:first-child) { margin-top: var(--space); }
   .service-row + .service-row { border-top: 1px solid var(--line); }
   .service-brief, .instrument-record, .fill-group {
     display: grid; grid-template-columns: 1.75rem 1fr auto .65rem; gap: var(--gap);
@@ -258,7 +260,7 @@
     .lamps .lamp { --icon-size: 1.8rem; min-height: 3rem; padding: .25rem .125rem; align-content: center; }
     .lamps .lamp :is(.icon, .custom-symbol) { height: 1.5rem; }
     .lamps .lamp-mark { top: .1rem; right: .125rem; font-size: var(--caption); }
-    .lamp-name, .lamp-summary { display: none; }
+    .lamp-name { display: none; }
     .projection { gap: var(--tight); padding: .5rem var(--gap); }
     .projection > .muted { display: none; }
     .projection .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -365,8 +365,8 @@ Once the browser identifies the vehicle, the overview, activity, logbook
 and fuel summary load independently. The file list loads when the user
 opens **Files** (`#originals`). Uploads refresh it only while that view
 is open. Each section owns its retry control. While a retry is pending,
-the button keeps keyboard focus and
-ignores repeat activation. On success, focus moves to the recovered section
+the button keeps keyboard focus and ignores repeat activation.
+On success, focus moves to the recovered section
 only if it was still on the button. A refresh after a save supersedes an
 earlier read, including a late failure. On the fillup form only a successful
 history read can establish that there are no earlier purchases.
@@ -823,7 +823,9 @@ overview. The banner links to `#configuration` and each lamp links to
 `#lamp={key}`. These views share the instrument panel, active driving
 restrictions and in-progress note and upload forms. The selected lamp
 loads its own records. A late response can only update its original view.
-The overview starts with work. **All activity** groups adjacent fillups
+The overview shows open work and active squawks beside recent history.
+Service reminders appear on their lamp and in **All services** (`#services`).
+Recent history starts with work. **All activity** groups adjacent fillups
 within the latest page. Every record keeps its own timeline entry.
 
 The browser stores the icon-only display choice for this workshop alongside

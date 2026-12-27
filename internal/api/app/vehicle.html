@@ -72,17 +72,17 @@
         <input id="months" type="range" min="0" max="24" value="0">
       </div>
     </div>
-    <p id="outlook" aria-live="polite"></p>
+    <p id="outlook" aria-live="polite" tabindex="-1"></p>
   </section>
   <p role="status" id="service-status"></p>
   {{template "service-setup"}}
   <div class="vehicle-activity">
     <section class="panel stack service-panel" hidden>
-      <div class="stack service-selection">
+      <div class="stack service-selection" hidden>
         <div class="row">
-          <h2 id="service-title" tabindex="-1">Needs attention</h2>
+          <h2 id="service-title" tabindex="-1"></h2>
           <div class="actions">
-            <button id="show-services" disabled>All services</button>
+            <button id="back-to-overview">Overview</button>
             <button id="manage-services" aria-haspopup="dialog" hidden>Set up</button>
           </div>
         </div>
@@ -91,7 +91,7 @@
       <a class="instrument-record" id="open-work" hidden></a>
       <section class="stack active-reports" id="active-squawks" aria-labelledby="squawk-title" tabindex="-1">
         <div class="row">
-          <h3 id="squawk-title">Active squawks <span class="muted" id="active-count"></span></h3>
+          <h2 id="squawk-title">Active squawks <span class="muted" id="active-count"></span></h2>
           <a id="squawk-history">History</a>
         </div>
         <div id="squawks" class="list"></div>
@@ -106,13 +106,11 @@
         <p role="status" id="files-status"></p>
         <button id="older-files" hidden>Show older files</button>
       </div>
-      <div class="stack lamp-tools">
-        <p class="muted lamp-summary" id="lamp-summary"></p>
-        <div class="actions">
-          <a id="schedule-link">Service schedule</a>
-          <button id="look-ahead" hidden aria-expanded="false" aria-controls="projection">Look ahead</button>
-          <button id="lamp-format" class="lamp-format" hidden aria-controls="lamps">Icons only</button>
-        </div>
+      <div class="actions lamp-tools">
+        <a id="all-services" href="#services" hidden>All services</a>
+        <a id="schedule-link" aria-label="Service schedule">Schedule</a>
+        <button id="look-ahead" hidden aria-expanded="false" aria-controls="projection">Look ahead</button>
+        <button id="lamp-format" class="lamp-format" hidden aria-controls="lamps">Icons only</button>
       </div>
     </section>
     <div class="stack history-column">

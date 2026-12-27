@@ -580,7 +580,7 @@ an ended session still requires you to check sign-in.
 
 ### Vehicle history
 
-Select a vehicle to see **Needs attention** beside **Recent history**.
+Select a vehicle to see open work, active squawks and recent history.
 The banner shows the latest unambiguous odometer reading (**ODO**) and
 distance since acquisition when known. Choose **Configuration** to see
 identifiers, factory specifications, notes and the wheels and tires
@@ -604,10 +604,10 @@ bookmark a lamp or use the browser's Back button.
   checkpoints are comparable.
 
 Solid amber means the service is due or overdue. Amber with a **?** means
-the records leave a deadline unknown. The summary
-counts these gaps separately from services due. A service lamp stays dark
-when the service is current, the first visit is still within its interval
-or there is no active reminder.
+the records leave a deadline unknown. Choose **All services** to see every
+active reminder, with separate counts for due and unknown services.
+A service lamp stays dark when the service is current, the first visit
+is still within its interval or there is no active reminder.
 
 Amber also marks open work and squawks. Red marks an unreleased driving
 restriction. These are archive reminders. Shadetree doesn't read the car's
@@ -633,9 +633,10 @@ meter. **Back to today** restores the original reminders. If the service
 records change during a projection, reload the page to start from the
 updated records.
 
-Members and administrators can choose **Set up** to select or create a
-workshop service. Pick a symbol or crop a custom image. Use a silhouette
-on a transparent background or dark ink on white. Saving the symbol
+From a service lamp or **All services**, members and administrators can
+choose **Set up** to select or create a workshop service. Pick a symbol
+or crop a custom image. Use a silhouette on a transparent background
+or dark ink on white. Saving the symbol
 changes it across the workshop. Adding an owner interval applies only to
 the vehicle on this page. For example, set a brake inspection every 12
 months or 10,000 miles. The first limit reached since the last credited
@@ -656,7 +657,7 @@ history**. Shadetree counts age from **First in service** in **Edit vehicle**.
 If a date or reading needed for the comparison is missing, the lamp shows
 **?**. A mileage-only interval needs just the odometer.
 
-Choose **Service schedule** for the [full list of intervals](#managing-service-schedules),
+Choose **Schedule** for the [full list of intervals](#managing-service-schedules),
 including disabled rules and manufacturer recommendations.
 
 **Recent history** starts with work. Choose **All activity** for other
@@ -719,7 +720,7 @@ names and descriptions, and choose dashboard symbols. These changes apply
 to every vehicle. Retiring a service stops its reminders across the fleet.
 Only an administrator can retire it. Earlier work keeps the service name.
 
-Open **Service schedule** on a vehicle to see its manufacturer and owner
+Open **Schedule** on a vehicle to see its manufacturer and owner
 rules, including disabled ones. Search the notes for a handbook page or
 filter by source or status. Expand a row to see the notes and, when
 available, follow the link to the visit that set the deadline.

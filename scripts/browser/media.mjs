@@ -342,7 +342,7 @@ await run(async () => {
   await checkFilePage();
   await phone();
   await text('#files', 'Lab report');
-  await click('#show-services');
+  await click('#back-to-overview');
   await visible('#files-link:focus');
   if (!await evaluate(`['#files-link', '#timeline'].every(link => {
     const heading = document.querySelector('.recent h2').getBoundingClientRect();

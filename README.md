@@ -49,7 +49,8 @@ Only enable it if you can share the entire fleet with that audience.
   dark while age and mileage are within the first interval.
   Select a [service lamp](docs/install.md#vehicle-history)
   to see the deadline, the visit that set it and how far apart earlier
-  services were. Try **Look ahead** on the overview to see what a 2,500-mile
+  services were. **All services** lists every active reminder.
+  Try **Look ahead** on the overview to see what a 2,500-mile
   trip would bring due. The license plate lights
   when registration renewal approaches, even before you set any service
   intervals. Select it to see the registration history.

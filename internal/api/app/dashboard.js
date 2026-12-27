@@ -140,37 +140,22 @@ function reminderRow(rule, expanded) {
   return row;
 }
 
-function serviceRows(group, rules, selected, projecting) {
+function serviceRows(rules, expanded) {
   const list = $('#reminders');
   list.replaceChildren();
-  list.hidden = !rules || !!selected && selected !== 'all' && !group?.rules;
-  if (list.hidden) return;
-  if (selected) {
-    const matches = group?.rules || rules;
-    list.append(...matches.map(row => reminderRow(row, !!group)));
-    if (!matches.length) list.append(element('p', 'No active reminder for this selection.', 'muted'));
+  list.hidden = !rules;
+  if (!rules) return;
+  if (!rules.length) {
+    list.append(element('p', expanded ? 'No active reminder for this selection.' : 'No active service reminders.', 'muted'));
     return;
   }
-  const now = rules.filter(row => due(row.status));
-  const next = rules.filter(coming);
-  const unknown = rules.filter(row => missingHistory(row) && !coming(row));
-  const gaps = rules.filter(row => row.projected_history_gap);
-  if (!now.length) {
-    const setup = $('#manage-services').hidden ? '' : ' Choose Set up to add an interval.';
-    const message = !rules.length ? 'No active service reminders.' + setup :
-      unknown.length ? 'No confirmed service deadline reached.' : 'No scheduled service due today.';
-    list.append(element('p', message, 'muted'));
+  if (!expanded) {
+    const n = rules.filter(r => due(r.status)).length;
+    const unknown = rules.filter(missingHistory).length;
+    list.append(element('small', join(count(n, 'service') + ' due', unknown && quantity(unknown) + ' unknown',
+      calendar(rules[0].as_of))));
   }
-  list.append(...now.map(row => reminderRow(row, false)));
-  if (projecting && next.length) {
-    list.append(element('h3', 'Coming due'), ...next.map(row => reminderRow(row, false)));
-  }
-  if (unknown.length) {
-    list.append(element('h3', 'Incomplete history'), ...unknown.map(row => reminderRow(row, false)));
-  }
-  if (gaps.length) {
-    list.append(element('h3', 'Past first interval at projection'), ...gaps.map(row => reminderRow(row, false)));
-  }
+  list.append(...rules.map(row => reminderRow(row, expanded)));
 }
 
 function showOpenWork(view, timeline) {
@@ -219,7 +204,7 @@ export function dashboard(vehicle, view, role, loadFiles) {
   const months = $('#months');
   const distance = $('#distance');
   const setup = $('#manage-services');
-  const summary = $('#lamp-summary');
+  const all = $('#all-services');
   const outlook = $('#outlook');
   const path = 'service-reminders?vehicle_id=' + vehicle.id;
   let selected, current, rows, pending;
@@ -245,14 +230,13 @@ export function dashboard(vehicle, view, role, loadFiles) {
       if ((link.dataset.key || 'configuration') === selected) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    const label = group?.label || ({all: 'All services', configuration: 'Configuration', files: 'Original files'}[selected] ?? 'Needs attention');
-    $('#service-title').textContent = label;
-    $('#show-services').textContent = selected ? 'Overview' : 'All services';
-    $('#show-services').disabled = !rows && !selected;
+    const label = group?.label || {all: 'All services', configuration: 'Configuration', files: 'Original files'}[selected];
+    $('.service-selection').hidden = !selected;
+    $('#service-title').textContent = label || '';
     document.title = selected ? label + ' · ' + title : title;
-    setup.hidden = !rows || !canEdit(role) || !projection.hidden || !view.coverage_status ||
-      !!selected && selected !== 'all' && !group?.rules;
-    serviceRows(group, rows, selected, !projection.hidden);
+    const rules = rows && (selected === 'all' ? rows : group?.rules);
+    setup.hidden = !rules || !canEdit(role) || !projection.hidden || !view.coverage_status;
+    serviceRows(rules, !!group);
     $('.vehicle-activity').classList.toggle('detail-view', !!selected);
     $('.history-column').hidden = $('.overview-records').hidden = $('.lamp-tools').hidden = !!selected;
     $('#open-work').hidden = !view.open_work_count || !!selected && selected !== 'work';
@@ -282,8 +266,9 @@ export function dashboard(vehicle, view, role, loadFiles) {
       $('#service-title').focus({preventScroll: true});
       $('.service-selection').scrollIntoView({block: 'nearest'});
     } else {
-      const target = [...panel.children].find(link => link.dataset.key === previous) ||
-        ({configuration, files}[previous] || $('#show-services'));
+      const source = [...panel.children].find(link => link.dataset.key === previous) ||
+        {configuration, files, all}[previous];
+      const target = !source || source.hidden ? home : source;
       target.focus({preventScroll: true});
       target.scrollIntoView({block: 'nearest'});
     }
@@ -295,25 +280,16 @@ export function dashboard(vehicle, view, role, loadFiles) {
     event.preventDefault();
     navigate(link.href, link.classList.contains('home-link'));
   }
-  for (const target of [panel, home, $('.vehicle-home'), configuration, files, $('#hold')]) target.onclick = follow;
+  for (const target of [panel, home, $('.vehicle-home'), configuration, files, all, $('#hold')]) target.onclick = follow;
   window.addEventListener('popstate', () => showSelection(), {signal: pageSignal});
 
   function render(refresh) {
     const focus = panel.contains(document.activeElement) && document.activeElement.dataset.key;
     const links = groups.map(lampLink);
     panel.replaceChildren(...links);
-    panel.hidden = toggle.hidden = $('#lamp-format').hidden = false;
+    panel.hidden = all.hidden = toggle.hidden = $('#lamp-format').hidden = false;
     balanceLamps(panel);
     if (focus) links.find(link => link.dataset.key === focus)?.focus({preventScroll: true});
-    const n = rows.filter(r => due(r.status)).length;
-    const unknown = rows.filter(missingHistory).length;
-    const plate = groups.find(item => item.key === 'registration');
-    let renewal;
-    if (plate.status === 'overdue') renewal = 'Registration overdue';
-    else if (plate.status === 'due' || plate.status === 'soon') renewal = 'Registration due ' + calendar(plate.renewBy);
-    summary.textContent = join(rows.length ? count(n, 'service') + ' due' : 'No active service reminders',
-      unknown && quantity(unknown) + ' unknown', renewal, view.open_work_count && count(view.open_work_count, 'open visit'),
-      view.squawks.length && count(view.squawks.length, 'squawk'), calendar(view.as_of));
     showSelection(refresh);
   }
 
@@ -354,7 +330,7 @@ export function dashboard(vehicle, view, role, loadFiles) {
     if (!projection.hidden) {
       outlook.textContent = projectionSummary(view, data, ahead.travel, groups.find(item => item.key === 'registration'));
     }
-    return $('#service-title');
+    return selected ? $('#service-title') : projection.hidden ? all : outlook;
   }, () => {
     if (!projection.hidden) {
       show(current);
@@ -392,7 +368,7 @@ export function dashboard(vehicle, view, role, loadFiles) {
   distance.oninput = months.oninput = adjust;
   toggle.onclick = () => switchProjection(projection.hidden);
   $('#end-projection').onclick = () => switchProjection(false);
-  $('#show-services').onclick = () => navigate(home.href + (selected ? '' : '#services'));
+  $('#back-to-overview').onclick = () => navigate(home.href);
   if (canEdit(role)) {
     serviceSetup(vehicle, view, () => groups.find(item => item.key === selected), () => {
       toggle.disabled = true;

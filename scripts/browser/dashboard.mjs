@@ -8,6 +8,19 @@ const battery = '.lamp[data-key=battery]';
 const plate = '.lamp[data-key=registration]';
 const squawk = '.lamp[data-key=squawk]';
 
+async function checkOverview() {
+  await visible('#active-squawks');
+  await visible('.recent');
+  await visible('#all-services');
+  if (await evaluate(`document.querySelector('.service-selection').offsetHeight ||
+    document.querySelector('#reminders').childElementCount`)) throw new Error('Overview repeated the service reminders');
+  if (!await evaluate(`[...document.querySelectorAll('.lamp-tools > *')].every(control => {
+    const marker = document.querySelector('#look-ahead').getBoundingClientRect();
+    const bounds = control.getBoundingClientRect();
+    return !bounds.height || bounds.top < marker.bottom && bounds.bottom > marker.top;
+  })`)) throw new Error('Vehicle controls wrapped onto a second line at ' + await evaluate('innerWidth'));
+}
+
 async function checkInitialReminders() {
   const held = await call('Page.addScriptToEvaluateOnNewDocument', {
     source: interceptOnce('/service-reminders?', {hold: true})
@@ -16,19 +29,22 @@ async function checkInitialReminders() {
   await call('Page.removeScriptToEvaluateOnNewDocument', {identifier: held.identifier});
   await until('window.requestCount === 1', 'pending initial reminders');
   await visible('.service-panel');
-  await until('document.querySelector("#show-services").disabled', 'service list disabled while loading');
+  await until('document.querySelector("#all-services").hidden', 'service list hidden while loading');
   await evaluate('window.releaseRequest()');
   await visible('#service-status.error');
-  await until('document.querySelector("#show-services").disabled', 'service list disabled after load failure');
+  await until('document.querySelector("#all-services").hidden', 'service list hidden after load failure');
   await click('#configuration-link');
   await text('#subject', 'Keep this note');
   await click('.vehicle-home');
   await visible('.recent');
   await click('#service-status + button');
-  await click('#show-services');
+  await click('#all-services');
   await text('#service-title', 'All services');
-  await click('#show-services');
-  await text('#service-title', 'Needs attention');
+  await text('#reminders', 'Battery check');
+  await visible('#manage-services');
+  await click('#back-to-overview');
+  await visible('#all-services:focus');
+  await checkOverview();
 }
 
 async function checkBannerResize() {
@@ -153,6 +169,7 @@ async function checkVehiclePages() {
     await call('Emulation.setDeviceMetricsOverride', {width, height, deviceScaleFactor: 1, mobile: true});
     await until(`Math.abs(document.querySelector('.recent').getBoundingClientRect().top -
       document.querySelector('.service-panel').getBoundingClientRect().top) < 1`, 'tablet overview columns');
+    await checkOverview();
     await checkPage('tablet overview ' + width);
   }
   await click('#write');
@@ -192,9 +209,9 @@ async function checkProjection() {
   await visible(brakes + '[data-state=upcoming]');
   await call('Emulation.setDeviceMetricsOverride', {width: 1280, height: 1150, deviceScaleFactor: 1, mobile: false});
   await visible(squawk + '[data-state=hold]');
-  await text('#lamp-summary', 'squawk');
+  await text('#active-count', '(1)');
   await visible(plate + '[data-state=soon] [data-symbol=registration]');
-  await text('#lamp-summary', 'Registration due');
+  await visible(plate + '[title*="Due soon"]');
   await text('#recent-activity', 'Winter service');
   await click('input[name=recent][value=""]');
   await text('#recent-activity .fill-group', 'fillups');
@@ -204,10 +221,6 @@ async function checkProjection() {
   await checkSquawkLamp();
   await checkCompact();
   await visible(battery + '[data-state=upcoming]');
-  if (await evaluate(`document.querySelector('#lamp-summary').textContent.includes('unknown') ||
-    document.querySelector('#reminders').textContent.includes('Battery check')`)) {
-    throw new Error('First interval incorrectly needs attention');
-  }
   await click(battery);
   await text('.service-row[open]', 'Within first interval');
   await text('.service-row[open]', 'First interval ends at 13,000 mi');
@@ -220,10 +233,10 @@ async function checkProjection() {
   await text('.credits', 'Replaced filter');
   await checkPage('credited oil service');
   await press('Tab', 9);
-  await visible('#show-services:focus-visible');
+  await visible('#back-to-overview:focus-visible');
   await press('Enter', 13);
   await visible(oil + ':not([aria-current]):focus-visible');
-  await text('#service-title', 'Needs attention');
+  await checkOverview();
   await click('#look-ahead');
   await input('#distance', 1000);
   await text('#outlook', '13,000 mi');
@@ -232,7 +245,9 @@ async function checkProjection() {
   await text('#outlook', '14,500 mi');
   await text('#outlook', 'Newly due · Brake inspection');
   await text('#outlook', 'Check history · Battery check');
-  await text('#reminders', 'Check history at projection');
+  await click(battery);
+  await text('.service-row[open]', 'Check history at projection');
+  await click('#back-to-overview');
   await visible(battery + '[data-state=unknown][aria-label*="Check history at projection"] .lamp-mark');
   await text('#meter', '12,000 mi');
   await visible('.compact ' + brakes + '[data-state=future] .lamp-mark');
@@ -255,14 +270,17 @@ async function checkProjection() {
   await visible('#service-status.error');
   await evaluate('document.querySelector("#service-status + button").focus()');
   await press('Enter', 13);
-  await visible('#service-title:focus');
+  await visible('#outlook:focus');
   await text('#outlook', 'Projection');
   await click('#end-projection');
 }
 
 async function checkChangedInterval() {
   await visible('.lamp[data-key=oil][data-state=due]');
+  await click('#all-services');
+  await visible('.service-row');
   const recorded = await evaluate('document.querySelector("#reminders").textContent');
+  await click('#back-to-overview');
   await click('#look-ahead');
   await input('#distance', 2500);
   await text('#outlook', 'Brake inspection');
@@ -280,9 +298,11 @@ async function checkChangedInterval() {
   await visible(brakes + '[data-state=upcoming]');
   await click('#end-projection');
   await visible('.lamp[data-key=oil][data-state=due]');
+  await click('#all-services');
   if (await evaluate('document.querySelector("#reminders").textContent') !== recorded) {
     throw new Error('Returning to today replaced the original reminders');
   }
+  await click('#back-to-overview');
   await navigate(await evaluate('location.href'));
   await visible('.lamp[data-key=oil][data-state=upcoming]');
 }
@@ -323,7 +343,7 @@ async function cropOpaqueImage() {
 }
 
 async function checkUnknownLamp() {
-  await text('#lamp-summary', '0 services due · 1 unknown');
+  await checkOverview();
   if (!await evaluate(`(() => {
     const lamp = document.querySelector('.lamp[data-state=unknown]:has(.custom-symbol)');
     const mark = lamp.querySelector('.lamp-mark');
@@ -420,6 +440,7 @@ async function retryCreate(form, delivered) {
 }
 
 async function checkCustomLamp() {
+  await click('#all-services');
   await click('#manage-services');
   await visible('#symbol-form input[name=name]');
   await fill('#symbol-form input[name=name]', 'Track inspection and brake fluid check');
@@ -437,6 +458,9 @@ async function checkCustomLamp() {
   await checkPage('set owner interval');
   await retryCreate('#interval-form', true);
   await visible('.compact .lamp[data-state=unknown] .custom-symbol');
+  await text('#reminders', '0 services due · 1 unknown');
+  await text('#reminders', 'Track inspection');
+  await click('#back-to-overview');
   await checkLampRows(375, [5, 5]);
   await checkUnknownLamp();
   await checkLampRows(950, [10]);
@@ -446,7 +470,6 @@ async function checkCustomLamp() {
   await checkUnknownLamp();
   await checkLampRows(1280, [10]);
   await click('#lamp-format');
-  await text('#reminders', 'Track inspection');
   const service = await evaluate('document.querySelector(".lamp:has(.custom-symbol)").dataset.key');
   await evaluate(`import('/app/shell.js').then(async ({creator}) => {
     const vehicle_id = location.pathname.split('/').pop();
@@ -510,10 +533,10 @@ async function checkPhoneService() {
     return rect('#service-title').top >= top && rect('.service-row[open]').bottom <= innerHeight;
   })()`)) throw new Error('Phone service details outside the viewport');
   await checkPage('phone service lamp');
-  await touch('touchStart', '#show-services');
+  await touch('touchStart', '#back-to-overview');
   await touch('touchEnd');
   await visible(brakes + ':not([aria-current]):focus');
-  await text('#service-title', 'Needs attention');
+  await checkOverview();
   if (!await evaluate(`document.activeElement.getBoundingClientRect().top >=
     parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)`)) {
     throw new Error('Overview left the selected lamp behind the header');
@@ -571,12 +594,13 @@ await run(async () => {
   await visible('#vehicles a:has(img)');
   await click('#vehicles a:not(:has(img))');
   await text('#vehicle', 'Test van');
-  await text('#lamp-summary', 'No active service reminders');
+  await checkOverview();
   await visible('.compact ' + brakes);
   await text('#recent-activity', 'Registration');
   await visible('input[name=recent][value=""]:checked');
   await checkPage('phone without service schedules');
   await call('Emulation.setDeviceMetricsOverride', {width: 834, height: 1194, deviceScaleFactor: 1, mobile: true});
+  await checkOverview();
   await evaluate('document.querySelector("#lamp-format").focus()');
   await press('Enter', 13);
   await visible('.lamp-name');
@@ -614,7 +638,9 @@ await run(async () => {
   await visible(plate + '[data-state=upcoming]');
   await visible('#manage-services');
   await click('#vehicle');
-  await text('#reminders', 'Set up');
+  await click('#all-services');
+  await text('#reminders', 'No active service reminders');
+  await visible('#manage-services');
   await click(plate);
   await text('#service-title', 'Registration');
   await text('#subject', 'Current coverage ends');

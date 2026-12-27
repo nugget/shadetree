@@ -181,14 +181,14 @@ export function applyAppearance(value) {
 export function setPerson(name) {
   if (lifetime.signal.aborted) return;
   $('#person').textContent = name;
-  for (const avatar of document.querySelectorAll('.avatar')) {
+  for (const avatar of document.querySelectorAll('[data-self-avatar]')) {
     if (!avatar.querySelector('img')) avatar.textContent = [...name.trim()][0]?.toLocaleUpperCase() || '?';
   }
 }
 
 // Decode every copy before revoking the private URL. A late response
 // cannot restore an image after the session has been locked.
-export async function displayImage(response, targets, alt = '') {
+export async function displayImage(response, targets, alt = '', current = () => true) {
   const url = URL.createObjectURL(await response.blob());
   try {
     await Promise.all([...targets].map(async target => {
@@ -196,20 +196,26 @@ export async function displayImage(response, targets, alt = '') {
       img.alt = alt;
       img.src = url;
       await img.decode();
-      if (!lifetime.signal.aborted && target.isConnected) target.replaceChildren(img);
+      if (!lifetime.signal.aborted && target.isConnected && current()) target.replaceChildren(img);
     }));
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
-export async function refreshPicture() {
-  const response = await request('me/picture');
+export const picturePath = id => 'users/' + id + '/picture';
+
+// An administrator can save their own picture while the header is still loading.
+let latestPicture;
+export async function refreshPicture(id) {
+  const load = latestPicture = {};
+  const response = await request(picturePath(id));
   const present = response.status === 200;
+  const targets = document.querySelectorAll('[data-self-avatar]');
   if (present) {
-    await displayImage(response, document.querySelectorAll('.avatar'));
-  } else if (!lifetime.signal.aborted) {
-    for (const img of document.querySelectorAll('.avatar img')) img.remove();
+    await displayImage(response, targets, '', () => latestPicture === load);
+  } else if (!lifetime.signal.aborted && latestPicture === load) {
+    for (const target of targets) target.replaceChildren();
     setPerson($('#person').textContent);
   }
   return {present, version: response.headers.get('ETag')};
@@ -307,7 +313,7 @@ export async function start(show, admin = false) {
     // The editor loads the picture and its write version together, even
     // when the account has no picture yet.
     if (user.picture_url && !$('#profile-picture')) {
-      refreshPicture().catch(() => {
+      refreshPicture(user.id).catch(() => {
         // The initial keeps the profile menu usable if the picture is unavailable.
       });
     }

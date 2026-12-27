@@ -9758,7 +9758,7 @@
     },
     {
       "name": "My account",
-      "description": "Manage your own profile picture and personal preferences."
+      "description": "Find your account ID and manage personal preferences."
     },
     {
       "name": "User administration",
@@ -11051,184 +11051,6 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "503": {
-            "$ref": "#/components/responses/Unavailable"
-          }
-        }
-      }
-    },
-    "/me/picture": {
-      "get": {
-        "operationId": "getMyPicture",
-        "tags": [
-          "My account"
-        ],
-        "summary": "Read my profile picture",
-        "description": "Copy the quoted ETag into If-Match for PUT or DELETE. An empty slot returns 204 with its own ETag for the first upload.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
-        "responses": {
-          "200": {
-            "description": "Square PNG without source metadata. Do not store it in shared caches.",
-            "content": {
-              "image/png": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProfilePicture"
-                }
-              }
-            },
-            "headers": {
-              "ETag": {
-                "description": "Quoted version of this account’s picture, including an empty slot.",
-                "required": true,
-                "schema": {
-                  "type": "string"
-                },
-                "example": "\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\""
-              }
-            }
-          },
-          "204": {
-            "description": "No picture is set. Use this ETag to set one.",
-            "headers": {
-              "ETag": {
-                "description": "Quoted version of this account’s picture, including an empty slot.",
-                "required": true,
-                "schema": {
-                  "type": "string"
-                },
-                "example": "\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\""
-              }
-            }
-          },
-          "304": {
-            "description": "The picture still matches If-None-Match."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "503": {
-            "$ref": "#/components/responses/Unavailable"
-          }
-        }
-      },
-      "put": {
-        "operationId": "setMyPicture",
-        "tags": [
-          "My account"
-        ],
-        "summary": "Set my profile picture",
-        "description": "Send a square PNG up to 2048 pixels on each side. The upload and re-encoded image must each fit in 2 MiB. Only pixels are saved. Everyone signed in can see the picture.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "If-Match",
-            "required": true,
-            "description": "One quoted ETag from GET on this same path.",
-            "schema": {
-              "type": "string"
-            },
-            "example": "\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\""
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "description": "Raw PNG, up to 2 MiB.",
-          "content": {
-            "image/png": {
-              "schema": {
-                "$ref": "#/components/schemas/ProfilePicture"
-              }
-            }
-          }
-        },
-        "responses": {
-          "204": {
-            "description": "Saved. Read the same path for the current ETag."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "412": {
-            "$ref": "#/components/responses/PreconditionFailed"
-          },
-          "413": {
-            "$ref": "#/components/responses/SiteImageTooLarge"
-          },
-          "415": {
-            "$ref": "#/components/responses/ExpectedPNG"
-          },
-          "422": {
-            "$ref": "#/components/responses/InvalidSiteImage"
-          },
-          "428": {
-            "$ref": "#/components/responses/PreconditionRequired"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalError"
-          },
-          "503": {
-            "$ref": "#/components/responses/Unavailable"
-          }
-        }
-      },
-      "delete": {
-        "operationId": "removeMyPicture",
-        "tags": [
-          "My account"
-        ],
-        "summary": "Remove my profile picture",
-        "description": "Send no body. This removes your saved PNG. Read /me/picture again for the empty slot’s ETag.\n\nMinimum role is **viewer**.",
-        "x-shadetree-minimum-role": "viewer",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "If-Match",
-            "required": true,
-            "description": "One quoted ETag from GET on this same path.",
-            "schema": {
-              "type": "string"
-            },
-            "example": "\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\""
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Saved. Read the same path for the current ETag."
-          },
-          "400": {
-            "$ref": "#/components/responses/BadRequest"
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "403": {
-            "$ref": "#/components/responses/Forbidden"
-          },
-          "412": {
-            "$ref": "#/components/responses/PreconditionFailed"
-          },
-          "428": {
-            "$ref": "#/components/responses/PreconditionRequired"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -18439,8 +18261,8 @@
         "tags": [
           "Workshop"
         ],
-        "summary": "Read a user’s profile picture",
-        "description": "Use picture_url from the account or technician entry. Send credentials to fetch the PNG. A missing picture or disabled account returns 404.\n\nMinimum role is **viewer**.",
+        "summary": "Read an account’s profile picture",
+        "description": "Use the id from /me for your own picture. Anyone signed in can read an enabled account’s picture. An empty slot returns 204 with an ETag. Use the picture ETag for PUT or DELETE. The account ETag cannot be used here.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
           {
@@ -18475,6 +18297,19 @@
               }
             }
           },
+          "204": {
+            "description": "No picture is set. Use this ETag to set one.",
+            "headers": {
+              "ETag": {
+                "description": "Quoted version of this account’s picture, including an empty slot.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\""
+              }
+            }
+          },
           "304": {
             "description": "The picture still matches If-None-Match."
           },
@@ -18489,6 +18324,146 @@
           },
           "404": {
             "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "put": {
+        "operationId": "setUserPicture",
+        "tags": [
+          "Workshop"
+        ],
+        "summary": "Set an account’s profile picture",
+        "description": "Only the account owner or an administrator can change the picture. Send a square PNG up to 2048 pixels per side. The upload and re-encoded image must each fit in 2 MiB. Everyone signed in can see the saved pixels. Read the account again after adding its first picture.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One quoted ETag from GET on this same path.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Raw PNG, up to 2 MiB.",
+          "content": {
+            "image/png": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfilePicture"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Saved. Read the same path for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/SiteImageTooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/ExpectedPNG"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidSiteImage"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "removeUserPicture",
+        "tags": [
+          "Workshop"
+        ],
+        "summary": "Remove an account’s profile picture",
+        "description": "Only the account owner or an administrator can remove the picture. Send no body. Read the account and its empty picture slot again for their new ETags.\n\nMinimum role is **viewer**.",
+        "x-shadetree-minimum-role": "viewer",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One quoted ETag from GET on this same path.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Saved. Read the same path for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"
@@ -23172,7 +23147,7 @@
           "User administration"
         ],
         "summary": "Read an account and its version",
-        "description": "Use this ETag for account administration, including link issuance and cancellation. The version covers enrollment status, the live link and the picture path when present. Users manage the image itself separately under /me/picture.\n\nMinimum role is **admin**.",
+        "description": "Use this ETag for account administration, including link issuance and cancellation. The version covers enrollment status, the live link and the picture path when present. Manage the image separately under /users/{id}/picture using its own ETag.\n\nMinimum role is **admin**.",
         "x-shadetree-minimum-role": "admin",
         "parameters": [
           {

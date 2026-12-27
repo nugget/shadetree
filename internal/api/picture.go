@@ -9,38 +9,27 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/nugget/shadetree/internal/requestlog"
 	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/store"
 )
 
-const pictureUploadPattern = "PUT /api/v1/me/picture"
+const pictureUploadPattern = "PUT /api/v1/users/{id}/picture"
 
-func (s server) picture(w http.ResponseWriter, r *http.Request, actor store.Actor) {
-	if !s.emptyRequest(w, r) {
-		return
-	}
-	id := actor.ID
-	target := r.PathValue("id")
-	if target != "" && !parseID(target, &id) {
+func (s server) picture(w http.ResponseWriter, r *http.Request, _ store.Actor) {
+	var id pgtype.UUID
+	if !readID(r, &id) {
 		s.fail(r.Context(), w, http.StatusBadRequest)
 		return
 	}
 	data, version, err := store.ProfilePicture(r.Context(), s.db, id)
-	if target == "" && errors.Is(err, store.ErrRecordNotFound) {
-		s.unauthorized(w, r)
-		return
-	}
 	if err != nil {
 		s.recordError(w, r, "read_profile_picture", err)
 		return
 	}
 	if data == nil {
-		// Only the owner needs a version for the first upload.
-		if target != "" {
-			s.fail(r.Context(), w, http.StatusNotFound)
-			return
-		}
 		w.Header().Del("Content-Type")
 		w.Header().Set("ETag", `"`+version+`"`)
 		w.WriteHeader(http.StatusNoContent)
@@ -50,8 +39,23 @@ func (s server) picture(w http.ResponseWriter, r *http.Request, actor store.Acto
 }
 
 func (s server) editPicture(w http.ResponseWriter, r *http.Request, actor store.Actor) {
-	s.editPNG(w, r, actor, store.Viewer, "edit_profile_picture", func(ctx context.Context, version string, data []byte) error {
-		return store.UpdateProfilePicture(ctx, s.db, actor.ID, version, data)
+	var id pgtype.UUID
+	if !parseID(r.PathValue("id"), &id) {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return
+	}
+	// Check ownership before reading the body or testing a precondition.
+	// The upload must pass the same role check again after transfer.
+	minimum := store.Viewer
+	if id != actor.ID {
+		minimum = store.Admin
+		if !actor.Role.Allows(minimum) {
+			s.fail(r.Context(), w, http.StatusForbidden)
+			return
+		}
+	}
+	s.editPNG(w, r, actor, minimum, "edit_profile_picture", func(ctx context.Context, version string, data []byte) error {
+		return store.UpdateProfilePicture(ctx, s.db, actor.ID, id, version, data)
 	})
 }
 

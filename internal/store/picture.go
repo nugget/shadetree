@@ -52,10 +52,11 @@ func readPicture(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (
 	return data, version, err
 }
 
-// UpdateProfilePicture replaces the authenticated actor's picture with a
-// sanitized square PNG or clears it when data is nil. Pass the unquoted
-// version from [ProfilePicture]. A stale version returns [ErrStaleRecord].
-func UpdateProfilePicture(ctx context.Context, db *pgxpool.Pool, actor pgtype.UUID, version string, data []byte) error {
+// UpdateProfilePicture replaces an enabled account's picture with a sanitized
+// square PNG or clears it when data is nil. Only an administrator may edit
+// another account. Pass the target's unquoted [ProfilePicture] version.
+// A stale version returns [ErrStaleRecord].
+func UpdateProfilePicture(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, data []byte) error {
 	if data != nil {
 		cleaned, err := site.PrepareProfilePicture(data)
 		if err != nil {
@@ -64,8 +65,14 @@ func UpdateProfilePicture(ctx context.Context, db *pgxpool.Pool, actor pgtype.UU
 		data = cleaned
 	}
 	return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
-		_, current, err := readPicture(ctx, tx, actor, true)
-		if errors.Is(err, ErrRecordNotFound) {
+		self := actor == id
+		if !self {
+			if err := lockAdmin(ctx, tx, actor, id); err != nil {
+				return err
+			}
+		}
+		_, current, err := readPicture(ctx, tx, id, self)
+		if self && errors.Is(err, ErrRecordNotFound) {
 			return ErrUnauthorized
 		}
 		if err != nil {
@@ -74,7 +81,7 @@ func UpdateProfilePicture(ctx context.Context, db *pgxpool.Pool, actor pgtype.UU
 		if current != version {
 			return ErrStaleRecord
 		}
-		_, err = tx.Exec(ctx, "UPDATE public.users SET profile_picture=$1 WHERE id=$2", data, actor)
+		_, err = tx.Exec(ctx, "UPDATE public.users SET profile_picture=$1 WHERE id=$2", data, id)
 		return recordError(err)
 	})
 }

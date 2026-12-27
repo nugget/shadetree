@@ -369,11 +369,14 @@ if grep -q '"pending_link":' "$work/new-user"; then
 fi
 # A backup must preserve a downgrade even when the token and receipt predate it.
 compose fresh exec -T shadetree /shadetree user set-role editor --viewer >/dev/null
-picture_tag=$(request me/picture --output /dev/null --write-out '%header{etag}')
+account_id=$(request me | sed -n 's/^{"id":"\([0-9a-f-]*\)",.*/\1/p')
+test -n "$account_id"
+picture_route="users/$account_id/picture"
+picture_tag=$(request "$picture_route" --output /dev/null --write-out '%header{etag}')
 test -n "$picture_tag"
-request me/picture -X PUT -H 'Content-Type: image/png' -H "If-Match: $picture_tag" \
+request "$picture_route" -X PUT -H 'Content-Type: image/png' -H "If-Match: $picture_tag" \
     --data-binary "@$work/icon.png"
-request me/picture > "$work/picture.png"
+request "$picture_route" > "$work/picture.png"
 test -s "$work/picture.png"
 account=$(request me)
 case "$account" in
@@ -396,7 +399,7 @@ compose restore exec -T postgres pg_restore -U postgres --exit-on-error \
     --single-transaction -d shadetree < "$work/archive.dump"
 start restore
 test "$(request me)" = "$account"
-request me/picture > "$work/retained-picture.png"
+request "$picture_route" > "$work/retained-picture.png"
 cmp "$work/picture.png" "$work/retained-picture.png"
 test "$(request me/preferences)" = "$preferences"
 test "$(request vehicles)" = "$fleet"

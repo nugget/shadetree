@@ -33,6 +33,15 @@ func putPNG(t *testing.T, h http.Handler, status int, path, token, tag, typ stri
 	}
 }
 
+func ownPicture(t *testing.T, h http.Handler, token string) string {
+	t.Helper()
+	var me accountResponse
+	if err := json.Unmarshal(request(t, h, 200, "GET", mePath, token, "", "").Body.Bytes(), &me); err != nil {
+		t.Fatal(err)
+	}
+	return "/api/v1/users/" + me.ID.String() + "/picture"
+}
+
 func TestProfilePicture(t *testing.T) {
 	t.Parallel()
 	h, db, viewer, admin := adminFixture(t)
@@ -42,30 +51,31 @@ func TestProfilePicture(t *testing.T) {
 	}
 	path := "/api/v1/users/" + id + "/picture"
 	adminPath := usersPath + "/" + id
-	empty := func(token string) string {
+	otherPath := ownPicture(t, h, admin)
+	empty := func(path, token string) string {
 		t.Helper()
-		r := request(t, h, 204, "GET", picturePath, token, "", "")
+		r := request(t, h, 204, "GET", path, token, "", "")
 		tag := r.Header().Get("ETag")
 		if tag == "" || r.Body.Len() != 0 || r.Header().Get("Cache-Control") != "no-store" {
 			t.Fatal("missing empty picture version or unexpected body")
 		}
 		return tag
 	}
-	initial, other := empty(viewer), empty(admin)
+	initial, other := empty(path, viewer), empty(otherPath, admin)
 	if initial == other {
 		t.Fatal("empty versions must be account-specific")
 	}
 	prefs := workTag(t, h, preferencesPath, viewer)
-	request(t, h, 404, "GET", path, admin, "", "")
+	request(t, h, 204, "GET", path, admin, "", "")
 	request(t, h, 404, "GET", "/api/v1/users/"+carID+"/picture", viewer, "", "")
 	request(t, h, 400, "GET", "/api/v1/users/invalid/picture", viewer, "", "")
-	request(t, h, 400, "GET", picturePath+"?id="+id, admin, "", "")
-	request(t, h, 400, "DELETE", picturePath, admin, other, "{}")
+	request(t, h, 400, "GET", path+"?id="+id, admin, "", "")
+	request(t, h, 400, "DELETE", path, admin, other, "{}")
 	square := []byte(thumbnailPNG(t))
 	const typ = "image/png"
-	putPNG(t, h, 412, picturePath, viewer, other, typ, square, nil)
-	putPNG(t, h, 204, picturePath, viewer, initial, typ, append(square, []byte("private")...), nil)
-	saved := request(t, h, 200, "GET", picturePath, viewer, "", "")
+	putPNG(t, h, 412, path, viewer, other, typ, square, nil)
+	putPNG(t, h, 204, path, viewer, initial, typ, append(square, []byte("private")...), nil)
+	saved := request(t, h, 200, "GET", path, viewer, "", "")
 	tag := saved.Header().Get("ETag")
 	if tag == "" || tag == initial || !bytes.Equal(saved.Body.Bytes(), square) {
 		t.Fatal("expected a new version and only re-encoded pixels")
@@ -73,7 +83,7 @@ func TestProfilePicture(t *testing.T) {
 	var stamped bool
 	err := db.QueryRow(t.Context(), `SELECT changed_by=id AND profile_picture=$1 AND NOT EXISTS (SELECT FROM media)
 		FROM users WHERE username='tech'`, square).Scan(&stamped)
-	if err != nil || !stamped || workTag(t, h, preferencesPath, viewer) != prefs || empty(admin) != other {
+	if err != nil || !stamped || workTag(t, h, preferencesPath, viewer) != prefs || empty(otherPath, admin) != other {
 		t.Fatalf("incorrect attribution or unrelated changes: %v", err)
 	}
 	for _, check := range []struct{ route, token string }{
@@ -84,12 +94,12 @@ func TestProfilePicture(t *testing.T) {
 			t.Errorf("picture URL missing from %s", check.route)
 		}
 	}
-	for _, route := range []string{picturePath, path} {
-		request(t, h, 401, "GET", route, "", "", "")
-	}
+	request(t, h, 401, "GET", path, "", "", "")
+	request(t, h, 404, "GET", mePath+"/picture", viewer, "", "")
+	request(t, h, 404, "GET", adminPath+"/picture", admin, "", "")
 	request(t, h, 404, "GET", imagePath+"profile_picture", "", "", "")
-	request(t, h, 405, "PUT", path, admin, tag, "{}")
-	request(t, h, 405, "DELETE", path, admin, tag, "")
+	request(t, h, 403, "DELETE", otherPath, viewer, other, "")
+	putPNG(t, h, 403, otherPath, viewer, other, typ, square, func() { t.Fatal("read another user's upload") })
 	for _, token := range []string{viewer, admin} {
 		r := request(t, h, 200, "GET", path, token, "", "")
 		if !bytes.Equal(r.Body.Bytes(), square) || r.Header().Get("ETag") != tag || r.Header().Get("Cache-Control") != "no-store" ||
@@ -105,14 +115,14 @@ func TestProfilePicture(t *testing.T) {
 	if w.Code != 304 || w.Body.Len() != 0 {
 		t.Fatal("unchanged picture should revalidate")
 	}
-	putPNG(t, h, 412, picturePath, viewer, initial, typ, site.Favicon.Default(), nil)
-	request(t, h, 412, "DELETE", picturePath, admin, tag, "")
-	putPNG(t, h, 204, picturePath, viewer, tag, typ, site.Favicon.Default(), nil)
-	current := workTag(t, h, picturePath, viewer)
-	request(t, h, 412, "DELETE", picturePath, viewer, tag, "")
-	request(t, h, 204, "DELETE", picturePath, viewer, current, "")
-	request(t, h, 404, "GET", path, admin, "", "")
-	if empty(viewer) != initial || strings.Contains(request(t, h, 200, "GET", mePath, viewer, "", "").Body.String(), "picture_url") {
+	putPNG(t, h, 412, path, viewer, initial, typ, site.Favicon.Default(), nil)
+	request(t, h, 412, "DELETE", otherPath, admin, tag, "")
+	putPNG(t, h, 204, path, viewer, tag, typ, site.Favicon.Default(), nil)
+	current := workTag(t, h, path, viewer)
+	request(t, h, 412, "DELETE", path, viewer, tag, "")
+	request(t, h, 204, "DELETE", path, viewer, current, "")
+	request(t, h, 204, "GET", path, admin, "", "")
+	if empty(path, viewer) != initial || strings.Contains(request(t, h, 200, "GET", mePath, viewer, "", "").Body.String(), "picture_url") {
 		t.Fatal("deletion did not clear the picture")
 	}
 }
@@ -120,7 +130,8 @@ func TestProfilePicture(t *testing.T) {
 func TestPictureUploadValidation(t *testing.T) {
 	t.Parallel()
 	h, _, member, _ := historyFixture(t)
-	initial := request(t, h, 204, "GET", picturePath, member, "", "").Header().Get("ETag")
+	path := ownPicture(t, h, member)
+	initial := request(t, h, 204, "GET", path, member, "", "").Header().Get("ETag")
 	const typ = "image/png"
 	square := []byte(thumbnailPNG(t))
 	var wide bytes.Buffer
@@ -128,9 +139,9 @@ func TestPictureUploadValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := func() { t.Fatal("read unauthorized or unconditioned body") }
-	putPNG(t, h, 401, picturePath, "invalid", initial, typ, square, before)
-	putPNG(t, h, 428, picturePath, member, "", typ, square, before)
-	putPNG(t, h, 400, picturePath, member, "*", typ, square, before)
+	putPNG(t, h, 401, path, "invalid", initial, typ, square, before)
+	putPNG(t, h, 428, path, member, "", typ, square, before)
+	putPNG(t, h, 400, path, member, "*", typ, square, before)
 	for _, tc := range []struct {
 		status      int
 		contentType string
@@ -143,13 +154,13 @@ func TestPictureUploadValidation(t *testing.T) {
 		{422, typ, square[:len(square)-5]},
 		{413, typ, make([]byte, site.MaxImageBytes+1)},
 	} {
-		putPNG(t, h, tc.status, picturePath, member, initial, tc.contentType, tc.data, nil)
+		putPNG(t, h, tc.status, path, member, initial, tc.contentType, tc.data, nil)
 	}
 	// Another upload finishes while the first client is sending its body.
-	putPNG(t, h, 412, picturePath, member, initial, typ, site.Favicon.Default(), func() {
-		putPNG(t, h, 204, picturePath, member, initial, typ, square, nil)
+	putPNG(t, h, 412, path, member, initial, typ, site.Favicon.Default(), func() {
+		putPNG(t, h, 204, path, member, initial, typ, square, nil)
 	})
-	if got := request(t, h, 200, "GET", picturePath, member, "", ""); !bytes.Equal(got.Body.Bytes(), square) {
+	if got := request(t, h, 200, "GET", path, member, "", ""); !bytes.Equal(got.Body.Bytes(), square) {
 		t.Fatal("late upload overwrote the winner")
 	}
 }
@@ -157,8 +168,9 @@ func TestPictureUploadValidation(t *testing.T) {
 func TestDisabledProfilePicture(t *testing.T) {
 	t.Parallel()
 	h, _, member, admin := adminFixture(t)
-	tag := request(t, h, 204, "GET", picturePath, member, "", "").Header().Get("ETag")
-	putPNG(t, h, 204, picturePath, member, tag, "image/png", []byte(thumbnailPNG(t)), nil)
+	picture := ownPicture(t, h, member)
+	tag := request(t, h, 204, "GET", picture, member, "", "").Header().Get("ETag")
+	putPNG(t, h, 204, picture, member, tag, "image/png", []byte(thumbnailPNG(t)), nil)
 	var me accountResponse
 	if err := json.Unmarshal(request(t, h, 200, "GET", mePath, member, "", "").Body.Bytes(), &me); err != nil {
 		t.Fatal(err)
@@ -170,7 +182,9 @@ func TestDisabledProfilePicture(t *testing.T) {
 	request(t, h, 200, "GET", me.PictureURL, admin, "", "")
 	request(t, h, 204, "DELETE", path, admin, workTag(t, h, path, admin), "")
 	request(t, h, 404, "GET", me.PictureURL, admin, "", "")
-	request(t, h, 401, "GET", picturePath, member, "", "")
+	request(t, h, 401, "GET", picture, member, "", "")
+	request(t, h, 404, "DELETE", picture, admin, tag, "")
+	putPNG(t, h, 404, picture, admin, tag, "image/png", site.Favicon.Default(), nil)
 	user, version := readAdminUser(t, h, admin, path)
 	if user.PictureURL != "" || strings.Contains(request(t, h, 200, "GET", crewPath, admin, "", "").Body.String(), "picture_url") {
 		t.Fatal("disabled account still advertises its picture")
@@ -183,7 +197,11 @@ func TestBrowserProfilePicture(t *testing.T) {
 	t.Parallel()
 	b, _, link := webFixture(t)
 	key := b.register(t, link)
-	const path = "/me/picture"
+	var me accountResponse
+	if err := json.Unmarshal(b.call(t, 200, "GET", "/me", nil), &me); err != nil {
+		t.Fatal(err)
+	}
+	path := "/users/" + me.ID.String() + "/picture"
 	w := httptest.NewRecorder()
 	b.h.ServeHTTP(w, b.request(t, "GET", path, nil))
 	tag := w.Header().Get("ETag")
@@ -208,4 +226,69 @@ func TestBrowserProfilePicture(t *testing.T) {
 	if string(b.call(t, 200, "GET", path, nil)) != data {
 		t.Fatal("browser picture did not round trip")
 	}
+}
+
+func TestAdminPicture(t *testing.T) {
+	t.Parallel()
+	h, db, member, admin := adminFixture(t)
+	target := listUsers(t, h, admin)[1]
+	userPath := usersPath + "/" + target.ID.String()
+	path := ownPicture(t, h, member)
+	other := ownPicture(t, h, admin)
+	empty := request(t, h, 204, "GET", path, admin, "", "")
+	tag := empty.Header().Get("ETag")
+	if tag == "" || tag != request(t, h, 204, "GET", path, member, "", "").Header().Get("ETag") ||
+		empty.Body.Len() != 0 || empty.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("expected the target's empty picture version")
+	}
+	const typ = "image/png"
+	square := []byte(thumbnailPNG(t))
+	before := func() { t.Fatal("read unauthorized or invalid upload") }
+	putPNG(t, h, 403, other, member, tag, typ, square, before)
+	request(t, h, 403, "DELETE", other, member, "", "")
+	putPNG(t, h, 428, path, admin, "", typ, square, before)
+	putPNG(t, h, 400, "/api/v1/users/invalid/picture", admin, tag, typ, square, before)
+	putPNG(t, h, 404, "/api/v1/users/"+carID+"/picture", admin, tag, typ, square, nil)
+	putPNG(t, h, 422, path, admin, tag, typ, []byte("invalid"), nil)
+	request(t, h, 428, "DELETE", path, admin, "", "")
+	request(t, h, 404, "GET", "/api/v1/users/"+carID+"/picture", admin, "", "")
+	_, accountTag := readAdminUser(t, h, admin, userPath)
+	putPNG(t, h, 412, path, admin, accountTag, typ, square, nil)
+	putPNG(t, h, 204, path, admin, tag, typ, append(square, []byte("private")...), nil)
+	updated, current := readAdminUser(t, h, admin, userPath)
+	if updated.PictureURL == "" || current == accountTag || updated.Profile != target.Profile {
+		t.Fatal("expected only the picture path and account version to change")
+	}
+	var stamped bool
+	err := db.QueryRow(t.Context(), `SELECT changed_by=(SELECT id FROM users WHERE username='editor')
+		FROM users WHERE username='tech'`).Scan(&stamped)
+	if err != nil || !stamped {
+		t.Fatalf("missing administrator attribution: %v", err)
+	}
+	request(t, h, 204, "GET", other, admin, "", "")
+	saved := request(t, h, 200, "GET", path, admin, "", "")
+	version := saved.Header().Get("ETag")
+	if !bytes.Equal(saved.Body.Bytes(), square) || version != workTag(t, h, path, member) {
+		t.Fatal("wrong pixels or different versions for user and administrator")
+	}
+	// A user can replace the image while an administrator is uploading.
+	putPNG(t, h, 412, path, admin, version, typ, square, func() {
+		putPNG(t, h, 204, path, member, version, typ, site.Favicon.Default(), nil)
+	})
+	request(t, h, 412, "DELETE", path, admin, version, "")
+	request(t, h, 204, "DELETE", path, admin, workTag(t, h, path, admin), "")
+	request(t, h, 204, "GET", path, member, "", "")
+}
+
+func TestAdminPictureAccessChanges(t *testing.T) {
+	t.Parallel()
+	h, db, member, admin := adminFixture(t)
+	path := ownPicture(t, h, member)
+	tag := request(t, h, 204, "GET", path, admin, "", "").Header().Get("ETag")
+	putPNG(t, h, 403, path, admin, tag, "image/png", []byte(thumbnailPNG(t)), func() {
+		if _, err := db.Exec(t.Context(), "UPDATE users SET role='member' WHERE username='editor'"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	request(t, h, 204, "GET", path, member, "", "")
 }

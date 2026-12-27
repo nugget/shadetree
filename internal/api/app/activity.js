@@ -41,6 +41,10 @@ export function readingResult(reading) {
 }
 
 const directories = new Map();
+export function refreshWheelNames() {
+  directories.delete('wheels');
+}
+
 export async function directory(path) {
   if (!directories.has(path)) {
     directories.set(path, read(path).then(({data}) =>

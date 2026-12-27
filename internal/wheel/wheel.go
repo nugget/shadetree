@@ -122,6 +122,10 @@ type Change struct {
 	Positions []Fitment `json:"positions"`
 }
 
+func validPosition(name string) bool {
+	return name != "" && name[0] >= 'a' && name[0] <= 'z' && strings.Trim(name, "abcdefghijklmnopqrstuvwxyz0123456789_") == ""
+}
+
 // Validate checks the local time, service link and distinct positions
 // and wheels. Position names use lowercase identifiers such as left_front
 // or right_rear_outer to accommodate vehicles with more than four wheels.
@@ -141,7 +145,7 @@ func (c Change) Validate() error {
 	positions := map[string]bool{}
 	wheels := map[pgtype.UUID]bool{}
 	for _, p := range c.Positions {
-		if p.Position == "" || p.Position[0] < 'a' || p.Position[0] > 'z' || strings.Trim(p.Position, "abcdefghijklmnopqrstuvwxyz0123456789_") != "" || positions[p.Position] {
+		if !validPosition(p.Position) || positions[p.Position] {
 			return validation.Error("use distinct lowercase position names starting with a letter, followed by letters, digits or underscores")
 		}
 		positions[p.Position] = true

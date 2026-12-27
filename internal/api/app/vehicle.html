@@ -76,6 +76,19 @@
   </section>
   <p role="status" id="service-status"></p>
   {{template "service-setup"}}
+  <p role="status" id="wheel-refresh"></p>
+  <dialog class="wheel-editor" id="wheel-editor" aria-labelledby="wheel-title">
+    <form class="stack">
+      <h2 id="wheel-title"></h2>
+      <fieldset class="stack"></fieldset>
+      <p role="status"></p>
+      <div class="actions">
+        <button class="primary">Save</button>
+        <button type="button" id="cancel-wheel">Cancel</button>
+        <button type="button" id="discard-wheel" hidden>Discard retry</button>
+      </div>
+    </form>
+  </dialog>
   <div class="vehicle-activity">
     <section class="panel stack service-panel" hidden>
       <div class="stack service-selection" hidden>

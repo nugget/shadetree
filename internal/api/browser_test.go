@@ -98,7 +98,7 @@ func TestBrowserWorkflow(t *testing.T) {
 	}
 	selected := os.Getenv("SHADETREE_TEST_AREA")
 	ran := false
-	for _, area := range []string{"guest", "preferences", "timeline", "dashboard", "services", "vehicle", "fillups", "media", "administration"} {
+	for _, area := range []string{"guest", "preferences", "timeline", "dashboard", "wheels", "services", "vehicle", "fillups", "media", "administration"} {
 		if selected != "" && selected != area {
 			continue
 		}

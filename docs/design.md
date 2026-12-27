@@ -1737,6 +1737,38 @@ DELETE an unused record.
 | `/tires` | One physical tire with a name, marked size and optional `tin`. Identical markings can belong to different tires. |
 | `/tire-mountings` | A fixed `wheel_id` and `tire_id` pair. Omit `mounted_on` if unknown. Leave `dismounted_on` empty until the tire comes off the rim. |
 
+### Manage a set from the vehicle
+
+`GET /api/v1/vehicles/{id}/wheel-equipment` returns the active wheels
+fitted to the vehicle, the other active members of their sets and the
+sets assigned to the vehicle. A set with no active wheels has no rows.
+Check `elsewhere` before offering a stored set. Use open installations
+to identify what is fitted. A change can name a set while affecting only
+one position. The browser proposes a previous layout only when each wheel
+has a distinct last position and the layout still fits.
+
+Members and administrators can POST to the same URL with the quoted
+equipment ETag in `If-Match` and a new `Idempotency-Key`. One operation
+saves all its items together. Success returns 204. Read again for the new
+version. Retry an uncertain save with the original body, version and key.
+A 412 means the equipment has changed since the read.
+
+| Action | Items and dates |
+| --- | --- |
+| `create` | Supply `set_name` and a `wheel_name` per rim. Optionally include `wheel_size`. Add `tire_name` to every item for mounted tires. To start on an empty vehicle, include `performed_on` and each `position`. Otherwise the wheels start in storage. |
+| `install` | Supply each `wheel_id` and destination `position` in one mounted set. Cover all existing positions on the vehicle. |
+| `remove` | List the `wheel_id` of every fitted rim. Leave the tires mounted. |
+| `mount` | For each stored rim supply `wheel_id` and `tire_name`. |
+| `dismount` | List the stored `wheel_id` values and supply `performed_on`. |
+| `replace` | List the fitted `wheel_id` values receiving new tires and a `tire_name` for each. Close and reopen only those installations at one checkpoint. |
+
+Use `performed_on` for every change on the vehicle. Optional `reading`
+and `unit` record a new observation on that day. New tires can include
+`tire_size`. Create and mount accept an optional `mounted_on`. Replacement
+uses the change date. Only dismount and replace accept `retire: true`.
+A removed tire retains its own identity, evidence and mileage. Loose
+tires do not form a second named set.
+
 ### Record a swap
 
 Enter changes oldest first for each vehicle, including same-day swaps.
@@ -1817,6 +1849,8 @@ an assembly they need to restore is unavailable.
   when the tire or mounting has been used there.
 - Use `tire_id` on a [measurement](#measurement-records) for tread depth
   or durometer readings, including checks between track days.
+  GET `/tires/{id}/measurement-sets` for complete observations linked to
+  that tire. Match each reading by tire ID within the observation.
 
 ## Measurement records
 

@@ -610,9 +610,9 @@ renaming a service or changing which lamps share a name.
 - **Squawks** shows active reports and their history. Selecting the lamp
   opens a single active report automatically. A closed report can still
   restrict or ground the vehicle until someone releases the hold.
-- **Tires** shows each recorded position. A mounting date tells you when
-  the tire went onto the rim. It doesn't establish the tire's manufacture
-  date. A partial mileage total covers only measured installations.
+- **Tires** shows the current wheels, stored sets, tire mileage and service
+  history. Expand a set for positions, markings, measurements and tire files.
+  Members and administrators can [manage wheel sets](#managing-wheel-sets).
 - Service lamps show the schedule, deadlines and completed services.
   Select a completion to open the visit. Bars compare days between
   consecutive visits for the same service. Distance appears when the
@@ -723,6 +723,38 @@ Older browsers that cannot preserve those digits ask you to upgrade.
 
 **Copy for agent** on a record copies the vehicle ID and its API address.
 The agent needs its own authenticated access.
+
+### Managing wheel sets
+
+Open **Tires** on a vehicle and choose **Add wheel set**. Give the wheels
+a name such as Street or Track. Choose a motorcycle, car, dual rear wheels
+or custom positions. Enter sizes once, or give the front and rear different
+sizes. Select **No tires recorded** for bare rims or unknown tires.
+A mounting date records when a tire went on the rim. It does not tell you
+when the tire was made.
+
+For the first set, choose **On the vehicle** if you know the installation
+date. Add other sets in storage. Use **Mount tires** to fit tires to stored
+wheels. If a rim has an earlier mounting, enter the new mounting date so
+the archive can check that the two periods do not overlap.
+
+- **Swap to this set** puts a mounted set on the vehicle and moves the
+  outgoing wheels to storage with their tires. Check positions on first use.
+  Shadetree proposes the last recorded positions when they still match.
+  **Remove wheels** takes all wheels off without installing replacements.
+- **Replace tires** keeps the rims and changes all tires, the fronts or
+  the rears. **Dismount tires** removes tires from stored wheels. Retire the
+  removed tires only if their service life has ended.
+- Enter changes oldest first. One odometer reading at the change covers
+  all affected positions. Leave it blank if unknown. Storage earns no
+  mileage. A range shows different totals across the tires. A partial
+  total covers measured periods only. Save service credit on a completed
+  visit separately.
+
+If the connection drops, retry in the same tab. Reopening a wheel action
+brings back the unconfirmed operation. Discarding the retry leaves any
+saved change intact. Use the [individual API](design.md#wheels-and-tires)
+to rotate wheels, move one wheel, correct an entry or reuse a loose tire.
 
 ### Managing service schedules
 

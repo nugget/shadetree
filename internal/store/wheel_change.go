@@ -223,6 +223,13 @@ func resetPositions(ctx context.Context, tx pgx.Tx, id pgtype.UUID, replacement 
 }
 
 func fitPositions(ctx context.Context, tx pgx.Tx, id pgtype.UUID, c wheel.Change) error {
+	if err := closePositions(ctx, tx, id, c); err != nil {
+		return err
+	}
+	return installPositions(ctx, tx, id, c)
+}
+
+func closePositions(ctx context.Context, tx pgx.Tx, id pgtype.UUID, c wheel.Change) error {
 	// Close every outgoing period before opening any. A rotation can
 	// then reuse wheels that were installed at different positions.
 	// A correction may already have closed a position at this checkpoint.
@@ -237,6 +244,10 @@ func fitPositions(ctx context.Context, tx pgx.Tx, id pgtype.UUID, c wheel.Change
 			return validation.Error("cannot remove a wheel from an empty position")
 		}
 	}
+	return nil
+}
+
+func installPositions(ctx context.Context, tx pgx.Tx, id pgtype.UUID, c wheel.Change) error {
 	for _, p := range c.Positions {
 		if p.Remove {
 			continue

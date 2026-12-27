@@ -224,8 +224,11 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"GET " + changesPath + "/{id}":                   get("WheelChange"),
 		"PUT " + changesPath + "/{id}":                   edit("WheelChangeInput"),
 		"DELETE " + changesPath + "/{id}":                {requestHeader: "If-Match", success: "204", errors: []int{404, 412, 422, 428}},
+		"GET " + fleetPath + "/{id}/wheel-equipment":     get("WheelEquipment"),
+		"POST " + fleetPath + "/{id}/wheel-equipment":    {input: "WheelOperation", requestHeader: "Idempotency-Key", success: "204", errors: []int{404, 409, 412, 413, 415, 422, 428}},
 		"GET " + fleetPath + "/{id}/wheel-changes":       {success: "200", output: "WheelChangeHistory", errors: []int{404}},
 		"GET " + fleetPath + "/{id}/wheel-installations": {success: "200", output: "InstallationHistory", errors: []int{404}},
+		"GET " + tiresPath + "/{id}/measurement-sets":    {success: "200", output: "MeasurementHistory", errors: []int{404}},
 		"GET " + tiresPath + "/{id}/media-attachments":   {success: "200", output: "AttachmentHistory", errors: []int{404}},
 		"GET " + mileagePath:                             {success: "200", output: "TireMileageList"},
 
@@ -435,6 +438,9 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		strings.Contains(pattern, "{id}") != (op.example("path", "id") != "") ||
 		(want.requestHeader != "" && op.example("header", want.requestHeader) == "") {
 		t.Errorf("%s has incorrect path or header parameters", pattern)
+	}
+	if want.input == "WheelOperation" && op.example("header", "If-Match") == "" {
+		t.Error("missing wheel equipment version")
 	}
 	if op.RequestBody.Required != (want.input != "") || !matchesSchema(op.RequestBody.Content, want.input) {
 		t.Errorf("%s has the wrong request body", pattern)

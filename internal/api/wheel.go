@@ -1,6 +1,10 @@
 package api
 
 import (
+	"net/http"
+
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/wheel"
 )
@@ -56,4 +60,26 @@ func wheelChangePage(rows []store.ChangeEntry, next *int) wheelChangesResponse {
 
 func installationPage(rows []store.InstallationEntry, next *int) installationsResponse {
 	return installationsResponse{rows, next}
+}
+
+func (s server) changeEquipment(w http.ResponseWriter, r *http.Request, actor store.Actor) {
+	var id pgtype.UUID
+	if !parseID(r.PathValue("id"), &id) {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return
+	}
+	version, ok := s.matchVersion(w, r)
+	if !ok {
+		return
+	}
+	key, ok := s.requestKey(w, r)
+	var op wheel.Operation
+	if !ok || !s.readJSON(w, r, &op) {
+		return
+	}
+	if err := store.ChangeEquipment(r.Context(), s.db, actor.ID, key, id, version, op); err != nil {
+		s.recordError(w, r, "change_equipment", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

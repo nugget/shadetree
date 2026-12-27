@@ -266,7 +266,7 @@ func checkMounting(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, m wheel.
 	// Allow a replacement on the dismount day. Two open pairings always
 	// conflict, including when the mounting day is unknown.
 	if err := rejectWheelConflict(ctx, tx, `SELECT EXISTS(SELECT FROM public.tire_mountings
-        WHERE id<>$1 AND deleted IS NULL AND (wheel_id=$2 OR tire_id=$3)
+        WHERE id IS DISTINCT FROM $1 AND deleted IS NULL AND (wheel_id=$2 OR tire_id=$3)
         AND (dismounted_on IS NULL OR $4::date IS NULL OR dismounted_on>$4)
         AND ($5::date IS NULL OR mounted_on IS NULL OR mounted_on<$5))`,
 		"another mounting uses this wheel or tire during that period", id, m.WheelID, m.TireID, m.MountedOn, m.DismountedOn); err != nil {

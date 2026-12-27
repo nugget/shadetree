@@ -12,6 +12,10 @@ await run(async () => {
     throw new Error('Guest offered a write');
   }
   await checkPage('guest vehicle');
+  await click('[data-key=tires]');
+  await text('.fitment', 'No stored wheel sets');
+  if (await evaluate('!!document.querySelector(".fitment [data-operation]")')) throw new Error('Guest offered wheel changes');
+  await click('#back-to-overview');
   await click('#schedule-link');
   await text('#rules', 'Brake inspection');
   if (await evaluate('document.querySelector("#rules button, #add-rule:not([hidden])") !== null')) {

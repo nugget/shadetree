@@ -363,7 +363,10 @@ commit messages, pull requests, issues, and release notes.
   vehicle pair even outside the dates. Event edits never act on squawks.
   Include both IDs for new consumers in `active_event_references`.
 - A mounting pairs a tire and wheel through storage. Only installations
-  earn mileage. Save all positions of one change together, closing outgoing
+  earn mileage. Derive the fitted set from open installations. A named
+  change can affect just one position. Keep wheel layouts flexible, including
+  dual rears. Check the equipment version after receipt lookup under the
+  wheel history lock. Save all positions of one change together, closing outgoing
   periods first. Enter changes oldest first. Only the latest change on a
   vehicle can be undone or have its positions corrected. Keep outgoing
   periods closed at positions still affected by a correction. Compare

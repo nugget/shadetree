@@ -100,7 +100,7 @@ func rimDest(v *wheel.Wheel) []any {
 }
 
 const rimInsert = `INSERT INTO public.wheels (id, "wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes")
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`
+    VALUES (COALESCE($1,uuidv7()), $2, $3, $4, $5, $6, $7, $8, $9)`
 const rimUpdate = `UPDATE public.wheels SET "wheel_set_id"=$2, "name"=$3, "make"=$4, "model"=$5, "size_designation"=$6, "serial_number"=$7, "retired_on"=$8, "notes"=$9
     WHERE id=$1 AND deleted IS NULL`
 
@@ -115,7 +115,7 @@ func tireDest(v *wheel.Tire) []any {
 }
 
 const tireInsert = `INSERT INTO public.tires (id, "name", "make", "model", "size_designation", "tin", "retired_on", "notes")
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
+    VALUES (COALESCE($1,uuidv7()), $2, $3, $4, $5, $6, $7, $8)`
 const tireUpdate = `UPDATE public.tires SET "name"=$2, "make"=$3, "model"=$4, "size_designation"=$5, "tin"=$6, "retired_on"=$7, "notes"=$8
     WHERE id=$1 AND deleted IS NULL`
 
@@ -130,7 +130,7 @@ func mountingDest(v *wheel.Mounting) []any {
 }
 
 const mountingInsert = `INSERT INTO public.tire_mountings (id, "wheel_id", "tire_id", "work_record_service_id", "mounted_on", "dismounted_on", "notes")
-    VALUES ($1, $2, $3, $4, $5, $6, $7)`
+    VALUES (COALESCE($1,uuidv7()), $2, $3, $4, $5, $6, $7)`
 const mountingUpdate = `UPDATE public.tire_mountings SET "work_record_service_id"=$4, "mounted_on"=$5, "dismounted_on"=$6, "notes"=$7
     WHERE id=$1 AND deleted IS NULL AND "wheel_id" IS NOT DISTINCT FROM $2 AND "tire_id" IS NOT DISTINCT FROM $3`
 

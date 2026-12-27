@@ -10,6 +10,8 @@ import (
 
 func addWheelSchemas(t *testing.T, schemas map[string]any) {
 	t.Helper()
+	schemas["WheelOperation"] = objectSchema(t, requestSchema, reflect.TypeFor[wheel.Operation]())
+	schemas["WheelItem"] = objectSchema(t, requestSchema, reflect.TypeFor[wheel.Item]())
 	for name, typ := range map[string]reflect.Type{
 		"WheelSet":     reflect.TypeFor[wheel.Set](),
 		"Wheel":        reflect.TypeFor[wheel.Wheel](),
@@ -22,6 +24,8 @@ func addWheelSchemas(t *testing.T, schemas map[string]any) {
 		schemas[name+"Input"] = objectSchema(t, requestSchema, typ)
 	}
 	for name, typ := range map[string]reflect.Type{
+		"WheelEquipment":      reflect.TypeFor[store.WheelEquipment](),
+		"EquippedWheel":       reflect.TypeFor[store.EquippedWheel](),
 		"WheelSetEntry":       reflect.TypeFor[store.SetEntry](),
 		"WheelEntry":          reflect.TypeFor[store.WheelEntry](),
 		"TireEntry":           reflect.TypeFor[store.TireEntry](),
@@ -45,6 +49,8 @@ func addWheelSchemas(t *testing.T, schemas map[string]any) {
 func wheelListSchema(t *testing.T, typ reflect.Type) map[string]any {
 	t.Helper()
 	name := map[reflect.Type]string{
+		reflect.TypeFor[[]wheel.Item]():              "WheelItem",
+		reflect.TypeFor[[]store.EquippedWheel]():     "EquippedWheel",
 		reflect.TypeFor[[]store.SetEntry]():          "WheelSetEntry",
 		reflect.TypeFor[[]store.WheelEntry]():        "WheelEntry",
 		reflect.TypeFor[[]store.TireEntry]():         "TireEntry",
@@ -61,7 +67,7 @@ func wheelListSchema(t *testing.T, typ reflect.Type) map[string]any {
 	switch name {
 	case "WheelChangeEntry", "InstallationEntry":
 		prop["maxItems"] = store.HistoryPageSize
-	case "Fitment":
+	case "Fitment", "WheelItem":
 		prop["minItems"] = 1
 	}
 	return prop
@@ -69,6 +75,10 @@ func wheelListSchema(t *testing.T, typ reflect.Type) map[string]any {
 
 func describeWheelField(typ reflect.Type, name string, prop map[string]any, direction schemaDirection) {
 	switch name {
+	case "action":
+		if typ == reflect.TypeFor[wheel.Operation]() {
+			prop["enum"] = []string{"create", "install", "remove", "mount", "dismount", "replace"}
+		}
 	case "tire_mountings":
 		if typ == reflect.TypeFor[mountingHistoryResponse]() {
 			prop["maxItems"] = store.HistoryPageSize

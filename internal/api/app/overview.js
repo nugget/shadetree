@@ -28,25 +28,30 @@ export function squawk(item, vehicle, outcome) {
     recorded_at: item.added, reading_id: item.odometer_reading_id}, vehicle, summary);
 }
 
+export function showMeter(data) {
+  const current = $('#meter');
+  const odo = element('abbr', 'ODO', 'odo');
+  odo.title = 'Odometer';
+  current.replaceChildren(odo, element('strong', meter(data) || 'Unknown'),
+    element('small', data.observed_on ? 'Recorded ' + calendar(data.observed_on) : 'No clear odometer reading'));
+  $('#ownership').hidden = true;
+  if (data.distance_owned != null || data.acquired_on) {
+    const ownership = $('#ownership');
+    ownership.hidden = false;
+    const when = data.acquired_on ? ' · ' + data.acquired_on.slice(0, 4) : '';
+    ownership.replaceChildren(element('span', 'Owned', 'owned'), element('strong', quantity(data.distance_owned, data.unit) || 'Unknown'),
+      element('small', 'Since acquisition' + when));
+  }
+}
+
 export function overview(id, show) {
   const timeline = '/app/vehicle/' + id + '/timeline';
   const status = $('#overview-status');
   $('#squawk-history').href = timeline + '#kind=squawk';
   const load = sectionLoader(status, 'vehicle status and active squawks', () => read('vehicles/' + id + '/overview'), ({data}) => {
     recordedCosts(data.recorded_costs, timeline);
-    const current = $('#meter');
-    current.href = timeline;
-    const odo = element('abbr', 'ODO', 'odo');
-    odo.title = 'Odometer';
-    current.replaceChildren(odo, element('strong', meter(data) || 'Unknown'),
-      element('small', data.observed_on ? 'Recorded ' + calendar(data.observed_on) : 'No clear odometer reading'));
-    if (data.distance_owned != null || data.acquired_on) {
-      const ownership = $('#ownership');
-      ownership.hidden = false;
-      const when = data.acquired_on ? ' · ' + data.acquired_on.slice(0, 4) : '';
-      ownership.replaceChildren(element('span', 'Owned', 'owned'), element('strong', quantity(data.distance_owned, data.unit) || 'Unknown'),
-        element('small', 'Since acquisition' + when));
-    }
+    $('#meter').href = timeline;
+    showMeter(data);
     $('.service-panel').hidden = false;
     stat('#last-work', 'Last completed work', data.last_work_on ? calendar(data.last_work_on) : 'None recorded',
       data.last_work_summary || 'Work records', timeline + '#kind=work');

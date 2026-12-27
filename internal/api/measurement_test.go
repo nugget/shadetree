@@ -301,6 +301,12 @@ func TestMeasurementHistory(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatal("tire check lost fields or attribution", err)
 	}
+	tireHistory := stored + "/measurement-sets"
+	tirePage := request(t, h, 200, "GET", tireHistory, member, "", "").Body.String()
+	if !strings.Contains(tirePage, `"value":3.90`) || strings.Contains(tirePage, sample) {
+		t.Fatal("unexpected stored tire history")
+	}
+	request(t, h, 404, "GET", tiresPath+"/"+metric+"/measurement-sets", member, "", "")
 	var page measurementsResponse
 	if err := json.Unmarshal(request(t, h, 200, "GET", setList, editor, "", "").Body.Bytes(), &page); err != nil ||
 		len(page.Sets) != 2 || page.Sets[0].ID.String() != id || page.Sets[1].ID.String() != sample ||

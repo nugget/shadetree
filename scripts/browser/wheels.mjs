@@ -131,6 +131,17 @@ await run(async () => {
     await checkPage('phone ' + layout);
     await click(operation('replace'));
     if (await evaluate(selector(input('unit')) + '.value') !== 'km') throw new Error('Stale odometer unit');
-    await click('#cancel-wheel');
+    await change('tire_name', 'Replacement');
+    await change('tire_size', front);
+    await change('rear_tire_size', rear);
+    await change('scope', 'front');
+    await visible(input('tire_size'));
+    if (await evaluate(selector(input('rear_tire_size')) + '.getClientRects().length')) throw new Error('Rear size shown for front only');
+    await change('scope', 'rear');
+    await visible(input('rear_tire_size'));
+    if (await evaluate(selector(input('tire_size')) + '.getClientRects().length')) throw new Error('Front size shown for rear only');
+    await checkpoint(2, 100);
+    await confirm('.wheel-current', 'Replacement · ' + rear + ' · rear');
+    await text('.wheel-current', 'Touring · ' + front + ' · front');
   }
 });

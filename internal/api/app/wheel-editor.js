@@ -120,14 +120,15 @@ function tireFields(parent, operation, wheels) {
   }) : [];
   const mounted = !replace && field(fields, 'mounted_on', 'Mounted on (optional)');
   if (mounted) mounted.type = 'date';
-  const split = () => !mode.disabled && mode.value === 'split';
+  const split = () => mode.value === 'split';
   return {
     update() {
-      show(mode, !scope || scope.value === 'all');
+      const end = scope ? scope.value : 'all';
+      show(mode, end === 'all');
       const tires = mode.value !== 'none';
       show(name, tires);
-      show(size, tires);
-      show(rear, split());
+      show(size, tires && (!split() || end !== 'rear'));
+      show(rear, split() && end !== 'front');
       size.parentElement.firstChild.textContent = split() ? 'Front tire size (optional)' : 'Tire size (optional)';
       for (const input of mapping) show(input, split());
       if (mounted) show(mounted, tires);

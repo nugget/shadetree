@@ -112,7 +112,9 @@ await run(async () => {
     }))`);
     await navigate(origin + '/app/vehicle/' + id + '#lamp=tires');
     await text('#vehicle', display);
-    await click(operation('create'));
+    await text('.fitment', 'Set up Road wheels');
+    await click(operation('setup'));
+    if (await evaluate(selector(input('set_name')) + '.value') !== 'Road wheels') throw new Error('Lost initial set name');
     await change('set_name', 'Road');
     await change('layout', layout);
     await change('location', 'stored');
@@ -121,6 +123,7 @@ await run(async () => {
     await change('tire_size', front);
     await change('rear_tire_size', rear);
     await confirm('.stored-set', 'Touring');
+    if (await evaluate('!!document.querySelector(".fitment [data-operation=setup]")')) throw new Error('Left an extra empty set');
     await click(operation('install'));
     await checkpoint(1, 0);
     await change('unit', 'km');

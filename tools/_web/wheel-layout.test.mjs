@@ -16,6 +16,8 @@ test('positions identify a layout even after a rotation', () => {
   assert.equal(axle('axle_2'), undefined);
   const custom = ['front', 'rear', 'sidecar'];
   assert.equal(layoutOf(custom), undefined);
+  assert.deepEqual(destinations(custom.map(preferred_position => ({preferred_position})), []),
+    {positions: custom, reuse: false});
   const wheels = ['front', 'rear', 'rear'].map(last_position => ({last_position}));
   assert.deepEqual(destinations(wheels, custom.map(position => ({position}))), {positions: custom, reuse: false});
 });

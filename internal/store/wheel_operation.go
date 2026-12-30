@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -41,16 +42,52 @@ func ChangeEquipment(ctx context.Context, db *pgxpool.Pool, actor, key, id pgtyp
 		if current != version {
 			return ErrStaleRecord
 		}
-		if err := checkActualDays(ctx, tx, actualDay{"performed_on", op.PerformedOn}, actualDay{"mounted_on", op.MountedOn}); err != nil {
+		if err := checkActualDays(ctx, tx, actualDay{"performed_on", op.PerformedOn}, actualDay{"mounted_on", op.MountedOn}, actualDay{"acquired_on", op.AcquiredOn}); err != nil {
 			return err
+		}
+		// Resolve the saved layout only after receipt lookup and the
+		// version check, so an exact retry never uses a newer arrangement.
+		if op.Action == "install" && op.WheelSetID != nil {
+			op.Items, err = equipment.installItems(*op.WheelSetID)
+			if err != nil {
+				return err
+			}
 		}
 		selected, err := equipment.selectWheels(op)
 		if err != nil {
 			return err
 		}
+		if op.Action == "create" {
+			if err := equipment.createRims(ctx, tx, id, receipt, op, selected); err != nil {
+				return err
+			}
+		}
 		return applyEquipment(ctx, tx, id, receipt, op, selected)
 	})
 	return err
+}
+
+func (e WheelEquipment) installItems(setID pgtype.UUID) ([]wheel.Item, error) {
+	var items []wheel.Item
+	used := make(map[string]bool)
+	for _, w := range e.Wheels {
+		if !sameID(w.WheelSetID, &setID) {
+			continue
+		}
+		position := w.LastPosition
+		if position == nil {
+			position = w.PreferredPosition
+		}
+		if position == nil || used[*position] {
+			return nil, validation.Error("supply explicit items for missing or conflicting wheel positions")
+		}
+		used[*position] = true
+		items = append(items, wheel.Item{WheelID: &w.WheelID, Position: *position})
+	}
+	if len(items) == 0 {
+		return nil, validation.Error("wheel_set_id must identify an available set with active wheels")
+	}
+	return items, nil
 }
 
 // A partial swap through the individual API must never cause a subsequent
@@ -69,23 +106,31 @@ func (e WheelEquipment) selectWheels(op wheel.Operation) ([]EquippedWheel, error
 		}
 	}
 	if op.Action == "create" {
-		if op.OnVehicle() && len(current) != 0 {
+		if op.MayChangeVehicle() && len(current) != 0 {
 			return nil, validation.Error("save the new set in storage and swap it onto the vehicle")
 		}
 		return make([]EquippedWheel, len(op.Items)), nil
 	}
 	selected := make([]EquippedWheel, len(op.Items))
+	installed := op.Action == "remove"
 	for i, item := range op.Items {
 		w, ok := byID[*item.WheelID]
-		installed := op.Action == "remove" || op.Action == "replace"
+		if op.Action == "replace" && i == 0 {
+			installed = w.Position != nil
+		}
 		if !ok || w.Elsewhere || (w.Position != nil) != installed {
 			return nil, validation.Error("wheel_id must identify an available wheel in the selected location")
 		}
-		if !installed && (w.WheelSetID == nil || i > 0 && !sameID(selected[0].WheelSetID, w.WheelSetID)) {
-			return nil, validation.Error("choose stored wheels from one wheel set")
-		}
-		if op.Action == "mount" && w.TireMountingID != nil || (op.Action == "dismount" || op.Action == "install") && w.TireMountingID == nil {
-			return nil, validation.Error("check the current tire mountings before continuing")
+		if !installed {
+			if w.WheelSetID == nil || i > 0 && !sameID(selected[0].WheelSetID, w.WheelSetID) {
+				return nil, validation.Error("choose stored wheels from one wheel set")
+			}
+			if (op.Action == "mount") != (w.TireMountingID == nil) {
+				return nil, validation.Error("check the current tire mountings before continuing")
+			}
+			if op.Action == "replace" && op.Reading != nil {
+				return nil, validation.Error("omit the odometer reading for stored wheels")
+			}
 		}
 		if op.Action == "install" && len(current) > 0 && !current[item.Position] {
 			return nil, validation.Error("match the positions currently recorded on the vehicle")
@@ -103,19 +148,15 @@ func (e WheelEquipment) selectWheels(op wheel.Operation) ([]EquippedWheel, error
 
 func applyEquipment(ctx context.Context, tx pgx.Tx, id, receipt pgtype.UUID, op wheel.Operation, selected []EquippedWheel) error {
 	changeID := receipt
-	if op.Action == "create" {
-		if err := createRims(ctx, tx, id, receipt, op, selected); err != nil {
-			return err
-		}
-		if op.OnVehicle() {
-			// The set uses the receipt ID. Its installation has its own identity.
-			if err := tx.QueryRow(ctx, "SELECT uuidv7()").Scan(&changeID); err != nil {
-				return recordError(err)
-			}
+	onVehicle := op.MayChangeVehicle() && (op.Action != "replace" || selected[0].Position != nil)
+	if op.Action == "create" && onVehicle && op.WheelSetID == nil {
+		// The set uses the receipt ID. Its installation has its own identity.
+		if err := tx.QueryRow(ctx, "SELECT uuidv7()").Scan(&changeID); err != nil {
+			return recordError(err)
 		}
 	}
 	var change wheel.Change
-	if op.OnVehicle() {
+	if onVehicle {
 		var err error
 		change, err = startEquipmentChange(ctx, tx, id, changeID, op, selected)
 		if err != nil {
@@ -138,30 +179,65 @@ func applyEquipment(ctx context.Context, tx pgx.Tx, id, receipt pgtype.UUID, op 
 			if err != nil {
 				return err
 			}
-			if op.OnVehicle() {
+			if onVehicle {
 				change.Positions[i].TireMountingID = &mounting
 			}
 		}
 	}
-	if !op.OnVehicle() {
+	if !onVehicle {
 		return nil
 	}
 	return installPositions(ctx, tx, changeID, change)
 }
 
-func createRims(ctx context.Context, tx pgx.Tx, vehicleID, setID pgtype.UUID, op wheel.Operation, selected []EquippedWheel) error {
-	set := wheel.Set{VehicleID: &vehicleID, Name: op.SetName}
-	if _, err := tx.Exec(ctx, wheelSetInsert, wheelSetArgs(setID, set)...); err != nil {
-		return recordError(err)
+func (e WheelEquipment) createRims(ctx context.Context, tx pgx.Tx, vehicleID, setID pgtype.UUID, op wheel.Operation, selected []EquippedWheel) error {
+	if op.WheelSetID != nil {
+		setID = *op.WheelSetID
+	}
+	if err := e.saveRimSet(ctx, tx, vehicleID, setID, op); err != nil {
+		return err
 	}
 	for i, item := range op.Items {
-		rim := wheel.Wheel{WheelSetID: &setID, Name: item.WheelName, SizeDesignation: item.WheelSize}
+		rim := item.Wheel()
+		rim.WheelSetID = &setID
 		selected[i].WheelSetID = &setID
 		if err := tx.QueryRow(ctx, rimInsert+" RETURNING id", rimArgs(pgtype.UUID{}, rim)...).Scan(&selected[i].WheelID); err != nil {
 			return recordError(err)
 		}
 	}
 	return nil
+}
+
+func (e WheelEquipment) saveRimSet(ctx context.Context, tx pgx.Tx, vehicleID, setID pgtype.UUID, op wheel.Operation) error {
+	set := wheel.Set{VehicleID: &vehicleID}
+	query := wheelSetInsert
+	if op.WheelSetID != nil {
+		// A set with only retired rims has no active wheels but is still occupied.
+		index := slices.IndexFunc(e.Sets, func(s EquippedSet) bool { return s.WheelSetID == setID && s.Empty })
+		if index == -1 {
+			return validation.Error("wheel_set_id must identify an empty set assigned to this vehicle")
+		}
+		if op.SetName == "" && op.SetDescription == nil && op.AcquiredOn == nil {
+			return nil
+		}
+		old := e.Sets[index]
+		set.Name, set.Description, set.AcquiredOn, set.Notes = old.SetName, old.Description, old.AcquiredOn, old.Notes
+		query = wheelSetUpdate
+	}
+	if op.SetName != "" {
+		set.Name = op.SetName
+	}
+	if op.SetDescription != nil {
+		set.Description = op.SetDescription
+	}
+	if op.AcquiredOn != nil {
+		set.AcquiredOn = op.AcquiredOn
+	}
+	if err := set.Validate(); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, query, wheelSetArgs(setID, set)...)
+	return recordError(err)
 }
 
 func startEquipmentChange(ctx context.Context, tx pgx.Tx, id, changeID pgtype.UUID, op wheel.Operation, selected []EquippedWheel) (wheel.Change, error) {
@@ -228,7 +304,7 @@ func endMounting(ctx context.Context, tx pgx.Tx, w EquippedWheel, op wheel.Opera
 
 func newMounting(ctx context.Context, tx pgx.Tx, rim pgtype.UUID, item wheel.Item, day *pgtype.Date) (pgtype.UUID, error) {
 	var id pgtype.UUID
-	tire := wheel.Tire{Name: item.TireName, SizeDesignation: item.TireSize}
+	tire := item.Tire()
 	m := wheel.Mounting{WheelID: rim, MountedOn: day}
 	if err := tx.QueryRow(ctx, tireInsert+" RETURNING id", tireArgs(id, tire)...).Scan(&m.TireID); err != nil {
 		return id, recordError(err)

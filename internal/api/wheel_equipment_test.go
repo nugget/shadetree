@@ -186,7 +186,7 @@ func TestWheelEquipmentValidation(t *testing.T) {
 	_, version := equipmentState(t, h, member)
 	for _, op := range []string{
 		`{"action":"create","set_name":"Street","items":[]}`,
-		`{"action":"create","set_name":"Street","items":[{"wheel_name":"A","position":"front"}]}`,
+		`{"action":"create","set_name":"Street","items":[{"wheel_name":"A","position":"Front"}]}`,
 		`{"action":"create","set_name":"Street","performed_on":"2026-01-01","items":[{"wheel_name":"A","position":"front"},{"wheel_name":"B","position":"front"}]}`,
 		`{"action":"create","set_name":"Street","items":[{"wheel_name":"A","tire_name":"Race"},{"wheel_name":"B"}]}`,
 		`{"action":"create","set_name":"Street","items":[{"wheel_name":"A"}],"reading":0,"unit":"mi"}`,

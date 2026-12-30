@@ -212,7 +212,7 @@ func %sDest(v *%s) []any {
 		// The first argument identifies the set on insert and the reading
 		// on update. PostgreSQL supplies each new reading ID.
 		columns[0], insert[0] = "measurement_set_id", "measurement_set_id"
-	case "odometer_readings", "wheels", "tires", "tire_mountings":
+	case "odometer_readings", "wheel_sets", "wheels", "tires", "tire_mountings":
 		params[0] = "COALESCE($1,uuidv7())"
 	case "media":
 		columns = append(columns, "content")

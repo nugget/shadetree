@@ -33,10 +33,11 @@ function group(parent, className = 'fields') {
   return wrap;
 }
 
-function newSet(parent, fitted) {
+function newSet(parent, fitted, emptySet) {
   const fields = group(parent);
   const name = field(fields, 'set_name', 'Set name');
   name.required = true;
+  if (emptySet) name.value = emptySet.set_name;
   name.placeholder = 'Street, winter, track…';
   const location = field(fields, 'location', 'Location', fitted.length ?
     {stored: 'In storage'} : {installed: 'On the vehicle', stored: 'In storage'});
@@ -115,7 +116,7 @@ function tireFields(parent, operation, wheels) {
     const end = field(fields, 'end_' + i, [w.wheel_name, w.wheel_size].filter(Boolean).join(' · '),
       {'': 'Choose axle…', front: 'Front', rear: 'Rear'});
     end.required = true;
-    end.value = axle(w.last_position) || '';
+    end.value = axle(w.last_position || w.preferred_position) || '';
     return end;
   }) : [];
   const mounted = !replace && field(fields, 'mounted_on', 'Mounted on (optional)');
@@ -147,7 +148,7 @@ function tireFields(parent, operation, wheels) {
   };
 }
 
-function operationFields(parent, {operation, wheels, fitted, name, unit}, today) {
+function operationFields(parent, {operation, wheels, fitted, name, unit, emptySet}, today) {
   const create = operation === 'create';
   const install = operation === 'install';
   const replace = operation === 'replace';
@@ -168,7 +169,7 @@ function operationFields(parent, {operation, wheels, fitted, name, unit}, today)
     const subject = replace || remove ? name : target;
     parent.append(element('strong', subject + ' · ' + count(wheels.length, 'wheel')));
   }
-  const set = create && newSet(parent, fitted);
+  const set = create && newSet(parent, fitted, emptySet);
   const positions = install && positionFields(parent, wheels, fitted);
   if (install && new Set(fitted.map(w => w.wheel_set_id)).size > 1) {
     const confirm = check(parent, 'mixed', 'Replace every position in this mixed fitment');
@@ -204,13 +205,14 @@ function operationFields(parent, {operation, wheels, fitted, name, unit}, today)
     const items = create ? set.rows() : wheels.map(w => ({wheel_id: w.wheel_id, position: w.position}));
     const value = {action: operation, items};
     if (create) value.set_name = set.name();
+    if (emptySet) value.wheel_set_id = emptySet.wheel_set_id;
     if (install) {
       const order = positions();
       if (new Set(order).size !== order.length) throw new Notice('Choose a different position for each wheel.');
       items.forEach((item, i) => { item.position = order[i]; });
     }
     if (tires) tires.apply(value);
-    if (!install && !(create && set.installed())) {
+    if (!install && !create) {
       for (const item of value.items) delete item.position;
     }
     if (retire?.checked) value.retire = true;

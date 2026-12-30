@@ -44,6 +44,7 @@ type Equipment[T interface{ Validate() error }, E any] struct {
 	args                                             func(pgtype.UUID, T) []any
 	entry                                            func(pgtype.UUID, T) E
 	check                                            func(context.Context, pgx.Tx, pgtype.UUID, T, T) error
+	beforeWithdraw                                   func(context.Context, pgx.Tx, pgtype.UUID, T) error
 }
 
 // WheelSets groups wheels for selection independently of past installations.
@@ -54,12 +55,7 @@ func WheelSets() Equipment[wheel.Set, SetEntry] {
          AND NOT EXISTS(SELECT FROM public.wheels WHERE wheel_set_id=$1 AND deleted IS NULL)
          AND NOT EXISTS(SELECT FROM public.wheel_changes WHERE wheel_set_id=$1 AND deleted IS NULL)`,
 		wheelSetDest, wheelSetArgs, func(id pgtype.UUID, v wheel.Set) SetEntry { return SetEntry{id, v} },
-		func(ctx context.Context, tx pgx.Tx, _ pgtype.UUID, old, v wheel.Set) error {
-			if v.VehicleID != nil && !sameID(old.VehicleID, v.VehicleID) {
-				return lockVehicle(ctx, tx, *v.VehicleID)
-			}
-			return nil
-		},
+		checkOwnership, releaseSet,
 	}
 }
 
@@ -68,9 +64,10 @@ func Wheels() Equipment[wheel.Wheel, WheelEntry] {
 	return Equipment[wheel.Wheel, WheelEntry]{
 		"POST /api/v1/wheels", "public.wheels w", rimColumns, `name COLLATE "C",id`, rimInsert, rimUpdate,
 		`UPDATE public.wheels SET deleted=now() WHERE id=$1
+         AND NOT EXISTS(SELECT FROM public.wheel_sets WHERE id=wheels.wheel_set_id AND disposed_on IS NOT NULL)
          AND NOT EXISTS(SELECT FROM public.tire_mountings WHERE wheel_id=$1 AND deleted IS NULL)
          AND NOT EXISTS(SELECT FROM public.wheel_installations WHERE wheel_id=$1 AND deleted IS NULL)`,
-		rimDest, rimArgs, func(id pgtype.UUID, v wheel.Wheel) WheelEntry { return WheelEntry{id, v} }, checkWheel,
+		rimDest, rimArgs, func(id pgtype.UUID, v wheel.Wheel) WheelEntry { return WheelEntry{id, v} }, checkWheel, nil,
 	}
 }
 
@@ -82,7 +79,7 @@ func Tires() Equipment[wheel.Tire, TireEntry] {
          AND NOT EXISTS(SELECT FROM public.tire_mountings WHERE tire_id=$1 AND deleted IS NULL)
          AND NOT EXISTS(SELECT FROM public.measurements r JOIN public.measurement_sets s ON s.id=r.measurement_set_id
              WHERE r.tire_id=$1 AND r.deleted IS NULL AND s.deleted IS NULL)`,
-		tireDest, tireArgs, func(id pgtype.UUID, v wheel.Tire) TireEntry { return TireEntry{id, v} }, checkTire,
+		tireDest, tireArgs, func(id pgtype.UUID, v wheel.Tire) TireEntry { return TireEntry{id, v} }, checkTire, nil,
 	}
 }
 
@@ -93,14 +90,14 @@ func Mountings() Equipment[wheel.Mounting, MountingEntry] {
 		"POST /api/v1/tire-mountings", "public.tire_mountings m", mountingColumns, `mounted_on DESC NULLS LAST,id DESC`, mountingInsert, mountingUpdate,
 		`UPDATE public.tire_mountings SET deleted=now() WHERE id=$1
          AND NOT EXISTS(SELECT FROM public.wheel_installations WHERE tire_mounting_id=$1 AND deleted IS NULL)`,
-		mountingDest, mountingArgs, func(id pgtype.UUID, v wheel.Mounting) MountingEntry { return MountingEntry{id, v} }, checkMounting,
+		mountingDest, mountingArgs, func(id pgtype.UUID, v wheel.Mounting) MountingEntry { return MountingEntry{id, v} }, checkMounting, nil,
 	}
 }
 
 // List returns retained items, including retired ones, by name then ID.
 // Mountings sort by latest mount day first, unknown last, then descending ID.
 func (c Equipment[T, E]) List(ctx context.Context, db *pgxpool.Pool) ([]E, error) {
-	rows, err := db.Query(ctx, "SELECT id,"+c.columns+" FROM "+c.from+" WHERE deleted IS NULL ORDER BY "+c.order)
+	rows, err := db.Query(ctx, "SELECT id,"+c.columns+" FROM "+c.from+" WHERE deleted IS NULL ORDER BY "+c.order, numericText())
 	if err != nil {
 		return nil, recordError(err)
 	}
@@ -127,7 +124,7 @@ func (c Equipment[T, E]) read(ctx context.Context, db rowReader, id pgtype.UUID,
 		}
 		query += " FOR NO KEY UPDATE"
 	}
-	if err := db.QueryRow(ctx, query, id).Scan(c.dest(&v)...); err != nil {
+	if err := db.QueryRow(ctx, query, numericText(), id).Scan(c.dest(&v)...); err != nil {
 		return v, "", recordError(err)
 	}
 	version, err := recordVersion(id, v)
@@ -170,7 +167,14 @@ func (c Equipment[T, E]) Replace(ctx context.Context, db *pgxpool.Pool, actor, i
 // Withdraw hides an unused record at the version from [Equipment.Get].
 // Retire a used wheel or tire with [Equipment.Replace] instead.
 func (c Equipment[T, E]) Withdraw(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string) error {
-	return withdraw(ctx, db, actor, id, version, c.read, c.hide)
+	return editHistory(ctx, db, actor, id, version, c.read, func(tx pgx.Tx, old T) error {
+		if c.beforeWithdraw != nil {
+			if err := c.beforeWithdraw(ctx, tx, id, old); err != nil {
+				return err
+			}
+		}
+		return hideRecord(ctx, tx, id, c.hide)
+	})
 }
 
 // A single swap can touch several positions, stored assemblies and two
@@ -185,16 +189,21 @@ func checkWheelSet(ctx context.Context, tx pgx.Tx, id *pgtype.UUID) error {
 	if id == nil {
 		return nil
 	}
-	return requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.wheel_sets WHERE id=$1 AND deleted IS NULL", id),
+	return requireLink(tx.QueryRow(ctx, "SELECT 1 FROM public.wheel_sets WHERE id=$1 AND deleted IS NULL AND disposed_on IS NULL", id),
 		"wheel_set_id must identify an available wheel set")
 }
 
-func checkWheel(ctx context.Context, tx pgx.Tx, id pgtype.UUID, _, v wheel.Wheel) error {
+func checkWheel(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, v wheel.Wheel) error {
 	if err := checkActualDays(ctx, tx, actualDay{"retired_on", v.RetiredOn}); err != nil {
 		return err
 	}
-	if err := checkWheelSet(ctx, tx, v.WheelSetID); err != nil {
-		return err
+	if !sameID(old.WheelSetID, v.WheelSetID) {
+		if err := checkWheelSet(ctx, tx, old.WheelSetID); err != nil {
+			return err
+		}
+		if err := checkWheelSet(ctx, tx, v.WheelSetID); err != nil {
+			return err
+		}
 	}
 	if v.RetiredOn == nil {
 		return nil
@@ -247,10 +256,14 @@ func checkMounting(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, m wheel.
 	err := tx.QueryRow(ctx, `SELECT w.id IS NOT NULL, t.id IS NOT NULL,
 		(w.retired_on IS NULL OR coalesce($3::date,'infinity')<=w.retired_on)
 		AND (t.retired_on IS NULL OR coalesce($3::date,'infinity')<=t.retired_on)
+		AND (s.disposed_on IS NULL OR $3::date IS NOT NULL AND $3<=s.disposed_on
+		    OR $4 AND ($5::date IS NULL OR $5<=s.disposed_on))
 		FROM (VALUES ($1::uuid,$2::uuid)) AS input(wheel_id,tire_id)
 		LEFT JOIN public.wheels w ON w.id=input.wheel_id AND w.deleted IS NULL
+		LEFT JOIN public.wheel_sets s ON s.id=w.wheel_set_id
 		LEFT JOIN public.tires t ON t.id=input.tire_id AND t.deleted IS NULL`,
-		m.WheelID, m.TireID, m.DismountedOn).Scan(&wheelOK, &tireOK, &usable)
+		m.WheelID, m.TireID, m.DismountedOn, old.WheelID.Valid && old.DismountedOn == nil && m.DismountedOn == nil,
+		m.MountedOn).Scan(&wheelOK, &tireOK, &usable)
 	if err != nil {
 		return recordError(err)
 	}
@@ -261,7 +274,7 @@ func checkMounting(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, m wheel.
 		return validation.Error("tire_id must identify an available tire")
 	}
 	if !usable {
-		return validation.Error("mounting extends past retirement")
+		return validation.Error("mounting extends past retirement or disposal")
 	}
 	// Allow a replacement on the dismount day. Two open pairings always
 	// conflict, including when the mounting day is unknown.

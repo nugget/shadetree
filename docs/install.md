@@ -529,6 +529,12 @@ A passkey sign-in to the dashboard does not authenticate the explorer.
    replacing `ID` with the token ID from step 1. Open or reload the
    [dashboard](#workshop-dashboard) and select the vehicle.
 
+The vehicle and its first set save together. With just a display name,
+the set is called **Road wheels**. You can supply the name, description
+and positions in [the creation request](design.md#vehicle-and-odometer-records)
+or [set up the wheels](#managing-wheel-sets) later. No tires or
+installation dates are assumed.
+
 ### Workshop dashboard
 
 Open the workshop's HTTPS address at `/` with JavaScript enabled.
@@ -726,8 +732,9 @@ The agent needs its own authenticated access.
 
 ### Managing wheel sets
 
-Open **Tires** on a vehicle and choose **Add wheel set**. Give the wheels
-a name such as Street or Track. Choose a motorcycle, car, dual rear wheels
+Open **Tires** and choose **Set up Road wheels** to fill in the first
+set. You can rename it. Use **Add wheel set** for another set, such as
+Track. Choose a motorcycle, car, dual rear wheels
 or custom positions. Enter sizes once, or give the front and rear different
 sizes. Select **No tires recorded** for bare rims or unknown tires.
 A mounting date records when a tire went on the rim. It does not tell you
@@ -748,13 +755,17 @@ the archive can check that the two periods do not overlap.
 - Enter changes oldest first. One odometer reading at the change covers
   all affected positions. Leave it blank if unknown. Storage earns no
   mileage. A range shows different totals across the tires. A partial
-  total covers measured periods only. Save service credit on a completed
+  total includes measured periods and any documented starting mileage.
+  Save service credit on a completed
   visit separately.
 
 If the connection drops, retry in the same tab. Reopening a wheel action
 brings back the unconfirmed operation. Discarding the retry leaves any
 saved change intact. Use the [individual API](design.md#wheels-and-tires)
 to rotate wheels, move one wheel, correct an entry or reuse a loose tire.
+The API also records set descriptions, ownership dates, rim dimensions
+and starting tire mileage. If you sell the wheels, dismount any tires
+you keep before recording the sale. The other tires go with the wheels.
 
 ### Managing service schedules
 
@@ -1116,6 +1127,13 @@ PUT and DELETE. The `/api/v1/me/picture` route was removed. Get your ID from
 `/api/v1/me`. An empty picture now returns 204 with the ETag needed for
 the first upload. Existing administrator tokens can change pictures for
 any enabled account. See [profile pictures](design.md#profile-pictures).
+
+Migrations `0032` through `0034` add starting tire mileage, wheel
+dimensions and set ownership. Each retained vehicle without an assigned
+set gets **Road wheels**. Existing sets, wheel markings and mileage
+history stay intact. The upgrade leaves the new specifications, layout
+and dates unknown. Clients replacing individual wheels, sets or tires
+must preserve new fields from GET when sending PUT.
 
 Migration `0030` adds optional factory details to existing vehicles.
 Imported names, notes and identifiers stay as entered. Update clients

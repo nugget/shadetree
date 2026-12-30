@@ -98,6 +98,12 @@ optional origin to each independent reading.
 give each service an optional built-in symbol or custom lamp mask.
 [Vehicle details](../internal/database/migrations/0030_vehicle_details.sql)
 add optional factory specifications without rewriting imported names or notes.
+[Starting tire distance](../internal/database/migrations/0032_tire_starting_distance.sql)
+adds documented prior use to each tire's measured distance.
+[Wheel set details](../internal/database/migrations/0033_wheel_set_details.sql)
+record ownership, rim dimensions and preferred positions.
+[Initial wheel sets](../internal/database/migrations/0034_initial_wheel_sets.sql)
+give every retained vehicle without a set its own Road wheels.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -713,7 +719,8 @@ across sections. Save from the full GET and its ETag. Keep untouched fields,
 including the two odometer checkpoint links. If the dashboard has an
 unfinished note or file upload, open the editor in a separate tab.
 
-- `POST /api/v1/vehicles` creates a profile. Supply a new nonzero UUID in
+- `POST /api/v1/vehicles` creates a profile and its first wheel set together.
+  Supply a new nonzero UUID in
   `Idempotency-Key` for each logical creation. A display name is sufficient,
   for example `{"display_name":"Example trailer"}`. A successful request
   returns 201, the new `id` in JSON and the profile URL in `Location`.
@@ -1185,6 +1192,28 @@ no meter. The vehicle's expected unit helps with new entries. Each
 observation keeps its own unit, local day and optional instant and zone.
 PostgreSQL stores four decimal places. Go rejects readings that would
 overflow or lose precision. An observed zero is distinct from no reading.
+
+Vehicle creation accepts an optional `initial_wheel_set`. For example,
+this request creates two rims without claiming when they were installed.
+
+```json
+{
+  "display_name": "Example motorcycle",
+  "initial_wheel_set": {
+    "name": "Factory wheels",
+    "description": "Silver alloys",
+    "acquired_on": "2025-04-17",
+    "positions": ["front", "rear"]
+  }
+}
+```
+
+Only the name is required inside the set. Leave out `positions` if the
+layout is unknown. Each supplied position creates a rim and sets its
+`preferred_position`. Omitting the entire set creates **Road wheels**
+without rims. Manage it through [wheel equipment](#manage-a-set-from-the-vehicle).
+Profile reads and replacements keep the set separate. If a retired vehicle
+returns to the fleet without an owned set, it gets Road wheels again.
 
 Use `origin` to distinguish a dashboard observation (`observed`), a value
 recorded by another source (`reported`) and a reconstruction (`synthetic`).
@@ -1732,16 +1761,29 @@ DELETE an unused record.
 
 | Collection | What to record |
 | --- | --- |
-| `/wheel-sets` | A name such as Street, Rain or Track. The usual `vehicle_id` is optional. |
-| `/wheels` | One rim with a name, optional `wheel_set_id`, marked size and serial number. |
+| `/wheel-sets` | A name such as Track, an optional `description` such as Black alloys, and separate notes. The usual `vehicle_id` and `acquired_on` are optional. |
+| `/wheels` | One rim with a name, optional `wheel_set_id`, original `size_designation`, serial number and dimensions. |
 | `/tires` | One physical tire with a name, marked size and optional `tin`. Identical markings can belong to different tires. |
 | `/tire-mountings` | A fixed `wheel_id` and `tire_id` pair. Omit `mounted_on` if unknown. Leave `dismounted_on` empty until the tire comes off the rim. |
 
+An active vehicle must retain at least one assigned, owned set. To sell a
+set, remove it from the vehicle, dismount any tires you keep, then PUT the
+set with `disposed_on` and an optional `disposition` such as `sold`.
+The sale date must cover the last installation and any mounting changes.
+Remaining mounted tires go with the rims. The set leaves available equipment
+while its identity, mountings, installation history and tire mileage remain
+readable. A correction to the sale can restore the set.
+
+Record `diameter_in`, `width_in` and signed `offset_mm` (ET) independently
+on each rim. A zero offset is meaningful. Diameter and width must be
+positive. All three allow up to four whole and four fractional digits.
+The original size marking stays separate and is never parsed into dimensions.
+
 ### Manage a set from the vehicle
 
-`GET /api/v1/vehicles/{id}/wheel-equipment` returns the active wheels
-fitted to the vehicle, the other active members of their sets and the
-sets assigned to the vehicle. A set with no active wheels has no rows.
+`GET /api/v1/vehicles/{id}/wheel-equipment` returns assigned, owned
+`sets` and the active `wheels` fitted here or belonging to those or the
+fitted sets. An `empty` set has no retained rims, even retired ones.
 Check `elsewhere` before offering a stored set. Use open installations
 to identify what is fitted. A change can name a set while affecting only
 one position. The browser proposes a previous layout only when each wheel
@@ -1755,14 +1797,18 @@ A 412 means the equipment has changed since the read.
 
 | Action | Items and dates |
 | --- | --- |
-| `create` | Supply `set_name` and a `wheel_name` per rim. Optionally include `wheel_size`. Add `tire_name` to every item for mounted tires. To start on an empty vehicle, include `performed_on` and each `position`. Otherwise the wheels start in storage. |
-| `install` | Supply each `wheel_id` and destination `position` in one mounted set. Cover all existing positions on the vehicle. |
+| `create` | Supply a new `set_name` or an empty `wheel_set_id` and a `wheel_name` per rim. Include optional set details and rim dimensions. Add `tire_name` to every item for mounted tires. Include `performed_on` and positions to install on an empty vehicle. Otherwise the wheels start in storage and any positions are preferences. |
+| `install` | Supply `wheel_set_id` without items to reuse the last position of each mounted wheel, falling back to its preferred position. If the layout is missing, ambiguous or incompatible, supply explicit items with each `wheel_id` and destination `position` instead. Cover every existing position. |
 | `remove` | List the `wheel_id` of every fitted rim. Leave the tires mounted. |
 | `mount` | For each stored rim supply `wheel_id` and `tire_name`. |
 | `dismount` | List the stored `wheel_id` values and supply `performed_on`. |
-| `replace` | List the fitted `wheel_id` values receiving new tires and a `tire_name` for each. Close and reopen only those installations at one checkpoint. |
+| `replace` | List the `wheel_id` values receiving new tires and a `tire_name` for each. Use either fitted wheels or stored pairs from one set. A fitted replacement changes only the affected installations at one checkpoint. Stored replacements take no reading and leave vehicle history unchanged. |
 
-Use `performed_on` for every change on the vehicle. Optional `reading`
+On create, `set_name`, `set_description` and `acquired_on` describe the
+set. Supplying an empty set's ID preserves omitted set details. Each
+item can include `wheel_size` for the original marking and any of the
+three numeric dimensions. Use `performed_on` for every change on the
+vehicle, stored replacement or dismount. Optional `reading`
 and `unit` record a new observation on that day. New tires can include
 `tire_size`. Create and mount accept an optional `mounted_on`. Replacement
 uses the change date. Only dismount and replace accept `retire: true`.
@@ -1839,10 +1885,18 @@ an assembly they need to restore is unavailable.
   endpoints. Missing, ambiguous, reversed or out-of-period evidence leaves
   distance unknown. Reading IDs stay visible for corrections. Editing a
   reading or a checkpoint recalculates the distance.
-- GET `/tire-mileage` for each tire's `known_miles` and `known_km`, rounded
-  once after summing measured periods. Check `incomplete` before quoting a
-  total. No measured periods means both totals are absent. A measured zero
-  remains zero. `installed` shows whether the tire is on a vehicle.
+- For prior use, supply `starting_distance`, `starting_distance_unit`
+  (`mi` or `km`) and `starting_distance_source` together on the tire or
+  new tire item. Count only use before the first recorded installation.
+  If you later enter earlier periods, adjust the starting distance to
+  avoid counting them twice.
+- GET `/tire-mileage` for each tire's `known_miles` and `known_km`. The
+  database adds the starting distance once to all measured periods, then
+  rounds the totals. A documented zero stays zero. With neither source,
+  both totals are absent. Check `incomplete` before quoting a total.
+  A missing endpoint still leaves a period incomplete even with a starting
+  distance. Unrecorded use cannot be detected. `installed` shows whether
+  the tire is on a vehicle.
 - Attach a receipt using `tire_id` or `tire_mounting_id`. GET
   `/tires/{id}/media-attachments` for both kinds of evidence even before
   installation. A vehicle's attachment history includes each link once

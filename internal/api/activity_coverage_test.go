@@ -108,7 +108,7 @@ func TestVehicleRecordCoverage(t *testing.T) {
 			continue
 		case "work_record_squawks": // Each outcome belongs to the visit that recorded it.
 			continue
-		case "wheel_sets": // A named grouping of wheels has no occurrence date or evidence.
+		case "wheel_sets": // Ownership dates describe inventory. Vehicle use appears through wheel changes.
 			continue
 		}
 		record, ok := records[table]

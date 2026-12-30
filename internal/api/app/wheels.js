@@ -166,10 +166,10 @@ export function fitment(container, id, unit, configuration, editor) {
   container.append(status, section);
   sectionLoader(status, 'wheels and tires', () => read(path), ({data, version}) => {
     const {name, fitted, stored, split} = equipmentGroups(data.wheels);
-    function action(operation, title, wheels, style) {
+    function action(operation, title, wheels, style, emptySet) {
       const button = element('button', title, style);
-      button.dataset.operation = operation;
-      button.onclick = () => editor({operation, title, wheels, fitted, name, path, version, unit});
+      button.dataset.operation = emptySet ? 'setup' : operation;
+      button.onclick = () => editor({operation, title, wheels, fitted, name, path, version, unit, emptySet});
       return button;
     }
     const edit = !configuration && editor && action;
@@ -185,6 +185,12 @@ export function fitment(container, id, unit, configuration, editor) {
     if (fitted.length) section.append(current(name, fitted, unit, edit));
     else section.append(element('p', 'No current wheel installations recorded.', 'muted'));
     if (configuration) return section;
+    for (const set of data.sets.filter(s => s.empty)) {
+      const row = element('div', null, 'row');
+      row.append(element('span', join(set.set_name, set.description, 'Layout unknown')));
+      if (edit) row.append(edit('create', 'Set up ' + set.set_name, [], 'primary', set));
+      section.append(row);
+    }
     const heading = element('div', null, 'row');
     heading.append(element('h3', 'In storage'));
     if (edit) heading.append(edit('create', 'Add wheel set', []));

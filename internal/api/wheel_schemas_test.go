@@ -25,6 +25,7 @@ func addWheelSchemas(t *testing.T, schemas map[string]any) {
 	}
 	for name, typ := range map[string]reflect.Type{
 		"WheelEquipment":      reflect.TypeFor[store.WheelEquipment](),
+		"EquippedSet":         reflect.TypeFor[store.EquippedSet](),
 		"EquippedWheel":       reflect.TypeFor[store.EquippedWheel](),
 		"WheelSetEntry":       reflect.TypeFor[store.SetEntry](),
 		"WheelEntry":          reflect.TypeFor[store.WheelEntry](),
@@ -51,6 +52,7 @@ func wheelListSchema(t *testing.T, typ reflect.Type) map[string]any {
 	name := map[reflect.Type]string{
 		reflect.TypeFor[[]wheel.Item]():              "WheelItem",
 		reflect.TypeFor[[]store.EquippedWheel]():     "EquippedWheel",
+		reflect.TypeFor[[]store.EquippedSet]():       "EquippedSet",
 		reflect.TypeFor[[]store.SetEntry]():          "WheelSetEntry",
 		reflect.TypeFor[[]store.WheelEntry]():        "WheelEntry",
 		reflect.TypeFor[[]store.TireEntry]():         "TireEntry",
@@ -75,6 +77,25 @@ func wheelListSchema(t *testing.T, typ reflect.Type) map[string]any {
 
 func describeWheelField(typ reflect.Type, name string, prop map[string]any, direction schemaDirection) {
 	switch name {
+	case "initial_wheel_set":
+		prop["description"] = "Saved with the vehicle. Omit to create Road wheels without assuming a layout."
+	case "empty":
+		if typ == reflect.TypeFor[store.EquippedSet]() {
+			prop["description"] = "No retained rims. Supply wheel_set_id on create to fill this set."
+		}
+	case "disposition":
+		prop["description"] = "Optional reason ownership ended. Requires disposed_on."
+	case "disposed_on":
+		prop["description"] = "End of ownership. Remove the rims from the vehicle first. Any tires still mounted go with them."
+	case "starting_distance":
+		prop["description"] = "Use before the first recorded installation. Supply the distance, unit and source together."
+	case "starting_distance_unit":
+		prop["enum"] = []any{"mi", "km"}
+	case "starting_distance_source":
+		prop["description"] = "Evidence for prior tire use, such as a previous owner's log."
+	case "preferred_position":
+		prop["pattern"] = "^[a-z][a-z0-9_]*$"
+		prop["description"] = "Layout suggestion for a wheel without a previous installation on the vehicle."
 	case "action":
 		if typ == reflect.TypeFor[wheel.Operation]() {
 			prop["enum"] = []string{"create", "install", "remove", "mount", "dismount", "replace"}
@@ -86,6 +107,12 @@ func describeWheelField(typ reflect.Type, name string, prop map[string]any, dire
 	case "work_record_service_id":
 		prop["description"] = "Individual performed service ID from the vehicle's service credits."
 	case "positions":
+		if typ == reflect.TypeFor[wheel.InitialSet]() {
+			prop["description"] = "Create one rim per preferred position. Omit when the layout is unknown."
+			prop["items"] = map[string]string{"type": "string", "pattern": "^[a-z][a-z0-9_]*$"}
+			prop["uniqueItems"] = true
+			break
+		}
 		prop["description"] = "Include each affected position once. Omitted positions stay in place."
 		if direction == requestSchema {
 			prop["items"] = map[string]string{"$ref": "#/components/schemas/FitmentInput"}
@@ -102,7 +129,7 @@ func describeWheelField(typ reflect.Type, name string, prop map[string]any, dire
 		}
 	case "incomplete":
 		if typ == reflect.TypeFor[wheel.Mileage]() {
-			prop["description"] = "True when any period lacks a supported distance or the tire has no recorded use."
+			prop["description"] = "True when any period lacks a supported distance or there is neither a starting distance nor a recorded installation."
 		}
 	}
 }

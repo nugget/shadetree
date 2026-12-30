@@ -85,7 +85,7 @@ func TestArchiveFieldConventions(t *testing.T) {
 	for _, test := range []struct {
 		name, unexpected string
 	}{
-		{"type-audit", `review IS NOT NULL AND NOT (relation_name = 'measurements' AND column_name = 'value'
+		{"type-audit", `review IS NOT NULL AND NOT (family = 'Measured quantity'
 			AND review = 'Variable scale by design. Preserve exact input in API')`},
 		{"field-audit", `naming_note IS NOT NULL AND (relation_name, column_name) NOT IN
 			(('registration_renewals', 'renew_by'), ('squawks', 'scheduled_for'))`},

@@ -69,7 +69,7 @@ func TestConcurrentVehicleWrites(t *testing.T) {
 	for i := range ids {
 		wg.Go(func() {
 			<-start
-			ids[i], results[i] = CreateVehicle(ctx, db, actor, key, vehicle.Vehicle{DisplayName: "Example"})
+			ids[i], results[i] = CreateVehicle(ctx, db, actor, key, vehicle.NewVehicle{Vehicle: vehicle.Vehicle{DisplayName: "Example"}})
 		})
 	}
 	close(start)
@@ -82,6 +82,9 @@ func TestConcurrentVehicleWrites(t *testing.T) {
 	var count int
 	if err := db.QueryRow(ctx, "SELECT count(*) FROM vehicles").Scan(&count); err != nil || count != 1 {
 		t.Fatal("concurrent retry created extra vehicles")
+	}
+	if err := db.QueryRow(ctx, "SELECT count(*) FROM wheel_sets WHERE vehicle_id=$1", ids[0]).Scan(&count); err != nil || count != 1 {
+		t.Fatalf("concurrent create produced %d initial sets: %v", count, err)
 	}
 	_, version, err := VehicleProfile(ctx, db, ids[0])
 	if err != nil {

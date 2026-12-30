@@ -41,11 +41,11 @@ export function equipmentGroups(wheels) {
 // Suggest a previous mapping only when it still covers the whole layout.
 // Count alone cannot establish the actual positions of a stored set.
 export function destinations(wheels, fitted) {
-  const last = wheels.map(w => w.last_position);
+  const last = wheels.map(w => w.last_position || w.preferred_position);
   const current = fitted.map(w => w.position);
   const reuse = last.every(Boolean) && new Set(last).size === wheels.length &&
     (!current.length || current.length === last.length && current.every(p => last.includes(p)));
-  if (reuse) return {positions: last, reuse};
+  if (reuse) return {positions: last, reuse: wheels.every(w => w.last_position)};
   const preset = Object.values(layouts).find(p => p.length === wheels.length);
   const positions = current.length ? layouts[layoutOf(current)] || current : preset || wheels.map(() => '');
   return {positions, reuse};

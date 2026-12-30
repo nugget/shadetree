@@ -106,8 +106,10 @@ func saveCheckpoint(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, c wheel
 	if err := checkReadingLink(ctx, tx, c.VehicleID, old.OdometerReadingID, c.OdometerReadingID, "odometer_reading_id"); err != nil {
 		return err
 	}
-	if err := checkWheelSet(ctx, tx, c.WheelSetID); err != nil {
-		return err
+	if !sameID(old.WheelSetID, c.WheelSetID) {
+		if err := checkWheelSet(ctx, tx, c.WheelSetID); err != nil {
+			return err
+		}
 	}
 	if c.WorkRecordID != nil {
 		if err := requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.work_records w JOIN public.work_record_services s ON s.work_record_id=w.id
@@ -274,6 +276,7 @@ func installPositions(ctx context.Context, tx pgx.Tx, id pgtype.UUID, c wheel.Ch
 func checkPeriods(ctx context.Context, tx pgx.Tx, vehicleID pgtype.UUID) error {
 	return rejectWheelConflict(ctx, tx, `SELECT EXISTS(
         SELECT FROM public.wheel_installations i JOIN public.wheels w ON w.id=i.wheel_id
+        LEFT JOIN public.wheel_sets s ON s.id=w.wheel_set_id
         JOIN public.wheel_changes a ON a.id=i.installed_change_id
         LEFT JOIN public.wheel_changes b ON b.id=i.removed_change_id
         LEFT JOIN public.tire_mountings m ON m.id=i.tire_mounting_id
@@ -281,11 +284,12 @@ func checkPeriods(ctx context.Context, tx pgx.Tx, vehicleID pgtype.UUID) error {
           (w.deleted IS NOT NULL OR m.deleted IS NOT NULL OR a.performed_on<m.mounted_on
           OR coalesce(b.performed_on,'infinity')>m.dismounted_on
           OR coalesce(b.performed_on,'infinity')>w.retired_on
+          OR coalesce(b.performed_on,'infinity')>s.disposed_on
           OR EXISTS (SELECT FROM public.wheel_installations j
              JOIN public.wheel_changes x ON x.id=j.installed_change_id
              LEFT JOIN public.wheel_changes y ON y.id=j.removed_change_id
              WHERE j.wheel_id=i.wheel_id AND j.vehicle_id<>i.vehicle_id AND j.deleted IS NULL
              AND (y.id IS NULL OR coalesce(y.performed_at>a.performed_at, y.performed_on>a.performed_on))
              AND (b.id IS NULL OR coalesce(b.performed_at>x.performed_at, b.performed_on>x.performed_on)))))`,
-		"installation conflicts with mounting dates, retirement or another vehicle", vehicleID)
+		"installation conflicts with mounting dates, retirement, disposal or another vehicle", vehicleID)
 }

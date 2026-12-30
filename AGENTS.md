@@ -362,6 +362,10 @@ commit messages, pull requests, issues, and release notes.
   are known. Link squawks, measurements, expenses and logbook entries through the event and
   vehicle pair even outside the dates. Event edits never act on squawks.
   Include both IDs for new consumers in `active_event_references`.
+- Save the initial wheel set with the vehicle. Keep at least one owned
+  set on active vehicles. Leave unknown layouts and installation dates
+  unknown. Preserve the original wheel markings alongside typed dimensions.
+  Keep disposed sets out of available equipment and retain their history.
 - A mounting pairs a tire and wheel through storage. Only installations
   earn mileage. Derive the fitted set from open installations. A named
   change can affect just one position. Keep wheel layouts flexible, including
@@ -371,7 +375,8 @@ commit messages, pull requests, issues, and release notes.
   vehicle can be undone or have its positions corrected. Keep outgoing
   periods closed at positions still affected by a correction. Compare
   known instants, otherwise local dates. Readings outside an installation
-  leave distance unknown. Round only the summed tire mileage.
+  leave distance unknown. Add documented starting distance once per tire.
+  Round only the summed tire mileage.
 - Save an observation and its readings in one transaction. Use stable
   reading IDs and the set ETag for corrections and withdrawals. Preserve
   decimal scale, comparisons, trace findings, explicit false and zero.

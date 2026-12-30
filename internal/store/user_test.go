@@ -131,7 +131,7 @@ func TestPreferenceLockAllowsVehicleCreation(t *testing.T) {
 			return err
 		}
 		key := pgtype.UUID{Bytes: [16]byte{1}, Valid: true}
-		_, err := CreateVehicle(ctx, db, actor.ID, key, vehicle.Vehicle{DisplayName: "Van"})
+		_, err := CreateVehicle(ctx, db, actor.ID, key, vehicle.NewVehicle{Vehicle: vehicle.Vehicle{DisplayName: "Van"}})
 		return err
 	})
 	if err != nil {

@@ -14,6 +14,7 @@ import (
 	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/validation"
 	"github.com/nugget/shadetree/internal/vehicle"
+	"github.com/nugget/shadetree/internal/wheel"
 )
 
 // Use one spelling for storage, retry receipts and ETags. Leave the
@@ -26,28 +27,48 @@ func canonicalDisplayColor(color *string) *string {
 	return &lower
 }
 
-// CreateVehicle saves a validated profile on behalf of an authenticated
-// user. Retries use [database.CreateRecord] and return the original
+const defaultWheelSetName = "Road wheels"
+
+// CreateVehicle saves a profile and its first wheel set together.
+// Retries use [database.CreateRecord] and return the original
 // ID even after subsequent edits. A new vehicle has no readings or attachments.
 // The case of display color digits does not affect retries.
-func CreateVehicle(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, v vehicle.Vehicle) (pgtype.UUID, error) {
+func CreateVehicle(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, v vehicle.NewVehicle) (pgtype.UUID, error) {
 	if err := v.Validate(); err != nil {
 		return pgtype.UUID{}, err
 	}
-	if v.OdometerInID != nil || v.OdometerOutID != nil {
-		return pgtype.UUID{}, validation.Error("create the vehicle before linking odometer checkpoints")
-	}
-	if v.ThumbnailAttachmentID != nil {
-		return pgtype.UUID{}, validation.Error("create the vehicle before selecting a thumbnail attachment")
-	}
 	v.DisplayColor = canonicalDisplayColor(v.DisplayColor)
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/vehicles", v, func(tx pgx.Tx, id pgtype.UUID) error {
-		if err := checkActualDays(ctx, tx, actualDay{"first_in_service_on", v.FirstInServiceOn}, actualDay{"acquired_on", v.AcquiredOn}); err != nil {
+		// Keep the default out of the original request's retry receipt.
+		initial := wheel.InitialSet{Name: defaultWheelSetName}
+		if v.InitialWheelSet != nil {
+			initial = *v.InitialWheelSet
+		}
+		if err := checkActualDays(ctx, tx, actualDay{"first_in_service_on", v.FirstInServiceOn},
+			actualDay{"acquired_on", v.AcquiredOn}, actualDay{"initial_wheel_set.acquired_on", initial.AcquiredOn}); err != nil {
 			return err
 		}
-		_, err := tx.Exec(ctx, profileInsert, profileArgs(id, v)...)
-		return recordError(err)
+		if _, err := tx.Exec(ctx, profileInsert, profileArgs(id, v.Vehicle)...); err != nil {
+			return recordError(err)
+		}
+		return createInitialSet(ctx, tx, id, initial)
 	})
+}
+
+func createInitialSet(ctx context.Context, tx pgx.Tx, id pgtype.UUID, initial wheel.InitialSet) error {
+	set := initial.Set()
+	set.VehicleID = &id
+	var setID pgtype.UUID
+	if err := tx.QueryRow(ctx, wheelSetInsert+" RETURNING id", wheelSetArgs(pgtype.UUID{}, set)...).Scan(&setID); err != nil {
+		return recordError(err)
+	}
+	for i, position := range initial.Positions {
+		rim := wheel.Wheel{WheelSetID: &setID, Name: fmt.Sprintf("Wheel %d", i+1), PreferredPosition: &position}
+		if _, err := tx.Exec(ctx, rimInsert, rimArgs(pgtype.UUID{}, rim)...); err != nil {
+			return recordError(err)
+		}
+	}
+	return nil
 }
 
 // VehicleProfile returns the full writable profile and an opaque version for
@@ -116,8 +137,25 @@ func ReplaceVehicle(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID
 		if err := checkReadingLink(ctx, tx, id, old.OdometerOutID, v.OdometerOutID, "odometer_out_id"); err != nil {
 			return err
 		}
-		return saveProfile(ctx, tx, id, v)
+		if err := saveProfile(ctx, tx, id, v); err != nil {
+			return err
+		}
+		if old.RetiredOn != nil && (v.RetiredOn == nil || v.RetiredOn.Time.After(old.RetiredOn.Time)) {
+			return ensureActiveWheelSet(ctx, tx, id)
+		}
+		return nil
 	})
+}
+
+// A retired vehicle may have lost its last set. The profile lock serializes
+// reactivation with disposal, reassignment and withdrawal of that set.
+func ensureActiveWheelSet(ctx context.Context, tx pgx.Tx, id pgtype.UUID) error {
+	_, err := tx.Exec(ctx, `INSERT INTO public.wheel_sets (vehicle_id, name)
+		SELECT v.id, $2 FROM public.vehicles v CROSS JOIN public.workshop_calendar c
+		WHERE v.id=$1 AND (v.retired_on IS NULL OR v.retired_on>c.evaluated_on)
+		AND NOT EXISTS (SELECT FROM public.wheel_sets s
+			WHERE s.vehicle_id=v.id AND s.deleted IS NULL AND s.disposed_on IS NULL)`, id, defaultWheelSetName)
+	return recordError(err)
 }
 
 // Caption edits lock the attachment before the vehicle. Use the same order

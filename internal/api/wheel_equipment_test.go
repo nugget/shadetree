@@ -94,6 +94,10 @@ func TestWholeWheelSets(t *testing.T) {
 				t.Fatal("storage lost the mounting or last position")
 			}
 			submitEquipment(t, h, member, tag, 4, 204, swap(3, back))
+			changes := activityPage(t, h, member, "?kind=wheels").Activity
+			if len(changes) != 3 || changes[0].Heading != "Road" || changes[1].Heading != "Winter" || changes[2].Heading != "Road" {
+				t.Fatal("wheel history lost the incoming set for a swap")
+			}
 			wheelMeter(t, h, member, 4, 300)
 			for i := range n {
 				checkMileage(t, h, member, rows[i].TireID.String(), "200.0000", false, true)

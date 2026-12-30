@@ -57,7 +57,8 @@ func TestArchiveDefaults(t *testing.T) {
 	var ok bool
 	err := pool.QueryRow(t.Context(), `SELECT
 		(SELECT count(*) = 1 FROM site_settings) AND
-		(SELECT array_agg(name ORDER BY name) = ARRAY['Tire Mounting', 'Tire Rotation', 'Wheel Change'] FROM services) AND
+		(SELECT array_agg(name ORDER BY name) = ARRAY['Tire Mounting', 'Tire Rotation', 'Wheel Change']
+			AND count(*) FILTER (WHERE indicator='tires' AND indicator_png IS NULL) = 3 FROM services) AND
 		NOT EXISTS (SELECT FROM users) AND NOT EXISTS (SELECT FROM vehicles) AND
 		NOT EXISTS (SELECT FROM media) AND NOT EXISTS (SELECT FROM api_tokens)`).Scan(&ok)
 	if err != nil || !ok {

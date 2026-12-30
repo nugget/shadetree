@@ -42,7 +42,8 @@ Only enable it if you can share the entire fleet with that audience.
   with one date and odometer reading. Keep tires mounted in storage,
   replace the fronts or replace all the tires together. Choose two wheels,
   four, six with dual rears or a custom layout. Compare sizes and mileage
-  by axle. Retire a set when you sell it and keep its history.
+  in one table with a row per set. Retire a set when you sell it and keep
+  its history.
 - **Check running costs.** See recorded spending by currency and open the
   records behind it. The overview counts completed visits, fuel, registration
   and other expenses. It flags records missing a price or currency.

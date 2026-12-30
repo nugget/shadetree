@@ -617,8 +617,8 @@ renaming a service or changing which lamps share a name.
   opens a single active report automatically. A closed report can still
   restrict or ground the vehicle until someone releases the hold.
 - **Wheels** opens **Wheels and Tires** at `#lamp=wheels`. Check the installed
-  set, its installation date and the distance on its tires. Compare all sets
-  by axle. Expand a set for positions, markings, measurements and tire files.
+  set, its installation date and the distance on its tires. Compare the
+  sets in one table. Wheel changes and related services follow the table.
   Members and administrators can [manage wheel sets](#managing-wheel-sets).
 - Service lamps show the schedule and deadlines. **Related services**
   lists completed work with the same symbol, even without a schedule.
@@ -739,6 +739,12 @@ set saved with the vehicle. You can rename **Road wheels** and add a
 description to help identify the set in the garage. After setup, use
 **Edit** to change its details or **Add wheel set** for another set.
 
+The **Wheel sets** table lists the installed set first. Each row shows
+one set, including any differences between the front and rear axles.
+Select a stored set's name to see individual wheels, markings, tire
+measurements and files. For the installed set, expand **Individual wheels
+and tires** under **On the vehicle**.
+
 Choose a motorcycle, car, dual rear wheels or custom positions. Enter
 diameter and width in inches and signed offset (ET) in millimeters.
 Leave unknown values blank.
@@ -757,8 +763,8 @@ the archive can check that the two periods do not overlap.
   Shadetree proposes the last recorded positions when they still match.
   **Remove wheels** takes all wheels off without installing replacements.
 - **Replace tires** keeps the rims and changes all tires, the fronts or
-  the rears. Replacing tires in storage needs no odometer reading. Expand
-  **Individual wheels and tires** on a stored set to **Dismount tires**.
+  the rears. Replacing tires in storage needs no odometer reading. Select
+  a stored set's name to **Dismount tires**.
   Retire the removed tires only if their service life has ended.
 - Enter changes oldest first. One odometer reading at the change covers
   all affected positions. Leave it blank if unknown. Storage earns no

@@ -262,6 +262,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     const label = selected === 'tires' ? 'Wheels and Tires' :
       group?.label || {all: 'All services', configuration: 'Configuration', files: 'Original files'}[selected];
     $('.service-selection').hidden = !selected;
+    $('.service-panel').classList.toggle('panel', selected !== 'tires');
     $('#service-title').textContent = label || '';
     document.title = selected ? label + ' · ' + title : title;
     const rules = rows && (selected === 'all' ? rows : group?.rules);

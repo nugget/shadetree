@@ -1,4 +1,5 @@
 import {checkPage, click, coupe, evaluate, fill, interceptOnce, navigate, origin, phone, press, run, selector, text, touch, until, visible} from './driver.mjs';
+import {checkWheelTable} from './wheel-table.mjs';
 import {checkWheelSetEdit} from './wheel-set-edit.mjs';
 
 const editor = '#wheel-editor';
@@ -76,9 +77,9 @@ await run(async () => {
   await visible('.axles.dually');
   await text('.wheel-spec', 'Polished alloys');
   await text('.wheel-spec', 'Installed Jan 1, 2026 · 12,100 mi');
-  await text('.installed-set h4', 'Factory alloys');
-  await text('.installed-set .wheel-sizes', '17 × 6.5 in · ET 0');
-  await text('.installed-set .wheel-sizes', 'Rear × 4');
+  await text('.installed-set th', 'Factory alloys');
+  await text('.installed-set .set-wheels', '17 × 6.5 in · ET 0');
+  await text('.installed-set .set-wheels', 'Rear × 4');
   if (await evaluate('document.querySelectorAll(".axles .tread").length !== 6 || !!document.querySelector(".installed-set [data-operation=install]")')) {
     throw new Error('Incorrect dually installation');
   }
@@ -109,8 +110,9 @@ await run(async () => {
   await checkpoint(2, 12500);
   await checkPage('swap sets');
   await confirm('.wheel-current', 'Snow wheels');
-  await text('.stored-set .wheel-sizes', '400 mi per tire');
-  await text('.stored-set .set-heading', '400 mi per wheel');
+  await text('.stored-set .set-mileage', '400 mi per tire');
+  await text('.stored-set .set-mileage', '400 mi per wheel');
+  await checkWheelTable();
   await phone();
   await checkPage('phone wheel storage');
   const swap = operation('install');
@@ -131,14 +133,19 @@ await run(async () => {
   await text('.wheel-current', '4 × Highway');
   await text('.wheel-current', 'partial');
   await text('.wheel-spec', 'Installed Jan 3, 2026 · 12,900 mi');
-  await text('.installed-set .set-heading', '500 mi recorded per wheel · partial');
+  await text('.installed-set .set-mileage', '500 mi recorded per wheel · partial');
   await click('.stored-set [data-operation=replace]');
   if (await evaluate(selector(input('reading')) + '.getClientRects().length')) throw new Error('Stored tires requested odometer');
   await change('performed_on', '2026-01-04');
   await change('tire_name', 'New snow tires');
   await confirm('.stored-set', 'New snow tires');
-  await text('.stored-set .set-heading', '400 mi per wheel');
-  await click('.stored-set summary');
+  await text('.stored-set .set-mileage', '400 mi per wheel');
+  await click('.stored-set .set-toggle');
+  await text('.wheel-members', 'New snow tires');
+  await checkPage('phone stored wheel details');
+  await click('.stored-set .set-toggle');
+  if (await evaluate('!!document.querySelector(".wheel-members")')) throw new Error('Stored wheel details stayed open');
+  await click('.stored-set .set-toggle');
   await click(operation('dismount'));
   await change('performed_on', '2026-01-04');
   await confirm('.stored-set', 'No tires recorded');
@@ -194,8 +201,8 @@ await run(async () => {
     await visible('.axles.' + layout);
     const number = await evaluate('document.querySelectorAll(".axles .tread").length');
     if (number !== (layout === 'bike' ? 2 : 4)) throw new Error('Incorrect wheel diagram');
-    await text('.installed-set .wheel-sizes', '19 × 8.5 in · ET +35');
-    await text('.installed-set .wheel-sizes', '19 × 11 in · ET -10');
+    await text('.installed-set .set-wheels', '19 × 8.5 in · ET +35');
+    await text('.installed-set .set-wheels', '19 × 11 in · ET -10');
     await checkPage('phone ' + layout);
     await click(operation('replace'));
     if (await evaluate(selector(input('unit')) + '.value') !== 'km') throw new Error('Stale odometer unit');

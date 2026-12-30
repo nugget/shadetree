@@ -1,5 +1,5 @@
 import {directory, measurementData, readingResult} from './activity.js';
-import {calendar, meter, quantity} from './format.js';
+import {calendar, count, meter, quantity} from './format.js';
 import {attachment, fileThumbnails} from './media.js';
 import {pagedList} from './records.js';
 import {element, read, sectionLoader} from './shell.js';
@@ -70,10 +70,7 @@ function evidence(id) {
   return box;
 }
 
-function individual(wheels, unit, expanded = false) {
-  const details = element('details', null, 'wheel-details');
-  details.open = expanded;
-  details.append(element('summary', 'Individual wheels and tires (' + quantity(wheels.length) + ')', 'disclosure'));
+function individual(details, wheels, unit) {
   for (const w of wheels) {
     const row = element('div', null, 'wheel-detail');
     const rim = element('div');
@@ -93,17 +90,17 @@ function individual(wheels, unit, expanded = false) {
     row.append(rim, rubber, element('span', w.tire_id ? tireMileage([w], unit) : ''));
     details.append(row);
   }
-  return details;
 }
 
-function current({name, installed, fitted}, unit, edit) {
-  const box = element('div', null, 'wheel-current');
+function current({name, installed, fitted}, unit, edit, configuration) {
+  const box = element('section', null, configuration ? 'wheel-current' : 'panel wheel-current');
+  if (!configuration) box.append(element('h3', 'On the vehicle'));
   const summary = element('div', null, 'wheel-summary');
   const spec = element('div', null, 'wheel-spec');
   const sketch = diagram(fitted);
   if (sketch) spec.append(sketch);
   const description = element('div');
-  description.append(element('small', 'On the vehicle'), element('h3', name));
+  description.append(element('small', 'Wheel set'), element('strong', name));
   if (installed?.description) description.append(element('p', installed.description));
   const first = fitted[0];
   if (first.fitted_change_id && fitted.every(w => w.fitted_change_id === first.fitted_change_id)) {
@@ -124,37 +121,121 @@ function current({name, installed, fitted}, unit, edit) {
     info.append(actions);
   }
   summary.append(spec, info);
-  box.append(summary, individual(fitted, unit, !installed));
+  const details = element('details', null, 'wheel-details');
+  details.open = !installed;
+  details.append(element('summary', 'Individual wheels and tires (' + quantity(fitted.length) + ')', 'disclosure'));
+  individual(details, fitted, unit);
+  box.append(summary, details);
   return box;
 }
 
-function specifications(set, unit) {
-  const table = element('table', null, 'wheel-sizes');
-  table.append(element('caption', set.set_name, 'sr-only'));
-  const head = table.createTHead().insertRow();
-  for (const title of ['Axle', 'Wheel size', 'Tire', 'Tire size', 'Tire mileage']) {
-    const th = element('th', title);
-    th.scope = 'col';
-    head.append(th);
+// Keep matching values common to the whole set. Label differences by
+// axle so a wrapped line never makes a rear size look like a front size.
+function breakdown(cell, rows, describe) {
+  const values = rows.map(describe);
+  if (values.every(value => value === values[0])) {
+    cell.append(element('div', values[0]));
+    return;
   }
-  const body = table.createTBody();
-  for (const {end, members} of axleRows(set.wheels)) {
+  for (const [i, row] of rows.entries()) {
+    const line = element('div');
+    line.append(element('span', row.label + ' ', 'axle-label'), values[i]);
+    cell.append(line);
+  }
+}
+
+function specifications(row, wheels, unit) {
+  const rims = element('td', null, 'set-wheels');
+  const tires = element('td', null, 'set-tires');
+  const mileage = element('td', null, 'set-mileage');
+  row.append(rims, tires, mileage);
+  if (!wheels.length) {
+    for (const cell of [rims, tires, mileage]) cell.textContent = '—';
+    return;
+  }
+
+  const rows = axleRows(wheels).map(({end, members}) => {
     const w = members[0];
-    const row = body.insertRow();
-    const label = end === 'front' ? 'Front' : end === 'rear' ? 'Rear' : 'Unspecified';
-    const th = element('th', label + ' × ' + quantity(members.length));
-    th.scope = 'row';
-    row.append(th);
-    const cells = [rimSize(w) || 'Unknown', w.tire_id ? tireModel(w) : 'No tires recorded',
-      w.tire_id ? w.tire_size || 'Unknown' : '—', w.tire_id ? tireMileage(members, unit) : '—'];
-    for (const [index, value] of cells.entries()) {
-      const cell = row.insertCell();
-      const title = element('span', head.cells[index + 1].textContent);
-      title.setAttribute('aria-hidden', 'true');
-      cell.append(title, element('span', value));
-    }
+    return {
+      label: end === 'front' ? 'Front' : end === 'rear' ? 'Rear' : 'Unspecified',
+      count: members.length, rim: rimSize(w) || 'Size unknown',
+      model: w.tire_id ? tireModel(w) : 'No tires recorded',
+      size: w.tire_id ? w.tire_size || 'Size unknown' : '',
+      distance: w.tire_id ? tireMileage(members, unit) : '—'
+    };
+  });
+  rims.append(element('strong', count(wheels.length, 'wheel')));
+  for (const item of rows) {
+    const line = element('div');
+    line.append(element('span', item.label + ' × ' + quantity(item.count) + ' ', 'axle-label'), item.rim);
+    rims.append(line);
   }
-  return table;
+  const mounted = wheels.some(w => w.tire_id);
+  if (rows.every(item => item.model === rows[0].model)) {
+    tires.append(element('strong', rows[0].model));
+    if (mounted) breakdown(tires, rows, item => item.size);
+  } else {
+    breakdown(tires, rows, item => join(item.model, item.size));
+  }
+  mileage.append(element('strong', wheelMileage(wheels, unit)));
+  if (mounted) breakdown(mileage, rows, item => item.distance);
+}
+
+function setDetails(row, set, unit, dismount) {
+  const toggle = element('button', set.set_name, 'set-toggle disclosure');
+  toggle.setAttribute('aria-label', set.set_name + ', individual wheels and tires');
+  toggle.setAttribute('aria-expanded', 'false');
+  let extra;
+  toggle.onclick = () => {
+    if (extra) {
+      fileThumbnails.clear(extra);
+      extra.remove();
+      extra = null;
+    } else {
+      extra = element('tr', null, 'wheel-members');
+      const cell = extra.insertCell();
+      cell.colSpan = row.cells.length;
+      const details = element('div', null, 'wheel-details');
+      const heading = element('div', null, 'set-heading');
+      heading.append(element('strong', 'Individual wheels and tires'));
+      if (dismount) heading.append(dismount);
+      details.append(heading);
+      individual(details, set.wheels, unit);
+      cell.append(details);
+      row.after(extra);
+    }
+    toggle.setAttribute('aria-expanded', String(!!extra));
+  };
+  return toggle;
+}
+
+function setActions(row, set, id, stored, fitted, edit) {
+  const {wheels, set_name: name} = set;
+  const cell = element('td', null, 'set-actions');
+  row.append(cell);
+  if (!set.owned) return;
+  const actions = element('div', null, 'actions');
+  let dismount;
+  if (set.empty) actions.append(edit('create', 'Set up ' + name, [], 'primary', set));
+  if (stored) {
+    const mounted = wheels.filter(w => w.tire_mounting_id);
+    const bare = wheels.filter(w => !w.tire_mounting_id);
+    if (bare.length) actions.append(edit('mount', 'Mount tires', bare));
+    else if (!fitted.length || wheels.length === fitted.length) {
+      actions.append(edit('install', 'Install', wheels, 'primary'));
+    } else cell.append(element('small', 'Wheel count differs from the current fitment.'));
+    if (mounted.length) {
+      actions.append(edit('replace', 'Replace tires', mounted));
+      dismount = edit('dismount', 'Dismount tires', mounted);
+    }
+    for (const button of actions.children) button.setAttribute('aria-label', button.textContent + ' · ' + name);
+  }
+  const link = element('a', 'Edit', 'edit-wheel-set');
+  link.href = '/app/vehicle/' + id + '/wheel-sets/' + set.wheel_set_id + '/edit';
+  link.setAttribute('aria-label', 'Edit ' + name);
+  actions.append(link);
+  cell.append(actions);
+  return dismount;
 }
 
 function setRow(set, {installed, fitted}, id, unit, edit) {
@@ -162,47 +243,43 @@ function setRow(set, {installed, fitted}, id, unit, edit) {
   const current = set === installed;
   const busy = wheels.some(w => w.position || w.elsewhere);
   const stored = wheels.length && !busy;
-  const box = element('section', null, 'wheel-set' + (current ? ' installed-set' : stored ? ' stored-set' : ''));
-  const heading = element('div', null, 'set-heading');
-  const text = element('div');
-  const title = element('h4', name);
+  const row = element('tr', null, 'wheel-set' + (current ? ' installed-set' : stored ? ' stored-set' : ''));
+  const title = element('th');
+  title.scope = 'row';
   const state = current ? 'Installed' : stored ? 'In storage' : busy ?
     (wheels.some(w => w.elsewhere) ? 'In use elsewhere' : 'Partly fitted') : set.empty ? 'Layout unknown' : 'No active wheels';
-  title.append(element('span', state));
-  text.append(title);
-  const summary = join(set.description, wheels.length ? wheelMileage(wheels, unit) : '');
-  if (summary) text.append(element('small', summary));
-  heading.append(text);
-  box.append(heading);
-  const details = !current && wheels.length && individual(wheels, unit, busy);
-  if (edit && set.owned) {
-    const actions = element('div', null, 'actions');
-    if (set.empty) actions.append(edit('create', 'Set up ' + name, [], 'primary', set));
-    if (stored) {
-      const mounted = wheels.filter(w => w.tire_mounting_id);
-      const bare = wheels.filter(w => !w.tire_mounting_id);
-      if (bare.length) actions.append(edit('mount', 'Mount tires', bare));
-      else if (!fitted.length || wheels.length === fitted.length) {
-        const install = edit('install', 'Install', wheels, 'primary');
-        install.setAttribute('aria-label', 'Install ' + name);
-        actions.append(install);
-      } else text.append(element('small', 'Wheel count differs from the current fitment.'));
-      if (mounted.length) {
-        const service = element('div', null, 'actions');
-        actions.append(edit('replace', 'Replace tires', mounted));
-        service.append(edit('dismount', 'Dismount tires', mounted));
-        details.querySelector('summary').after(service);
-      }
-    }
-    const link = element('a', 'Edit', 'edit-wheel-set');
-    link.href = '/app/vehicle/' + id + '/wheel-sets/' + set.wheel_set_id + '/edit';
-    link.setAttribute('aria-label', 'Edit ' + name);
-    actions.append(link);
-    heading.append(actions);
+  row.append(title);
+  specifications(row, wheels, unit);
+
+  const dismount = edit && setActions(row, set, id, stored, fitted, edit);
+  title.append(!current && wheels.length ? setDetails(row, set, unit, dismount) : element('strong', name));
+  if (set.description) title.append(element('div', set.description));
+  title.append(element('small', state, 'set-state'));
+  return row;
+}
+
+function inventoryTable(equipment, id, unit, edit) {
+  const table = element('table', null, 'wheel-inventory');
+  table.append(element('caption', 'Wheel sets', 'sr-only'));
+  const head = table.createTHead().insertRow();
+  const columns = ['Set', 'Wheels', 'Tires', 'Mileage'];
+  if (edit) columns.push('Actions');
+  for (const column of columns) {
+    const th = element('th', column);
+    th.scope = 'col';
+    head.append(th);
   }
-  if (wheels.length) box.append(specifications(set, unit));
-  if (details) box.append(details);
-  return box;
+  const body = table.createTBody();
+  for (const set of equipment.inventory) {
+    const row = setRow(set, equipment, id, unit, edit);
+    for (let i = 1; i <= 3; i++) {
+      const label = element('span', columns[i], 'mobile-label');
+      label.setAttribute('aria-hidden', 'true');
+      row.cells[i].prepend(label);
+    }
+    body.append(row);
+  }
+  return table;
 }
 
 // Configuration shares the current installation. Only Wheels manages sets.
@@ -236,7 +313,7 @@ export function fitment(container, id, unit, configuration, editor) {
     // Complete that record in place, even if it has already been renamed.
     if (edit && !data.wheels.length && (!inventory.length || inventory.length === 1 && inventory[0].empty)) {
       const first = inventory[0];
-      const intro = element('div', null, 'set-heading');
+      const intro = element('section', null, 'panel set-heading');
       const text = element('div');
       text.append(element('h3', first?.set_name || 'First wheel set'));
       if (first?.description) text.append(element('p', first.description));
@@ -245,17 +322,21 @@ export function fitment(container, id, unit, configuration, editor) {
       section.append(intro);
       return section;
     }
-    if (fitted.length) section.append(current(equipment, unit, edit));
-    else section.append(element('p', 'No current wheel installations recorded.', 'muted'));
+    if (fitted.length) section.append(current(equipment, unit, edit, configuration));
+    else if (configuration) section.append(element('p', 'No current wheel installations recorded.', 'muted'));
+    else {
+      const empty = element('section', null, 'panel stack');
+      empty.append(element('h3', 'On the vehicle'), element('p', 'No current wheel installations recorded.', 'muted'));
+      section.append(empty);
+    }
     if (configuration) return section;
+    const sets = element('section', null, 'panel stack wheel-sets');
     const heading = element('div', null, 'row');
     heading.append(element('h3', 'Wheel sets'));
     if (edit) heading.append(edit('create', 'Add wheel set', []));
-    section.append(heading);
-    const list = element('div', null, 'wheel-inventory');
-    for (const set of inventory) list.append(setRow(set, equipment, id, unit, edit));
-    if (!inventory.length) list.append(element('p', 'No wheel sets recorded.', 'muted'));
-    section.append(list);
+    sets.append(heading, inventory.length ? inventoryTable(equipment, id, unit, edit) :
+      element('p', 'No wheel sets recorded.', 'muted'));
+    section.append(sets);
     return section;
   })();
 }

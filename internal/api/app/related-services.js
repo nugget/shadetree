@@ -53,4 +53,5 @@ export function relatedServices(container, vehicleID, key) {
       showIntervals(list, credits, data.next_offset != null);
     }
   })();
+  return section;
 }

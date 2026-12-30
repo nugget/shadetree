@@ -94,9 +94,13 @@ export function instrument(container, vehicle, view, key, editor) {
     recent(body, id, 'squawk', 'Report history');
   } else {
     if (key === 'tires') {
+      body.classList.add('wheel-page');
       fitment(body, id, view.unit || vehicle.odometer_unit || 'mi', false, editor);
-      recent(body, id, 'wheels', 'Wheel changes');
+      const changes = element('section', null, 'panel stack wheel-changes');
+      body.append(changes);
+      recent(changes, id, 'wheels', 'Wheel changes');
     }
-    relatedServices(body, id, key);
+    const services = relatedServices(body, id, key);
+    if (key === 'tires') services.classList.add('panel');
   }
 }

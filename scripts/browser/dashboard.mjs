@@ -327,7 +327,7 @@ async function checkWheelServices() {
   })`);
   await click('.lamp[data-key=tires][href="#lamp=wheels"]');
   await text('#subject .row:has(a[href$="kind=wheels"])', 'Wheel changes');
-  await text('#subject .activity-list ~ .related-services:last-child h3', 'Related services');
+  await text('#subject .wheel-changes:has(.activity-list) ~ .related-services:last-child h3', 'Related services');
   await text('.credits .interval', '31 days');
   await text('.credits', 'Balance track wheels');
   if (await evaluate(`document.querySelectorAll('.credits a').length !== 3 ||

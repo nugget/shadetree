@@ -376,7 +376,12 @@ commit messages, pull requests, issues, and release notes.
   periods closed at positions still affected by a correction. Compare
   known instants, otherwise local dates. Readings outside an installation
   leave distance unknown. Add documented starting distance once per tire.
-  Round only the summed tire mileage.
+  Round only after adding measured periods for each tire and rim.
+  Keep a rim's fitting date through rotations and tire replacements
+  within the same change. Show distance per rim or a range across the
+  set. Keep the Wheels lamp at `#lamp=wheels` and the service symbol
+  at `tires`. Use `relatedServices` for completed work by symbol.
+  Only explicit links identify the equipment involved in a visit.
 - Save an observation and its readings in one transaction. Use stable
   reading IDs and the set ETag for corrections and withdrawals. Preserve
   decimal scale, comparisons, trace findings, explicit false and zero.

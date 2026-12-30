@@ -616,10 +616,12 @@ renaming a service or changing which lamps share a name.
 - **Squawks** shows active reports and their history. Selecting the lamp
   opens a single active report automatically. A closed report can still
   restrict or ground the vehicle until someone releases the hold.
-- **Tires** shows the current wheels, stored sets, tire mileage and service
-  history. Expand a set for positions, markings, measurements and tire files.
+- **Wheels** opens **Wheels and tires** at `#lamp=wheels`. Check the installed
+  set, its installation date and the distance on its tires. Compare all sets
+  by axle. Expand a set for positions, markings, measurements and tire files.
   Members and administrators can [manage wheel sets](#managing-wheel-sets).
-- Service lamps show the schedule, deadlines and completed services.
+- Service lamps show the schedule and deadlines. **Related services**
+  lists completed work with the same symbol, even without a schedule.
   Select a completion to open the visit. Bars compare days between
   consecutive visits for the same service. Distance appears when the
   checkpoints are comparable.
@@ -732,11 +734,13 @@ The agent needs its own authenticated access.
 
 ### Managing wheel sets
 
-Open **Tires** and choose **Set up Road wheels** to fill in the first
-set. You can rename it. Use **Add wheel set** for another set, such as
-Track. Choose a motorcycle, car, dual rear wheels
-or custom positions. Enter sizes once, or give the front and rear different
-sizes. Select **No tires recorded** for bare rims or unknown tires.
+Open **Wheels** and choose **Set up Road wheels** to fill in the first
+set. Name it and add a description to help identify it in the garage.
+Use **Add wheel set** for another set, such as Track. Choose a motorcycle,
+car, dual rear wheels or custom positions. Enter diameter and width in
+inches and signed offset (ET) in millimeters. Leave unknown values blank.
+Enter sizes once or give the front and rear different sizes.
+Select **No tires recorded** for bare rims or unknown tires.
 A mounting date records when a tire went on the rim. It does not tell you
 when the tire was made.
 
@@ -745,27 +749,34 @@ date. Add other sets in storage. Use **Mount tires** to fit tires to stored
 wheels. If a rim has an earlier mounting, enter the new mounting date so
 the archive can check that the two periods do not overlap.
 
-- **Swap to this set** puts a mounted set on the vehicle and moves the
+- **Install** puts a mounted set on the vehicle and moves the
   outgoing wheels to storage with their tires. Check positions on first use.
   Shadetree proposes the last recorded positions when they still match.
   **Remove wheels** takes all wheels off without installing replacements.
 - **Replace tires** keeps the rims and changes all tires, the fronts or
-  the rears. **Dismount tires** removes tires from stored wheels. Retire the
-  removed tires only if their service life has ended.
+  the rears. Replacing tires in storage needs no odometer reading. Expand
+  **Individual wheels and tires** on a stored set to **Dismount tires**.
+  Retire the removed tires only if their service life has ended.
 - Enter changes oldest first. One odometer reading at the change covers
   all affected positions. Leave it blank if unknown. Storage earns no
-  mileage. A range shows different totals across the tires. A partial
-  total includes measured periods and any documented starting mileage.
-  Save service credit on a completed
-  visit separately.
+  mileage. A range shows different totals across the tires or rims. A
+  partial total includes measured periods and any documented starting
+  mileage for that tire. Driving 400 miles adds 400 miles to each wheel
+  and tire. Replacing the tires keeps the wheels' installation date.
+- Choose **Edit** to change the name, description, acquisition date or
+  notes. Use **Retire set** after selling a set. Dismount tires you keep
+  first. Other mounted tires go with the wheels. Administrators can delete
+  an unused empty set. Active vehicles must keep at least one set.
+- Record a performed service on the completed visit separately. A visit
+  in **Related services** can predate the equipment records. Its symbol
+  alone cannot identify the physical wheels or tires involved.
 
 If the connection drops, retry in the same tab. Reopening a wheel action
 brings back the unconfirmed operation. Discarding the retry leaves any
 saved change intact. Use the [individual API](design.md#wheels-and-tires)
 to rotate wheels, move one wheel, correct an entry or reuse a loose tire.
-The API also records set descriptions, ownership dates, rim dimensions
-and starting tire mileage. If you sell the wheels, dismount any tires
-you keep before recording the sale. The other tires go with the wheels.
+Use the API to update dimensions on existing rims or record starting
+tire mileage with its source.
 
 ### Managing service schedules
 
@@ -1127,6 +1138,11 @@ PUT and DELETE. The `/api/v1/me/picture` route was removed. Get your ID from
 `/api/v1/me`. An empty picture now returns 204 with the ETag needed for
 the first upload. Existing administrator tokens can change pictures for
 any enabled account. See [profile pictures](design.md#profile-pictures).
+
+Migration `0035` assigns the Wheels symbol to untouched starter entries
+for Wheel Change, Tire Mounting and Tire Rotation. Workshop edits stay
+intact. For other services, choose the Wheels symbol in the service
+catalog to show their completed visits under **Related services**.
 
 Migrations `0032` through `0034` add starting tire mileage, wheel
 dimensions and set ownership. Each retained vehicle without an assigned

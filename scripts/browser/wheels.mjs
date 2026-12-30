@@ -1,4 +1,5 @@
 import {checkPage, click, coupe, evaluate, fill, interceptOnce, navigate, origin, phone, press, run, selector, text, touch, until, visible} from './driver.mjs';
+import {checkWheelSetEdit} from './wheel-set-edit.mjs';
 
 const editor = '#wheel-editor';
 const input = name => editor + ' [name=' + name + ']';
@@ -23,13 +24,28 @@ async function confirm(selector, value) {
 
 await run(async () => {
   await coupe();
+  const previous = await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
+    const vehicle_id = location.pathname.split('/').pop();
+    const {data} = await read('services');
+    const service_id = data.entries.find(s => s.name === 'Tire Mounting').id;
+    return creator('work-records')({vehicle_id, completed_on:'2025-11-10', summary:'Earlier mounting',
+      provider_kind:'in_house', services:[{service_id}]});
+  })`);
+  await text('[data-key=tires]', 'Wheels');
   await click('[data-key=tires]');
+  await text('#service-title', 'Wheels and tires');
   await text('.fitment', 'No current wheel');
+  await text('.related-services a[href="/app/work/' + previous + '"]', 'Tire Mounting');
   await evaluate(selector(operation('create')) + '.focus()');
   await press('Enter', 13);
   await visible(editor + '[open]');
   await change('set_name', 'Factory alloys');
+  await change('set_description', 'Polished alloys');
+  await change('acquired_on', '2025-12-15');
   await change('layout', 'dually');
+  await change('diameter_in', 17);
+  await change('width_in', 6.5);
+  await change('offset_mm', 0);
   await change('tires', 'same');
   await change('tire_name', 'Highway A/T');
   await change('tire_size', 'LT245/75R17');
@@ -44,6 +60,14 @@ await run(async () => {
   await confirm('.wheel-current', '6 × Highway A/T');
   await text('#meter', '12,100 mi');
   await visible('.axles.dually');
+  await text('.wheel-spec', 'Polished alloys');
+  await text('.wheel-spec', 'Installed Jan 1, 2026 · 12,100 mi');
+  await text('.installed-set h4', 'Factory alloys');
+  await text('.installed-set .wheel-sizes', '17 × 6.5 in · ET 0');
+  await text('.installed-set .wheel-sizes', 'Rear × 4');
+  if (await evaluate('document.querySelectorAll(".axles .tread").length !== 6 || !!document.querySelector(".installed-set [data-operation=install]")')) {
+    throw new Error('Incorrect dually installation');
+  }
   await click('.wheel-current summary');
   await text('.wheel-details', 'right rear outer');
   await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
@@ -71,7 +95,8 @@ await run(async () => {
   await checkpoint(2, 12500);
   await checkPage('swap sets');
   await confirm('.wheel-current', 'Snow wheels');
-  await text('.stored-set', '400 mi per tire');
+  await text('.stored-set .wheel-sizes', '400 mi per tire');
+  await text('.stored-set .set-heading', '400 mi per wheel');
   await phone();
   await checkPage('phone wheel storage');
   const swap = operation('install');
@@ -91,6 +116,15 @@ await run(async () => {
   await confirm('.wheel-current', '2 × New front');
   await text('.wheel-current', '4 × Highway');
   await text('.wheel-current', 'partial');
+  await text('.wheel-spec', 'Installed Jan 3, 2026 · 12,900 mi');
+  await text('.installed-set .set-heading', '500 mi recorded per wheel · partial');
+  await click('.stored-set [data-operation=replace]');
+  if (await evaluate(selector(input('reading')) + '.getClientRects().length')) throw new Error('Stored tires requested odometer');
+  await change('performed_on', '2026-01-04');
+  await change('tire_name', 'New snow tires');
+  await confirm('.stored-set', 'New snow tires');
+  await text('.stored-set .set-heading', '400 mi per wheel');
+  await click('.stored-set summary');
   await click(operation('dismount'));
   await change('performed_on', '2026-01-04');
   await confirm('.stored-set', 'No tires recorded');
@@ -110,7 +144,7 @@ await run(async () => {
     const id = await evaluate(`import('/app/shell.js').then(({creator}) => creator('vehicles')({
       display_name: ${JSON.stringify(display)}, odometer_unit:'mi'
     }))`);
-    await navigate(origin + '/app/vehicle/' + id + '#lamp=tires');
+    await navigate(origin + '/app/vehicle/' + id + '#lamp=wheels');
     await text('#vehicle', display);
     await text('.fitment', 'Set up Road wheels');
     await click(operation('setup'));
@@ -118,6 +152,13 @@ await run(async () => {
     await change('set_name', 'Road');
     await change('layout', layout);
     await change('location', 'stored');
+    await click(input('staggered'));
+    await change('diameter_in', 19);
+    await change('width_in', 8.5);
+    await change('offset_mm', 35);
+    await change('rear_diameter_in', 19);
+    await change('rear_width_in', 11);
+    await change('rear_offset_mm', -10);
     await change('tires', 'split');
     await change('tire_name', 'Touring');
     await change('tire_size', front);
@@ -131,6 +172,10 @@ await run(async () => {
     await text('.wheel-current', rear + ' · rear');
     await text('#meter', '0 km');
     await visible('.axles.' + layout);
+    const number = await evaluate('document.querySelectorAll(".axles .tread").length');
+    if (number !== (layout === 'bike' ? 2 : 4)) throw new Error('Incorrect wheel diagram');
+    await text('.installed-set .wheel-sizes', '19 × 8.5 in · ET +35');
+    await text('.installed-set .wheel-sizes', '19 × 11 in · ET -10');
     await checkPage('phone ' + layout);
     await click(operation('replace'));
     if (await evaluate(selector(input('unit')) + '.value') !== 'km') throw new Error('Stale odometer unit');
@@ -147,4 +192,5 @@ await run(async () => {
     await confirm('.wheel-current', 'Replacement · ' + rear + ' · rear');
     await text('.wheel-current', 'Touring · ' + front + ' · front');
   }
+  await checkWheelSetEdit();
 });

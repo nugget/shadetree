@@ -1,0 +1,71 @@
+@layer views {
+  .axles {
+    display: block; width: 6.5rem; flex: none; fill: var(--subtle); stroke: var(--edge);
+    stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round;
+  }
+  .axles .glass { fill: var(--line); }
+  .tread { fill: var(--ink); stroke: var(--ink); }
+  .tread path { fill: none; stroke: var(--surface); stroke-opacity: .52; stroke-width: .9; }
+
+  .fitment { gap: var(--gap); font-variant-numeric: tabular-nums; }
+  .wheel-current, .wheel-inventory { border-block: 1px solid var(--line); }
+  .wheel-summary, .wheel-detail {
+    display: grid; align-items: center; gap: var(--space);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wheel-summary { padding-block: var(--gap); }
+  .wheel-spec { display: flex; align-items: center; gap: var(--inset); }
+  .wheel-spec h3, .wheel-tires strong {
+    display: block; margin: .2rem 0; font-size: clamp(1.2rem, 3cqi, 1.55rem); letter-spacing: -.025em;
+  }
+  .wheel-spec p { margin-bottom: var(--tight); }
+  .wheel-tires, .wheel-set { font-size: var(--label); }
+  .wheel-tires .actions, .wheel-details .actions { margin-top: var(--gap); }
+  .fitment button, .edit-wheel-set { font-size: var(--small); }
+  .edit-wheel-set { display: inline-flex; min-height: var(--touch); align-items: center; padding-inline: .25rem; }
+
+  .wheel-set { padding-block: var(--gap); }
+  .wheel-set + .wheel-set { border-top: 1px solid var(--line); }
+  .set-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; }
+  .set-heading h4 { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--tight) var(--gap); margin: 0; font-size: 1rem; }
+  .set-heading h4 span { font-weight: 400; font-size: var(--small); color: var(--quiet); }
+  .installed-set h4 span { color: var(--ink); font-weight: var(--medium); }
+  .wheel-sizes { width: 100%; text-align: left; font-size: var(--small); margin-top: var(--gap); border-collapse: collapse; table-layout: fixed; }
+  .wheel-sizes :is(th, td) { text-align: inherit; vertical-align: top; padding: .15rem .5rem .15rem 0; font-weight: 400; }
+  .wheel-sizes thead th { color: var(--quiet); font-size: var(--meta-size); }
+  .wheel-sizes th:first-child { width: 14%; }
+  .wheel-sizes th:nth-child(2) { width: 24%; }
+  .wheel-sizes th:nth-child(4) { width: 17%; }
+  .wheel-sizes :is(th, td):last-child { width: 23%; text-align: right; padding-right: 0; }
+  .wheel-sizes td span:first-child { display: none; }
+  .wheel-detail {
+    grid-template-columns: 1fr 1.5fr auto; align-items: start; font-size: var(--small);
+    border-top: 1px solid var(--line); padding-top: var(--gap); margin-block: var(--gap);
+  }
+  .wheel-detail > :where(:first-child) strong { text-transform: capitalize; }
+  .wheel-editor { width: min(41rem, calc(100% - 1.5rem)); }
+  .wheel-editor .fields { gap: var(--gap); }
+  .rim-dimensions { display: grid; gap: var(--gap); grid-template-columns: repeat(3, 1fr); align-items: end; }
+  .rim-dimensions legend { font-size: var(--label); font-weight: var(--strong); margin-bottom: var(--gap); }
+  :is(.wheel-details, .wheel-editor) .disclosure {
+    display: flex; align-items: center; gap: var(--gap); min-height: var(--touch); padding-inline: .15rem;
+  }
+  .wheel-details .disclosure { font-size: var(--small); }
+  .wheel-current > details { border-top: 1px solid var(--line); }
+  .wheel-set > details { margin-bottom: calc(-1 * var(--tight)); }
+
+  @container (width < 46rem) {
+    .wheel-summary, .wheel-detail { grid-template-columns: 1fr; }
+    .wheel-detail { gap: var(--tight); }
+    .wheel-spec { gap: var(--space); }
+    .wheel-spec .axles { width: 4.75rem; }
+    .wheel-sizes, .wheel-sizes tbody, .wheel-sizes tr { display: block; }
+    .wheel-sizes thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .wheel-sizes tbody { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--gap); }
+    .wheel-sizes tbody th:first-child { display: block; width: auto; font-weight: var(--strong); }
+    .wheel-sizes td, .wheel-sizes td:last-child {
+      display: grid; grid-template-columns: 6rem 1fr; padding: .1rem 0; width: auto; text-align: left;
+    }
+    .wheel-sizes td span:first-child { display: block; color: var(--quiet); }
+  }
+}

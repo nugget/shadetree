@@ -34,13 +34,15 @@ Only enable it if you can share the entire fleet with that audience.
 
 - **Check a vehicle.** Start with outstanding problems, open work and recent
   visits. Bookmark any lamp for its history. **Squawks** shows problem
-  reports and driving restrictions. **Tires** shows what's fitted and its known
-  mileage. Select the vehicle name to return to the overview.
+  reports and driving restrictions. **Wheels** shows the installed set,
+  when it went on and the mileage on its tires. Open a related service
+  to see the original visit. Select the vehicle name to return to the overview.
 - **Manage wheel sets.** Every vehicle starts with a set. Fill in its
   layout when you know it. [Swap street and track wheels](docs/install.md#managing-wheel-sets)
   with one date and odometer reading. Keep tires mounted in storage,
   replace the fronts or replace all the tires together. Choose two wheels,
-  four, six with dual rears or a custom layout.
+  four, six with dual rears or a custom layout. Compare sizes and mileage
+  by axle. Retire a set when you sell it and keep its history.
 - **Check running costs.** See recorded spending by currency and open the
   records behind it. The overview counts completed visits, fuel, registration
   and other expenses. It flags records missing a price or currency.
@@ -88,7 +90,7 @@ listed vehicle's timeline. Use the API to see attendance, venue and
 vehicle-specific notes. Find each vehicle's readings during the weekend
 and keep any start and finish readings the original log identified.
 You can flag reconstructed readings so they stay out of mileage calculations.
-Use the API for wheel dimensions, set sales, starting tire mileage,
+Use the API for corrections to individual rims, starting tire mileage,
 individual wheel rotations, tire corrections, registrations,
 road trips, measurements and expenses. You can send requests from
 the reference in your browser. Writes change your actual archive.

@@ -139,53 +139,7 @@
   .subject .record-fields { grid-template-columns: minmax(5rem, 32%) 1fr; padding: 0; }
   .subject .fields { align-items: start; }
   .subject .timeline-page { gap: var(--gap); }
-  .subject .timeline-page > h3 { border-top: 1px solid var(--line); padding-top: var(--space); }
-  .fitment, .wheel-current { gap: var(--gap); font-variant-numeric: tabular-nums; }
-  .wheel-current { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--space); }
-  .wheel-summary, .wheel-detail {
-    display: grid; align-items: center; gap: var(--space);
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .wheel-summary h4 { margin: .15rem 0; font-size: 1.15rem; }
-  .wheel-summary strong { font-size: 1.18rem; }
-  .wheel-summary .actions { margin-top: var(--gap); }
-  .wheel-spec { display: flex; align-items: center; gap: var(--space); font-size: var(--label); }
-  .wheel-spec :where(small + div) { margin-top: var(--gap); }
-  .axles {
-    flex: none; width: 5rem; height: 5.25rem; display: grid; align-content: space-between;
-    background: linear-gradient(var(--edge), var(--edge)) center / 2px 70% no-repeat;
-  }
-  .axles > div {
-    display: flex; gap: .18rem; margin-inline: .45rem;
-    background: linear-gradient(var(--edge), var(--edge)) center / 100% 2px no-repeat;
-  }
-  .axles span {
-    width: .7rem; height: 1.45rem; border-radius: .2rem; background: var(--ink);
-    box-shadow: inset 0 0 0 .18rem var(--ink), inset 0 0 0 .24rem var(--edge);
-  }
-  .axles :is(span + span):last-child { margin-left: auto; }
-  .dually > div:last-child { margin-inline: 0; }
-  .dually > div:last-child span:nth-child(3) { margin-left: auto; }
-  .dually > div:last-child span:last-child { margin-left: 0; }
-  .axles.bike { width: 2rem; }
-  .axles.bike > div { justify-content: center; background: none; }
-  .wheel-detail { grid-template-columns: 1fr 1.5fr auto; align-items: start; font-size: var(--small); }
-  .wheel-detail, .stored-set { border-top: 1px solid var(--line); padding-top: var(--gap); }
-  .wheel-detail + .wheel-detail { margin-top: var(--gap); }
-  .wheel-detail > :where(:first-child) strong { text-transform: capitalize; }
-  .wheel-editor { width: min(41rem, calc(100% - 1.5rem)); }
-  .wheel-editor .fields { gap: var(--gap); }
-  :is(.wheel-details, .wheel-editor) .disclosure {
-    display: flex; align-items: center; gap: var(--gap); min-height: var(--touch); padding-inline: .15rem;
-  }
-  .wheel-details .disclosure { font-size: var(--small); }
-  .wheel-current > details { border-top: 1px solid var(--line); }
-  @media (max-width: 42rem) {
-    .wheel-summary, .wheel-detail { grid-template-columns: 1fr; }
-    .wheel-detail { gap: var(--tight); }
-    .wheel-spec { flex-direction: row-reverse; justify-content: space-between; }
-    .wheel-spec .axles { width: 4rem; }
-  }
+  .subject .related-services { border-top: 1px solid var(--line); padding-top: var(--space); gap: var(--gap); }
   .credit {
     display: grid; align-items: center; grid-template-columns: 1fr minmax(0, 40%); gap: var(--gap);
     text-decoration: none; font-size: var(--label); font-variant-numeric: tabular-nums;

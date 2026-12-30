@@ -264,6 +264,7 @@ async function checkProjection() {
   await visible('.service-row[open] a[href^="/app/work/"]');
   if (await evaluate('scrollY')) throw new Error('Selecting a visible service scrolled the dashboard');
   await text('.service-row[open]', 'Every 6 months');
+  await text('.related-services h3', 'Related services');
   await text('.credits', 'Replaced filter');
   await checkPage('credited oil service');
   await press('Tab', 9);
@@ -307,6 +308,39 @@ async function checkProjection() {
   await visible('#outlook:focus');
   await text('#outlook', 'Projection');
   await click('#end-projection');
+}
+
+async function checkWheelServices() {
+  // Neither service has a reminder or a matching wheel change. The shared
+  // symbol places them together without using balancing as a mounting date.
+  const visit = await evaluate(`import('/app/shell.js').then(async ({creator}) => {
+    const vehicle_id = location.pathname.split('/').pop();
+    const service = creator('services');
+    const mount = await service({name: 'Mount track tires', indicator: 'tires'});
+    const balance = await service({name: 'Balance track wheels', indicator: 'tires'});
+    const complete = (completed_on, service_id, notes) => creator('work-records')({
+      vehicle_id, completed_on, summary: 'Track preparation', provider_kind: 'in_house', services: [{service_id, notes}]
+    });
+    await complete('2025-01-01', mount, 'Rear pair');
+    await complete('2025-01-10', balance, 'All wheels');
+    return complete('2025-02-01', mount, 'Front pair');
+  })`);
+  await click('.lamp[data-key=tires][href="#lamp=wheels"]');
+  await text('#subject .row:has(a[href$="kind=wheels"])', 'Wheel changes');
+  await text('#subject .activity-list ~ .related-services:last-child h3', 'Related services');
+  await text('.credits .interval', '31 days');
+  await text('.credits', 'Balance track wheels');
+  if (await evaluate(`document.querySelectorAll('.credits a').length !== 3 ||
+    document.querySelectorAll('.credits .interval-bar').length !== 1`)) {
+    throw new Error('Related services mixed symbols or measured an interval across different services');
+  }
+  await checkPage('related wheel services');
+  await click('.credits a[href="/app/work/' + visit + '"]');
+  await text('#work-title', 'Track preparation');
+  await text('#work-services', 'Front pair');
+  await evaluate('history.back()');
+  await visible('.lamp[data-key=tires][aria-current=page]');
+  await text('.credits', 'Front pair');
 }
 
 async function checkChangedInterval() {
@@ -723,4 +757,5 @@ await run(async () => {
   await call('Page.removeScriptToEvaluateOnNewDocument', {identifier: unavailable.identifier});
   await text('#switcher .thumb', 'Te');
   await checkBannerStripes();
+  await checkWheelServices();
 });

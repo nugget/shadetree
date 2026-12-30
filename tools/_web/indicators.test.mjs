@@ -108,14 +108,14 @@ test('a custom lamp follows the scheduled service on this vehicle', () => {
   assert.equal(lamp.key, 'track');
   assert.equal(lamp.state, 'due');
   assert.equal(lamp.rules.length, 2);
-  for (const fixed of rows.filter(item => !item.png)) assert.equal(fixed.slug, fixed.key);
+  for (const fixed of rows.filter(item => !item.png)) assert.equal(fixed.slug, fixed.key === 'tires' ? 'wheels' : fixed.key);
   assert.equal(rows.find(lamp => lamp.key === 'service').state, 'due');
   assert.equal(lamps([], empty).some(lamp => lamp.key === 'track'), false);
 });
 
 test('custom links stay distinct from each other, fixed lamps and the optional wrench', () => {
   const cases = [
-    ['Air filter', 'air_filter-1'], ['WORK', 'work-1'], ['Registration', 'registration-1'],
+    ['Wheels', 'wheels-1'], ['Air filter', 'air_filter-1'], ['WORK', 'work-1'], ['Registration', 'registration-1'],
     ['Squawk', 'squawk-1'], ['Service', 'service-1'], ['⚙️', 'custom'],
     ['Inspect & clean', 'inspect_clean-1'], ['Inspect / clean', 'inspect_clean-2'],
     ['Inspect & clean', 'inspect_clean-3'], ['Inspect-clean 1', 'inspect_clean_1'],

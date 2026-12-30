@@ -259,13 +259,14 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
       if ((link.dataset.key || 'configuration') === selected) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    const label = group?.label || {all: 'All services', configuration: 'Configuration', files: 'Original files'}[selected];
+    const label = selected === 'tires' ? 'Wheels and tires' : group?.label || {all: 'All services', configuration: 'Configuration', files: 'Original files'}[selected];
     $('.service-selection').hidden = !selected;
     $('#service-title').textContent = label || '';
     document.title = selected ? label + ' · ' + title : title;
     const rules = rows && (selected === 'all' ? rows : group?.rules);
     setup.hidden = !rules || !canEdit(role) || !projection.hidden || !view.coverage_status;
-    serviceRows(rules, !!group);
+    setup.textContent = selected === 'tires' ? 'Service setup' : 'Set up';
+    serviceRows(selected === 'tires' && !rules?.length ? null : rules, !!group);
     $('.vehicle-activity').classList.toggle('detail-view', !!selected);
     $('.history-column').hidden = $('.overview-records').hidden = $('.lamp-tools').hidden = !!selected;
     $('#open-work').hidden = !view.open_work_count || !!selected && selected !== 'work';

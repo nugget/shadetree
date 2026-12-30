@@ -1,8 +1,8 @@
 import {activityRow} from './activity.js';
 import {fitment} from './wheels.js';
-import {calendar, count, meter, monthHeading, quantity} from './format.js';
-import {serviceIntervals} from './indicators.js';
-import {field, pagedList} from './records.js';
+import {calendar, monthHeading, quantity} from './format.js';
+import {field} from './records.js';
+import {relatedServices} from './related-services.js';
 import {element, read, sectionLoader} from './shell.js';
 
 const join = (...values) => values.filter(Boolean).join(' · ');
@@ -74,46 +74,6 @@ function configuration(container, id) {
   })();
 }
 
-function creditRow(credit) {
-  const row = element('a', null, 'credit');
-  row.href = '/app/work/' + credit.work_record_id;
-  const info = element('span');
-  info.append(element('strong', credit.service_name), element('small', join(calendar(credit.completed_on), meter(credit))));
-  if (credit.notes) info.append(element('small', credit.notes, 'entry'));
-  row.append(info, element('span', null, 'interval'));
-  return row;
-}
-
-function completed(container, id, key) {
-  const list = element('div', null, 'list credits');
-  const more = element('button', 'Show older services');
-  more.hidden = true;
-  const credits = [];
-  container.append(element('h3', 'Completed services'), list);
-  const status = statusLine(container);
-  container.append(more);
-  pagedList({
-    list, status, more, label: 'completed services', empty: 'No completed services recorded for this lamp.',
-    fetchPage: offset => read('vehicles/' + id + '/service-credits?lamp=' + key + '&offset=' + offset),
-    rows: data => data.credits.map(creditRow),
-    rendered(data) {
-      credits.push(...data.credits);
-      const intervals = serviceIntervals(credits, data.next_offset != null);
-      let longest = 0;
-      for (const span of intervals.values()) longest = Math.max(longest, span.days);
-      for (const [index, credit] of credits.entries()) {
-        const span = intervals.get(credit);
-        if (!span) continue;
-        const label = element('small', 'Since previous ' + credit.service_name);
-        const bar = element('span', null, 'interval-bar');
-        bar.style.width = 100 * span.days / longest + '%';
-        const value = join(count(span.days, 'day'), quantity(span.distance, credit.unit));
-        list.children[index].lastElementChild.replaceChildren(label, element('strong', value), bar);
-      }
-    }
-  })();
-}
-
 // Each load owns nodes inside this visit to a lamp. A late reply can
 // finish in the detached section without replacing the next lamp's data.
 export function instrument(container, vehicle, view, key, editor) {
@@ -137,6 +97,6 @@ export function instrument(container, vehicle, view, key, editor) {
       fitment(body, id, view.unit || vehicle.odometer_unit || 'mi', false, editor);
       recent(body, id, 'wheels', 'Wheel changes');
     }
-    completed(body, id, key);
+    relatedServices(body, id, key);
   }
 }

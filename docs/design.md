@@ -104,6 +104,8 @@ adds documented prior use to each tire's measured distance.
 record ownership, rim dimensions and preferred positions.
 [Initial wheel sets](../internal/database/migrations/0034_initial_wheel_sets.sql)
 give every retained vehicle without a set its own Road wheels.
+[Wheel service symbols](../internal/database/migrations/0035_wheel_service_symbols.sql)
+group unchanged starter services under the Wheels lamp.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -1535,6 +1537,9 @@ built-in key such as `oil`, `service` for the shared wrench, or the
 service UUID for a custom symbol. The filter runs before pagination and
 includes completed work even without an enabled schedule. Changing a
 symbol regroups the display while preserving the original credits.
+Service lamps share the browser's **Related services** list. The Wheels
+lamp uses `#lamp=wheels` in the browser and `lamp=tires` on the API.
+A visit in the list does not establish a mounting or an installation.
 
 The browser compares consecutive completions of the same service ID.
 It leaves intervals blank for ties on either completion day and waits
@@ -1788,6 +1793,20 @@ Check `elsewhere` before offering a stored set. Use open installations
 to identify what is fitted. A change can name a set while affecting only
 one position. The browser proposes a previous layout only when each wheel
 has a distinct last position and the layout still fits.
+
+`installed_on` starts the current position and tire pairing. Follow
+`fitted_since` and `fitted_change_id` for the start of continuous use
+of the rim here. A rotation or tire replacement keeps that start when
+the same change closes and reopens the rim's installation. Removal and
+later installation start a new period, even on the same day.
+`fitted_reading` and `fitted_unit` give the initial odometer when known.
+
+`known_miles` and `known_km` follow the mounted tire. `wheel_known_miles`
+and `wheel_known_km` follow the physical rim across retained vehicles and
+tire changes. Each total rounds once after adding measured periods.
+`incomplete` and `wheel_incomplete` flag missing distance independently.
+The inventory reports a common distance or a range across the set's
+current rims. Changing set membership preserves each rim's history.
 
 Members and administrators can POST to the same URL with the quoted
 equipment ETag in `If-Match` and a new `Idempotency-Key`. One operation

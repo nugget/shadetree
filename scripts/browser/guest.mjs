@@ -13,8 +13,8 @@ await run(async () => {
   }
   await checkPage('guest vehicle');
   await click('[data-key=tires]');
-  await text('.fitment', 'No stored wheel sets');
-  if (await evaluate('!!document.querySelector(".fitment [data-operation]")')) throw new Error('Guest offered wheel changes');
+  await text('.fitment', 'Wheel sets');
+  if (await evaluate('!!document.querySelector(".fitment [data-operation], .fitment .edit-wheel-set")')) throw new Error('Guest offered wheel changes');
   await click('#back-to-overview');
   await click('#schedule-link');
   await text('#rules', 'Brake inspection');

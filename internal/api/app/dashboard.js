@@ -259,7 +259,8 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
       if ((link.dataset.key || 'configuration') === selected) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    const label = selected === 'tires' ? 'Wheels and tires' : group?.label || {all: 'All services', configuration: 'Configuration', files: 'Original files'}[selected];
+    const label = selected === 'tires' ? 'Wheels and Tires' :
+      group?.label || {all: 'All services', configuration: 'Configuration', files: 'Original files'}[selected];
     $('.service-selection').hidden = !selected;
     $('#service-title').textContent = label || '';
     document.title = selected ? label + ' · ' + title : title;

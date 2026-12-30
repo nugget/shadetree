@@ -22,21 +22,32 @@ async function confirm(selector, value) {
   await text(selector, value);
 }
 
+async function firstSetup() {
+  await text(operation('setup'), 'Set up wheels');
+  if (await evaluate('document.querySelectorAll(".fitment button, .fitment a").length !== 1')) {
+    throw new Error('Competing wheel actions before first setup');
+  }
+}
+
 await run(async () => {
   await coupe();
-  const previous = await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
+  const {previous, first} = await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
     const vehicle_id = location.pathname.split('/').pop();
+    const equipment = await read('vehicles/' + vehicle_id + '/wheel-equipment');
     const {data} = await read('services');
     const service_id = data.entries.find(s => s.name === 'Tire Mounting').id;
-    return creator('work-records')({vehicle_id, completed_on:'2025-11-10', summary:'Earlier mounting',
+    const previous = await creator('work-records')({vehicle_id, completed_on:'2025-11-10', summary:'Earlier mounting',
       provider_kind:'in_house', services:[{service_id}]});
+    return {previous, first: equipment.data.sets[0].wheel_set_id};
   })`);
   await text('[data-key=tires]', 'Wheels');
   await click('[data-key=tires]');
-  await text('#service-title', 'Wheels and tires');
-  await text('.fitment', 'No current wheel');
+  await text('#service-title', 'Wheels and Tires');
+  if (!await evaluate('document.title.startsWith("Wheels and Tires · ")')) throw new Error('Wrong wheel page title');
+  await firstSetup();
   await text('.related-services a[href="/app/work/' + previous + '"]', 'Tire Mounting');
-  await evaluate(selector(operation('create')) + '.focus()');
+  await checkPage('first wheel setup');
+  await evaluate(selector(operation('setup')) + '.focus()');
   await press('Enter', 13);
   await visible(editor + '[open]');
   await change('set_name', 'Factory alloys');
@@ -55,9 +66,12 @@ await run(async () => {
   await click(save);
   await text(editor + ' [role=status]', 'Could not confirm');
   await click('#cancel-wheel');
-  await click(operation('create'));
+  await click(operation('setup'));
   await text(save, 'Retry save');
   await confirm('.wheel-current', '6 × Highway A/T');
+  await visible('.installed-set .edit-wheel-set[href$="/wheel-sets/' + first + '/edit"]');
+  await text(operation('create'), 'Add wheel set');
+  if (await evaluate('document.querySelectorAll(".wheel-set").length !== 1')) throw new Error('Setup created a second set');
   await text('#meter', '12,100 mi');
   await visible('.axles.dually');
   await text('.wheel-spec', 'Polished alloys');
@@ -134,6 +148,7 @@ await run(async () => {
   await checkPage('phone stored sets');
   await click('#configuration-link');
   await text('.fitment', 'No current wheel');
+  await text('.fitment a[href="#lamp=wheels"]', 'Wheels and Tires');
   if (await evaluate('!!document.querySelector(".fitment button[data-operation]")')) throw new Error('Configuration showed wheel actions');
 
   // New vehicles can start from a stored set without any installed positions.
@@ -141,14 +156,16 @@ await run(async () => {
     ['bike', 'Example bike', '120/70R17', '190/55R17'],
     ['car', 'Staggered coupe', '245/35R19', '305/30R19']
   ]) {
-    const id = await evaluate(`import('/app/shell.js').then(({creator}) => creator('vehicles')({
-      display_name: ${JSON.stringify(display)}, odometer_unit:'mi'
-    }))`);
+    const vehicle = {display_name: display, odometer_unit: 'mi'};
+    if (layout === 'car') vehicle.initial_wheel_set = {name: 'Factory wheels', description: 'Orange OEM'};
+    const id = await evaluate(`import('/app/shell.js').then(({creator}) => creator('vehicles')(${JSON.stringify(vehicle)}))`);
     await navigate(origin + '/app/vehicle/' + id + '#lamp=wheels');
     await text('#vehicle', display);
-    await text('.fitment', 'Set up Road wheels');
+    await firstSetup();
+    if (vehicle.initial_wheel_set) await text('.fitment', vehicle.initial_wheel_set.description);
     await click(operation('setup'));
-    if (await evaluate(selector(input('set_name')) + '.value') !== 'Road wheels') throw new Error('Lost initial set name');
+    const initial = vehicle.initial_wheel_set?.name || 'Road wheels';
+    if (await evaluate(selector(input('set_name')) + '.value') !== initial) throw new Error('Lost initial set name');
     await change('set_name', 'Road');
     await change('layout', layout);
     await change('location', 'stored');
@@ -164,6 +181,9 @@ await run(async () => {
     await change('tire_size', front);
     await change('rear_tire_size', rear);
     await confirm('.stored-set', 'Touring');
+    if (vehicle.initial_wheel_set) await text('.stored-set', vehicle.initial_wheel_set.description);
+    await visible('.stored-set .edit-wheel-set');
+    await visible(operation('create'));
     if (await evaluate('!!document.querySelector(".fitment [data-operation=setup]")')) throw new Error('Left an extra empty set');
     await click(operation('install'));
     await checkpoint(1, 0);

@@ -37,8 +37,8 @@ Only enable it if you can share the entire fleet with that audience.
   reports and driving restrictions. **Wheels** shows the installed set,
   when it went on and the mileage on its tires. Open a related service
   to see the original visit. Select the vehicle name to return to the overview.
-- **Manage wheel sets.** Every vehicle starts with a set. Fill in its
-  layout when you know it. [Swap street and track wheels](docs/install.md#managing-wheel-sets)
+- **Manage wheel sets.** Every vehicle starts with a set. Choose **Set up
+  wheels** to fill in its layout. [Swap street and track wheels](docs/install.md#managing-wheel-sets)
   with one date and odometer reading. Keep tires mounted in storage,
   replace the fronts or replace all the tires together. Choose two wheels,
   four, six with dual rears or a custom layout. Compare sizes and mileage

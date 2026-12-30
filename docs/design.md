@@ -1752,7 +1752,7 @@ recorded fields of every reminder with the original list. If a target,
 credit or other recorded field changes, it keeps the original warnings
 visible and asks the user to reload.
 
-## Wheels and tires
+## Wheels and Tires
 
 A **mounting** lasts from the time a tire goes onto a rim until it comes
 off that rim. An **installation** lasts while the assembly occupies one

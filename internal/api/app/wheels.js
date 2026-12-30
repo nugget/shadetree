@@ -227,10 +227,23 @@ export function fitment(container, id, unit, configuration, editor) {
     section.replaceChildren();
     if (configuration) {
       const heading = element('div', null, 'row');
-      const link = element('a', 'Wheels and tires');
+      const link = element('a', 'Wheels and Tires');
       link.href = '#lamp=wheels';
       heading.append(element('h3', 'Currently fitted'), link);
       section.append(heading);
+    }
+    // The vehicle's first set can exist before we know any of its rims.
+    // Complete that record in place, even if it has already been renamed.
+    if (edit && !data.wheels.length && (!inventory.length || inventory.length === 1 && inventory[0].empty)) {
+      const first = inventory[0];
+      const intro = element('div', null, 'set-heading');
+      const text = element('div');
+      text.append(element('h3', first?.set_name || 'First wheel set'));
+      if (first?.description) text.append(element('p', first.description));
+      text.append(element('small', 'Name the set, choose a layout and record any mounted tires.'));
+      intro.append(text, edit('create', 'Set up wheels', [], 'primary', first));
+      section.append(intro);
+      return section;
     }
     if (fitted.length) section.append(current(equipment, unit, edit));
     else section.append(element('p', 'No current wheel installations recorded.', 'muted'));

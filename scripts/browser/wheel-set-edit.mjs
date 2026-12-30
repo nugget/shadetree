@@ -18,7 +18,10 @@ async function blocked(message) {
 
 export async function checkWheelSetEdit() {
   const {vehicle, road} = await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
-    const vehicle = await creator('vehicles')({display_name: 'Set editor coupe'});
+    const vehicle = await creator('vehicles')({
+      display_name: 'Set editor coupe',
+      initial_wheel_set: {name: 'Road wheels', positions: ['left_front', 'right_front', 'left_rear', 'right_rear']}
+    });
     const {data} = await read('vehicles/' + vehicle + '/wheel-equipment');
     return {vehicle, road: data.sets[0].wheel_set_id};
   })`);

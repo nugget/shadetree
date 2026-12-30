@@ -616,7 +616,7 @@ renaming a service or changing which lamps share a name.
 - **Squawks** shows active reports and their history. Selecting the lamp
   opens a single active report automatically. A closed report can still
   restrict or ground the vehicle until someone releases the hold.
-- **Wheels** opens **Wheels and tires** at `#lamp=wheels`. Check the installed
+- **Wheels** opens **Wheels and Tires** at `#lamp=wheels`. Check the installed
   set, its installation date and the distance on its tires. Compare all sets
   by axle. Expand a set for positions, markings, measurements and tire files.
   Members and administrators can [manage wheel sets](#managing-wheel-sets).
@@ -734,11 +734,14 @@ The agent needs its own authenticated access.
 
 ### Managing wheel sets
 
-Open **Wheels** and choose **Set up Road wheels** to fill in the first
-set. Name it and add a description to help identify it in the garage.
-Use **Add wheel set** for another set, such as Track. Choose a motorcycle,
-car, dual rear wheels or custom positions. Enter diameter and width in
-inches and signed offset (ET) in millimeters. Leave unknown values blank.
+Open **Wheels** and choose **Set up wheels**. This fills in the first
+set saved with the vehicle. You can rename **Road wheels** and add a
+description to help identify the set in the garage. After setup, use
+**Edit** to change its details or **Add wheel set** for another set.
+
+Choose a motorcycle, car, dual rear wheels or custom positions. Enter
+diameter and width in inches and signed offset (ET) in millimeters.
+Leave unknown values blank.
 Enter sizes once or give the front and rear different sizes.
 Select **No tires recorded** for bare rims or unknown tires.
 A mounting date records when a tire went on the rim. It does not tell you

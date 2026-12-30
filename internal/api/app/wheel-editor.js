@@ -1,7 +1,7 @@
 import {count} from './format.js';
 import {onSave} from './forms.js';
 import {$, element, Notice, pageSignal, request, setStatus} from './shell.js';
-import {axle, destinations, label, layoutOf, layouts, positionHint, rimSize} from './wheel-layout.js';
+import {axle, destinations, label, layoutOf, layouts, positionHint, rimSize, tireModel} from './wheel-layout.js';
 
 function field(parent, name, title, options) {
   const input = element(options ? 'select' : 'input');
@@ -78,8 +78,7 @@ function newSet(parent, fitted, emptySet) {
   // clear a recorded value, which the create operation cannot do.
   if (emptySet?.description) show(description, false);
   if (emptySet?.acquired_on) show(acquired, false);
-  const location = field(fields, 'location', 'Location', fitted.length ?
-    {stored: 'In storage'} : {installed: 'On the vehicle', stored: 'In storage'});
+  const location = !fitted.length && field(fields, 'location', 'Location', {installed: 'On the vehicle', stored: 'In storage'});
   const layout = field(fields, 'layout', 'Wheel layout', {
     car: '4 · Car', dually: '6 · Dual rear wheels', bike: '2 · Motorcycle', custom: 'Custom positions'
   });
@@ -91,15 +90,16 @@ function newSet(parent, fitted, emptySet) {
     layout.value = layoutOf(current) || 'custom';
     custom.value = current.join(', ');
   }
-  const storageHint = element('small', 'The layout sets the count and sizes. Confirm positions when you install these wheels.');
+  const storageHint = element('small', 'This set goes into storage. You can change the positions when you install it.');
   parent.append(storageHint);
   const separate = check(parent, 'staggered', 'Different front and rear wheel sizes');
   const size = dimensions(parent, '');
   const rear = dimensions(parent, 'rear_');
+  const installed = () => location && location.value === 'installed';
   return {
-    installed: () => location.value === 'installed',
+    installed,
     update() {
-      storageHint.hidden = location.value !== 'stored';
+      storageHint.hidden = installed();
       show(custom, layout.value === 'custom');
       size.update(separate.checked ? 'Front wheels (optional)' : 'Wheel size (optional)');
       rear.update(separate.checked ? 'Rear wheels (optional)' : '');
@@ -121,11 +121,15 @@ function newSet(parent, fitted, emptySet) {
   };
 }
 
-function positionFields(parent, wheels, fitted) {
+function positionFields(parent, wheels, fitted, review) {
   const {positions, reuse} = destinations(wheels, fitted);
+  // A count-based suggestion needs review. A matching saved layout is
+  // usable even before the set has an installation history.
+  const known = wheels.every((w, i) => positions[i] && positions[i] === positionHint(w));
   const box = element('details');
-  box.open = !reuse || new Set(fitted.map(w => w.wheel_set_id)).size > 1;
-  box.append(element('summary', reuse ? 'Use last positions' : 'Check wheel positions', 'disclosure'));
+  box.open = review || !known;
+  const title = box.open ? 'Check wheel positions' : reuse ? 'Use last positions' : 'Use saved positions';
+  box.append(element('summary', title, 'disclosure'));
   parent.append(box);
   const fields = group(box);
   const choices = fitted.length ? Object.fromEntries(positions.map(p => [p, label(p)])) : null;
@@ -136,7 +140,60 @@ function positionFields(parent, wheels, fitted) {
     input.oninvalid = () => { box.open = true; };
     return input;
   });
-  return () => inputs.map(input => input.value.trim().toLowerCase().replaceAll(' ', '_'));
+  return () => {
+    const order = inputs.map(input => input.value.trim().toLowerCase().replaceAll(' ', '_'));
+    if (new Set(order).size !== order.length) {
+      box.open = true;
+      throw new Notice('Choose a different position for each wheel.');
+    }
+    return wheels.map((w, i) => ({wheel_id: w.wheel_id, position: order[i]}));
+  };
+}
+
+function setDescription(set) {
+  const models = new Set(set.wheels.filter(w => w.tire_id).map(tireModel));
+  return [set.description, ...models].filter(Boolean).join(' · ');
+}
+
+function installFields(parent, {candidates, fitted, installed, name}) {
+  const sets = group(parent);
+  const incoming = element('div');
+  sets.append(incoming);
+  let picker;
+  if (candidates.length > 1) {
+    const choices = Object.fromEntries(candidates.map(set => [set.wheel_set_id, set.set_name]));
+    picker = field(incoming, 'wheel_set_id', 'Onto the vehicle', choices);
+  } else {
+    incoming.append(element('small', 'Onto the vehicle'), element('strong', candidates[0].set_name));
+  }
+  const description = element('small');
+  incoming.append(description);
+  if (fitted.length) {
+    const outgoing = element('div');
+    outgoing.append(element('small', 'Into storage'), element('strong', name));
+    outgoing.append(element('small', installed ? setDescription(installed) :
+      [...new Set(fitted.map(w => w.set_name || w.wheel_name))].join(' · ')));
+    sets.append(outgoing);
+    parent.append(element('p', installed ? 'Both sets keep their tires.' : 'Each tire stays on its wheel.'));
+  }
+
+  // Rebuild just the incoming wheels, keeping the shared date and meter.
+  const layout = element('div');
+  parent.append(layout);
+  const mixed = new Set(fitted.map(w => w.wheel_set_id)).size > 1;
+  const confirm = mixed && check(parent, 'mixed', 'Replace every position in this mixed fitment');
+  if (confirm) confirm.required = true;
+  let items;
+  function choose() {
+    const set = picker ? candidates.find(s => s.wheel_set_id === picker.value) : candidates[0];
+    description.textContent = setDescription(set);
+    layout.replaceChildren();
+    items = positionFields(layout, set.wheels, fitted, fitted.length > 0 && !installed);
+    if (confirm) confirm.checked = false;
+  }
+  if (picker) picker.onchange = choose;
+  choose();
+  return () => items();
 }
 
 function tireFields(parent, operation, wheels) {
@@ -152,7 +209,16 @@ function tireFields(parent, operation, wheels) {
   name.required = true;
   const size = field(fields, 'tire_size', 'Tire size (optional)');
   const rear = field(fields, 'rear_tire_size', 'Rear tire size (optional)');
-  if (groupByEnd && new Set(wheels.map(w => w.tire_size)).size > 1) mode.value = 'split';
+  // Suggest a size only when all tires covered by the field agree.
+  if (replace) {
+    const sizes = end => new Set(wheels.filter((_, i) => !end || ends[i] === end).map(w => w.tire_size));
+    const common = values => values.size === 1 ? [...values][0] || '' : '';
+    if (groupByEnd && sizes().size > 1) {
+      mode.value = 'split';
+      size.value = common(sizes('front'));
+      rear.value = common(sizes('rear'));
+    } else size.value = common(sizes());
+  }
   // Stored rims may have never been on this vehicle. Let the owner
   // confirm each axle when mounting staggered tires for the first time.
   const confirmEnds = operation === 'mount' || replace && !wheels[0].position && !ends.every(Boolean);
@@ -192,7 +258,8 @@ function tireFields(parent, operation, wheels) {
   };
 }
 
-function operationFields(parent, {operation, wheels, fitted, name, unit, emptySet}, today) {
+function operationFields(parent, selection, today) {
+  const {operation, wheels, fitted, name, unit, emptySet} = selection;
   const create = operation === 'create';
   const install = operation === 'install';
   const replace = operation === 'replace';
@@ -202,28 +269,23 @@ function operationFields(parent, {operation, wheels, fitted, name, unit, emptySe
   const storedReplacement = replace && !wheels[0].position;
   const description = {
     create: 'Shared specifications apply to every wheel. Individual records keep each tire’s history.',
-    install: (fitted.length ? name + ' → ' : '') + target + '. ' +
-      (fitted.length ? 'All fitted wheels move to storage with their tires mounted.' : 'Install the mounted wheels.'),
     remove: 'Remove all fitted wheels. Their tires stay mounted and stop accumulating mileage.',
-    replace: storedReplacement ? 'Replace tires in storage. Mileage starts when the wheels go on the vehicle.' :
-      'Keep the fitted wheels. Each replacement tire starts its own mileage history.',
+    replace: storedReplacement ? 'The wheels stay in storage. Tire mileage starts when you install them.' :
+      'The wheels stay on the vehicle. Each new tire starts its own mileage history.',
     mount: 'Mount tires on the stored wheels. Mileage starts when they go on the vehicle.',
     dismount: 'Take the tires off the stored wheels. Their mileage and history remain available.'
   };
-  parent.append(element('p', description[operation]));
-  if (!create) {
+  if (!install) parent.append(element('p', description[operation]));
+  if (!create && !install) {
     const subject = remove || (replace && !storedReplacement) ? name : target;
-    parent.append(element('strong', subject + ' · ' + count(wheels.length, 'wheel')));
+    const location = replace && (storedReplacement ? 'In storage' : 'On the vehicle');
+    parent.append(element('strong', [subject, location, count(wheels.length, 'wheel')].filter(Boolean).join(' · ')));
   }
   const set = create && newSet(parent, fitted, emptySet);
-  const positions = install && positionFields(parent, wheels, fitted);
-  if (install && new Set(fitted.map(w => w.wheel_set_id)).size > 1) {
-    const confirm = check(parent, 'mixed', 'Replace every position in this mixed fitment');
-    confirm.required = true;
-  }
+  const installation = install && installFields(parent, selection);
   const tires = (create || replace || operation === 'mount') && tireFields(parent, operation, wheels);
   const retire = (replace || dismount) && check(parent, 'retire', 'Retire the removed tires');
-  const checkpoint = group(parent);
+  const checkpoint = group(parent, 'fields wheel-checkpoint');
   const day = field(checkpoint, 'performed_on', dismount ? 'Dismounted on' : create ? 'Installed on' : 'Change date');
   day.type = 'date';
   day.required = true;
@@ -248,15 +310,11 @@ function operationFields(parent, {operation, wheels, fitted, name, unit, emptySe
   parent.onchange = update;
   update();
   return () => {
-    const items = create ? set.rows() : wheels.map(w => ({wheel_id: w.wheel_id, position: positionHint(w)}));
+    const items = create ? set.rows() : install ? installation() :
+      wheels.map(w => ({wheel_id: w.wheel_id, position: positionHint(w)}));
     const value = {action: operation, items};
     if (create) set.apply(value);
     if (emptySet) value.wheel_set_id = emptySet.wheel_set_id;
-    if (install) {
-      const order = positions();
-      if (new Set(order).size !== order.length) throw new Notice('Choose a different position for each wheel.');
-      items.forEach((item, i) => { item.position = order[i]; });
-    }
     if (tires) tires.apply(value);
     if (!install && !create) {
       for (const item of value.items) delete item.position;
@@ -297,7 +355,7 @@ export function wheelEditor(view, refresh) {
         pending = null;
         fields.disabled = false;
         discard.hidden = true;
-        submit.textContent = 'Save';
+        submit.textContent = draft.submitLabel;
         throw error;
       }
       fields.disabled = true;
@@ -316,9 +374,10 @@ export function wheelEditor(view, refresh) {
       fields.disabled = false;
       discard.hidden = true;
       setStatus(status);
-      submit.textContent = 'Save';
+      const submitLabel = selection.operation === 'install' ? (selection.fitted.length ? 'Record swap' : 'Install wheels') : 'Save';
+      submit.textContent = submitLabel;
       $('#wheel-title').textContent = selection.title;
-      draft = {...selection, value: operationFields(fields, selection, view.as_of)};
+      draft = {...selection, submitLabel, value: operationFields(fields, selection, view.as_of)};
     }
     dialog.showModal();
   };

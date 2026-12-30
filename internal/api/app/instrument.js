@@ -82,7 +82,7 @@ export function instrument(container, vehicle, view, key, editor) {
   container.append(body);
   if (key === 'configuration') {
     configuration(body, id);
-    fitment(body, id, view.unit || vehicle.odometer_unit || 'mi', true);
+    fitment(body, vehicle, view.unit || vehicle.odometer_unit || 'mi', true);
   } else if (key === 'registration') {
     if (view.current_expires_on) body.append(element('p', 'Current coverage ends ' + calendar(view.current_expires_on)));
     if (view.remind_on) body.append(element('p', 'Reminder set for ' + calendar(view.remind_on)));
@@ -95,12 +95,11 @@ export function instrument(container, vehicle, view, key, editor) {
   } else {
     if (key === 'tires') {
       body.classList.add('wheel-page');
-      fitment(body, id, view.unit || vehicle.odometer_unit || 'mi', false, editor);
-      const changes = element('section', null, 'panel stack wheel-changes');
+      fitment(body, vehicle, view.unit || vehicle.odometer_unit || 'mi', false, editor);
+      const changes = element('section', null, 'stack wheel-changes');
       body.append(changes);
       recent(changes, id, 'wheels', 'Wheel changes');
     }
-    const services = relatedServices(body, id, key);
-    if (key === 'tires') services.classList.add('panel');
+    relatedServices(body, id, key);
   }
 }

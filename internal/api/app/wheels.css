@@ -9,49 +9,60 @@
 
   .subject .wheel-page { padding: 0; gap: var(--space); }
   .service-panel:has(.wheel-page) .service-selection h2 { font-size: 1.35rem; }
-  .wheel-page .panel { gap: var(--gap); }
-  .wheel-page .panel h3 { font-size: 1.1rem; letter-spacing: -.015em; }
-  .wheel-page .panel > .row { min-height: var(--touch); margin-block: -.5rem; }
-  .wheel-page .panel > .row a { display: inline-flex; align-items: center; min-height: var(--touch); }
+  .wheel-page :is(.wheel-sets, .wheel-changes, .related-services) {
+    border-top: 1px solid var(--edge); padding-top: var(--space); gap: var(--gap);
+  }
+  .wheel-page h3 { font-size: 1.1rem; letter-spacing: -.015em; }
+  .wheel-changes > .row { min-height: var(--touch); margin-block: -.5rem; }
+  .wheel-changes .activity-kind { display: none; }
+  @container (width >= 34rem) {
+    .wheel-changes .activity-row { grid-template-columns: 7rem 1fr auto .6rem; }
+  }
+  .wheel-changes > .row a, .edit-wheel-set { display: inline-flex; align-items: center; min-height: var(--touch); }
+  .wheel-page :where(.credit > :first-child) strong { text-decoration: underline; text-underline-offset: .18em; }
   .fitment { font-variant-numeric: tabular-nums; }
-  .wheel-current:not(.panel) { border-block: 1px solid var(--line); }
-  .wheel-summary, .wheel-detail {
-    display: grid; align-items: center; gap: var(--space);
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .wheel-summary { padding-block: var(--gap); }
-  .wheel-spec { display: flex; align-items: center; gap: var(--inset); }
-  .wheel-spec strong, .wheel-tires strong {
-    display: block; margin: .2rem 0; font-size: clamp(1.2rem, 3cqi, 1.55rem); letter-spacing: -.025em;
-  }
-  .wheel-spec p { margin-bottom: var(--tight); }
-  .wheel-tires { font-size: var(--label); }
-  .wheel-tires .actions { margin-top: var(--gap); }
   .fitment button, .edit-wheel-set { font-size: var(--small); }
-  .edit-wheel-set { display: inline-flex; min-height: var(--touch); align-items: center; padding-inline: .25rem; }
+  .fitment button:has(.icon) { display: inline-flex; align-items: center; gap: var(--tight); --icon-size: 1rem; }
+
+  .wheel-summary {
+    display: grid; grid-template-columns: 36% minmax(0, 1fr); gap: var(--space); align-items: center;
+    padding-block: var(--gap);
+  }
+  .wheel-summary:has(.wheel-spec:only-child) { grid-template-columns: 1fr; }
+  .wheel-spec h3 { font-size: var(--label); letter-spacing: normal; margin-bottom: .3rem; }
+  .wheel-spec strong {
+    display: block; margin-bottom: .15rem; font-size: clamp(1.35rem, 3cqi, 1.7rem); letter-spacing: -.025em;
+  }
+  .wheel-spec small { margin-top: var(--tight); }
+  .wheel-spec .primary { margin-top: var(--space); }
+  .tire-summary { display: flex; align-items: center; gap: var(--inset); }
+  .wheel-tires { flex: 1; }
+  .wheel-tires:has(.front) { display: grid; grid-template-rows: 1fr 1fr; min-height: 10rem; }
+  .wheel-tires > div { align-content: center; }
+  .wheel-tires > div + div { border-top: 1px solid var(--line); }
+  .tire-entry { padding-block: var(--gap); }
+  .tire-entry .row { gap: .2rem var(--gap); }
+  .tire-entry strong:first-child::first-letter { text-transform: uppercase; }
+  .tire-entry :where(strong + strong) { letter-spacing: -.015em; }
+  .tire-entry small { margin-top: .2rem; }
 
   .wheel-detail {
-    grid-template-columns: 1fr 1.5fr auto; align-items: start; font-size: var(--small);
+    display: grid; gap: var(--space); grid-template-columns: 1fr 1.5fr auto; font-size: var(--small);
     border-top: 1px solid var(--line); padding-top: var(--gap); margin-block: var(--gap);
   }
   .wheel-detail > :where(:first-child) strong { text-transform: capitalize; }
-
   .set-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; }
-  .wheel-sets { container-type: inline-size; }
   .wheel-inventory {
     width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left;
     font-size: var(--small); line-height: 1.55;
   }
-  .wheel-inventory :is(th, td) { text-align: inherit; vertical-align: top; padding: var(--gap) .5rem; font-weight: 400; }
-  .wheel-inventory thead th {
-    background: var(--subtle); font-weight: var(--medium); font-size: var(--meta-size); color: var(--quiet);
-    padding-block: var(--tight); border-block: 1px solid var(--line);
-  }
-  .wheel-inventory thead th:first-child { width: 18%; }
-  .wheel-inventory thead th:nth-child(2) { width: 27%; }
-  .wheel-inventory thead th:nth-child(3) { width: 18%; }
-  .wheel-inventory thead th:nth-child(5) { width: 17%; text-align: right; }
-  .wheel-inventory tbody tr + tr { border-top: 1px solid var(--line); }
+  .wheel-inventory :is(th, td) { text-align: inherit; vertical-align: top; padding: var(--gap) var(--space) var(--gap) 0; font-weight: 400; }
+  .wheel-inventory :is(th, td):last-child { padding-right: 0; }
+  .wheel-inventory thead th { font-weight: var(--medium); font-size: var(--meta-size); color: var(--quiet); padding-block: 0 var(--tight); }
+  .wheel-inventory thead th:first-child { width: 21%; }
+  .wheel-inventory thead th:nth-child(2) { width: 28%; }
+  .wheel-inventory thead th:nth-child(4) { width: 9.25rem; }
+  .wheel-inventory tbody tr { border-top: 1px solid var(--line); }
   .wheel-set > :is(th, td) > strong { font-weight: var(--medium); }
   .wheel-set > th > strong, .fitment .set-toggle { font-size: var(--label); font-weight: var(--strong); }
   .fitment .set-toggle {
@@ -60,25 +71,29 @@
   }
   .set-toggle::after { flex: none; margin-right: .15rem; }
   .set-toggle[aria-expanded=true]::after { transform: rotate(45deg); }
+  .set-toggle:hover { text-decoration: underline; }
   .set-state, .axle-label { font-size: var(--meta-size); color: var(--quiet); }
+  .set-state { margin-top: .2rem; }
   .axle-label { display: inline-block; min-width: 2.85em; margin-right: .2rem; }
   .set-wheels .axle-label { min-width: 4.5em; }
+  .tire-line { display: flex; justify-content: space-between; gap: 0 var(--tight); flex-wrap: wrap; }
   .installed-set .set-state { font-weight: var(--strong); color: var(--ink); }
   .installed-set .set-state::before {
     content: ''; display: inline-block; width: .45rem; height: .45rem; border-radius: 50%;
     background: currentColor; margin-right: var(--tight); vertical-align: .08rem;
   }
-  .set-actions .actions { justify-content: end; gap: 0 var(--gap); }
-  .set-actions button { padding: .35rem .7rem; line-height: 1.3; }
-  .set-actions button:not(.primary) { background: transparent; border: 0; padding-inline: 0; }
-  .set-toggle:hover, .set-actions button:not(.primary):hover { text-decoration: underline; }
-  .set-actions .edit-wheel-set { padding-inline: 0; }
+  .wheel-set .set-actions { vertical-align: middle; text-align: right; }
+  .set-actions .actions { justify-content: end; gap: var(--tight); }
+  .set-actions small { font-size: var(--meta-size); margin-bottom: var(--tight); }
   .wheel-members { background: var(--subtle); }
+  .wheel-members .wheel-details { padding-inline: var(--gap); }
   .wheel-members .wheel-detail:last-child { margin-bottom: 0; }
-  .wheel-set .mobile-label { display: none; }
 
   .wheel-editor { width: min(41rem, calc(100% - 1.5rem)); }
   .wheel-editor .fields { gap: var(--gap); }
+  @media (min-width: 38rem) {
+    .wheel-checkpoint:has(label:last-child:not([hidden])) { grid-template-columns: 1fr 1fr 7.5rem; }
+  }
   .rim-dimensions { display: grid; gap: var(--gap); grid-template-columns: repeat(3, 1fr); align-items: end; }
   .rim-dimensions legend { font-size: var(--label); font-weight: var(--strong); margin-bottom: var(--gap); }
   :is(.wheel-details, .wheel-editor) .disclosure {
@@ -86,31 +101,44 @@
   }
   .wheel-details .disclosure { font-size: var(--small); }
   .wheel-current > details { border-top: 1px solid var(--line); }
-  .wheel-current.panel > details { margin-bottom: -.5rem; }
 
   @container (width < 46rem) {
     .wheel-summary, .wheel-detail { grid-template-columns: 1fr; }
+    .wheel-summary { gap: var(--gap); padding-block: 0; }
     .wheel-detail { gap: var(--tight); }
-    .wheel-spec { gap: var(--space); }
-    .wheel-spec .axles { width: 4.75rem; }
+    .wheel-spec:has(.primary) { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: var(--gap); }
+    .wheel-spec > * { grid-column: 1; }
+    .wheel-spec .primary { grid-area: 1 / 2 / 4; margin: 0; }
+    .wheel-spec small { grid-column: 1 / -1; }
+    .tire-summary { gap: var(--gap); }
+    .tire-summary .axles { width: 4.75rem; }
+    .wheel-tires:has(.front) { min-height: 8rem; }
+    .tire-entry { padding-block: var(--tight); }
+    .tire-entry strong { font-size: var(--small); }
+    .tire-entry small { font-size: var(--meta-size); }
   }
-
-  @container (42rem <= width < 54rem) {
-    .wheel-inventory, .wheel-inventory .set-actions :is(button, a) { font-size: var(--meta-size); }
-    .wheel-inventory :is(th, td) { padding-inline: .25rem; }
-    .set-actions .actions { column-gap: var(--tight); }
+  @container (40rem <= width < 55rem) {
+    .wheel-inventory, .wheel-inventory small { font-size: var(--meta-size); }
+    .wheel-inventory :is(th, td) { padding-right: var(--gap); }
     .axle-label { font-size: var(--caption); }
   }
-  @container (width < 42rem) {
+  @container (width < 40rem) {
     .wheel-inventory, .wheel-inventory tbody, .wheel-members, .wheel-members td { display: block; }
     .wheel-inventory thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .wheel-set { display: grid; gap: var(--gap); padding-block: var(--gap); }
-    .wheel-set:first-child { border-top: 1px solid var(--line); }
+    .wheel-set { display: grid; grid-template-columns: 1fr 1.2fr; gap: var(--gap); padding-block: var(--gap); }
     .wheel-inventory .wheel-set > :is(th, td) { padding: 0; }
-    .wheel-set > th { grid-column: 1 / -1; }
-    .wheel-set .mobile-label { display: block; font-size: var(--meta-size); color: var(--quiet); }
-    .wheel-set > td:not(.set-actions) { display: grid; grid-template-columns: 5rem 1fr; }
-    .wheel-set > td:not(.set-actions) > :not(.mobile-label) { grid-column: 2; }
-    .set-actions .actions { justify-content: start; column-gap: var(--space); }
+    .wheel-set > th { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--gap); }
+    .wheel-set > th small:not(.set-state) { order: 1; flex-basis: 100%; }
+    .set-state { margin-left: auto; }
+    .tire-line + .tire-line, .set-wheels div + div { margin-top: var(--tight); }
+    .wheel-set .set-actions { grid-column: 1 / -1; text-align: left; }
+    .set-actions:empty { display: none; }
+    .set-actions .actions { justify-content: start; }
+  }
+  @container (width < 26rem) {
+    .wheel-spec .primary .icon { display: none; }
+    .wheel-spec .primary { padding-inline: .6rem; }
+    .wheel-inventory { font-size: var(--meta-size); }
+    .axle-label, .set-wheels .axle-label { min-width: 0; }
   }
 }

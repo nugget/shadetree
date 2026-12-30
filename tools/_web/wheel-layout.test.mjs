@@ -47,6 +47,22 @@ test('a spare, a split set and a wheel elsewhere never become a complete stored 
   assert.deepEqual(equipmentGroups({sets: [], wheels: []}).inventory, []);
 });
 
+test('a vehicle can swap to a complete, mounted set in storage or install it on an empty vehicle', () => {
+  const sets = ['Road', 'Track', 'Winter', 'Bare', 'Split', 'Empty', 'Car'].map(wheel_set_id => ({wheel_set_id}));
+  const pair = id => layouts.bike.map((position, i) => ({
+    wheel_set_id: id, tire_mounting_id: id + i, preferred_position: position
+  }));
+  const stored = [...pair('Track'), ...pair('Winter'), ...pair('Bare'), ...pair('Split'), ...pair('Loan'),
+    ...layouts.car.map((preferred_position, i) => ({wheel_set_id: 'Car', preferred_position, tire_mounting_id: 'car' + i}))];
+  delete stored.find(w => w.wheel_set_id === 'Bare').tire_mounting_id;
+  stored.find(w => w.wheel_set_id === 'Split').elsewhere = true;
+  const choices = wheels => equipmentGroups({sets, wheels}).candidates.map(s => s.wheel_set_id);
+  const fitted = pair('Road').map(w => ({...w, position: w.preferred_position}));
+  assert.deepEqual(choices([...fitted, ...stored]), ['Track', 'Winter']);
+  assert.deepEqual(choices(stored), ['Track', 'Winter', 'Car']);
+  assert.deepEqual(choices(fitted), []);
+});
+
 test('inventory groups axle, wheel dimensions and tire markings independently of wear', () => {
   const wheel = {diameter_in: 18, width_in: 9.5, offset_mm: 0};
   assert.equal(rimSize(wheel), '18 × 9.5 in · ET 0');

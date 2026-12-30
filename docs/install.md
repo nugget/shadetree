@@ -617,7 +617,7 @@ renaming a service or changing which lamps share a name.
   opens a single active report automatically. A closed report can still
   restrict or ground the vehicle until someone releases the hold.
 - **Wheels** opens **Wheels and Tires** at `#lamp=wheels`. Check the installed
-  set, its installation date and the distance on its tires. Compare the
+  set, its installation date and tire mileage by axle. Compare the
   sets in one table. Wheel changes and related services follow the table.
   Members and administrators can [manage wheel sets](#managing-wheel-sets).
 - Service lamps show the schedule and deadlines. **Related services**
@@ -737,13 +737,14 @@ The agent needs its own authenticated access.
 Open **Wheels** and choose **Set up wheels**. This fills in the first
 set saved with the vehicle. You can rename **Road wheels** and add a
 description to help identify the set in the garage. After setup, use
-**Edit** to change its details or **Add wheel set** for another set.
+**Add wheel set** for another set.
 
 The **Wheel sets** table lists the installed set first. Each row shows
 one set, including any differences between the front and rear axles.
-Select a stored set's name to see individual wheels, markings, tire
-measurements and files. For the installed set, expand **Individual wheels
-and tires** under **On the vehicle**.
+Select any set's name to see individual rims, markings, tire measurements
+and files. The diagram shows the recorded layout for a motorcycle, a
+four-wheel vehicle or a truck with dual rear wheels. Custom layouts
+list the positions individually.
 
 Choose a motorcycle, car, dual rear wheels or custom positions. Enter
 diameter and width in inches and signed offset (ET) in millimeters.
@@ -758,24 +759,31 @@ date. Add other sets in storage. Use **Mount tires** to fit tires to stored
 wheels. If a rim has an earlier mounting, enter the new mounting date so
 the archive can check that the two periods do not overlap.
 
-- **Install** puts a mounted set on the vehicle and moves the
-  outgoing wheels to storage with their tires. Check positions on first use.
-  Shadetree proposes the last recorded positions when they still match.
-  **Remove wheels** takes all wheels off without installing replacements.
-- **Replace tires** keeps the rims and changes all tires, the fronts or
-  the rears. Replacing tires in storage needs no odometer reading. Select
-  a stored set's name to **Dismount tires**.
-  Retire the removed tires only if their service life has ended.
+- Choose **Swap wheels** on the vehicle. If several stored sets have
+  mounted tires and the right wheel count, choose the incoming set.
+  Check which set goes on and which goes into storage, enter the date
+  and optional odometer reading, then choose **Record swap**. Both sets
+  keep their tires. Shadetree uses the last or preferred positions when
+  they still match. Check the positions if the layout is uncertain.
+- Choose **Install wheels** when nothing is fitted. To leave the vehicle
+  on stands, select the installed set's name and choose **Remove without
+  replacement**.
+- **Replace tires** on a set's row changes all tires, the fronts or
+  the rears. Check the suggested sizes before saving. Replacing tires
+  in storage needs no odometer reading. Select a stored set's name to
+  **Dismount tires**. Retire the removed tires only if their service
+  life has ended.
 - Enter changes oldest first. One odometer reading at the change covers
   all affected positions. Leave it blank if unknown. Storage earns no
   mileage. A range shows different totals across the tires or rims. A
   partial total includes measured periods and any documented starting
   mileage for that tire. Driving 400 miles adds 400 miles to each wheel
   and tire. Replacing the tires keeps the wheels' installation date.
-- Choose **Edit** to change the name, description, acquisition date or
-  notes. Use **Retire set** after selling a set. Dismount tires you keep
-  first. Other mounted tires go with the wheels. Administrators can delete
-  an unused empty set. Active vehicles must keep at least one set.
+- Select a set's name and choose **Edit set** to change its name,
+  description, acquisition date or notes. Use **Retire set** after
+  selling a set. Dismount tires you keep first. Other mounted tires go
+  with the wheels. Administrators can delete an unused empty set.
+  Active vehicles must keep at least one set.
 - Record a performed service on the completed visit separately. A visit
   in **Related services** can predate the equipment records. Its symbol
   alone cannot identify the physical wheels or tires involved.

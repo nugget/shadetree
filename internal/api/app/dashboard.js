@@ -262,7 +262,6 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     const label = selected === 'tires' ? 'Wheels and Tires' :
       group?.label || {all: 'All services', configuration: 'Configuration', files: 'Original files'}[selected];
     $('.service-selection').hidden = !selected;
-    $('.service-panel').classList.toggle('panel', selected !== 'tires');
     $('#service-title').textContent = label || '';
     document.title = selected ? label + ' · ' + title : title;
     const rules = rows && (selected === 'all' ? rows : group?.rules);
@@ -405,7 +404,9 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   distance.oninput = months.oninput = adjust;
   toggle.onclick = () => switchProjection(projection.hidden);
   $('#end-projection').onclick = () => switchProjection(false);
-  $('#back-to-overview').onclick = () => navigate(home.href);
+  const overview = $('#back-to-overview');
+  overview.href = home.href;
+  overview.onclick = follow;
   if (canEdit(role)) {
     serviceSetup(vehicle, view, () => groups.find(item => item.key === selected), () => {
       toggle.disabled = true;

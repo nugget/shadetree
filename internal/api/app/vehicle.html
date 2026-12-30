@@ -97,7 +97,7 @@
         <div class="row">
           <h2 id="service-title" tabindex="-1"></h2>
           <div class="actions">
-            <button id="back-to-overview">Overview</button>
+            <a id="back-to-overview">Overview</a>
             <button id="manage-services" aria-haspopup="dialog" hidden>Set up</button>
           </div>
         </div>
@@ -178,6 +178,12 @@
 {{end}}
 
 {{define "wheel-diagrams"}}
+<template id="wheel-add">{{template "icon-add"}}</template>
+<template id="wheel-swap">
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 7h18l-5-5M21 17H3l5 5"/>
+  </svg>
+</template>
 <template id="wheel-diagrams">
   <svg class="axles car" viewBox="0 0 112 180" role="img" aria-label="Four wheels, two front and two rear">
     <path d="M56 4Q21 4 16 20Q12 34 15 55L18 78V104Q12 126 13 143L16 162Q18 176 56 176T96 162L99 143Q100 126 94 104V78L97 55Q100 34 96 20Q91 4 56 4Z"/>

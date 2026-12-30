@@ -121,11 +121,13 @@
   .lamp-tools { justify-content: space-between; gap: var(--tight); border-top: 1px solid var(--line); padding-top: var(--tight); }
   .lamp-tools a, .recent .section-link { display: inline-flex; align-items: center; min-height: var(--touch); }
   .lamp-tools a, .subject :where(.row) a { font-size: var(--small); }
-  .lamp-tools button, .projection button, .service-panel .row button {
+  .lamp-tools button, .projection button {
     background: transparent; color: var(--ink); border: 0; padding: .45rem .2rem;
     min-height: var(--touch); font-size: var(--small); font-weight: var(--strong);
   }
-  .lamp-tools button:hover, .projection button:hover, .service-panel .row button:hover { text-decoration: underline; }
+  .lamp-tools button:hover, .projection button:hover { text-decoration: underline; }
+  .service-selection > .row button { font-size: var(--small); }
+  .service-selection > :where(.row) a { display: inline-flex; align-items: center; min-height: var(--touch); }
   .service-panel :where(.row) a, .recent .section-link { font-size: var(--small); }
   .projection { gap: var(--gap); }
   .projection strong { font-size: var(--small); font-variant-numeric: tabular-nums; }
@@ -139,8 +141,7 @@
   .subject .record-fields { grid-template-columns: minmax(5rem, 32%) 1fr; padding: 0; }
   .subject .fields { align-items: start; }
   .subject .timeline-page { gap: var(--gap); }
-  .subject .related-services { gap: var(--gap); }
-  .subject .related-services:not(.panel) { border-top: 1px solid var(--line); padding-top: var(--space); }
+  .subject .related-services { gap: var(--gap); border-top: 1px solid var(--line); padding-top: var(--space); }
   .credit {
     display: grid; align-items: center; grid-template-columns: 1fr minmax(0, 40%); gap: var(--gap);
     text-decoration: none; font-size: var(--label); font-variant-numeric: tabular-nums;

@@ -32,7 +32,14 @@ export function equipmentGroups({wheels, sets}) {
   const name = installed?.set_name || (fitted.some(w => w.wheel_set_id) ? 'Mixed fitment' : 'Individual wheels');
   const inventory = [...groups.values()].filter(set => set !== installed);
   if (installed) inventory.unshift(installed);
-  return {name, installed, fitted, inventory};
+  for (const set of inventory) {
+    set.stored = set.wheels.length > 0 && set.wheels.every(w => !w.position && !w.elsewhere);
+  }
+  // A swap takes every mounted wheel in one stored set and covers every
+  // fitted position. The editor checks the mapping for the selected set.
+  const candidates = inventory.filter(set => set.owned && set.stored &&
+    (!fitted.length || set.wheels.length === fitted.length) && set.wheels.every(w => w.tire_mounting_id));
+  return {name, installed, fitted, inventory, candidates};
 }
 
 export const positionHint = w => w.position || w.last_position || w.preferred_position;

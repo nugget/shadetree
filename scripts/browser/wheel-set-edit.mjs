@@ -1,11 +1,12 @@
 import {checkPage, click, evaluate, input, interceptOnce, navigate, origin, press, selector, text, until, visible} from './driver.mjs';
 
-const edit = id => '.edit-wheel-set[href$="/wheel-sets/' + id + '/edit"]';
+const toggle = id => '.wheel-set[data-set-id="' + id + '"] .set-toggle';
 const field = name => '#wheel-set-editor [name=' + name + ']';
 const record = id => evaluate(`import('/app/shell.js').then(async ({read}) => (await read('wheel-sets/${id}')).data)`);
 
 async function open(id) {
-  await click(edit(id));
+  await click(toggle(id));
+  await click('.wheel-members .edit-wheel-set[href$="/wheel-sets/' + id + '/edit"]');
   await visible(field('name'));
 }
 
@@ -39,7 +40,7 @@ export async function checkWheelSetEdit() {
   await text('#set-status', 'Could not confirm');
   await text('#save-set', 'Retry save');
   await click('#save-set');
-  await visible(edit(road));
+  await visible(toggle(road));
   if (await evaluate('location.href') !== inventory) throw new Error('Wheel editor lost its vehicle or lamp');
   const saved = await record(road);
   if (saved.vehicle_id !== vehicle || saved.name !== 'Factory wheels' || saved.description !== 'Orange OEM' ||
@@ -64,10 +65,12 @@ export async function checkWheelSetEdit() {
   await click('#save-set');
   await text('#set-status', 'changed');
   await click('#cancel-set');
-  await visible(edit(road));
+  await visible(toggle(road));
   const latest = await record(road);
   if (latest.name !== saved.name || latest.notes !== 'Concurrent edit') throw new Error('Overwrote a concurrent wheel set edit');
 
+  await text('.wheel-tires', 'left front');
+  if (await evaluate('!!document.querySelector(".wheel-current .axles")')) throw new Error('Guessed a layout from one fitted wheel');
   await open(track);
   await blocked('Remove all wheels');
   await evaluate(`import('/app/shell.js').then(({creator}) => creator('wheel-changes')({
@@ -86,9 +89,9 @@ export async function checkWheelSetEdit() {
   await input('#retirement [name=disposed_on]', '2025-02-04');
   await input('#retirement [name=disposition]', 'Sold');
   await click('#confirm-retirement');
-  await visible(edit(road));
+  await visible(toggle(road));
   const sold = await record(track);
-  if (sold.disposed_on !== '2025-02-04' || sold.disposition !== 'Sold' || await evaluate('!!' + selector(edit(track)))) {
+  if (sold.disposed_on !== '2025-02-04' || sold.disposition !== 'Sold' || await evaluate('!!' + selector(toggle(track)))) {
     throw new Error('Wheel set retirement');
   }
   if (await evaluate(`import('/app/shell.js').then(async ({read}) =>
@@ -96,6 +99,6 @@ export async function checkWheelSetEdit() {
 
   await open(unused);
   await click('#delete-set');
-  await visible(edit(road));
-  if (await evaluate('!!' + selector(edit(unused)))) throw new Error('Unused set still in inventory');
+  await visible(toggle(road));
+  if (await evaluate('!!' + selector(toggle(unused)))) throw new Error('Unused set still in inventory');
 }

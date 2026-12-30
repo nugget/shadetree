@@ -1791,8 +1791,12 @@ The original size marking stays separate and is never parsed into dimensions.
 fitted sets. An `empty` set has no retained rims, even retired ones.
 Check `elsewhere` before offering a stored set. Use open installations
 to identify what is fitted. A change can name a set while affecting only
-one position. The browser proposes a previous layout only when each wheel
-has a distinct last position and the layout still fits.
+one position. The browser offers a swap only for a stored set with
+mounted tires on every wheel and the same number of wheels as the
+current installation. It uses the last or preferred positions when
+they are distinct and cover the current layout. Otherwise it opens
+the position fields for review. A change without notes can use the
+explicitly linked incoming set's name as its activity heading.
 
 `installed_on` starts the current position and tire pairing. Follow
 `fitted_since` and `fitted_change_id` for the start of continuous use

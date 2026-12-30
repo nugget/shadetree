@@ -6,6 +6,8 @@ const editor = '#wheel-editor';
 const input = name => editor + ' [name=' + name + ']';
 const operation = name => '.fitment [data-operation=' + name + ']';
 const save = editor + ' .primary';
+const frontTires = '.wheel-tires .front';
+const rearTires = '.wheel-tires .rear';
 
 async function change(name, value) {
   await fill(input(name), value);
@@ -69,8 +71,8 @@ await run(async () => {
   await click('#cancel-wheel');
   await click(operation('setup'));
   await text(save, 'Retry save');
-  await confirm('.wheel-current', '6 × Highway A/T');
-  await visible('.installed-set .edit-wheel-set[href$="/wheel-sets/' + first + '/edit"]');
+  await confirm(frontTires, 'Highway A/T');
+  await text(rearTires, 'Highway A/T');
   await text(operation('create'), 'Add wheel set');
   if (await evaluate('document.querySelectorAll(".wheel-set").length !== 1')) throw new Error('Setup created a second set');
   await text('#meter', '12,100 mi');
@@ -80,10 +82,11 @@ await run(async () => {
   await text('.installed-set th', 'Factory alloys');
   await text('.installed-set .set-wheels', '17 × 6.5 in · ET 0');
   await text('.installed-set .set-wheels', 'Rear × 4');
-  if (await evaluate('document.querySelectorAll(".axles .tread").length !== 6 || !!document.querySelector(".installed-set [data-operation=install]")')) {
+  if (await evaluate('document.querySelectorAll(".axles .tread").length !== 6 || !!document.querySelector(".fitment [data-operation=install]")')) {
     throw new Error('Incorrect dually installation');
   }
-  await click('.wheel-current summary');
+  await click('.installed-set .set-toggle');
+  await visible('.wheel-members .edit-wheel-set[href$="/wheel-sets/' + first + '/edit"]');
   await text('.wheel-details', 'right rear outer');
   await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
     const vehicle_id = location.pathname.split('/').pop();
@@ -101,18 +104,26 @@ await run(async () => {
   await checkPage('fitted dually');
   await click(operation('create'));
   await change('set_name', 'Snow wheels');
+  if (await evaluate('!!' + selector(input('location')))) throw new Error('Offered a location picker for storage only');
   if (await evaluate(selector(input('layout')) + '.value') !== 'dually') throw new Error('Lost the current wheel layout');
   await confirm('.stored-set', 'No tires recorded');
+  if (await evaluate('!!' + selector(operation('install')))) throw new Error('Offered to swap onto bare rims');
   await click(operation('mount'));
   await change('tire_name', 'Winter tire');
   await confirm('.stored-set', 'Winter tire');
+  await text(operation('install'), 'Swap wheels');
   await click(operation('install'));
+  await text(editor, 'Use saved positions');
+  await text(editor, 'Highway A/T');
+  await text(editor, 'Winter tire');
+  await text(save, 'Record swap');
   await checkpoint(2, 12500);
   await checkPage('swap sets');
   await confirm('.wheel-current', 'Snow wheels');
-  await text('.stored-set .set-mileage', '400 mi per tire');
-  await text('.stored-set .set-mileage', '400 mi per wheel');
-  await checkWheelTable();
+  await text('.wheel-changes .activity-label', 'Snow wheels');
+  await text('.stored-set .set-tires', '400 mi per tire');
+  await text('.stored-set .set-wheels', '400 mi per wheel');
+  await checkWheelTable(change);
   await phone();
   await checkPage('phone wheel storage');
   const swap = operation('install');
@@ -124,22 +135,25 @@ await run(async () => {
   await text(editor, 'Use last positions');
   await checkpoint(3, 12900);
   await confirm('.wheel-current', 'Factory alloys');
-  await click(operation('replace'));
+  await click('.installed-set [data-operation=replace]');
   await change('scope', 'front');
   await change('tire_name', 'New front');
   await checkpoint(4, 13000);
   await checkPage('phone replace front tires');
-  await confirm('.wheel-current', '2 × New front');
-  await text('.wheel-current', '4 × Highway');
-  await text('.wheel-current', 'partial');
+  await confirm(frontTires, 'New front');
+  await text(frontTires, 'Mileage unknown');
+  await text(rearTires, 'Highway A/T');
+  await text(rearTires, '500 mi per tire');
   await text('.wheel-spec', 'Installed Jan 3, 2026 · 12,900 mi');
-  await text('.installed-set .set-mileage', '500 mi recorded per wheel · partial');
+  await text('.installed-set .set-wheels', '500 mi recorded per wheel · partial');
+  const installed = await evaluate(selector('.wheel-current') + '.innerText');
   await click('.stored-set [data-operation=replace]');
   if (await evaluate(selector(input('reading')) + '.getClientRects().length')) throw new Error('Stored tires requested odometer');
   await change('performed_on', '2026-01-04');
   await change('tire_name', 'New snow tires');
   await confirm('.stored-set', 'New snow tires');
-  await text('.stored-set .set-mileage', '400 mi per wheel');
+  await text('.stored-set .set-wheels', '400 mi per wheel');
+  if (await evaluate(selector('.wheel-current') + '.innerText') !== installed) throw new Error('Stored replacement changed the fitted set');
   await click('.stored-set .set-toggle');
   await text('.wheel-members', 'New snow tires');
   await checkPage('phone stored wheel details');
@@ -149,6 +163,7 @@ await run(async () => {
   await click(operation('dismount'));
   await change('performed_on', '2026-01-04');
   await confirm('.stored-set', 'No tires recorded');
+  await click('.installed-set .set-toggle');
   await click(operation('remove'));
   await checkpoint(5, 13500);
   await confirm('.fitment', 'No current wheel');
@@ -189,14 +204,16 @@ await run(async () => {
     await change('rear_tire_size', rear);
     await confirm('.stored-set', 'Touring');
     if (vehicle.initial_wheel_set) await text('.stored-set', vehicle.initial_wheel_set.description);
-    await visible('.stored-set .edit-wheel-set');
+    await visible('.stored-set .set-toggle');
     await visible(operation('create'));
     if (await evaluate('!!document.querySelector(".fitment [data-operation=setup]")')) throw new Error('Left an extra empty set');
+    await text(operation('install'), 'Install wheels');
     await click(operation('install'));
+    await text(save, 'Install wheels');
     await checkpoint(1, 0);
     await change('unit', 'km');
-    await confirm('.wheel-current', front + ' · front');
-    await text('.wheel-current', rear + ' · rear');
+    await confirm(frontTires, front);
+    await text(rearTires, rear);
     await text('#meter', '0 km');
     await visible('.axles.' + layout);
     const number = await evaluate('document.querySelectorAll(".axles .tread").length');
@@ -207,8 +224,8 @@ await run(async () => {
     await click(operation('replace'));
     if (await evaluate(selector(input('unit')) + '.value') !== 'km') throw new Error('Stale odometer unit');
     await change('tire_name', 'Replacement');
-    await change('tire_size', front);
-    await change('rear_tire_size', rear);
+    if (await evaluate(selector(input('tire_size')) + '.value') !== front ||
+        await evaluate(selector(input('rear_tire_size')) + '.value') !== rear) throw new Error('Lost staggered tire sizes');
     await change('scope', 'front');
     await visible(input('tire_size'));
     if (await evaluate(selector(input('rear_tire_size')) + '.getClientRects().length')) throw new Error('Rear size shown for front only');
@@ -216,8 +233,10 @@ await run(async () => {
     await visible(input('rear_tire_size'));
     if (await evaluate(selector(input('tire_size')) + '.getClientRects().length')) throw new Error('Front size shown for rear only');
     await checkpoint(2, 100);
-    await confirm('.wheel-current', 'Replacement · ' + rear + ' · rear');
-    await text('.wheel-current', 'Touring · ' + front + ' · front');
+    await confirm(rearTires, 'Replacement · ' + rear);
+    await text(frontTires, 'Touring · ' + front);
+    await text(frontTires, layout === 'bike' ? '100 km on tire' : '100 km per tire');
+    await text(rearTires, 'Mileage unknown');
   }
   await checkWheelSetEdit();
 });

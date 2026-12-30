@@ -10,7 +10,7 @@ func decimalSchema(t *testing.T, name string) map[string]any {
 	switch name {
 	case "value":
 		return map[string]any{"type": "number", "description": "Exact decimal in the original unit. Keep the recorded precision, including zeros."}
-	case "known_km", "known_miles", "recorded_total", "fuel_total", "work_total", "registration_total", "expense_total":
+	case "wheel_known_km", "wheel_known_miles", "known_km", "known_miles", "recorded_total", "fuel_total", "work_total", "registration_total", "expense_total":
 		prop["minimum"] = 0
 	case "distance_km":
 		prop["minimum"], prop["multipleOf"] = 0, 0.0000000001
@@ -27,7 +27,7 @@ func decimalSchema(t *testing.T, name string) map[string]any {
 	case "offset_mm":
 		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = -10000, 10000
 		prop["description"] = "Signed wheel offset (ET) in millimeters. Zero is a known offset."
-	case "reading", "cost", "review_odometer", "amount", "distance_owned", "starting_distance":
+	case "fitted_reading", "reading", "cost", "review_odometer", "amount", "distance_owned", "starting_distance":
 		prop["minimum"], prop["exclusiveMaximum"] = 0, 10000000000
 		if name == "cost" {
 			prop["description"] = "Total paid in major units of the recorded currency."

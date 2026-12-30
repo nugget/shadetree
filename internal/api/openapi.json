@@ -1229,6 +1229,30 @@
           "elsewhere": {
             "type": "boolean"
           },
+          "fitted_change_id": {
+            "description": "Change that began the current uninterrupted use of this rim.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "fitted_reading": {
+            "description": "Odometer at the start of uninterrupted use, when recorded. Excludes synthetic readings.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "fitted_since": {
+            "description": "Start of uninterrupted use of this rim on this vehicle, including rotations and tire changes.",
+            "format": "date",
+            "type": "string"
+          },
+          "fitted_unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
           "incomplete": {
             "type": "boolean"
           },
@@ -1318,6 +1342,22 @@
             "format": "uuid",
             "type": "string"
           },
+          "wheel_incomplete": {
+            "description": "At least one period on this rim lacks a distance, or no installation is recorded.",
+            "type": "boolean"
+          },
+          "wheel_known_km": {
+            "description": "Distance recorded on this rim across vehicles and tire changes. Omitted without a measured period.",
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "wheel_known_miles": {
+            "description": "Distance recorded on this rim across vehicles and tire changes. Omitted without a measured period.",
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
           "wheel_name": {
             "type": "string"
           },
@@ -1340,7 +1380,8 @@
           "wheel_id",
           "wheel_name",
           "elsewhere",
-          "incomplete"
+          "incomplete",
+          "wheel_incomplete"
         ],
         "type": "object"
       },
@@ -24691,6 +24732,13 @@
                       "wheel_name": "Street 1",
                       "elsewhere": false,
                       "incomplete": true,
+                      "wheel_incomplete": false,
+                      "wheel_known_miles": 400,
+                      "wheel_known_km": 643.7376,
+                      "fitted_since": "2025-04-12",
+                      "fitted_change_id": "01947b6a-cb00-7000-8000-000000000085",
+                      "fitted_reading": 12000,
+                      "fitted_unit": "mi",
                       "position": "front",
                       "wheel_set_id": "01947b6a-cb00-7000-8000-000000000081",
                       "set_name": "Street",

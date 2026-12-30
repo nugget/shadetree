@@ -77,6 +77,16 @@ func wheelListSchema(t *testing.T, typ reflect.Type) map[string]any {
 
 func describeWheelField(typ reflect.Type, name string, prop map[string]any, direction schemaDirection) {
 	switch name {
+	case "wheel_known_miles", "wheel_known_km":
+		prop["description"] = "Distance recorded on this rim across vehicles and tire changes. Omitted without a measured period."
+	case "wheel_incomplete":
+		prop["description"] = "At least one period on this rim lacks a distance, or no installation is recorded."
+	case "fitted_since":
+		prop["description"] = "Start of uninterrupted use of this rim on this vehicle, including rotations and tire changes."
+	case "fitted_change_id":
+		prop["description"] = "Change that began the current uninterrupted use of this rim."
+	case "fitted_reading":
+		prop["description"] = "Odometer at the start of uninterrupted use, when recorded. Excludes synthetic readings."
 	case "initial_wheel_set":
 		prop["description"] = "Saved with the vehicle. Omit to create Road wheels without assuming a layout."
 	case "empty":
@@ -89,7 +99,7 @@ func describeWheelField(typ reflect.Type, name string, prop map[string]any, dire
 		prop["description"] = "End of ownership. Remove the rims from the vehicle first. Any tires still mounted go with them."
 	case "starting_distance":
 		prop["description"] = "Use before the first recorded installation. Supply the distance, unit and source together."
-	case "starting_distance_unit":
+	case "fitted_unit", "starting_distance_unit":
 		prop["enum"] = []any{"mi", "km"}
 	case "starting_distance_source":
 		prop["description"] = "Evidence for prior tire use, such as a previous owner's log."

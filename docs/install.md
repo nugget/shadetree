@@ -604,6 +604,28 @@ distance since acquisition when known. Choose **Configuration** to see
 identifiers, factory specifications, notes and the wheels and tires
 currently fitted.
 
+Choose **Add measurement** on the vehicle for a spot check, or under
+**This job** on a work record. Both save to the vehicle’s history.
+Check **Measured on** before saving older readings. The form starts
+with the workshop day and records a date only.
+
+- **Odometer** records miles or kilometers. Choose **Read directly** for
+  the dashboard or **From another source** for a reading from a report.
+  On a job, choose **Odometer in** or **Odometer out**. Each can be filled
+  once. Use the [API](design.md#work-records) to correct an existing link.
+- **Brake pad depth** starts with four wheel positions and millimeters.
+  Check the unit, enter only the positions measured and leave the others
+  blank. Use **Measuring point** for inner or outer pads. Save a separate
+  set for each point.
+- Choose another measurement type or **New measurement type…** for a
+  number with a unit or a yes/no check. A new type becomes available
+  across the workshop. A job’s results appear in **Measurements** and
+  **Activity**. Recording a measurement gives no service credit.
+
+If a save is interrupted, reopen **Add measurement** on the same page
+and choose **Retry measurement**. Discarding a retry leaves any saved
+reading or new measurement type in the archive.
+
 Select any lamp, even a dark one, for its own page. Choose another lamp to
 switch topics. Select the vehicle name or **Overview** to return. You can
 bookmark a lamp or use the browser's Back button. A custom lamp's link

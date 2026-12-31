@@ -17,6 +17,7 @@
     background: var(--glass); color: var(--digits);
   }
   .vehicle-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
+  .vehicle-actions .add-measurement { grid-column: 1 / -1; }
   .vehicle-actions:not(:has(> :not([hidden]))) { display: none; }
   .vehicle-actions :is(button, .button) {
     color: var(--digits); background: var(--lamp-hover); border-color: var(--action-border);
@@ -246,7 +247,9 @@
     main:has(.vehicle-page) { padding-top: var(--tight); }
     .vehicle-page { gap: var(--gap); }
     .fascia { grid-template-columns: 1fr; gap: 0; }
-    .vehicle-actions { width: 100%; gap: var(--tight); display: flex; }
+    .vehicle-actions { width: 100%; gap: var(--tight); grid-template-columns: repeat(6, 1fr); }
+    .vehicle-actions > :nth-child(-n+3) { grid-column: span 2; }
+    .vehicle-actions > :nth-child(n+4) { grid-column: span 3; }
     .fascia .vehicle-actions { padding: 0 0 .6rem; }
     .vehicle-actions :is(button, .button) {
       font-size: var(--small); padding-inline: .375rem; flex: auto; justify-content: center;

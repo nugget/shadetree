@@ -147,7 +147,7 @@ export async function read(path) {
 }
 
 // Keep the same receipt key when retrying an uncertain create.
-export function creator(path) {
+export function creator(path, version) {
   let last, key;
   return async value => {
     const body = JSON.stringify(value);
@@ -155,7 +155,7 @@ export function creator(path) {
       key = crypto.randomUUID();
       last = body;
     }
-    const response = await request(path, {method: 'POST', key, value});
+    const response = await request(path, {method: 'POST', key, value, version});
     return (await response.json()).id;
   };
 }

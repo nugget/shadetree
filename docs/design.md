@@ -1501,7 +1501,15 @@ Use `unknown` when the evidence omits the provider.
 ```
 
 Use `odometer_in_id` and `odometer_out_id` for existing readings on
-the vehicle. Either can be unknown. Keep `invoice_number` as printed,
+the vehicle. Either can be unknown. To record a new reading and fill
+an empty checkpoint in one transaction, POST the [odometer reading](#vehicle-and-odometer-records)
+with `checkpoint` set to `in` or `out` to `/work-records/{id}/odometer-readings`.
+Send the work record's ETag in `If-Match` and a new `Idempotency-Key`.
+An exact retry with the original headers and body returns the same
+reading ID. The job keeps its dates and service credits. Read the work
+record again for the next edit.
+
+Keep `invoice_number` as printed,
 including leading zeros. Record the owner’s total `cost` in the original
 `currency`, even when zero. `work_kind` and `expected` describe the
 overall visit. Attach invoices or photos using `work_record_id`.
@@ -1965,6 +1973,12 @@ Save the readings taken together in one set. A single spot check is a
 set of one. A later check gets its own set, even on the same day. Each
 URL below starts with `/api/v1`. Use the [usual creation key and version
 headers](#vehicle-profiles).
+
+The vehicle and work pages share **Add measurement**. Only the work
+page sends `work_record_id`. A wheel check sends one result per filled
+position. The browser preserves decimal digits, including trailing zeros.
+Creating a workshop metric and recording its first set use separate
+retry keys. The metric can remain even if the set fails validation.
 
 GET `/metrics` for the site's definitions, including inactive ones.
 POST `/metrics` with a `name`, optional `description` and `result_kind`

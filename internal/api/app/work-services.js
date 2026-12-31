@@ -112,7 +112,7 @@ function choices(job, services, reminders) {
 
 // The API orders services by ID and omits an empty list. Compare the
 // whole visit before accepting a new version after a lost response.
-function snapshot({services = [], ...visit}) {
+export function workSnapshot({services = [], ...visit}) {
   return JSON.stringify({...visit, services: services.toSorted((a, b) => a.service_id.localeCompare(b.service_id))});
 }
 
@@ -141,10 +141,10 @@ export function workServices(path, record, role) {
     services = entries;
     selected = choices(record.data, services, data.reminders);
     fields.hidden = false;
-    const original = snapshot({services: record.data.services});
+    const original = workSnapshot({services: record.data.services});
     fields.onchange = () => {
       const items = selected();
-      save.disabled = original === snapshot({services: items});
+      save.disabled = original === workSnapshot({services: items});
       $('#remove-service-notes').hidden = !record.data.services?.some(old =>
         old.notes && !items.some(item => item.service_id === old.service_id));
     };
@@ -187,12 +187,12 @@ export function workServices(path, record, role) {
     const current = await read(path);
     if (pageSignal.aborted) return;
     const attempted = pending;
-    if (snapshot(current.data) !== snapshot(attempted)) {
+    if (workSnapshot(current.data) !== workSnapshot(attempted)) {
       confirmation(null);
       if (current.version === record.version) throw new Notice('Services were not saved. Try again.');
       throw new Notice('This job changed. Reload and review it before saving.');
     }
-    record = current;
+    Object.assign(record, current);
     confirmation(null);
     dialog.close();
     refresh(services);

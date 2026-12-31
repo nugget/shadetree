@@ -109,6 +109,8 @@
   .row { justify-content: space-between; }
   .stack, .fields, .tiles { display: grid; gap: var(--space); }
   .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+  .measurement-editor .stack { gap: var(--gap); }
+  .measurement-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
   .tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
   .panel, dialog {
     color: inherit; background: var(--surface); padding: var(--inset);

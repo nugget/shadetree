@@ -8,6 +8,7 @@ await run(async () => {
   await checkPage('guest fleet');
   await coupe();
   await visible('.service-panel');
+  if (await evaluate('!document.querySelector("#add-measurement").hidden')) throw new Error('Guest offered vehicle measurements');
   if (await evaluate('document.querySelector("#write:not([hidden]), #attach:not([hidden]), #edit-vehicle:not([hidden]), #log-fillup:not([hidden]), #manage-services:not([hidden])") !== null')) {
     throw new Error('Guest offered a write');
   }
@@ -18,6 +19,7 @@ await run(async () => {
   await click('#subject a.activity-row');
   await text('#journal', 'View measurements');
   await text('#work-services', 'Oil and filter');
+  if (await evaluate('!document.querySelector("#add-measurement").hidden')) throw new Error('Guest offered job measurements');
   if (await evaluate('!document.querySelector("#edit-work-services").hidden')) throw new Error('Guest offered service edits');
   if (await evaluate('!document.querySelector("#post-update").hidden || !!document.querySelector("#journal [data-author]")')) {
     throw new Error('Guest offered a post or account picture');

@@ -3,6 +3,7 @@ import {coming, due, indicator, lampRows, lamps, missingHistory, sameReminders, 
 import {refreshWheelNames} from './activity.js';
 import {fileThumbnails} from './media.js';
 import {showMeter} from './overview.js';
+import {measurementEditor} from './measurement.js';
 import {wheelEditor} from './wheel-editor.js';
 import {workQueue} from './start-work.js';
 import {instrument} from './instrument.js';
@@ -231,7 +232,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
 
   // A checkpoint may change the display unit. Use the new meter for
   // mileage and the next change, even if the reminders load slowly.
-  const reloadMeter = sectionLoader($('#wheel-refresh'), 'odometer after wheel work',
+  const reloadMeter = sectionLoader($('#meter-refresh'), 'updated odometer',
     () => read('vehicles/' + vehicle.id + '/overview'), ({data}) => {
       for (const key of ['reading', 'unit', 'observed_on', 'as_of']) view[key] = data[key];
       showMeter(data);
@@ -239,15 +240,19 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
       load(null, true);
       return $('#meter');
     }, refreshEquipment);
-  const editor = canEdit(role) && wheelEditor(view, () => {
-    refreshWheelNames();
+  function meterChanged() {
     recentActivity();
+    if (!projection.hidden) switchProjection(false);
     toggle.disabled = true;
     if (selected === 'tires' || selected === 'configuration') {
       fileThumbnails.clear(subject);
       subject.replaceChildren();
     }
     reloadMeter();
+  }
+  const editor = canEdit(role) && wheelEditor(view, () => {
+    refreshWheelNames();
+    meterChanged();
   });
 
   function showSelection(refresh = false) {
@@ -413,6 +418,10 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   overview.href = home.href;
   overview.onclick = follow;
   if (canEdit(role)) {
+    measurementEditor(vehicle, {view, saved({reading}) {
+      if (reading) meterChanged();
+      else recentActivity();
+    }});
     serviceSetup(vehicle, view, () => groups.find(item => item.key === selected), () => {
       toggle.disabled = true;
       load();

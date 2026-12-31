@@ -26,9 +26,14 @@
   <div class="work-layout">
     <div class="stack work-main">
       <section class="panel stack work-summary">
-        <h2>This job</h2>
+        <div class="row">
+          <h2>This job</h2>
+          {{template "add-measurement"}}
+        </div>
+        {{template "measurement-editor"}}
         <p id="provider"></p>
         <dl class="job-facts" id="work-facts"></dl>
+        <p role="status" id="checkpoint-status"></p>
         <p class="entry" id="work-notes" hidden></p>
         <div class="row">
           <h3>Services performed</h3>

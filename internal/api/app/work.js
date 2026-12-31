@@ -1,8 +1,9 @@
 import {journal} from './journal.js';
-import {workServices} from './work-services.js';
+import {workServices, workSnapshot} from './work-services.js';
+import {measurementEditor} from './measurement.js';
 import {field, pagedList} from './records.js';
 import {calendar, meter, money, sourceInstant} from './format.js';
-import {$, element, Notice, pageSignal, read, start} from './shell.js';
+import {$, canEdit, element, Notice, pageSignal, read, sectionLoader, start} from './shell.js';
 import {selectedVehicle} from './vehicles.js';
 import {directory, measurementData, readingResult, recordReference, wheelPositions} from './activity.js';
 import {squawk} from './overview.js';
@@ -53,9 +54,10 @@ async function header(job, crew) {
     {external: 'Outside workshop', in_house: 'In-house', unknown: 'Provider unknown'}[job.provider_kind];
   const names = new Map(crew.map(person => [person.id, person.name]));
   $('#provider').textContent = join(provider, job.technicians?.map(key => names.get(key) || 'Unknown technician').join(', '));
-  $('#work-reference').append(recordReference(path, job.vehicle_id));
+  $('#work-reference').replaceChildren(recordReference(path, job.vehicle_id));
   $('#work-id').textContent = 'Work record ' + id;
   const facts = $('#work-facts');
+  facts.replaceChildren();
   if (job.started_on) field(facts, 'Started', calendar(job.started_on));
   if (job.completed_on) field(facts, 'Completed', calendar(job.completed_on));
   for (const [label, result, date] of [['Odometer in', intake, job.started_on], ['Odometer out', outgoing, job.completed_on]]) {
@@ -161,6 +163,36 @@ function collection(target, route, key, render, job) {
   return load;
 }
 
+function addMeasurements(vehicle, record, crew, measurements, activity) {
+  const button = $('#add-measurement');
+  const services = $('#edit-work-services');
+  // Both editors use the visit version. Accept a new version only when
+  // the checkpoint is the only change to the job the user reviewed.
+  const reload = sectionLoader($('#checkpoint-status'), 'job odometer', async ({id, reading}) => {
+    const current = await read(path);
+    const slot = 'odometer_' + reading.checkpoint + '_id';
+    const { [slot]: linked, ...unchanged } = current.data;
+    if (linked !== id || workSnapshot(unchanged) !== workSnapshot(record.data)) {
+      throw new Notice('Reading saved. The job also changed. Reload to review the latest version.');
+    }
+    await header(current.data, crew);
+    return current;
+  }, current => {
+    Object.assign(record, current);
+    services.disabled = button.disabled = false;
+    return button;
+  });
+  measurementEditor(vehicle, {work: {id, record}, saved(result) {
+    if (result.reading) {
+      services.disabled = button.disabled = true;
+      reload(result);
+    } else {
+      measurements();
+      activity();
+    }
+  }});
+}
+
 start(async (user, preferences, crew) => {
   if (!/^[a-f0-9-]{36}$/.test(id)) throw new Notice('Invalid work record.');
   const record = await read(path);
@@ -175,14 +207,14 @@ start(async (user, preferences, crew) => {
   const outcomes = new Map(job.squawks?.map(item => [item.squawk_id, item.outcome]));
   // Leave the visit usable while its independently paged lists load.
   const files = collection('#work-files', 'media-attachments', 'attachments', evidence, job);
-  journal(id, user, crew, files, async key => {
+  const activity = journal(id, user, crew, files, async key => {
     const set = await measurementData('measurement-sets/' + key);
     if (set.work_record_id !== id) throw new Notice('This measurement moved. Refresh the activity.');
     const row = await observation({...set, id: key, notes: undefined});
     row.open = true;
     return row;
   });
-  collection('#work-measurements', 'measurement-sets', 'measurement_sets', observation, job);
+  const measurements = collection('#work-measurements', 'measurement-sets', 'measurement_sets', observation, job);
   if (outcomes.size) {
     collection('#work-squawks', 'squawks', 'squawks', item => {
       if (!outcomes.has(item.id)) throw new Notice('The linked squawks changed. Reload the visit.');
@@ -195,4 +227,5 @@ start(async (user, preferences, crew) => {
   }
   workServices(path, record, user.role);
   await header(job, crew);
+  if (!pageSignal.aborted && canEdit(user.role)) addMeasurements(vehicle, record, crew, measurements, activity);
 });

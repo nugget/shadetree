@@ -53,3 +53,74 @@
     <div class="selected-files" aria-live="polite" aria-relevant="additions removals"></div>
   </div>
 {{end}}
+
+{{define "add-measurement"}}
+<button class="add-measurement" id="add-measurement" aria-haspopup="dialog" hidden>Add measurement</button>
+{{end}}
+
+{{define "measurement-editor"}}
+<p role="status" id="measurement-saved"></p>
+<dialog class="measurement-editor compact-status" id="measurement-editor" aria-labelledby="measurement-title">
+  <form class="stack">
+    <h2 id="measurement-title" tabindex="-1" autofocus>Add measurement</h2>
+    <p role="status" id="measurement-loading"></p>
+    <fieldset class="stack" hidden>
+      <label>What did you measure?<select id="measurement-kind" required></select></label>
+      <fieldset class="measurement-pair" id="new-metric" hidden>
+        <label>Name<input id="metric-name" placeholder="Tire tread depth" required></label>
+        <label>Result<select id="metric-kind"><option value="numeric">Number</option><option value="boolean">Yes or no</option></select></label>
+      </fieldset>
+      <small id="new-metric-hint" hidden>Saving adds this measurement type to the workshop catalog.</small>
+      <label>Measured on<input type="date" id="measurement-day" required></label>
+      <fieldset class="stack" id="measure-odometer">
+        <label id="checkpoint-label" hidden>Job checkpoint
+          <select id="measurement-checkpoint">
+            <option value="in">Odometer in</option>
+            <option value="out">Odometer out</option>
+          </select>
+        </label>
+        <div class="measurement-pair">
+          <label>Odometer<input id="measurement-meter" inputmode="decimal" required></label>
+          <label>Unit<select id="measurement-distance" required>
+            <option value="">Choose unit</option><option value="mi">Miles</option><option value="km">Kilometers</option>
+          </select></label>
+        </div>
+        <label>Source<select id="measurement-origin">
+          <option value="observed">Read directly</option><option value="reported">From another source</option>
+        </select></label>
+      </fieldset>
+      <fieldset class="stack" id="measure-results" hidden>
+        <fieldset class="stack" id="measure-numeric">
+          <div class="measurement-pair">
+            <label>Readings<select id="measurement-layout">
+              <option value="single">Single reading</option><option value="corners">By wheel</option>
+            </select></label>
+            <label>Unit<input id="measurement-unit" placeholder="mm, psi, °C…" required></label>
+          </div>
+          <label id="one-reading">Value<input inputmode="decimal" id="measurement-value" required></label>
+          <fieldset class="stack" id="corner-readings" hidden>
+            <small>Leave any position you didn’t measure blank.</small>
+            <div class="measurement-pair">
+              <label>Left front<input name="left_front" inputmode="decimal"></label>
+              <label>Right front<input name="right_front" inputmode="decimal"></label>
+              <label>Left rear<input name="left_rear" inputmode="decimal"></label>
+              <label>Right rear<input name="right_rear" inputmode="decimal"></label>
+            </div>
+            <label>Measuring point (optional)<input id="measurement-point" placeholder="Inner, outer…"></label>
+          </fieldset>
+        </fieldset>
+        <label id="measure-boolean">Result<select required id="measurement-answer">
+          <option value="">Choose a result</option><option value="yes">Yes</option><option value="no">No</option>
+        </select></label>
+        <label>Notes (optional)<textarea rows="2" id="measurement-notes"></textarea></label>
+      </fieldset>
+    </fieldset>
+    <p id="measurement-status" role="status"></p>
+    <div class="actions">
+      <button class="primary" id="save-measurement" disabled>Save measurement</button>
+      <button type="button" id="cancel-measurement">Cancel</button>
+      <button type="button" id="discard-measurement" hidden>Discard retry</button>
+    </div>
+  </form>
+</dialog>
+{{end}}

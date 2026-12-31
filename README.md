@@ -71,6 +71,9 @@ Only enable it if you can share the entire fleet with that audience.
   a video from your library and attach a receipt in the same update.
   Each update shows who added it. Tag all the services you performed
   on the same job. Only completed work counts toward reminders.
+- **Take measurements.** Record the odometer, check brake pad depth by
+  wheel or add a workshop measurement type. Start from the vehicle for
+  a spot check or from a job to keep the results with the work.
 - **Find the evidence.** [Filter the timeline](docs/install.md#vehicle-history)
   by year or record type. Open a shop visit to see the work, measurements,
   costs and attached files together. Choose [**Files**](docs/install.md#original-files)
@@ -99,7 +102,7 @@ and keep any start and finish readings the original log identified.
 You can flag reconstructed readings so they stay out of mileage calculations.
 Use the API for corrections to individual rims, starting tire mileage,
 individual wheel rotations, tire corrections, registrations,
-road trips, measurements and expenses. You can send requests from
+road trips, measurement corrections and expenses. You can send requests from
 the reference in your browser. Writes change your actual archive.
 
 Uploading an export keeps the file intact. Shadetree has no automatic
@@ -130,7 +133,7 @@ There is no in-place upgrade from that application.
 
 The current milestone is a usable workshop in the browser. The vehicle
 dashboard, profile editor, wheel sets, service catalog, schedules, timeline,
-work journal, file viewer and fillup form use the same records as API clients.
+work journal, measurements, file viewer and fillup form use the same records as API clients.
 Day-to-day use in the garage will guide which entry forms come next.
 Every workflow needs to preserve the original evidence, allow corrections
 and let you retry a save if the connection drops.

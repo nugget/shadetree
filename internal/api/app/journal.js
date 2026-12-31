@@ -146,4 +146,5 @@ export function journal(id, user, crew, files, measurement) {
   $('#refresh-journal').onclick = refresh;
   if (canEdit(user.role)) composer(id, refresh);
   load();
+  return load;
 }

@@ -2824,6 +2824,70 @@
         ],
         "type": "object"
       },
+      "JournalEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "added": {
+            "description": "Filing time in UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "added_by": {
+            "description": "Account that filed the original, independent of technician credit.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "description": "The ID identifies a work update or a linked measurement set.",
+            "enum": [
+              "update",
+              "measurement"
+            ],
+            "type": "string"
+          },
+          "media_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "added"
+        ],
+        "type": "object"
+      },
+      "JournalHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/JournalEntry"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "type": "object"
+      },
       "LogbookEntry": {
         "additionalProperties": false,
         "properties": {
@@ -9651,6 +9715,56 @@
         },
         "required": [
           "amount"
+        ],
+        "type": "object"
+      },
+      "WorkUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "media_ids": {
+            "description": "Previously uploaded originals. Provide files, nonblank notes or both. Preserve the visible IDs in order on PUT.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "notes": {
+            "type": "string"
+          },
+          "work_record_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_record_id"
+        ],
+        "type": "object"
+      },
+      "WorkUpdateInput": {
+        "additionalProperties": false,
+        "properties": {
+          "media_ids": {
+            "description": "Previously uploaded originals. Provide files, nonblank notes or both. Preserve the visible IDs in order on PUT.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "notes": {
+            "type": "string"
+          },
+          "work_record_id": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_record_id"
         ],
         "type": "object"
       },
@@ -20142,6 +20256,512 @@
           },
           "422": {
             "$ref": "#/components/responses/InvalidVisit"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/vehicles/{id}/open-work-records": {
+      "get": {
+        "operationId": "listOpenWork",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "Resume open work",
+        "description": "Pending and in-progress jobs, most recently filed first. Follow next_offset for older jobs.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Open jobs on this vehicle.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkHistory"
+                },
+                "example": {
+                  "work_records": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000024",
+                      "vehicle_id": "01947b6a-cb00-7000-8000-000000000001",
+                      "summary": "Oil service",
+                      "provider_kind": "in_house",
+                      "started_on": "2026-04-15"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
+      }
+    },
+    "/work-records/{id}/journal": {
+      "get": {
+        "operationId": "listWorkJournal",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "Read the work journal",
+        "description": "Up to 50 contributions, newest filing first. Follow next_offset for older entries. Linked measurement sets keep their original records. Journal posts stay out of the vehicle logbook.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000024"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updates and measurements for this job.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JournalHistory"
+                },
+                "example": {
+                  "entries": [
+                    {
+                      "id": "01947b6a-cb00-7000-8000-000000000087",
+                      "kind": "update",
+                      "added": "2026-04-15T16:00:00Z",
+                      "added_by": "01947b6a-cb00-7000-8000-000000000010",
+                      "notes": "Removed the undertray.",
+                      "media_ids": [
+                        "01947b6a-cb00-7000-8000-000000000008"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
+      }
+    },
+    "/work-updates": {
+      "post": {
+        "operationId": "createWorkUpdate",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "Post a job update",
+        "description": "Upload files first. Send nonblank notes, original file IDs or both. Save the post and job attachments together under the current account. Each file can be attached directly to the job only once.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "description": "New nonzero UUID for this operation. Reuse only for retries.",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "not": {
+                "const": "00000000-0000-0000-0000-000000000000"
+              }
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000187"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "One JSON object up to 64 KiB. Use exact field names. Omit unknown values. Duplicate and unrecognized keys are rejected.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkUpdateInput"
+              },
+              "example": {
+                "work_record_id": "01947b6a-cb00-7000-8000-000000000024",
+                "notes": "Removed the undertray.",
+                "media_ids": [
+                  "01947b6a-cb00-7000-8000-000000000008"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "New record or original creation receipt.",
+            "headers": {
+              "Location": {
+                "description": "Path to the saved record.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "/api/v1/work-updates/01947b6a-cb00-7000-8000-000000000087"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordReceipt"
+                },
+                "example": {
+                  "id": "01947b6a-cb00-7000-8000-000000000087"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidVisit"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      }
+    },
+    "/work-updates/{id}": {
+      "get": {
+        "operationId": "getWorkUpdate",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "Read a job update",
+        "description": "Get the text, job ID and visible file IDs for correction. The journal reports who posted and when.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000087"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Editable post with a version for corrections and withdrawal.",
+            "headers": {
+              "ETag": {
+                "description": "Copy the entire value, including quotes, into If-Match.",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                },
+                "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkUpdate"
+                },
+                "example": {
+                  "work_record_id": "01947b6a-cb00-7000-8000-000000000024",
+                  "notes": "Removed the undertray.",
+                  "media_ids": [
+                    "01947b6a-cb00-7000-8000-000000000008"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
+      },
+      "put": {
+        "operationId": "replaceWorkUpdate",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "Correct a job update",
+        "description": "Send the current ETag and preserve the work record and visible files in order. Correct the notes without changing the original author.\n\nMinimum role is **member**.",
+        "x-shadetree-minimum-role": "member",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000087"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "Complete replacement up to 64 KiB.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkUpdateInput"
+              },
+              "example": {
+                "work_record_id": "01947b6a-cb00-7000-8000-000000000024",
+                "notes": "Removed the front undertray.",
+                "media_ids": [
+                  "01947b6a-cb00-7000-8000-000000000008"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Record saved. Read it again for the current ETag."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidVisit"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawWorkUpdate",
+        "tags": [
+          "Work records"
+        ],
+        "summary": "Withdraw a job update",
+        "description": "Withdraw the post and its job attachment links. The originals and their other uses remain.\n\nMinimum role is **admin**.",
+        "x-shadetree-minimum-role": "admin",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "ID from a list or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000087"
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "description": "One strong, quoted ETag from the individual read.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "\"a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5\""
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Withdrawn. The archive retains the record and its relationships."
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "412": {
+            "$ref": "#/components/responses/PreconditionFailed"
+          },
+          "428": {
+            "$ref": "#/components/responses/PreconditionRequired"
           },
           "500": {
             "$ref": "#/components/responses/InternalError"

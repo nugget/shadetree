@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -413,6 +414,70 @@ func TestScheduleUpgrade(t *testing.T) {
 		var pe *pgconn.PgError
 		if !errors.As(err, &pe) || pe.Code != "42501" {
 			t.Errorf("expected insufficient privileges for %s, got %v", q, err)
+		}
+	}
+}
+
+func TestWorkJournalUpgrade(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	a := dbtest.NewArchive(t)
+	db := dbtest.OpenPool(t, a.AppURL)
+	owner := dbtest.OpenPool(t, a.OwnerURL)
+	versions, err := database.LoadMigrations(database.EmbeddedMigrations)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := database.RunMigrations(ctx, db, versions[:35], discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := owner.Exec(ctx, `WITH car AS (INSERT INTO vehicles(display_name) VALUES ('Car') RETURNING id),
+        jobs AS (INSERT INTO work_records(vehicle_id,summary,provider_kind)
+            SELECT car.id,summary,'in_house' FROM car CROSS JOIN (VALUES ('First'),('Second')) s(summary)
+            RETURNING id,summary),
+        file AS (INSERT INTO media(content,content_type) VALUES ('synthetic','text/plain') RETURNING id)
+        INSERT INTO media_attachments(media_id,work_record_id) SELECT file.id,jobs.id FROM file,jobs WHERE summary='First'`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, db, discardLogger()); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.CheckAccess(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err := db.QueryRow(ctx, `SELECT count(*)=1 AND bool_and(work_update_id IS NULL)
+        FROM media_attachments WHERE work_record_id IS NOT NULL`).Scan(&ok); err != nil || !ok {
+		t.Fatalf("existing evidence changed: %v", err)
+	}
+	var actor pgtype.UUID
+	if err := owner.QueryRow(ctx, "INSERT INTO users(username) VALUES ('mechanic') RETURNING id").Scan(&actor); err != nil {
+		t.Fatal(err)
+	}
+	write := func(query string) error {
+		return database.Write(ctx, db, actor, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, query)
+			return err
+		})
+	}
+	if err := write(`INSERT INTO work_updates(work_record_id,notes)
+        SELECT id,'Inspection' FROM work_records WHERE summary='First'`); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ code, query string }{
+		{"23503", `INSERT INTO media_attachments(media_id,work_record_id,work_update_id)
+            SELECT m.id,w.id,u.id FROM media m,work_records w,work_updates u WHERE w.summary='Second'`},
+		{"23514", `INSERT INTO media_attachments(media_id,vehicle_id,work_update_id)
+            SELECT m.id,v.id,u.id FROM media m,vehicles v,work_updates u`},
+		{"42501", "UPDATE media_attachments SET work_update_id=NULL WHERE false"},
+		{"42501", "UPDATE work_updates SET work_record_id=NULL WHERE false"},
+		{"42501", "UPDATE work_updates SET added_by=NULL WHERE false"},
+		{"42501", "DELETE FROM work_updates WHERE false"},
+	} {
+		err := write(tc.query)
+		var pe *pgconn.PgError
+		if !errors.As(err, &pe) || pe.Code != tc.code {
+			t.Errorf("expected %s for %s, got %v", tc.code, tc.query, err)
 		}
 	}
 }

@@ -38,6 +38,15 @@ type visitsResponse struct {
 	NextOffset  *int              `json:"next_offset,omitempty"`
 }
 
+type journalResponse struct {
+	Entries    []store.JournalEntry `json:"entries"`
+	NextOffset *int                 `json:"next_offset,omitempty"`
+}
+
+func journalPage(rows []store.JournalEntry, next *int) journalResponse {
+	return journalResponse{rows, next}
+}
+
 type workCostsResponse struct {
 	Costs      []work.Cost `json:"work_costs"`
 	NextOffset *int        `json:"next_offset,omitempty"`

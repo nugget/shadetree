@@ -46,11 +46,13 @@ func recordDest(r *work.Record) []any {
 func WorkHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]WorkEntry, *int, error) {
 	const query = "SELECT w.id," + visitColumns + visitLinks + visibleWork + ` AND w.vehicle_id=$1
         ORDER BY coalesce(w.completed_on,w.started_on) DESC NULLS LAST,w.id DESC LIMIT $2 OFFSET $3`
-	return historyPage(ctx, db, vehicleID, offset, query, func(row pgx.CollectableRow) (WorkEntry, error) {
-		var entry WorkEntry
-		err := row.Scan(append([]any{&entry.ID}, recordDest(&entry.Record)...)...)
-		return entry, err
-	})
+	return historyPage(ctx, db, vehicleID, offset, query, scanVisit)
+}
+
+func scanVisit(row pgx.CollectableRow) (WorkEntry, error) {
+	var entry WorkEntry
+	err := row.Scan(append([]any{&entry.ID}, recordDest(&entry.Record)...)...)
+	return entry, err
 }
 
 // ServiceCredit identifies one performance on a completed visit. The meter

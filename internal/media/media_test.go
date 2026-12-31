@@ -115,10 +115,12 @@ func TestContentType(t *testing.T) {
 func TestInvalidAttachment(t *testing.T) {
 	id := pgtype.UUID{Valid: true}
 	for name, a := range map[string]Attachment{
-		"missing media":  {HistoryAttachment: HistoryAttachment{VehicleID: &id}},
-		"missing target": {HistoryAttachment: HistoryAttachment{MediaID: id}},
-		"invalid target": {HistoryAttachment: HistoryAttachment{MediaID: id, TireID: &pgtype.UUID{}}},
-		"two targets":    {HistoryAttachment: HistoryAttachment{MediaID: id, MeasurementID: &id, MeasurementSetID: &id}},
+		"journal on vehicle": {HistoryAttachment: HistoryAttachment{MediaID: id, VehicleID: &id}, WorkUpdateID: &id},
+		"invalid post":       {HistoryAttachment: HistoryAttachment{MediaID: id, WorkRecordID: &id}, WorkUpdateID: &pgtype.UUID{}},
+		"missing media":      {HistoryAttachment: HistoryAttachment{VehicleID: &id}},
+		"missing target":     {HistoryAttachment: HistoryAttachment{MediaID: id}},
+		"invalid target":     {HistoryAttachment: HistoryAttachment{MediaID: id, TireID: &pgtype.UUID{}}},
+		"two targets":        {HistoryAttachment: HistoryAttachment{MediaID: id, MeasurementID: &id, MeasurementSetID: &id}},
 	} {
 		if a.Validate() == nil {
 			t.Errorf("accepted %s", name)

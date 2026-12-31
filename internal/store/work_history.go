@@ -69,3 +69,11 @@ func WorkAttachments(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID, offs
         ))` + attachmentOrder
 	return historyPageFor(ctx, db, id, offset, query, workParent, scanAttachment)
 }
+
+// OpenWork lists incomplete jobs for a vehicle, most recently filed first,
+// including undated jobs. A nil next offset ends the list.
+func OpenWork(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID, offset int) ([]WorkEntry, *int, error) {
+	const query = "SELECT w.id," + visitColumns + visitLinks + visibleWork + ` AND w.vehicle_id=$1 AND w.completed_on IS NULL
+        ORDER BY w.added DESC,w.id DESC LIMIT $2 OFFSET $3`
+	return historyPage(ctx, db, id, offset, query, scanVisit)
+}

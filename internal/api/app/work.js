@@ -1,11 +1,11 @@
 import {journal} from './journal.js';
-import {workServices, workSnapshot} from './work-services.js';
-import {measurementEditor} from './measurement.js';
+import {workHeader} from './work-header.js';
 import {field, pagedList} from './records.js';
-import {calendar, meter, money, sourceInstant} from './format.js';
-import {$, canEdit, element, Notice, pageSignal, read, sectionLoader, start} from './shell.js';
+import {calendar, money, sourceInstant} from './format.js';
+import {$, element, Notice, pageSignal, read, start} from './shell.js';
 import {selectedVehicle} from './vehicles.js';
 import {directory, measurementData, readingResult, recordReference, wheelPositions} from './activity.js';
+import {hasHold} from './indicators.js';
 import {squawk} from './overview.js';
 import {fileLink, fileThumbnails} from './media.js';
 
@@ -30,46 +30,17 @@ function billing(job) {
   list.parentElement.hidden = !list.childElementCount;
 }
 
-async function checkpoint(id, vehicle) {
-  if (!id) return null;
-  const {data} = await read('odometer-readings/' + id);
-  if (data.vehicle_id !== vehicle) throw new Notice('This reading moved. Refresh the work record.');
-  return data;
-}
-
-async function header(job, crew) {
-  const [shop, intake, outgoing] = await Promise.allSettled([
-    job.workshop_id && directory('workshops'),
-    checkpoint(job.odometer_in_id, job.vehicle_id),
-    checkpoint(job.odometer_out_id, job.vehicle_id)
-  ]);
-  if (pageSignal.aborted) return;
-  const state = $('#work-state');
-  const phase = job.completed_on ? 'complete' : job.started_on ? 'started' : 'pending';
-  state.dataset.phase = phase;
-  state.textContent = {complete: 'Complete', started: 'In progress', pending: 'Pending'}[phase];
+async function details(job, crew) {
   $('#work-title').textContent = job.summary;
-  $('#work-kind').textContent = join('Work record', classification(job));
-  const provider = shop.status === 'rejected' ? 'Workshop unavailable' : shop.value?.get(job.workshop_id) ||
+  $('#work-kind').textContent = classification(job);
+  const shop = job.workshop_id && await directory('workshops').then(shops => shops.get(job.workshop_id), () => 'Workshop unavailable');
+  if (pageSignal.aborted) return;
+  const provider = shop ||
     {external: 'Outside workshop', in_house: 'In-house', unknown: 'Provider unknown'}[job.provider_kind];
   const names = new Map(crew.map(person => [person.id, person.name]));
   $('#provider').textContent = join(provider, job.technicians?.map(key => names.get(key) || 'Unknown technician').join(', '));
   $('#work-reference').replaceChildren(recordReference(path, job.vehicle_id));
   $('#work-id').textContent = 'Work record ' + id;
-  const facts = $('#work-facts');
-  facts.replaceChildren();
-  if (job.started_on) field(facts, 'Started', calendar(job.started_on));
-  if (job.completed_on) field(facts, 'Completed', calendar(job.completed_on));
-  for (const [label, result, date] of [['Odometer in', intake, job.started_on], ['Odometer out', outgoing, job.completed_on]]) {
-    if (result.status === 'rejected') {
-      field(facts, label, 'Unavailable', result.reason instanceof Notice ? result.reason.message : 'Reload to try again.');
-      continue;
-    }
-    const reading = result.value;
-    if (reading) field(facts, label, meter(reading), reading.observed_on !== date && calendar(reading.observed_on));
-  }
-  field(facts, 'Total', money(job.cost, job.currency));
-  facts.hidden = !facts.childElementCount;
   if (job.notes) {
     $('#work-notes').textContent = job.notes;
     $('#work-notes').hidden = false;
@@ -132,6 +103,7 @@ async function mounting(pair, vehicle) {
 function collection(target, route, key, render, job) {
   const list = $(target);
   const section = list.parentElement;
+  const empty = {attachments: 'No files attached.', measurement_sets: 'No other readings recorded.', squawks: 'No linked squawks.'}[key];
   const status = element('p', null, 'muted');
   status.setAttribute('role', 'status');
   const more = element('button', 'Show more');
@@ -151,46 +123,21 @@ function collection(target, route, key, render, job) {
       }
       return Promise.all(data[key].map(row => render(row, job.vehicle_id)));
     },
-    empty: key === 'attachments' ? 'No files attached.' : null,
+    empty,
     ...(key === 'attachments' && fileThumbnails),
     rendered(data, hasRows) {
-      section.hidden = !hasRows && key !== 'attachments';
+      if (key === 'squawks') {
+        const lamp = $('#lamps [data-key=squawk]');
+        if (data.squawks.some(hasHold)) lamp.dataset.state = 'hold';
+        else if (lamp.dataset.state !== 'hold' && data.squawks.some(item => !item.closed)) lamp.dataset.state = 'open';
+      }
+      if (!empty) section.hidden = !hasRows;
       if (section.hidden) return $('#work-title');
     },
-    unavailable() { section.hidden = false; }
+    unavailable() { if (!empty) section.hidden = false; }
   });
   load();
   return load;
-}
-
-function addMeasurements(vehicle, record, crew, measurements, activity) {
-  const button = $('#add-measurement');
-  const services = $('#edit-work-services');
-  // Both editors use the visit version. Accept a new version only when
-  // the checkpoint is the only change to the job the user reviewed.
-  const reload = sectionLoader($('#checkpoint-status'), 'job odometer', async ({id, reading}) => {
-    const current = await read(path);
-    const slot = 'odometer_' + reading.checkpoint + '_id';
-    const { [slot]: linked, ...unchanged } = current.data;
-    if (linked !== id || workSnapshot(unchanged) !== workSnapshot(record.data)) {
-      throw new Notice('Reading saved. The job also changed. Reload to review the latest version.');
-    }
-    await header(current.data, crew);
-    return current;
-  }, current => {
-    Object.assign(record, current);
-    services.disabled = button.disabled = false;
-    return button;
-  });
-  measurementEditor(vehicle, {work: {id, record}, saved(result) {
-    if (result.reading) {
-      services.disabled = button.disabled = true;
-      reload(result);
-    } else {
-      measurements();
-      activity();
-    }
-  }});
 }
 
 start(async (user, preferences, crew) => {
@@ -220,12 +167,13 @@ start(async (user, preferences, crew) => {
       if (!outcomes.has(item.id)) throw new Notice('The linked squawks changed. Reload the visit.');
       return squawk(item, vehicle.id, outcomes.get(item.id));
     }, job);
+  } else {
+    $('#work-squawks').append(element('p', 'No linked squawks.', 'muted'));
   }
   if (job.services?.length) {
     collection('#work-changes', 'wheel-changes', 'wheel_changes', wheelChange, job);
     collection('#work-mountings', 'tire-mountings', 'tire_mountings', mounting, job);
   }
-  workServices(path, record, user.role);
-  await header(job, crew);
-  if (!pageSignal.aborted && canEdit(user.role)) addMeasurements(vehicle, record, crew, measurements, activity);
+  workHeader(vehicle, user.role, id, record, () => { measurements(); activity(); });
+  await details(job, crew);
 });

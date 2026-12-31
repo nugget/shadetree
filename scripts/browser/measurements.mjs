@@ -1,4 +1,4 @@
-import {checkPage, click, coupe, evaluate, fill, interceptOnce, phone, press, run, selector,
+import {checkPage, click, coupe, evaluate, fill, interceptOnce, navigate, phone, press, run, selector,
   text, touch, visible} from './driver.mjs';
 
 async function choose(css, label) {
@@ -168,7 +168,8 @@ async function jobReadings() {
   await choose('#measurement-origin', 'From another source');
   await checkPage('work checkpoint on phone');
   await interruptedSave('/odometer-readings');
-  await text('#work-facts', '12,300 mi');
+  await text('#odometer-in', '12,300 mi');
+  await click('[data-key=job]');
   await visible('#edit-work-services');
   await click('#edit-work-services');
   await visible('#service-search');
@@ -181,7 +182,7 @@ async function jobReadings() {
   await fill('#measurement-day', '2025-12-05');
   await fill('#measurement-meter', '12301');
   await click('#save-measurement');
-  await text('#work-facts', '12,301 mi');
+  await text('#odometer-out', '12,301 mi');
   await text('#work-measurements', 'Engine Oil Copper');
   await fourWheels('Brake pad thickness');
   if (!await evaluate('document.querySelector("#measurement-kind option[value=meter]").disabled')) throw new Error('Both checkpoints already filled');
@@ -201,6 +202,7 @@ async function jobReadings() {
   await interruptedSave('/measurement-sets');
   await text('#work-measurements', 'Gauge check');
   await text('#journal', 'Gauge check');
+  await click('[data-key=journal]');
   await click('#journal article:first-child button');
   await text('#journal details', '12 mm');
   await text('#work-services', 'Replaced filter');
@@ -236,9 +238,55 @@ async function jobReadings() {
   await checkPage('saved work measurements');
 }
 
+async function correctReading() {
+  const path = await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const job = (await read('work-records/' + location.pathname.split('/').pop())).data;
+    const path = 'odometer-readings/' + job.odometer_in_id;
+    const {data, version} = await read(path);
+    await request(path, {method: 'PUT', version, value: {...data, reading: 12300.5,
+      observed_at: '2025-12-04T14:30:00-06:00', time_zone: '-06:00'}});
+    return path;
+  })`);
+  await click('#odometer-in');
+  await visible('#measurement-meter');
+  await fill('#measurement-meter', '12300.75');
+  await click('#save-measurement');
+  await text('#measurement-status', 'changed');
+  await click('#cancel-measurement');
+  await navigate(await evaluate('location.href'));
+  await text('#odometer-in', '12,300.5 mi');
+  await click('#odometer-in');
+  await visible('#measurement-meter');
+  if (!await evaluate(`document.querySelector('#measurement-day').disabled &&
+      document.querySelector('#measurement-origin').value === 'reported'`)) throw new Error('Lost time or source');
+  await fill('#measurement-meter', '12300.75');
+  await evaluate(`{
+    const send = window.fetch;
+    window.fetch = async (url, options) => {
+      const response = await send(url, options);
+      if (!url.endsWith('${path}') || options.method !== 'PUT' || !response.ok) return response;
+      window.fetch = send;
+      ${interceptOnce('/odometer-readings/')}
+      return new Response(null, {status: 503});
+    };
+  }`);
+  await click('#save-measurement');
+  await text('#measurement-status', 'Could not confirm');
+  await click('#save-measurement');
+  await text('#odometer-in', '12,300.75 mi');
+  await click('[data-key=odometer]');
+  await text('#measurement-odometers', '12,300.75 mi (reported)');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const {data} = await read('${path}');
+    return data.reading === 12300.75 && data.origin === 'reported' && data.time_zone === '-06:00' &&
+      Date.parse(data.observed_at) === Date.parse('2025-12-04T14:30:00-06:00');
+  })`)) throw new Error('Correction lost the original reading ID, time or source');
+}
+
 await run(async () => {
   await coupe();
   await vehicleReadings();
   await shopChecks();
   await jobReadings();
+  await correctReading();
 });

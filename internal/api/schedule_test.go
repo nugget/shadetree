@@ -218,6 +218,9 @@ func TestServiceBaselines(t *testing.T) {
 		t.Fatal("open job supplied a baseline")
 	}
 	completed := visit + `,"completed_on":"2026-01-02"}`
+	closing := strings.TrimSuffix(completed, "}") + `,"odometer_out_id":"` + intake + `"}`
+	request(t, h, 204, "PUT", path, member, workTag(t, h, path, member), closing)
+	// The archive can later correct the evidence to retain just the intake.
 	request(t, h, 204, "PUT", path, member, workTag(t, h, path, member), completed)
 	checkIntake := func() {
 		t.Helper()

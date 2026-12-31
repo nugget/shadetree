@@ -55,16 +55,17 @@
 {{end}}
 
 {{define "add-measurement"}}
-<button class="add-measurement" id="add-measurement" aria-haspopup="dialog" hidden>Add measurement</button>
+<button class="add-measurement" id="add-measurement" aria-haspopup="dialog" hidden>{{template "icon-measure"}}Record measurement</button>
 {{end}}
 
 {{define "measurement-editor"}}
 <p role="status" id="measurement-saved"></p>
 <dialog class="measurement-editor compact-status" id="measurement-editor" aria-labelledby="measurement-title">
   <form class="stack">
-    <h2 id="measurement-title" tabindex="-1" autofocus>Add measurement</h2>
+    <h2 id="measurement-title" tabindex="-1" autofocus>Record measurement</h2>
     <p role="status" id="measurement-loading"></p>
     <fieldset class="stack" hidden>
+      <p id="measurement-guidance" class="muted" hidden></p>
       <label>What did you measure?<select id="measurement-kind" required></select></label>
       <fieldset class="measurement-pair" id="new-metric" hidden>
         <label>Name<input id="metric-name" placeholder="Tire tread depth" required></label>
@@ -80,11 +81,12 @@
           </select>
         </label>
         <div class="measurement-pair">
-          <label>Odometer<input id="measurement-meter" inputmode="decimal" required></label>
+          <label><span id="meter-label">Odometer</span><input id="measurement-meter" inputmode="decimal" required></label>
           <label>Unit<select id="measurement-distance" required>
             <option value="">Choose unit</option><option value="mi">Miles</option><option value="km">Kilometers</option>
           </select></label>
         </div>
+        <button type="button" id="same-as-in" hidden></button>
         <label>Source<select id="measurement-origin">
           <option value="observed">Read directly</option><option value="reported">From another source</option>
         </select></label>

@@ -318,9 +318,13 @@ commit messages, pull requests, issues, and release notes.
 - A visit owns its performed services, participating accounts and squawk
   outcomes. Save them together. Credit only completed work. Preserve retired
   service names and disabled technician attributions in history.
-  Edit services against the full visit and its ETag. Keep notes and existing
-  milestone credits on retained services. Require an explicit choice for a
-  new fixed or one-time credit.
+  Require a retained, nonsynthetic outgoing reading when an open visit
+  becomes complete. Preserve gaps in already completed history. Save
+  outgoing mileage separately from confirming completion. Correct a
+  linked reading against its own ETag and preserve its source time.
+  Edit services and complete jobs against the full visit and its ETag.
+  Keep notes and existing milestone credits on retained services.
+  Require an explicit choice for a new fixed or one-time credit.
 - Keep standalone expenses separate from fuel, registrations and workshop
   bills. Save a complete allocation with its visit. Require an exact sum
   in the visit currency. Use `work_costs` for reporting and count service

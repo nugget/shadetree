@@ -112,11 +112,41 @@ function choices(job, services, reminders) {
 
 // The API orders services by ID and omits an empty list. Compare the
 // whole visit before accepting a new version after a lost response.
-export function workSnapshot({services = [], ...visit}) {
-  return JSON.stringify({...visit, services: services.toSorted((a, b) => a.service_id.localeCompare(b.service_id))});
+export function workSnapshot({services = [], completed_on, ...visit}) {
+  return JSON.stringify({...visit, completed_on, services: services.toSorted((a, b) => a.service_id.localeCompare(b.service_id))});
 }
 
-export function workServices(path, record, role) {
+// A failed response can follow a committed PUT. Resolve that attempt
+// before allowing another editor to replace the visit.
+export function visitEdit(path, record, confirmation) {
+  let pending;
+  return async function save(changes) {
+    if (!pending) {
+      const value = {...record.data, ...changes()};
+      try {
+        await request(path, {method: 'PUT', version: record.version, value});
+      } catch (error) {
+        if (error instanceof Notice || pageSignal.aborted) throw error;
+        // Check the saved version before offering another write.
+      }
+      pending = value;
+      confirmation(true);
+    }
+    const current = await read(path);
+    if (pageSignal.aborted) throw pageSignal.reason;
+    const attempted = pending;
+    pending = null;
+    if (workSnapshot(current.data) !== workSnapshot(attempted)) {
+      confirmation(false);
+      if (current.version === record.version) throw new Notice('Changes were not saved. Try again.');
+      throw new Notice('This job changed. Reload and review it before saving.');
+    }
+    Object.assign(record, current);
+    confirmation(false);
+  };
+}
+
+export function workServices(path, record, role, lock) {
   const edit = $('#edit-work-services');
   edit.hidden = !canEdit(role);
   edit.textContent = record.data.services?.length ? 'Edit services' : 'Add services';
@@ -132,9 +162,6 @@ export function workServices(path, record, role) {
   const cancel = $('#cancel-services');
   const status = $('#service-save-status');
   let services, selected, pending;
-  $('#service-guidance').textContent = record.data.completed_on ?
-    'Rolling intervals use the latest completed service. Choose a milestone only if this job covered it.' :
-    'Services count when the job is complete. You can then credit fixed and one-time milestones.';
   const load = sectionLoader($('#service-options-status'), 'service choices', () => Promise.all([
     catalog(), read('service-reminders?vehicle_id=' + record.data.vehicle_id)
   ]), ([entries, {data}]) => {
@@ -155,6 +182,9 @@ export function workServices(path, record, role) {
   });
   edit.onclick = () => {
     if (!pending) {
+      $('#service-guidance').textContent = record.data.completed_on ?
+        'Rolling intervals use the latest completed service. Choose a milestone only if this job covered it.' :
+        'Services count when the job is complete. You can then credit fixed and one-time milestones.';
       fields.hidden = true;
       save.disabled = true;
       setStatus(status);
@@ -164,37 +194,20 @@ export function workServices(path, record, role) {
   };
   cancel.onclick = () => dialog.close();
 
-  function confirmation(value) {
+  const saveVisit = visitEdit(path, record, value => {
+    lock(edit, value);
     pending = value;
     fields.disabled = Boolean(value);
     save.textContent = value ? 'Check save' : 'Save services';
     cancel.textContent = value ? 'Close' : 'Cancel';
     edit.textContent = value ? 'Check service save' : record.data.services?.length ? 'Edit services' : 'Add services';
-  }
+  });
 
   onSave(form, status, async () => {
     if (save.disabled) return;
-    if (!pending) {
-      const value = {...record.data, services: selected()};
-      try {
-        await request(path, {method: 'PUT', version: record.version, value});
-      } catch (error) {
-        if (error instanceof Notice || pageSignal.aborted) throw error;
-        // The response may have been lost after commit. Check before retrying.
-      }
-      confirmation(value);
-    }
-    const current = await read(path);
-    if (pageSignal.aborted) return;
-    const attempted = pending;
-    if (workSnapshot(current.data) !== workSnapshot(attempted)) {
-      confirmation(null);
-      if (current.version === record.version) throw new Notice('Services were not saved. Try again.');
-      throw new Notice('This job changed. Reload and review it before saving.');
-    }
-    Object.assign(record, current);
-    confirmation(null);
+    await saveVisit(() => ({services: selected()}));
     dialog.close();
     refresh(services);
   });
+  return refresh;
 }

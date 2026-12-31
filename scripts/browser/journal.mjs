@@ -45,6 +45,7 @@ async function findService(name) {
 
 async function openServices() {
   await fill('#update-notes', 'Unsaved diagnosis');
+  await click('[data-key=job]');
   await evaluate(`import('/app/shell.js').then(({creator}) => creator('services')({name: 'Bracket repair'}))`);
   await evaluate(interceptOnce('/service-reminders?'));
   await click('#edit-work-services');
@@ -91,10 +92,26 @@ async function openServices() {
   await click(checked);
   await click('#save-services');
   await text('#work-services', 'No services recorded');
+  await click('[data-key=journal]');
   await fill('#update-notes', '');
 }
 
+async function loseVisitResponse() {
+  // Lose both the response and the first confirming read.
+  await evaluate(`{
+    const send = window.fetch;
+    window.fetch = async (path, options) => {
+      const response = await send(path, options);
+      if (!path.includes('/work-records/') || options.method !== 'PUT' || !response.ok) return response;
+      window.fetch = send;
+      ${interceptOnce('/work-records/')}
+      return new Response(null, {status: 503});
+    };
+  }`);
+}
+
 async function creditServices() {
+  await click('[data-key=job]');
   await text('#work-services', 'Replaced filter');
   await evaluate(`import('/app/shell.js').then(async ({read, creator}) => {
     window.jobPath = 'work-records/' + location.pathname.split('/').pop();
@@ -126,17 +143,7 @@ async function creditServices() {
   }
   await input('#service-search', '');
   await checkPage('milestone choices on phone');
-  // Lose both the response and the first confirming read.
-  await evaluate(`{
-    const send = window.fetch;
-    window.fetch = async (path, options) => {
-      const response = await send(path, options);
-      if (!path.endsWith(jobPath) || options.method !== 'PUT' || !response.ok) return response;
-      window.fetch = send;
-      ${interceptOnce('/work-records/')}
-      return new Response(null, {status: 503});
-    };
-  }`);
+  await loseVisitResponse();
   await click('#save-services');
   await text('#service-save-status', 'Could not confirm');
   await click('#cancel-services');
@@ -305,6 +312,79 @@ async function mixedAttachments() {
   })`)) throw new Error('Files changed order or content, or the saved draft retained files');
 }
 
+async function completeJob() {
+  await click('#open-jobs a');
+  await text('#odometer-out', 'Required to complete');
+  await text('#odometer-in', 'Optional');
+  await fill('#update-notes', 'Draft diagnosis');
+  await checkPage('work header on phone');
+  await click('#complete-work');
+  await visible('#measurement-meter');
+  await text('#meter-label', 'Odometer out');
+  if (await evaluate(`document.querySelector('#measurement-meter').value ||
+      !document.querySelector('#same-as-in').hidden`)) throw new Error('Invented outgoing mileage');
+  await click('#cancel-measurement');
+  await evaluate(selector('#odometer-in') + '.focus()');
+  await press('Enter', 13);
+  await visible('#measurement-meter');
+  await text('#meter-label', 'Odometer in');
+  await fill('#measurement-meter', '12210.125');
+  await fill('#measurement-distance', 'km');
+  await click('#save-measurement');
+  await text('#odometer-in', '12,210.125 km');
+  await click('#odometer-in');
+  await visible('#measurement-meter');
+  await text('#save-measurement', 'Save correction');
+  if (!await evaluate(`document.querySelector('#measurement-meter').value === '12210.125' &&
+      document.querySelector('#measurement-distance').value === 'km'`)) throw new Error('Missing linked reading');
+  await fill('#measurement-meter', '12211');
+  await click('#save-measurement');
+  await text('#odometer-in', '12,211 km');
+  await evaluate(selector('#complete-work') + '.scrollIntoView({block: "center"})');
+  await touch('touchStart', '#complete-work');
+  await touch('touchEnd');
+  await visible('#same-as-in');
+  await checkPage('record outgoing reading');
+  await click('#same-as-in');
+  await click('#save-measurement');
+  await visible('#completed-on');
+  await text('#completion-facts', '12,211 km');
+  await checkPage('confirm completion');
+  await click('#cancel-completion');
+  await text('#work-state', 'In progress');
+  await text('#odometer-out', '12,211 km');
+  await click('[data-key=job]');
+  await click('#edit-work-services');
+  await findService('Bracket repair');
+  await click(match + ' input');
+  await click('#save-services');
+  await text('#work-services', 'Bracket repair');
+  await click('#complete-work');
+  await visible('#completed-on');
+  await loseVisitResponse();
+  await click('#confirm-completion');
+  await text('#completion-error', 'Could not confirm');
+  await click('#cancel-completion');
+  if (!await evaluate(`['#add-measurement','#odometer-in','#edit-work-services'].every(css =>
+      document.querySelector(css).disabled)`)) throw new Error('Unconfirmed completion allowed competing edits');
+  await click('#complete-work');
+  await text('#confirm-completion', 'Check save');
+  await click('#confirm-completion');
+  await text('#work-state', 'Complete');
+  await text('#work-facts', 'Completed');
+  await until(selector('#service-credit') + '.hidden', 'completion updates service credit');
+  await click('[data-key=journal]');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const id = location.pathname.split('/').pop();
+    const {data: job} = await read('work-records/' + id);
+    const {data: {credits}} = await read('vehicles/' + job.vehicle_id + '/service-credits');
+    return job.completed_on && job.odometer_in_id !== job.odometer_out_id &&
+      credits.some(r => r.work_record_id === id && r.reading === 12211 && r.unit === 'km') &&
+      document.querySelector('#update-notes').value === 'Draft diagnosis' && document.querySelector('#complete-work').hidden;
+  })`)) throw new Error('Completion lost the draft, linked mileage or service credit');
+  await checkPage('completed job on phone');
+}
+
 await run(async () => {
   await coupe();
   const vehicle = await evaluate('location.href');
@@ -360,4 +440,5 @@ await run(async () => {
   if (await evaluate('document.querySelectorAll("#open-jobs a").length !== 2')) {
     throw new Error('Open jobs must omit completed visits');
   }
+  await completeJob();
 });

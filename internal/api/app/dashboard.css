@@ -17,7 +17,10 @@
     background: var(--glass); color: var(--digits);
   }
   .vehicle-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
-  .vehicle-actions .add-measurement { grid-column: 1 / -1; }
+  .vehicle-actions .add-measurement {
+    grid-column: 1 / -1; display: flex; align-items: center; justify-content: center;
+    gap: .5rem; min-height: var(--touch);
+  }
   .vehicle-actions:not(:has(> :not([hidden]))) { display: none; }
   .vehicle-actions :is(button, .button) {
     color: var(--digits); background: var(--lamp-hover); border-color: var(--action-border);

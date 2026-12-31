@@ -182,6 +182,8 @@ func CreateWorkReading(ctx context.Context, db *pgxpool.Pool, actor, key, id pgt
 
 // ReplaceWorkRecord replaces the visit, links and cost splits at the version
 // from [WorkRecord]. Include each nonempty list or send [] to clear it.
+// Closing an open visit requires a nonsynthetic outgoing odometer reading.
+// Previously completed visits can retain gaps in their recorded mileage.
 func ReplaceWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, r work.Record) error {
 	if err := r.Validate(); err != nil {
 		return err
@@ -223,7 +225,14 @@ func saveVisit(ctx context.Context, tx pgx.Tx, id pgtype.UUID, previous *work.Re
 	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerInID, r.OdometerInID, "odometer_in_id"); err != nil {
 		return err
 	}
-	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerOutID, r.OdometerOutID, "odometer_out_id"); err != nil {
+	if previous != nil && old.CompletedOn == nil && r.CompletedOn != nil {
+		// Even an existing link may point to a reconstructed reading.
+		if err := requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings
+			WHERE vehicle_id=$1 AND id=$2 AND deleted IS NULL AND origin IS DISTINCT FROM 'synthetic' FOR SHARE`,
+			r.VehicleID, r.OdometerOutID), "record an outgoing odometer reading before completing work"); err != nil {
+			return err
+		}
+	} else if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerOutID, r.OdometerOutID, "odometer_out_id"); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, query, visitArgs(id, r.Visit)...); err != nil {

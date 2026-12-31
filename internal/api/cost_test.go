@@ -167,7 +167,8 @@ func TestSplitRollback(t *testing.T) {
 		t.Fatal(err)
 	}
 	service := createdID(t, h, servicesPath, member, workKey(2), `{"name":"Inspection"}`)
-	edit := simpleVisit + `,"cost":110,"completed_on":"2026-02-01","services":[{"service_id":"` + service + `"}],"splits":[{"amount":50},{"amount":60}]}`
+	out := createdID(t, h, readingPath, member, workKey(3), standalone)
+	edit := simpleVisit + `,"odometer_out_id":"` + out + `","cost":110,"completed_on":"2026-02-01","services":[{"service_id":"` + service + `"}],"splits":[{"amount":50},{"amount":60}]}`
 	request(t, h, 500, "PUT", path, member, tag, edit)
 	if workTag(t, h, path, member) != tag || strings.Contains(request(t, h, 200, "GET", creditList, member, "", "").Body.String(), id) {
 		t.Fatal("failed allocation changed the visit or its service credit")

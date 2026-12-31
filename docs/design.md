@@ -1501,7 +1501,13 @@ Use `unknown` when the evidence omits the provider.
 ```
 
 Use `odometer_in_id` and `odometer_out_id` for existing readings on
-the vehicle. Either can be unknown. To record a new reading and fill
+the vehicle. Intake is optional. When a PUT adds a completion date to
+an open visit, `odometer_out_id` must identify a retained reading on
+that vehicle. A missing or synthetic outgoing reading returns 422.
+A POST of already completed work and corrections to completed visits
+can preserve missing mileage.
+
+To record a new reading and fill
 an empty checkpoint in one transaction, POST the [odometer reading](#vehicle-and-odometer-records)
 with `checkpoint` set to `in` or `out` to `/work-records/{id}/odometer-readings`.
 Send the work record's ETag in `If-Match` and a new `Idempotency-Key`.
@@ -1524,7 +1530,13 @@ outcomes and cost splits. Repeat each existing list or send `[]` to clear
 it. Restoring a service, technician or squawk link retains its original
 ID and creator. A changed cost allocation replaces the whole split.
 
-The work page edits the service list against the displayed visit's ETag.
+The work page saves service changes and completion against the displayed
+visit’s ETag. Saving outgoing mileage and confirming completion are
+separate writes. Canceling confirmation leaves the reading in place.
+Corrections to a linked reading use the reading’s ETag and apply to all
+its uses.
+
+The service editor lets you tag multiple services on one visit.
 It keeps the notes and milestone credit of each retained service unless
 the user changes that credit. The picker includes active workshop services
 even without a schedule. On completed visits it offers the next fixed or
@@ -1974,7 +1986,7 @@ set of one. A later check gets its own set, even on the same day. Each
 URL below starts with `/api/v1`. Use the [usual creation key and version
 headers](#vehicle-profiles).
 
-The vehicle and work pages share **Add measurement**. Only the work
+The vehicle and work pages share **Record measurement**. Only the work
 page sends `work_record_id`. The form requires all four positions for
 brake pad thickness and tire pressure. The API accepts partial sets.
 The browser preserves decimal digits, including trailing zeros.

@@ -19,6 +19,10 @@ await run(async () => {
   await click('#subject a.activity-row');
   await text('#journal', 'View measurements');
   await text('#work-services', 'Oil and filter');
+  await text('#odometer-out', 'Not recorded');
+  if (await evaluate('!!document.querySelector("#checkpoints button, #complete-work:not([hidden])")')) {
+    throw new Error('Guest offered checkpoint edits or completion');
+  }
   if (await evaluate('!document.querySelector("#add-measurement").hidden')) throw new Error('Guest offered job measurements');
   if (await evaluate('!document.querySelector("#edit-work-services").hidden')) throw new Error('Guest offered service edits');
   if (await evaluate('!document.querySelector("#post-update").hidden || !!document.querySelector("#journal [data-author]")')) {

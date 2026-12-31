@@ -604,15 +604,17 @@ distance since acquisition when known. Choose **Configuration** to see
 identifiers, factory specifications, notes and the wheels and tires
 currently fitted.
 
-Choose **Add measurement** on the vehicle for a spot check, or under
-**This job** on a work record. Both save to the vehicle’s history.
+Choose **Record measurement** on the vehicle for a spot check or on a
+work record to keep the results with that job. Both save to the vehicle’s history.
 Check **Measured on** before saving older readings. The form starts
 with the workshop day and records a date only.
 
 - **Odometer** records miles or kilometers. Choose **Read directly** for
   the dashboard or **From another source** for a reading from a report.
-  On a job, choose **Odometer in** or **Odometer out**. Each can be filled
-  once. Use the [API](design.md#work-records) to correct an existing link.
+  On a job, tap **Odometer in** or **Odometer out** in the header to
+  record a reading. Tap a saved value to correct it everywhere it’s used.
+  Use the [API](design.md#work-records) to link a different reading or
+  change the date of a reading with an exact time.
 - **Brake pad thickness** requires all four wheels. Tap a gauge size
   in millimeters to fill the highlighted position and advance to the
   next empty one. The colors match the Lisle 81850 blades. You can
@@ -633,7 +635,7 @@ Use the [measurement API](design.md#measurement-records) to record a
 complete oil analysis panel in one set. Existing lab results stay visible
 in vehicle and job history.
 
-If a save is interrupted, reopen **Add measurement** on the same page
+If a save is interrupted, reopen **Record measurement** on the same page
 and choose **Retry measurement**. Discarding a retry leaves any saved
 reading or new measurement type in the archive.
 
@@ -746,8 +748,20 @@ missing dates visible. Bookmark the filtered page to return to it.
 Select a work record in recent history or the timeline to open its own
 page. **Pending** means neither date is recorded. **In progress** means
 only the start date is known. Any completion date means **Complete**.
-The page shows the provider, technicians, dates, odometer readings,
-services, notes and bill when available.
+The page opens on **Activity**. Switch between the lamps to see job
+details, files, measurements and linked squawks. **This job** includes
+the provider, technicians, services, notes, wheel work and bill when available.
+
+Record **Odometer in** when the vehicle arrives if you know the mileage.
+Choose **Complete work** when you’re ready to close the job. If you
+haven’t recorded **Odometer out**, enter it now. Choose **Same as in**
+only after checking the mileage is unchanged. Saving records a separate
+outgoing reading. A synthetic reading can’t close the job.
+
+Check the completion date and choose **Confirm completion**. Canceling
+at this point keeps the outgoing reading and leaves the job open.
+If the connection drops, choose **Check completion** to see whether
+the save went through. Older completed jobs can keep missing mileage.
 
 Under **This job**, choose **Add services** or **Edit services**. Check
 each service you performed, then choose **Save services**. You can search
@@ -771,7 +785,7 @@ If the connection drops, keep the page open. Choose **Retry start** or
 **Retry update** to resume the same save. Leaving the page loses the retry.
 **Discard retry** leaves any uploaded originals in the archive. Check
 activity before posting again. Use the [API](design.md#work-records)
-to correct a post, edit other job details or complete the visit.
+to correct a post or edit other job details.
 
 Expand a linked measurement, wheel change or tire mounting for details.
 A squawk shows the outcome of this visit alongside the current report.

@@ -21550,7 +21550,7 @@
           "Work records"
         ],
         "summary": "Correct or complete a visit",
-        "description": "Use the individual GET and quoted ETag. Keep the vehicle ID. Replace all fields together. Repeat existing lists, including splits, or send [] to clear them. Unlink wheel changes and tire mountings before removing their services. A completed visit earns credit for listed services. It leaves squawk closure and release to separate decisions. On a completed visit, include service_schedule_id and occurrence together for each fixed or one-time milestone. Rolling rules use service_id alone. Optional splits must add up exactly to cost in the same currency.\n\nMinimum role is **member**.",
+        "description": "Use the individual GET and quoted ETag. Keep the vehicle ID. Replace all fields together. Repeat existing lists, including splits, or send [] to clear them. Unlink wheel changes and tire mountings before removing their services. When closing an open visit, supply odometer_out_id for a retained, nonsynthetic reading on this vehicle. Previously completed work can keep missing mileage. A completed visit earns credit for listed services. It leaves squawk closure and release to separate decisions. On a completed visit, include service_schedule_id and occurrence together for each fixed or one-time milestone. Rolling rules use service_id alone. Optional splits must add up exactly to cost in the same currency.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -21593,6 +21593,7 @@
                 "work_kind": "mixed",
                 "expected": true,
                 "completed_on": "2026-04-16",
+                "odometer_out_id": "01947b6a-cb00-7000-8000-000000000002",
                 "cost": 85.25,
                 "splits": [
                   {

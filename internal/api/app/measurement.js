@@ -2,7 +2,7 @@ import {refreshMetricNames} from './activity.js';
 import {onSave} from './forms.js';
 import {meter} from './format.js';
 import {decimalToken, measurementChoices, metricName, odometerValue, oilAnalysis, withinHundred, workshopCheck} from './measurement-values.js';
-import {$, creator, Notice, pageSignal, read, sectionLoader, setStatus} from './shell.js';
+import {$, creator, Notice, pageSignal, read, request, sectionLoader, setStatus} from './shell.js';
 
 const corners = () => [...document.querySelectorAll('#wheel-values input')];
 
@@ -160,6 +160,85 @@ function options(metrics, job) {
   return {selection, added};
 }
 
+// The reading has its own version. Keep its source instant and offset
+// intact, even when two checkpoints or another record share this ID.
+function correction(work, checkpoint, original, changes) {
+  const job = work.record;
+  const id = job.data['odometer_' + checkpoint + '_id'];
+  const path = 'odometer-readings/' + id;
+  const value = {...original.data, ...changes};
+  let checkOnly = false;
+  return async () => {
+    if (!checkOnly) {
+      const current = await read('work-records/' + work.id);
+      if (current.version !== job.version) throw new Notice('This job changed. Reload and review it before saving.');
+      try {
+        await request(path, {method: 'PUT', version: original.version, value});
+      } catch (error) {
+        if (error instanceof Notice || pageSignal.aborted) throw error;
+        // A lost response must not cause a second correction.
+      }
+      checkOnly = true;
+    }
+    const current = await read(path);
+    if (Object.keys(value).some(key => current.data[key] !== value[key])) {
+      if (current.version === original.version) throw new Notice('The reading was not saved. Try again.');
+      throw new Notice('This reading changed. Reload to review the latest value.');
+    }
+    return {reading: {...value, checkpoint}, id, message: 'Odometer corrected. ' + meter(value)};
+  };
+}
+
+function odometerFields(work, target, closing) {
+  const original = work?.readings[target]?.data;
+  const kind = $('#measurement-kind');
+  kind.parentElement.hidden = kind.disabled = Boolean(target);
+  const slot = $('#measurement-checkpoint');
+  if (target) {
+    kind.options[0].disabled = false;
+    kind.selectedIndex = 0;
+    kind.onchange();
+    slot.value = target;
+    show('#checkpoint-label', false);
+  }
+  $('#meter-label').textContent = target ? 'Odometer ' + target : 'Odometer';
+  const input = $('#measurement-meter');
+  const unit = $('#measurement-distance');
+  const origin = $('#measurement-origin');
+  while (origin.options.length > 2) origin.remove(2);
+  const day = $('#measurement-day');
+  day.disabled = Boolean(original?.observed_at);
+  const guidance = $('#measurement-guidance');
+  guidance.textContent = [
+    closing && 'Record the outgoing reading before completing this job.',
+    original && 'A correction changes this reading everywhere it is linked.',
+    day.disabled && 'Use the API to change the date of a timed reading.'
+  ].filter(Boolean).join(' ');
+  guidance.hidden = !guidance.textContent;
+  if (original) {
+    input.value = original.reading;
+    unit.value = original.unit;
+    day.value = original.observed_on;
+    if (!original.origin) origin.add(new Option('Unknown', ''));
+    if (original.origin === 'synthetic') origin.add(new Option('Synthetic', 'synthetic'));
+    origin.value = original.origin || '';
+  }
+  const same = $('#same-as-in');
+  const intake = work?.readings.in?.data;
+  slot.onchange = () => {
+    same.hidden = !intake || intake.origin === 'synthetic' || slot.value !== 'out' || Boolean(original);
+    if (same.hidden) return;
+    same.textContent = 'Same as in · ' + meter(intake);
+    same.onclick = () => {
+      input.value = intake.reading;
+      unit.value = intake.unit;
+      input.focus();
+    };
+  };
+  slot.onchange();
+  return original ? 'Save correction' : closing ? 'Save and review' : 'Save measurement';
+}
+
 // A new workshop definition and its first observation have separate
 // receipts. Keep both with the submitted values until the save is confirmed.
 function submission(vehicle, work, choices) {
@@ -169,7 +248,11 @@ function submission(vehicle, work, choices) {
     const reading = odometerValue($('#measurement-meter').value);
     if (reading == null) throw new Notice('Enter a nonnegative odometer reading with up to ten whole and four decimal places.');
     const checkpoint = work && $('#measurement-checkpoint').value;
-    const value = {...base, reading, unit: $('#measurement-distance').value, origin: $('#measurement-origin').value, checkpoint};
+    const origin = $('#measurement-origin').value || undefined;
+    const changes = {...base, reading, unit: $('#measurement-distance').value, origin};
+    const original = work?.readings[checkpoint];
+    if (original) return correction(work, checkpoint, original, changes);
+    const value = {...changes, checkpoint};
     const create = creator(work ? 'work-records/' + work.id + '/odometer-readings' : 'odometer-readings', work?.record.version);
     return async () => ({reading: value, id: await create(value), message: 'Odometer saved. ' + meter(value)});
   }
@@ -198,36 +281,41 @@ export function measurementEditor(vehicle, {view, work, saved}) {
   const status = $('#measurement-status');
   const submit = $('#save-measurement');
   const discard = $('#discard-measurement');
-  let choices, pending;
-  const load = sectionLoader($('#measurement-loading'), 'measurement choices', async () => {
-    const [catalog, current] = await Promise.all([read('metrics'), view || read('vehicles/' + vehicle.id + '/overview').then(r => r.data)]);
-    return {metrics: catalog.data.metrics, current};
-  }, ({metrics, current}) => {
+  let choices, pending, closing, saveLabel;
+  const load = sectionLoader($('#measurement-loading'), 'measurement choices', async target => {
+    const [catalog, current] = await Promise.all([target ? null : read('metrics'), view || read('vehicles/' + vehicle.id + '/overview').then(r => r.data)]);
+    return {metrics: catalog?.data.metrics || [], current};
+  }, ({metrics, current}, target) => {
     form.reset();
     choices = options(metrics, work?.record.data);
     $('#measurement-day').max = $('#measurement-day').value = current.as_of;
     $('#measurement-distance').value = current.unit || vehicle.odometer_unit || '';
+    saveLabel = odometerFields(work, target, closing);
+    submit.textContent = saveLabel;
     fields.hidden = submit.disabled = false;
-    const kind = $('#measurement-kind');
-    if (document.activeElement === $('#measurement-title') && matchMedia('(pointer: fine)').matches) kind.focus();
-    return kind;
+    const first = target ? $('#measurement-meter') : $('#measurement-kind');
+    if (document.activeElement === $('#measurement-title') && matchMedia('(pointer: fine)').matches) first.focus();
+    return first;
   });
   function retry(attempt) {
     pending = attempt;
     fields.disabled = Boolean(pending);
     discard.hidden = !pending;
-    submit.textContent = pending ? 'Retry measurement' : 'Save measurement';
+    submit.textContent = pending ? 'Retry measurement' : saveLabel;
+    work?.lock(button, Boolean(pending));
   }
   button.hidden = false;
-  button.onclick = () => {
+  button.onclick = () => open();
+  function open(target, completing = false) {
     if (!pending) {
+      closing = completing;
       setStatus($('#measurement-saved'));
       setStatus(status);
       fields.hidden = submit.disabled = true;
-      load();
+      load(target);
     }
     dialog.showModal();
-  };
+  }
   $('#cancel-measurement').onclick = () => dialog.close();
   discard.onclick = () => {
     if (!confirm('Discard this retry? Any measurement or type already saved will stay in the archive.')) return;
@@ -236,6 +324,9 @@ export function measurementEditor(vehicle, {view, work, saved}) {
   };
   onSave(form, status, async () => {
     if (submit.disabled) return;
+    if (closing && $('#measurement-origin').value === 'synthetic') {
+      throw new Notice('Check the actual reading and choose its source before completing work.');
+    }
     const attempt = pending || submission(vehicle, work, choices);
     let result;
     try {
@@ -253,6 +344,7 @@ export function measurementEditor(vehicle, {view, work, saved}) {
     retry(null);
     dialog.close();
     setStatus($('#measurement-saved'), result.message);
-    saved(result);
+    saved({...result, closing});
   });
+  return open;
 }

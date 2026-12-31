@@ -399,6 +399,9 @@ commit messages, pull requests, issues, and release notes.
   Share measurement entry between the vehicle and work pages. Keep new
   metric and set receipts separate. Save a new job odometer reading and
   its empty checkpoint together. Check the visit ETag after receipt lookup.
+  Require four positions for browser pad thickness and tire pressure
+  checks. Reuse active metric IDs across pad depth and thickness labels.
+  Keep oil analysis entry in the API and retain lab results in history.
   Keep retired metric definitions readable. Keep each saved set small
   enough to PUT the individual GET response with all assigned IDs.
   Recording a measurement never grants service credit.

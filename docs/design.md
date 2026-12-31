@@ -1975,10 +1975,17 @@ URL below starts with `/api/v1`. Use the [usual creation key and version
 headers](#vehicle-profiles).
 
 The vehicle and work pages share **Add measurement**. Only the work
-page sends `work_record_id`. A wheel check sends one result per filled
-position. The browser preserves decimal digits, including trailing zeros.
-Creating a workshop metric and recording its first set use separate
-retry keys. The metric can remain even if the set fails validation.
+page sends `work_record_id`. The form requires all four positions for
+brake pad thickness and tire pressure. The API accepts partial sets.
+The browser preserves decimal digits, including trailing zeros.
+
+The picker matches workshop checks to active numeric definitions by
+name. For brake pads it prefers **Brake pad thickness** and reuses
+**Brake pad depth** if that is the existing name. Both remain readable
+under their original IDs. The picker omits engine oil lab tests. The
+API still accepts the whole panel. Creating a workshop metric and
+recording its first set use separate retry keys. The metric can remain
+even if the set fails validation.
 
 GET `/metrics` for the site's definitions, including inactive ones.
 POST `/metrics` with a `name`, optional `description` and `result_kind`

@@ -1,11 +1,10 @@
 import {refreshMetricNames} from './activity.js';
 import {onSave} from './forms.js';
 import {meter} from './format.js';
-import {decimalToken, odometerValue} from './measurement-values.js';
+import {decimalToken, measurementChoices, metricName, odometerValue, oilAnalysis, withinHundred, workshopCheck} from './measurement-values.js';
 import {$, creator, Notice, pageSignal, read, sectionLoader, setStatus} from './shell.js';
 
-const pads = 'Brake pad depth';
-const normalize = name => name.trim().toLowerCase();
+const corners = () => [...document.querySelectorAll('#wheel-values input')];
 
 function show(selector, visible) {
   const block = $(selector);
@@ -14,26 +13,87 @@ function show(selector, visible) {
   control.disabled = !visible;
 }
 
-function number(input) {
+function number(input, metric) {
   const token = decimalToken(input.value);
   if (token == null) throw new Notice('Enter a number using a decimal point, without the unit.');
+  if (metric.key && token.startsWith('-')) throw new Notice('Enter a nonnegative reading.');
+  if ((metric.unit === '%' || metric.unit === 'Shore A') && !withinHundred(token)) {
+    throw new Notice('Enter a reading between 0 and 100.');
+  }
   // Reading values have arbitrary precision. Never round through Number.
   if (!JSON.rawJSON) throw new Notice('Use a newer browser to save exact measurements.');
   return JSON.rawJSON(token);
 }
 
-function readings(boolean) {
-  if (boolean) return [{boolean_value: $('#measurement-answer').value === 'yes'}];
-  const unit = $('#measurement-unit').value.trim();
+function readings(metric) {
+  if (metric.result_kind === 'boolean') return [{boolean_value: $('#measurement-answer').value === 'yes'}];
+  const unit = metric.key === 'pressure' ? $('#measurement-pressure').value : metric.unit || $('#measurement-unit').value.trim();
   if (!unit) throw new Notice('Enter the unit shown on your measuring tool.');
-  if ($('#measurement-layout').value === 'single') return [{value: number($('#measurement-value')), unit}];
-  const point = $('#measurement-point').value.trim() || undefined;
-  const results = [];
-  for (const input of document.querySelectorAll('#corner-readings input[name]')) {
-    if (input.value.trim()) results.push({position: input.name, point, value: number(input), unit});
+  if (!metric.four && $('#measurement-layout').value === 'single') {
+    const qualifier = metric.fluid ? $('#measurement-comparison').value || undefined : undefined;
+    return [{value: number($('#measurement-value'), metric), unit, qualifier}];
   }
+  const point = metric.key === 'pressure' ? undefined : $('#measurement-point').value.trim() || undefined;
+  const results = [];
+  for (const input of corners()) {
+    if (input.value.trim()) results.push({position: input.name, point, value: number(input, metric), unit});
+  }
+  if (metric.four && results.length !== 4) throw new Notice('Enter all four wheel readings.');
   if (!results.length) throw new Notice('Enter at least one reading.');
   return results;
+}
+
+// The buttons follow the gauge blades. Leave the keyboard available for
+// precise measurements from a different tool.
+function padGauge(inputs) {
+  const position = $('#pad-position');
+  let target;
+  function select(input) {
+    target = input;
+    position.textContent = input.labels[0].textContent;
+    for (const field of inputs) field.classList.toggle('gauge-target', field === input);
+  }
+  select(inputs[0]);
+  for (const input of inputs) input.onfocus = () => select(input);
+  for (const button of document.querySelectorAll('.gauge-sizes button')) {
+    button.onclick = () => {
+      target.value = button.textContent;
+      select(inputs.find(field => !field.value.trim()) || target);
+    };
+  }
+}
+
+function numericFields(metric) {
+  const layout = $('#measurement-layout');
+  const pads = metric?.key === 'pads';
+  const pressure = metric?.key === 'pressure';
+  show('#reading-options', !metric?.four && !metric?.fluid);
+  show('#pressure-unit', pressure);
+  show('#fluid-comparison', metric?.fluid);
+  show('#measuring-point', !pressure);
+  show('#pad-gauge', pads);
+  $('#measurement-label').textContent = metric?.fluid ? metric.name + ' (' + metric.unit + ')' : 'Value';
+  $('#measurement-comparison').value = '';
+  $('#measurement-unit').value = metric?.unit || '';
+  $('#measurement-unit').readOnly = Boolean(metric?.unit);
+  $('#measurement-value').value = '';
+  $('#measurement-point').value = '';
+  $('#corner-hint').textContent = pads ? 'Enter all four thicknesses in mm or tap the gauge sizes below.' :
+    pressure ? 'Enter the pressure at all four wheels.' : 'Leave any position you didn’t measure blank.';
+  const inputs = corners();
+  for (const input of inputs) {
+    input.value = '';
+    input.required = Boolean(metric?.four);
+    input.classList.remove('gauge-target');
+    input.onfocus = null;
+  }
+  if (pads) padGauge(inputs);
+  layout.value = metric?.four || metric?.key === 'durometer' ? 'corners' : 'single';
+  layout.onchange = () => {
+    show('#one-reading', layout.value === 'single');
+    show('#corner-readings', layout.value === 'corners');
+  };
+  layout.onchange();
 }
 
 function options(metrics, job) {
@@ -46,24 +106,16 @@ function options(metrics, job) {
   const odo = new Option(full ? 'Odometer (both checkpoints recorded)' : 'Odometer', 'meter');
   odo.disabled = Boolean(full);
   kind.replaceChildren(odo);
-  if (!metrics.some(item => normalize(item.name) === normalize(pads))) kind.append(new Option(pads, 'pads'));
-  for (const metric of metrics) {
-    if (!metric.inactive) kind.append(new Option(metric.name, metric.id));
-  }
+  const choices = measurementChoices(metrics);
+  for (const item of choices) kind.append(new Option(item.name, item.key || item.id));
   kind.append(new Option('New measurement type…', 'new'));
   kind.selectedIndex = full ? 1 : 0;
 
-  const layout = $('#measurement-layout');
   const type = $('#metric-kind');
   function definition() {
     if (kind.value === 'new') return {name: $('#metric-name').value.trim(), result_kind: type.value};
-    if (kind.value === 'pads') return {name: pads, result_kind: 'numeric'};
-    return metrics.find(item => item.id === kind.value);
+    return choices.find(item => (item.key || item.id) === kind.value);
   }
-  layout.onchange = () => {
-    show('#one-reading', layout.value === 'single');
-    show('#corner-readings', layout.value === 'corners');
-  };
   type.onchange = () => {
     const numeric = definition()?.result_kind === 'numeric';
     show('#measure-numeric', numeric);
@@ -75,19 +127,20 @@ function options(metrics, job) {
     $('#new-metric-hint').hidden = !metric || Boolean(metric.id);
     show('#measure-odometer', !metric);
     show('#measure-results', Boolean(metric));
-    const byWheel = metric && normalize(metric.name) === normalize(pads);
-    layout.value = byWheel ? 'corners' : 'single';
-    $('#measurement-unit').value = byWheel ? 'mm' : '';
+    $('#measurement-answer').value = '';
+    numericFields(metric);
     type.onchange();
-    layout.onchange();
   };
   kind.onchange();
   function selection() {
     const metric = definition();
-    if (metric && !metric.id) {
+    if (kind.value === 'new') {
       if (!metric.name) throw new Notice('Name the new measurement type.');
-      if (normalize(metric.name) === 'odometer') throw new Notice('Choose Odometer to record mileage.');
-      if (metrics.some(item => normalize(item.name) === normalize(metric.name))) {
+      if (metricName(metric.name) === 'odometer') throw new Notice('Choose Odometer to record mileage.');
+      if (oilAnalysis(metric.name)) throw new Notice('Record oil analysis as a complete panel through the API.');
+      const check = workshopCheck(metric.name);
+      if (check && choices.some(item => item.key === check.key)) throw new Notice('Choose ' + check.name + ' from the list.');
+      if (check || metrics.some(item => metricName(item.name) === metricName(metric.name))) {
         throw new Notice('This name is already in the workshop catalog. Choose an existing type or use a different name.');
       }
     }
@@ -95,11 +148,13 @@ function options(metrics, job) {
   }
   // If the observation is rejected, corrections must reuse the new type.
   function added(metric) {
-    metrics.push(metric);
-    if (kind.value === 'pads') kind.selectedOptions[0].value = metric.id;
-    else kind.add(new Option(metric.name, metric.id), kind.selectedIndex);
-    kind.value = metric.id;
-    show('#new-metric', false);
+    if (!metric.key) {
+      metrics.push(metric);
+      choices.push(metric);
+      kind.add(new Option(metric.name, metric.id), kind.selectedIndex);
+      kind.value = metric.id;
+      show('#new-metric', false);
+    }
     $('#new-metric-hint').hidden = true;
   }
   return {selection, added};
@@ -118,7 +173,7 @@ function submission(vehicle, work, choices) {
     const create = creator(work ? 'work-records/' + work.id + '/odometer-readings' : 'odometer-readings', work?.record.version);
     return async () => ({reading: value, id: await create(value), message: 'Odometer saved. ' + meter(value)});
   }
-  const items = readings(metric.result_kind === 'boolean');
+  const items = readings(metric);
   const notes = $('#measurement-notes').value.trim() || undefined;
   const define = creator('metrics');
   const create = creator('measurement-sets');

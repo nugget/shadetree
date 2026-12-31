@@ -91,22 +91,43 @@
       </fieldset>
       <fieldset class="stack" id="measure-results" hidden>
         <fieldset class="stack" id="measure-numeric">
-          <div class="measurement-pair">
+          <fieldset class="measurement-pair" id="reading-options">
             <label>Readings<select id="measurement-layout">
               <option value="single">Single reading</option><option value="corners">By wheel</option>
             </select></label>
             <label>Unit<input id="measurement-unit" placeholder="mm, psi, °C…" required></label>
-          </div>
-          <label id="one-reading">Value<input inputmode="decimal" id="measurement-value" required></label>
+          </fieldset>
+          <label id="pressure-unit" hidden>Pressure unit<select id="measurement-pressure">
+            <option>psi</option><option>bar</option><option>kPa</option>
+          </select></label>
+          <fieldset class="measurement-pair" id="one-reading">
+            <label id="fluid-comparison" hidden>Reading<select id="measurement-comparison">
+              <option value="">Exact</option><option value="&lt;">Less than</option><option value="&gt;">More than</option>
+            </select></label>
+            <label><span id="measurement-label">Value</span><input inputmode="decimal" id="measurement-value" required></label>
+          </fieldset>
           <fieldset class="stack" id="corner-readings" hidden>
-            <small>Leave any position you didn’t measure blank.</small>
-            <div class="measurement-pair">
+            <small id="corner-hint"></small>
+            <div class="measurement-pair" id="wheel-values">
               <label>Left front<input name="left_front" inputmode="decimal"></label>
               <label>Right front<input name="right_front" inputmode="decimal"></label>
               <label>Left rear<input name="left_rear" inputmode="decimal"></label>
               <label>Right rear<input name="right_rear" inputmode="decimal"></label>
             </div>
-            <label>Measuring point (optional)<input id="measurement-point" placeholder="Inner, outer…"></label>
+            <fieldset id="pad-gauge" hidden>
+              <legend aria-live="polite">Gauge for <strong id="pad-position"></strong> (mm)</legend>
+              <div class="gauge-sizes">
+                <button type="button" class="gauge-red">2</button>
+                <button type="button" class="gauge-red">3</button>
+                <button type="button" class="gauge-yellow">4</button>
+                <button type="button" class="gauge-yellow">5</button>
+                <button type="button" class="gauge-yellow">6</button>
+                <button type="button" class="gauge-green">8</button>
+                <button type="button" class="gauge-green">10</button>
+                <button type="button" class="gauge-green">12</button>
+              </div>
+            </fieldset>
+            <label id="measuring-point">Measuring point (optional)<input id="measurement-point" placeholder="Inner, outer…"></label>
           </fieldset>
         </fieldset>
         <label id="measure-boolean">Result<select required id="measurement-answer">

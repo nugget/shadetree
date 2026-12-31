@@ -111,6 +111,14 @@
   .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
   .measurement-editor .stack { gap: var(--gap); }
   .measurement-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+  .measurement-pair > [hidden] + :last-child { grid-column: 1 / -1; }
+  .measurement-editor legend { font-size: var(--label); margin-bottom: var(--tight); }
+  .measurement-editor .gauge-target { box-shadow: 0 0 0 2px var(--ink); }
+  .gauge-sizes { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--tight); }
+  .gauge-sizes button { min-height: var(--touch); border-bottom: .3rem solid var(--gauge); font-weight: var(--strong); }
+  .gauge-red { --gauge: #da4439; }
+  .gauge-yellow { --gauge: #ecb619; }
+  .gauge-green { --gauge: #299454; }
   .tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); }
   .panel, dialog {
     color: inherit; background: var(--surface); padding: var(--inset);

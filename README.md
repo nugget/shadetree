@@ -71,9 +71,10 @@ Only enable it if you can share the entire fleet with that audience.
   a video from your library and attach a receipt in the same update.
   Each update shows who added it. Tag all the services you performed
   on the same job. Only completed work counts toward reminders.
-- **Take measurements.** Record the odometer, check brake pad depth by
-  wheel or add a workshop measurement type. Start from the vehicle for
-  a spot check or from a job to keep the results with the work.
+- **Take measurements.** Record the odometer, brake pad thickness,
+  tire pressure, tire hardness or brake fluid test results. Start from
+  the vehicle for a spot check or from a job to keep the results with
+  the work. You can add your own measurement types.
 - **Find the evidence.** [Filter the timeline](docs/install.md#vehicle-history)
   by year or record type. Open a shop visit to see the work, measurements,
   costs and attached files together. Choose [**Files**](docs/install.md#original-files)
@@ -102,8 +103,9 @@ and keep any start and finish readings the original log identified.
 You can flag reconstructed readings so they stay out of mileage calculations.
 Use the API for corrections to individual rims, starting tire mileage,
 individual wheel rotations, tire corrections, registrations,
-road trips, measurement corrections and expenses. You can send requests from
-the reference in your browser. Writes change your actual archive.
+road trips, oil analysis panels, measurement corrections and expenses.
+You can send requests from the reference in your browser. Writes
+change your actual archive.
 
 Uploading an export keeps the file intact. Shadetree has no automatic
 importer. If you already have years of records, plan how you will enter

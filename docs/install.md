@@ -613,14 +613,25 @@ with the workshop day and records a date only.
   the dashboard or **From another source** for a reading from a report.
   On a job, choose **Odometer in** or **Odometer out**. Each can be filled
   once. Use the [API](design.md#work-records) to correct an existing link.
-- **Brake pad depth** starts with four wheel positions and millimeters.
-  Check the unit, enter only the positions measured and leave the others
-  blank. Use **Measuring point** for inner or outer pads. Save a separate
-  set for each point.
+- **Brake pad thickness** requires all four wheels. Tap a gauge size
+  in millimeters to fill the highlighted position and advance to the
+  next empty one. The colors match the Lisle 81850 blades. You can
+  also type a value in any position. Use **Measuring point** for inner
+  or outer pads and save a separate set for each point.
+- **Tire pressure** requires all four wheels. Choose psi, bar or kPa.
+- **Tire durometer** records hardness on the Shore A scale. Enter
+  readings by wheel or choose **Single reading** for a spot check.
+- **Brake fluid moisture** records water content as a percentage.
+  **Brake fluid copper** records copper in parts per million. Choose
+  **Less than** or **More than** if the tester shows a limit.
 - Choose another measurement type or **New measurement type…** for a
   number with a unit or a yes/no check. A new type becomes available
   across the workshop. A job’s results appear in **Measurements** and
   **Activity**. Recording a measurement gives no service credit.
+
+Use the [measurement API](design.md#measurement-records) to record a
+complete oil analysis panel in one set. Existing lab results stay visible
+in vehicle and job history.
 
 If a save is interrupted, reopen **Add measurement** on the same page
 and choose **Retry measurement**. Discarding a retry leaves any saved

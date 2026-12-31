@@ -1,4 +1,4 @@
-import {checkPage, click, coupe, evaluate, fill, interceptOnce, navigate, phone, press, run, selector,
+import {checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, phone, press, run, selector,
   text, touch, until, visible} from './driver.mjs';
 
 async function chooseFiles(...files) {
@@ -32,6 +32,148 @@ async function startJob() {
   await text('#work-notes', 'Only over bumps');
   await text('#journal', 'No updates yet');
   await text('#provider', 'In-house');
+}
+
+const match = '#service-options > :not([hidden])';
+const checked = match + ' input:checked';
+
+async function findService(name) {
+  await visible('#service-search');
+  await input('#service-search', name);
+  await text(match, name);
+}
+
+async function openServices() {
+  await fill('#update-notes', 'Unsaved diagnosis');
+  await evaluate(`import('/app/shell.js').then(({creator}) => creator('services')({name: 'Bracket repair'}))`);
+  await evaluate(interceptOnce('/service-reminders?'));
+  await click('#edit-work-services');
+  await click('button[aria-label="Retry service choices"]');
+  await findService('Brake inspection');
+  await click(match + ' input');
+  await click('#cancel-services');
+  await text('#work-services', 'No services recorded');
+
+  await click('#edit-work-services');
+  await findService('Brake inspection');
+  await evaluate(selector(match + ' input') + '.focus()');
+  await press(' ', 32);
+  await visible(checked);
+  if (await evaluate('!!document.querySelector("#service-options select")')) throw new Error('Open job offered milestone credit');
+  await findService('Battery check');
+  await click(match + ' label');
+  await findService('Bracket repair');
+  await click(match + ' label');
+  await input('#service-search', 'missing');
+  await text('#service-empty', 'No matching services');
+  await input('#service-search', '');
+  await checkPage('choose services on open job');
+  await evaluate(interceptOnce('/work-records/', {method: 'PUT'}));
+  await click('#save-services');
+  await text('#service-save-status', 'Try again');
+  await click('#save-services');
+  await text('#work-services', 'Brake inspection');
+  await text('#work-services', 'Battery check');
+  await text('#work-services', 'Bracket repair');
+  await visible('#service-credit');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const {data} = await read('work-records/' + location.pathname.split('/').pop());
+    const {data: {reminders}} = await read('service-reminders?vehicle_id=' + data.vehicle_id);
+    return data.services.length === 3 && !data.completed_on &&
+      reminders.some(rule => rule.service_name === 'Battery check' && !rule.work_record_id) &&
+      reminders.some(rule => rule.service_name === 'Brake inspection' && rule.occurrence === 1) &&
+      document.querySelector('#update-notes').value === 'Unsaved diagnosis';
+  })`)) throw new Error('Tagging open work changed credit, completion or journal draft');
+
+  await click('#edit-work-services');
+  await click(checked);
+  await click(checked);
+  await click(checked);
+  await click('#save-services');
+  await text('#work-services', 'No services recorded');
+  await fill('#update-notes', '');
+}
+
+async function creditServices() {
+  await text('#work-services', 'Replaced filter');
+  await evaluate(`import('/app/shell.js').then(async ({read, creator}) => {
+    window.jobPath = 'work-records/' + location.pathname.split('/').pop();
+    window.originalJob = (await read(jobPath)).data;
+    const service_id = await creator('services')({name: 'Belt inspection'});
+    await creator('service-schedules')({vehicle_id: originalJob.vehicle_id, service_id, source: 'owner',
+      schedule_kind: 'fixed', interval_distance: 30000, distance_unit: 'mi', enabled: true});
+  })`);
+  await click('#edit-work-services');
+  await findService('Oil and filter');
+  await click(checked);
+  await visible('#remove-service-notes');
+  await click(match + ' input');
+  await findService('Battery check');
+  await evaluate(selector(match + ' label') + '.scrollIntoView({block: "center"})');
+  await touch('touchStart', match + ' label');
+  await touch('touchEnd');
+  await visible(checked);
+  for (const name of ['Brake inspection', 'Belt inspection']) {
+    await findService(name);
+    await click(match + ' input');
+    await visible(match + ' select');
+    if (await evaluate(selector(match + ' select') + '.value')) throw new Error('Implicit milestone credit');
+    await evaluate(`{
+      const select = ${selector(match + ' select')};
+      select.selectedIndex = 1;
+      select.dispatchEvent(new Event('change', {bubbles:true}));
+    }`);
+  }
+  await input('#service-search', '');
+  await checkPage('milestone choices on phone');
+  // Lose both the response and the first confirming read.
+  await evaluate(`{
+    const send = window.fetch;
+    window.fetch = async (path, options) => {
+      const response = await send(path, options);
+      if (!path.endsWith(jobPath) || options.method !== 'PUT' || !response.ok) return response;
+      window.fetch = send;
+      ${interceptOnce('/work-records/')}
+      return new Response(null, {status: 503});
+    };
+  }`);
+  await click('#save-services');
+  await text('#service-save-status', 'Could not confirm');
+  await click('#cancel-services');
+  await click('#edit-work-services');
+  await text('#save-services', 'Check save');
+  await click('#save-services');
+  await text('#work-services', 'Milestone 1');
+  await text('#work-services', 'Replaced filter');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const {data} = await read(jobPath);
+    const {data: {reminders}} = await read('service-reminders?vehicle_id=' + data.vehicle_id);
+    const oil = data.services.filter(item => item.service_id === originalJob.services[0].service_id);
+    return data.services.length === 4 && JSON.stringify({...data, services: oil}) === JSON.stringify(originalJob) &&
+      reminders.some(rule => rule.service_name === 'Battery check' && jobPath.endsWith(rule.work_record_id)) &&
+      reminders.some(rule => rule.service_name === 'Belt inspection' && rule.occurrence === 2) &&
+      !reminders.some(rule => rule.service_name === 'Brake inspection');
+  })`)) throw new Error('Service credits or other work details changed unexpectedly');
+
+  await click('#edit-work-services');
+  await findService('Brake inspection');
+  await text(match + ' select', 'Recorded milestone 1');
+  await findService('Battery check');
+  await click(checked);
+  await click('#save-services');
+  await until('!document.querySelector(".work-service-editor").open', 'save after milestone credit');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const {data, version} = await read(jobPath);
+    if (data.services.filter(item => item.occurrence === 1).length !== 2) return false;
+    await request(jobPath, {method: 'PUT', version, value: {...data, notes: 'Changed elsewhere'}});
+    return true;
+  })`)) throw new Error('A second edit lost a recorded milestone');
+  await click('#edit-work-services');
+  await findService('Battery check');
+  await click(match + ' input');
+  await click('#save-services');
+  await text('#service-save-status', 'changed');
+  await click('#cancel-services');
 }
 
 async function postFiles() {
@@ -175,6 +317,7 @@ await run(async () => {
     await request(path, {method: 'PUT', version, body});
   })`);
   await startJob();
+  await openServices();
   await postFiles();
   await phone();
   await navigate(vehicle);
@@ -200,6 +343,7 @@ await run(async () => {
   await click('#journal button');
   await text('#journal details', '9007199254740993');
   await checkPage('measurements in completed work');
+  await creditServices();
   await navigate(vehicle);
   await click('#open-work');
   await text('#work-title', 'Clunk at right rear');

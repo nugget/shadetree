@@ -1516,6 +1516,13 @@ outcomes and cost splits. Repeat each existing list or send `[]` to clear
 it. Restoring a service, technician or squawk link retains its original
 ID and creator. A changed cost allocation replaces the whole split.
 
+The work page edits the service list against the displayed visit's ETag.
+It keeps the notes and milestone credit of each retained service unless
+the user changes that credit. The picker includes active workshop services
+even without a schedule. On completed visits it offers the next fixed or
+one-time milestone from the vehicle's reminders. An existing credit stays
+selected even when its reminder has advanced or disappeared.
+
 The logbook is the vehicle’s diary. A work journal belongs to one job.
 Each post records the account that filed it. A post never changes the
 visit version, credits a technician or creates a vehicle timeline entry.

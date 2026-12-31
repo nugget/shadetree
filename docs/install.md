@@ -716,6 +716,17 @@ only the start date is known. Any completion date means **Complete**.
 The page shows the provider, technicians, dates, odometer readings,
 services, notes and bill when available.
 
+Under **This job**, choose **Add services** or **Edit services**. Check
+each service you performed, then choose **Save services**. You can search
+the workshop catalog without losing earlier selections. A service can be
+on the job even if this vehicle has no reminder for it.
+
+Only completed work counts toward reminders. Rolling intervals use the
+latest completed service. On a completed job, use **Credit toward schedule**
+to select a fixed or one-time milestone the job covered. **No milestone**
+keeps the service on the job without claiming a milestone. Uncheck a
+service to remove it and its credit from this job.
+
 Under **Activity**, add a note, [attach files](#original-files) or both.
 Choose **Post update** when you’re ready.
 Each update shows who posted it and when. Linked measurements appear
@@ -727,7 +738,7 @@ If the connection drops, keep the page open. Choose **Retry start** or
 **Retry update** to resume the same save. Leaving the page loses the retry.
 **Discard retry** leaves any uploaded originals in the archive. Check
 activity before posting again. Use the [API](design.md#work-records)
-to correct a post, edit a job, record services or complete the visit.
+to correct a post, edit other job details or complete the visit.
 
 Expand a linked measurement, wheel change or tire mounting for details.
 A squawk shows the outcome of this visit alongside the current report.
@@ -839,7 +850,9 @@ first day in service.
   toward the 30,000-mile milestone without moving the next one.
 - **One-time** ends after the first milestone receives credit.
 
-Complete the work and [credit milestones through the API](design.md#service-schedules).
+On the completed work record, choose **Edit services** to credit the next
+milestone. Use the [API](design.md#service-schedules) to credit a different
+occurrence, for example when filling in older work.
 To change a credited milestone's targets, disable its rule and add another.
 You can disable one vehicle's interval without affecting the rest of the fleet.
 

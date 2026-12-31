@@ -17,6 +17,8 @@ await run(async () => {
   if (await evaluate('!document.querySelector("#start-work").hidden')) throw new Error('Guest offered a new job');
   await click('#subject a.activity-row');
   await text('#journal', 'View measurements');
+  await text('#work-services', 'Oil and filter');
+  if (await evaluate('!document.querySelector("#edit-work-services").hidden')) throw new Error('Guest offered service edits');
   if (await evaluate('!document.querySelector("#post-update").hidden || !!document.querySelector("#journal [data-author]")')) {
     throw new Error('Guest offered a post or account picture');
   }

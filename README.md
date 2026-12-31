@@ -69,8 +69,8 @@ Only enable it if you can share the entire fleet with that audience.
 - **Start work.** Open the vehicle’s [Work lamp](docs/install.md#vehicle-history)
   to start a job or pick up where someone left off. Take a photo, choose
   a video from your library and attach a receipt in the same update.
-  Each update shows who added it. The vehicle timeline keeps one row
-  for the job.
+  Each update shows who added it. Tag all the services you performed
+  on the same job. Only completed work counts toward reminders.
 - **Find the evidence.** [Filter the timeline](docs/install.md#vehicle-history)
   by year or record type. Open a shop visit to see the work, measurements,
   costs and attached files together. Choose [**Files**](docs/install.md#original-files)
@@ -89,7 +89,8 @@ Only enable it if you can share the entire fleet with that audience.
 ### Where you still need the API
 
 Use the [interactive API reference](docs/install.md#interactive-api-reference)
-to create vehicles, edit or complete jobs, credit milestones and file squawks.
+to create vehicles, change job details such as dates and costs, complete
+jobs and file squawks.
 You can plan a track weekend before choosing the cars, then
 record which cars and trailers went. The same event appears in each
 listed vehicle's timeline. Use the API to see attendance, venue and

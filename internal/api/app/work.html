@@ -1,6 +1,7 @@
 {{define "title"}}Work record{{end}}
 {{define "styles"}}
 <link rel="stylesheet" href="/app/activity.css">
+<link rel="stylesheet" href="/app/dashboard.css">
 <link rel="stylesheet" href="/app/work.css">
 {{end}}
 {{define "module"}}<script type="module" src="/app/work.js"></script>{{end}}
@@ -29,7 +30,13 @@
         <p id="provider"></p>
         <dl class="job-facts" id="work-facts"></dl>
         <p class="entry" id="work-notes" hidden></p>
-        <div class="list" id="work-services"></div>
+        <div class="row">
+          <h3>Services performed</h3>
+          <button id="edit-work-services" aria-haspopup="dialog" hidden>Add services</button>
+        </div>
+        <p role="status" id="work-services-status"></p>
+        <div class="list" id="work-services" tabindex="-1"></div>
+        <small id="service-credit" hidden>Services count toward reminders once this job is complete.</small>
       </section>
       <section class="panel stack work-evidence">
         <h2>Photos &amp; files</h2>
@@ -79,5 +86,27 @@
     </section>
   </div>
   <small id="work-id"></small>
+  {{template "dashboard-icons"}}
+  <dialog class="work-service-editor" aria-labelledby="work-service-title">
+    <form class="stack" id="work-service-form">
+      <h2 id="work-service-title" tabindex="-1" autofocus>Services performed</h2>
+      <p id="service-guidance" class="muted"></p>
+      <p role="status" id="service-options-status"></p>
+      <fieldset class="stack" hidden>
+        <label><span class="sr-only">Search services</span><input type="search" id="service-search" placeholder="Search services"></label>
+        <div class="service-options" id="service-options"></div>
+        <p id="service-empty" class="muted" hidden></p>
+        <small id="remove-service-notes" hidden>Removing a service also removes its notes from this job.</small>
+      </fieldset>
+      <p role="status" id="service-save-status"></p>
+      <div class="row">
+        <a href="/app/services" target="_blank" rel="noopener">Service catalog<span class="sr-only"> (opens in a new tab)</span></a>
+        <div class="actions">
+          <button type="button" id="cancel-services">Cancel</button>
+          <button class="primary" id="save-services" disabled>Save services</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
 </article>
 {{end}}

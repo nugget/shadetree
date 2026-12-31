@@ -1,4 +1,5 @@
 import {journal} from './journal.js';
+import {workServices} from './work-services.js';
 import {field, pagedList} from './records.js';
 import {calendar, meter, money, sourceInstant} from './format.js';
 import {$, element, Notice, pageSignal, read, start} from './shell.js';
@@ -67,32 +68,9 @@ async function header(job, crew) {
   }
   field(facts, 'Total', money(job.cost, job.currency));
   facts.hidden = !facts.childElementCount;
-}
-
-async function services(job) {
-  const list = $('#work-services');
   if (job.notes) {
     $('#work-notes').textContent = job.notes;
     $('#work-notes').hidden = false;
-  }
-  if (!job.services?.length) {
-    list.hidden = Boolean(job.notes);
-    if (!job.notes) list.append(element('p', 'No services or notes recorded.', 'muted'));
-    return;
-  }
-  let names;
-  try {
-    names = await directory('services');
-  } catch {
-    if (pageSignal.aborted) return;
-    list.append(element('p', 'Service names unavailable. Reload to try again.', 'error'));
-  }
-  for (const item of job.services) {
-    const row = element('div');
-    row.append(element('strong', names?.get(item.service_id) || item.service_id));
-    if (item.occurrence) row.append(element('small', 'Scheduled occurrence ' + item.occurrence));
-    if (item.notes) row.append(element('p', item.notes, 'entry'));
-    list.append(row);
   }
 }
 
@@ -185,7 +163,8 @@ function collection(target, route, key, render, job) {
 
 start(async (user, preferences, crew) => {
   if (!/^[a-f0-9-]{36}$/.test(id)) throw new Notice('Invalid work record.');
-  const {data: job} = await read(path);
+  const record = await read(path);
+  const job = record.data;
   const vehicle = await selectedVehicle(job.vehicle_id, user, preferences.data);
   if (pageSignal.aborted) return;
   document.title = job.summary + ' · ' + vehicle.display_name + ' · ' + $('.brand strong').textContent;
@@ -214,5 +193,6 @@ start(async (user, preferences, crew) => {
     collection('#work-changes', 'wheel-changes', 'wheel_changes', wheelChange, job);
     collection('#work-mountings', 'tire-mountings', 'tire_mountings', mounting, job);
   }
-  await Promise.all([header(job, crew), services(job)]);
+  workServices(path, record, user.role);
+  await header(job, crew);
 });

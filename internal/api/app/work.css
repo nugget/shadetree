@@ -27,6 +27,16 @@
   .work details > .entry { margin-block: var(--tight); }
   .work details .actions { margin-top: var(--gap); }
   .work-summary .list .entry { margin-top: var(--tight); font-size: var(--label); }
+  .performed-service, .service-options .choice {
+    display: flex; align-items: center; gap: var(--gap);
+  }
+  .work .symbol-preview { width: 2.25rem; height: 2.25rem; flex: none; --icon-size: 1.4rem; }
+  .work-service-editor .stack { gap: var(--gap); }
+  .service-options { max-height: 45dvh; overflow: auto; padding-inline: var(--tight); }
+  .service-options > :where(div + div) { border-top: 1px solid var(--line); }
+  .service-options .choice { min-height: var(--touch); padding-block: var(--tight); cursor: pointer; }
+  .service-options .choice + label { padding-bottom: var(--gap); }
+  .service-options select { max-width: 100%; }
   .job-ledger > div {
     display: grid; grid-template-columns: 1fr 1.3fr; align-items: baseline; gap: var(--gap);
     padding-block: var(--tight); font-size: var(--label);

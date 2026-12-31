@@ -1,7 +1,7 @@
 @layer views {
   .work nav a { min-height: var(--touch); display: inline-flex; align-items: center; }
   .work-title { gap: var(--tight); flex: 1 1 22rem; }
-  .work-title p { color: var(--quiet); }
+  .work-summary > p:not(.entry) { color: var(--quiet); }
   .job-state {
     display: inline-flex; align-items: center; gap: var(--tight); font-size: var(--small);
   }
@@ -18,7 +18,7 @@
   .work dl { font-variant-numeric: tabular-nums; }
   .work dt { font-size: var(--small); color: var(--quiet); }
   .job-facts dd { font-size: 1.125rem; margin-top: .2rem; font-weight: var(--strong); }
-  .work-layout { display: grid; grid-template-columns: 1.55fr 1fr; align-items: start; gap: var(--space); }
+  .work-layout { display: grid; grid-template-columns: 1fr 1.15fr; align-items: start; gap: var(--space); }
   .work .entry { margin: 0; }
   .work-squawks .entry { font-size: var(--label); }
   .work-summary .entry { line-height: 1.6; }
@@ -43,11 +43,22 @@
   .work-bill .job-ledger > div { grid-template-columns: 1fr fit-content(50%); }
   .work-bill .job-ledger dd { font-weight: var(--strong); }
   .work-gallery:empty { display: none; }
-  .work [role=status] { color: var(--quiet); }
+  .work [role=status]:not(.error) { color: var(--quiet); }
+  .work-journal form, .work-journal fieldset, .journal-content { gap: var(--gap); }
+  .work-journal form { border-bottom: 1px solid var(--line); padding-bottom: var(--space); }
+  .work-journal fieldset > div:empty { display: none; }
+  .journal-post { display: grid; grid-template-columns: auto 1fr; gap: var(--gap); }
+  .journal-content { align-content: start; }
+  .journal-content .row { gap: var(--tight); }
+  .journal-content time { color: var(--quiet); font-size: var(--small); }
+  .journal-files .thumb { width: 5rem; height: 5rem; font-size: var(--small); }
+  .journal-files img { object-fit: contain; }
+  .journal-content button { justify-self: start; }
   @media (max-width: 54rem) {
     .work-layout { grid-template-columns: 1fr; }
-    .work-main, .work-aside { display: contents; }
-    .work-summary { order: -2; }
+    .work-main { display: contents; }
+    .work-summary { order: -3; }
+    .work-journal { order: -2; }
     .work-evidence { order: -1; }
   }
   @media (max-width: 30rem) {

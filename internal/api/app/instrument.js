@@ -88,7 +88,6 @@ export function instrument(container, vehicle, view, key, editor) {
     if (view.remind_on) body.append(element('p', 'Reminder set for ' + calendar(view.remind_on)));
     recent(body, id, 'registration', 'Registration terms');
   } else if (key === 'work') {
-    if (!view.open_work_count) body.append(element('p', 'No open visits.', 'muted'));
     recent(body, id, 'work', 'Recent visits');
   } else if (key === 'squawk') {
     recent(body, id, 'squawk', 'Report history');

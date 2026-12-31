@@ -12,6 +12,16 @@ await run(async () => {
     throw new Error('Guest offered a write');
   }
   await checkPage('guest vehicle');
+  await click('[data-key=work]');
+  await text('#open-jobs', 'No open jobs');
+  if (await evaluate('!document.querySelector("#start-work").hidden')) throw new Error('Guest offered a new job');
+  await click('#subject a.activity-row');
+  await text('#journal', 'View measurements');
+  if (await evaluate('!document.querySelector("#post-update").hidden || !!document.querySelector("#journal [data-author]")')) {
+    throw new Error('Guest offered a post or account picture');
+  }
+  await checkPage('guest work journal');
+  await click('#vehicle-link');
   await click('[data-key=tires]');
   await text('.fitment', 'Wheel sets');
   if (await evaluate('!!document.querySelector(".fitment [data-operation], .fitment .edit-wheel-set")')) throw new Error('Guest offered wheel changes');

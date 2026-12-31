@@ -18,18 +18,22 @@
           <span id="work-kind" class="muted"></span>
         </div>
         <h1 id="work-title"></h1>
-        <p id="provider"></p>
       </div>
       <div id="work-reference"></div>
     </div>
-    <dl class="job-facts" id="work-facts"></dl>
   </header>
   <div class="work-layout">
     <div class="stack work-main">
       <section class="panel stack work-summary">
-        <h2>Work details</h2>
+        <h2>This job</h2>
+        <p id="provider"></p>
+        <dl class="job-facts" id="work-facts"></dl>
         <p class="entry" id="work-notes" hidden></p>
         <div class="list" id="work-services"></div>
+      </section>
+      <section class="panel stack work-evidence">
+        <h2>Photos &amp; files</h2>
+        <div class="work-gallery" id="work-files"></div>
       </section>
       <section class="panel stack work-squawks" hidden>
         <h2>Squawks</h2>
@@ -47,17 +51,36 @@
         <h2>Tire mountings</h2>
         <div class="list" id="work-mountings"></div>
       </section>
-    </div>
-    <div class="stack work-aside">
-      <section class="panel stack work-evidence">
-        <h2>Files</h2>
-        <div class="work-gallery" id="work-files"></div>
-      </section>
       <section class="panel stack work-bill" hidden>
         <h2>Billing</h2>
         <dl id="work-bill" class="job-ledger"></dl>
       </section>
     </div>
+    <section class="panel stack work-journal" aria-labelledby="journal-title">
+      <div class="row">
+        <h2 id="journal-title">Activity</h2>
+        <button id="refresh-journal">Refresh</button>
+      </div>
+      <form class="stack" id="post-update" hidden>
+        <fieldset class="stack">
+          <label>Add an update<textarea id="update-notes" rows="3" placeholder="What did you find or do?"></textarea></label>
+          <div class="actions">
+            <label class="button file-button">Add files<input id="update-files" type="file" multiple></label>
+            <small>Up to 128 MiB each</small>
+          </div>
+          <div id="chosen-files"></div>
+        </fieldset>
+        {{if .Guests}}<small>Anyone who can connect to this Shadetree server can read updates and download files.</small>{{end}}
+        <div class="actions">
+          <button class="primary" id="send-update">Post update</button>
+          <button type="button" id="discard-update" hidden>Discard retry</button>
+          <p role="status" id="update-status"></p>
+        </div>
+      </form>
+      <div class="list" id="journal"></div>
+      <p role="status" id="journal-status"></p>
+      <button id="older-updates" hidden>Show older activity</button>
+    </section>
   </div>
   <small id="work-id"></small>
 </article>

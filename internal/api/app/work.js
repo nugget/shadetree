@@ -1,3 +1,4 @@
+import {journal} from './journal.js';
 import {field, pagedList} from './records.js';
 import {calendar, meter, money, sourceInstant} from './format.js';
 import {$, element, Notice, pageSignal, read, start} from './shell.js';
@@ -178,7 +179,8 @@ function collection(target, route, key, render, job) {
     },
     unavailable() { section.hidden = false; }
   });
-  return load();
+  load();
+  return load;
 }
 
 start(async (user, preferences, crew) => {
@@ -193,7 +195,14 @@ start(async (user, preferences, crew) => {
   billing(job);
   const outcomes = new Map(job.squawks?.map(item => [item.squawk_id, item.outcome]));
   // Leave the visit usable while its independently paged lists load.
-  collection('#work-files', 'media-attachments', 'attachments', evidence, job);
+  const files = collection('#work-files', 'media-attachments', 'attachments', evidence, job);
+  journal(id, user, crew, files, async key => {
+    const set = await measurementData('measurement-sets/' + key);
+    if (set.work_record_id !== id) throw new Notice('This measurement moved. Refresh the activity.');
+    const row = await observation({...set, id: key, notes: undefined});
+    row.open = true;
+    return row;
+  });
   collection('#work-measurements', 'measurement-sets', 'measurement_sets', observation, job);
   if (outcomes.size) {
     collection('#work-squawks', 'squawks', 'squawks', item => {

@@ -6667,7 +6667,7 @@
         "additionalProperties": false,
         "properties": {
           "disposition": {
-            "description": "Optional reason ownership ended. Requires disposed_on.",
+            "description": "Reason for closing the squawk. Required for closure. Omit for other decisions.",
             "type": "string"
           },
           "impact": {
@@ -6742,7 +6742,7 @@
             "type": "string"
           },
           "disposition": {
-            "description": "Optional reason ownership ended. Requires disposed_on.",
+            "description": "Reason the squawk was closed. Omitted while open.",
             "type": "string"
           },
           "due_on": {
@@ -6911,7 +6911,7 @@
             "type": "string"
           },
           "disposition": {
-            "description": "Optional reason ownership ended. Requires disposed_on.",
+            "description": "Reason the squawk was closed. Omitted while open.",
             "type": "string"
           },
           "due_on": {

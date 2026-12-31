@@ -61,9 +61,10 @@ type referenceDoc struct {
 	Components struct {
 		Schemas map[string]struct {
 			Properties map[string]struct {
-				Type   any    `json:"type"`
-				Format string `json:"format"`
-				Enum   []any  `json:"enum"`
+				Type        any    `json:"type"`
+				Format      string `json:"format"`
+				Enum        []any  `json:"enum"`
+				Description string `json:"description"`
 			} `json:"properties"`
 		} `json:"schemas"`
 		Schemes map[string]struct {

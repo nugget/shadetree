@@ -2,11 +2,25 @@ package api
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/nugget/shadetree/internal/store"
 	"github.com/nugget/shadetree/internal/wheel"
 )
+
+func TestOpenAPIDisposition(t *testing.T) {
+	t.Parallel()
+	schemas := readReference(t).Components.Schemas
+	for _, name := range []string{"WheelSet", "WheelSetInput", "WheelSetEntry", "SquawkDecision", "SquawkDetail", "SquawkEntry"} {
+		fields := schemas[name].Properties
+		_, hasDate := fields["disposed_on"]
+		description := fields["disposition"].Description
+		if description == "" || strings.Contains(description, "disposed_on") != hasDate {
+			t.Errorf("%s.disposition description %q does not match the schema", name, description)
+		}
+	}
+}
 
 func addWheelSchemas(t *testing.T, schemas map[string]any) {
 	t.Helper()
@@ -94,7 +108,9 @@ func describeWheelField(typ reflect.Type, name string, prop map[string]any, dire
 			prop["description"] = "No retained rims. Supply wheel_set_id on create to fill this set."
 		}
 	case "disposition":
-		prop["description"] = "Optional reason ownership ended. Requires disposed_on."
+		if typ == reflect.TypeFor[wheel.Set]() || typ == reflect.TypeFor[store.SetEntry]() {
+			prop["description"] = "Optional reason ownership ended. Requires disposed_on."
+		}
 	case "disposed_on":
 		prop["description"] = "End of ownership. Remove the rims from the vehicle first. Any tires still mounted go with them."
 	case "starting_distance":

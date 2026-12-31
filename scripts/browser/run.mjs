@@ -5,6 +5,7 @@ const workflows = {
   dashboard: () => import('./dashboard.mjs'),
   services: () => import('./services.mjs'),
   vehicle: () => import('./vehicle.mjs'),
+  wheels: () => import('./wheels.mjs'),
   timeline: () => import('./timeline.mjs'),
   fillups: () => import('./fillups.mjs'),
   media: () => import('./media.mjs'),

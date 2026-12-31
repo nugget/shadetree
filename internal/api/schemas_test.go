@@ -90,7 +90,7 @@ func TestOpenAPISchemas(t *testing.T) {
 		"Vehicle":                  objectSchema(t, responseSchema, reflect.TypeFor[vehicle.Vehicle]()),
 		"VehicleReplacement":       objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle]()),
 		// A new vehicle has no readings or attachments to link.
-		"NewVehicle": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.Vehicle](), "odometer_in_id", "odometer_out_id", "thumbnail_attachment_id"),
+		"NewVehicle": objectSchema(t, requestSchema, reflect.TypeFor[vehicle.NewVehicle](), "odometer_in_id", "odometer_out_id", "thumbnail_attachment_id"),
 	}
 	addAccountSchemas(t, schemas)
 	addSiteSchemas(t, schemas)
@@ -156,7 +156,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 				continue
 			case reflect.TypeFor[wheel.Set](), reflect.TypeFor[wheel.Wheel](), reflect.TypeFor[wheel.Tire](), reflect.TypeFor[wheel.Mounting](), reflect.TypeFor[wheel.Checkpoint](), reflect.TypeFor[wheel.Change](), reflect.TypeFor[wheel.Installation]():
 				continue
-			case reflect.TypeFor[vehicle.Participation](), reflect.TypeFor[vehicle.EventDetails](), reflect.TypeFor[vehicle.Expense](), reflect.TypeFor[vehicle.Event](), reflect.TypeFor[vehicle.LogbookEntry]():
+			case reflect.TypeFor[vehicle.Vehicle](), reflect.TypeFor[vehicle.Participation](), reflect.TypeFor[vehicle.EventDetails](), reflect.TypeFor[vehicle.Expense](), reflect.TypeFor[vehicle.Event](), reflect.TypeFor[vehicle.LogbookEntry]():
 				continue
 			case reflect.TypeFor[vehicle.Registration](), reflect.TypeFor[fuel.Fill](), reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[media.Metadata](), reflect.TypeFor[media.HistoryAttachment]():
 				continue
@@ -186,7 +186,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		describeAccountField(name, prop, direction)
 		describeUserField(typ, name, prop)
 		describeSiteField(typ, name, prop)
-		if typ == reflect.TypeFor[vehicle.Vehicle]() || typ == reflect.TypeFor[vehicle.Summary]() {
+		if typ == reflect.TypeFor[vehicle.Vehicle]() || typ == reflect.TypeFor[vehicle.NewVehicle]() || typ == reflect.TypeFor[vehicle.Summary]() {
 			describeVehicleField(name, prop)
 		}
 		describeAboutField(typ, name, prop)
@@ -243,7 +243,7 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 func actualDateField(typ reflect.Type, name string) bool {
 	switch name {
 	case "filled_on", "observed_on", "occurred_on", "performed_on", "incurred_on", "issued_on",
-		"started_on", "finished_on", "completed_on", "mounted_on", "dismounted_on", "first_in_service_on", "acquired_on":
+		"started_on", "finished_on", "completed_on", "mounted_on", "dismounted_on", "first_in_service_on", "acquired_on", "disposed_on":
 		return true
 	case "retired_on":
 		return typ == reflect.TypeFor[wheel.Wheel]() || typ == reflect.TypeFor[wheel.Tire]()
@@ -283,8 +283,10 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 		prop = map[string]any{"type": "boolean"}
 	case reflect.TypeFor[int]():
 		prop = map[string]any{"type": "integer", "minimum": 0}
-	case reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[fuel.Meter]():
+	case reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[fuel.Meter](), reflect.TypeFor[wheel.InitialSet]():
 		prop = objectSchema(t, requestSchema, typ)
+	case reflect.TypeFor[[]string]():
+		prop = map[string]any{"type": "array", "items": map[string]string{"type": "string"}}
 	case reflect.TypeFor[int64]():
 		prop = map[string]any{"type": "integer", "format": "int64"}
 	case reflect.TypeFor[int32]():
@@ -426,55 +428,6 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 		prop["description"] = "First day outside the active fleet, using the workshop calendar. Must be on or after acquisition."
 	case "odometer_in_id", "odometer_out_id":
 		prop["description"] = "ID of an existing odometer reading for this vehicle."
-	}
-	return prop
-}
-
-// Describe the stored decimal scale and the input bounds without converting
-// the record itself through a floating point representation.
-func decimalSchema(t *testing.T, name string) map[string]any {
-	t.Helper()
-	prop := map[string]any{"type": "number", "multipleOf": 0.0001}
-	switch name {
-	case "value":
-		return map[string]any{"type": "number", "description": "Exact decimal in the original unit. Keep the recorded precision, including zeros."}
-	case "known_km", "known_miles", "recorded_total", "fuel_total", "work_total", "registration_total", "expense_total":
-		prop["minimum"] = 0
-	case "distance_km":
-		prop["minimum"], prop["multipleOf"] = 0, 0.0000000001
-		prop["description"] = "Distance between ordered readings within the installation period. Omitted when unknown."
-	case "volume":
-		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 100000
-	case "first_distance", "interval_distance", "first_interval_odometer":
-		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 10000000000
-	case "due_odometer":
-		prop["description"] = "Absolute target in distance_unit, rounded to four decimal places after conversion."
-	case "reading", "cost", "review_odometer", "amount", "distance_owned":
-		prop["minimum"], prop["exclusiveMaximum"] = 0, 10000000000
-		if name == "cost" {
-			prop["description"] = "Total paid in major units of the recorded currency."
-		}
-	case "latitude", "longitude":
-		limit := 90
-		if name == "longitude" {
-			limit = 180
-		}
-		prop["minimum"], prop["maximum"], prop["multipleOf"] = -limit, limit, 0.000001
-		prop["description"] = "Supply both WGS 84 coordinates together."
-	case "temperature_c", "elevation_m", "location_accuracy_m":
-		prop["multipleOf"] = 0.01
-		switch name {
-		case "temperature_c":
-			prop["exclusiveMinimum"], prop["exclusiveMaximum"] = -1000, 1000
-		case "elevation_m":
-			prop["exclusiveMinimum"], prop["exclusiveMaximum"] = -1000000, 1000000
-		case "location_accuracy_m":
-			prop["minimum"], prop["exclusiveMaximum"] = 0, 1000000
-		}
-	case "unit_price":
-		prop["description"] = "Derived cost per pump unit rounded to four decimal places."
-	default:
-		t.Fatalf("define decimal precision for %s", name)
 	}
 	return prop
 }

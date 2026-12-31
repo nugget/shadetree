@@ -27,7 +27,7 @@ func TestBrowserPages(t *testing.T) {
 	}
 	off := New(nil, slog.New(slog.DiscardHandler))
 	for pattern := range (server{}).browserRoutes() {
-		path := strings.NewReplacer("{id}", carID, "{$}", "").Replace(pattern)
+		path := strings.NewReplacer("{id}", carID, "{setID}", otherID, "{$}", "").Replace(pattern)
 		request(t, off, 404, "GET", path, "", "", "")
 		rec := request(t, b.h, 200, "GET", path, "", "", "")
 		h := rec.Header()
@@ -98,7 +98,7 @@ func TestBrowserWorkflow(t *testing.T) {
 	}
 	selected := os.Getenv("SHADETREE_TEST_AREA")
 	ran := false
-	for _, area := range []string{"guest", "preferences", "timeline", "dashboard", "services", "vehicle", "fillups", "media", "administration"} {
+	for _, area := range []string{"guest", "preferences", "timeline", "dashboard", "wheels", "services", "vehicle", "fillups", "media", "administration"} {
 		if selected != "" && selected != area {
 			continue
 		}

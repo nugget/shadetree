@@ -187,6 +187,13 @@ func describeWorkshopField(typ reflect.Type, name string, p map[string]any, dire
 		if typ == reflect.TypeFor[work.Decision]() {
 			p["enum"] = []any{"observation", "finding", "progress", "restriction", "release", "closure", "reopening", "reassignment"}
 		}
+	case "disposition":
+		switch typ {
+		case reflect.TypeFor[work.Decision]():
+			p["description"] = "Reason for closing the squawk. Required for closure. Omit for other decisions."
+		case reflect.TypeFor[store.SquawkDetail](), reflect.TypeFor[store.SquawkEntry]():
+			p["description"] = "Reason the squawk was closed. Omitted while open."
+		}
 	case "added":
 		if typ == reflect.TypeFor[store.UpdateEntry]() || typ == reflect.TypeFor[store.SquawkEntry]() || typ == reflect.TypeFor[store.SquawkDetail]() {
 			p["description"] = "Server filing time."

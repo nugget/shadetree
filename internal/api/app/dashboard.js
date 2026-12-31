@@ -1,5 +1,9 @@
 import {calendar, count, quantity} from './format.js';
 import {coming, due, indicator, lampRows, lamps, missingHistory, sameReminders, symbol} from './indicators.js';
+import {refreshWheelNames} from './activity.js';
+import {fileThumbnails} from './media.js';
+import {showMeter} from './overview.js';
+import {wheelEditor} from './wheel-editor.js';
 import {instrument} from './instrument.js';
 import {serviceSetup} from './service-setup.js';
 import {canEdit, $, element, Notice, pageSignal, read, sectionLoader} from './shell.js';
@@ -196,7 +200,7 @@ function projectionSummary(view, data, travel, plate) {
     !data.reminders.length && 'No active service reminders');
 }
 
-export function dashboard(vehicle, view, role, loadFiles) {
+export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   const timeline = '/app/vehicle/' + vehicle.id + '/timeline';
   const panel = $('#lamps');
   const toggle = $('#look-ahead');
@@ -220,6 +224,31 @@ export function dashboard(vehicle, view, role, loadFiles) {
   const files = $('#files-link');
   const home = $('#vehicle');
 
+  function refreshEquipment() {
+    if (selected === 'tires' || selected === 'configuration') showSelection(true);
+  }
+
+  // A checkpoint may change the display unit. Use the new meter for
+  // mileage and the next change, even if the reminders load slowly.
+  const reloadMeter = sectionLoader($('#wheel-refresh'), 'odometer after wheel work',
+    () => read('vehicles/' + vehicle.id + '/overview'), ({data}) => {
+      for (const key of ['reading', 'unit', 'observed_on', 'as_of']) view[key] = data[key];
+      showMeter(data);
+      refreshEquipment();
+      load(null, true);
+      return $('#meter');
+    }, refreshEquipment);
+  const editor = canEdit(role) && wheelEditor(view, () => {
+    refreshWheelNames();
+    recentActivity();
+    toggle.disabled = true;
+    if (selected === 'tires' || selected === 'configuration') {
+      fileThumbnails.clear(subject);
+      subject.replaceChildren();
+    }
+    reloadMeter();
+  });
+
   function showSelection(refresh = false) {
     const previous = selected;
     const slug = new URLSearchParams(location.hash.slice(1)).get('lamp');
@@ -230,13 +259,15 @@ export function dashboard(vehicle, view, role, loadFiles) {
       if ((link.dataset.key || 'configuration') === selected) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     }
-    const label = group?.label || {all: 'All services', configuration: 'Configuration', files: 'Original files'}[selected];
+    const label = selected === 'tires' ? 'Wheels and Tires' :
+      group?.label || {all: 'All services', configuration: 'Configuration', files: 'Original files'}[selected];
     $('.service-selection').hidden = !selected;
     $('#service-title').textContent = label || '';
     document.title = selected ? label + ' · ' + title : title;
     const rules = rows && (selected === 'all' ? rows : group?.rules);
     setup.hidden = !rules || !canEdit(role) || !projection.hidden || !view.coverage_status;
-    serviceRows(rules, !!group);
+    setup.textContent = selected === 'tires' ? 'Service setup' : 'Set up';
+    serviceRows(selected === 'tires' && !rules?.length ? null : rules, !!group);
     $('.vehicle-activity').classList.toggle('detail-view', !!selected);
     $('.history-column').hidden = $('.overview-records').hidden = $('.lamp-tools').hidden = !!selected;
     $('#open-work').hidden = !view.open_work_count || !!selected && selected !== 'work';
@@ -247,9 +278,10 @@ export function dashboard(vehicle, view, role, loadFiles) {
     $('#file-history').hidden = selected !== 'files';
     if (selected === 'files' && previous !== selected) loadFiles();
     if (refresh || previous !== selected) {
+      fileThumbnails.clear(subject);
       subject.replaceChildren();
       subject.hidden = !selected || selected === 'all' || selected === 'files';
-      if (!subject.hidden) instrument(subject, vehicle, view, selected);
+      if (!subject.hidden) instrument(subject, vehicle, view, selected, projection.hidden && editor);
     }
   }
 
@@ -321,8 +353,10 @@ export function dashboard(vehicle, view, role, loadFiles) {
       throw new Notice('Service reminders changed. Reload to compare the latest records.');
     }
     return data;
-  }, (data, ahead) => {
-    const refreshed = !ahead && !!current;
+  }, (data, ahead, meterOnly) => {
+    // Equipment already reloaded after the save. Keep the new controls
+    // and their focus intact when the reminder response catches up.
+    const refreshed = !ahead && !!current && !meterOnly;
     if (!ahead) {
       current = data;
       toggle.disabled = false;
@@ -357,10 +391,11 @@ export function dashboard(vehicle, view, role, loadFiles) {
     distance.value = months.value = '0';
     distance.disabled = view.reading == null;
     if (on) {
-      render();
+      render(selected === 'tires');
       adjust();
       projection.scrollIntoView({block: 'nearest'});
     } else {
+      if (selected === 'tires') showSelection(true);
       load({travel: 0, months: 0});
       (selected ? $('#service-title') : toggle).focus({preventScroll: true});
     }
@@ -369,7 +404,9 @@ export function dashboard(vehicle, view, role, loadFiles) {
   distance.oninput = months.oninput = adjust;
   toggle.onclick = () => switchProjection(projection.hidden);
   $('#end-projection').onclick = () => switchProjection(false);
-  $('#back-to-overview').onclick = () => navigate(home.href);
+  const overview = $('#back-to-overview');
+  overview.href = home.href;
+  overview.onclick = follow;
   if (canEdit(role)) {
     serviceSetup(vehicle, view, () => groups.find(item => item.key === selected), () => {
       toggle.disabled = true;

@@ -40,8 +40,8 @@ func InstallationHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype
 		})
 }
 
-// TireMileage lists all retained tires by ID. The database sums measured
-// periods across rotations and storage, rounding only the final totals.
+// TireMileage lists all retained tires by ID. Documented starting distance
+// and measured periods are summed before rounding the final totals.
 func TireMileage(ctx context.Context, db *pgxpool.Pool) ([]wheel.Mileage, error) {
 	rows, err := db.Query(ctx, "SELECT "+mileageColumns+" FROM public.tire_mileage d ORDER BY d.tire_id", numericText())
 	if err != nil {

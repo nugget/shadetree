@@ -34,8 +34,16 @@ Only enable it if you can share the entire fleet with that audience.
 
 - **Check a vehicle.** Start with outstanding problems, open work and recent
   visits. Bookmark any lamp for its history. **Squawks** shows problem
-  reports and driving restrictions. **Tires** shows what's fitted and its known
-  mileage. Select the vehicle name to return to the overview.
+  reports and driving restrictions. **Wheels** shows the installed set,
+  when it went on and the mileage on its tires. Open a related service
+  to see the original visit. Select the vehicle name to return to the overview.
+- **Manage wheel sets.** Every vehicle starts with a set. Choose **Set up
+  wheels** to fill in its layout. Choose [**Swap wheels**](docs/install.md#managing-wheel-sets)
+  to switch from street to track wheels in one step. The outgoing set
+  keeps its tires in storage. Replace the fronts or all the tires on
+  either set. Choose two wheels, four, six with dual rears or a custom
+  layout. Compare sizes and mileage in one table with a row per set.
+  Retire a set when you sell it and keep its history.
 - **Check running costs.** See recorded spending by currency and open the
   records behind it. The overview counts completed visits, fuel, registration
   and other expenses. It flags records missing a price or currency.
@@ -83,8 +91,9 @@ listed vehicle's timeline. Use the API to see attendance, venue and
 vehicle-specific notes. Find each vehicle's readings during the weekend
 and keep any start and finish readings the original log identified.
 You can flag reconstructed readings so they stay out of mileage calculations.
-The API also covers registrations, road trips, wheels and tires,
-measurements and expenses. You can send requests from
+Use the API for corrections to individual rims, starting tire mileage,
+individual wheel rotations, tire corrections, registrations,
+road trips, measurements and expenses. You can send requests from
 the reference in your browser. Writes change your actual archive.
 
 Uploading an export keeps the file intact. Shadetree has no automatic
@@ -114,8 +123,8 @@ There is no in-place upgrade from that application.
 ## Roadmap
 
 The current milestone is a usable workshop in the browser. The vehicle
-dashboard, profile editor, service catalog, schedules, timeline, file viewer
-and fillup form use the same records as API clients.
+dashboard, profile editor, wheel sets, service catalog, schedules, timeline,
+file viewer and fillup form use the same records as API clients.
 Day-to-day use in the garage will guide which entry forms come next.
 Every workflow needs to preserve the original evidence, allow corrections
 and let you retry a save if the connection drops.

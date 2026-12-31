@@ -1,7 +1,7 @@
 // Lamp selection groups services for display only. Credits and thresholds
 // always come from the schedule, even when two services share a symbol.
 export const labels = {
-  oil: 'Oil', brakes: 'Brakes', tires: 'Tires', battery: 'Battery', coolant: 'Coolant', air_filter: 'Air filter'
+  oil: 'Oil', brakes: 'Brakes', tires: 'Wheels', battery: 'Battery', coolant: 'Coolant', air_filter: 'Air filter'
 };
 
 export function symbol(key, png) {
@@ -69,8 +69,8 @@ function nameLampLinks(panel) {
   const custom = new Map();
   for (const lamp of panel) {
     if (!lamp.png) {
-      lamp.slug = lamp.key;
-      reserved.add(lamp.key);
+      lamp.slug = lamp.key === 'tires' ? 'wheels' : lamp.key;
+      reserved.add(lamp.slug);
       continue;
     }
     const words = lamp.label.toLowerCase().normalize().match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}]*/gu);

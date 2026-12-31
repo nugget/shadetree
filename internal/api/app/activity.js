@@ -41,6 +41,10 @@ export function readingResult(reading) {
 }
 
 const directories = new Map();
+export function refreshWheelNames() {
+  directories.delete('wheels');
+}
+
 export async function directory(path) {
   if (!directories.has(path)) {
     directories.set(path, read(path).then(({data}) =>
@@ -216,7 +220,7 @@ export function activityRow(item, vehicle, added = false, filters) {
   const when = element('span', added ? instant(item.recorded_at) : calendar(item.day), 'activity-date');
   const type = element('span', kinds[item.kind][0], 'activity-kind');
   const info = element('span', null, 'activity-label');
-  const title = item.heading || (item.kind === 'odometer' ? 'Odometer reading' : kinds[item.kind][0]);
+  const title = item.heading || ({odometer: 'Odometer reading', wheels: 'Wheel change'})[item.kind] || kinds[item.kind][0];
   info.append(element('strong', title));
   const details = join(added && calendar(item.day), words(item.kind === 'event' || item.kind === 'squawk' ? item.detail : null) ||
     item.detail, volume(item),

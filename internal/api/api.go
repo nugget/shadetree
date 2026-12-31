@@ -282,6 +282,8 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"PUT /api/v1/tire-mountings/{id}":    {store.Member, editRecord(s, mountings.Replace)},
 		"DELETE /api/v1/tire-mountings/{id}": {store.Admin, withdrawRecord(s, mountings.Withdraw)},
 
+		"GET /api/v1/vehicles/{id}/wheel-equipment":     {store.Guest, readRecord(s, store.VehicleEquipment)},
+		"POST /api/v1/vehicles/{id}/wheel-equipment":    {store.Member, s.changeEquipment},
 		"GET /api/v1/vehicles/{id}/wheel-changes":       {store.Guest, listHistory(s, store.WheelHistory, wheelChangePage)},
 		"POST /api/v1/wheel-changes":                    {store.Member, createRecord(s, store.CreateWheelChange)},
 		"GET /api/v1/wheel-changes/{id}":                {store.Guest, readRecord(s, store.WheelChange)},
@@ -289,6 +291,7 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"DELETE /api/v1/wheel-changes/{id}":             {store.Admin, withdrawRecord(s, store.WithdrawWheelChange)},
 		"GET /api/v1/vehicles/{id}/wheel-installations": {store.Guest, listHistory(s, store.InstallationHistory, installationPage)},
 		"GET /api/v1/tire-mileage":                      {store.Guest, listRecords(s, store.TireMileage, mileageList)},
+		"GET /api/v1/tires/{id}/measurement-sets":       {store.Guest, listHistory(s, store.TireMeasurements, measurementPage)},
 		"GET /api/v1/tires/{id}/media-attachments":      {store.Guest, listHistory(s, store.TireAttachments, attachmentPage)},
 
 		"GET /api/v1/metrics":         {store.Guest, listRecords(s, store.MetricDirectory, metricList)},

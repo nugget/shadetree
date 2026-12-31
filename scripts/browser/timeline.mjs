@@ -108,7 +108,7 @@ async function checkActivityCorrection() {
   await click('#work-mountings summary');
   await text('#work-mountings', 'Balanced');
   await checkPage('wheel service');
-  await navigate(origin + '/app/vehicle/' + vehicle + '#lamp=tires');
+  await navigate(origin + '/app/vehicle/' + vehicle + '#lamp=wheels');
   await text('.fitment', 'Winter tire');
   await text('.fitment', 'Front rim');
   await text('.fitment', 'Mounted Jan 4, 2025');

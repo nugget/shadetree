@@ -3,11 +3,13 @@
 <link rel="stylesheet" href="/app/fuel.css">
 <link rel="stylesheet" href="/app/activity.css">
 <link rel="stylesheet" href="/app/dashboard.css">
+<link rel="stylesheet" href="/app/wheels.css">
 {{end}}
 {{define "module"}}<script type="module" src="/app/vehicle.js"></script>{{end}}
 {{define "content"}}
 <div class="stack vehicle-page">
   {{template "dashboard-icons"}}
+  {{template "wheel-diagrams"}}
   <section class="instruments" aria-label="Vehicle overview" id="overview" tabindex="-1">
     <div class="fascia">
       <div>
@@ -76,13 +78,26 @@
   </section>
   <p role="status" id="service-status"></p>
   {{template "service-setup"}}
+  <p role="status" id="wheel-refresh"></p>
+  <dialog class="wheel-editor" id="wheel-editor" aria-labelledby="wheel-title">
+    <form class="stack">
+      <h2 id="wheel-title"></h2>
+      <fieldset class="stack"></fieldset>
+      <p role="status"></p>
+      <div class="actions">
+        <button class="primary">Save</button>
+        <button type="button" id="cancel-wheel">Cancel</button>
+        <button type="button" id="discard-wheel" hidden>Discard retry</button>
+      </div>
+    </form>
+  </dialog>
   <div class="vehicle-activity">
     <section class="panel stack service-panel" hidden>
       <div class="stack service-selection" hidden>
         <div class="row">
           <h2 id="service-title" tabindex="-1"></h2>
           <div class="actions">
-            <button id="back-to-overview">Overview</button>
+            <a id="back-to-overview">Overview</a>
             <button id="manage-services" aria-haspopup="dialog" hidden>Set up</button>
           </div>
         </div>
@@ -153,4 +168,51 @@
     </section>
   </div>
 </div>
+{{end}}
+
+{{define "wheel-tread"}}
+<g class="tread">
+  <rect x="-6" y="-14" width="12" height="28" rx="3"/>
+  <path d="M-5 -9l3 2v-6m7 4-3 2v-6M-5 -3l3 2v-6m7 4-3 2v-6M-5 3l3 2v-6m7 4-3 2v-6M-5 9l3 2v-6m7 4-3 2v-6"/>
+</g>
+{{end}}
+
+{{define "wheel-diagrams"}}
+<template id="wheel-add">{{template "icon-add"}}</template>
+<template id="wheel-swap">
+  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M3 7h18l-5-5M21 17H3l5 5"/>
+  </svg>
+</template>
+<template id="wheel-diagrams">
+  <svg class="axles car" viewBox="0 0 112 180" role="img" aria-label="Four wheels, two front and two rear">
+    <path d="M56 4Q21 4 16 20Q12 34 15 55L18 78V104Q12 126 13 143L16 162Q18 176 56 176T96 162L99 143Q100 126 94 104V78L97 55Q100 34 96 20Q91 4 56 4Z"/>
+    <path class="glass" d="M23 61Q56 46 89 61L79 82Q56 77 33 82ZM32 117Q56 123 80 117L86 139Q56 149 26 139ZM23 70L29 84V114L22 126ZM89 70L83 84V114L90 126Z"/>
+    <path d="M18 65L8 69Q5 60 18 59M94 65L104 69Q107 60 94 59M31 49L28 30Q56 21 84 30L81 49M39 14H73M31 156Q56 161 81 156"/>
+    <path class="glass" d="M22 27Q21 16 34 15L30 23ZM90 27Q91 16 78 15L82 23ZM21 157L39 163V167Q21 166 21 157ZM91 157L73 163V167Q91 166 91 157Z"/>
+    <g transform="translate(15 42)">{{template "wheel-tread"}}</g>
+    <g transform="translate(97 42)">{{template "wheel-tread"}}</g>
+    <g transform="translate(15 138)">{{template "wheel-tread"}}</g>
+    <g transform="translate(97 138)">{{template "wheel-tread"}}</g>
+  </svg>
+  <svg class="axles dually" viewBox="0 0 112 180" role="img" aria-label="Six wheels, two front and dual rears">
+    <path d="M18 99V16Q18 5 30 5H82Q94 5 94 16V99ZM18 102H94V113Q105 115 105 125V149Q105 158 94 159V175H18V159Q7 158 7 149V125Q7 115 18 113Z"/>
+    <path class="glass" d="M24 46Q56 39 88 46L81 61Q56 58 31 61ZM24 52L28 63V89L24 92ZM88 52L84 63V89L88 92ZM32 91H80V95H32Z"/>
+    <path d="M18 53L8 54V49L18 47M94 53L104 54V49L94 47M26 38L29 16H83L86 38M36 10H76M25 107H87V119H79V155H87V169H25V155H33V119H25ZM41 112V164M51 112V164M61 112V164M71 112V164"/>
+    <g transform="translate(18 29)">{{template "wheel-tread"}}</g>
+    <g transform="translate(94 29)">{{template "wheel-tread"}}</g>
+    <g transform="translate(10 137)">{{template "wheel-tread"}}</g>
+    <g transform="translate(25 137)">{{template "wheel-tread"}}</g>
+    <g transform="translate(87 137)">{{template "wheel-tread"}}</g>
+    <g transform="translate(102 137)">{{template "wheel-tread"}}</g>
+  </svg>
+  <svg class="axles bike" viewBox="0 0 112 180" role="img" aria-label="Motorcycle, one front and one rear wheel">
+    <path d="M48 18V39L34 56L37 87L43 106V150L50 166H62L69 150V106L75 87L78 56L64 39V18ZM36 49L26 33L20 31L24 40L33 42M76 49L86 33L92 31L88 40L79 42"/>
+    <path class="glass" d="M44 46Q56 12 68 46ZM39 77Q32 51 56 51T73 77L64 96H48ZM49 100H63L67 129L62 145H50L45 129ZM35 120H42V151H35Z"/>
+    <path d="M56 49L31 44L14 54L17 59L32 50L43 53M56 49L81 44L98 54L95 59L80 50L69 53M43 109H30M69 109H82"/>
+    <circle cx="56" cy="67" r="5"/>
+    <g transform="translate(56 17)">{{template "wheel-tread"}}</g>
+    <g transform="translate(56 163) scale(1.25 1)">{{template "wheel-tread"}}</g>
+  </svg>
+</template>
 {{end}}

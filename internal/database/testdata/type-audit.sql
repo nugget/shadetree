@@ -44,6 +44,8 @@ WITH fields AS (
              WHEN column_name IN ('location_accuracy_m','elevation_m') THEN 'Location in metres'
              WHEN column_name = 'temperature_c' THEN 'Temperature'
              WHEN relation_name = 'measurements' AND column_name = 'value' THEN 'Measured quantity'
+             WHEN relation_name = 'wheels' AND column_name IN ('diameter_in','width_in','offset_mm') THEN 'Measured quantity'
+             WHEN relation_name = 'tires' AND column_name = 'starting_distance' THEN 'Measured quantity'
              WHEN column_name IN ('filled_on','filled_at','observed','observed_on','observed_at','performed_on','performed_at','occurred_on','occurred_at','time_zone') THEN 'Dates and observation times'
              WHEN column_name IN ('added','changed','deleted','added_by','changed_by','disabled','expires','revoked') THEN 'Lifecycle'
              WHEN sql_type = 'date' THEN 'Calendar date'

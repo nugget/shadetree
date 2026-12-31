@@ -19,6 +19,17 @@ func decode[T any](t *testing.T, body string) T {
 	return v
 }
 
+func TestNewVehicleReceipt(t *testing.T) {
+	// Retries from clients predating initial wheel sets hash the profile alone.
+	const input = `{"display_name":"Example","model_year":2019,"display_color":"#112233","roof_code":"0001"}`
+	for _, request := range []string{input, strings.TrimSuffix(input, "}") + `,"initial_wheel_set":null}`} {
+		got, err := json.Marshal(decode[NewVehicle](t, request))
+		if err != nil || string(got) != input {
+			t.Fatalf("receipt input = %s, want %s, error %v", got, input, err)
+		}
+	}
+}
+
 func TestVehicleValidation(t *testing.T) {
 	for _, tt := range []struct {
 		name  string

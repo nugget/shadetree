@@ -1,0 +1,49 @@
+{{define "title"}}Edit wheel set{{end}}
+{{define "module"}}<script type="module" src="/app/wheel-set-edit.js"></script>{{end}}
+{{define "content"}}
+<div class="stack compact-status">
+  <nav class="actions trail" aria-label="Breadcrumb">
+    <a href="/">Fleet</a>{{template "icon-next"}}<a id="vehicle-link"><span></span></a>{{template "icon-next"}}<a id="wheels-link">Wheels</a>{{template "icon-next"}}<span aria-current="page">Edit wheel set</span>
+  </nav>
+  <h1>Edit wheel set</h1>
+  <p id="set-loading" role="status"></p>
+  <div class="stack" id="set-details" hidden>
+    <form id="wheel-set-editor" class="panel stack" autocomplete="off">
+      <div class="fields">
+        <label>Set name<input name="name" required pattern=".*\S.*" title="Enter a set name" placeholder="Factory wheels"></label>
+        <label>Description<input name="description" placeholder="Orange OEM"></label>
+        <label>Acquired on<input type="date" name="acquired_on"></label>
+      </div>
+      <label>Notes<textarea name="notes" rows="4"></textarea></label>
+      <div class="actions">
+        <button class="primary" id="save-set" disabled>Save changes</button>
+        <button type="button" id="cancel-set">Cancel</button>
+        <p id="set-status" role="status"></p>
+      </div>
+    </form>
+    <section class="panel stack">
+      <h2>End ownership</h2>
+      <p class="muted" id="ownership-hint"></p>
+      <div class="actions">
+        <button id="retire-set" aria-haspopup="dialog">Retire set</button>
+        <button class="danger" id="delete-set" hidden>Delete unused set</button>
+        <p id="ownership-status" role="status"></p>
+      </div>
+    </section>
+  </div>
+  <dialog id="retirement" aria-labelledby="retirement-title">
+    <form class="stack" autocomplete="off">
+      <h2 id="retirement-title"></h2>
+      <p>Retiring the set removes it from inventory and keeps its history. Any tires still mounted leave with the wheels. To keep those tires, dismount them first.</p>
+      <label>Last day of ownership<input type="date" name="disposed_on" required></label>
+      <label>Reason<input name="disposition" list="reasons" placeholder="Sold, donated or scrapped"></label>
+      <datalist id="reasons"><option>Sold</option><option>Donated</option><option>Scrapped</option></datalist>
+      <p role="status"></p>
+      <div class="actions">
+        <button type="button" id="cancel-retirement">Cancel</button>
+        <button class="danger" id="confirm-retirement">Confirm retirement</button>
+      </div>
+    </form>
+  </dialog>
+</div>
+{{end}}

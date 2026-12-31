@@ -78,49 +78,49 @@ func readingArgs(id pgtype.UUID, v vehicle.OdometerReading) []any {
 	return []any{id, v.VehicleID, v.ObservedOn, v.Reading, v.Unit, v.ObservedAt, v.TimeZone, v.Origin}
 }
 
-const wheelSetColumns = `g."vehicle_id", g."name", g."notes"`
+const wheelSetColumns = `g."vehicle_id", g."name", g."notes", g."description", g."acquired_on", g."disposed_on", g."disposition"`
 
 func wheelSetDest(v *wheel.Set) []any {
-	return []any{&v.VehicleID, &v.Name, &v.Notes}
+	return []any{&v.VehicleID, &v.Name, &v.Notes, &v.Description, &v.AcquiredOn, &v.DisposedOn, &v.Disposition}
 }
 
-const wheelSetInsert = `INSERT INTO public.wheel_sets (id, "vehicle_id", "name", "notes")
-    VALUES ($1, $2, $3, $4)`
-const wheelSetUpdate = `UPDATE public.wheel_sets SET "vehicle_id"=$2, "name"=$3, "notes"=$4
+const wheelSetInsert = `INSERT INTO public.wheel_sets (id, "vehicle_id", "name", "notes", "description", "acquired_on", "disposed_on", "disposition")
+    VALUES (COALESCE($1,uuidv7()), $2, $3, $4, $5, $6, $7, $8)`
+const wheelSetUpdate = `UPDATE public.wheel_sets SET "vehicle_id"=$2, "name"=$3, "notes"=$4, "description"=$5, "acquired_on"=$6, "disposed_on"=$7, "disposition"=$8
     WHERE id=$1 AND deleted IS NULL`
 
 func wheelSetArgs(id pgtype.UUID, v wheel.Set) []any {
-	return []any{id, v.VehicleID, v.Name, v.Notes}
+	return []any{id, v.VehicleID, v.Name, v.Notes, v.Description, v.AcquiredOn, v.DisposedOn, v.Disposition}
 }
 
-const rimColumns = `w."wheel_set_id", w."name", w."make", w."model", w."size_designation", w."serial_number", w."retired_on", w."notes"`
+const rimColumns = `w."wheel_set_id", w."name", w."make", w."model", w."size_designation", w."serial_number", w."retired_on", w."notes", w."diameter_in", w."width_in", w."offset_mm", w."preferred_position"`
 
 func rimDest(v *wheel.Wheel) []any {
-	return []any{&v.WheelSetID, &v.Name, &v.Make, &v.Model, &v.SizeDesignation, &v.SerialNumber, &v.RetiredOn, &v.Notes}
+	return []any{&v.WheelSetID, &v.Name, &v.Make, &v.Model, &v.SizeDesignation, &v.SerialNumber, &v.RetiredOn, &v.Notes, &v.DiameterIn, &v.WidthIn, &v.OffsetMM, &v.PreferredPosition}
 }
 
-const rimInsert = `INSERT INTO public.wheels (id, "wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes")
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`
-const rimUpdate = `UPDATE public.wheels SET "wheel_set_id"=$2, "name"=$3, "make"=$4, "model"=$5, "size_designation"=$6, "serial_number"=$7, "retired_on"=$8, "notes"=$9
+const rimInsert = `INSERT INTO public.wheels (id, "wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes", "diameter_in", "width_in", "offset_mm", "preferred_position")
+    VALUES (COALESCE($1,uuidv7()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`
+const rimUpdate = `UPDATE public.wheels SET "wheel_set_id"=$2, "name"=$3, "make"=$4, "model"=$5, "size_designation"=$6, "serial_number"=$7, "retired_on"=$8, "notes"=$9, "diameter_in"=$10, "width_in"=$11, "offset_mm"=$12, "preferred_position"=$13
     WHERE id=$1 AND deleted IS NULL`
 
 func rimArgs(id pgtype.UUID, v wheel.Wheel) []any {
-	return []any{id, v.WheelSetID, v.Name, v.Make, v.Model, v.SizeDesignation, v.SerialNumber, v.RetiredOn, v.Notes}
+	return []any{id, v.WheelSetID, v.Name, v.Make, v.Model, v.SizeDesignation, v.SerialNumber, v.RetiredOn, v.Notes, v.DiameterIn, v.WidthIn, v.OffsetMM, v.PreferredPosition}
 }
 
-const tireColumns = `t."name", t."make", t."model", t."size_designation", t."tin", t."retired_on", t."notes"`
+const tireColumns = `t."name", t."make", t."model", t."size_designation", t."tin", t."retired_on", t."notes", t."starting_distance", t."starting_distance_unit", t."starting_distance_source"`
 
 func tireDest(v *wheel.Tire) []any {
-	return []any{&v.Name, &v.Make, &v.Model, &v.SizeDesignation, &v.TIN, &v.RetiredOn, &v.Notes}
+	return []any{&v.Name, &v.Make, &v.Model, &v.SizeDesignation, &v.TIN, &v.RetiredOn, &v.Notes, &v.StartingDistance, &v.StartingDistanceUnit, &v.StartingDistanceSource}
 }
 
-const tireInsert = `INSERT INTO public.tires (id, "name", "make", "model", "size_designation", "tin", "retired_on", "notes")
-    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
-const tireUpdate = `UPDATE public.tires SET "name"=$2, "make"=$3, "model"=$4, "size_designation"=$5, "tin"=$6, "retired_on"=$7, "notes"=$8
+const tireInsert = `INSERT INTO public.tires (id, "name", "make", "model", "size_designation", "tin", "retired_on", "notes", "starting_distance", "starting_distance_unit", "starting_distance_source")
+    VALUES (COALESCE($1,uuidv7()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`
+const tireUpdate = `UPDATE public.tires SET "name"=$2, "make"=$3, "model"=$4, "size_designation"=$5, "tin"=$6, "retired_on"=$7, "notes"=$8, "starting_distance"=$9, "starting_distance_unit"=$10, "starting_distance_source"=$11
     WHERE id=$1 AND deleted IS NULL`
 
 func tireArgs(id pgtype.UUID, v wheel.Tire) []any {
-	return []any{id, v.Name, v.Make, v.Model, v.SizeDesignation, v.TIN, v.RetiredOn, v.Notes}
+	return []any{id, v.Name, v.Make, v.Model, v.SizeDesignation, v.TIN, v.RetiredOn, v.Notes, v.StartingDistance, v.StartingDistanceUnit, v.StartingDistanceSource}
 }
 
 const mountingColumns = `m."wheel_id", m."tire_id", m."work_record_service_id", m."mounted_on", m."dismounted_on", m."notes"`
@@ -130,7 +130,7 @@ func mountingDest(v *wheel.Mounting) []any {
 }
 
 const mountingInsert = `INSERT INTO public.tire_mountings (id, "wheel_id", "tire_id", "work_record_service_id", "mounted_on", "dismounted_on", "notes")
-    VALUES ($1, $2, $3, $4, $5, $6, $7)`
+    VALUES (COALESCE($1,uuidv7()), $2, $3, $4, $5, $6, $7)`
 const mountingUpdate = `UPDATE public.tire_mountings SET "work_record_service_id"=$4, "mounted_on"=$5, "dismounted_on"=$6, "notes"=$7
     WHERE id=$1 AND deleted IS NULL AND "wheel_id" IS NOT DISTINCT FROM $2 AND "tire_id" IS NOT DISTINCT FROM $3`
 
@@ -420,9 +420,9 @@ func archiveGrants() []writeGrants {
 		{"public.site_settings", nil, []string{"name", "short_name", "accent_color", "address_line_1", "address_line_2", "city", "region", "postal_code", "country", "phone", "email", "url", "time_zone", "registration_warning_days", "logo", "logomark", "favicon", "app_icon"}},
 		{"public.vehicles", []string{"id", "display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit", "display_color", "thumbnail_attachment_id", "generation_code", "body_style", "original_market", "build_year", "build_month", "steering_position", "brake_package", "option_codes", "engine", "engine_code", "engine_serial", "displacement_cc", "fuel_type", "transmission", "transmission_code", "transmission_serial", "drive_type", "axle_code", "paint_name", "paint_code", "interior_trim", "interior_trim_code", "roof_color", "roof_code"}, []string{"display_name", "vehicle_type", "make", "model", "trim", "model_year", "vin", "manufacturer_serial", "first_in_service_on", "notes", "acquired_on", "odometer_in_id", "retired_on", "odometer_out_id", "plate", "odometer_unit", "display_color", "thumbnail_attachment_id", "generation_code", "body_style", "original_market", "build_year", "build_month", "steering_position", "brake_package", "option_codes", "engine", "engine_code", "engine_serial", "displacement_cc", "fuel_type", "transmission", "transmission_code", "transmission_serial", "drive_type", "axle_code", "paint_name", "paint_code", "interior_trim", "interior_trim_code", "roof_color", "roof_code"}},
 		{"public.odometer_readings", []string{"id", "vehicle_id", "observed_on", "reading", "unit", "observed_at", "time_zone", "origin"}, []string{"observed_on", "reading", "unit", "observed_at", "time_zone", "origin", "vehicle_id", "deleted"}},
-		{"public.wheel_sets", []string{"id", "vehicle_id", "name", "notes"}, []string{"vehicle_id", "name", "notes", "deleted"}},
-		{"public.wheels", []string{"id", "wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes"}, []string{"wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes", "deleted"}},
-		{"public.tires", []string{"id", "name", "make", "model", "size_designation", "tin", "retired_on", "notes"}, []string{"name", "make", "model", "size_designation", "tin", "retired_on", "notes", "deleted"}},
+		{"public.wheel_sets", []string{"id", "vehicle_id", "name", "notes", "description", "acquired_on", "disposed_on", "disposition"}, []string{"vehicle_id", "name", "notes", "description", "acquired_on", "disposed_on", "disposition", "deleted"}},
+		{"public.wheels", []string{"id", "wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes", "diameter_in", "width_in", "offset_mm", "preferred_position"}, []string{"wheel_set_id", "name", "make", "model", "size_designation", "serial_number", "retired_on", "notes", "diameter_in", "width_in", "offset_mm", "preferred_position", "deleted"}},
+		{"public.tires", []string{"id", "name", "make", "model", "size_designation", "tin", "retired_on", "notes", "starting_distance", "starting_distance_unit", "starting_distance_source"}, []string{"name", "make", "model", "size_designation", "tin", "retired_on", "notes", "starting_distance", "starting_distance_unit", "starting_distance_source", "deleted"}},
 		{"public.tire_mountings", []string{"id", "wheel_id", "tire_id", "work_record_service_id", "mounted_on", "dismounted_on", "notes"}, []string{"work_record_service_id", "mounted_on", "dismounted_on", "notes", "deleted"}},
 		{"public.wheel_changes", []string{"id", "vehicle_id", "work_record_id", "service_id", "wheel_set_id", "performed_on", "performed_at", "time_zone", "odometer_reading_id", "notes"}, []string{"work_record_id", "service_id", "wheel_set_id", "performed_on", "performed_at", "time_zone", "odometer_reading_id", "notes", "deleted"}},
 		{"public.events", []string{"id", "kind", "name", "planned_start_on", "planned_finish_on", "started_on", "finished_on", "notes", "location"}, []string{"kind", "name", "planned_start_on", "planned_finish_on", "started_on", "finished_on", "notes", "location", "deleted"}},

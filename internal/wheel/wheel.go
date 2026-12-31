@@ -12,36 +12,52 @@ import (
 )
 
 // Set names a group such as street, rain or track. VehicleID optionally
-// identifies the usual vehicle. Actual use follows installations.
+// identifies the usual vehicle. Description distinguishes similar sets.
+// DisposedOn ends ownership. Record the reason in Disposition when known.
 type Set struct {
-	VehicleID *pgtype.UUID `json:"vehicle_id,omitempty"`
-	Name      string       `json:"name"`
-	Notes     string       `json:"notes,omitempty"`
+	VehicleID   *pgtype.UUID `json:"vehicle_id,omitempty"`
+	Name        string       `json:"name"`
+	Notes       string       `json:"notes,omitempty"`
+	Description *string      `json:"description,omitempty"`
+	AcquiredOn  *pgtype.Date `json:"acquired_on,omitempty"`
+	DisposedOn  *pgtype.Date `json:"disposed_on,omitempty"`
+	Disposition *string      `json:"disposition,omitempty"`
 }
 
 // Wheel identifies one rim. SizeDesignation is the marked size. Group
 // membership describes the current set and can change independently of use.
+// Diameter and width are in inches. Offset is signed in millimeters (ET).
+// PreferredPosition suggests a layout before the first recorded installation.
 type Wheel struct {
-	WheelSetID      *pgtype.UUID `json:"wheel_set_id,omitempty"`
-	Name            string       `json:"name"`
-	Make            *string      `json:"make,omitempty"`
-	Model           *string      `json:"model,omitempty"`
-	SizeDesignation *string      `json:"size_designation,omitempty"`
-	SerialNumber    *string      `json:"serial_number,omitempty"`
-	RetiredOn       *pgtype.Date `json:"retired_on,omitempty"`
-	Notes           string       `json:"notes,omitempty"`
+	WheelSetID        *pgtype.UUID    `json:"wheel_set_id,omitempty"`
+	Name              string          `json:"name"`
+	Make              *string         `json:"make,omitempty"`
+	Model             *string         `json:"model,omitempty"`
+	SizeDesignation   *string         `json:"size_designation,omitempty"`
+	SerialNumber      *string         `json:"serial_number,omitempty"`
+	RetiredOn         *pgtype.Date    `json:"retired_on,omitempty"`
+	Notes             string          `json:"notes,omitempty"`
+	DiameterIn        *pgtype.Numeric `json:"diameter_in,omitempty"`
+	WidthIn           *pgtype.Numeric `json:"width_in,omitempty"`
+	OffsetMM          *pgtype.Numeric `json:"offset_mm,omitempty"`
+	PreferredPosition *string         `json:"preferred_position,omitempty"`
 }
 
 // Tire identifies one physical tire. Replacements get new IDs even when
-// they have identical sizes and tire identification numbers.
+// they have identical sizes and tire identification numbers. StartingDistance
+// covers only use before the first recorded installation. Supply its original
+// unit and source, or omit all three fields when prior use is unknown.
 type Tire struct {
-	Name            string       `json:"name"`
-	Make            *string      `json:"make,omitempty"`
-	Model           *string      `json:"model,omitempty"`
-	SizeDesignation *string      `json:"size_designation,omitempty"`
-	TIN             *string      `json:"tin,omitempty"`
-	RetiredOn       *pgtype.Date `json:"retired_on,omitempty"`
-	Notes           string       `json:"notes,omitempty"`
+	Name                   string          `json:"name"`
+	Make                   *string         `json:"make,omitempty"`
+	Model                  *string         `json:"model,omitempty"`
+	SizeDesignation        *string         `json:"size_designation,omitempty"`
+	TIN                    *string         `json:"tin,omitempty"`
+	RetiredOn              *pgtype.Date    `json:"retired_on,omitempty"`
+	Notes                  string          `json:"notes,omitempty"`
+	StartingDistance       *pgtype.Numeric `json:"starting_distance,omitempty"`
+	StartingDistanceUnit   *string         `json:"starting_distance_unit,omitempty"`
+	StartingDistanceSource *string         `json:"starting_distance_source,omitempty"`
 }
 
 // Mounting pairs a tire with a wheel, including time in storage. A nil
@@ -67,14 +83,57 @@ func validateItem(name string, retired *pgtype.Date) error {
 	return nil
 }
 
-// Validate requires a name even for a set without an assigned vehicle.
-func (s Set) Validate() error { return validateItem(s.Name, nil) }
+// Validate checks the name and any recorded ownership dates.
+func (s Set) Validate() error {
+	if !validation.FiniteDates(s.AcquiredOn, s.DisposedOn) {
+		return validation.Error("acquired_on and disposed_on must be finite dates")
+	}
+	if s.AcquiredOn != nil && s.DisposedOn != nil && s.DisposedOn.Time.Format(time.DateOnly) < s.AcquiredOn.Time.Format(time.DateOnly) {
+		return validation.Error("disposed_on precedes acquired_on")
+	}
+	if s.Disposition != nil && (s.DisposedOn == nil || strings.TrimSpace(*s.Disposition) == "") {
+		return validation.Error("a disposition needs a nonblank reason and disposed_on")
+	}
+	return validateItem(s.Name, nil)
+}
 
-// Validate checks the wheel label and optional retirement day.
-func (w Wheel) Validate() error { return validateItem(w.Name, w.RetiredOn) }
+// Validate accepts independently known dimensions and a zero or negative offset.
+func (w Wheel) Validate() error {
+	for _, size := range []*pgtype.Numeric{w.DiameterIn, w.WidthIn} {
+		if size != nil && (!validation.FitsDecimal(*size, 8, 4) || size.Int.Sign() <= 0) {
+			return validation.Error("diameter_in and width_in must be positive with at most four whole and four fractional digits")
+		}
+	}
+	if w.OffsetMM != nil && !validation.FitsDecimal(*w.OffsetMM, 8, 4) {
+		return validation.Error("offset_mm must have at most four whole and four fractional digits")
+	}
+	if w.PreferredPosition != nil && !validPosition(*w.PreferredPosition) {
+		return validation.Error("use a lowercase position name starting with a letter for preferred_position")
+	}
+	return validateItem(w.Name, w.RetiredOn)
+}
 
-// Validate checks the tire label and optional retirement day.
-func (t Tire) Validate() error { return validateItem(t.Name, t.RetiredOn) }
+// Validate checks the tire label, retirement day and any prior use. A
+// documented zero is valid. Distances in mi or km allow four decimal places.
+func (t Tire) Validate() error {
+	if err := validateItem(t.Name, t.RetiredOn); err != nil {
+		return err
+	}
+	d, unit, source := t.StartingDistance, t.StartingDistanceUnit, t.StartingDistanceSource
+	if d == nil && unit == nil && source == nil {
+		return nil
+	}
+	if d == nil || unit == nil || source == nil || strings.TrimSpace(*source) == "" {
+		return validation.Error("supply starting_distance, starting_distance_unit and a nonblank starting_distance_source together")
+	}
+	if *unit != "mi" && *unit != "km" {
+		return validation.Error("starting_distance_unit must be mi or km")
+	}
+	if !validation.FitsDecimal(*d, 14, 4) || d.Int.Sign() < 0 {
+		return validation.Error("starting_distance must be nonnegative with at most 10 whole digits and 4 decimal places")
+	}
+	return nil
+}
 
 // Validate accepts a same-day dismount and checks both physical IDs.
 func (m Mounting) Validate() error {
@@ -122,6 +181,10 @@ type Change struct {
 	Positions []Fitment `json:"positions"`
 }
 
+func validPosition(name string) bool {
+	return name != "" && name[0] >= 'a' && name[0] <= 'z' && strings.Trim(name, "abcdefghijklmnopqrstuvwxyz0123456789_") == ""
+}
+
 // Validate checks the local time, service link and distinct positions
 // and wheels. Position names use lowercase identifiers such as left_front
 // or right_rear_outer to accommodate vehicles with more than four wheels.
@@ -141,7 +204,7 @@ func (c Change) Validate() error {
 	positions := map[string]bool{}
 	wheels := map[pgtype.UUID]bool{}
 	for _, p := range c.Positions {
-		if p.Position == "" || p.Position[0] < 'a' || p.Position[0] > 'z' || strings.Trim(p.Position, "abcdefghijklmnopqrstuvwxyz0123456789_") != "" || positions[p.Position] {
+		if !validPosition(p.Position) || positions[p.Position] {
 			return validation.Error("use distinct lowercase position names starting with a letter, followed by letters, digits or underscores")
 		}
 		positions[p.Position] = true
@@ -170,9 +233,10 @@ type Installation struct {
 	RemovedChangeID   *pgtype.UUID `json:"removed_change_id,omitempty"`
 }
 
-// Mileage totals only measured periods, rounded once to four places.
-// Nil totals indicate no supported distances. Incomplete also flags a
-// partial total when another installation lacks a usable endpoint.
+// Mileage adds a tire's documented starting distance once to its measured
+// installations and rounds the total to four places. Incomplete flags a
+// missing installation distance or a tire with no distance evidence at all.
+// Only the latter has nil totals. Installed reports an open installation.
 type Mileage struct {
 	TireID     pgtype.UUID     `json:"tire_id"`
 	KnownMiles *pgtype.Numeric `json:"known_miles,omitempty"`

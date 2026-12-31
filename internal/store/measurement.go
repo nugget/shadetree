@@ -56,6 +56,17 @@ func MeasurementHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.
 	return historyPage(ctx, db, vehicleID, offset, query, scanMeasurement)
 }
 
+// TireMeasurements lists complete observations with at least one retained
+// reading for this tire, including checks in storage. Follow the returned
+// offset for older observations in [MeasurementHistory] order.
+func TireMeasurements(ctx context.Context, db *pgxpool.Pool, tireID pgtype.UUID, offset int) ([]MeasurementEntry, *int, error) {
+	const query = "SELECT s.id," + setColumns + visibleSets + ` AND EXISTS (
+     SELECT FROM public.measurements r JOIN public.tires t ON t.id=r.tire_id
+     WHERE r.tire_id=$1 AND r.measurement_set_id=s.id AND r.deleted IS NULL AND t.deleted IS NULL
+ )` + measurementOrder
+	return historyPageFor(ctx, db, tireID, offset, query, "SELECT 1 FROM public.tires WHERE id=$1 AND deleted IS NULL", scanMeasurement)
+}
+
 // MeasurementSet returns an observation with stable result IDs and a version
 // covering its context and all visible readings.
 func MeasurementSet(ctx context.Context, db *pgxpool.Pool, id pgtype.UUID) (measurement.Set, string, error) {

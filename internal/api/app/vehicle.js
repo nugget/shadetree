@@ -147,7 +147,7 @@ start(async (user, preferences) => {
     uploads();
   }
   logLink(id, user);
-  overview(id, view => dashboard(data, view, user.role, files));
+  overview(id, view => dashboard(data, view, user.role, files, recentActivity));
   recentActivity();
   entries();
   fuelSummary(id);

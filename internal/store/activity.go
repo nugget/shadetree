@@ -139,7 +139,7 @@ const activityEvidence = `, targets AS (
 const activityDetails = `, enriched AS (
     SELECT a.position,a.id,a.kind,a.day,a.at,a.recorded_at,
         left(coalesce(f.station,f.brand,w.summary,e.name,l.title,nullif(l.body,''),q.summary,x.description,
-            g.jurisdiction,c.notes,metrics.heading),160) AS heading,
+            g.jurisdiction,nullif(c.notes,''),ws.name,metrics.heading),160) AS heading,
         left(CASE a.kind
             WHEN 'fuel' THEN f.fuel_grade
             WHEN 'work' THEN concat_ws(' · ',CASE WHEN w.completed_on IS NOT NULL THEN 'Complete'
@@ -165,6 +165,7 @@ const activityDetails = `, enriched AS (
     LEFT JOIN public.expenses x ON a.kind='expense' AND x.id=a.id
     LEFT JOIN public.registrations g ON a.kind='registration' AND g.id=a.id
     LEFT JOIN public.wheel_changes c ON a.kind='wheels' AND c.id=a.id
+    LEFT JOIN public.wheel_sets ws ON ws.id=c.wheel_set_id AND ws.deleted IS NULL
     LEFT JOIN public.measurement_sets ms ON a.kind='measurement' AND ms.id=a.id
     LEFT JOIN LATERAL (
         SELECT CASE WHEN count(*)=1 THEN concat_ws(' · ',left(min(k.name),80),

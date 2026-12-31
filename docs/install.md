@@ -611,8 +611,12 @@ uses the service name, such as `#lamp=spark_plug_replacement`. Shadetree
 numbers matching names on the same panel. Check your bookmarks after
 renaming a service or changing which lamps share a name.
 
-- **Work** shows open work and recent visits. Open a visit for its notes,
-  measurements, invoice and supporting files.
+- **Work** lists open jobs and recent visits. Check for an open job before
+  choosing **Start work**. Members and administrators can describe either
+  a service or a symptom and start the job before picking up a tool.
+  Check the start date and who is doing the work. The defaults are the
+  current workshop day and **In-house**. Starting a job leaves the car’s
+  driving restrictions and service reminders alone.
 - **Squawks** shows active reports and their history. Selecting the lamp
   opens a single active report automatically. A closed report can still
   restrict or ground the vehicle until someone releases the hold.
@@ -712,10 +716,22 @@ only the start date is known. Any completion date means **Complete**.
 The page shows the provider, technicians, dates, odometer readings,
 services, notes and bill when available.
 
+Under **Activity**, choose **Post update** to add a note, files or both.
+Each update shows who posted it and when. Linked measurements appear
+alongside the updates, newest filing first. Choose **Refresh** to see
+someone else’s updates and files. Use the vehicle logbook for a diary
+entry that belongs in the vehicle timeline on its own.
+
+If the connection drops, keep the page open. Choose **Retry start** or
+**Retry update** to resume the same save. Leaving the page loses the retry.
+**Discard retry** leaves any uploaded originals in the archive. Check
+activity before posting again. Use the [API](design.md#work-records)
+to correct a post, edit a job, record services or complete the visit.
+
 Expand a linked measurement, wheel change or tire mounting for details.
 A squawk shows the outcome of this visit alongside the current report.
 Completing a visit leaves any driving restriction in force until released.
-**Files** includes originals linked to the visit, its intake and outgoing
+**Photos & files** includes originals linked to the visit, its intake and outgoing
 readings, squawks, measurements and service mountings. Select a thumbnail
 or file name to open the file. Choose **Activity timeline** to return to
 the same filters, sort order and page.
@@ -822,7 +838,7 @@ first day in service.
   toward the 30,000-mile milestone without moving the next one.
 - **One-time** ends after the first milestone receives credit.
 
-Record the work and [credit milestones through the API](design.md#service-schedules).
+Complete the work and [credit milestones through the API](design.md#service-schedules).
 To change a credited milestone's targets, disable its rule and add another.
 You can disable one vehicle's interval without affecting the rest of the fleet.
 
@@ -1156,6 +1172,10 @@ PUT and DELETE. The `/api/v1/me/picture` route was removed. Get your ID from
 the first upload. Existing administrator tokens can change pictures for
 any enabled account. See [profile pictures](design.md#profile-pictures).
 
+Migration `0036` adds work journals. Existing vehicle logbook entries,
+job notes and attachments stay in place. The migration creates no posts
+from historical records.
+
 Migration `0035` assigns the Wheels symbol to untouched starter entries
 for Wheel Change, Tire Mounting and Tire Rotation. Workshop edits stay
 intact. For other services, choose the Wheels symbol in the service
@@ -1396,8 +1416,8 @@ or set `SHADETREE_TEST_CHROME` to its full path before running `just ci`.
 Each workflow uses its own temporary browser profile, virtual passkey,
 database and local test server. The check fails if it cannot find a browser.
 Run `just browser-area fillups` to check only fuel history and entry.
-The other areas are `preferences`, `dashboard`, `vehicle`, `timeline`, `media` and
-`administration`.
+The other areas are `guest`, `preferences`, `dashboard`, `services`, `vehicle`,
+`wheels`, `timeline`, `journal`, `media` and `administration`.
 Run `just web-lint` for JavaScript and CSS linting or `just web-test` for
 formatting, indicator, vehicle order, distance and trip tests without launching a browser.
 

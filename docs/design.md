@@ -106,6 +106,8 @@ record ownership, rim dimensions and preferred positions.
 give every retained vehicle without a set its own Road wheels.
 [Wheel service symbols](../internal/database/migrations/0035_wheel_service_symbols.sql)
 group unchanged starter services under the Wheels lamp.
+[Work journals](../internal/database/migrations/0036_work_journal.sql)
+group updates and their files under one visit.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -1088,7 +1090,8 @@ in `If-Match` and no request body. Each URL starts with `/api/v1`.
 | --- | --- |
 | `/services/{id}`, `/workshops/{id}` and `/metrics/{id}` | Retires a definition. Its name and past uses remain visible. |
 | `/service-schedules/{id}` | Hides the rule and its attachments. Active milestone credit blocks withdrawal. Disable the rule to keep the credit. |
-| `/work-records/{id}` | Hides the visit, its costs, service credit and attachments. Unlink measurements, mountings and wheel changes first. Readings and squawks remain. |
+| `/work-updates/{id}` | Hides the post and its job attachment links. Original files and their other uses remain. |
+| `/work-records/{id}` | Hides the visit, its journal, costs, service credit and attachments. Unlink measurements, mountings and wheel changes first. Readings and squawks remain. |
 | `/squawks/{id}` | Hides the report and its attachments. Release any hold and correct active visit and measurement links first. |
 | `/measurement-sets/{id}` | Hides the observation, all readings and their attachments. |
 | `/measurement-sets/{id}/readings/{reading_id}` | Hides one reading and its attachments. Use the set ETag. Withdraw the whole set for its last reading. |
@@ -1513,12 +1516,30 @@ outcomes and cost splits. Repeat each existing list or send `[]` to clear
 it. Restoring a service, technician or squawk link retains its original
 ID and creator. A changed cost allocation replaces the whole split.
 
+The logbook is the vehicle’s diary. A work journal belongs to one job.
+Each post records the account that filed it. A post never changes the
+visit version, credits a technician or creates a vehicle timeline entry.
+The journal follows the job through reassignment and withdrawal.
+
+Upload originals first. POST `/work-updates` with a fresh idempotency key,
+`work_record_id` and either `notes`, an array of `media_ids` or both.
+The post and all attachment links save together. Each original can link
+directly to the job once. Each link belongs to the whole job, including
+when several services share a visit. The post groups the links in the
+order submitted. An upload can survive a failed post.
+
+GET `/work-updates/{id}` for the text and visible files. Use its ETag
+in `If-Match` for PUT or DELETE. A correction replaces the notes and
+must keep the job and visible file IDs in order. A withdrawn file disappears
+from the journal. A file-only post can then have no visible content.
+
 All roles can page through the following GET routes under
 `/work-records/{id}/`. Follow each list's own `next_offset` after 50
 entries. Only explicit links count, even when several visits share a day.
 
 | Route suffix | Records |
 | --- | --- |
+| `journal` | Posts and linked measurement sets, newest filing first. The original measurement keeps its own observation date, results and evidence. |
 | `measurement-sets` | Linked observations and their individual results. |
 | `squawks` | Current reports, including closed reports. Read the visit for its own outcomes. |
 | `wheel-changes` | Changes linked to a service on this visit. |
@@ -1526,7 +1547,9 @@ entries. Only explicit links count, even when several visits share a day.
 | `media-attachments` | Files on the visit, intake and outgoing readings, linked squawks, measurement sets, individual results and service mountings. Each visible link keeps its own caption and destination. |
 
 GET `/vehicles/{id}/work-records` for jobs, newest completion or start
-first. GET `/vehicles/{id}/service-credits` for services performed on
+first. GET `/vehicles/{id}/open-work-records` for jobs with no completion
+date, most recently filed first, including undated jobs.
+GET `/vehicles/{id}/service-credits` for services performed on
 completed jobs. A credit links the visit, service, completion date and
 outgoing reading, falling back to intake. Synthetic readings retain
 their ID and origin but supply no value. Follow `next_offset` on vehicle

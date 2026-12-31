@@ -307,6 +307,10 @@ commit messages, pull requests, issues, and release notes.
   Retain a fresh revision after completion or discard to block stale
   tabs. Exclude trips touching a fillup with ambiguous ordering.
   Keep trip warnings advisory and late suggestions from replacing edits.
+- Keep the vehicle logbook separate from a job’s journal. A post and
+  its job attachment links save together. Preserve the original author,
+  file order and job on correction. Show linked measurements by filing
+  time. Keep individual posts out of vehicle history and technician credit.
 - A visit owns its performed services, participating accounts and squawk
   outcomes. Save them together. Credit only completed work. Preserve retired
   service names and disabled technician attributions in history.

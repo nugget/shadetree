@@ -66,6 +66,10 @@ Only enable it if you can share the entire fleet with that audience.
   [workshop catalog](docs/install.md#managing-service-schedules). Keep factory
   and owner intervals side by side on each vehicle. Check the next target
   and the visit that set it, or disable a rule while keeping its notes.
+- **Start work.** Open the vehicle’s [Work lamp](docs/install.md#vehicle-history)
+  to start a job or pick up where someone left off. Post a finding, a
+  photo or both. Each update shows who added it. The job keeps the
+  conversation together in one place in vehicle history.
 - **Find the evidence.** [Filter the timeline](docs/install.md#vehicle-history)
   by year or record type. Open a shop visit to see the work, measurements,
   costs and attached files together. Choose [**Files**](docs/install.md#original-files)
@@ -84,7 +88,7 @@ Only enable it if you can share the entire fleet with that audience.
 ### Where you still need the API
 
 Use the [interactive API reference](docs/install.md#interactive-api-reference)
-to create vehicles, enter shop visits, credit milestones and file squawks.
+to create vehicles, edit or complete jobs, credit milestones and file squawks.
 You can plan a track weekend before choosing the cars, then
 record which cars and trailers went. The same event appears in each
 listed vehicle's timeline. Use the API to see attendance, venue and
@@ -124,7 +128,7 @@ There is no in-place upgrade from that application.
 
 The current milestone is a usable workshop in the browser. The vehicle
 dashboard, profile editor, wheel sets, service catalog, schedules, timeline,
-file viewer and fillup form use the same records as API clients.
+work journal, file viewer and fillup form use the same records as API clients.
 Day-to-day use in the garage will guide which entry forms come next.
 Every workflow needs to preserve the original evidence, allow corrections
 and let you retry a save if the connection drops.

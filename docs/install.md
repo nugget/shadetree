@@ -716,7 +716,8 @@ only the start date is known. Any completion date means **Complete**.
 The page shows the provider, technicians, dates, odometer readings,
 services, notes and bill when available.
 
-Under **Activity**, choose **Post update** to add a note, files or both.
+Under **Activity**, add a note, [attach files](#original-files) or both.
+Choose **Post update** when you’re ready.
 Each update shows who posted it and when. Linked measurements appear
 alongside the updates, newest filing first. Choose **Refresh** to see
 someone else’s updates and files. Use the vehicle logbook for a diary
@@ -909,10 +910,22 @@ session or file contents. The agent needs separate authentication. If
 clipboard access is blocked, copy the selected text manually.
 
 Members and administrators can use **Add note** to record a dated observation
-or **Add files** to keep photos, scans and exports. The source and caption
-apply to every selected file. Each file can be up to 128 MiB. An export from
-Road Trip or LubeLogger stays intact for later transcription or import.
-The dashboard does not parse it into individual records.
+or **Add files** to keep photos, scans and exports. The vehicle form’s
+source and caption apply to every selected file. An export from Road Trip
+or LubeLogger stays intact for later transcription or import. The dashboard
+does not parse it into individual records.
+
+On a vehicle or a work update, use **Camera** for a new photo or video,
+**Library** for existing photos and videos or **Files** for any file.
+The browser controls which choices appear. On an iPhone or iPad you may
+need to choose **Photo Library** from a menu. On a computer, **Camera**
+may open a file picker. Shadetree keeps the file the browser supplies.
+Your device may convert a photo or video before handing it over.
+
+Each selection adds to the list. Choose **Remove** to drop an item before
+saving. You can attach a file even if the browser cannot preview it.
+Each file can be up to 128 MiB. Select **Upload and attach** on the vehicle
+or **Post update** on the job to send the files.
 
 Keep the page open during an upload. The browser saves each original, then
 links it to the vehicle. **Retry remaining files** reuses the same request

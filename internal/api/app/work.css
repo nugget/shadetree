@@ -46,7 +46,6 @@
   .work [role=status]:not(.error) { color: var(--quiet); }
   .work-journal form, .work-journal fieldset, .journal-content { gap: var(--gap); }
   .work-journal form { border-bottom: 1px solid var(--line); padding-bottom: var(--space); }
-  .work-journal fieldset > div:empty { display: none; }
   .journal-post { display: grid; grid-template-columns: auto 1fr; gap: var(--gap); }
   .journal-content { align-content: start; }
   .journal-content .row { gap: var(--tight); }

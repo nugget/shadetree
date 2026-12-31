@@ -1,7 +1,7 @@
 import {pagedList} from './records.js';
 import {onSave} from './forms.js';
 import {calendar, count} from './format.js';
-import {attachment, fileThumbnails, uploadOriginal} from './media.js';
+import {attachment, attachmentPicker, fileThumbnails, uploadOriginal} from './media.js';
 import {canEdit, $, creator, element, Notice, read, setStatus, start} from './shell.js';
 import {selectedVehicle, thumbnail, vehicleModel} from './vehicles.js';
 import {fuelSummary, logLink} from './fuel.js';
@@ -70,13 +70,14 @@ function uploads() {
   addButton($('#attach'), upload);
   let queue;
   const status = upload.querySelector('[role=status]');
-  const button = upload.querySelector('button');
+  const selectedFiles = attachmentPicker(upload, status);
+  const button = upload.querySelector('[type=submit]');
   const discard = $('#discard');
-  const inputs = upload.querySelectorAll('input');
+  const fields = upload.querySelector('fieldset');
   function reset() {
     queue = null;
     upload.reset();
-    inputs.forEach(input => { input.disabled = false; });
+    fields.disabled = false;
     button.textContent = 'Upload and attach';
     discard.hidden = true;
   }
@@ -86,14 +87,12 @@ function uploads() {
     setStatus(status);
   };
   onSave(upload, status, async () => {
-    const {files: picker, source, caption} = upload.elements;
-    const chosen = [...picker.files];
-    if (chosen.some(file => file.size > 128 * 1024 * 1024)) {
-      throw new Notice('Each file must be 128 MiB or smaller.');
-    }
+    const {source, caption} = upload.elements;
+    const chosen = selectedFiles();
+    if (!chosen.length) throw new Notice('Choose at least one file.');
     queue ??= chosen.map(file => ({file, key: crypto.randomUUID(), link: creator('media-attachments')}));
     discard.hidden = true;
-    inputs.forEach(input => { input.disabled = true; });
+    fields.disabled = true;
     try {
       while (queue.length) {
         status.textContent = 'Attaching ' + (chosen.length - queue.length + 1) + ' of ' + chosen.length + '…';
@@ -112,6 +111,7 @@ function uploads() {
       if (!$('#file-history').hidden) files();
     }
   });
+  return selectedFiles;
 }
 
 start(async (user, preferences) => {
@@ -135,16 +135,16 @@ start(async (user, preferences) => {
   $('#schedule-link').href = location.pathname + '/schedule';
   const recentActivity = activityLoader(id);
   if (canEdit(user.role)) {
+    const selectedFiles = uploads();
     const edit = $('#edit-vehicle');
     edit.href = location.pathname + '/edit';
     edit.hidden = false;
     // Keep an in-progress note or upload alive in its original tab.
     edit.onclick = () => {
-      const draft = [...note.elements, ...upload.elements].some(control => control.value);
+      const draft = selectedFiles().length || [...note.elements, ...upload.elements].some(control => control.value);
       edit.target = draft ? '_blank' : '_self';
     };
     notes(recentActivity);
-    uploads();
   }
   logLink(id, user);
   overview(id, view => dashboard(data, view, user.role, files, recentActivity));

@@ -232,6 +232,10 @@ commit messages, pull requests, issues, and release notes.
   fallback. Follow the offsets returned by the API in both directions.
   Keep row preparation free of observer registrations. Use `fileThumbnails`
   from `app/media.js` to observe newly appended files and release replaced rows.
+  Pair the shared `attachment-picker` template with `attachmentPicker` for
+  job and vehicle files. Use `onFiles` for fillup photos. Preserve selection
+  order and the bytes supplied by the browser. Lock the selection during
+  retries and release local previews on removal, reset or session change.
   API recovery links require another account and a passkey verified on
   the issuing administrator's current browser session within five minutes.
   Show link secrets once in the configured origin's enrollment URL fragment.

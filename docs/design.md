@@ -2020,6 +2020,14 @@ notes or split a large panel into smaller sets.
 
 ## Media and attachments
 
+The browser keeps the selected files in order until the user submits
+the form. Each selection adds files, even when a camera reuses a file
+name. Local thumbnails are optional. Upload the bytes supplied by the
+picker without resizing, rendering or extracting metadata for the job.
+The vehicle form saves each link separately. The [work journal](#work-records)
+groups all links in one post. Fillups keep their own photo draft and
+metadata choices.
+
 Members and administrators can upload a file once and attach it to each
 record it supports. All three roles can retrieve an original by ID,
 even before the first attachment. Administrators can find a lost ID with

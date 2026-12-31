@@ -1,6 +1,6 @@
 import {instant} from './format.js';
 import {onSave} from './forms.js';
-import {fileThumbnails, uploadOriginal} from './media.js';
+import {attachmentPicker, fileThumbnails, uploadOriginal} from './media.js';
 import {pagedList} from './records.js';
 import {$, canEdit, creator, displayImage, element, Notice, pageAction, pageSignal, picturePath,
   read, request, setStatus} from './shell.js';
@@ -71,20 +71,15 @@ function composer(id, refresh) {
   const form = $('#post-update');
   const fields = form.querySelector('fieldset');
   const status = $('#update-status');
-  const input = $('#update-files');
-  const chosen = $('#chosen-files');
+  const selectedFiles = attachmentPicker(form, status);
   const submit = $('#send-update');
   const discard = $('#discard-update');
   let pending;
   form.hidden = false;
-  input.onchange = () => {
-    chosen.replaceChildren(...Array.from(input.files, file => element('small', file.name)));
-  };
 
   function reset() {
     pending = null;
     form.reset();
-    chosen.replaceChildren();
     fields.disabled = false;
     discard.hidden = true;
     submit.textContent = 'Post update';
@@ -98,11 +93,8 @@ function composer(id, refresh) {
   onSave(form, status, async () => {
     if (!pending) {
       const notes = $('#update-notes').value.trim();
-      const files = Array.from(input.files, file => ({file, key: crypto.randomUUID()}));
+      const files = selectedFiles().map(file => ({file, key: crypto.randomUUID()}));
       if (!notes && !files.length) throw new Notice('Write an update or choose a file.');
-      if (files.some(({file}) => !file.size || file.size > 128 * 1024 * 1024)) {
-        throw new Notice('Choose nonempty files up to 128 MiB each.');
-      }
       // The receipt IDs have the same UUID length as the upload keys.
       // Check the post size before sending any originals.
       const body = JSON.stringify({work_record_id: id, notes, media_ids: files.map(entry => entry.key)});

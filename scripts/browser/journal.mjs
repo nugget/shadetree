@@ -7,7 +7,7 @@ async function chooseFiles(...files) {
     for (const name of ${JSON.stringify(files)}) {
       transfer.items.add(new File(['%PDF-1.4 ' + name], name, {type: 'application/pdf'}));
     }
-    const input = document.querySelector('#update-files');
+    const input = document.querySelector('#post-update input[type=file]:not([accept])');
     input.files = transfer.files;
     input.dispatchEvent(new Event('change'));
   }`);
@@ -38,8 +38,12 @@ async function postFiles() {
   await click('#send-update');
   await text('#update-status', 'Write an update');
   await fill('#update-notes', 'Loose bracket');
-  await chooseFiles('before.pdf', 'after.pdf');
-  await text('#chosen-files', 'after.pdf');
+  await chooseFiles('wrong.pdf', 'before.pdf');
+  await evaluate(selector('.selected-files button') + '.focus()');
+  await press('Enter', 13);
+  await visible('.selected-files button:focus');
+  await chooseFiles('after.pdf');
+  await text('.selected-files', 'after.pdf');
   // Drop the response after commit. Retrying should reuse both uploads
   // and the post receipt even if another contributor refreshes the page.
   await evaluate(`{
@@ -58,6 +62,9 @@ async function postFiles() {
   }`);
   await click('#send-update');
   await text('#send-update', 'Retry update');
+  if (await evaluate('!!document.querySelector("#post-update fieldset :is(input,button):enabled")')) {
+    throw new Error('Unconfirmed post allowed a change of files');
+  }
   await click('#refresh-journal');
   await text('#journal', 'Loose bracket');
   await click('#send-update');
@@ -71,6 +78,89 @@ async function postFiles() {
     throw new Error('A journal retry lost or duplicated a post or original');
   }
   await checkPage('work journal with files');
+}
+
+async function mixedAttachments() {
+  const camera = '.attachment-picker input[capture=environment]';
+  const library = '.attachment-picker input[accept][multiple]';
+  await visible(camera);
+  // Exercise the touch targets without opening the host's native chooser.
+  await evaluate(`{
+    window.pickers = [];
+    for (const input of document.querySelectorAll('.attachment-picker input')) {
+      input.onclick = event => {
+        event.preventDefault();
+        window.pickers.push(input.closest('label').textContent.trim());
+      };
+    }
+  }`);
+  for (const input of [camera, library, '.attachment-picker input:not([accept])']) {
+    await evaluate(selector(input) + '.scrollIntoView({block: "center"})');
+    await touch('touchStart', input);
+    await touch('touchEnd');
+  }
+  await until('window.pickers.join() === "Camera,Library,Files"', 'three independent touch targets');
+
+  // Simulate two separate camera shots with the same name, cancelling the
+  // next capture, a failed pick and a library selection in a single draft.
+  if (!await evaluate(`(async () => {
+    const camera = ${selector(camera)};
+    const library = ${selector(library)};
+    if (camera.multiple || library.hasAttribute('capture') ||
+        [camera, library].some(node => node.accept !== 'image/*,video/*')) return false;
+    function pick(input, files) {
+      const transfer = new DataTransfer();
+      for (const file of files) transfer.items.add(file);
+      input.files = transfer.files;
+      input.dispatchEvent(new Event('change'));
+      if (input.files.length) throw new Error('Picker retained selection');
+    }
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    window.shots = [];
+    for (const color of ['blue', 'orange']) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 300, 150);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve));
+      window.shots.push(blob);
+      pick(camera, [new File([blob], 'image.png', {type:'image/png'})]);
+    }
+    pick(camera, []);
+    pick(library, [new File([], 'empty.jpg')]);
+    return true;
+  })()`)) throw new Error('Unexpected camera or library configuration');
+  await text('#update-status', 'nonempty files');
+  await evaluate(`{
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['clunk'], 'clunk.mov', {type:'video/quicktime'}));
+    transfer.items.add(new File(['unused'], 'extra.heic', {type:'image/heic'}));
+    const input = ${selector(library)};
+    input.files = transfer.files;
+    input.dispatchEvent(new Event('change'));
+  }`);
+  await chooseFiles('receipt.pdf');
+  const remove = '.selected-files button[aria-label="Remove extra.heic"]';
+  await evaluate(selector(remove) + '.scrollIntoView({block: "center"})');
+  await touch('touchStart', remove);
+  await touch('touchEnd');
+  await until('document.querySelectorAll(".selected-files > div").length === 4', 'removal from draft');
+  await until('[...document.querySelectorAll(".selected-files img")].filter(img => img.naturalWidth).length === 2', 'local photo previews');
+  await checkPage('mixed attachments on phone');
+  await click('#send-update');
+  await text('#work-files', 'receipt.pdf');
+  await text('#work-files', 'clunk.mov');
+  await until('document.querySelectorAll("#journal article:first-child a").length === 4', 'four files in one post');
+  if (!await evaluate(`import('/app/shell.js').then(async ({request}) => {
+    const links = document.querySelectorAll('#journal article:first-child a');
+    const originals = [...window.shots, new Blob(['clunk']), new Blob(['%PDF-1.4 receipt.pdf'])];
+    for (const [i, link] of links.entries()) {
+      const response = await request('media/' + link.pathname.split('/').pop() + '/content');
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      const expected = new Uint8Array(await originals[i].arrayBuffer());
+      if (bytes.length !== expected.length || !bytes.every((byte, n) => byte === expected[n])) return false;
+    }
+    return !document.querySelector('.selected-files > *');
+  })`)) throw new Error('Files changed order or content, or the saved draft retained files');
 }
 
 await run(async () => {
@@ -98,9 +188,7 @@ await run(async () => {
   await touch('touchStart', '#send-update');
   await touch('touchEnd');
   await text('#journal article', 'Bracket replaced');
-  await chooseFiles('receipt.pdf');
-  await click('#send-update');
-  await text('#work-files', 'receipt.pdf');
+  await mixedAttachments();
   await until('document.querySelectorAll("#journal article").length === 3', 'file-only update');
   await checkPage('journal on phone');
   await click('#journal a');

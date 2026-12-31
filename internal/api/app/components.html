@@ -32,3 +32,24 @@
   </fieldset>
   <p role="status"></p>
 {{end}}
+
+{{define "attachment-picker"}}
+  <div class="attachment-picker">
+    <div class="quick-actions" role="group" aria-label="Add attachments">
+      <label class="button file-button">
+        {{template "icon-camera"}}
+        Camera<input type="file" accept="image/*,video/*" capture="environment">
+      </label>
+      <label class="button file-button">
+        {{template "icon-library"}}
+        Library<input type="file" accept="image/*,video/*" multiple>
+      </label>
+      <label class="button file-button">
+        {{template "icon-folder"}}
+        Files<input type="file" multiple>
+      </label>
+    </div>
+    <small>Up to 128 MiB each</small>
+    <div class="selected-files" aria-live="polite" aria-relevant="additions removals"></div>
+  </div>
+{{end}}

@@ -36,14 +36,16 @@
   <form class="panel stack" id="upload" hidden>
     {{if .Guests}}<p>Anyone who can connect to this Shadetree server can download these files.</p>{{end}}
     <p class="muted">Attach photos, scans or exports to this vehicle. Files stay intact. Uploading an export does not create fuel or service records.</p>
-    <label>Files (128 MiB each)<input type="file" multiple required name="files"></label>
-    <div class="fields">
-      <label>Source<input name="source" list="sources" placeholder="Photo library, shop records…"></label>
-      <datalist id="sources"><option>Road Trip</option><option>LubeLogger</option><option>Paperwork</option><option>Photo library</option></datalist>
-      <label>Caption<input name="caption" placeholder="For all selected files"></label>
-    </div>
+    <fieldset class="stack">
+      {{template "attachment-picker"}}
+      <div class="fields">
+        <label>Source<input name="source" list="sources" placeholder="Photo library, shop records…"></label>
+        <datalist id="sources"><option>Road Trip</option><option>LubeLogger</option><option>Paperwork</option><option>Photo library</option></datalist>
+        <label>Caption<input name="caption" placeholder="For all selected files"></label>
+      </div>
+    </fieldset>
     <div class="actions">
-      <button>Upload and attach</button>
+      <button type="submit">Upload and attach</button>
       <button type="button" id="discard" hidden>Stop batch</button>
       <p role="status"></p>
     </div>

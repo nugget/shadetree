@@ -67,9 +67,10 @@ Only enable it if you can share the entire fleet with that audience.
   and owner intervals side by side on each vehicle. Check the next target
   and the visit that set it, or disable a rule while keeping its notes.
 - **Start work.** Open the vehicle’s [Work lamp](docs/install.md#vehicle-history)
-  to start a job or pick up where someone left off. Post a finding, a
-  photo or both. Each update shows who added it. The job keeps the
-  conversation together in one place in vehicle history.
+  to start a job or pick up where someone left off. Take a photo, choose
+  a video from your library and attach a receipt in the same update.
+  Each update shows who added it. The vehicle timeline keeps one row
+  for the job.
 - **Find the evidence.** [Filter the timeline](docs/install.md#vehicle-history)
   by year or record type. Open a shop visit to see the work, measurements,
   costs and attached files together. Choose [**Files**](docs/install.md#original-files)

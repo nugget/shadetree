@@ -57,6 +57,7 @@ func addWorkSchemas(t *testing.T, schemas map[string]any) {
 		"PerformedInput":   reflect.TypeFor[work.Performed](),
 		"WorkUpdateInput":  reflect.TypeFor[work.Post](),
 		"WorkInput":        reflect.TypeFor[work.Record](),
+		"WorkCheckpoint":   reflect.TypeFor[work.Checkpoint](),
 		"AttemptInput":     reflect.TypeFor[work.Attempt](),
 		"WorkReassignment": reflect.TypeFor[vehicle.Reassignment](),
 		"NewSquawk":        reflect.TypeFor[work.Request](),
@@ -116,6 +117,9 @@ func describeWorkshopField(typ reflect.Type, name string, p map[string]any, dire
 		p["description"] = "Previously uploaded originals. Provide files, nonblank notes or both. Preserve the visible IDs in order on PUT."
 	}
 	switch name {
+	case "checkpoint":
+		p["enum"] = []string{"in", "out"}
+		p["description"] = "Fill the empty intake or outgoing checkpoint on this visit."
 	case "recorded_costs":
 		p["description"] = "All recorded fuel, completed visits, registrations and standalone expenses by currency. A final row without currency counts records missing an amount or currency. Absent categories have no known total."
 	case "indicator":

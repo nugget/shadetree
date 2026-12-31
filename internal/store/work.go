@@ -138,6 +138,48 @@ func CreateWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.U
 	})
 }
 
+// CreateWorkReading saves a reading and fills an empty checkpoint in one
+// transaction. Use the visit version from [WorkRecord]. An exact retry
+// returns the reading ID even after the visit changes.
+func CreateWorkReading(ctx context.Context, db *pgxpool.Pool, actor, key, id pgtype.UUID, version string, r work.Checkpoint) (pgtype.UUID, error) {
+	if err := r.ValidateFields(); err != nil {
+		return pgtype.UUID{}, err
+	}
+	if r.Checkpoint != "in" && r.Checkpoint != "out" {
+		return pgtype.UUID{}, validation.Error("choose an in or out checkpoint")
+	}
+	input := struct {
+		Visit   pgtype.UUID
+		Version string
+		Reading work.Checkpoint
+	}{id, version, r}
+	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/work-records/{id}/odometer-readings", input, func(tx pgx.Tx, reading pgtype.UUID) error {
+		old, current, err := visit(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if version != current {
+			return ErrStaleRecord
+		}
+		if r.VehicleID != old.VehicleID {
+			return validation.Error("vehicle_id must match the work record")
+		}
+		next := old
+		slot := &next.OdometerInID
+		if r.Checkpoint == "out" {
+			slot = &next.OdometerOutID
+		}
+		if *slot != nil {
+			return validation.Error("this checkpoint already has an odometer reading")
+		}
+		if err := saveReading(ctx, tx, reading, r.OdometerReading); err != nil {
+			return err
+		}
+		*slot = &reading
+		return saveVisit(ctx, tx, id, &old, next)
+	})
+}
+
 // ReplaceWorkRecord replaces the visit, links and cost splits at the version
 // from [WorkRecord]. Include each nonempty list or send [] to clear it.
 func ReplaceWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, r work.Record) error {

@@ -41,6 +41,10 @@ export function readingResult(reading) {
 }
 
 const directories = new Map();
+export function refreshMetricNames() {
+  directories.delete('metrics');
+}
+
 export function refreshWheelNames() {
   directories.delete('wheels');
 }

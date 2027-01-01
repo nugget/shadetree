@@ -61,6 +61,7 @@ func TestWritableShape(t *testing.T) {
 		{"services", reflect.TypeFor[work.Service]()},
 		{"workshops", reflect.TypeFor[work.Workshop]()},
 		{"work_records", reflect.TypeFor[work.Visit]()},
+		{"work_updates", reflect.TypeFor[work.Update]()},
 		{"work_record_splits", reflect.TypeFor[work.Split]()},
 		{"expenses", reflect.TypeFor[vehicle.Expense]()},
 		{"squawks", reflect.TypeFor[work.Squawk]()},

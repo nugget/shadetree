@@ -106,6 +106,8 @@ record ownership, rim dimensions and preferred positions.
 give every retained vehicle without a set its own Road wheels.
 [Wheel service symbols](../internal/database/migrations/0035_wheel_service_symbols.sql)
 group unchanged starter services under the Wheels lamp.
+[Work journals](../internal/database/migrations/0036_work_journal.sql)
+group updates and their files under one visit.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -1088,7 +1090,8 @@ in `If-Match` and no request body. Each URL starts with `/api/v1`.
 | --- | --- |
 | `/services/{id}`, `/workshops/{id}` and `/metrics/{id}` | Retires a definition. Its name and past uses remain visible. |
 | `/service-schedules/{id}` | Hides the rule and its attachments. Active milestone credit blocks withdrawal. Disable the rule to keep the credit. |
-| `/work-records/{id}` | Hides the visit, its costs, service credit and attachments. Unlink measurements, mountings and wheel changes first. Readings and squawks remain. |
+| `/work-updates/{id}` | Hides the post and its job attachment links. Original files and their other uses remain. |
+| `/work-records/{id}` | Hides the visit, its journal, costs, service credit and attachments. Unlink measurements, mountings and wheel changes first. Readings and squawks remain. |
 | `/squawks/{id}` | Hides the report and its attachments. Release any hold and correct active visit and measurement links first. |
 | `/measurement-sets/{id}` | Hides the observation, all readings and their attachments. |
 | `/measurement-sets/{id}/readings/{reading_id}` | Hides one reading and its attachments. Use the set ETag. Withdraw the whole set for its last reading. |
@@ -1498,7 +1501,21 @@ Use `unknown` when the evidence omits the provider.
 ```
 
 Use `odometer_in_id` and `odometer_out_id` for existing readings on
-the vehicle. Either can be unknown. Keep `invoice_number` as printed,
+the vehicle. Intake is optional. When a PUT adds a completion date to
+an open visit, `odometer_out_id` must identify a retained reading on
+that vehicle. A missing or synthetic outgoing reading returns 422.
+A POST of already completed work and corrections to completed visits
+can preserve missing mileage.
+
+To record a new reading and fill
+an empty checkpoint in one transaction, POST the [odometer reading](#vehicle-and-odometer-records)
+with `checkpoint` set to `in` or `out` to `/work-records/{id}/odometer-readings`.
+Send the work record's ETag in `If-Match` and a new `Idempotency-Key`.
+An exact retry with the original headers and body returns the same
+reading ID. The job keeps its dates and service credits. Read the work
+record again for the next edit.
+
+Keep `invoice_number` as printed,
 including leading zeros. Record the owner’s total `cost` in the original
 `currency`, even when zero. `work_kind` and `expected` describe the
 overall visit. Attach invoices or photos using `work_record_id`.
@@ -1513,12 +1530,43 @@ outcomes and cost splits. Repeat each existing list or send `[]` to clear
 it. Restoring a service, technician or squawk link retains its original
 ID and creator. A changed cost allocation replaces the whole split.
 
+The work page saves service changes and completion against the displayed
+visit’s ETag. Saving outgoing mileage and confirming completion are
+separate writes. Canceling confirmation leaves the reading in place.
+Corrections to a linked reading use the reading’s ETag and apply to all
+its uses.
+
+The service editor lets you tag multiple services on one visit.
+It keeps the notes and milestone credit of each retained service unless
+the user changes that credit. The picker includes active workshop services
+even without a schedule. On completed visits it offers the next fixed or
+one-time milestone from the vehicle's reminders. An existing credit stays
+selected even when its reminder has advanced or disappeared.
+
+The logbook is the vehicle’s diary. A work journal belongs to one job.
+Each post records the account that filed it. A post never changes the
+visit version, credits a technician or creates a vehicle timeline entry.
+The journal follows the job through reassignment and withdrawal.
+
+Upload originals first. POST `/work-updates` with a fresh idempotency key,
+`work_record_id` and either `notes`, an array of `media_ids` or both.
+The post and all attachment links save together. Each original can link
+directly to the job once. Each link belongs to the whole job, including
+when several services share a visit. The post groups the links in the
+order submitted. An upload can survive a failed post.
+
+GET `/work-updates/{id}` for the text and visible files. Use its ETag
+in `If-Match` for PUT or DELETE. A correction replaces the notes and
+must keep the job and visible file IDs in order. A withdrawn file disappears
+from the journal. A file-only post can then have no visible content.
+
 All roles can page through the following GET routes under
 `/work-records/{id}/`. Follow each list's own `next_offset` after 50
 entries. Only explicit links count, even when several visits share a day.
 
 | Route suffix | Records |
 | --- | --- |
+| `journal` | Posts and linked measurement sets, newest filing first. The original measurement keeps its own observation date, results and evidence. |
 | `measurement-sets` | Linked observations and their individual results. |
 | `squawks` | Current reports, including closed reports. Read the visit for its own outcomes. |
 | `wheel-changes` | Changes linked to a service on this visit. |
@@ -1526,7 +1574,9 @@ entries. Only explicit links count, even when several visits share a day.
 | `media-attachments` | Files on the visit, intake and outgoing readings, linked squawks, measurement sets, individual results and service mountings. Each visible link keeps its own caption and destination. |
 
 GET `/vehicles/{id}/work-records` for jobs, newest completion or start
-first. GET `/vehicles/{id}/service-credits` for services performed on
+first. GET `/vehicles/{id}/open-work-records` for jobs with no completion
+date, most recently filed first, including undated jobs.
+GET `/vehicles/{id}/service-credits` for services performed on
 completed jobs. A credit links the visit, service, completion date and
 outgoing reading, falling back to intake. Synthetic readings retain
 their ID and origin but supply no value. Follow `next_offset` on vehicle
@@ -1936,6 +1986,19 @@ set of one. A later check gets its own set, even on the same day. Each
 URL below starts with `/api/v1`. Use the [usual creation key and version
 headers](#vehicle-profiles).
 
+The vehicle and work pages share **Record measurement**. Only the work
+page sends `work_record_id`. The form requires all four positions for
+brake pad thickness and tire pressure. The API accepts partial sets.
+The browser preserves decimal digits, including trailing zeros.
+
+The picker matches workshop checks to active numeric definitions by
+name. For brake pads it prefers **Brake pad thickness** and reuses
+**Brake pad depth** if that is the existing name. Both remain readable
+under their original IDs. The picker omits engine oil lab tests. The
+API still accepts the whole panel. Creating a workshop metric and
+recording its first set use separate retry keys. The metric can remain
+even if the set fails validation.
+
 GET `/metrics` for the site's definitions, including inactive ones.
 POST `/metrics` with a `name`, optional `description` and `result_kind`
 of `numeric` or `boolean`. GET and PUT `/metrics/{id}` to correct an
@@ -1996,6 +2059,14 @@ would exceed that limit, the API returns 422 and saves nothing. Shorten
 notes or split a large panel into smaller sets.
 
 ## Media and attachments
+
+The browser keeps the selected files in order until the user submits
+the form. Each selection adds files, even when a camera reuses a file
+name. Local thumbnails are optional. Upload the bytes supplied by the
+picker without resizing, rendering or extracting metadata for the job.
+The vehicle form saves each link separately. The [work journal](#work-records)
+groups all links in one post. Fillups keep their own photo draft and
+metadata choices.
 
 Members and administrators can upload a file once and attach it to each
 record it supports. All three roles can retrieve an original by ID,

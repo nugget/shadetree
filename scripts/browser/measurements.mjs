@@ -1,0 +1,292 @@
+import {checkPage, click, coupe, evaluate, fill, interceptOnce, navigate, phone, press, run, selector,
+  text, touch, visible} from './driver.mjs';
+
+async function choose(css, label) {
+  await visible(css);
+  await evaluate(`{
+    const select = ${selector(css)};
+    select.value = [...select.options].find(option => option.text === ${JSON.stringify(label)} && !option.disabled).value;
+    select.dispatchEvent(new Event('change', {bubbles:true}));
+  }`);
+}
+
+async function open(label) {
+  await click('#add-measurement');
+  await choose('#measurement-kind', label);
+}
+
+// Commit the request, then lose its response. Close and reopen the dialog
+// to make sure a retry continues the original submission.
+async function interruptedSave(suffix) {
+  await evaluate(`{
+    const send = window.fetch;
+    window.fetch = async (url, options) => {
+      const result = await send(url, options);
+      if (!url.endsWith(${JSON.stringify(suffix)}) || options.method !== 'POST' || !result.ok) return result;
+      window.fetch = send;
+      return new Response(null, {status: 503});
+    };
+  }`);
+  await click('#save-measurement');
+  await text('#measurement-status', 'Could not confirm');
+  await click('#cancel-measurement');
+  await click('#add-measurement');
+  await text('#save-measurement', 'Retry measurement');
+  if (!await evaluate(selector('#measurement-kind') + '.matches(":disabled")')) throw new Error('Retry allowed changing the type');
+  await click('#save-measurement');
+}
+
+async function vehicleReadings() {
+  await click('#write');
+  await fill('#note textarea', 'Keep this draft');
+  await evaluate(interceptOnce('/api/v1/metrics'));
+  await click('#add-measurement');
+  await click('button[aria-label="Retry measurement choices"]');
+  await visible('#measurement-meter');
+  if (await evaluate(selector('#measurement-checkpoint') + '.getClientRects().length')) throw new Error('Vehicle offered a job checkpoint');
+  await fill('#measurement-meter', '-1');
+  await click('#save-measurement');
+  await text('#measurement-status', 'nonnegative');
+  await fill('#measurement-meter', '12345.6');
+  await fill('#measurement-day', '2026-01-02');
+  await checkPage('vehicle odometer');
+  await interruptedSave('/odometer-readings');
+  await text('#meter', '12,345.6 mi');
+  if (await evaluate(selector('#note textarea') + '.value !== "Keep this draft"')) throw new Error('Measurement erased a note');
+  await click('#write');
+}
+
+async function fourWheels(name) {
+  await open(name);
+  await visible('#corner-readings');
+  if (!await evaluate(`document.querySelector('#measurement-layout').matches(':disabled') &&
+    document.querySelectorAll('#wheel-values input:required').length === 4 &&
+    !document.querySelector('#one-reading').getClientRects().length`)) {
+    throw new Error(name + ' allowed a partial check');
+  }
+}
+
+async function shopChecks() {
+  // Use an existing workshop definition and a lab report filed via the API.
+  await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
+    const vehicle_id = location.pathname.split('/').pop();
+    const {data: {work_records}} = await read('vehicles/' + vehicle_id + '/work-records');
+    const metric = creator('metrics');
+    window.padID = await metric({name: 'Brake Pad Thickness', result_kind: 'numeric'});
+    window.pressureID = await metric({name: 'Tire Pressure', result_kind: 'numeric'});
+    const oil = await metric({name: 'Engine Oil Copper', result_kind: 'numeric'});
+    await creator('measurement-sets')({vehicle_id, work_record_id: work_records[0].id, observed_on: '2025-11-01',
+      readings: [{metric_id: oil, value: 7, unit: 'ppm'}]});
+  })`);
+  await fourWheels('Brake pad thickness');
+  if (await evaluate(`/Engine Oil|Brake pad depth/i.test(document.querySelector('#measurement-kind').textContent)`)) {
+    throw new Error('Lab panel or duplicate pad choice in measurement form');
+  }
+  await fill('[name=left_front]', '0');
+  await fill('[name=right_front]', '8.050');
+  await fill('[name=left_rear]', '7');
+  await click('#save-measurement');
+  await visible('[name=right_rear]:invalid');
+  await fill('[name=right_rear]', '6');
+  await fill('#measurement-point', 'Outer');
+  await fill('#measurement-notes', 'All four pads');
+  await click('#save-measurement');
+  await text('#measurement-saved', 'Brake pad thickness');
+  await click('input[name=recent][value=""]');
+  await text('#recent-activity', 'All four pads');
+
+  await fourWheels('Tire pressure');
+  await choose('#measurement-pressure', 'bar');
+  await fill('[name=left_front]', '2.20');
+  await fill('[name=right_front]', '2.30');
+  await fill('[name=left_rear]', '2.40');
+  await click('#save-measurement');
+  await visible('[name=right_rear]:invalid');
+  await fill('[name=right_rear]', '2.40');
+  await click('#save-measurement');
+  await text('#measurement-saved', 'Tire pressure');
+
+  await open('Tire durometer');
+  await fill('[name=right_front]', '101');
+  await click('#save-measurement');
+  await text('#measurement-status', 'between 0 and 100');
+  await fill('[name=right_front]', '61');
+  await interruptedSave('/metrics');
+  await text('#measurement-saved', 'Tire durometer');
+  if (!await evaluate(`import('/app/activity.js').then(async ({measurementData}) => {
+    const vehicle = location.pathname.split('/').pop();
+    const {measurement_sets: sets} = await measurementData('vehicles/' + vehicle + '/measurement-sets');
+    const pads = sets.filter(s => s.readings.some(r => r.metric_id === window.padID));
+    const pressures = sets.filter(s => s.readings.some(r => r.metric_id === window.pressureID));
+    return pads.length === 1 && !pads[0].work_record_id && pads[0].readings.length === 4 &&
+      pads[0].readings.some(r => r.position === 'left_front' && r.point === 'Outer' && r.value === '0') &&
+      pads[0].readings.some(r => r.position === 'right_front' && r.unit === 'mm' && r.value === '8.050') &&
+      pressures.length === 1 && pressures[0].readings.length === 4 &&
+      pressures[0].readings.some(r => r.position === 'left_front' && r.unit === 'bar' && r.value === '2.20') &&
+      sets.some(s => s.readings.some(r => r.unit === 'Shore A' && r.value === '61' && r.position === 'right_front'));
+  })`)) throw new Error('Vehicle checks lost a position, unit, metric ID or decimal precision');
+}
+
+async function brakeFluid() {
+  await open('Brake fluid moisture');
+  await choose('#measurement-comparison', 'Less than');
+  await fill('#measurement-value', '0.5');
+  await checkPage('brake fluid tester on phone');
+  await click('#save-measurement');
+  await text('#measurement-saved', 'Brake fluid moisture');
+  await open('Brake fluid copper');
+  await fill('#measurement-value', '100');
+  await click('#save-measurement');
+  await text('#measurement-saved', 'Brake fluid copper');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const path = 'work-records/' + location.pathname.split('/').pop();
+    const {data: {metrics}} = await read('metrics');
+    const {data: {measurement_sets}} = await read(path + '/measurement-sets');
+    const results = measurement_sets.flatMap(set => set.readings);
+    const find = name => results.find(r => r.metric_id === metrics.find(m => m.name === name)?.id);
+    const moisture = find('Brake fluid moisture');
+    const copper = find('Brake fluid copper');
+    return moisture?.unit === '%' && moisture.value === 0.5 && moisture.qualifier === '<' &&
+      copper?.unit === 'ppm' && copper.value === 100 && !copper.qualifier && find('Engine Oil Copper')?.value === 7;
+  })`)) throw new Error('Brake fluid readings mixed units, qualifiers or oil lab results');
+}
+
+async function jobReadings() {
+  await evaluate(`import('/app/shell.js').then(({creator}) => creator('services')({name: 'Rotor inspection'}))`);
+  await click('[data-key=work]');
+  await click('#subject a.activity-row:last-child');
+  await text('#work-state', 'Complete');
+  await text('#work-measurements', 'Particles');
+  await fill('#update-notes', 'Unsent work update');
+  await phone();
+  await evaluate(selector('#add-measurement') + '.scrollIntoView({block: "center"})');
+  await touch('touchStart', '#add-measurement');
+  await touch('touchEnd');
+  await visible('#measurement-checkpoint');
+  await fill('#measurement-day', '2025-12-04');
+  await fill('#measurement-meter', '12300');
+  await choose('#measurement-origin', 'From another source');
+  await checkPage('work checkpoint on phone');
+  await interruptedSave('/odometer-readings');
+  await text('#odometer-in', '12,300 mi');
+  await click('[data-key=job]');
+  await visible('#edit-work-services');
+  await click('#edit-work-services');
+  await visible('#service-search');
+  await click('#service-options input:not(:checked)');
+  await click('#save-services');
+  await text('#work-services', 'Rotor inspection');
+  await open('Odometer');
+  if (!await evaluate(`document.querySelector('#measurement-checkpoint').value === 'out' &&
+    document.querySelector('#measurement-checkpoint option[value=in]').disabled`)) throw new Error('Intake could be overwritten');
+  await fill('#measurement-day', '2025-12-05');
+  await fill('#measurement-meter', '12301');
+  await click('#save-measurement');
+  await text('#odometer-out', '12,301 mi');
+  await text('#work-measurements', 'Engine Oil Copper');
+  await fourWheels('Brake pad thickness');
+  if (!await evaluate('document.querySelector("#measurement-kind option[value=meter]").disabled')) throw new Error('Both checkpoints already filled');
+  await text('#pad-position', 'Left front');
+  await checkPage('brake pad gauge on phone');
+  for (const [index, position] of [[1, 'Right front'], [4, 'Left rear'], [6, 'Right rear'], [8, 'Right rear']]) {
+    const size = '.gauge-sizes button:nth-child(' + index + ')';
+    await evaluate(selector(size) + '.scrollIntoView({block: "center"})');
+    await touch('touchStart', size);
+    await touch('touchEnd');
+    await text('#pad-position', position);
+  }
+  if (!await evaluate(`[...document.querySelectorAll('#wheel-values input')].map(field => field.value).join() === '2,5,8,12'`)) {
+    throw new Error('Gauge sizes went to the wrong corners');
+  }
+  await fill('#measurement-notes', 'Gauge check');
+  await interruptedSave('/measurement-sets');
+  await text('#work-measurements', 'Gauge check');
+  await text('#journal', 'Gauge check');
+  await click('[data-key=journal]');
+  await click('#journal article:first-child button');
+  await text('#journal details', '12 mm');
+  await text('#work-services', 'Replaced filter');
+  if (await evaluate(selector('#update-notes') + '.value !== "Unsent work update"')) throw new Error('Measurement erased journal draft');
+
+  await open('Crack observed');
+  await choose('#measurement-answer', 'No');
+  await fill('#measurement-notes', 'Rear rotor');
+  await evaluate(selector('#save-measurement') + '.focus()');
+  await press('Enter', 13);
+  await text('#journal', 'Rear rotor');
+  await text('#work-measurements details:first-child', 'No');
+
+  await open('New measurement type…');
+  await fill('#metric-name', 'Test count');
+  await fill('#measurement-unit', 'particles');
+  await fill('#measurement-value', '9007199254740993.00');
+  await click('#save-measurement');
+  await text('#work-measurements', 'Test count');
+  await text('#work-measurements', '9007199254740993.00 particles');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const path = 'work-records/' + location.pathname.split('/').pop();
+    const {data: job} = await read(path);
+    const intake = (await read('odometer-readings/' + job.odometer_in_id)).data;
+    const {data: {metrics}} = await read('metrics');
+    const {data: {measurement_sets: sets}} = await read(path + '/measurement-sets');
+    return metrics.filter(m => /^brake pad (depth|thickness)$/i.test(m.name)).length === 1 && job.services.length === 2 &&
+      intake.origin === 'reported' && intake.reading === 12300 &&
+      sets.filter(s => s.notes === 'Gauge check').length === 1 && !sets.some(s => s.notes === 'All four pads') &&
+      sets.some(s => s.notes === 'Rear rotor' && s.readings[0].boolean_value === false);
+  })`)) throw new Error('Mismatched readings, catalog or job links');
+  await brakeFluid();
+  await checkPage('saved work measurements');
+}
+
+async function correctReading() {
+  const path = await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const job = (await read('work-records/' + location.pathname.split('/').pop())).data;
+    const path = 'odometer-readings/' + job.odometer_in_id;
+    const {data, version} = await read(path);
+    await request(path, {method: 'PUT', version, value: {...data, reading: 12300.5,
+      observed_at: '2025-12-04T14:30:00-06:00', time_zone: '-06:00'}});
+    return path;
+  })`);
+  await click('#odometer-in');
+  await visible('#measurement-meter');
+  await fill('#measurement-meter', '12300.75');
+  await click('#save-measurement');
+  await text('#measurement-status', 'changed');
+  await click('#cancel-measurement');
+  await navigate(await evaluate('location.href'));
+  await text('#odometer-in', '12,300.5 mi');
+  await click('#odometer-in');
+  await visible('#measurement-meter');
+  if (!await evaluate(`document.querySelector('#measurement-day').disabled &&
+      document.querySelector('#measurement-origin').value === 'reported'`)) throw new Error('Lost time or source');
+  await fill('#measurement-meter', '12300.75');
+  await evaluate(`{
+    const send = window.fetch;
+    window.fetch = async (url, options) => {
+      const response = await send(url, options);
+      if (!url.endsWith('${path}') || options.method !== 'PUT' || !response.ok) return response;
+      window.fetch = send;
+      ${interceptOnce('/odometer-readings/')}
+      return new Response(null, {status: 503});
+    };
+  }`);
+  await click('#save-measurement');
+  await text('#measurement-status', 'Could not confirm');
+  await click('#save-measurement');
+  await text('#odometer-in', '12,300.75 mi');
+  await click('[data-key=odometer]');
+  await text('#measurement-odometers', '12,300.75 mi (reported)');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const {data} = await read('${path}');
+    return data.reading === 12300.75 && data.origin === 'reported' && data.time_zone === '-06:00' &&
+      Date.parse(data.observed_at) === Date.parse('2025-12-04T14:30:00-06:00');
+  })`)) throw new Error('Correction lost the original reading ID, time or source');
+}
+
+await run(async () => {
+  await coupe();
+  await vehicleReadings();
+  await shopChecks();
+  await jobReadings();
+  await correctReading();
+});

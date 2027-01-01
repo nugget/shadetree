@@ -46,11 +46,13 @@ func recordDest(r *work.Record) []any {
 func WorkHistory(ctx context.Context, db *pgxpool.Pool, vehicleID pgtype.UUID, offset int) ([]WorkEntry, *int, error) {
 	const query = "SELECT w.id," + visitColumns + visitLinks + visibleWork + ` AND w.vehicle_id=$1
         ORDER BY coalesce(w.completed_on,w.started_on) DESC NULLS LAST,w.id DESC LIMIT $2 OFFSET $3`
-	return historyPage(ctx, db, vehicleID, offset, query, func(row pgx.CollectableRow) (WorkEntry, error) {
-		var entry WorkEntry
-		err := row.Scan(append([]any{&entry.ID}, recordDest(&entry.Record)...)...)
-		return entry, err
-	})
+	return historyPage(ctx, db, vehicleID, offset, query, scanVisit)
+}
+
+func scanVisit(row pgx.CollectableRow) (WorkEntry, error) {
+	var entry WorkEntry
+	err := row.Scan(append([]any{&entry.ID}, recordDest(&entry.Record)...)...)
+	return entry, err
 }
 
 // ServiceCredit identifies one performance on a completed visit. The meter
@@ -136,8 +138,52 @@ func CreateWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.U
 	})
 }
 
+// CreateWorkReading saves a reading and fills an empty checkpoint in one
+// transaction. Use the visit version from [WorkRecord]. An exact retry
+// returns the reading ID even after the visit changes.
+func CreateWorkReading(ctx context.Context, db *pgxpool.Pool, actor, key, id pgtype.UUID, version string, r work.Checkpoint) (pgtype.UUID, error) {
+	if err := r.ValidateFields(); err != nil {
+		return pgtype.UUID{}, err
+	}
+	if r.Checkpoint != "in" && r.Checkpoint != "out" {
+		return pgtype.UUID{}, validation.Error("choose an in or out checkpoint")
+	}
+	input := struct {
+		Visit   pgtype.UUID
+		Version string
+		Reading work.Checkpoint
+	}{id, version, r}
+	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/work-records/{id}/odometer-readings", input, func(tx pgx.Tx, reading pgtype.UUID) error {
+		old, current, err := visit(ctx, tx, id, true)
+		if err != nil {
+			return err
+		}
+		if version != current {
+			return ErrStaleRecord
+		}
+		if r.VehicleID != old.VehicleID {
+			return validation.Error("vehicle_id must match the work record")
+		}
+		next := old
+		slot := &next.OdometerInID
+		if r.Checkpoint == "out" {
+			slot = &next.OdometerOutID
+		}
+		if *slot != nil {
+			return validation.Error("this checkpoint already has an odometer reading")
+		}
+		if err := saveReading(ctx, tx, reading, r.OdometerReading); err != nil {
+			return err
+		}
+		*slot = &reading
+		return saveVisit(ctx, tx, id, &old, next)
+	})
+}
+
 // ReplaceWorkRecord replaces the visit, links and cost splits at the version
 // from [WorkRecord]. Include each nonempty list or send [] to clear it.
+// Closing an open visit requires a nonsynthetic outgoing odometer reading.
+// Previously completed visits can retain gaps in their recorded mileage.
 func ReplaceWorkRecord(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, version string, r work.Record) error {
 	if err := r.Validate(); err != nil {
 		return err
@@ -179,7 +225,14 @@ func saveVisit(ctx context.Context, tx pgx.Tx, id pgtype.UUID, previous *work.Re
 	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerInID, r.OdometerInID, "odometer_in_id"); err != nil {
 		return err
 	}
-	if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerOutID, r.OdometerOutID, "odometer_out_id"); err != nil {
+	if previous != nil && old.CompletedOn == nil && r.CompletedOn != nil {
+		// Even an existing link may point to a reconstructed reading.
+		if err := requireLink(tx.QueryRow(ctx, `SELECT 1 FROM public.odometer_readings
+			WHERE vehicle_id=$1 AND id=$2 AND deleted IS NULL AND origin IS DISTINCT FROM 'synthetic' FOR SHARE`,
+			r.VehicleID, r.OdometerOutID), "record an outgoing odometer reading before completing work"); err != nil {
+			return err
+		}
+	} else if err := checkReadingLink(ctx, tx, r.VehicleID, old.OdometerOutID, r.OdometerOutID, "odometer_out_id"); err != nil {
 		return err
 	}
 	if _, err := tx.Exec(ctx, query, visitArgs(id, r.Visit)...); err != nil {

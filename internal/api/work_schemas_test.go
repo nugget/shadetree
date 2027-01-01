@@ -32,6 +32,9 @@ func addWorkSchemas(t *testing.T, schemas map[string]any) {
 		"ServiceDirectory": reflect.TypeFor[servicesResponse](),
 		"ServiceEntry":     reflect.TypeFor[store.ServiceEntry](),
 		"Workshop":         reflect.TypeFor[work.Workshop](),
+		"WorkUpdate":       reflect.TypeFor[work.Post](),
+		"JournalHistory":   reflect.TypeFor[journalResponse](),
+		"JournalEntry":     reflect.TypeFor[store.JournalEntry](),
 		"WorkRecord":       reflect.TypeFor[work.Record](),
 		"WorkEntry":        reflect.TypeFor[store.WorkEntry](),
 		"WorkHistory":      reflect.TypeFor[visitsResponse](),
@@ -52,7 +55,9 @@ func addWorkSchemas(t *testing.T, schemas map[string]any) {
 		"WorkSplitInput":   reflect.TypeFor[work.Split](),
 		"ScheduleInput":    reflect.TypeFor[work.Schedule](),
 		"PerformedInput":   reflect.TypeFor[work.Performed](),
+		"WorkUpdateInput":  reflect.TypeFor[work.Post](),
 		"WorkInput":        reflect.TypeFor[work.Record](),
+		"WorkCheckpoint":   reflect.TypeFor[work.Checkpoint](),
 		"AttemptInput":     reflect.TypeFor[work.Attempt](),
 		"WorkReassignment": reflect.TypeFor[vehicle.Reassignment](),
 		"NewSquawk":        reflect.TypeFor[work.Request](),
@@ -77,6 +82,7 @@ func workListSchema(t *testing.T, typ reflect.Type) map[string]any {
 		reflect.TypeFor[[]store.ServiceReminder](): "ServiceReminder",
 		reflect.TypeFor[[]store.DirectoryEntry]():  "DirectoryEntry",
 		reflect.TypeFor[[]store.ServiceEntry]():    "ServiceEntry",
+		reflect.TypeFor[[]store.JournalEntry]():    "JournalEntry",
 		reflect.TypeFor[[]store.WorkEntry]():       "WorkEntry",
 		reflect.TypeFor[[]work.Performed]():        "Performed",
 		reflect.TypeFor[[]work.Attempt]():          "Attempt",
@@ -89,14 +95,31 @@ func workListSchema(t *testing.T, typ reflect.Type) map[string]any {
 	}
 	prop := map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/" + schema}}
 	switch schema {
-	case "WorkEntry", "ServiceCredit", "ScheduleEntry", "ExpenseEntry", "WorkCost":
+	case "JournalEntry", "WorkEntry", "ServiceCredit", "ScheduleEntry", "ExpenseEntry", "WorkCost":
 		prop["maxItems"] = store.HistoryPageSize
 	}
 	return prop
 }
 
 func describeWorkshopField(typ reflect.Type, name string, p map[string]any, direction schemaDirection) {
+	if typ == reflect.TypeFor[store.JournalEntry]() {
+		switch name {
+		case "added":
+			p["description"] = "Filing time in UTC."
+		case "kind":
+			p["enum"] = []string{"update", "measurement"}
+			p["description"] = "The ID identifies a work update or a linked measurement set."
+		case "added_by":
+			p["description"] = "Account that filed the original, independent of technician credit."
+		}
+	}
+	if typ == reflect.TypeFor[work.Post]() && name == "media_ids" {
+		p["description"] = "Previously uploaded originals. Provide files, nonblank notes or both. Preserve the visible IDs in order on PUT."
+	}
 	switch name {
+	case "checkpoint":
+		p["enum"] = []string{"in", "out"}
+		p["description"] = "Fill the empty intake or outgoing checkpoint on this visit."
 	case "recorded_costs":
 		p["description"] = "All recorded fuel, completed visits, registrations and standalone expenses by currency. A final row without currency counts records missing an amount or currency. Absent categories have no known total."
 	case "indicator":

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/nugget/shadetree/internal/validation"
+	"github.com/nugget/shadetree/internal/vehicle"
 )
 
 // Service identifies a kind of work shared across the fleet. Renaming
@@ -73,6 +74,13 @@ type Visit struct {
 	CardPresent   *bool           `json:"card_present,omitempty"`
 	WorkKind      *string         `json:"work_kind,omitempty"`
 	Expected      *bool           `json:"expected,omitempty"`
+}
+
+// Checkpoint adds a reading to an empty intake ("in") or outgoing ("out")
+// slot on a visit. The observation keeps its own date and source.
+type Checkpoint struct {
+	vehicle.OdometerReading
+	Checkpoint string `json:"checkpoint"`
 }
 
 // Performed records work actually done. Recommendations belong in notes.

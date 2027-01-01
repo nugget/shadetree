@@ -84,6 +84,7 @@ import (
 		{"schedule", "service_schedules", "p", reflect.TypeFor[work.Schedule](), []string{"vehicle_id", "service_id"}},
 		{"service", "services", "s", reflect.TypeFor[work.Service](), nil},
 		{"workshop", "workshops", "w", reflect.TypeFor[work.Workshop](), nil},
+		{"journal", "work_updates", "j", reflect.TypeFor[work.Update](), []string{"work_record_id"}},
 		{"visit", "work_records", "w", reflect.TypeFor[work.Visit](), []string{"vehicle_id"}},
 		{"squawk", "squawks", "q", reflect.TypeFor[work.Squawk](), []string{"vehicle_id", "reported_by"}},
 		{"fill", "fuel_fills", "f", reflect.TypeFor[fuel.Fill](), []string{"vehicle_id"}},
@@ -244,9 +245,14 @@ func %sArgs(id pgtype.UUID, v %s) []any {
 	case "expenses", "fuel_fills", "odometer_readings", "registrations", "logbook_entries", "work_records", "squawks", "measurement_sets":
 		writable = append(writable, "vehicle_id")
 	}
+	// Only a new journal post can group attachments. Ordinary links never
+	// supply or modify that grouping.
+	if b.table == "media_attachments" {
+		insert = append(insert, "work_update_id")
+	}
 	// Withdrawal is a separate operation, never a client-writable field.
 	switch b.table {
-	case "expenses", "fuel_fills", "odometer_readings", "registrations", "events", "logbook_entries", "media", "media_attachments", "workshops", "services", "work_records", "squawks", "measurement_sets", "metrics", "measurements", "service_schedules",
+	case "expenses", "fuel_fills", "odometer_readings", "registrations", "events", "logbook_entries", "work_updates", "media", "media_attachments", "workshops", "services", "work_records", "squawks", "measurement_sets", "metrics", "measurements", "service_schedules",
 		"wheel_sets", "wheels", "tires", "tire_mountings", "wheel_changes":
 		writable = append(writable, "deleted")
 	}

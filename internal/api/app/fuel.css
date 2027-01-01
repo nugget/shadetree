@@ -94,20 +94,13 @@
     .ledger > :is(button, p) { margin-block: var(--gap); }
   }
 
-  .quick-actions {
-    display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--tight);
-  }
-  .quick-actions > *, .quick-review button {
+  .quick-review button {
     display: flex; align-items: center; justify-content: center;
-    padding: .5rem .25rem; gap: var(--tight); min-height: var(--touch); font-size: var(--small);
+    padding: 0 .25rem; gap: var(--tight); min-height: var(--touch); font-size: var(--small); border-color: transparent;
   }
   .quick-review { gap: var(--tight); }
-  .quick-review button { padding-block: 0; border-color: transparent; }
   .quick-review img { height: 2.375rem; width: 2.375rem; border-radius: var(--radius); object-fit: cover; }
   .quick-review .icon { --icon-size: 1rem; color: var(--quiet); }
-  @media (max-width: 32rem) {
-    .quick-actions > * { flex-direction: column; gap: .25rem; font-size: var(--meta-size); }
-  }
   .fix { display: grid; gap: var(--gap); }
   .location-fix { display: flex; align-items: center; gap: var(--gap); }
   .location-fix > .icon { color: var(--quiet); --icon-size: 1.4rem; }
@@ -197,7 +190,6 @@
   }
   @media (max-width: 22rem) {
     .hint { max-width: 7rem; }
-    .fillup .quick-actions > * { padding-inline: .125rem; }
     .fuel-summary .button .icon { display: none; }
     .fuel-stats dd, .fill-row > :nth-child(5) { font-size: var(--meta-size); }
   }

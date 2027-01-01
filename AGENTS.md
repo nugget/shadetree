@@ -232,6 +232,10 @@ commit messages, pull requests, issues, and release notes.
   fallback. Follow the offsets returned by the API in both directions.
   Keep row preparation free of observer registrations. Use `fileThumbnails`
   from `app/media.js` to observe newly appended files and release replaced rows.
+  Pair the shared `attachment-picker` template with `attachmentPicker` for
+  job and vehicle files. Use `onFiles` for fillup photos. Preserve selection
+  order and the bytes supplied by the browser. Lock the selection during
+  retries and release local previews on removal, reset or session change.
   API recovery links require another account and a passkey verified on
   the issuing administrator's current browser session within five minutes.
   Show link secrets once in the configured origin's enrollment URL fragment.
@@ -307,9 +311,20 @@ commit messages, pull requests, issues, and release notes.
   Retain a fresh revision after completion or discard to block stale
   tabs. Exclude trips touching a fillup with ambiguous ordering.
   Keep trip warnings advisory and late suggestions from replacing edits.
+- Keep the vehicle logbook separate from a job’s journal. A post and
+  its job attachment links save together. Preserve the original author,
+  file order and job on correction. Show linked measurements by filing
+  time. Keep individual posts out of vehicle history and technician credit.
 - A visit owns its performed services, participating accounts and squawk
   outcomes. Save them together. Credit only completed work. Preserve retired
   service names and disabled technician attributions in history.
+  Require a retained, nonsynthetic outgoing reading when an open visit
+  becomes complete. Preserve gaps in already completed history. Save
+  outgoing mileage separately from confirming completion. Correct a
+  linked reading against its own ETag and preserve its source time.
+  Edit services and complete jobs against the full visit and its ETag.
+  Keep notes and existing milestone credits on retained services.
+  Require an explicit choice for a new fixed or one-time credit.
 - Keep standalone expenses separate from fuel, registrations and workshop
   bills. Save a complete allocation with its visit. Require an exact sum
   in the visit currency. Use `work_costs` for reporting and count service
@@ -329,8 +344,9 @@ commit messages, pull requests, issues, and release notes.
   no service schedules. Symbols belong to workshop services. Only the
   vehicle's enabled schedules supply service reminders. Keep the service
   catalog workshop-wide. List disabled rules on each vehicle's schedule
-  and join reminders by schedule ID. Keep the compact
-  lamp preference local to the workshop's browser profile.
+  and join reminders by schedule ID. Share the vehicle banner and lamp
+  panel across vehicle and work pages. Measure the panel only when visible.
+  Keep the compact lamp preference local to the workshop's browser profile.
   Keep the vehicle name linked to the overview and lamps linked to their
   own views. Use service names for custom lamp links and service IDs for
   their credit queries. Hide labels on phones without changing the saved
@@ -385,6 +401,12 @@ commit messages, pull requests, issues, and release notes.
 - Save an observation and its readings in one transaction. Use stable
   reading IDs and the set ETag for corrections and withdrawals. Preserve
   decimal scale, comparisons, trace findings, explicit false and zero.
+  Share measurement entry between the vehicle and work pages. Keep new
+  metric and set receipts separate. Save a new job odometer reading and
+  its empty checkpoint together. Check the visit ETag after receipt lookup.
+  Require four positions for browser pad thickness and tire pressure
+  checks. Reuse active metric IDs across pad depth and thickness labels.
+  Keep oil analysis entry in the API and retain lab results in history.
   Keep retired metric definitions readable. Keep each saved set small
   enough to PUT the individual GET response with all assigned IDs.
   Recording a measurement never grants service credit.

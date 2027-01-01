@@ -71,10 +71,10 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 	}
 	for _, name := range []string{
 		"forms", "format", "records", "session", "shell", "vehicles", "picker", "fleet", "vehicle", "vehicle-edit", "dashboard", "indicators", "service-setup", "service-editor", "services", "schedule",
-		"activity", "overview", "instrument", "related-services", "wheels", "wheel-set-edit", "wheel-editor", "wheel-layout", "timeline", "work", "file", "reader", "media", "personal", "profile", "picture",
+		"activity", "overview", "instrument", "related-services", "wheels", "wheel-set-edit", "wheel-editor", "wheel-layout", "timeline", "lamp-panel", "work", "work-header", "work-services", "start-work", "journal", "file", "reader", "media", "personal", "profile", "picture",
 		"appearance", "preferences", "vehicle-order", "order", "reorder", "accounts", "about", "settings", "color", "image",
 		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map",
-		"fill-distance", "street-map", "fill-checks", "fill-trip",
+		"fill-distance", "street-map", "fill-checks", "fill-trip", "measurement", "measurement-values",
 	} {
 		path := "app/" + name + ".js"
 		routes["/"+path] = browserAsset(path, "text/javascript")

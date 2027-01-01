@@ -98,7 +98,7 @@ func TestBrowserWorkflow(t *testing.T) {
 	}
 	selected := os.Getenv("SHADETREE_TEST_AREA")
 	ran := false
-	for _, area := range []string{"guest", "preferences", "timeline", "dashboard", "wheels", "services", "vehicle", "fillups", "media", "administration"} {
+	for _, area := range []string{"guest", "preferences", "timeline", "journal", "measurements", "dashboard", "wheels", "services", "vehicle", "fillups", "media", "administration"} {
 		if selected != "" && selected != area {
 			continue
 		}
@@ -161,7 +161,7 @@ func browserArea(t *testing.T, area string) {
 
 	vehicle := `{"vehicle_id":"` + id + `",`
 	service := createdID(t, b.h, servicesPath, token, workKey(301), `{"name":"Oil and filter","indicator":"oil"}`)
-	if area == "dashboard" || area == "services" || area == "guest" {
+	if area == "dashboard" || area == "services" || area == "guest" || area == "journal" {
 		// A newly imported vehicle can have a meter and a registration
 		// deadline before anyone has configured a service schedule.
 		var renewal, warning string

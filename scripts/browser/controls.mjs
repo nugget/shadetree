@@ -1,5 +1,22 @@
 import {click, evaluate, fits, selector, text, until, visible} from './driver.mjs';
 
+export async function checkPanelRows(expected) {
+  await until(`(() => {
+    const panel = document.querySelector('#lamps').getBoundingClientRect();
+    const lamps = [...document.querySelectorAll('.lamp')];
+    const iconTop = lamp => lamp.querySelector('.icon, .custom-symbol').getBoundingClientRect().top;
+    const rows = [...Map.groupBy(lamps, iconTop).values()];
+    const centered = row => {
+      const left = row[0].getBoundingClientRect().left - panel.left;
+      const right = panel.right - row.at(-1).getBoundingClientRect().right;
+      return Math.abs(left - right) < 1;
+    };
+    return panel.width > 0 && rows.map(row => row.length).join() === '${expected.join()}' &&
+      rows.every(centered) && lamps.every(lamp => lamp.scrollWidth <= lamp.clientWidth &&
+        Math.abs(lamp.offsetWidth - lamps[0].offsetWidth) <= 1);
+  })()`, 'balanced lamp rows of ' + expected.join(', '));
+}
+
 export async function checkEdge() {
   await visible('#switcher');
   if (!await evaluate(`Math.abs(document.querySelector('.toolbar .brand').getBoundingClientRect().x * 2 +

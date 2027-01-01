@@ -604,6 +604,41 @@ distance since acquisition when known. Choose **Configuration** to see
 identifiers, factory specifications, notes and the wheels and tires
 currently fitted.
 
+Choose **Record measurement** on the vehicle for a spot check or on a
+work record to keep the results with that job. Both save to the vehicle’s history.
+Check **Measured on** before saving older readings. The form starts
+with the workshop day and records a date only.
+
+- **Odometer** records miles or kilometers. Choose **Read directly** for
+  the dashboard or **From another source** for a reading from a report.
+  On a job, tap **Odometer in** or **Odometer out** in the header to
+  record a reading. Tap a saved value to correct it everywhere it’s used.
+  Use the [API](design.md#work-records) to link a different reading or
+  change the date of a reading with an exact time.
+- **Brake pad thickness** requires all four wheels. Tap a gauge size
+  in millimeters to fill the highlighted position and advance to the
+  next empty one. The colors match the Lisle 81850 blades. You can
+  also type a value in any position. Use **Measuring point** for inner
+  or outer pads and save a separate set for each point.
+- **Tire pressure** requires all four wheels. Choose psi, bar or kPa.
+- **Tire durometer** records hardness on the Shore A scale. Enter
+  readings by wheel or choose **Single reading** for a spot check.
+- **Brake fluid moisture** records water content as a percentage.
+  **Brake fluid copper** records copper in parts per million. Choose
+  **Less than** or **More than** if the tester shows a limit.
+- Choose another measurement type or **New measurement type…** for a
+  number with a unit or a yes/no check. A new type becomes available
+  across the workshop. A job’s results appear in **Measurements** and
+  **Activity**. Recording a measurement gives no service credit.
+
+Use the [measurement API](design.md#measurement-records) to record a
+complete oil analysis panel in one set. Existing lab results stay visible
+in vehicle and job history.
+
+If a save is interrupted, reopen **Record measurement** on the same page
+and choose **Retry measurement**. Discarding a retry leaves any saved
+reading or new measurement type in the archive.
+
 Select any lamp, even a dark one, for its own page. Choose another lamp to
 switch topics. Select the vehicle name or **Overview** to return. You can
 bookmark a lamp or use the browser's Back button. A custom lamp's link
@@ -611,8 +646,12 @@ uses the service name, such as `#lamp=spark_plug_replacement`. Shadetree
 numbers matching names on the same panel. Check your bookmarks after
 renaming a service or changing which lamps share a name.
 
-- **Work** shows open work and recent visits. Open a visit for its notes,
-  measurements, invoice and supporting files.
+- **Work** lists open jobs and recent visits. Check for an open job before
+  choosing **Start work**. Members and administrators can describe either
+  a service or a symptom and start the job before picking up a tool.
+  Check the start date and who is doing the work. The defaults are the
+  current workshop day and **In-house**. Starting a job leaves the car’s
+  driving restrictions and service reminders alone.
 - **Squawks** shows active reports and their history. Selecting the lamp
   opens a single active report automatically. A closed report can still
   restrict or ground the vehicle until someone releases the hold.
@@ -709,13 +748,49 @@ missing dates visible. Bookmark the filtered page to return to it.
 Select a work record in recent history or the timeline to open its own
 page. **Pending** means neither date is recorded. **In progress** means
 only the start date is known. Any completion date means **Complete**.
-The page shows the provider, technicians, dates, odometer readings,
-services, notes and bill when available.
+The page opens on **Activity**. Switch between the lamps to see job
+details, files, measurements and linked squawks. **This job** includes
+the provider, technicians, services, notes, wheel work and bill when available.
+
+Record **Odometer in** when the vehicle arrives if you know the mileage.
+Choose **Complete work** when you’re ready to close the job. If you
+haven’t recorded **Odometer out**, enter it now. Choose **Same as in**
+only after checking the mileage is unchanged. Saving records a separate
+outgoing reading. A synthetic reading can’t close the job.
+
+Check the completion date and choose **Confirm completion**. Canceling
+at this point keeps the outgoing reading and leaves the job open.
+If the connection drops, choose **Check completion** to see whether
+the save went through. Older completed jobs can keep missing mileage.
+
+Under **This job**, choose **Add services** or **Edit services**. Check
+each service you performed, then choose **Save services**. You can search
+the workshop catalog without losing earlier selections. A service can be
+on the job even if this vehicle has no reminder for it.
+
+Only completed work counts toward reminders. Rolling intervals use the
+latest completed service. On a completed job, use **Credit toward schedule**
+to select a fixed or one-time milestone the job covered. **No milestone**
+keeps the service on the job without claiming a milestone. Uncheck a
+service to remove it and its credit from this job.
+
+Under **Activity**, add a note, [attach files](#original-files) or both.
+Choose **Post update** when you’re ready.
+Each update shows who posted it and when. Linked measurements appear
+alongside the updates, newest filing first. Choose **Refresh** to see
+someone else’s updates and files. Use the vehicle logbook for a diary
+entry that belongs in the vehicle timeline on its own.
+
+If the connection drops, keep the page open. Choose **Retry start** or
+**Retry update** to resume the same save. Leaving the page loses the retry.
+**Discard retry** leaves any uploaded originals in the archive. Check
+activity before posting again. Use the [API](design.md#work-records)
+to correct a post or edit other job details.
 
 Expand a linked measurement, wheel change or tire mounting for details.
 A squawk shows the outcome of this visit alongside the current report.
 Completing a visit leaves any driving restriction in force until released.
-**Files** includes originals linked to the visit, its intake and outgoing
+**Photos & files** includes originals linked to the visit, its intake and outgoing
 readings, squawks, measurements and service mountings. Select a thumbnail
 or file name to open the file. Choose **Activity timeline** to return to
 the same filters, sort order and page.
@@ -822,7 +897,9 @@ first day in service.
   toward the 30,000-mile milestone without moving the next one.
 - **One-time** ends after the first milestone receives credit.
 
-Record the work and [credit milestones through the API](design.md#service-schedules).
+On the completed work record, choose **Edit services** to credit the next
+milestone. Use the [API](design.md#service-schedules) to credit a different
+occurrence, for example when filling in older work.
 To change a credited milestone's targets, disable its rule and add another.
 You can disable one vehicle's interval without affecting the rest of the fleet.
 
@@ -893,10 +970,22 @@ session or file contents. The agent needs separate authentication. If
 clipboard access is blocked, copy the selected text manually.
 
 Members and administrators can use **Add note** to record a dated observation
-or **Add files** to keep photos, scans and exports. The source and caption
-apply to every selected file. Each file can be up to 128 MiB. An export from
-Road Trip or LubeLogger stays intact for later transcription or import.
-The dashboard does not parse it into individual records.
+or **Add files** to keep photos, scans and exports. The vehicle form’s
+source and caption apply to every selected file. An export from Road Trip
+or LubeLogger stays intact for later transcription or import. The dashboard
+does not parse it into individual records.
+
+On a vehicle or a work update, use **Camera** for a new photo or video,
+**Library** for existing photos and videos or **Files** for any file.
+The browser controls which choices appear. On an iPhone or iPad you may
+need to choose **Photo Library** from a menu. On a computer, **Camera**
+may open a file picker. Shadetree keeps the file the browser supplies.
+Your device may convert a photo or video before handing it over.
+
+Each selection adds to the list. Choose **Remove** to drop an item before
+saving. You can attach a file even if the browser cannot preview it.
+Each file can be up to 128 MiB. Select **Upload and attach** on the vehicle
+or **Post update** on the job to send the files.
 
 Keep the page open during an upload. The browser saves each original, then
 links it to the vehicle. **Retry remaining files** reuses the same request
@@ -1156,6 +1245,10 @@ PUT and DELETE. The `/api/v1/me/picture` route was removed. Get your ID from
 the first upload. Existing administrator tokens can change pictures for
 any enabled account. See [profile pictures](design.md#profile-pictures).
 
+Migration `0036` adds work journals. Existing vehicle logbook entries,
+job notes and attachments stay in place. The migration creates no posts
+from historical records.
+
 Migration `0035` assigns the Wheels symbol to untouched starter entries
 for Wheel Change, Tire Mounting and Tire Rotation. Workshop edits stay
 intact. For other services, choose the Wheels symbol in the service
@@ -1396,8 +1489,8 @@ or set `SHADETREE_TEST_CHROME` to its full path before running `just ci`.
 Each workflow uses its own temporary browser profile, virtual passkey,
 database and local test server. The check fails if it cannot find a browser.
 Run `just browser-area fillups` to check only fuel history and entry.
-The other areas are `preferences`, `dashboard`, `vehicle`, `timeline`, `media` and
-`administration`.
+The other areas are `guest`, `preferences`, `dashboard`, `services`, `vehicle`,
+`wheels`, `timeline`, `journal`, `media` and `administration`.
 Run `just web-lint` for JavaScript and CSS linting or `just web-test` for
 formatting, indicator, vehicle order, distance and trip tests without launching a browser.
 

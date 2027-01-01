@@ -21,7 +21,7 @@ const archiveRelations = `'public.guest_access'::regclass,'public.api_tokens'::r
         'public.wheel_changes'::regclass,'public.wheel_installations'::regclass,
         'public.wheel_installation_distances'::regclass,'public.tire_mileage'::regclass,
         'public.service_schedules'::regclass,'public.services'::regclass,'public.workshops'::regclass,'public.technicians'::regclass,
-        'public.work_records'::regclass,'public.work_record_services'::regclass,'public.work_record_technicians'::regclass,
+        'public.work_updates'::regclass,'public.work_records'::regclass,'public.work_record_services'::regclass,'public.work_record_technicians'::regclass,
         'public.work_record_squawks'::regclass,'public.squawks'::regclass,'public.squawk_updates'::regclass,
         'public.vehicle_restrictions'::regclass,'public.registrations'::regclass, 'public.registration_renewals'::regclass,
 		'public.odometer_readings'::regclass, 'public.latest_odometer'::regclass, 'public.fuel_fills'::regclass,

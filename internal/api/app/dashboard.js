@@ -1,9 +1,12 @@
+import {lampControl, lampPanel} from './lamp-panel.js';
 import {calendar, count, quantity} from './format.js';
-import {coming, due, indicator, lampRows, lamps, missingHistory, sameReminders, symbol} from './indicators.js';
+import {coming, due, indicator, lamps, missingHistory, sameReminders, symbol} from './indicators.js';
 import {refreshWheelNames} from './activity.js';
 import {fileThumbnails} from './media.js';
 import {showMeter} from './overview.js';
+import {measurementEditor} from './measurement.js';
 import {wheelEditor} from './wheel-editor.js';
+import {workQueue} from './start-work.js';
 import {instrument} from './instrument.js';
 import {serviceSetup} from './service-setup.js';
 import {canEdit, $, element, Notice, pageSignal, read, sectionLoader} from './shell.js';
@@ -25,68 +28,23 @@ function registrationLabel(lamp) {
 }
 
 function lampLink(lamp) {
-  const link = element('a', null, 'lamp');
-  link.href = '#lamp=' + encodeURIComponent(lamp.slug);
-  link.dataset.key = lamp.key;
-  link.dataset.state = lamp.state;
-  if (lamp.rules) link.setAttribute('aria-controls', 'reminders');
-  link.title = lamp.key === 'registration' ? join('Vehicle registration', registrationLabel(lamp)) :
+  let title = lamp.key === 'registration' ? join('Vehicle registration', registrationLabel(lamp)) :
     join(lamp.label, states[lamp.state]);
   if (lamp.state === 'unknown' && lamp.rules && !lamp.rules.some(missingHistory)) {
-    link.title = join(lamp.label, 'Check history at projection');
+    title = join(lamp.label, 'Check history at projection');
   }
   if (lamp.key === 'squawk') {
-    if (lamp.state !== 'idle') link.setAttribute('aria-controls', 'active-squawks');
-    link.title = join(link.title, lamp.state === 'idle' ? 'View history' : 'Show active squawks');
+    title = join(title, lamp.state === 'idle' ? 'View history' : 'Show active squawks');
   }
-  link.setAttribute('aria-label', link.title);
-  link.append(symbol(lamp.key, lamp.png), element('span', lamp.label, 'lamp-name'));
+  const link = lampControl('a', lamp, title);
+  link.href = '#lamp=' + encodeURIComponent(lamp.slug);
+  link.dataset.state = lamp.state;
+  if (lamp.rules) link.setAttribute('aria-controls', 'reminders');
+  if (lamp.key === 'squawk' && lamp.state !== 'idle') link.setAttribute('aria-controls', 'active-squawks');
   if (lamp.state === 'unknown' || lamp.state === 'future') {
     link.append(element('span', lamp.state === 'future' ? '+' : '?', 'lamp-mark'));
   }
   return link;
-}
-
-function balanceLamps(panel) {
-  if (!panel.childElementCount) return;
-  const lampWidth = matchMedia('(max-width: 36rem)').matches ? 37 : panel.classList.contains('compact') ? 72 : 104;
-  const capacity = Math.max(4, Math.floor(panel.clientWidth / lampWidth));
-  const rows = lampRows(panel.childElementCount, capacity);
-  const starts = panel.querySelectorAll('[data-row-start]');
-  if (starts.length === rows.length) return;
-  // Two tracks per lamp let the shorter rows start half a lamp in.
-  panel.style.setProperty('--lamp-tracks', rows[0] * 2);
-  for (const lamp of starts) delete lamp.dataset.rowStart;
-  let first = 0;
-  for (const size of rows) {
-    panel.children[first].dataset.rowStart = size === rows[0] ? 'full' : 'inset';
-    first += size;
-  }
-}
-
-function lampFormat(panel) {
-  const button = $('#lamp-format');
-  const key = 'shadetree.lamps.compact';
-  function apply(compact) {
-    panel.classList.toggle('compact', compact);
-    balanceLamps(panel);
-    button.textContent = compact ? 'Show labels' : 'Icons only';
-  }
-  window.addEventListener('resize', () => balanceLamps(panel), {signal: pageSignal});
-  try {
-    apply(localStorage.getItem(key) === 'true');
-  } catch {
-    // Leave the labels visible if this browser blocks storage.
-  }
-  button.onclick = () => {
-    const compact = !panel.classList.contains('compact');
-    apply(compact);
-    try {
-      localStorage.setItem(key, String(compact));
-    } catch {
-      // The choice still applies for this page.
-    }
-  };
 }
 
 function reminderLabel(rule) {
@@ -162,11 +120,11 @@ function serviceRows(rules, expanded) {
   list.append(...rules.map(row => reminderRow(row, expanded)));
 }
 
-function showOpenWork(view, timeline) {
+function showOpenWork(view) {
   const link = $('#open-work');
   if (!view.open_work_count) return;
   link.hidden = false;
-  link.href = view.open_work_count === 1 ? '/app/work/' + view.open_work_id : timeline + '#kind=work';
+  link.href = view.open_work_count === 1 ? '/app/work/' + view.open_work_id : '#lamp=work';
   const info = element('span');
   info.append(element('strong', view.open_work_summary), element('small', count(view.open_work_count, 'open visit')));
   link.append(symbol('work'), info);
@@ -201,7 +159,7 @@ function projectionSummary(view, data, travel, plate) {
 }
 
 export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
-  const timeline = '/app/vehicle/' + vehicle.id + '/timeline';
+  const jobs = workQueue(vehicle, view, role);
   const panel = $('#lamps');
   const toggle = $('#look-ahead');
   const projection = $('#projection');
@@ -215,8 +173,8 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   // The banner and active holds are usable during a reminder outage.
   // Wait for the schedules before deciding a custom lamp has disappeared.
   let groups = lamps([], view);
-  showOpenWork(view, timeline);
-  lampFormat(panel);
+  showOpenWork(view);
+  const renderLamps = lampPanel(panel);
 
   const title = document.title;
   const subject = $('#subject');
@@ -230,7 +188,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
 
   // A checkpoint may change the display unit. Use the new meter for
   // mileage and the next change, even if the reminders load slowly.
-  const reloadMeter = sectionLoader($('#wheel-refresh'), 'odometer after wheel work',
+  const reloadMeter = sectionLoader($('#meter-refresh'), 'updated odometer',
     () => read('vehicles/' + vehicle.id + '/overview'), ({data}) => {
       for (const key of ['reading', 'unit', 'observed_on', 'as_of']) view[key] = data[key];
       showMeter(data);
@@ -238,15 +196,19 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
       load(null, true);
       return $('#meter');
     }, refreshEquipment);
-  const editor = canEdit(role) && wheelEditor(view, () => {
-    refreshWheelNames();
+  function meterChanged() {
     recentActivity();
+    if (!projection.hidden) switchProjection(false);
     toggle.disabled = true;
     if (selected === 'tires' || selected === 'configuration') {
       fileThumbnails.clear(subject);
       subject.replaceChildren();
     }
     reloadMeter();
+  }
+  const editor = canEdit(role) && wheelEditor(view, () => {
+    refreshWheelNames();
+    meterChanged();
   });
 
   function showSelection(refresh = false) {
@@ -270,7 +232,10 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     serviceRows(selected === 'tires' && !rules?.length ? null : rules, !!group);
     $('.vehicle-activity').classList.toggle('detail-view', !!selected);
     $('.history-column').hidden = $('.overview-records').hidden = $('.lamp-tools').hidden = !!selected;
-    $('#open-work').hidden = !view.open_work_count || !!selected && selected !== 'work';
+    $('#open-work').hidden = !view.open_work_count || !!selected;
+    $('#work-queue').hidden = selected !== 'work';
+    $('#start-work').hidden = !canEdit(role) || !projection.hidden;
+    if (selected === 'work' && previous !== selected) jobs();
     $('#active-squawks').hidden = !!selected && selected !== 'squawk';
     $('#coverage').hidden = !!selected && selected !== 'registration';
     $('#last-work').hidden = !!selected && selected !== 'work';
@@ -314,15 +279,12 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     navigate(link.href, link.classList.contains('home-link'));
   }
   for (const target of [panel, home, $('.vehicle-home'), configuration, files, all, $('#hold')]) target.onclick = follow;
+  if (view.open_work_count > 1) $('#open-work').onclick = follow;
   window.addEventListener('popstate', () => showSelection(), {signal: pageSignal});
 
   function render(refresh) {
-    const focus = panel.contains(document.activeElement) && document.activeElement.dataset.key;
-    const links = groups.map(lampLink);
-    panel.replaceChildren(...links);
-    panel.hidden = all.hidden = toggle.hidden = $('#lamp-format').hidden = false;
-    balanceLamps(panel);
-    if (focus) links.find(link => link.dataset.key === focus)?.focus({preventScroll: true});
+    all.hidden = toggle.hidden = false;
+    renderLamps(groups.map(lampLink));
     showSelection(refresh);
   }
 
@@ -408,6 +370,10 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   overview.href = home.href;
   overview.onclick = follow;
   if (canEdit(role)) {
+    measurementEditor(vehicle, {view, saved({reading}) {
+      if (reading) meterChanged();
+      else recentActivity();
+    }});
     serviceSetup(vehicle, view, () => groups.find(item => item.key === selected), () => {
       toggle.disabled = true;
       load();

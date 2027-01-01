@@ -5,6 +5,14 @@
 </a>
 {{end}}
 
+{{define "lamp-panel"}}
+<nav id="lamps" class="lamps" aria-label="{{.}}" hidden></nav>
+{{end}}
+
+{{define "lamp-format"}}
+<button id="lamp-format" class="lamp-format" hidden aria-controls="lamps">Icons only</button>
+{{end}}
+
 {{define "service-symbol"}}
   <div>
     <label for="service-symbol">Dashboard symbol</label>
@@ -31,4 +39,119 @@
     </div>
   </fieldset>
   <p role="status"></p>
+{{end}}
+
+{{define "attachment-picker"}}
+  <div class="attachment-picker">
+    <div class="quick-actions" role="group" aria-label="Add attachments">
+      <label class="button file-button">
+        {{template "icon-camera"}}
+        Camera<input type="file" accept="image/*,video/*" capture="environment">
+      </label>
+      <label class="button file-button">
+        {{template "icon-library"}}
+        Library<input type="file" accept="image/*,video/*" multiple>
+      </label>
+      <label class="button file-button">
+        {{template "icon-folder"}}
+        Files<input type="file" multiple>
+      </label>
+    </div>
+    <small>Up to 128 MiB each</small>
+    <div class="selected-files" aria-live="polite" aria-relevant="additions removals"></div>
+  </div>
+{{end}}
+
+{{define "add-measurement"}}
+<button class="add-measurement" id="add-measurement" aria-haspopup="dialog" hidden>{{template "icon-measure"}}Record measurement</button>
+{{end}}
+
+{{define "measurement-editor"}}
+<p role="status" id="measurement-saved"></p>
+<dialog class="measurement-editor compact-status" id="measurement-editor" aria-labelledby="measurement-title">
+  <form class="stack">
+    <h2 id="measurement-title" tabindex="-1" autofocus>Record measurement</h2>
+    <p role="status" id="measurement-loading"></p>
+    <fieldset class="stack" hidden>
+      <p id="measurement-guidance" class="muted" hidden></p>
+      <label>What did you measure?<select id="measurement-kind" required></select></label>
+      <fieldset class="measurement-pair" id="new-metric" hidden>
+        <label>Name<input id="metric-name" placeholder="Tire tread depth" required></label>
+        <label>Result<select id="metric-kind"><option value="numeric">Number</option><option value="boolean">Yes or no</option></select></label>
+      </fieldset>
+      <small id="new-metric-hint" hidden>Saving adds this measurement type to the workshop catalog.</small>
+      <label>Measured on<input type="date" id="measurement-day" required></label>
+      <fieldset class="stack" id="measure-odometer">
+        <label id="checkpoint-label" hidden>Job checkpoint
+          <select id="measurement-checkpoint">
+            <option value="in">Odometer in</option>
+            <option value="out">Odometer out</option>
+          </select>
+        </label>
+        <div class="measurement-pair">
+          <label><span id="meter-label">Odometer</span><input id="measurement-meter" inputmode="decimal" required></label>
+          <label>Unit<select id="measurement-distance" required>
+            <option value="">Choose unit</option><option value="mi">Miles</option><option value="km">Kilometers</option>
+          </select></label>
+        </div>
+        <button type="button" id="same-as-in" hidden></button>
+        <label>Source<select id="measurement-origin">
+          <option value="observed">Read directly</option><option value="reported">From another source</option>
+        </select></label>
+      </fieldset>
+      <fieldset class="stack" id="measure-results" hidden>
+        <fieldset class="stack" id="measure-numeric">
+          <fieldset class="measurement-pair" id="reading-options">
+            <label>Readings<select id="measurement-layout">
+              <option value="single">Single reading</option><option value="corners">By wheel</option>
+            </select></label>
+            <label>Unit<input id="measurement-unit" placeholder="mm, psi, °C…" required></label>
+          </fieldset>
+          <label id="pressure-unit" hidden>Pressure unit<select id="measurement-pressure">
+            <option>psi</option><option>bar</option><option>kPa</option>
+          </select></label>
+          <fieldset class="measurement-pair" id="one-reading">
+            <label id="fluid-comparison" hidden>Reading<select id="measurement-comparison">
+              <option value="">Exact</option><option value="&lt;">Less than</option><option value="&gt;">More than</option>
+            </select></label>
+            <label><span id="measurement-label">Value</span><input inputmode="decimal" id="measurement-value" required></label>
+          </fieldset>
+          <fieldset class="stack" id="corner-readings" hidden>
+            <small id="corner-hint"></small>
+            <div class="measurement-pair" id="wheel-values">
+              <label>Left front<input name="left_front" inputmode="decimal"></label>
+              <label>Right front<input name="right_front" inputmode="decimal"></label>
+              <label>Left rear<input name="left_rear" inputmode="decimal"></label>
+              <label>Right rear<input name="right_rear" inputmode="decimal"></label>
+            </div>
+            <fieldset id="pad-gauge" hidden>
+              <legend aria-live="polite">Gauge for <strong id="pad-position"></strong> (mm)</legend>
+              <div class="gauge-sizes">
+                <button type="button" class="gauge-red">2</button>
+                <button type="button" class="gauge-red">3</button>
+                <button type="button" class="gauge-yellow">4</button>
+                <button type="button" class="gauge-yellow">5</button>
+                <button type="button" class="gauge-yellow">6</button>
+                <button type="button" class="gauge-green">8</button>
+                <button type="button" class="gauge-green">10</button>
+                <button type="button" class="gauge-green">12</button>
+              </div>
+            </fieldset>
+            <label id="measuring-point">Measuring point (optional)<input id="measurement-point" placeholder="Inner, outer…"></label>
+          </fieldset>
+        </fieldset>
+        <label id="measure-boolean">Result<select required id="measurement-answer">
+          <option value="">Choose a result</option><option value="yes">Yes</option><option value="no">No</option>
+        </select></label>
+        <label>Notes (optional)<textarea rows="2" id="measurement-notes"></textarea></label>
+      </fieldset>
+    </fieldset>
+    <p id="measurement-status" role="status"></p>
+    <div class="actions">
+      <button class="primary" id="save-measurement" disabled>Save measurement</button>
+      <button type="button" id="cancel-measurement">Cancel</button>
+      <button type="button" id="discard-measurement" hidden>Discard retry</button>
+    </div>
+  </form>
+</dialog>
 {{end}}

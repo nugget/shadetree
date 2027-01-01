@@ -28,22 +28,26 @@
         <button id="attach" aria-controls="upload" aria-expanded="false" hidden>Add files</button>
         <button id="write" aria-controls="note" aria-expanded="false" hidden>Add note</button>
         <a class="button" id="edit-vehicle" rel="noopener" hidden>Edit<span> vehicle</span></a>
+        {{template "add-measurement"}}
       </div>
     </div>
-    <nav id="lamps" class="lamps" aria-label="Vehicle indicators" hidden></nav>
+    {{template "lamp-panel" "Vehicle indicators"}}
   </section>
+  {{template "measurement-editor"}}
   {{template "image-editor"}}
   <form class="panel stack" id="upload" hidden>
     {{if .Guests}}<p>Anyone who can connect to this Shadetree server can download these files.</p>{{end}}
     <p class="muted">Attach photos, scans or exports to this vehicle. Files stay intact. Uploading an export does not create fuel or service records.</p>
-    <label>Files (128 MiB each)<input type="file" multiple required name="files"></label>
-    <div class="fields">
-      <label>Source<input name="source" list="sources" placeholder="Photo library, shop records…"></label>
-      <datalist id="sources"><option>Road Trip</option><option>LubeLogger</option><option>Paperwork</option><option>Photo library</option></datalist>
-      <label>Caption<input name="caption" placeholder="For all selected files"></label>
-    </div>
+    <fieldset class="stack">
+      {{template "attachment-picker"}}
+      <div class="fields">
+        <label>Source<input name="source" list="sources" placeholder="Photo library, shop records…"></label>
+        <datalist id="sources"><option>Road Trip</option><option>LubeLogger</option><option>Paperwork</option><option>Photo library</option></datalist>
+        <label>Caption<input name="caption" placeholder="For all selected files"></label>
+      </div>
+    </fieldset>
     <div class="actions">
-      <button>Upload and attach</button>
+      <button type="submit">Upload and attach</button>
       <button type="button" id="discard" hidden>Stop batch</button>
       <p role="status"></p>
     </div>
@@ -78,7 +82,7 @@
   </section>
   <p role="status" id="service-status"></p>
   {{template "service-setup"}}
-  <p role="status" id="wheel-refresh"></p>
+  <p role="status" id="meter-refresh"></p>
   <dialog class="wheel-editor" id="wheel-editor" aria-labelledby="wheel-title">
     <form class="stack">
       <h2 id="wheel-title"></h2>
@@ -88,6 +92,33 @@
         <button class="primary">Save</button>
         <button type="button" id="cancel-wheel">Cancel</button>
         <button type="button" id="discard-wheel" hidden>Discard retry</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="new-job" aria-labelledby="new-job-title">
+    <form class="stack" id="new-work">
+      <h2 id="new-job-title">Start work</h2>
+      <fieldset class="stack">
+        <label>What are you working on?
+          <input id="job-summary" required autofocus placeholder="Oil change or a clunk at the right rear">
+        </label>
+        <div class="fields">
+          <label>Started <input type="date" id="job-start" required></label>
+          <label>Who’s doing the work?
+            <select id="job-provider">
+              <option value="in_house">In-house</option>
+              <option value="external">Outside workshop</option>
+              <option value="unknown">Unknown</option>
+            </select>
+          </label>
+        </div>
+        <label>Job notes (optional)<textarea id="job-notes" rows="3"></textarea></label>
+      </fieldset>
+      <p id="new-work-status" role="status"></p>
+      <div class="actions">
+        <button class="primary" id="create-job">Start work</button>
+        <button type="button" id="cancel-job">Cancel</button>
+        <button type="button" id="discard-start" hidden>Discard retry</button>
       </div>
     </form>
   </dialog>
@@ -104,6 +135,15 @@
         <div id="reminders"></div>
       </div>
       <a class="instrument-record" id="open-work" hidden></a>
+      <section class="stack" id="work-queue" hidden>
+        <div class="row">
+          <h3>Open jobs</h3>
+          <button class="primary" id="start-work" aria-haspopup="dialog" hidden>Start work</button>
+        </div>
+        <div class="list" id="open-jobs"></div>
+        <p role="status" id="open-jobs-status"></p>
+        <button id="more-jobs" hidden>Show more jobs</button>
+      </section>
       <section class="stack active-reports" id="active-squawks" aria-labelledby="squawk-title" tabindex="-1">
         <div class="row">
           <h2 id="squawk-title">Active squawks <span class="muted" id="active-count"></span></h2>
@@ -125,7 +165,7 @@
         <a id="all-services" href="#services" hidden>All services</a>
         <a id="schedule-link" aria-label="Service schedule">Schedule</a>
         <button id="look-ahead" hidden aria-expanded="false" aria-controls="projection">Look ahead</button>
-        <button id="lamp-format" class="lamp-format" hidden aria-controls="lamps">Icons only</button>
+        {{template "lamp-format"}}
       </div>
     </section>
     <div class="stack history-column">

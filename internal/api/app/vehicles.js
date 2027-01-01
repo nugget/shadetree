@@ -25,7 +25,7 @@ export function orderedVehicles(vehicles, user, preferences) {
   return sortVehicles(vehicles, preferences, history);
 }
 
-export function thumbnail(vehicle, fallback = [...vehicle.display_name].slice(0, 2).join('')) {
+function thumbnail(vehicle, fallback = [...vehicle.display_name].slice(0, 2).join('')) {
   const thumb = element('span', fallback, 'thumb');
   thumb.setAttribute('aria-hidden', 'true');
   if (vehicle.thumbnail_media_id) {
@@ -46,6 +46,13 @@ export function vehicleModel(vehicle) {
   // A garage name imported from a trip log can already contain the generation.
   const words = ((vehicle.display_name || '') + ' ' + model).toLowerCase().split(/\s+/);
   return code && !words.includes(code.toLowerCase()) ? [model, code].filter(Boolean).join(' · ') : model;
+}
+
+export function vehicleBanner(vehicle) {
+  const banner = $('.fascia');
+  vehicleColor(banner, vehicle.display_color);
+  banner.append(thumbnail(vehicle, ''));
+  $('#model').textContent = vehicleModel(vehicle);
 }
 
 export function describeVehicle(target, vehicle) {

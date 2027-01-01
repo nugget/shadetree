@@ -77,13 +77,13 @@ func TestWorkRecord(t *testing.T) {
 	first := tag()
 	request(t, h, 422, "PUT", path, member, first, simpleVisit+"}")
 	finished := strings.TrimSuffix(open, "}") + `,"completed_on":"2026-01-02"}`
-	request(t, h, 204, "PUT", path, member, first, finished)
-	if list := credits(); len(list) != 1 || list[0].OdometerReadingID == nil || list[0].OdometerReadingID.String() != in {
-		t.Fatal("missing intake fallback")
+	request(t, h, 422, "PUT", path, member, first, finished)
+	if len(credits()) != 0 || tag() != first {
+		t.Fatal("missing outgoing reading changed the job or granted credit")
 	}
-	request(t, h, 412, "PUT", path, member, first, finished)
 	full := strings.TrimSuffix(finished, "}") + `,"odometer_out_id":"` + out + `"}`
-	request(t, h, 204, "PUT", path, member, tag(), full)
+	request(t, h, 204, "PUT", path, member, first, full)
+	request(t, h, 412, "PUT", path, member, first, finished)
 	if list := credits(); len(list) != 1 || list[0].OdometerReadingID == nil || list[0].OdometerReadingID.String() != out ||
 		list[0].WorkRecordID.String() != id || list[0].ServiceID.String() != service || list[0].Notes != "Filter changed" {
 		t.Fatal("incorrect completed service credit")
@@ -146,6 +146,27 @@ func TestWorkRecord(t *testing.T) {
 	request(t, h, 404, "GET", path, member, "", "")
 	request(t, h, 200, "GET", squawkPath+"/"+report, member, "", "")
 	request(t, h, 204, "DELETE", readingPath+"/"+in, admin, workTag(t, h, readingPath+"/"+in, admin), "")
+}
+
+func TestWorkCompletionReadings(t *testing.T) {
+	t.Parallel()
+	h, _, member, _ := adminFixture(t)
+	in := createdID(t, h, readingPath, member, workKey(1), standalone)
+	estimate := createdID(t, h, readingPath, member, workKey(2),
+		strings.TrimSuffix(standalone, "}")+`,"origin":"synthetic"}`)
+	service := createdID(t, h, servicesPath, member, workKey(3), `{"name":"Inspection"}`)
+	history := simpleVisit + `,"completed_on":"2026-01-01","odometer_in_id":"` + in + `","services":[{"service_id":"` + service + `"}]}`
+	path := workPath + "/" + createdID(t, h, workPath, member, workKey(4), history)
+	request(t, h, 204, "PUT", path, member, workTag(t, h, path, member), strings.Replace(history, "Inspection", "Checked", 1))
+	if body := request(t, h, 200, "GET", creditList, member, "", "").Body.String(); !strings.Contains(body, in) {
+		t.Fatal("historical completion lost intake fallback")
+	}
+	open := simpleVisit + `,"odometer_out_id":"` + estimate + `"}`
+	path = workPath + "/" + createdID(t, h, workPath, member, workKey(5), open)
+	version := workTag(t, h, path, member)
+	closeJob := strings.TrimSuffix(open, "}") + `,"completed_on":"2026-01-01"}`
+	request(t, h, 422, "PUT", path, member, version, closeJob)
+	request(t, h, 204, "PUT", path, member, version, strings.Replace(closeJob, estimate, in, 1))
 }
 
 func TestExternalVisit(t *testing.T) {
@@ -213,6 +234,8 @@ func TestWorkshopExamples(t *testing.T) {
 	h, _, member, admin := adminFixture(t)
 	paths := readReference(t).Paths
 	replacements := []string{paths["/vehicles/{id}"]["get"].example("path", "id"), carID}
+	reading := createdID(t, h, readingPath, member, workKey(101), standalone)
+	replacements = append(replacements, paths["/odometer-readings/{id}"]["get"].example("path", "id"), reading)
 	example := func(op operation) string {
 		return strings.NewReplacer(replacements...).Replace(op.RequestBody.Content["application/json"].Example.String())
 	}

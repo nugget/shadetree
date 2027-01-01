@@ -66,6 +66,16 @@ Only enable it if you can share the entire fleet with that audience.
   [workshop catalog](docs/install.md#managing-service-schedules). Keep factory
   and owner intervals side by side on each vehicle. Check the next target
   and the visit that set it, or disable a rule while keeping its notes.
+- **Start and complete work.** Open the vehicle’s [Work lamp](docs/install.md#vehicle-history)
+  to start a job or pick up where someone left off. Take a photo, choose
+  a video from your library and attach a receipt in the same update.
+  Each update shows who added it. Tag all the services you performed
+  on the same job. Record the outgoing mileage and confirm the
+  completion date. Only completed work counts toward reminders.
+- **Take measurements.** Record the odometer, brake pad thickness,
+  tire pressure, tire hardness or brake fluid test results. Start from
+  the vehicle for a spot check or from a job to keep the results with
+  the work. You can add your own measurement types.
 - **Find the evidence.** [Filter the timeline](docs/install.md#vehicle-history)
   by year or record type. Open a shop visit to see the work, measurements,
   costs and attached files together. Choose [**Files**](docs/install.md#original-files)
@@ -84,7 +94,7 @@ Only enable it if you can share the entire fleet with that audience.
 ### Where you still need the API
 
 Use the [interactive API reference](docs/install.md#interactive-api-reference)
-to create vehicles, enter shop visits, credit milestones and file squawks.
+to create vehicles, correct job dates and costs, and file squawks.
 You can plan a track weekend before choosing the cars, then
 record which cars and trailers went. The same event appears in each
 listed vehicle's timeline. Use the API to see attendance, venue and
@@ -93,8 +103,9 @@ and keep any start and finish readings the original log identified.
 You can flag reconstructed readings so they stay out of mileage calculations.
 Use the API for corrections to individual rims, starting tire mileage,
 individual wheel rotations, tire corrections, registrations,
-road trips, measurements and expenses. You can send requests from
-the reference in your browser. Writes change your actual archive.
+road trips, oil analysis panels, measurement set corrections and expenses.
+You can send requests from the reference in your browser. Writes
+change your actual archive.
 
 Uploading an export keeps the file intact. Shadetree has no automatic
 importer. If you already have years of records, plan how you will enter
@@ -124,7 +135,8 @@ There is no in-place upgrade from that application.
 
 The current milestone is a usable workshop in the browser. The vehicle
 dashboard, profile editor, wheel sets, service catalog, schedules, timeline,
-file viewer and fillup form use the same records as API clients.
+work records, journal, measurements, file viewer and fillup form use
+the same records as API clients.
 Day-to-day use in the garage will guide which entry forms come next.
 Every workflow needs to preserve the original evidence, allow corrections
 and let you retry a save if the connection drops.

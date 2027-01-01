@@ -83,6 +83,8 @@ func (a HistoryAttachment) Validate() error {
 // and MeasurementID for evidence specific to one result.
 type Attachment struct {
 	HistoryAttachment
+	// WorkUpdateID groups files already targeting a job. Only the journal may set it.
+	WorkUpdateID   *pgtype.UUID `json:"work_update_id,omitempty"`
 	ServiceGuideID *pgtype.UUID `json:"service_guide_id,omitempty"`
 }
 
@@ -91,6 +93,9 @@ type Attachment struct {
 func (a Attachment) Validate() error {
 	if !a.MediaID.Valid {
 		return validation.Error("attachment needs a media ID")
+	}
+	if a.WorkUpdateID != nil && (!a.WorkUpdateID.Valid || a.WorkRecordID == nil) {
+		return validation.Error("a journal attachment needs a post and its job")
 	}
 	count := 0
 	for _, id := range []*pgtype.UUID{

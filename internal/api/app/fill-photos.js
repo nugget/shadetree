@@ -1,5 +1,6 @@
 import {calendar, count as formatCount, quantity, sourceInstant} from './format.js';
-import {$, element, Notice, pageSignal, report} from './shell.js';
+import {onFiles} from './media.js';
+import {$, element, pageSignal} from './shell.js';
 import {photoData} from './photo-data.js';
 
 // A receipt might be photographed days later. Choosing one piece of
@@ -157,24 +158,15 @@ export function setupPhotos(draft, changed) {
     changed();
   }
 
-  for (const picker of [$('#camera'), $('#library')]) {
-    picker.onchange = () => {
-      const files = [...picker.files];
-      picker.value = '';
-      if (!files.length) return;
-      if (files.some(file => file.size === 0 || file.size > 128 * 1024 * 1024)) {
-        return report(new Notice('Choose nonempty photos up to 128 MiB each.'), $('#fill-status'));
-      }
-      $('#fill-status').textContent = '';
-      for (const file of files) {
-        const photo = {file, key: crypto.randomUUID(), linkKey: crypto.randomUUID(), selected: []};
-        draft.photos.push(photo);
-        inspect(photo);
-      }
-      render();
-      changed();
-    };
-  }
+  onFiles($('.quick-actions'), $('#fill-status'), files => {
+    for (const file of files) {
+      const photo = {file, key: crypto.randomUUID(), linkKey: crypto.randomUUID(), selected: []};
+      draft.photos.push(photo);
+      inspect(photo);
+    }
+    render();
+    changed();
+  });
   render();
   for (const photo of draft.photos) {
     if (!photo.data) inspect(photo);

@@ -14,6 +14,30 @@ import (
 	"github.com/nugget/shadetree/internal/work"
 )
 
+func (s server) addWorkReading(w http.ResponseWriter, r *http.Request, actor store.Actor) {
+	var id pgtype.UUID
+	if !parseID(r.PathValue("id"), &id) {
+		s.fail(r.Context(), w, http.StatusBadRequest)
+		return
+	}
+	version, ok := s.matchVersion(w, r)
+	if !ok {
+		return
+	}
+	key, ok := s.requestKey(w, r)
+	var reading work.Checkpoint
+	if !ok || !s.readJSON(w, r, &reading) {
+		return
+	}
+	created, err := store.CreateWorkReading(r.Context(), s.db, actor.ID, key, id, version, reading)
+	if err != nil {
+		s.recordError(w, r, "add_work_reading", err)
+		return
+	}
+	w.Header().Set("Location", "/api/v1/odometer-readings/"+created.String())
+	s.write(r.Context(), w, http.StatusCreated, recordReceipt{created})
+}
+
 type directoryResponse struct {
 	Entries []store.DirectoryEntry `json:"entries"`
 }
@@ -36,6 +60,15 @@ type squawksResponse struct {
 type visitsResponse struct {
 	WorkRecords []store.WorkEntry `json:"work_records"`
 	NextOffset  *int              `json:"next_offset,omitempty"`
+}
+
+type journalResponse struct {
+	Entries    []store.JournalEntry `json:"entries"`
+	NextOffset *int                 `json:"next_offset,omitempty"`
+}
+
+func journalPage(rows []store.JournalEntry, next *int) journalResponse {
+	return journalResponse{rows, next}
 }
 
 type workCostsResponse struct {

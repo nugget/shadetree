@@ -2,6 +2,18 @@
 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
 {{end}}
 
+{{define "icon-measure"}}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5 2 15l7 7 10-10zM5 12l3 3m0-6 2 2m1-5 3 3M19 2v6m-3-3h6"/></svg>
+{{end}}
+
+{{define "icon-check"}}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>
+{{end}}
+
+{{define "icon-edit"}}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6l5 5M4 20l5-1L21 7l-4-4L5 15z"/></svg>
+{{end}}
+
 {{define "icon-appearance"}}
 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18z"/></svg>
 {{end}}
@@ -20,6 +32,12 @@
 
 {{define "dashboard-icons"}}
 <template id="dashboard-icons">
+  <svg class="icon" data-symbol="journal" viewBox="0 0 32 24" aria-hidden="true">
+    <path d="M14 3a9.4 9.4 0 1 1-6.5 14M4 4v6h6m-6 0q2-6 10-7M16 7v6l4 2"/>
+  </svg>
+  <svg class="icon" data-symbol="photos" viewBox="0 0 32 24" aria-hidden="true">
+    <path d="M6 6h4l2.5-3h7L22 6h4q2 0 2 2v11q0 2-2 2H6q-2 0-2-2V8q0-2 2-2zM24 9h.3"/><circle cx="16" cy="13" r="5"/>
+  </svg>
   <svg class="icon" data-symbol="oil" viewBox="0 0 32 24" aria-hidden="true">
     <path d="M5 13 9 8h9l2.3 2.5L29 7l-9.8 10.8H9.7L5 13 1.5 7c-.5-1 .1-1.8 1.2-1.8H6L9 8M13.2 8V4m-3.4 0H17"/>
     <path stroke="none" fill="currentColor" d="M28 12.8c-.3 1.7-2.5 4.1-2.5 5.8a2.5 2.5 0 1 0 5 0c0-1.7-2.2-4.1-2.5-5.8"/>
@@ -67,4 +85,16 @@
     <path d="M4.4 18.5a12.6 12.6 0 1 1 23.2 0M5 13h2M8 7l1.5 1.6M16 4v2.3M25 13h2M11 21h10M16 15l7-8"/><circle cx="16" cy="15" r="1.8"/>
   </svg>
 </template>
+{{end}}
+
+{{define "icon-camera"}}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg>
+{{end}}
+
+{{define "icon-library"}}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="1.5"/><path d="m4 18 5-5 3 3 4-5 5 6"/></svg>
+{{end}}
+
+{{define "icon-folder"}}
+<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/></svg>
 {{end}}

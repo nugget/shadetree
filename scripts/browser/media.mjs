@@ -374,13 +374,17 @@ await run(async () => {
   await click('#write[aria-expanded=false]');
   await text('#entries', 'A note from the workshop');
   await click('#attach');
+  await click('#upload [type=submit]');
+  await text('#upload [role=status]', 'Choose at least one file');
   await checkPage('vehicle');
   await evaluate(`{
     const transfer = new DataTransfer();
     for (const n of ['a', 'b']) transfer.items.add(new File([n], n + '.txt', {type: 'text/plain'}));
     // The test renderer accepts the PDF signature even with generic upload metadata.
     transfer.items.add(new File([${JSON.stringify(samplePDF())}], 'receipt.bin', {type: 'application/octet-stream'}));
-    document.querySelector('#upload input').files = transfer.files;
+    const picker = document.querySelector('#upload input[type=file]:not([accept])');
+    picker.files = transfer.files;
+    picker.dispatchEvent(new Event('change'));
     // Lose the first success response after the server saved the attachment.
     const original = window.fetch;
     window.fetch = async (path, options) => {
@@ -392,8 +396,11 @@ await run(async () => {
       return response;
     };
   }`);
-  await click('#upload button');
+  await click('#upload [type=submit]');
   await text('#upload [role=status]', 'Retry');
+  if (await evaluate('!!document.querySelector("#upload fieldset :is(input,button):enabled")')) {
+    throw new Error('Attachment batch can change during a retry');
+  }
   await text('#files', 'a.txt');
   if (!await evaluate(`(async () => {
     const prototype = IntersectionObserver.prototype;
@@ -412,7 +419,7 @@ await run(async () => {
     }
   })()`)) throw new Error('Superseded file page registered thumbnails or replaced the current list');
   const failedDownload = await failDownload();
-  await click('#upload button');
+  await click('#upload [type=submit]');
   await text('#files', 'receipt.bin');
   await text('#files', 'b.txt');
   await text('#files', 'a.txt');
@@ -431,12 +438,23 @@ await run(async () => {
   await click('#attach');
   await evaluate(`{
     const transfer = new DataTransfer();
-    transfer.items.add(new File(['note'], 'overview.txt', {type: 'text/plain'}));
-    document.querySelector('#upload input').files = transfer.files;
+    transfer.items.add(new File(['synthetic'], 'overview.heic', {type: 'image/heic'}));
+    const picker = document.querySelector('#upload input[accept][multiple]');
+    picker.files = transfer.files;
+    picker.dispatchEvent(new Event('change'));
   }`);
-  await click('#upload button');
+  await text('#upload .selected-files', 'overview.heic');
+  // Cleared native inputs must still leave the staged upload in this tab.
+  if (!await evaluate(`(() => {
+    const edit = document.querySelector('#edit-vehicle');
+    edit.addEventListener('click', event => event.preventDefault(), {once: true});
+    edit.click();
+    return edit.target === '_blank';
+  })()`)) throw new Error('Editing a vehicle would discard the selected file');
+  await click('#upload [type=submit]');
   await text('#upload [role=status]', 'File attached.');
+  if (await evaluate('!!document.querySelector("#upload .selected-files > *")')) throw new Error('Saved draft kept files');
   await checkOverview();
   await click('#files-link');
-  await text('#files', 'overview.txt');
+  await text('#files', 'overview.heic');
 });

@@ -20,19 +20,23 @@ func CreateReading(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID
 		return pgtype.UUID{}, err
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/odometer-readings", r, func(tx pgx.Tx, id pgtype.UUID) error {
-		if err := checkActualDays(ctx, tx, actualDay{"observed_on", &r.ObservedOn}); err != nil {
-			return err
-		}
-		r.TimeZone = sourceZone(r.ObservedAt, r.TimeZone)
-		if err := validation.ObservationTime(r.ObservedOn, r.ObservedAt, r.TimeZone); err != nil {
-			return err
-		}
 		if err := lockVehicle(ctx, tx, r.VehicleID); err != nil {
 			return err
 		}
-		_, err := insertReading(ctx, tx, id, r)
-		return err
+		return saveReading(ctx, tx, id, r)
 	})
+}
+
+func saveReading(ctx context.Context, tx pgx.Tx, id pgtype.UUID, r vehicle.OdometerReading) error {
+	if err := checkActualDays(ctx, tx, actualDay{"observed_on", &r.ObservedOn}); err != nil {
+		return err
+	}
+	r.TimeZone = sourceZone(r.ObservedAt, r.TimeZone)
+	if err := validation.ObservationTime(r.ObservedOn, r.ObservedAt, r.TimeZone); err != nil {
+		return err
+	}
+	_, err := insertReading(ctx, tx, id, r)
+	return err
 }
 
 // A standalone reading uses its retry receipt ID. A reading created inside

@@ -106,6 +106,8 @@ func TestVehicleRecordCoverage(t *testing.T) {
 			continue
 		case "wheel_installations": // The wheel change represents all its installation periods.
 			continue
+		case "work_updates": // Posts group work attachments. TestWorkJournal checks the single job row.
+			continue
 		case "work_record_squawks": // Each outcome belongs to the visit that recorded it.
 			continue
 		case "wheel_sets": // Ownership dates describe inventory. Vehicle use appears through wheel changes.

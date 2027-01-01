@@ -8,10 +8,28 @@ await run(async () => {
   await checkPage('guest fleet');
   await coupe();
   await visible('.service-panel');
+  if (await evaluate('!document.querySelector("#add-measurement").hidden')) throw new Error('Guest offered vehicle measurements');
   if (await evaluate('document.querySelector("#write:not([hidden]), #attach:not([hidden]), #edit-vehicle:not([hidden]), #log-fillup:not([hidden]), #manage-services:not([hidden])") !== null')) {
     throw new Error('Guest offered a write');
   }
   await checkPage('guest vehicle');
+  await click('[data-key=work]');
+  await text('#open-jobs', 'No open jobs');
+  if (await evaluate('!document.querySelector("#start-work").hidden')) throw new Error('Guest offered a new job');
+  await click('#subject a.activity-row');
+  await text('#journal', 'View measurements');
+  await text('#work-services', 'Oil and filter');
+  await text('#odometer-out', 'Not recorded');
+  if (await evaluate('!!document.querySelector("#checkpoints button, #complete-work:not([hidden])")')) {
+    throw new Error('Guest offered checkpoint edits or completion');
+  }
+  if (await evaluate('!document.querySelector("#add-measurement").hidden')) throw new Error('Guest offered job measurements');
+  if (await evaluate('!document.querySelector("#edit-work-services").hidden')) throw new Error('Guest offered service edits');
+  if (await evaluate('!document.querySelector("#post-update").hidden || !!document.querySelector("#journal [data-author]")')) {
+    throw new Error('Guest offered a post or account picture');
+  }
+  await checkPage('guest work journal');
+  await click('#vehicle-link');
   await click('[data-key=tires]');
   await text('.fitment', 'Wheel sets');
   if (await evaluate('!!document.querySelector(".fitment [data-operation], .fitment .edit-wheel-set")')) throw new Error('Guest offered wheel changes');

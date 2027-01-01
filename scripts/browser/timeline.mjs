@@ -78,7 +78,7 @@ async function checkActivityCorrection() {
   await navigate(url);
   await text('#work-state', 'Pending');
   await text('#provider', 'Test Workshop');
-  await text('#work-facts', '130 mi');
+  await text('#odometer-in', '130 mi');
   await text('.work-evidence', 'No files attached');
   await checkPage('pending work');
   await correct('work-records/' + job, {started_on: '2025-01-03', cost: 0, currency: 'USD'});
@@ -87,7 +87,7 @@ async function checkActivityCorrection() {
   await text('#work-facts', 'USD');
   await checkPage('work in progress');
   const service = await evaluate(`import('/app/shell.js').then(({creator}) => creator('services')({name: 'Fit tires'}))`);
-  await correct('work-records/' + job, {completed_on: '2025-01-04', services: [{service_id: service}]});
+  await correct('work-records/' + job, {completed_on: '2025-01-04', odometer_out_id: meter.split('/')[1], services: [{service_id: service}]});
   await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
     const {data} = await read('vehicles/${vehicle}/service-credits');
     const wheel = await creator('wheels')({name: 'Front rim'});
@@ -102,6 +102,7 @@ async function checkActivityCorrection() {
   await navigate(url);
   await text('#work-state', 'Complete');
   await text('#work-changes', 'Fit tires');
+  await click('[data-key=job]');
   await click('#work-changes summary');
   await text('#work-changes', 'Front rim');
   await text('#work-mountings', 'Winter tire');
@@ -172,13 +173,16 @@ async function checkActivity() {
   await text('#work-bill', 'Repair · Unexpected');
   await text('#work-files', 'Lab report');
   await text('#work-files', 'Workshop invoice');
+  await click('[data-key=photos]');
   await visible('#work-files .file-link img');
   await checkPage('work record');
+  await click('[data-key=squawk]');
   await click('#work-squawks summary');
   await text('#work-squawks .record-body', 'Check inner pad wear');
   await evaluate(`Object.defineProperty(navigator, 'clipboard', {value:{
     writeText: async value => { window.activityReference = value; }
   }}); void 0`);
+  await click('[data-key=job]');
   await click('#work-reference button');
   await text('#work-reference [role=status]', 'copied');
   if (!await evaluate(`window.activityReference === 'Shadetree vehicle ID ' + document.querySelector('#vehicle-link').pathname.split('/')[3] +
@@ -186,6 +190,7 @@ async function checkActivity() {
     throw new Error('Unexpected record handoff');
   }
   const work = await evaluate('location.href');
+  await click('[data-key=photos]');
   await click('#work-files .file-link');
   await visible('#preview img');
   await text('#context', 'Test coupe');
@@ -221,6 +226,7 @@ async function checkPhoneActivity() {
   await text('#work-title', 'Winter service');
   await text('#work-measurements', 'Particles');
   await checkPage('phone work record');
+  await click('[data-key=odometer]');
   await click('#work-measurements details:last-child summary');
   await text('#work-measurements', '9007199254740993 particles');
   await text('#work-measurements', '< 0.0000100 ppm');

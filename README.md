@@ -38,13 +38,13 @@ Only enable it if you can share the entire fleet with that audience.
   and record their thickness on the same brake job. At the pump,
   **Photo** adds a receipt to the open fillup.
 - **Check a vehicle.** Start with outstanding problems, open work and recent
-  visits. The vehicle panel stays in place on **Fuel** and **Timeline**.
-  **Work** lights for a job in progress. **Squawks** shows problem
-  reports and driving restrictions. On a job, the same lamp covers
-  only the reports linked to that visit. **Wheels** shows the installed set,
-  when it went on and the mileage on its tires. Open a related service
-  to see the original visit. Select the name in the vehicle banner to return
-  to the overview.
+  visits. The vehicle panel follows your light or dark theme and stays
+  in place on **Fuel** and **Timeline**. **Work** lights for work in
+  progress. **Squawks** shows problem reports and driving restrictions.
+  On a work record, the lamp covers only the reports linked to that visit.
+  **Wheels** shows the installed set, when it went on and the mileage
+  on its tires. Open a related service to see the original visit.
+  Select the name in the vehicle banner to return to the overview.
 - **Manage wheel sets.** Every vehicle starts with a set. Choose **Set up
   wheels** to fill in its layout. Choose [**Swap wheels**](docs/install.md#managing-wheel-sets)
   to switch from street to track wheels in one step. The outgoing set

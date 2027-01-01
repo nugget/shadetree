@@ -2,19 +2,19 @@
   :where(.recent-row .activity-row, .service-brief) small { font-size: var(--meta-size); }
   .custom-symbol { display: block; width: var(--icon-size); height: var(--icon-size); background: currentColor; mask: center / contain no-repeat; }
   .instruments, .symbol-preview {
-    --cluster-shadow: #0002;
-    --bezel: #33393d;
-    --lamp-border: #343a3e;
-    --lamp-divider: #ffffff14;
-    --lamp-hover: #ffffff0c;
-    --action-border: #ffffff38;
-    --glass: #101417;
-    --digits: #f4f7f8;
-    --dial: #b2bec5;
-    --unlit: #707c84;
-    --amber: #ffbb39;
-    --red: #ff796c;
-    --mint: #94e4cd;
+    --cluster-shadow: light-dark(#17253114, #0002);
+    --bezel: light-dark(#c5cfd5, #33393d);
+    --lamp-border: light-dark(#ccd5da, #343a3e);
+    --lamp-divider: light-dark(#1328361c, #ffffff14);
+    --lamp-hover: light-dark(#1328360f, #ffffff0c);
+    --action-border: light-dark(#13283647, #ffffff38);
+    --glass: light-dark(#f7f9fa, #101417);
+    --digits: light-dark(#152129, #f4f7f8);
+    --dial: light-dark(#3f515c, #b2bec5);
+    --unlit: light-dark(#62727c, #707c84);
+    --amber: light-dark(#894600, #ffbb39);
+    --red: light-dark(#a5261c, #ff796c);
+    --mint: light-dark(#006454, #94e4cd);
     background: var(--glass); color: var(--digits);
   }
   .home-link { color: inherit; text-decoration: none; }
@@ -31,14 +31,16 @@
   }
   .instruments :focus-visible { outline-color: var(--digits); outline-offset: -4px; }
   .fascia {
+    --artwork-width: 9rem;
     --banner-color: var(--vehicle-color, var(--unlit));
-    --banner-base: color-mix(in srgb, var(--banner-color) 4%, #1c2227);
+    --banner-base: color-mix(in srgb, var(--banner-color) 4%, light-dark(white, #1c2227));
     --banner-tint: color-mix(in srgb, var(--banner-color) 13%, var(--glass));
     --banner-glow: color-mix(in srgb, var(--banner-color) 54%, transparent);
-    display: grid; grid-template-columns: minmax(0, 1fr) 9rem; align-items: center;
+    display: grid; grid-template-columns: minmax(0, 1fr) var(--artwork-width); align-items: center;
     padding-inline: 1.5rem; gap: 1.25rem; min-height: 11.25rem;
+    /* Keep strong vehicle colors behind the artwork, clear of the readings. */
     background:
-      radial-gradient(ellipse 24rem 175% at right 105%, var(--banner-glow),
+      radial-gradient(ellipse calc(2 * var(--artwork-width)) 175% at right 105%, var(--banner-glow),
         color-mix(in srgb, var(--banner-glow) 15%, transparent) 49%, transparent 95%),
       linear-gradient(110deg, var(--banner-base), var(--banner-tint) 65%);
   }
@@ -95,12 +97,13 @@
   .lamp[data-state=future] { outline: 1px dashed currentColor; outline-offset: -6px; }
   .lamp:is([data-state=due], [data-state=soon], [data-state=future], [data-state=open], [data-state=hold]),
   .lamp.service-lamp[data-state=unknown] {
+    --glow: light-dark(#ffad00, currentColor);
     color: var(--amber); font-weight: var(--strong);
     & :is(.icon, .custom-symbol) {
-      color: inherit; filter: drop-shadow(0 0 .5rem color-mix(in srgb, currentColor 53%, transparent));
+      color: inherit; filter: drop-shadow(0 0 .5rem color-mix(in srgb, var(--glow) 53%, transparent));
     }
   }
-  .lamp[data-state=hold] { color: var(--red); }
+  .lamp[data-state=hold] { color: var(--red); --glow: light-dark(#ff614b, currentColor); }
   .lamp-tools { justify-content: space-between; gap: var(--tight); border-top: 1px solid var(--line); padding-top: var(--tight); }
   .lamp-tools a, .recent .section-link { display: inline-flex; align-items: center; min-height: var(--touch); }
   .lamp-tools a, .subject :where(.row) a { font-size: var(--small); }
@@ -152,7 +155,7 @@
   .projection-drawer strong { color: var(--mint); }
   .projection input[type=range] {
     padding: 0; min-height: var(--touch); margin: 0; border: none; background: transparent;
-    color-scheme: dark; accent-color: var(--mint);
+    accent-color: var(--mint);
   }
   .projection input:enabled { cursor: pointer; }
   .projection-drawer p { color: var(--dial); }

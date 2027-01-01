@@ -449,9 +449,11 @@ and status indicators stay independent of the workshop accent.
 A vehicle's display color frames its thumbnail and tints its picker row
 and dashboard banner. The banner shares the picker's authenticated image
 request. If the image is unavailable, the banner shows racing stripes.
-The lamp strip keeps its own warning colors. The picker chooses text
-colors against the blended row background. A check identifies the
-current destination independently of color.
+The vehicle and work record panels follow the page's color scheme.
+The strongest tint stays behind the artwork and disappears with it on
+small screens. The lamp strip keeps its own warning colors in each mode.
+The picker chooses text colors against the blended row background.
+A check identifies the current destination independently of color.
 
 The [shared stylesheet](../internal/api/app/styles.css) orders the cascade
 in three layers. `base` sets named colors, type, spacing and native control

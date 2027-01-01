@@ -141,6 +141,41 @@ async function checkBannerStripes() {
   })()`)) throw new Error('Missing full-height stripes for an unavailable photo');
 }
 
+async function checkPanelAppearance() {
+  const system = value => call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value}]});
+  const palette = mode => evaluate(`import('/app/shell.js').then(({applyAppearance}) => {
+    applyAppearance('${mode}');
+    const style = css => getComputedStyle(document.querySelector(css));
+    const slider = style('#distance');
+    if (slider.colorScheme !== document.documentElement.style.colorScheme ||
+        slider.accentColor !== style('#projection-point').color) throw new Error('Look ahead ignores appearance');
+    return {
+      panel: style('#overview').backgroundColor, banner: style('.fascia').backgroundImage,
+      name: style('#vehicle').color, date: style('#meter small').color,
+      primary: style('#primary-lamps').backgroundColor, idle: style('.lamp[data-key=work] .icon').color,
+      due: style('.lamp[data-key=oil] .icon').color, hold: style('.lamp[data-key=squawk] .icon').color,
+      projection: slider.accentColor
+    };
+  })`);
+  // An explicit account preference must win even on a device in the opposite mode.
+  await click('#look-ahead');
+  const light = await palette('system');
+  const dark = await palette('dark');
+  await checkPage('dark instrument panel and Look ahead');
+  await system('dark');
+  const systemDark = await palette('system');
+  const explicitLight = await palette('light');
+  for (const key of Object.keys(light)) {
+    if (light[key] === dark[key] || light[key] !== explicitLight[key] || dark[key] !== systemDark[key]) {
+      throw new Error('Instrument appearance did not follow the selected mode for ' + key);
+    }
+  }
+  await checkPage('light instrument panel and Look ahead');
+  await system('light');
+  await palette('system');
+  await click('#look-ahead');
+}
+
 async function checkPrimary(folded = false) {
   await checkPanelRows(folded ? [4, 4] : [8], '#primary-lamps');
   const expected = folded ? 'details,timeline,work,squawk,fuel,costs,files,logbook' :
@@ -795,6 +830,7 @@ await run(async () => {
   const coupeURL = await evaluate('location.href');
   await checkBannerPosition(coupeURL);
   await checkBannerPhoto();
+  await checkPanelAppearance();
   await checkVehiclePages();
   await checkProjection();
   await checkChangedInterval();

@@ -587,7 +587,9 @@ Open **Personal settings** and select your name to change your
 adjust the crop, then select **Save picture**. Anyone
 signed in to the workshop can see it. **Remove picture** restores your
 initial. Under **Appearance**, choose **Light**, **Dark** or **System**.
-**System** follows each device.
+**System** follows each device. The vehicle banner, lamps and **Look ahead**
+controls follow the same choice. The vehicle color tints the banner and
+leaves the warning colors alone.
 
 The same editor prepares profile pictures, workshop images and vehicle
 thumbnails. Use an image your browser can open, such as a JPEG or PNG.

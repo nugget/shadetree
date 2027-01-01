@@ -428,9 +428,12 @@ commit messages, pull requests, issues, and release notes.
 - Save an observation and its readings in one transaction. Use stable
   reading IDs and the set ETag for corrections and withdrawals. Preserve
   decimal scale, comparisons, trace findings, explicit false and zero.
-  Share measurement entry between the vehicle and work pages. Keep new
-  metric and set receipts separate. Save a new job odometer reading and
-  its empty checkpoint together. Check the visit ETag after receipt lookup.
+  Share the Measure editor across the vehicle, timeline and work pages.
+  Open corrections with a fresh set and ETag. Keep each original position,
+  reading ID, link and unedited value. Confirm an interrupted PUT by
+  reading the set back. Keep new metric and set receipts separate.
+  Save a new job odometer reading and its empty checkpoint together.
+  Check the visit ETag after receipt lookup.
   Require four positions for brake pad thickness. Share the wheel layout
   and reading grid across tire pressure, durometer and tread depth.
   Use fitted positions first. Require every selected position for pressure

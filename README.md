@@ -87,7 +87,9 @@ Only enable it if you can share the entire fleet with that audience.
   them. Tap the pencil to correct it or record just the date.
   Tap **mi** or **km** beside a distance to match the display. Set
   a personal default for vehicles without an odometer unit. You can
-  also add your own measurement types.
+  also add your own measurement types. Open a measurement in the
+  vehicle timeline or job journal to correct a reading, date or note.
+  The original photos and job links stay with the measurement.
 - **Check tires.** Pressure, hardness and tread depth use the wheel
   positions saved for the vehicle. A motorcycle has front and rear
   readings. A dually has separate inner and outer rear readings on
@@ -127,7 +129,8 @@ and keep any start and finish readings the original log identified.
 You can flag reconstructed readings so they stay out of mileage calculations.
 Use the API for corrections to individual rims, starting tire mileage,
 individual wheel rotations, tire corrections, registrations,
-road trips, oil analysis panels, measurement set corrections and expenses.
+road trips, oil analysis panels and expenses. Use it to add a missed
+reading to a saved measurement or change a reading’s position or links.
 You can send requests from the reference in your browser. Writes
 change your actual archive.
 

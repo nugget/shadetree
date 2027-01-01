@@ -54,19 +54,26 @@ async function editTime() {
   if (!(Date.parse(await timestamp()) >= before)) throw new Error('Use now did not refresh the timestamp');
 }
 
-// Commit the request, then lose its response. Close and reopen the dialog
-// to make sure a retry continues the original submission.
-async function interruptedSave(suffix) {
-  const original = await timestamp();
+// Let the write commit, then lose its response and optionally the first confirming read.
+async function loseResponse(suffix, method, confirmPath) {
   await evaluate(`{
     const send = window.fetch;
+    window.lostResponse = false;
     window.fetch = async (url, options) => {
       const result = await send(url, options);
-      if (!url.endsWith(${JSON.stringify(suffix)}) || options.method !== 'POST' || !result.ok) return result;
+      if (!url.endsWith(${JSON.stringify(suffix)}) || options.method !== '${method}' || !result.ok) return result;
       window.fetch = send;
+      window.lostResponse = true;
+      ${confirmPath ? interceptOnce(confirmPath) : ''}
       return new Response(null, {status: 503});
     };
   }`);
+}
+
+// Close and reopen the dialog to make sure a retry continues the original submission.
+async function interruptedSave(suffix) {
+  const original = await timestamp();
+  await loseResponse(suffix, 'POST');
   await click('#save-measurement');
   await text('#measurement-status', 'Could not confirm');
   await click('#cancel-measurement');
@@ -173,6 +180,7 @@ async function treadCheck() {
     !document.querySelector('[data-position=left_rear]').value`)) throw new Error('Reassigned a tread reading');
   await choose('#measurement-layout', '6 · Dually');
   await input('#measurement-point', 'Center');
+  await input('#measurement-notes', 'Center grooves');
   await click('#save-measurement');
   await text('#measurement-saved', 'Tire tread depth');
   if (!await evaluate(`import('/app/activity.js').then(async ({measurementData}) => {
@@ -182,6 +190,42 @@ async function treadCheck() {
       readings.some(r => r.position === 'right_front' && r.value === '7.00') &&
       readings.some(r => r.position === 'left_rear_inner' && r.value === '0'));
   })`)) throw new Error('Lost manual layout, tread depth units or point');
+  await correctTreadCheck();
+}
+
+async function correctTreadCheck() {
+  await text('#recent-activity', 'Center grooves');
+  await evaluate(`[...document.querySelectorAll('#recent-activity summary')]
+    .find(row => row.textContent.includes('Center grooves')).click()`);
+  const edit = '#recent-activity details[open] [data-edit-measurement]';
+  await click(edit);
+  await visible('#wheel-values [data-position=left_rear_inner]');
+  if (!await evaluate(`document.querySelectorAll('#wheel-values input').length === 2 &&
+    document.querySelector('#measurement-layout').disabled &&
+    document.querySelector('[data-position=right_front]').value === '7.00' &&
+    document.querySelector('[data-position=left_rear_inner]').value === '0' &&
+    document.querySelector('#measurement-tread :checked').value === '32nds'`)) {
+    throw new Error('Correction replaced the two recorded dually positions with the current layout');
+  }
+  await input('[data-position=left_rear_inner]', '5.50');
+  await dateOnly('2025-11-03');
+  const path = 'measurement-sets/' + await evaluate(selector(edit) + '.dataset.editMeasurement');
+  await loseResponse(path, 'PUT', path);
+  await click('#save-measurement');
+  await text('#measurement-status', 'Could not confirm');
+  await click('#cancel-measurement');
+  if (!await evaluate(selector(edit) + '.disabled')) throw new Error('Correction available during a pending save');
+  await click('#add-measurement');
+  await text('#save-measurement', 'Retry measurement');
+  await click('#save-measurement');
+  await text('#measurement-saved', 'Measurement corrected.');
+  if (!await evaluate(`import('/app/activity.js').then(async ({measurementData}) => {
+    const set = await measurementData('${path}');
+    return set.observed_on === '2025-11-03' && !set.observed_at && !set.time_zone && set.readings.length === 2 &&
+      set.readings.every(r => r.unit === '32nds' && r.point === 'Center') &&
+      set.readings.some(r => r.position === 'left_rear_inner' && r.value === '5.50') &&
+      set.readings.some(r => r.position === 'right_front' && r.value === '7.00');
+  })`)) throw new Error('Lost the corrected date or dually readings on retry');
 }
 
 async function shopChecks() {
@@ -369,6 +413,57 @@ async function jobReadings() {
   })`)) throw new Error('Mismatched readings, catalog or job links');
   await brakeFluid();
   await checkPage('saved work measurements');
+  await correctPadCheck();
+}
+
+async function correctPadCheck() {
+  const sets = () => evaluate(`import('/app/activity.js').then(async ({measurementData}) => {
+    const path = 'work-records/' + location.pathname.split('/').pop() + '/measurement-sets';
+    return (await measurementData(path)).measurement_sets;
+  })`);
+  const before = await sets();
+  const pads = before.find(set => set.notes === 'Gauge check');
+  const path = 'measurement-sets/' + pads.id;
+  await click('[data-key=odometer]');
+  await evaluate(`[...document.querySelectorAll('#work-measurements details')]
+    .find(row => row.textContent.includes('Gauge check')).open = true`);
+  await click('#work-measurements details[open] [data-edit-measurement]');
+  await visible('#measurement-notes');
+  await input('#measurement-notes', 'Stale edit');
+  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const {data, version} = await read('${path}');
+    await request('${path}', {method: 'PUT', version, value: {...data, notes: 'Gauge check verified'}});
+  })`);
+  await click('#save-measurement');
+  await text('#measurement-status', 'changed');
+  await click('#cancel-measurement');
+
+  await click('[data-key=journal]');
+  await evaluate(`[...document.querySelectorAll('#journal article')]
+    .find(row => row.textContent.includes('Gauge check')).querySelector('button').click()`);
+  await click('#journal details [data-edit-measurement]');
+  const rear = '#wheel-values [data-position=left_rear]';
+  await visible(rear);
+  if (await evaluate(selector(rear) + '.value') !== '8' ||
+      await evaluate(selector('#measurement-notes') + '.value') !== 'Gauge check verified') {
+    throw new Error('Journal correction did not open the latest pad check');
+  }
+  await input(rear, '8.050');
+  await input('#measurement-notes', 'Corrected pad check');
+  await checkPage('job pad correction on phone');
+  await loseResponse(path, 'PUT');
+  await click('#save-measurement');
+  await text('#measurement-saved', 'Measurement corrected.');
+  await text('#work-measurements', '8.050 mm');
+  await text('#journal', 'Corrected pad check');
+  const after = await sets();
+  pads.readings.find(r => r.position === 'left_rear').value = '8.050';
+  pads.notes = 'Corrected pad check';
+  if (!await evaluate('window.lostResponse') || before.length !== after.length ||
+      JSON.stringify(after.find(set => set.id === pads.id)) !== JSON.stringify(pads)) {
+    throw new Error('Correction duplicated the set or changed unrelated readings, IDs or time');
+  }
+  if (await evaluate(selector('#update-notes') + '.value') !== 'Unsent work update') throw new Error('Correction erased journal draft');
 }
 
 async function correctReading() {
@@ -396,16 +491,7 @@ async function correctReading() {
       Date.parse(document.querySelector('#measurement-time time').dateTime) === Date.parse('2025-12-04T14:30:00-06:00') &&
       document.querySelector('#measurement-origin').value === 'reported'`)) throw new Error('Lost time or source');
   await fill('#measurement-meter', '12300.75');
-  await evaluate(`{
-    const send = window.fetch;
-    window.fetch = async (url, options) => {
-      const response = await send(url, options);
-      if (!url.endsWith('${path}') || options.method !== 'PUT' || !response.ok) return response;
-      window.fetch = send;
-      ${interceptOnce('/odometer-readings/')}
-      return new Response(null, {status: 503});
-    };
-  }`);
+  await loseResponse(path, 'PUT', '/odometer-readings/');
   await click('#save-measurement');
   await text('#measurement-status', 'Could not confirm');
   await click('#save-measurement');
@@ -565,12 +651,27 @@ async function defWarning() {
   await text('#journal', 'Message on display');
   await text('#odometer-in', '12,300.75 mi');
   await text('#odometer-out', '12,301 mi');
+  await click('[data-key=odometer]');
+  await evaluate(`[...document.querySelectorAll('#work-measurements details')]
+    .find(row => row.textContent.includes('Message on display')).open = true`);
+  await click('#work-measurements details[open] [data-edit-measurement]');
+  await visible('#def-value');
+  await text('#measurement-guidance', 'linked odometer');
+  if (!await evaluate(`document.querySelector('#def-value').value === '100.50' &&
+    document.querySelector('[name=def-unit]:checked').value === 'km' &&
+    !document.querySelector('#def-odometer').getClientRects().length &&
+    document.querySelector('#measurement-time time').dateTime === '2025-12-06T23:45:00-06:00'`)) {
+    throw new Error('DEF correction lost the original range, time or unit, or offered a second odometer');
+  }
+  await input('#def-value', '101.25');
+  await click('#save-measurement');
+  await text('#measurement-saved', 'Measurement corrected.');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
     const path = 'work-records/' + location.pathname.split('/').pop();
     const {data: {measurement_sets}} = await read(path + '/measurement-sets');
     const report = measurement_sets.find(set => set.readings.some(r => r.def_report === 'restriction'));
     const {data: meter} = await read('odometer-readings/' + report.odometer_reading_id);
-    return report.readings[0].unit === 'km' && report.time_zone === 'America/Chicago' &&
+    return report.readings[0].value === 101.25 && report.readings[0].unit === 'km' && report.time_zone === 'America/Chicago' &&
       report.observed_on === '2025-12-06' && Date.parse(report.observed_at) === Date.parse('2025-12-07T05:45:00Z') &&
       report.observed_at === meter.observed_at && meter.reading === 12625 && meter.unit === 'mi';
   })`)) throw new Error('Job DEF report lost its unit, time or matching odometer');

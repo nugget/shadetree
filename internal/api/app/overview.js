@@ -131,7 +131,7 @@ function historyYears(counts, timeline) {
   return span;
 }
 
-export function activityLoader(id) {
+export function activityLoader(id, actions) {
   const timeline = '/app/vehicle/' + id + '/timeline';
   $('#timeline').href = timeline;
   const status = $('#activity-status');
@@ -149,7 +149,7 @@ export function activityLoader(id) {
     const n = total(data.counts);
     const span = historyYears(data.counts, timeline);
     stat('#record-count', 'Activity', count(n, 'record'), span || 'View timeline', timeline);
-    recent.replaceChildren(...recentGroups(data.activity).map(items => recentRow(items, id)));
+    recent.replaceChildren(...recentGroups(data.activity).map(items => recentRow(items, id, actions)));
     if (!data.activity.length) {
       recent.append(element('p', n && kind ? 'No work recorded yet.' : 'No activity recorded yet.', 'muted'));
     }
@@ -166,20 +166,20 @@ export function activityLoader(id) {
   return refresh;
 }
 
-function recentRow(items, id) {
+function recentRow(items, id, actions) {
   const first = items[0];
   const key = {measurement: 'odometer', wheels: 'tires', expense: 'logbook'}[first.kind] || first.kind;
   const row = element('div', null, 'recent-row');
   row.append(symbol(key));
   if (items.length === 1) {
-    row.append(activityRow(first, id));
+    row.append(activityRow(first, id, actions));
     return row;
   }
   const group = element('details');
   const summary = element('summary', null, 'disclosure fill-group');
   summary.append(element('strong', count(items.length, 'fillup')),
     element('small', calendar(items.at(-1).day) + ' – ' + calendar(first.day)));
-  group.append(summary, ...items.map(item => activityRow(item, id)));
+  group.append(summary, ...items.map(item => activityRow(item, id, actions)));
   row.append(group);
   return row;
 }

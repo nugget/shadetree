@@ -1,6 +1,7 @@
 import {pagedList} from './records.js';
 import {monthHeading, quantity, rangeLabel} from './format.js';
-import {$, element, pageSignal, read} from './shell.js';
+import {measurementEditor} from './measurement.js';
+import {$, canEdit, element, pageSignal, read} from './shell.js';
 import {startVehiclePage} from './vehicles.js';
 import {activityRow, kinds, total} from './activity.js';
 
@@ -60,7 +61,7 @@ function controls(counts, params) {
   sort.value = params.get('sort') || 'newest';
 }
 
-function activityRows(data, params, id) {
+function activityRows(data, params, id, measure) {
   const added = params.get('sort') === 'added';
   const rows = [];
   let section;
@@ -70,7 +71,7 @@ function activityRows(data, params, id) {
       section = month;
       rows.push(element('h2', (added ? 'Added in ' : '') + month));
     }
-    rows.push(activityRow(item, id, added, params));
+    rows.push(activityRow(item, id, {added, filters: params, measure}));
   }
   return rows;
 }
@@ -86,7 +87,8 @@ function show(data, hasRows, params) {
   }
 }
 
-startVehiclePage(async ({id}) => {
+startVehiclePage(async (vehicle, user, preferences) => {
+  const {id} = vehicle;
   let showing;
   let moving;
   const page = pagedList({
@@ -103,7 +105,7 @@ startVehiclePage(async ({id}) => {
       $('#prev-page').hidden = $('#next-page').hidden = true;
       return read('vehicles/' + id + '/activity?' + params);
     },
-    rows: (data, params) => activityRows(data, params, id),
+    rows: (data, params) => activityRows(data, params, id, measure),
     empty() {
       const all = element('a', 'Show all activity');
       all.href = '#';
@@ -116,6 +118,7 @@ startVehiclePage(async ({id}) => {
     }
   });
   const load = () => page(filters());
+  const measure = canEdit(user.role) && measurementEditor(vehicle, {preferences, saved: load});
   for (const [select, key] of [[year, 'year'], [kind, 'kind'], [sort, 'sort']]) {
     select.onchange = () => { location.hash = link(filters(), key, select.value); };
   }

@@ -4,7 +4,6 @@ import {coming, due, indicator, missingHistory, sameReminders, stateLabels, vehi
 import {refreshWheelNames} from './activity.js';
 import {fileThumbnails} from './media.js';
 import {showMeter} from './overview.js';
-import {measurementEditor} from './measurement.js';
 import {wheelEditor} from './wheel-editor.js';
 import {workQueue} from './start-work.js';
 import {instrument} from './instrument.js';
@@ -110,7 +109,7 @@ function showSquawks(squawks) {
   reports.scrollIntoView({block: 'nearest'});
 }
 
-export function dashboard(vehicle, view, role, preferences, loadFiles, recentActivity) {
+export function dashboard(vehicle, view, role, preferences, {loadFiles, recentActivity, measure}) {
   const jobs = workQueue(vehicle, view, role);
   const panel = $('#lamps');
   const toggle = $('#look-ahead');
@@ -355,12 +354,7 @@ export function dashboard(vehicle, view, role, preferences, loadFiles, recentAct
   const overview = $('#back-to-overview');
   overview.href = home.href;
   overview.onclick = follow;
-  let measure;
   if (canEdit(role)) {
-    measure = measurementEditor(vehicle, {preferences, view, saved({reading, def}) {
-      if (reading || def) meterChanged();
-      else recentActivity();
-    }});
     serviceSetup(vehicle, view, preferences, () => selection, () => {
       reveal(false);
       toggle.disabled = true;
@@ -370,4 +364,5 @@ export function dashboard(vehicle, view, role, preferences, loadFiles, recentAct
   if (view.def_report) showReports();
   showSelection();
   load();
+  return {view, meterChanged};
 }

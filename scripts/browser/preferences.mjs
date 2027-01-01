@@ -540,6 +540,7 @@ async function checkOrder() {
   await ordered(1, 'Test coupe');
   await ordered(3, 'Truck 0');
   await checkWidths();
+  await text('#order-list li:first-child .model-description', '2020');
 
   await click(grip(1));
   await click('#positions:popover-open button:last-child');

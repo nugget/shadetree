@@ -58,7 +58,7 @@ function paintRows(picker, fraction) {
 }
 
 // Leave half a row visible at the edge of a scrolling list. Measure the
-// actual rows because names and model descriptions can wrap.
+// actual rows because long garage names can wrap.
 function fitChoices(choices) {
   const offset = choices.scrollTop;
   choices.style.maxHeight = '';
@@ -156,13 +156,14 @@ export function setupPicker() {
     const current = picker.contains(focused) ? focused : choices.querySelector('[aria-current]');
     if (choices.contains(current)) current.scrollIntoView({block: 'nearest'});
   }
-  // Observing the drawer also gives us the first layout after opening.
-  // Changing the list height cannot resize the drawer.
+  // An adaptive description can add or remove a line after opening.
+  // Observe the rows and drawer independently of the list height.
   const resize = new ResizeObserver(layout);
   picker.onbeforetoggle = event => {
     if (event.newState === 'open') {
       render();
       resize.observe(drawer);
+      for (const row of choices.children) resize.observe(row);
       window.addEventListener('resize', layout);
       scheme.addEventListener('change', render);
       document.addEventListener('keydown', escape);

@@ -31,6 +31,8 @@ async function startJob() {
   await evaluate(selector('#create-job') + '.focus()');
   await press('Enter', 13);
   await text('#work-state', 'In progress');
+  await text('.job-vehicle #vehicle-link', 'Test coupe');
+  await text('.job-vehicle .model-description', '2020');
   await text('#work-notes', 'Only over bumps');
   await text('#journal', 'No updates yet');
   await text('#provider', 'In-house');

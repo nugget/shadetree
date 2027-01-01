@@ -66,6 +66,7 @@
   .job-vehicle, .job-meta { color: var(--dial); font-size: var(--small); gap: .2rem .6rem; }
   .job-vehicle .section-link, .job-vehicle .icon { color: var(--digits); }
   .job-vehicle .section-link { min-height: 1.6rem; font-weight: var(--strong); }
+  .job-vehicle .model-description { flex: 1; }
   .job-reading strong span { font: var(--medium) var(--small) system-ui, sans-serif; color: var(--dial); letter-spacing: normal; }
   .job-meta span:empty { display: none; }
   .job-meta span::before { content: '·'; margin-right: .6rem; }

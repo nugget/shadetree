@@ -1,6 +1,8 @@
 import {refreshMetricNames} from './activity.js';
+import {distanceUnit, setDistanceUnit} from './distance.js';
 import {onSave} from './forms.js';
 import {meter} from './format.js';
+import {defLimit} from './indicators.js';
 import {
   decimalToken, distanceToken, measurementChoices, metricName, odometerValue, oilAnalysis, withinHundred, workshopCheck
 } from './measurement-values.js';
@@ -9,6 +11,7 @@ import {$, creator, Notice, pageSignal, read, request, sectionLoader, setStatus}
 import {deviceTime, timestampChooser} from './timestamp.js';
 
 const corners = () => [...document.querySelectorAll('#wheel-values input')];
+const units = name => $('#measurement-kind').form.elements[name];
 
 function show(selector, visible) {
   const block = $(selector);
@@ -37,7 +40,7 @@ function readings(metric) {
   const {def_report} = metric;
   if (def_report) {
     if (metric.result_kind === 'boolean') return [{def_report, boolean_value: true}];
-    return [{def_report, value: number($('#def-value'), metric), unit: metric.unit || $('#def-unit').value}];
+    return [{def_report, value: number($('#def-value'), metric), unit: metric.unit || units('def-unit').value}];
   }
   if (metric.result_kind === 'boolean') return [{boolean_value: $('#measurement-answer').value === 'yes'}];
   const unit = metric.key === 'pressure' ? $('#measurement-pressure').value : metric.unit || $('#measurement-unit').value.trim();
@@ -112,21 +115,38 @@ function numericFields(metric) {
 function defFields(reports, unit) {
   const report = $('#def-report');
   report.replaceChildren(...reports.map(item => new Option(item.label, item.def_report)));
-  $('#def-unit').value = $('#def-odometer-unit').value = unit;
+  const range = units('def-unit');
+  const meter = units('def-odometer-unit');
+  setDistanceUnit(range, unit);
+  setDistanceUnit(meter, unit);
+  range[0].required = true;
   const current = () => reports[report.selectedIndex];
+  function preview() {
+    const hint = $('#def-hint');
+    const value = odometerValue($('#def-value').value);
+    const reading = odometerValue($('#def-odometer').value);
+    if (reading == null) hint.textContent = 'Add the odometer to check trips in Look ahead.';
+    else if (value == null) hint.textContent = 'Enter the distance left to see the estimated limit.';
+    else if (!range.value || !meter.value) hint.textContent = 'Choose mi or km for each distance.';
+    else {
+      const {endpoint} = defLimit({value, reported_unit: range.value, reading, unit: meter.value});
+      hint.textContent = 'Estimated limit · ' + endpoint;
+    }
+  }
   report.onchange = () => {
     const item = current();
     const level = item.def_report === 'level';
     const distance = !level && item.result_kind === 'numeric';
     $('#def-value').value = '';
-    $('#def-label').textContent = level ? 'Level (%)' : 'Distance left';
+    $('#def-unit-label').textContent = level ? 'Level (%)' : 'Distance left';
     show('#def-reading', level || distance);
-    show('#def-distance', distance);
+    show('#def-unit-options', distance);
     $('#new-metric-hint').hidden = Boolean(item.id);
-    $('#def-hint').textContent = distance ?
-      'Look ahead needs the odometer shown with this range. You can save the warning without it.' :
-      level ? 'Record the odometer for your history. A percentage alone gives no distance estimate.' :
-        'Add the odometer to keep this report with its mileage.';
+    $('#def-recommended').textContent = distance ? 'Recommended' : 'Optional';
+    $('#measure-def').oninput = distance ? preview : null;
+    if (distance) preview();
+    else $('#def-hint').textContent = level ? 'A percentage alone gives no distance estimate.' :
+      'Add the odometer to keep this report with its mileage.';
   };
   if (reports.length) report.onchange();
   return current;
@@ -246,9 +266,10 @@ function odometerFields(work, target, closing) {
     slot.value = target;
     show('#checkpoint-label', false);
   }
-  $('#meter-label').textContent = target ? 'Odometer ' + target : 'Odometer';
+  $('#measurement-distance-label').textContent = target ? 'Odometer ' + target : 'Odometer';
   const input = $('#measurement-meter');
-  const unit = $('#measurement-distance');
+  const unit = units('measurement-distance');
+  unit[0].required = true;
   const origin = $('#measurement-origin');
   while (origin.options.length > 2) origin.remove(2);
   const guidance = $('#measurement-guidance');
@@ -309,7 +330,7 @@ function submission(vehicle, work, choices, selectedPhoto, {day, at, zone}) {
   const base = {vehicle_id: vehicle.id, observed_on: day};
   if (at) Object.assign(base, {observed_at: at, time_zone: zone});
   if (!metric) {
-    const reading = odometer($('#measurement-meter').value, $('#measurement-distance').value);
+    const reading = odometer($('#measurement-meter').value, units('measurement-distance').value);
     const checkpoint = work && $('#measurement-checkpoint').value;
     const origin = $('#measurement-origin').value || undefined;
     const changes = {...base, ...reading, origin};
@@ -322,7 +343,7 @@ function submission(vehicle, work, choices, selectedPhoto, {day, at, zone}) {
   const items = readings(metric);
   const def = Boolean(metric.def_report);
   if (def && $('#def-odometer').value.trim()) {
-    base.odometer = odometer($('#def-odometer').value, $('#def-odometer-unit').value);
+    base.odometer = odometer($('#def-odometer').value, units('def-odometer-unit').value);
   }
   const photo = def && selectedPhoto();
   const notes = $('#measurement-notes').value.trim() || undefined;
@@ -346,7 +367,7 @@ function submission(vehicle, work, choices, selectedPhoto, {day, at, zone}) {
   };
 }
 
-export function measurementEditor(vehicle, {view, work, saved, choose}) {
+export function measurementEditor(vehicle, {preferences, view, work, saved, choose}) {
   const button = $('#add-measurement');
   const dialog = $('#measurement-editor');
   const form = dialog.querySelector('form');
@@ -358,15 +379,15 @@ export function measurementEditor(vehicle, {view, work, saved, choose}) {
   const discard = $('#discard-measurement');
   let choices, pending, closing, saveLabel;
   const load = sectionLoader($('#measurement-loading'), 'measurement choices', async target => {
-    const [catalog, current] = await Promise.all([target && target !== 'def' ? null : read('metrics'),
-      view || read('vehicles/' + vehicle.id + '/overview').then(r => r.data)]);
-    return {metrics: catalog?.data.metrics || [], current};
-  }, ({metrics, current}, target) => {
+    const lookup = !view && !work?.readings[target] && !distanceUnit(vehicle, preferences);
+    const [catalog, latest] = await Promise.all([target && target !== 'def' ? null : read('metrics'),
+      lookup ? read('vehicles/' + vehicle.id + '/overview') : null]);
+    return {metrics: catalog?.data.metrics || [], unit: distanceUnit(vehicle, preferences, view || latest?.data)};
+  }, ({metrics, unit}, target) => {
     form.reset();
-    const unit = current.unit || vehicle.odometer_unit || '';
     const directDEF = target === 'def';
     choices = options(metrics, work?.record.data, unit, directDEF);
-    $('#measurement-distance').value = unit;
+    setDistanceUnit(units('measurement-distance'), unit);
     saveLabel = odometerFields(work, directDEF ? null : target, closing);
     submit.textContent = saveLabel;
     fields.hidden = submit.disabled = false;

@@ -1,3 +1,4 @@
+import {distanceUnit, setDistanceUnit} from './distance.js';
 import {calendar, count, quantity} from './format.js';
 import {onSave} from './forms.js';
 import {due, missingHistory} from './indicators.js';
@@ -83,7 +84,7 @@ function scheduleRow({rule, service, reminder}, edit) {
   return row;
 }
 
-function ruleEditor(vehicle, refresh) {
+function ruleEditor(vehicle, suggestedUnit, refresh) {
   const dialog = $('#edit-rule');
   const form = dialog.querySelector('form');
   const status = form.querySelector('[role=status]');
@@ -114,7 +115,10 @@ function ruleEditor(vehicle, refresh) {
       !value.interval_months && !value.interval_distance) {
       throw new Notice(kind.value === 'one_time' ? 'Enter at least one first limit.' : 'Enter at least one repeating interval.');
     }
-    if (value.interval_distance || value.first_distance) value.distance_unit = fields.distance_unit.value;
+    if (value.interval_distance || value.first_distance) {
+      if (!fields.distance_unit.value) throw new Notice('Choose mi or km for the distances.');
+      value.distance_unit = fields.distance_unit.value;
+    }
     if (fields.anchor_on.value) value.anchor_on = fields.anchor_on.value;
     if (fields.notes.value) value.notes = fields.notes.value;
     if (record) await draft.edit(path, record, value);
@@ -136,6 +140,7 @@ function ruleEditor(vehicle, refresh) {
     try {
       path = id && 'service-schedules/' + id;
       record = id ? await read(path) : null;
+      const unit = record?.data.distance_unit || await suggestedUnit();
       if (pageSignal.aborted) return;
       const data = record?.data;
       $('#rule-title').textContent = (id ? 'Edit interval' : 'Add interval') + ' · ' + vehicle.display_name;
@@ -147,7 +152,7 @@ function ruleEditor(vehicle, refresh) {
       kind.value = data?.schedule_kind ?? 'rolling';
       kind.onchange();
       for (const key of [...limits, 'anchor_on', 'notes']) fields[key].value = data?.[key] ?? '';
-      fields.distance_unit.value = data?.distance_unit ?? vehicle.odometer_unit ?? 'mi';
+      setDistanceUnit(fields.distance_unit, unit);
       fields.enabled.checked = data?.enabled ?? true;
       setStatus(status);
       dialog.showModal();
@@ -170,9 +175,17 @@ function match({rule, service, reminder}) {
   }
 }
 
-startVehiclePage(async (vehicle, user) => {
-  const edit = canEdit(user.role) && ruleEditor(vehicle, () => load());
-  let rows;
+startVehiclePage(async (vehicle, user, preferences) => {
+  const edit = canEdit(user.role) && ruleEditor(vehicle, suggestedUnit, () => load());
+  let rows, latest;
+  async function suggestedUnit() {
+    // Every reminder carries the same current odometer. Only a vehicle
+    // without active reminders can need a separate lookup.
+    if (!latest && !distanceUnit(vehicle, preferences)) {
+      latest = (await read('vehicles/' + vehicle.id + '/overview')).data;
+    }
+    return distanceUnit(vehicle, preferences, latest);
+  }
   function render() {
     const matches = rows.filter(match);
     $('#results').textContent = count(matches.length, 'interval');
@@ -184,6 +197,7 @@ startVehiclePage(async (vehicle, user) => {
   const load = sectionLoader($('#list-status'), 'the service schedule', () => Promise.all([
     read('services'), vehicleSchedules(vehicle.id), read('service-reminders?vehicle_id=' + vehicle.id)
   ]), ([catalog, rules, {data}]) => {
+    latest = data.reminders[0];
     const services = new Map(catalog.data.entries.map(s => [s.id, s]));
     const reminders = new Map(data.reminders.map(r => [r.service_schedule_id, r]));
     rows = rules.map(rule => ({rule, service: services.get(rule.service_id), reminder: reminders.get(rule.id)}));

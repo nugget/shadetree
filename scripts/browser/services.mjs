@@ -113,6 +113,8 @@ await run(async () => {
   await click('#return-schedule');
   await text('#results', '3 intervals');
   await click('#add-rule');
+  await visible(rule + '[open]');
+  await visible(rule + ' [name=distance_unit][value=mi]:checked');
   const option = await evaluate('Array.from(document.querySelector("[name=service_id]").options).find(o => o.text === "Coolant service").value');
   await select('[name=service_id]', option);
   await select('[name=schedule_kind]', 'fixed');
@@ -122,7 +124,7 @@ await run(async () => {
   await fill('[name=interval_distance]', '15000.125');
   await fill('[name=first_distance]', '30000');
   await fill('[name=anchor_on]', '2024-06-01');
-  await select('[name=distance_unit]', 'km');
+  await click('[name=distance_unit][value=km]');
   await evaluate(interceptOnce('/api/v1/service-schedules', {method: 'POST'}));
   await click(rule + ' .primary');
   await text(rule + ' [role=status]', 'Could not confirm');
@@ -141,6 +143,7 @@ await run(async () => {
   await checkPage('narrow schedule');
   await click('#rules details[open] button');
   await visible(rule + '[open]');
+  await visible('[name=distance_unit][value=km]:checked');
   await checkPage('narrow fixed interval');
   await press('Escape', 27);
   await until('!document.querySelector("#edit-rule").open', 'interval dismissed');

@@ -85,9 +85,12 @@ Only enable it if you can share the entire fleet with that audience.
   the vehicle for a spot check or from a job to keep the results with
   the work. **Measure** and **Fillup** start at the time you open
   them. Tap the pencil to correct it or record just the date.
-  You can add your own measurement types.
+  Tap **mi** or **km** beside a distance to match the display. Set
+  a personal default for vehicles without an odometer unit. You can
+  also add your own measurement types.
 - **Check DEF range.** Record a diesel exhaust fluid warning in
-  **Measure**. Add the odometer from the same display and a photo.
+  **Measure**. Add the odometer from the same display to see the
+  estimated limit. You can also attach a photo.
   **Look ahead** can then show whether a trip would reach the
   reported limit, even without a service schedule. The DEF lamp
   keeps the earlier reports when you record a refill.

@@ -73,6 +73,15 @@
   <p role="status" id="overview-status"></p>
   {{template "service-setup"}}
   <p role="status" id="meter-refresh"></p>
+  <template id="wheel-odometer">
+    <fieldset>
+      <label id="wheel-unit-label" for="wheel-reading">Odometer (optional)</label>
+      <div class="distance-input">
+        <input id="wheel-reading" type="number" name="reading" inputmode="decimal" min="0" max="9999999999.9999" step="0.0001">
+        {{template "distance-units" "wheel-unit"}}
+      </div>
+    </fieldset>
+  </template>
   <dialog class="wheel-editor" id="wheel-editor" aria-labelledby="wheel-title">
     <form class="stack">
       <h2 id="wheel-title"></h2>

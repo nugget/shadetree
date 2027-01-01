@@ -395,6 +395,15 @@ day unless the user selects a different offset. Ask which occurrence
 of a repeated hour to use and reject skipped local times. Keep midnight
 distinct from a date without a time.
 
+New distance entries use the vehicle's configured odometer unit, then
+the account's [distance preference](#personal-preferences), then the unit
+from `latest_odometer`. If all three are missing, require a choice only
+when recording a distance. The **mi** and **km** controls label the
+entered number without converting it. Each DEF range and its matching
+odometer can use different units. A service interval shares one unit
+across its first and repeating limits. Keep the original units when
+correcting readings, editing intervals or restoring drafts.
+
 Once the browser identifies the vehicle, the overview, activity, logbook
 and fuel summary load independently. The file list loads when the user
 opens **Files** (`#originals`). Uploads refresh it only while that view
@@ -462,7 +471,7 @@ labels start hidden. An explicit choice applies at every width and
 updates other open tabs. The browser profile shares both settings across
 accounts on this origin. Neither contains vehicle or account data.
 Only an explicit adjustment writes a key.
-Vehicle order and account appearance remain [personal preferences](#personal-preferences).
+Vehicle order, appearance and distance units are [personal preferences](#personal-preferences).
 
 The profile menu opens two groups of settings. Each section has its own URL.
 On wide screens the selected row joins the section pane. Opening a group
@@ -477,7 +486,7 @@ when the order changes. The engine outline has no data source yet.
 
 | Group | Section paths |
 | --- | --- |
-| Personal settings · `/app/preferences` | `/profile`, `/appearance`, `/vehicles`, `/security` |
+| Personal settings · `/app/preferences` | `/profile`, `/appearance`, `/units`, `/vehicles`, `/security` |
 | Site settings · `/app/settings` (administrators) | `/identity`, `/contact`, `/defaults`, `/accounts` |
 
 Append the section path to its group path. Accounts are at
@@ -626,6 +635,8 @@ takes the account ID only from the authenticated request.
 
 - `appearance` accepts `light`, `dark` or `system`. In system mode each
   device follows its own appearance setting.
+- `distance_unit` accepts `mi` or `km`. **Automatic** resets the preference
+  with `null`. The response omits the key when no unit is set.
 - `vehicle_sort` accepts `alphabetical`, `recent` or `custom`. The fleet API
   always returns display name and ID order. Apply the choice in the client.
 - `vehicle_order` holds the complete custom sequence of unique, nonzero
@@ -1374,8 +1385,8 @@ limits that choice to the day. GPS supplies no zone. Inspecting a time
 without changing it preserves the source and precision. A location
 request or history response must not replace a later user choice.
 
-The browser uses the vehicle's expected odometer unit first, then the
-most recent linked reading. Pump units and currency come from recent
+Fillups use the same distance defaults as measurements. A late odometer
+lookup preserves a manual choice. Pump units and currency come from recent
 purchases when available. Suggestions for station and grade require a tap.
 Nearby history and the position overlay use the latest 50 purchases. The
 browser ignores known accuracy radii over 100 m for nearby matches.

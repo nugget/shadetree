@@ -302,7 +302,7 @@ export function fitment(container, vehicle, unit, configuration, editor) {
       const button = element('button', title, style);
       button.dataset.operation = emptySet ? 'setup' : operation;
       button.setAttribute('aria-haspopup', 'dialog');
-      button.onclick = () => editor({operation, title, wheels, fitted, installed, name, candidates, path, version, unit, emptySet});
+      button.onclick = () => editor({operation, title, wheels, fitted, installed, name, candidates, path, version, emptySet});
       return button;
     }
     const edit = !configuration && editor && action;

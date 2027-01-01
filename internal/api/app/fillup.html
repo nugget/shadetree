@@ -24,18 +24,20 @@
         </div>
         <div class="panel stack instruments">
           <div class="pair">
-            <label>Odometer
-              <span class="measure">
+            <div>
+              <label id="unit-label" for="reading">Odometer</label>
+              <div class="distance-input">
                 <input type="number" name="reading" id="reading" enterkeyhint="done" inputmode="decimal" min="0" max="9999999999.9999" step="0.0001" aria-describedby="baseline trip-alert">
-                <span id="distance-unit"></span>
-              </span>
-            </label>
+                {{template "distance-units" "unit"}}
+              </div>
+            </div>
             <div class="trip">
               <label for="trip">Trip</label>
               <output id="trip" for="reading">—</output>
             </div>
           </div>
           <div id="baseline">
+            <div id="unit-lookup"><small id="unit-status" role="status"></small></div>
             <small id="history-status" role="status"></small>
             <small id="trip-baseline"></small>
           </div>
@@ -141,19 +143,14 @@
             <summary>Units, notes &amp; more</summary>
             <div class="stack">
               <div class="pair">
-                <label>Distance<select name="unit">
-                  <option value="">Choose…</option>
-                  <option value="mi">mi</option>
-                  <option value="km">km</option>
-                </select></label>
                 <label>Pump unit<select name="volume_unit" required>
                   <option value="">Choose…</option>
                   <option value="gal_us">US gal</option>
                   <option value="L">Litres</option>
                   <option value="gal_imperial">Imp gal</option>
                 </select></label>
+                <label>Currency<input name="currency" placeholder="Unknown" maxlength="3" pattern="[a-zA-Z]{3}" autocapitalize="characters" spellcheck="false"></label>
               </div>
-              <label>Currency<input name="currency" placeholder="Unknown" maxlength="3" pattern="[a-zA-Z]{3}" autocapitalize="characters" spellcheck="false"></label>
               <label>Notes<textarea name="notes" rows="3"></textarea></label>
               <label class="choice"><input type="checkbox" name="fuel_economy_reset">Break in fuel history</label>
               <small>Check if one or more fillups are missing before this one.</small>

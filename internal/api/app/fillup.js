@@ -1,8 +1,9 @@
 import {onSave, runSave} from './forms.js';
 import {cameraAction, fillupLabel, keepDraft, linkToFillup, photoDialog} from './capture.js';
+import {distanceUnit, setDistanceUnit} from './distance.js';
 import {count as formatCount} from './format.js';
 import {startVehiclePage} from './vehicles.js';
-import {canEdit, $, Notice, plainClick, report, request, setStatus} from './shell.js';
+import {canEdit, $, Notice, plainClick, read, report, request, sectionLoader, setStatus} from './shell.js';
 import {describeFill, fuelSummary} from './fuel.js';
 import {openDraft} from './fill-draft.js';
 import {now, setupStop} from './fill-stop.js';
@@ -67,11 +68,12 @@ async function submit(draft, save, status) {
   await save(null);
 }
 
-function restore(fields, draft, vehicle) {
+function restore(fields, draft, defaultUnit) {
   if (draft.values) {
     for (const field of fields) {
       if (!Object.hasOwn(draft.values, field.name)) continue;
       if (field.type === 'checkbox') field.checked = draft.values[field.name];
+      else if (field.type === 'radio') field.checked = draft.values[field.name] === field.value;
       else field.value = draft.values[field.name];
     }
     $('.fill-options').open = draft.expanded;
@@ -88,7 +90,7 @@ function restore(fields, draft, vehicle) {
     if (temperature_c != null) fields.temperature.value = temperature_c;
   } else {
     draft.when = opened;
-    fields.unit.value = vehicle.odometer_unit || '';
+    setDistanceUnit(fields.unit, defaultUnit);
   }
 }
 
@@ -149,7 +151,7 @@ function saved(vehicle, draft) {
   $('#return-fillup').focus();
 }
 
-startVehiclePage(async (vehicle, user) => {
+startVehiclePage(async (vehicle, user, preferences) => {
   if (!canEdit(user.role)) throw new Notice('Only members and administrators can log fillups.');
   const form = $('#fillup');
   const fields = form.elements;
@@ -165,7 +167,7 @@ startVehiclePage(async (vehicle, user) => {
   let history;
   const edited = new Set();
   if (!form.isConnected) return;
-  restore(fields, draft, vehicle);
+  restore(fields, draft, distanceUnit(vehicle, preferences));
   const leave = returnFromFillup();
   form.hidden = false;
 
@@ -190,6 +192,7 @@ startVehiclePage(async (vehicle, user) => {
   function snapshot() {
     draft.values = {};
     for (const field of fields) {
+      if (field.type === 'radio' && !field.checked) continue;
       if (field.name) draft.values[field.name] = field.type === 'checkbox' ? field.checked : field.value;
     }
     draft.expanded = $('.fill-options').open;
@@ -232,6 +235,17 @@ startVehiclePage(async (vehicle, user) => {
     target.scrollIntoView({block: 'center'});
   };
   refresh();
+  // The latest reading can come from a job or a spot check between fills.
+  if (!storage?.draft && !fields.unit.value) {
+    sectionLoader($('#unit-status'), 'odometer unit', () => read('vehicles/' + vehicle.id + '/overview'), ({data}) => {
+      if (data.unit && !form.inert && !draft.submission && !edited.has('unit')) {
+        setDistanceUnit(fields.unit, distanceUnit(vehicle, preferences, data));
+        if (latest) changed();
+        else refresh();
+      }
+      return fields.reading;
+    })();
+  }
   // The operator can start typing while history is in flight. A late
   // default must never replace a choice, including a cleared currency.
   fuelSummary(vehicle.id, fills => {
@@ -243,11 +257,8 @@ startVehiclePage(async (vehicle, user) => {
     if (fills && !storage?.draft) {
       if (!edited.has('volume_unit')) fields.volume_unit.value = recent[0]?.volume_unit || '';
       if (!edited.has('currency')) fields.currency.value = recent.find(fill => fill.currency)?.currency || '';
-      if (!fields.unit.value && !edited.has('unit')) {
-        fields.unit.value = recent.find(fill => fill.odometer_reading)?.odometer_reading.unit || '';
-      }
     }
-    if (!fields.volume_unit.value || (fields.reading.value && !fields.unit.value)) $('.fill-options').open = true;
+    if (!fields.volume_unit.value) $('.fill-options').open = true;
     if (fills && latest) changed();
     else refresh();
   });
@@ -279,9 +290,9 @@ startVehiclePage(async (vehicle, user) => {
   form.oninput = event => {
     if (!event.target.name) return;
     edited.add(event.target.name);
+    if (event.target.name === 'unit') $('#unit-lookup').hidden = true;
     if (event.target === fields.currency) draft.currencyEdited = true;
     if (event.target === fields.temperature || event.target === fields.temp_unit) deselect(draft, 'temperature');
-    if (history !== undefined && fields.reading.value && !fields.unit.value) $('.fill-options').open = true;
     changed();
   };
   $('#discard-draft').onclick = () => {

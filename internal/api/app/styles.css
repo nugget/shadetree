@@ -279,6 +279,18 @@
     padding: .25rem; border-radius: .4375rem; min-height: 2.125rem;
     font-size: clamp(var(--caption), 2vw, var(--small)); font-weight: 475; color: var(--quiet);
   }
+  .distance-input {
+    display: flex; align-items: center; gap: var(--tight); margin-top: var(--tight);
+    padding: .1875rem; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius);
+  }
+  .distance-input:has(> input:focus) { outline: var(--focus); outline-offset: 2px; }
+  .distance-input > input {
+    flex: 1; appearance: textfield; border: none; outline: none; padding: .375rem .625rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .distance-input > input::-webkit-inner-spin-button { appearance: none; }
+  .distance-units { flex: 0 0 6.125rem; border-radius: .4375rem; }
+  .distance-units label { font-size: var(--small); border-radius: .3125rem; }
   .segments input[type=radio] { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .segments label:has(:checked) {
     background: var(--active); color: var(--ink); font-weight: var(--strong); box-shadow: var(--raised);

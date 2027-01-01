@@ -90,7 +90,7 @@ start(async (user, preferences) => {
     edit.onclick = () => { edit.target = keepDraft() ? '_blank' : '_self'; };
     notes(recentActivity);
   }
-  overview(id, view => dashboard(data, view, user.role, files, recentActivity));
+  overview(id, view => dashboard(data, view, user.role, preferences.data, files, recentActivity));
   recentActivity();
   entries();
   fuelSummary(id);

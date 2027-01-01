@@ -11,7 +11,7 @@ start((user, preferences) => {
     tiles.hidden = true;
     return fleet(user, preferences.data, selection);
   }, (list, selection) => {
-    displayFleet(user, list, selection);
+    displayFleet(user, preferences.data, list, selection);
     tiles.hidden = false;
     return tiles.querySelector('a') || menu;
   });

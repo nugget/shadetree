@@ -1,4 +1,4 @@
-import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, phone, press, run, selector,
+import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, origin, phone, press, run, selector,
   text, touch, visible} from './driver.mjs';
 
 async function choose(css, label) {
@@ -356,6 +356,21 @@ async function recordDEF() {
   }
   await input('#def-value', '500');
   await input('#def-odometer', '12500');
+  await text('#def-hint', 'Estimated limit · 13,000 mi');
+  const kilometers = '[name=def-unit][value=km]';
+  await touch('touchStart', kilometers);
+  await touch('touchEnd');
+  await text('#def-hint', '12,810.6856 mi');
+  await visible('[name=def-odometer-unit][value=mi]:checked');
+  await click('[name=def-odometer-unit][value=km]');
+  await text('#def-hint', '13,000 km');
+  await evaluate(selector(kilometers) + '.focus()');
+  await press('ArrowLeft', 37);
+  await text('#def-hint', '13,304.672 km');
+  await click('[name=def-odometer-unit][value=mi]');
+  await text('#def-hint', '13,000 mi');
+  if (!await evaluate(`document.querySelector('#def-value').value === '500' &&
+    document.querySelector('#def-odometer').value === '12500'`)) throw new Error('Changing units converted the reading');
   await evaluate(`(async () => {
     const image = await new Promise(resolve => document.createElement('canvas').toBlob(resolve));
     const transfer = new DataTransfer();
@@ -430,6 +445,11 @@ async function defWarning() {
   await click('#record-def');
   await visible('#def-odometer');
   if (await evaluate(selector('#def-odometer') + '.value')) throw new Error('DEF prefilled an unobserved odometer');
+  await choose('#def-report', 'Low level');
+  await input('#def-value', '60');
+  await text('#def-hint', 'no distance estimate');
+  if (await evaluate(selector('[name=def-unit]') + '.getClientRects().length')) throw new Error('Percentage has distance units');
+  await choose('#def-report', 'Distance to empty');
   await input('#def-value', '0');
   await click('#save-measurement');
   await text('#subject', 'Distance estimate unavailable');
@@ -446,7 +466,7 @@ async function defWarning() {
   await open('Diesel exhaust fluid (DEF)');
   await choose('#def-report', 'Distance to restriction');
   await input('#def-value', '100.50');
-  await choose('#def-unit', 'Kilometers');
+  await click('[name=def-unit][value=km]');
   await input('#def-odometer', '12625');
   await click('#measurement-time');
   await input('#edit-time [name=day]', '2025-12-06');
@@ -468,6 +488,23 @@ async function defWarning() {
   })`)) throw new Error('Job DEF report lost its unit, time or matching odometer');
 }
 
+async function firstDistance() {
+  const id = await evaluate(`import('/app/shell.js').then(({creator}) => creator('vehicles')({display_name:'New van'}))`);
+  await navigate(origin + '/app/vehicle/' + id);
+  await text('#vehicle', 'New van');
+  await open('Diesel exhaust fluid (DEF)');
+  if (await evaluate(`!!document.querySelector('#measure-def input:checked')`)) throw new Error('Guessed a distance unit');
+  await input('#def-value', '500');
+  await click('#save-measurement');
+  await visible('[name=def-unit]:invalid');
+  await click('[name=def-unit][value=km]');
+  await click('#save-measurement');
+  await visible('a.lamp[data-key=def][data-state=open]');
+  await click('a.lamp[data-key=def]');
+  await text('#subject', '500 km');
+  await text('#subject', 'Distance estimate unavailable');
+}
+
 await run(async () => {
   await call('Emulation.setTimezoneOverride', {timezoneId: 'America/Chicago'});
   await coupe();
@@ -476,4 +513,5 @@ await run(async () => {
   await jobReadings();
   await correctReading();
   await defWarning();
+  await firstDistance();
 });

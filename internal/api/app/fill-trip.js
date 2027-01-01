@@ -43,7 +43,7 @@ export function tripCheck(recent, date, unit, value, gap, typing = false) {
   const last = ordered[0];
   if (!last) return {baseline: 'Previous fillups have no clear order.'};
   const previous = reading(last, unit);
-  if (previous == null) return {baseline: unit ? 'No matching odometer at the previous fillup.' : 'Choose a distance unit below.'};
+  if (previous == null) return {baseline: unit ? 'No matching odometer at the previous fillup.' : 'Choose mi or km beside the odometer.'};
   const format = value => quantity(value, unit);
   const median = typical(ordered, unit);
   const baseline = 'Last fill ' + format(previous) + (median ? ' · Typical trip ' + format(median) : ' · ' + calendar(last.filled_on));

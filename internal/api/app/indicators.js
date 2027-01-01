@@ -120,13 +120,18 @@ function displayDistance(value, unit) {
   return amount > 0 && amount < 0.0001 ? '<' + quantity(0.0001, unit) : quantity(amount, unit);
 }
 
+// The entry preview and the lamp use the same limit in the odometer's unit.
+export function defLimit(report) {
+  const start = distance(report.reading, report.unit);
+  const limit = start + distance(report.value, report.reported_unit);
+  return {start, limit, endpoint: displayDistance(limit, report.unit)};
+}
+
 function defEstimate(view, travel) {
   const report = view.def_report;
   if (!['empty', 'restriction'].includes(report.kind)) return {reason: 'The vehicle did not report a distance.'};
   if (report.reading == null) return {reason: 'This report has no matching odometer reading.'};
-  const start = distance(report.reading, report.unit);
-  const limit = start + distance(report.value, report.reported_unit);
-  const endpoint = displayDistance(limit, report.unit);
+  const {start, limit, endpoint} = defLimit(report);
   if (view.reading == null || view.observed_on < report.observed_on) return {endpoint, reason: 'No clear current odometer reading.'};
   const current = distance(view.reading, view.unit);
   if (current < start) return {endpoint, reason: 'The current odometer is below the reading at the warning.'};

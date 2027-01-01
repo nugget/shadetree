@@ -232,6 +232,11 @@ commit messages, pull requests, issues, and release notes.
   `app/timestamp.js` for Measure and Fillup. Keep the device time
   captured on opening through retries. Clear the clock on a day change.
   Keep date-only observations distinct from midnight.
+  Pair distance inputs with the `distance-units` template and use
+  `distanceUnit` in `app/distance.js` for new values. Prefer the vehicle's
+  odometer unit, then the account preference, then the current reading.
+  Leave unknown units unselected. Preserve saved and draft units. Changing
+  a unit leaves the entered number alone.
   Render only public identity in embedded browser pages. Load private data
   through the protected API with the session ID discovered for that page.
   Stop pending work on a session change. Never replay it under a new login.

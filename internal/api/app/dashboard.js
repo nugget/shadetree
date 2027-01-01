@@ -110,7 +110,7 @@ function showSquawks(squawks) {
   reports.scrollIntoView({block: 'nearest'});
 }
 
-export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
+export function dashboard(vehicle, view, role, preferences, loadFiles, recentActivity) {
   const jobs = workQueue(vehicle, view, role);
   const panel = $('#lamps');
   const toggle = $('#look-ahead');
@@ -175,7 +175,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     }
     reloadMeter();
   }
-  const editor = canEdit(role) && wheelEditor(view, () => {
+  const editor = canEdit(role) && wheelEditor(vehicle, view, preferences, () => {
     refreshWheelNames();
     meterChanged();
   });
@@ -357,11 +357,11 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   overview.onclick = follow;
   let measure;
   if (canEdit(role)) {
-    measure = measurementEditor(vehicle, {view, saved({reading, def}) {
+    measure = measurementEditor(vehicle, {preferences, view, saved({reading, def}) {
       if (reading || def) meterChanged();
       else recentActivity();
     }});
-    serviceSetup(vehicle, view, () => selection, () => {
+    serviceSetup(vehicle, view, preferences, () => selection, () => {
       reveal(false);
       toggle.disabled = true;
       load();

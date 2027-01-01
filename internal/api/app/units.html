@@ -1,0 +1,15 @@
+{{define "module"}}<script type="module" src="/app/units.js"></script>{{end}}
+{{define "section"}}
+<section class="stack">
+  <h2>Units</h2>
+  <p class="muted">The vehicle’s odometer setting comes first. Choose a distance unit for vehicles without one.</p>
+  <fieldset class="segments" id="units">
+    <legend class="sr-only">Distance unit</legend>
+    <label><input type="radio" name="distance_unit" value="">Automatic</label>
+    <label><input type="radio" name="distance_unit" value="mi" aria-label="mi (miles)">mi</label>
+    <label><input type="radio" name="distance_unit" value="km" aria-label="km (kilometers)">km</label>
+  </fieldset>
+  <p class="muted">Automatic uses the latest odometer reading when available.</p>
+  <p id="units-status" role="status"></p>
+</section>
+{{end}}

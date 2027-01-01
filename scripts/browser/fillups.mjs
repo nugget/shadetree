@@ -75,6 +75,7 @@ async function checkFuelHistory() {
   await visible('#fillup');
   await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
   await text('#baseline', 'Checking recent');
+  await visible('#fillup [name=unit][value=mi]:checked');
   await input('#reading', '12250');
   await click('.fill-options summary');
   await input('[name=currency]', 'CAD');
@@ -342,6 +343,7 @@ async function checkPhotoDraft() {
   if (!await evaluate(`document.querySelectorAll('#metadata :checked').length === 3 &&
       document.querySelector('#when time').dateTime === '2026-01-02T23:12:04-06:00' &&
       document.querySelector('[name=reading]').value === '0' &&
+      document.querySelector('#fillup').elements.unit.value === 'mi' &&
       document.querySelectorAll('#photos button').length === 4`)) throw new Error('Wrong fillup draft or photo choices');
   await click('#close-photo');
   for (let i = 4; i > 2; i--) {
@@ -379,24 +381,38 @@ async function checkPhotoAfterFillup() {
 async function checkFuelEntry() {
   await visible('#log-fillup');
   const vehicle = await evaluate('location.pathname');
+  const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: interceptOnce('/overview', {hold: true, fail: false})
+  });
   await touch('touchStart', '#log-fillup');
   await touch('touchEnd');
   await visible('#fillup');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
+  await text('#unit-status', 'Checking');
   await text('#pump-unit', 'US gal');
   if (!await evaluate(`(() => {
     const f = document.querySelector('#fillup').elements;
     return Math.abs(Date.now() - Date.parse(document.querySelector('#when time').dateTime)) < 60000 &&
       !document.querySelector('.fill-options').open && !f.volume.value && !f.reading.value && !f.cost.value &&
-      f.volume_unit.value === 'gal_us' && f.currency.value === 'USD' && f.unit.value === 'mi';
+      f.volume_unit.value === 'gal_us' && f.currency.value === 'USD' && !f.unit.value && f.unit[0].checkValidity();
   })()`)) throw new Error('Unexpected prior fill defaults');
+  await input('[name=reading]', '12228');
+  await visible('#fillup [name=unit]:invalid');
+  await touch('touchStart', '#fillup [name=unit][value=km]');
+  await touch('touchEnd');
+  await text('#trip-alert', 'Below the previous');
+  await evaluate('window.releaseRequest()');
+  await until(selector('#unit-status') + '.parentElement.hidden', 'odometer lookup');
+  await visible('#fillup [name=unit][value=km]:checked');
+  await click('#fillup [name=unit][value=mi]');
+  if (await evaluate(selector('#reading') + '.value') !== '12228') throw new Error('Unit switch changed the entered reading');
+  await text('#trip', '228 mi');
+  await text('#baseline', '200 mi');
   await checkPage('phone log fillup');
   if (!await evaluate(`['#camera','#library','#here'].every(css =>
     document.querySelector(css).getBoundingClientRect().bottom < innerHeight / 2 + 20)`)) {
     throw new Error('Quick actions are out of reach before filling');
   }
-  await input('[name=reading]', '12228');
-  await text('#trip', '228 mi');
-  await text('#baseline', '200 mi');
   // Tap from the initial viewport. Forcing the already visible grade to
   // the center scrolls the back link partway behind the sticky header.
   await touch('touchStart', '#grade-hint');
@@ -425,7 +441,7 @@ async function checkFuelEntry() {
   await input('[name=volume_unit]', 'L');
   await input('[name=cost]', '0');
   await input('[name=currency]', 'cad');
-  await input('[name=unit]', 'km');
+  await click('#fillup [name=unit][value=km]');
   await click('[name=partial]');
   // Return from the totals to the stop before opening its fields. Otherwise
   // focusing a field mid-scroll can strand a button under the fixed header.
@@ -457,6 +473,9 @@ async function checkFuelEntry() {
   await visible('#fillup');
   if (await evaluate(selector('#cancel-fillup') + '.pathname') !== vehicle) throw new Error('Direct fillup lost the vehicle fallback');
   await text('#fillup [type=submit]', 'Retry save');
+  if (!await evaluate('!!document.querySelector("#fillup [name=unit][value=km]:checked:disabled")')) {
+    throw new Error('Restored retry changed or unlocked the odometer unit');
+  }
   await click('#log-fillup');
   await visible('#fillup [type=submit]:focus');
   if (!await evaluate(selector('#take-photo') + '.disabled')) throw new Error('Restored retry allowed new photos');

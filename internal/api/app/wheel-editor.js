@@ -1,3 +1,4 @@
+import {distanceUnit, setDistanceUnit} from './distance.js';
 import {count} from './format.js';
 import {onSave} from './forms.js';
 import {$, element, Notice, pageSignal, request, setStatus} from './shell.js';
@@ -258,8 +259,8 @@ function tireFields(parent, operation, wheels) {
   };
 }
 
-function operationFields(parent, selection, today) {
-  const {operation, wheels, fitted, name, unit, emptySet} = selection;
+function operationFields(parent, selection, today, unit) {
+  const {operation, wheels, fitted, name, emptySet} = selection;
   const create = operation === 'create';
   const install = operation === 'install';
   const replace = operation === 'replace';
@@ -290,21 +291,17 @@ function operationFields(parent, selection, today) {
   day.type = 'date';
   day.required = true;
   day.value = create ? '' : today;
-  const reading = field(checkpoint, 'reading', 'Odometer (optional)');
-  reading.type = 'number';
-  reading.min = '0';
-  reading.max = '9999999999.9999';
-  reading.step = '0.0001';
-  reading.inputMode = 'decimal';
-  const units = field(checkpoint, 'unit', 'Odometer unit', {mi: 'mi', km: 'km'});
-  units.value = unit;
+  const meter = $('#wheel-odometer').content.firstElementChild.cloneNode(true);
+  checkpoint.append(meter);
+  const reading = meter.form.elements.reading;
+  const units = meter.form.elements['wheel-unit'];
+  setDistanceUnit(units, unit);
   function update() {
     const onVehicle = install || remove || replace && !storedReplacement || set && set.installed();
     if (set) set.update();
     if (tires) tires.update();
     show(day, onVehicle || dismount || storedReplacement);
-    show(reading, onVehicle);
-    show(units, onVehicle);
+    meter.hidden = meter.disabled = !onVehicle;
     checkpoint.hidden = day.disabled;
   }
   parent.onchange = update;
@@ -321,7 +318,8 @@ function operationFields(parent, selection, today) {
     }
     if (retire?.checked) value.retire = true;
     if (!day.disabled) value.performed_on = day.value;
-    if (!reading.disabled && reading.value) {
+    if (!meter.disabled && reading.value) {
+      if (!units.value) throw new Notice('Choose mi or km for the odometer.');
       value.reading = reading.valueAsNumber;
       value.unit = units.value;
     }
@@ -331,7 +329,7 @@ function operationFields(parent, selection, today) {
 
 // Keep the dialog outside replaceable lamp content. A delayed refresh or
 // navigation cannot change the version or receipt of an uncertain save.
-export function wheelEditor(view, refresh) {
+export function wheelEditor(vehicle, view, preferences, refresh) {
   const dialog = $('#wheel-editor');
   const form = dialog.querySelector('form');
   const fields = form.querySelector('fieldset');
@@ -377,7 +375,8 @@ export function wheelEditor(view, refresh) {
       const submitLabel = selection.operation === 'install' ? (selection.fitted.length ? 'Record swap' : 'Install wheels') : 'Save';
       submit.textContent = submitLabel;
       $('#wheel-title').textContent = selection.title;
-      draft = {...selection, submitLabel, value: operationFields(fields, selection, view.as_of)};
+      const unit = distanceUnit(vehicle, preferences, view);
+      draft = {...selection, submitLabel, value: operationFields(fields, selection, view.as_of, unit)};
     }
     dialog.showModal();
   };

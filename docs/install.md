@@ -596,6 +596,12 @@ Tap to center a subject, drag the image or use the arrow keys. Adjust
 restores the initial zoom. The browser converts the crop to PNG locally.
 If a phone photo won't open, export a JPEG and choose that copy.
 
+Under **Personal settings → Units**, choose **mi** or **km** for vehicles
+without a configured odometer unit. **Automatic** uses the latest clear
+odometer reading on those vehicles. If there’s no reading, choose a unit
+when you enter a distance. Switching units leaves the number you typed
+unchanged. Your preference follows your account across devices.
+
 **Vehicle order** controls both the picker and the fleet. Choose
 **Alphabetical**, **Recent** or **Custom**. The mode and custom order
 follow your account. **Recent** uses the vehicles you opened in this
@@ -648,9 +654,10 @@ zone menu. **Use now** updates the date and time to the present.
 - **Diesel exhaust fluid (DEF)** records a dashboard warning. Choose
   **Distance to empty** or **Distance to restriction** to match the
   message. Enter the range and the **Odometer** shown at the same time.
-  Check both units. You can add a dashboard photo. On a job the
-  odometer stays with the measurement and leaves both job checkpoints
-  alone.
+  Choose **mi** or **km** separately for each. The estimated limit
+  appears in the odometer’s unit. You can add a dashboard photo.
+  On a job the odometer stays with the measurement and leaves both job
+  checkpoints alone.
 - **Brake pad thickness** requires all four wheels. Tap a gauge size
   in millimeters to fill the highlighted position and advance to the
   next empty one. The colors match the Lisle 81850 blades. You can
@@ -1058,9 +1065,10 @@ time you opened the page in the device's time zone. Tap the pencil
 beside the time to edit it, just as in **Measure**. Changing the day
 clears the clock so an older receipt can have just a date.
 
-Enter the odometer. **Trip** shows the distance from the preceding
-fillup when the readings are comparable. Check an unusual distance
-before saving. You can still record a short trip or a gap in history.
+Enter the odometer and check **mi** or **km** beside it. **Trip** shows
+the distance from the preceding fillup when the readings are comparable.
+Check an unusual distance before saving. You can still record a short
+trip or a gap in history.
 
 If the form cannot check recent fillups, choose **Retry** below the
 odometer or enter the units and amounts manually. You can save without
@@ -1088,7 +1096,7 @@ While the pump runs, tap a suggestion or enter a grade, station or
 temperature. Once it stops, enter the volume and optional total.
 Compare the calculated unit price with the pump. Check **Partial fill**
 if you left space in the tank. Expand **Units, notes & more** to change
-the units or currency, mark a gap or add notes.
+the pump unit or currency, mark a gap or add notes.
 
 The strip at the bottom holds pump, receipt and other photos of the
 stop. The four spaces expand as you add more. Tap a thumbnail to

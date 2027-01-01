@@ -92,7 +92,7 @@
   .wheel-editor { width: min(41rem, calc(100% - 1.5rem)); }
   .wheel-editor .fields { gap: var(--gap); }
   @media (min-width: 38rem) {
-    .wheel-checkpoint:has(label:last-child:not([hidden])) { grid-template-columns: 1fr 1fr 7.5rem; }
+    .wheel-checkpoint:has(> fieldset:not([hidden])) { grid-template-columns: 1fr 1.5fr; }
   }
   .rim-dimensions { display: grid; gap: var(--gap); grid-template-columns: repeat(3, 1fr); align-items: end; }
   .rim-dimensions legend { font-size: var(--label); font-weight: var(--strong); margin-bottom: var(--gap); }

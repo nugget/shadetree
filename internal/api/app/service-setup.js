@@ -1,9 +1,10 @@
+import {distanceUnit, setDistanceUnit} from './distance.js';
 import {onSave} from './forms.js';
 import {labels} from './indicators.js';
 import {saveEdit, serviceDraft, symbolInput, vehicleSchedules} from './service-editor.js';
 import {$, Notice, pageSignal, read, sectionLoader, setStatus} from './shell.js';
 
-export function serviceSetup(vehicle, view, selection, refresh) {
+export function serviceSetup(vehicle, view, preferences, selection, refresh) {
   const dialog = $('#service-setup');
   $('#setup-schedule').href = '/app/vehicle/' + vehicle.id + '/schedule';
   const choice = $('#service-choice');
@@ -61,7 +62,7 @@ export function serviceSetup(vehicle, view, selection, refresh) {
     $('#interval-heading').textContent = 'Owner interval · ' + vehicle.display_name;
     fields.months.value = interval?.data.interval_months ?? '';
     fields.distance.value = interval?.data.interval_distance ?? '';
-    fields.unit.value = interval?.data.distance_unit || view.unit || vehicle.odometer_unit || 'mi';
+    setDistanceUnit(fields.unit, interval?.data.distance_unit || distanceUnit(vehicle, preferences, view));
     fields.enabled.checked = interval?.data.enabled ?? true;
     schedule.querySelector('button').textContent = interval ? 'Save interval' : 'Add owner interval';
     if (interval === null) setStatus(message, 'This service has multiple or special owner intervals. Edit them on the service schedule.');
@@ -113,6 +114,7 @@ export function serviceSetup(vehicle, view, selection, refresh) {
       service_id: choice.value, vehicle_id: vehicle.id, source: 'owner', schedule_kind: 'rolling'
     };
     if (!fields.months.value && !fields.distance.value) throw new Notice('Enter at least one limit.');
+    if (fields.distance.value && !fields.unit.value) throw new Notice('Choose mi or km for the distance.');
     value.interval_months = fields.months.value ? fields.months.valueAsNumber : undefined;
     value.interval_distance = fields.distance.value ? fields.distance.valueAsNumber : undefined;
     value.distance_unit = fields.distance.value ? fields.unit.value : undefined;

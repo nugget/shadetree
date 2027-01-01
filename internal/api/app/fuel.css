@@ -48,7 +48,7 @@
   .fill-options .stack { padding-block: var(--gap) var(--tight); }
   .fillup small[role=status] { font-size: var(--small); }
   .fillup .choice { align-items: center; }
-  .fillup .panel:has(.trip) .pair { grid-template-columns: 1.15fr 1fr; }
+  .instruments .pair:has(.trip) { grid-template-columns: 1fr 28%; }
   .fillup .measure:focus-within { border-color: transparent; }
   .discard-draft { margin-left: auto; padding: var(--tight); border-color: transparent; background: transparent; color: var(--quiet); font-size: var(--small); }
 
@@ -173,6 +173,7 @@
     .fillup .panel { padding: var(--gap); }
     .fillup .panel.stack { gap: .625rem; }
     .hint { max-width: 8.5rem; }
+    .fillup .timestamp-row { margin-block: -.375rem; }
     .fillup .timestamp { font-size: var(--meta-size); }
     .measure { padding-inline: .375rem; }
     .measure span { font-size: var(--caption); }
@@ -182,6 +183,9 @@
     .fillup .primary { flex: 1 0 auto; }
   }
   @media (max-width: 22rem) {
+    .instruments .pair:has(.trip) { grid-template-columns: 1fr; }
+    .trip { display: flex; justify-content: space-between; align-items: center; gap: var(--gap); }
+    .trip output { margin-top: 0; line-height: 1.25; }
     .hint { max-width: 7rem; }
     .fuel-summary .button .icon { display: none; }
     .fuel-stats dd, .fill-row > :nth-child(5) { font-size: var(--meta-size); }

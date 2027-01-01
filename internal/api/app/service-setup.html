@@ -18,8 +18,13 @@
       <p class="muted">This interval applies only to this vehicle. The first limit reached turns the lamp on. Without a credited visit the deadline stays unknown.</p>
       <div class="interval-fields">
         <label>Months<input name="months" type="number" min="1" max="2147483647" step="1"></label>
-        <label>Distance<input name="distance" type="number" min="0.0001" max="9999999999.9999" step="0.0001"></label>
-        <label>Unit<select name="unit"><option>mi</option><option>km</option></select></label>
+        <div>
+          <label id="unit-label" for="interval-distance">Distance</label>
+          <div class="distance-input">
+            <input id="interval-distance" name="distance" type="number" inputmode="decimal" min="0.0001" max="9999999999.9999" step="0.0001">
+            {{template "distance-units" "unit"}}
+          </div>
+        </div>
       </div>
       <div class="actions">
         <label class="choice"><input type="checkbox" name="enabled" checked>Enabled</label>

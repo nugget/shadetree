@@ -145,7 +145,7 @@ function fillupAction(user, vehicle) {
   });
 }
 
-export function captureActions(user, {vehicle, choices, suggested}) {
+export function captureActions(user, preferences, {vehicle, choices, suggested}) {
   if (!canEdit(user.role) || pageSignal.aborted) return;
   const group = $('#capture');
   if (!vehicle) {
@@ -165,6 +165,6 @@ export function captureActions(user, {vehicle, choices, suggested}) {
   // These pages bind the same controls to their own editors and refreshes.
   if ($('#post-update, #upload')) return;
   const choose = vehicle ? null : proceed => chooseVehicle('Record measurement', proceed);
-  measurementEditor(vehicle, {choose});
+  measurementEditor(vehicle, {preferences, choose});
   if (!$('#fillup')) photoDialog(vehicle);
 }

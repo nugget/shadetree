@@ -1,5 +1,6 @@
 import {count} from './format.js';
-import {$, applyAppearance, read, request} from './shell.js';
+import {runSave} from './forms.js';
+import {$, applyAppearance, Notice, read, request, setStatus} from './shell.js';
 import {startWithPicker} from './vehicles.js';
 
 export function accessSummary(browsers, keys) {
@@ -19,6 +20,7 @@ async function access() {
 function summarize(data) {
   const label = value => value[0].toUpperCase() + value.slice(1);
   $('#theme-summary').textContent = label(data.appearance);
+  $('#units-summary').textContent = 'Distance · ' + (data.distance_unit || 'Automatic');
   $('#order-summary').textContent = label(data.vehicle_sort);
 }
 
@@ -43,4 +45,32 @@ export async function savePreferences(version, value) {
   summarize(preferences.data);
   applyAppearance(preferences.data.appearance);
   return preferences;
+}
+
+// Keep the same preferences object as the header so the next capture
+// on this page uses the choice confirmed by the server.
+export function preferenceChoice(selector, message) {
+  startPersonal((user, preferences) => {
+    const menu = $(selector);
+    const status = $(selector + '-status');
+    function render() {
+      for (const input of menu.elements) input.checked = input.value === (preferences.data[input.name] ?? '');
+    }
+    render();
+    menu.onchange = event => runSave(menu, status, async () => {
+      const {name, value} = event.target;
+      try {
+        const saved = await savePreferences(preferences.version, {[name]: value || null});
+        preferences.version = saved.version;
+        for (const key of Object.keys(preferences.data)) {
+          if (!Object.hasOwn(saved.data, key)) delete preferences.data[key];
+        }
+        Object.assign(preferences.data, saved.data);
+        if ((saved.data[name] ?? '') !== value) throw new Notice('This setting changed elsewhere. Review the current choice.');
+        setStatus(status, message);
+      } finally {
+        render();
+      }
+    }, event.target);
+  });
 }

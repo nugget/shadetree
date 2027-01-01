@@ -811,6 +811,15 @@ await run(async () => {
   await checkPage('wide settings');
   await checkJoined();
   await checkPictureEditor();
+  // Keep the menu open while the notification icon's allotted width changes.
+  await click('#avatar');
+  await visible('#user-menu:popover-open');
+  for (const width of [1920, 992, 993, desktop.width]) {
+    await call('Emulation.setDeviceMetricsOverride', {...desktop, width});
+    await checkEdge();
+    await checkMenuAlignment();
+  }
+  await press('Escape', 27);
   await section('appearance');
   await checkJoined();
   await click('#appearance input[value=dark]');

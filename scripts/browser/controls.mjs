@@ -62,7 +62,12 @@ export async function checkMenuAlignment() {
     const box = css => document.querySelector(css).getBoundingClientRect();
     const aligned = (a, b) => Math.abs(a - b) < 1;
     if (!aligned(bounds.top, box('.masthead').bottom)) return false;
-    if (menu.id === 'user-menu') return aligned(bounds.right, trigger.right - parseFloat(frame.right));
+    if (menu.id === 'user-menu') {
+      const picture = (button.querySelector('img') || button.querySelector('.avatar')).getBoundingClientRect();
+      const left = trigger.left + parseFloat(frame.left);
+      const right = trigger.right - parseFloat(frame.right);
+      return aligned(bounds.right, right) && aligned(picture.left - left, right - picture.right);
+    }
     const icon = box('#switcher :is(.mark, .thumb)');
     return aligned(bounds.left, trigger.left + parseFloat(frame.left)) &&
       ['.picker-head .mark', '#choices .thumb'].every(css =>

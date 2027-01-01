@@ -370,9 +370,11 @@
   .label-toggle[aria-pressed=true] { background: var(--selected); color: var(--ink); }
   .capture > :hover, .label-toggle:hover { background: var(--highlight); }
   .capture > :focus-visible, .label-toggle:focus-visible { outline-offset: -3px; }
+  /* With only a flex basis, WebKit measures the identity group using the
+     narrower engine icon and takes the difference from the profile button. */
   .notifications {
-    display: grid; place-items: center; flex: 0 0 var(--touch);
-    height: var(--touch); color: var(--line);
+    display: grid; place-items: center; flex: none;
+    width: var(--touch); height: var(--touch); color: var(--line);
   }
   .notifications .icon { width: 1.75rem; height: auto; stroke-width: 2; }
 
@@ -431,7 +433,7 @@
     .toolbar:has(.capture:not([hidden])) .brand strong { display: none; }
     .toolbar:has(.capture:not([hidden])) .brand span { display: block; }
     .capture { grid-auto-columns: 3.75rem; padding-right: .25rem; margin-right: .25rem; }
-    .notifications { flex-basis: 2rem; }
+    .notifications { width: 2rem; }
   }
   @media (max-width: 52rem) {
     :root:has(.capture:not([hidden])) { --bar-height: calc(var(--toolbar-height) + 3rem); }
@@ -459,12 +461,12 @@
     .toolbar .brand strong { display: none; }
     .toolbar .brand span { display: block; }
     .switcher { font-size: var(--small); padding-right: var(--gap); }
-    .notifications { flex-basis: 2rem; }
+    .notifications { width: 2rem; }
   }
   @media (max-width: 22rem) {
     .toolbar { --menu-gap: var(--tight); --menu-indent: .25rem; --thumb-size: 1.75rem; }
     .toolbar .brand { max-width: calc(100vw - 15.75rem); font-size: var(--small); padding: 0; }
-    .notifications { flex-basis: 1.5rem; }
+    .notifications { width: 1.5rem; }
     .notifications .icon { width: 1.375rem; }
     .capture > * { font-size: var(--meta-size); }
   }

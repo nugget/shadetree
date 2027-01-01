@@ -1,4 +1,4 @@
-import {roles} from './format.js';
+import {applyDateTime, roles} from './format.js';
 import {discover, options} from './session.js';
 
 export const $ = selector => document.querySelector(selector);
@@ -182,6 +182,11 @@ export function applyAppearance(value) {
   document.documentElement.style.colorScheme = value === 'system' ? 'light dark' : value;
 }
 
+export function applyPreferences(data) {
+  applyAppearance(data.appearance);
+  applyDateTime(data);
+}
+
 // An explicit choice applies at every width. Only the default follows the
 // viewport, so rotating a phone never changes the saved preference.
 function labelControl() {
@@ -362,7 +367,7 @@ export async function start(show, admin = false) {
         // The initial keeps the profile menu usable if the picture is unavailable.
       });
     }
-    applyAppearance(preferences.data.appearance);
+    applyPreferences(preferences.data);
     if (admin && user.role !== 'admin') throw new Notice('Only administrators can open this page.');
     await show(user, preferences, directory.data.entries);
     if (!lifetime.signal.aborted) $('main').hidden = false;

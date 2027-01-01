@@ -5221,11 +5221,39 @@
               "null"
             ]
           },
+          "date_format": {
+            "description": "Date display. Use iso for 2026-03-14, mdy for 03/14/2026, dmy for 14/03/2026 or dmy_dot for 14.03.2026. Use mdy_text for Mar 14, 2026 or dmy_text for 14 Mar 2026 with month names in the device language. Unset follows the device.",
+            "enum": [
+              "iso",
+              "mdy",
+              "dmy",
+              "dmy_dot",
+              "mdy_text",
+              "dmy_text",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "distance_unit": {
             "description": "Suggested unit for new entries when the vehicle has no configured odometer unit. Omitted when unset.",
             "enum": [
               "mi",
               "km",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "time_format": {
+            "description": "Clock display. Use 12h for 2:05 PM or 24h for 14:05 (hours 00–23). Unset follows the device. The time zone stays the same.",
+            "enum": [
+              "12h",
+              "24h",
               null
             ],
             "type": [
@@ -5275,11 +5303,31 @@
             ],
             "type": "string"
           },
+          "date_format": {
+            "description": "Date display. Use iso for 2026-03-14, mdy for 03/14/2026, dmy for 14/03/2026 or dmy_dot for 14.03.2026. Use mdy_text for Mar 14, 2026 or dmy_text for 14 Mar 2026 with month names in the device language. Unset follows the device.",
+            "enum": [
+              "iso",
+              "mdy",
+              "dmy",
+              "dmy_dot",
+              "mdy_text",
+              "dmy_text"
+            ],
+            "type": "string"
+          },
           "distance_unit": {
             "description": "Suggested unit for new entries when the vehicle has no configured odometer unit. Omitted when unset.",
             "enum": [
               "mi",
               "km"
+            ],
+            "type": "string"
+          },
+          "time_format": {
+            "description": "Clock display. Use 12h for 2:05 PM or 24h for 14:05 (hours 00–23). Unset follows the device. The time zone stays the same.",
+            "enum": [
+              "12h",
+              "24h"
             ],
             "type": "string"
           },
@@ -12389,7 +12437,7 @@
           "My account"
         ],
         "summary": "Read my preferences",
-        "description": "Includes defaults and the complete custom order even when sorting another way. Show only vehicles returned by the fleet list and append unranked vehicles in fleet order. Save the quoted ETag for changes.\n\nMinimum role is **viewer**.",
+        "description": "Includes defaults and the complete custom order even when sorting another way. Absent date_format and time_format fields follow the device. Display choices leave API dates and timestamps unchanged. Show only vehicles returned by the fleet list and append unranked vehicles in fleet order. Save the quoted ETag for changes.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "responses": {
           "200": {
@@ -12469,7 +12517,9 @@
                   "01947b6a-cb00-7000-8000-000000000002",
                   "01947b6a-cb00-7000-8000-000000000001"
                 ],
-                "distance_unit": "km"
+                "distance_unit": "km",
+                "date_format": "iso",
+                "time_format": "24h"
               }
             }
           }

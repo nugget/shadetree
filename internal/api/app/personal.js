@@ -1,6 +1,6 @@
-import {count} from './format.js';
+import {count, dateTimeSummary} from './format.js';
 import {runSave} from './forms.js';
-import {$, applyAppearance, Notice, read, request, setStatus} from './shell.js';
+import {$, applyPreferences, Notice, read, request, setStatus} from './shell.js';
 import {startWithPicker} from './vehicles.js';
 
 export function accessSummary(browsers, keys) {
@@ -20,6 +20,7 @@ async function access() {
 function summarize(data) {
   const label = value => value[0].toUpperCase() + value.slice(1);
   $('#theme-summary').textContent = label(data.appearance);
+  $('#date-time-summary').textContent = dateTimeSummary(data);
   $('#units-summary').textContent = 'Distance · ' + (data.distance_unit || 'Automatic');
   $('#order-summary').textContent = label(data.vehicle_sort);
 }
@@ -42,19 +43,24 @@ export function startPersonal(show) {
 export async function savePreferences(version, value) {
   await request('me/preferences', {method: 'PATCH', version, value});
   const preferences = await read('me/preferences');
+  applyPreferences(preferences.data);
   summarize(preferences.data);
-  applyAppearance(preferences.data.appearance);
   return preferences;
 }
 
 // Keep the same preferences object as the header so the next capture
 // on this page uses the choice confirmed by the server.
-export function preferenceChoice(selector, message) {
+export function preferenceChoice(selector, message, preview) {
   startPersonal((user, preferences) => {
     const menu = $(selector);
     const status = $(selector + '-status');
     function render() {
-      for (const input of menu.elements) input.checked = input.value === (preferences.data[input.name] ?? '');
+      for (const input of menu.querySelectorAll('input, select')) {
+        const value = preferences.data[input.name] ?? '';
+        if (input.type === 'radio') input.checked = input.value === value;
+        else input.value = value;
+      }
+      preview?.();
     }
     render();
     menu.onchange = event => runSave(menu, status, async () => {

@@ -476,7 +476,7 @@ async function checkComponents() {
   })()`)) throw new Error('Segmented controls or SVG sizing depend on the wrong container');
 }
 
-async function checkMeasurementUnit(vehicle, unit) {
+async function openMeasurement(vehicle) {
   await click('#add-measurement');
   await visible('#capture-vehicle[open] #capture-target');
   await evaluate(`{
@@ -485,8 +485,73 @@ async function checkMeasurementUnit(vehicle, unit) {
   }`);
   await click('#capture-vehicle .primary');
   await visible('#measurement-meter');
+}
+
+async function checkMeasurementUnit(vehicle, unit) {
+  await openMeasurement(vehicle);
   await visible('[name="measurement-distance"][value="' + unit + '"]:checked');
   await click('#cancel-measurement');
+}
+
+async function checkDateTime() {
+  const preview = '#date-time-preview';
+  const select = '#date-time select';
+  const choose = async value => {
+    await fill(select, value);
+    await evaluate(selector(select) + '.dispatchEvent(new Event("change", {bubbles: true}))');
+  };
+  await call('Emulation.setLocaleOverride', {locale: 'en-US'});
+  await section('date-time');
+  await checkJoined();
+  await visible('#date-time input[value=""]:checked');
+  await text(preview, 'Mar 14, 2026 · 4:05 PM');
+  await checkPage('date and time settings');
+  await evaluate(interceptOnce('/me/preferences', {method: 'PATCH', hold: true}));
+  await choose('dmy');
+  await visible('#date-time[inert]');
+  await evaluate('window.releaseRequest()');
+  await visible('#date-time-status.error');
+  if (await evaluate(selector(select) + '.value')) throw new Error('Unconfirmed date format remained selected');
+
+  await choose('iso');
+  await text(preview, '2026-03-14 · 4:05 PM');
+  await evaluate('document.querySelector("#date-time input:checked").focus()');
+  await press('ArrowLeft', 37);
+  await text(preview, '2026-03-14 · 16:05');
+  await openMeasurement('Test coupe');
+  await click('#measurement-time');
+  await input('#edit-time [name=day]', '2025-12-06');
+  await input('#edit-time [name=clock]', '00:15');
+  await click('#edit-time .primary');
+  await text('#measurement-time time', '2025-12-06 · 00:15');
+  await visible('#measurement-time time[datetime^="2025-12-06T00:15:00"]');
+  await click('#cancel-measurement');
+
+  await call('Emulation.setLocaleOverride', {locale: 'en-GB'});
+  await section('security');
+  await text('#date-time-summary', 'Year first · 24-hour');
+  if (!await evaluate(`/^\\d{4}-\\d{2}-\\d{2}, \\d{2}:\\d{2}:\\d{2}$/.test(document.querySelector('#browsers time').title)`)) {
+    throw new Error('Account activity did not use the saved formats');
+  }
+  await section('date-time');
+  await text(preview, '2026-03-14 · 16:05');
+  await phone();
+  await checkPage('phone date and time settings');
+  await touch('touchStart', '#date-time input[value="12h"]');
+  await touch('touchEnd');
+  // English locales can differ on padding and the case of the day period.
+  await until(`/^2026-03-14 · 0?4:05\\s*pm$/i.test(${selector(preview)}.textContent)`, '12-hour clock on a UK device');
+  await choose('dmy_dot');
+  await text(preview, '14.03.2026 · ');
+  await click('#date-time input[value=""]');
+  await visible('#date-time:not([inert]) input[value=""]:checked');
+  await text(preview, '14.03.2026 · 16:05');
+  await choose('');
+  await text('#date-time-summary', 'System');
+  await text(preview, '14 Mar 2026 · 16:05');
+  await call('Emulation.setLocaleOverride');
+  await call('Emulation.setDeviceMetricsOverride', desktop);
+  await call('Emulation.setTouchEmulationEnabled', {enabled: false});
 }
 
 async function checkUnits() {
@@ -746,12 +811,22 @@ await run(async () => {
   await checkPage('wide settings');
   await checkJoined();
   await checkPictureEditor();
+  // Keep the menu open while the notification icon's allotted width changes.
+  await click('#avatar');
+  await visible('#user-menu:popover-open');
+  for (const width of [1920, 992, 993, desktop.width]) {
+    await call('Emulation.setDeviceMetricsOverride', {...desktop, width});
+    await checkEdge();
+    await checkMenuAlignment();
+  }
+  await press('Escape', 27);
   await section('appearance');
   await checkJoined();
   await click('#appearance input[value=dark]');
   await text('#theme-summary', 'Dark');
   await until('document.documentElement.style.colorScheme === "dark"', 'dark appearance');
   await checkUnits();
+  await checkDateTime();
   await checkOrder();
   await evaluate("localStorage.removeItem('shadetree.picker.tint')");
   await profile('#logout');

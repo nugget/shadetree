@@ -599,6 +599,13 @@ Tap to center a subject, drag the image or use the arrow keys. Adjust
 restores the initial zoom. The browser converts the crop to PNG locally.
 If a phone photo won't open, export a JPEG and choose that copy.
 
+Under **Personal settings → Date and time**, choose a date format by
+example and a **12-hour** or **24-hour** clock. Each choice saves to
+your account and updates the example. Choose **System** for either
+setting to follow each device. Observations keep their original local
+date and time. Filing times use your browser’s time zone. The browser
+controls the appearance of date and time fields while you edit.
+
 Under **Personal settings → Units**, choose **mi** or **km** for vehicles
 without a configured odometer unit. **Automatic** uses the latest clear
 odometer reading on those vehicles. If there’s no reading, choose a unit

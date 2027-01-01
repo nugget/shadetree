@@ -1,18 +1,75 @@
 // Archive days are already local. Only filing times and account activity
 // follow the browser's time zone.
 const date = options => new Intl.DateTimeFormat(undefined, options);
-const day = date({dateStyle: 'medium', timeZone: 'UTC'});
-const month = {year: 'numeric', month: 'long'};
-const sourceMonth = date({...month, timeZone: 'UTC'});
-const localMonth = date(month);
-const localTime = date({dateStyle: 'medium', timeStyle: 'short'});
-const fullTime = date({dateStyle: 'medium', timeStyle: 'medium'});
-const clock = date({timeStyle: 'short', timeZone: 'UTC'});
-const utcTime = date({dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC'});
+const patterns = {
+  mdy_text: {order: 'Month first', text: true, format: ({month, day, year}) => month + ' ' + day + ', ' + year},
+  dmy_text: {order: 'Day first', text: true, format: ({month, day, year}) => day + ' ' + month + ' ' + year},
+  iso: {order: 'Year first', format: ({month, day, year}) => year + '-' + month + '-' + day},
+  mdy: {order: 'Month first', format: ({month, day, year}) => month + '/' + day + '/' + year},
+  dmy: {order: 'Day first', format: ({month, day, year}) => day + '/' + month + '/' + year},
+  dmy_dot: {order: 'Day first', format: ({month, day, year}) => day + '.' + month + '.' + year}
+};
+const clocks = {
+  '12h': {label: '12-hour', hourCycle: 'h12'},
+  '24h': {label: '24-hour', hourCycle: 'h23'}
+};
 
-export const calendar = value => value ? day.format(new Date(value)) : 'Undated';
-export const instant = value => value ? localTime.format(new Date(value)) : '';
-export const timestamp = value => value ? fullTime.format(new Date(value)) : '';
+// Resolve the day in the intended zone before ordering the fields. A numeric
+// preset has fixed separators and digits regardless of the browser language.
+function dayFormat(pattern, timeZone) {
+  if (!pattern) return date({dateStyle: 'medium', timeZone}).format;
+  const parts = date({timeZone, calendar: 'gregory', numberingSystem: 'latn', year: 'numeric',
+    month: pattern.text ? 'short' : '2-digit', day: pattern.text ? 'numeric' : '2-digit'});
+  return when => pattern.format(Object.fromEntries(parts.formatToParts(when).map(p => [p.type, p.value])));
+}
+
+export function dateExamples(day) {
+  const when = new Date(day);
+  return Object.entries(patterns).map(([key, pattern]) => [key, dayFormat(pattern, 'UTC')(when)]);
+}
+
+export function dateTimeSummary(data) {
+  return [patterns[data.date_format]?.order, clocks[data.time_format]?.label].filter(Boolean).join(' · ') || 'System';
+}
+
+function dateTimeFormats(pattern, hourCycle) {
+  const month = {year: 'numeric', month: 'long', calendar: pattern ? 'gregory' : undefined};
+  const short = {timeStyle: 'short', hourCycle};
+  const full = {timeStyle: 'medium', hourCycle};
+  const named = {hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'longOffset', hourCycle};
+  function combined(time, timeZone) {
+    // Keep the browser's own punctuation when it chooses the date format.
+    if (!pattern) {
+      const day = time.timeZoneName ? {year: 'numeric', month: 'short', day: 'numeric'} : {dateStyle: 'medium'};
+      return date({...day, ...time, timeZone}).format;
+    }
+    const day = dayFormat(pattern, timeZone);
+    const showTime = date({...time, timeZone});
+    return when => day(when) + ', ' + showTime.format(when);
+  }
+  const zones = new Map();
+  return {
+    sourceMonth: date({...month, timeZone: 'UTC'}), localMonth: date(month),
+    day: dayFormat(pattern, 'UTC'), clock: date({...short, timeZone: 'UTC'}).format,
+    local: combined(short), full: combined(full), utc: combined(full, 'UTC'),
+    source(when, zone) {
+      if (!zones.has(zone)) zones.set(zone, combined(named, zone));
+      return zones.get(zone)(when);
+    },
+    recentDay: pattern && dayFormat(pattern), recentClock: date(short).format
+  };
+}
+
+// Every page starts with device defaults, including guest visits.
+const system = dateTimeFormats();
+let display = system;
+export function applyDateTime({date_format, time_format} = {}) {
+  display = date_format || time_format ? dateTimeFormats(patterns[date_format], clocks[time_format]?.hourCycle) : system;
+}
+
+export const calendar = value => value ? display.day(new Date(value)) : 'Undated';
+export const instant = value => value ? display.local(new Date(value)) : '';
+export const timestamp = value => value ? display.full(new Date(value)) : '';
 export const browserZone = () => date().resolvedOptions().timeZone;
 export const timeZones = () => Intl.supportedValuesOf?.('timeZone') || [];
 
@@ -44,20 +101,20 @@ export function vehicleDescriptions(vehicle) {
 }
 
 export function monthHeading(value, filed) {
-  return value ? (filed ? localMonth : sourceMonth).format(new Date(value)) : 'Undated';
+  return value ? (filed ? display.localMonth : display.sourceMonth).format(new Date(value)) : 'Undated';
 }
 
 export function recentTime(value, now = new Date()) {
   const when = new Date(value);
-  const label = when.toDateString() === now.toDateString() ? 'today' : date({
+  const label = when.toDateString() === now.toDateString() ? 'today' : display.recentDay?.(when) ?? date({
     month: 'short', day: 'numeric', year: when.getFullYear() === now.getFullYear() ? undefined : 'numeric'
   }).format(when);
-  return label + ', ' + date({timeStyle: 'short'}).format(when);
+  return label + ', ' + display.recentClock(when);
 }
 
 // An unsaved observation still has its original wall clock and offset.
 export function wallTime(on, at) {
-  return calendar(on) + (at ? ' · ' + clock.format(new Date(at.slice(0, 19) + 'Z')) : '');
+  return calendar(on) + (at ? ' · ' + display.clock(new Date(at.slice(0, 19) + 'Z')) : '');
 }
 
 // Read the UTC components of this shifted date as the source wall clock.
@@ -73,18 +130,17 @@ export function sourceInstant(at, zone) {
   const when = new Date(at);
   const offset = zone || at.match(/[+-]\d\d:\d\d$/)?.[0] || 'UTC';
   if (/^[+-]\d\d:\d\d$/.test(offset)) {
-    return utcTime.format(offsetClock(when, offset)) + ' UTC' + offset;
+    return display.utc(offsetClock(when, offset)) + ' UTC' + offset;
   }
   if (offset !== 'UTC') {
     try {
-      return date({year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
-        second: '2-digit', timeZone: offset, timeZoneName: 'longOffset'}).format(when);
+      return display.source(when, offset);
     } catch (error) {
       // The workshop may know a zone this browser does not support.
       if (!(error instanceof RangeError)) throw error;
     }
   }
-  return utcTime.format(when) + ' UTC';
+  return display.utc(when) + ' UTC';
 }
 
 const decimal = new Intl.NumberFormat(undefined, {maximumFractionDigits: 4});

@@ -1,0 +1,27 @@
+{{define "module"}}<script type="module" src="/app/date-time.js"></script>{{end}}
+{{define "section"}}
+<section class="stack">
+  <h2>Date and time</h2>
+  <div class="stack" id="date-time">
+    <label>Date format
+      <select name="date_format" autocomplete="off">
+        <option value="">System</option>
+      </select>
+    </label>
+    <fieldset class="clock-format">
+      <legend>Time format</legend>
+      <div class="segments">
+        <label><input type="radio" name="time_format" value="">System</label>
+        <label><input type="radio" name="time_format" value="12h">12-hour</label>
+        <label><input type="radio" name="time_format" value="24h">24-hour</label>
+      </div>
+    </fieldset>
+    <div class="format-example">
+      <small>Example</small>
+      <strong id="date-time-preview"></strong>
+    </div>
+  </div>
+  <p class="muted">System follows your device. Your browser controls the format inside date and time fields while you edit.</p>
+  <p id="date-time-status" role="status"></p>
+</section>
+{{end}}

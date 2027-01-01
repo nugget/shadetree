@@ -242,10 +242,6 @@ async function workshopSettings() {
   await text(logo, 'published');
   await until(selector(logo + ' img') + '.naturalWidth === 2048 && ' +
     selector(logo + ' img') + '.naturalHeight === 512', 'published logo proportions');
-  await click(logo + ' [type=button]');
-  await text(logo, 'reset');
-  await click('#art [type=button]');
-  await text('#art .asset:first-child', 'reset');
   await click('#settings .primary');
   await text('.brand', 'Test workshop');
   await visible('#settings');
@@ -277,9 +273,18 @@ async function workshopSettings() {
   await profile('#about-link:last-child');
   await text('h1', 'About Shadetree');
   await text('#about', 'Running since');
+  await until(selector('#switcher .mark') + '?.naturalWidth === 16', 'custom workshop mark on About');
+  const icon = 'h1 img[src="/app/shadetree.png"]';
+  await visible(icon);
+  await until(selector(icon) + '.naturalWidth > 0', 'loaded Shadetree icon');
   await checkPage('administrator About');
   await profile('#site-link');
   await section('identity');
+  await evaluate('document.querySelector("#art").scrollIntoView()');
+  await click(logo + ' [type=button]');
+  await text(logo, 'reset');
+  await click('#art [type=button]');
+  await text('#art .asset:first-child', 'reset');
   // Simulate a second administrator editing the settings after this page loaded.
   await evaluate(`import('/app/shell.js').then(async ({request, read}) => {
     const {version} = await read('site/settings');

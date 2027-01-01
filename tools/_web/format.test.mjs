@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {calendar, count, duration, fileSize, instant, meter, money, monthHeading, quantity, rangeLabel,
-  roles, sourceInstant, wallTime, unitPrice, vehicleDescriptions, volume} from '../../internal/api/app/format.js';
+import {applyDateTime, calendar, count, dateExamples, duration, fileSize, instant, meter, money, monthHeading, quantity,
+  rangeLabel, recentTime, roles, sourceInstant, timestamp, wallTime, unitPrice, vehicleDescriptions, volume} from '../../internal/api/app/format.js';
 
 test('vehicle descriptions shed whole fields in order of importance', () => {
   const vehicle = {display_name: 'Shop truck', model_year: 2021, make: 'Example', model: 'Long Bed',
@@ -62,6 +62,47 @@ test('filing times follow the browser, source dates and offsets follow the recor
   assert.match(sourceInstant('2026-07-01T00:15:00Z', 'America/Chicago'), /Jun 30, 2026.*GMT-05:00/);
   assert.match(sourceInstant(midnight, 'Unknown/Zone'), /Jan 1, 2026.*UTC/);
   assert.match(wallTime('2026-01-01', '2026-01-01T00:15:00+08:00'), /Jan 1, 2026.*12:15/);
+});
+
+test('date choices use the recorded day and keep the device clock independently', t => {
+  t.after(() => applyDateTime());
+  const day = '2026-03-04';
+  const examples = {
+    mdy_text: 'Mar 4, 2026', dmy_text: '4 Mar 2026', iso: '2026-03-04',
+    mdy: '03/04/2026', dmy: '04/03/2026', dmy_dot: '04.03.2026'
+  };
+  assert.deepEqual(Object.fromEntries(dateExamples(day)), examples);
+  for (const [date_format, expected] of Object.entries(examples)) {
+    applyDateTime({date_format});
+    assert.equal(calendar(day), expected);
+    assert.equal(wallTime(day), expected);
+    assert.equal(wallTime(day, day + 'T16:05:00-10:00'), expected + ' · 4:05 PM');
+  }
+  applyDateTime({time_format: '24h'});
+  assert.equal(wallTime(day, day + 'T00:05:00+12:00'), 'Mar 4, 2026 · 00:05');
+  applyDateTime({});
+  assert.equal(wallTime(day, day + 'T00:05:00+12:00'), 'Mar 4, 2026 · 12:05 AM');
+});
+
+test('clock changes keep filing times local and source clocks in their original zones', t => {
+  t.after(() => applyDateTime());
+  const at = '2026-01-01T00:15:07Z';
+  applyDateTime({date_format: 'iso', time_format: '24h'});
+  assert.equal(instant(at), '2025-12-31, 16:15');
+  assert.equal(timestamp(at), '2025-12-31, 16:15:07');
+  assert.equal(recentTime(at, new Date(at)), 'today, 16:15');
+  assert.equal(recentTime(at, new Date('2026-01-02')), '2025-12-31, 16:15');
+  assert.equal(sourceInstant(at, 'UTC'), '2026-01-01, 00:15:07 UTC');
+  assert.equal(sourceInstant(at, 'Unknown/Zone'), '2026-01-01, 00:15:07 UTC');
+  assert.equal(sourceInstant(at, '+05:30'), '2026-01-01, 05:45:07 UTC+05:30');
+  assert.equal(sourceInstant(at, 'America/Chicago'), '2025-12-31, 18:15:07 GMT-06:00');
+  assert.equal(sourceInstant('2026-07-01T05:00:00Z', 'America/Chicago'), '2026-07-01, 00:00:00 GMT-05:00');
+  assert.equal(monthHeading(at, true), 'December 2025');
+  assert.equal(monthHeading('2026-01-01', false), 'January 2026');
+  applyDateTime({date_format: 'dmy', time_format: '12h'});
+  assert.equal(instant(at), '31/12/2025, 4:15 PM');
+  assert.equal(sourceInstant(at, 'UTC'), '01/01/2026, 12:15:07 AM UTC');
+  assert.equal(sourceInstant('2026-01-01T12:00:00Z', '+00:00'), '01/01/2026, 12:00:00 PM UTC+00:00');
 });
 
 test('uptime shows its two largest units', () => {

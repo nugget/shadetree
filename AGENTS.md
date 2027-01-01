@@ -228,6 +228,9 @@ commit messages, pull requests, issues, and release notes.
   Use `app/format.js` for dates, quantities, money, counts and role labels.
   Keep it independent of page code. Preserve the source day and offset
   for observations and use the browser zone for filing times.
+  Apply account date and time formats before rendering and after saving
+  preferences. Default each to the device independently. Keep formatted
+  text out of form values and API requests.
   Pair the shared `timestamp` button with `timestampChooser` in
   `app/timestamp.js` for Measure and Fillup. Keep the device time
   captured on opening through retries. Clear the clock on a day change.

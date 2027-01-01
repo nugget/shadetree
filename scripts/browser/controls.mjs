@@ -31,6 +31,14 @@ export async function checkPanelRows(expected, selector = '#lamps') {
 
 export async function checkEdge() {
   await visible('#switcher');
+  if (!await evaluate(`(() => {
+    const box = css => document.querySelector(css).getBoundingClientRect();
+    const picker = box('#switcher :is(.mark, .thumb)');
+    const avatar = box('#avatar .avatar');
+    const inset = document.documentElement.clientWidth - avatar.right;
+    return inset > 0 && Math.abs(picker.left - inset) < 1 && picker.width === avatar.width &&
+      picker.height === avatar.height && box('#avatar').width >= 44;
+  })()`)) throw new Error('Header thumbnails differ in size or edge spacing at ' + await evaluate('innerWidth'));
   if (!await evaluate(`Math.abs(document.querySelector('.toolbar .brand').getBoundingClientRect().x * 2 +
       document.querySelector('.toolbar .brand').offsetWidth - document.documentElement.clientWidth) < 2`)) {
     throw new Error('Workshop name is off center');
@@ -54,7 +62,12 @@ export async function checkMenuAlignment() {
     const box = css => document.querySelector(css).getBoundingClientRect();
     const aligned = (a, b) => Math.abs(a - b) < 1;
     if (!aligned(bounds.top, box('.masthead').bottom)) return false;
-    if (menu.id === 'user-menu') return aligned(bounds.right, trigger.right - parseFloat(frame.right));
+    if (menu.id === 'user-menu') {
+      const picture = (button.querySelector('img') || button.querySelector('.avatar')).getBoundingClientRect();
+      const left = trigger.left + parseFloat(frame.left);
+      const right = trigger.right - parseFloat(frame.right);
+      return aligned(bounds.right, right) && aligned(picture.left - left, right - picture.right);
+    }
     const icon = box('#switcher :is(.mark, .thumb)');
     return aligned(bounds.left, trigger.left + parseFloat(frame.left)) &&
       ['.picker-head .mark', '#choices .thumb'].every(css =>

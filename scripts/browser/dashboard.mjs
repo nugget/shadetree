@@ -1,6 +1,6 @@
 import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, origin, phone,
   press, run, text, touch, until, visible} from './driver.mjs';
-import {closeCrop, saveCrop, selectImage} from './controls.mjs';
+import {checkPanelRows, closeCrop, saveCrop, selectImage} from './controls.mjs';
 
 const brakes = '.lamp[data-key=brakes]';
 const oil = '.lamp[data-key=oil]';
@@ -119,20 +119,7 @@ async function checkBannerStripes() {
 
 async function checkLampRows(width, expected) {
   await call('Emulation.setDeviceMetricsOverride', {width, height: 1150, deviceScaleFactor: 1, mobile: false});
-  await until(`(() => {
-    const panel = document.querySelector('#lamps').getBoundingClientRect();
-    const lamps = [...document.querySelectorAll('.lamp')];
-    const iconTop = lamp => lamp.querySelector('.icon, .custom-symbol').getBoundingClientRect().top;
-    const rows = [...Map.groupBy(lamps, iconTop).values()];
-    const centered = row => {
-      const left = row[0].getBoundingClientRect().left - panel.left;
-      const right = panel.right - row.at(-1).getBoundingClientRect().right;
-      return Math.abs(left - right) < 1;
-    };
-    return rows.map(row => row.length).join() === '${expected.join()}' &&
-      rows.every(centered) && lamps.every(lamp => lamp.scrollWidth <= lamp.clientWidth &&
-        Math.abs(lamp.offsetWidth - lamps[0].offsetWidth) <= 1);
-  })()`, 'balanced lamp rows at ' + width + 'px');
+  await checkPanelRows(expected);
 }
 
 async function checkCompact() {

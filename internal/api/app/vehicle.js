@@ -3,7 +3,7 @@ import {onSave} from './forms.js';
 import {calendar, count} from './format.js';
 import {attachment, attachmentPicker, fileThumbnails, uploadOriginal} from './media.js';
 import {canEdit, $, creator, element, Notice, read, setStatus, start} from './shell.js';
-import {selectedVehicle, thumbnail, vehicleModel} from './vehicles.js';
+import {selectedVehicle, vehicleBanner} from './vehicles.js';
 import {fuelSummary, logLink} from './fuel.js';
 import {activityLoader, overview} from './overview.js';
 import {dashboard} from './dashboard.js';
@@ -127,11 +127,8 @@ start(async (user, preferences) => {
   const picker = $('#switcher');
   picker.querySelector('.sr-only').textContent += data.display_name;
   picker.before(link);
-  const banner = $('.fascia');
-  banner.style.setProperty('--vehicle-color', data.display_color || '');
+  vehicleBanner(data);
   $('#active-squawks').style.setProperty('--vehicle-color', data.display_color || '');
-  banner.append(thumbnail(data, ''));
-  $('#model').textContent = vehicleModel(data);
   $('#schedule-link').href = location.pathname + '/schedule';
   const recentActivity = activityLoader(id);
   if (canEdit(user.role)) {

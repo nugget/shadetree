@@ -31,7 +31,7 @@
         {{template "add-measurement"}}
       </div>
     </div>
-    <nav id="lamps" class="lamps" aria-label="Vehicle indicators" hidden></nav>
+    {{template "lamp-panel" "Vehicle indicators"}}
   </section>
   {{template "measurement-editor"}}
   {{template "image-editor"}}
@@ -165,7 +165,7 @@
         <a id="all-services" href="#services" hidden>All services</a>
         <a id="schedule-link" aria-label="Service schedule">Schedule</a>
         <button id="look-ahead" hidden aria-expanded="false" aria-controls="projection">Look ahead</button>
-        <button id="lamp-format" class="lamp-format" hidden aria-controls="lamps">Icons only</button>
+        {{template "lamp-format"}}
       </div>
     </section>
     <div class="stack history-column">

@@ -344,8 +344,9 @@ commit messages, pull requests, issues, and release notes.
   no service schedules. Symbols belong to workshop services. Only the
   vehicle's enabled schedules supply service reminders. Keep the service
   catalog workshop-wide. List disabled rules on each vehicle's schedule
-  and join reminders by schedule ID. Keep the compact
-  lamp preference local to the workshop's browser profile.
+  and join reminders by schedule ID. Share the vehicle banner and lamp
+  panel across vehicle and work pages. Measure the panel only when visible.
+  Keep the compact lamp preference local to the workshop's browser profile.
   Keep the vehicle name linked to the overview and lamps linked to their
   own views. Use service names for custom lamp links and service IDs for
   their credit queries. Hide labels on phones without changing the saved

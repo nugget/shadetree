@@ -1,5 +1,6 @@
 import {checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, phone, press, run, selector,
   text, touch, until, visible} from './driver.mjs';
+import {checkPanelRows} from './controls.mjs';
 
 async function chooseFiles(...files) {
   await evaluate(`{
@@ -32,6 +33,12 @@ async function startJob() {
   await text('#work-notes', 'Only over bumps');
   await text('#journal', 'No updates yet');
   await text('#provider', 'In-house');
+  // Resizing or changing label mode would mask a bad initial measurement.
+  await visible('#lamps .lamp-name');
+  await checkPanelRows([5]);
+  await click('#lamp-format');
+  await visible('#lamps.compact [data-key=journal]');
+  await checkPanelRows([5]);
 }
 
 const match = '#service-options > :not([hidden])';
@@ -401,11 +408,12 @@ await run(async () => {
   await postFiles();
   await phone();
   await navigate(vehicle);
-  await click('[data-key=work]');
+  await click('#lamps.compact [data-key=work]');
   await text('#open-jobs', 'Clunk at right rear');
   await checkPage('open jobs on phone');
   await click('#open-jobs a');
   await text('#journal', 'Loose bracket');
+  await checkPanelRows([5]);
   await fill('#update-notes', 'Bracket replaced');
   await evaluate(selector('#send-update') + '.scrollIntoView({block: "center"})');
   await touch('touchStart', '#send-update');

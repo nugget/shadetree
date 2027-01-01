@@ -5,6 +5,14 @@
 </a>
 {{end}}
 
+{{define "lamp-panel"}}
+<nav id="lamps" class="lamps" aria-label="{{.}}" hidden></nav>
+{{end}}
+
+{{define "lamp-format"}}
+<button id="lamp-format" class="lamp-format" hidden aria-controls="lamps">Icons only</button>
+{{end}}
+
 {{define "service-symbol"}}
   <div>
     <label for="service-symbol">Dashboard symbol</label>

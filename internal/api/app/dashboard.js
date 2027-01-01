@@ -1,4 +1,4 @@
-import {balanceLamps, lampFormat} from './lamp-panel.js';
+import {lampControl, lampPanel} from './lamp-panel.js';
 import {calendar, count, quantity} from './format.js';
 import {coming, due, indicator, lamps, missingHistory, sameReminders, symbol} from './indicators.js';
 import {refreshWheelNames} from './activity.js';
@@ -28,22 +28,19 @@ function registrationLabel(lamp) {
 }
 
 function lampLink(lamp) {
-  const link = element('a', null, 'lamp');
-  link.href = '#lamp=' + encodeURIComponent(lamp.slug);
-  link.dataset.key = lamp.key;
-  link.dataset.state = lamp.state;
-  if (lamp.rules) link.setAttribute('aria-controls', 'reminders');
-  link.title = lamp.key === 'registration' ? join('Vehicle registration', registrationLabel(lamp)) :
+  let title = lamp.key === 'registration' ? join('Vehicle registration', registrationLabel(lamp)) :
     join(lamp.label, states[lamp.state]);
   if (lamp.state === 'unknown' && lamp.rules && !lamp.rules.some(missingHistory)) {
-    link.title = join(lamp.label, 'Check history at projection');
+    title = join(lamp.label, 'Check history at projection');
   }
   if (lamp.key === 'squawk') {
-    if (lamp.state !== 'idle') link.setAttribute('aria-controls', 'active-squawks');
-    link.title = join(link.title, lamp.state === 'idle' ? 'View history' : 'Show active squawks');
+    title = join(title, lamp.state === 'idle' ? 'View history' : 'Show active squawks');
   }
-  link.setAttribute('aria-label', link.title);
-  link.append(symbol(lamp.key, lamp.png), element('span', lamp.label, 'lamp-name'));
+  const link = lampControl('a', lamp, title);
+  link.href = '#lamp=' + encodeURIComponent(lamp.slug);
+  link.dataset.state = lamp.state;
+  if (lamp.rules) link.setAttribute('aria-controls', 'reminders');
+  if (lamp.key === 'squawk' && lamp.state !== 'idle') link.setAttribute('aria-controls', 'active-squawks');
   if (lamp.state === 'unknown' || lamp.state === 'future') {
     link.append(element('span', lamp.state === 'future' ? '+' : '?', 'lamp-mark'));
   }
@@ -177,7 +174,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   // Wait for the schedules before deciding a custom lamp has disappeared.
   let groups = lamps([], view);
   showOpenWork(view);
-  lampFormat(panel);
+  const renderLamps = lampPanel(panel);
 
   const title = document.title;
   const subject = $('#subject');
@@ -286,12 +283,8 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   window.addEventListener('popstate', () => showSelection(), {signal: pageSignal});
 
   function render(refresh) {
-    const focus = panel.contains(document.activeElement) && document.activeElement.dataset.key;
-    const links = groups.map(lampLink);
-    panel.replaceChildren(...links);
-    panel.hidden = all.hidden = toggle.hidden = $('#lamp-format').hidden = false;
-    balanceLamps(panel);
-    if (focus) links.find(link => link.dataset.key === focus)?.focus({preventScroll: true});
+    all.hidden = toggle.hidden = false;
+    renderLamps(groups.map(lampLink));
     showSelection(refresh);
   }
 

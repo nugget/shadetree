@@ -1,17 +1,17 @@
 import {calendar, meter, money, quantity} from './format.js';
 import {onSave} from './forms.js';
-import {symbol} from './indicators.js';
-import {lampFormat} from './lamp-panel.js';
+import {lampControl, lampPanel} from './lamp-panel.js';
 import {measurementEditor} from './measurement.js';
 import {field} from './records.js';
 import {$, canEdit, element, Notice, read, sectionLoader, setStatus} from './shell.js';
-import {thumbnail, vehicleModel} from './vehicles.js';
+import {vehicleBanner} from './vehicles.js';
 import {visitEdit, workServices, workSnapshot} from './work-services.js';
 
 const sections = {job: 'This job', journal: 'Activity', photos: 'Photos & files', odometer: 'Measurements', squawk: 'Squawks'};
 
 function navigation() {
   const panel = $('#lamps');
+  const renderLamps = lampPanel(panel);
   function select(current) {
     for (const lamp of panel.children) {
       const selected = lamp === current;
@@ -20,17 +20,12 @@ function navigation() {
       $('#' + lamp.getAttribute('aria-controls')).hidden = !selected;
     }
   }
-  for (const [key, label] of Object.entries(sections)) {
-    const lamp = element('button', null, 'lamp');
-    lamp.dataset.key = key;
-    lamp.title = label;
-    lamp.setAttribute('aria-label', label);
+  renderLamps(Object.entries(sections).map(([key, label]) => {
+    const lamp = lampControl('button', {key, label, icon: key === 'job' ? 'work' : key});
     lamp.setAttribute('aria-controls', key === 'journal' ? 'activity' : key);
-    lamp.append(symbol(key === 'job' ? 'work' : key), element('span', label, 'lamp-name'));
     lamp.onclick = () => select(lamp);
-    panel.append(lamp);
-  }
-  lampFormat(panel);
+    return lamp;
+  }));
   select($('#lamps [data-key=journal]'));
 }
 
@@ -141,10 +136,7 @@ function completion(path, record, readings, refresh) {
 
 export function workHeader(vehicle, role, id, record, saved) {
   const path = 'work-records/' + id;
-  const banner = $('.fascia');
-  banner.style.setProperty('--vehicle-color', vehicle.display_color || '');
-  banner.append(thumbnail(vehicle, ''));
-  $('#model').textContent = vehicleModel(vehicle);
+  vehicleBanner(vehicle);
   navigation();
   const readings = {};
   const serviceRefresh = workServices(path, record, role, lock);

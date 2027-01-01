@@ -43,10 +43,12 @@ export function pressureReference(dialog, vehicleID) {
     return link;
   });
 
-  // The editor opens separately so a driver can add the label mid-check.
-  // Returning to the dialog must leave the chosen gauge and readings alone.
-  link.onclick = () => window.addEventListener('focus', () => {
+  // A driver can switch between tabs several times before saving the
+  // profile. Refresh only the reference and keep the gauge and readings.
+  function refresh() {
     if (dialog.open && !$('#pressure-unit').matches(':disabled')) load();
-  }, {once: true, signal: pageSignal});
+  }
+  link.onclick = () => window.addEventListener('focus', refresh, {signal: pageSignal});
+  dialog.addEventListener('close', () => window.removeEventListener('focus', refresh));
   return load;
 }

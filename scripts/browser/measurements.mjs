@@ -117,6 +117,10 @@ async function pressureCheck() {
   const original = await timestamp();
   await click('#edit-pressures');
   const tab = await waitForTab(url => url.endsWith('/edit#tire-pressures'), 'tire pressure editor');
+  // Check the first gauge reading before finishing the edit in the other tab.
+  await call('Page.bringToFront');
+  await visible('#pressure-reference');
+  await call('Target.activateTarget', {targetId: tab.targetId});
   await withTab(tab.targetId, async () => {
     await visible('#tire-pressures h2');
     await input('[name=front_tire_pressure]', '32');

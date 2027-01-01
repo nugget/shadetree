@@ -73,9 +73,29 @@
     <div class="actions">
       <button type="submit">Upload and attach</button>
       <button type="button" id="discard" hidden>Stop batch</button>
+      <button type="button" id="close-upload" hidden>Close</button>
       <p role="status"></p>
     </div>
   </form>
+{{end}}
+
+{{define "logbook-action"}}
+<button type="button" id="write" class="quiet-action" aria-label="Add logbook entry" title="Add logbook entry"
+  aria-controls="note" aria-expanded="false" hidden>
+  {{template "icon-log-plus"}}<span class="control-label">Add logbook entry</span>
+</button>
+{{end}}
+
+{{define "logbook-form"}}
+<form class="panel stack compact-status" id="note" hidden>
+  <h2>New logbook entry</h2>
+  <div class="fields">
+    <label>Date of observation<input type="date" name="occurred_on" required></label>
+    <label>Title<input name="title" placeholder="Optional"></label>
+  </div>
+  <label>What happened or what did you notice about this vehicle?<textarea name="body" required rows="4"></textarea></label>
+  <div class="actions"><button>Save logbook entry</button><p role="status"></p></div>
+</form>
 {{end}}
 
 {{define "distance-units"}}

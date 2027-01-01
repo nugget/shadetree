@@ -34,12 +34,6 @@
 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 6l5 5M4 20l5-1L21 7l-4-4L5 15z"/></svg>
 {{end}}
 
-{{define "icon-details"}}
-<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-  <circle cx="12" cy="12" r="9"/><path d="M11 11h1v5m-1 0h2M12 7.4v.2"/>
-</svg>
-{{end}}
-
 {{define "icon-copy"}}
 <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
   <rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/>
@@ -76,6 +70,15 @@
 
 {{define "dashboard-icons"}}
 <template id="dashboard-icons">
+  <svg class="icon" data-symbol="details" viewBox="0 0 32 24" aria-hidden="true">
+    <circle cx="16" cy="12" r="9"/><path d="M15 11h1v5m-1 0h2M16 7.4v.2"/>
+  </svg>
+  <svg class="icon" data-symbol="costs" viewBox="0 0 32 24" aria-hidden="true">
+    <path d="M6 2h20v20l-5-3-5 3-5-3-5 3zM11 7h10m-10 5h7"/>
+  </svg>
+  <svg class="icon" data-symbol="files" viewBox="0 0 32 24" aria-hidden="true">
+    <path d="M4 6q0-2 2-2h7l2 3h11q2 0 2 2v10q0 2-2 2H6q-2 0-2-2zM4 11h24"/>
+  </svg>
   <svg class="icon" data-symbol="journal" viewBox="0 0 32 24" aria-hidden="true">
     <path d="M14 3a9.4 9.4 0 1 1-6.5 14M4 4v6h6m-6 0q2-6 10-7M16 7v6l4 2"/>
   </svg>

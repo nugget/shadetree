@@ -1,6 +1,6 @@
 import {field, pagedList} from './records.js';
-import {calendar, quantity, sourceInstant} from './format.js';
-import {startVehiclePage} from './vehicles.js';
+import {calendar, count, money, quantity, sourceInstant} from './format.js';
+import {startVehicleView} from './vehicle-panel.js';
 import {attachment, fileThumbnails} from './media.js';
 import {$, element, read} from './shell.js';
 import {describeFill, fillPage} from './fuel.js';
@@ -71,12 +71,27 @@ function row(fill) {
   return item;
 }
 
-startVehiclePage(async ({id}) => {
+// The ledger is paged. Use the overview's full history for each currency.
+function showTotals({view}) {
+  const rows = (view.recorded_costs || []).filter(row => row.fuel_records);
+  if (!rows.length) return;
+  const totals = [count(rows.reduce((sum, row) => sum + row.fuel_records, 0), 'fillup')];
+  for (const row of rows) {
+    totals.push(row.currency ? money(row.fuel_total, row.currency) :
+      quantity(row.fuel_records) + ' missing price or currency');
+  }
+  const summary = $('#fuel-totals');
+  summary.textContent = totals.join(' · ');
+  summary.hidden = false;
+}
+
+startVehicleView('fuel', ({vehicle: {id}}) => {
   const load = pagedList({
     list: $('#fills'), more: $('#older-fills'), status: $('#fuel-status'), label: 'fuel history',
     fetchPage: offset => fillPage(id, offset), rows: data => data.fills.map(row),
     empty: 'No fillups recorded yet.',
     rendered(data, hasRows) { $('.fill-heading').hidden = !hasRows; }
   });
-  await load();
+  load();
+  return {ready: showTotals};
 });

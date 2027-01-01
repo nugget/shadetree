@@ -406,10 +406,11 @@ odometer can use different units. A service interval shares one unit
 across its first and repeating limits. Keep the original units when
 correcting readings, editing intervals or restoring drafts.
 
-Once the browser identifies the vehicle, the overview, activity, logbook
-and fuel summary load independently. The file list loads when the user
-opens **Files** (`#originals`). Uploads refresh it only while that view
-is open. Each section owns its retry control. While a retry is pending,
+Once the browser identifies the vehicle, the overview, activity and
+fuel summary load independently. The file and logbook lists load when
+the user opens **Files** (`#originals`) or **Logbook** (`#logbook`).
+Writes refresh each list only while its view is open. Each section
+owns its retry control. While a retry is pending,
 the button keeps keyboard focus and ignores repeat activation.
 On success, focus moves to the recovered section
 only if it was still on the button. A refresh after a save supersedes an
@@ -468,7 +469,7 @@ viewport changes or the appearance controls open or close.
 
 The picker saves its mode and two tint percentages in `localStorage` under
 `shadetree.picker.tint`. The shell uses `shadetree.lamps.compact` for the
-header actions, vehicle banner controls, lamp labels and **Look ahead**.
+header actions, document and logbook controls, lamps and **Look ahead**.
 At widths up to 36 rem, labels start hidden. An explicit choice applies at every width and
 updates other open tabs. The browser profile shares both settings across
 accounts on this origin. Neither contains vehicle or account data.
@@ -889,7 +890,9 @@ deadline](#registration-renewals), the overview includes the term's
 Retired vehicles have no renewal projection. The vehicle's active squawks use
 the fleet queue order and include closed requests with unreleased holds.
 The overview counts open visits and gives the ID and summary of the most
-recently filed one. For an active vehicle, `distance_owned` subtracts the
+recently filed one. `in_progress_work_count` counts the open visits with
+a start date. Only those visits light **Work**. For an active vehicle,
+`distance_owned` subtracts the
 linked acquisition reading from the current odometer. The readings must
 use the same unit, be in date order and show no decrease. Neither can be
 synthetic. The overview never substitutes the oldest reading for acquisition.
@@ -898,17 +901,22 @@ The overview also returns `recorded_costs` when there are purchases or
 completed visits. It groups the entire archive for that vehicle by currency.
 It counts each completed visit once after summing its `work_costs` rows.
 The final row without a currency counts records missing an amount or
-currency. A missing category has no known total. Zero remains explicit.
+currency. Each group includes a `fuel_records` count. **Fuel** uses those
+counts and the priced groups’ `fuel_total` amounts across all pages of
+history. A missing category has no known total. Zero remains explicit.
 
 The entire header picker, including the vehicle name, opens the vehicle
 list. On `/app/vehicle/{id}`, the name in the banner opens the overview.
-**Vehicle details** links to `#details`. Members and administrators can open
-**Edit vehicle** there. **Add document** and **Add logbook entry** sit
-beside **Vehicle details**. The group moves below the mileage when it
-cannot fit beside the garage name. Narrower banners shorten the visible
-labels and keep the full names for hover and screen readers.
-Each lamp links to
-`#lamp={slug}`. Built-in lamps use their symbol keys except for
+The overview, fuel history and timeline share the same vehicle panel.
+Its eight primary links fit in one row or two rows of four. **Work**
+and **Squawks** stay at the right end of the first row. The lamps below
+use equal columns and leave any spare cells at the end of the last row.
+**Details** opens `#details`, where members and administrators can choose
+**Edit vehicle**. **Costs** opens `#costs`. **Files** offers **Add document**.
+**Logbook** and **Timeline** share the same logbook editor.
+
+Work, Squawks and the lamps below the primary links use `#lamp={slug}`.
+Built-in lamps use their symbol keys except for
 **Wheels**, which links to `#lamp=wheels` and queries credits for
 `tires`. A custom lamp uses the lowercased words in the service name
 joined by underscores, or
@@ -925,9 +933,10 @@ when warnings change. The vehicle's **Squawks** lamp uses the active
 queue. A job uses the linked reports loaded so far. On both panels,
 an unreleased restriction takes priority over an open request.
 
-The vehicle views share the instrument panel, active driving
-restrictions and in-progress note and upload forms. The selected lamp
-loads its own records. A late response can only update its original view.
+Switching between views within the overview document preserves
+logbook drafts and staged uploads. Panel links to other pages open a
+new tab when a draft needs to stay in place. The selected lamp loads
+its own records. A late response can only update its original view.
 The overview shows open work and active squawks beside recent history.
 Service reminders appear on their lamp and in **All services** (`#services`).
 Recent history starts with work. **All activity** groups adjacent fillups

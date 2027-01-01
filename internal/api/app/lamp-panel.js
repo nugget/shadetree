@@ -1,4 +1,4 @@
-import {lampRows} from './indicators.js';
+import {foldedPrimary, lampColumns} from './indicators.js';
 import {element, pageSignal} from './shell.js';
 
 export function symbol(key, png) {
@@ -15,6 +15,8 @@ export function symbol(key, png) {
 
 function lampControl(lamp, activate) {
   const control = element(lamp.href ? 'a' : 'button', null, 'lamp');
+  if (lamp.rules) control.classList.add('service-lamp');
+  if (lamp.id) control.id = lamp.id;
   if (lamp.href) control.href = lamp.href;
   else control.onclick = () => activate(lamp);
   control.dataset.key = lamp.key;
@@ -27,24 +29,18 @@ function lampControl(lamp, activate) {
   return control;
 }
 
-function balanceLamps(panel, width) {
+function dynamicColumns(count, width, compact) {
   const phone = matchMedia('(max-width: 36rem)').matches;
-  const lampWidth = panel.classList.contains('compact') ? (phone ? 44 : 72) : (phone ? 92 : 104);
+  const lampWidth = compact ? (phone ? 44 : 72) : (phone ? 92 : 104);
   const capacity = Math.max(1, Math.floor(width / lampWidth));
-  const rows = lampRows(panel.childElementCount, capacity);
-  const starts = panel.querySelectorAll('[data-row-start]');
-  if (starts.length === rows.length) return;
-  // Two tracks per lamp let the shorter rows start half a lamp in.
-  panel.style.setProperty('--lamp-tracks', rows[0] * 2);
-  for (const lamp of starts) delete lamp.dataset.rowStart;
-  let first = 0;
-  for (const size of rows) {
-    panel.children[first].dataset.rowStart = size === rows[0] ? 'full' : 'inset';
-    first += size;
-  }
+  return lampColumns(count, capacity);
 }
 
 export function lampPanel(panel, activate) {
+  const primary = panel.classList.contains('primary-lamps');
+  let lamps = [];
+  let folded;
+  let selected;
   // The shell keeps main hidden through async page setup. Wait for a
   // measurable panel and disconnect before changing its row count.
   const reveal = new ResizeObserver(layout);
@@ -52,17 +48,24 @@ export function lampPanel(panel, activate) {
   window.addEventListener('resize', layout, {signal: pageSignal});
   document.addEventListener('labelchange', layout, {signal: pageSignal});
   function layout() {
-    if (!panel.childElementCount) return;
-    panel.classList.toggle('compact', document.documentElement.classList.contains('compact-controls'));
+    if (!lamps.length) return;
+    const compact = document.documentElement.classList.contains('compact-controls');
+    panel.classList.toggle('compact', compact);
     const width = panel.clientWidth;
-    if (!width) {
-      reveal.observe(panel);
-      return;
-    }
-    reveal.disconnect();
-    balanceLamps(panel, width);
+    const narrow = primary && width > 0 && width < (compact ? 352 : 680);
+    if (width) {
+      reveal.disconnect();
+      const tracks = primary ? (narrow ? 4 : 8) : dynamicColumns(lamps.length, width, compact);
+      panel.style.setProperty('--lamp-tracks', tracks);
+    } else reveal.observe(panel);
+    if (folded === narrow) return;
+    folded = narrow;
+    const controls = (folded ? foldedPrimary(lamps) : lamps).map(lamp => lampControl(lamp, activate));
+    const focus = panel.contains(document.activeElement) && document.activeElement.dataset.key;
+    panel.replaceChildren(...controls);
+    select(selected);
+    if (focus) controls.find(control => control.dataset.key === focus)?.focus({preventScroll: true});
   }
-  let selected;
   function select(key) {
     selected = key;
     for (const control of panel.children) {
@@ -70,14 +73,12 @@ export function lampPanel(panel, activate) {
       else control.removeAttribute('aria-current');
     }
   }
-  function render(lamps) {
-    const controls = lamps.map(lamp => lampControl(lamp, activate));
-    const focus = panel.contains(document.activeElement) && document.activeElement.dataset.key;
-    panel.replaceChildren(...controls);
-    panel.hidden = false;
-    select(selected);
-    layout();
-    if (focus) controls.find(control => control.dataset.key === focus)?.focus({preventScroll: true});
+  function render(items) {
+    lamps = items;
+    folded = undefined;
+    panel.hidden = !lamps.length;
+    if (panel.hidden) panel.replaceChildren();
+    else layout();
   }
   return {render, select};
 }

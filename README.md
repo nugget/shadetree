@@ -38,7 +38,8 @@ Only enable it if you can share the entire fleet with that audience.
   and record their thickness on the same brake job. At the pump,
   **Photo** adds a receipt to the open fillup.
 - **Check a vehicle.** Start with outstanding problems, open work and recent
-  visits. Bookmark any lamp for its history. **Squawks** shows problem
+  visits. The vehicle panel stays in place on **Fuel** and **Timeline**.
+  **Work** lights for a job in progress. **Squawks** shows problem
   reports and driving restrictions. On a job, the same lamp covers
   only the reports linked to that visit. **Wheels** shows the installed set,
   when it went on and the mileage on its tires. Open a related service
@@ -53,7 +54,8 @@ Only enable it if you can share the entire fleet with that audience.
   Retire a set when you sell it and keep its history.
 - **Check running costs.** See recorded spending by currency and open the
   records behind it. The overview counts completed visits, fuel, registration
-  and other expenses. It flags records missing a price or currency.
+  and other expenses. **Fuel** shows how many times you filled up, what
+  you spent and how many purchases lack a price or currency.
 - **Identify a vehicle.** The garage name comes first. The model description
   shortens to fit the space available. Choose **Vehicle details** to look up
   the engine code, brake package or paint code. From there, choose
@@ -111,8 +113,8 @@ Only enable it if you can share the entire fleet with that audience.
 - **Record a stop.** [Log a fillup](docs/install.md#logging-a-fillup),
   check the trip distance and unit price, and attach photos. Resume an
   unfinished entry in the same browser. After a fuel stop, go straight
-  back to the job or vehicle view you were using. You can also add a
-  dated note or attach a scan directly to a vehicle.
+  back to the job or vehicle view you were using. Record a dated observation
+  from **Logbook** or **Timeline**. Attach a scan from **Files**.
 - **Share the workshop.** Administrators can [invite people](docs/install.md#managing-users),
   edit names, roles and profile pictures, and set the workshop name and
   artwork. Each person signs in with a passkey and can choose their own

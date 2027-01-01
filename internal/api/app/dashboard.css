@@ -14,17 +14,8 @@
     --unlit: #707c84;
     --amber: #ffbb39;
     --red: #ff796c;
+    --mint: #94e4cd;
     background: var(--glass); color: var(--digits);
-  }
-  .vehicle-actions { gap: .25rem; margin-left: auto; }
-  .vehicle-actions .quiet-action {
-    --icon-size: 1.2rem;
-    min-height: var(--touch); min-width: var(--touch); justify-content: center; gap: .35rem;
-    padding: 0 .5rem; border: none; border-radius: var(--radius); text-decoration: none;
-    font-weight: var(--medium); color: var(--dial);
-  }
-  .vehicle-actions .quiet-action:is(:hover, [aria-current], [aria-expanded=true]) {
-    color: var(--digits); background: var(--lamp-divider); text-decoration: none;
   }
   .home-link { color: inherit; text-decoration: none; }
   .home-link:hover { text-decoration: underline; }
@@ -51,24 +42,9 @@
         color-mix(in srgb, var(--banner-glow) 15%, transparent) 49%, transparent 95%),
       linear-gradient(110deg, var(--banner-base), var(--banner-tint) 65%);
   }
-  .vehicle-summary {
-    display: flex; flex-wrap: wrap; align-items: start; align-self: stretch; align-content: start;
-    gap: .375rem var(--space); padding-block: 1.25rem; container-type: inline-size;
-  }
-  /* Let the garage name move the controls to another row. The model
-     description adapts to the space left over and cannot move them back. */
-  .vehicle-identity { flex: 1 1 max-content; min-width: min(100%, 10rem); }
-  .vehicle-identity .model-description { contain: inline-size; }
+  .vehicle-summary { padding-block: 1.25rem; }
   .vehicle-summary p { font-size: var(--small); color: var(--dial); }
   .vehicle-summary p:where(:not(:empty)) { margin-top: .25rem; }
-  @container (width < 48rem) {
-    .vehicle-actions button .control-label span { display: none; }
-    .vehicle-actions button .control-label { text-transform: capitalize; }
-  }
-  @container (width < 19rem) {
-    .vehicle-actions a .control-label span { display: none; }
-    .vehicle-actions a .control-label { text-transform: capitalize; }
-  }
   .fascia .thumb {
     width: 100%; height: auto; aspect-ratio: 1; border-radius: .8rem;
     box-shadow: 0 0 0 2px var(--banner-color), 0 0 0 3px var(--lamp-divider), 0 .25rem .75rem var(--cluster-shadow);
@@ -91,32 +67,34 @@
   }
   .instrument-stats small { color: var(--dial); font-size: var(--meta-size); margin-top: .15rem; }
   .lamps {
-    display: grid; grid-template-columns: repeat(var(--lamp-tracks), minmax(0, 1fr));
-    padding: .25rem 0; border-top: 1px solid var(--lamp-border);
+    display: grid; grid-template-columns: repeat(var(--lamp-tracks), minmax(0, 1fr)); border-top: 1px solid var(--lamp-border);
   }
   .lamp {
-    text-align: center; text-decoration: none; grid-column: span 2; display: grid; justify-items: center; position: relative; gap: .36rem;
+    text-align: center; text-decoration: none; display: grid; justify-items: center; position: relative; gap: .3rem;
     align-content: start; background: transparent; border: none; border-radius: 0;
-    color: var(--dial); min-height: 5.35rem; padding: .8rem .3rem;
-    font-weight: 450; font-size: var(--meta-size); --icon-size: 2.6rem;
+    color: var(--dial); min-height: 4.5rem; padding: .65rem .25rem;
+    font-weight: 450; font-size: var(--meta-size); --icon-size: 2.35rem;
   }
-  .lamp[data-row-start=inset] { grid-column: 2 / span 2; }
-  .lamp:not([data-row-start])::before {
-    content: ''; position: absolute; inset: 15% auto 15% 0; width: 1px; background: var(--lamp-divider);
+  /* The bezel clips the first divider on each row. */
+  .lamp::before {
+    content: ''; position: absolute; inset: 15% auto 15% -1px; width: 1px; background: var(--lamp-divider); pointer-events: none;
   }
   .lamp:hover, .lamp[aria-current] { background: var(--lamp-hover); }
-  .lamp[aria-current] { box-shadow: inset 0 -3px currentColor; }
-  .lamp .icon, .lamp .custom-symbol { height: 2rem; color: var(--unlit); stroke-width: 2; }
+  .lamp[aria-current] { box-shadow: inset 0 -3px var(--mint); }
+  .lamp .icon, .lamp .custom-symbol { height: 1.75rem; color: var(--unlit); stroke-width: 2; }
   .lamp-name { max-width: 100%; text-wrap: balance; }
   .lamp-mark { position: absolute; right: 12%; top: .55rem; font-weight: var(--strong); }
-  .lamps.compact { padding-block: 0; }
-  .compact .lamp { align-content: center; min-height: 3.5rem; --icon-size: 2.35rem; }
+  .primary-lamps { background: color-mix(in srgb, var(--glass) 60%, var(--bezel)); }
+  .primary-lamps .lamp { min-height: 4rem; align-content: center; padding-block: .5rem; --icon-size: 1.95rem; }
+  .primary-lamps .icon { height: 1.375rem; stroke-width: 1.8; }
+  .primary-lamps .lamp:where(:not([data-state])) { color: var(--digits); }
+  .primary-lamps :where(.lamp:not([data-state])) .icon { color: inherit; }
+  .compact .lamp { align-content: center; min-height: 3.125rem; padding-block: .35rem; }
   .compact .lamp-name { display: none; }
   .compact .lamp-mark { right: max(.55rem, 12%); top: .35rem; }
-  .compact .lamp :is(.icon, .custom-symbol) { height: 1.8rem; }
   .lamp[data-state=future] { outline: 1px dashed currentColor; outline-offset: -6px; }
   .lamp:is([data-state=due], [data-state=soon], [data-state=future], [data-state=open], [data-state=hold]),
-  .lamp[aria-controls=reminders][data-state=unknown] {
+  .lamp.service-lamp[data-state=unknown] {
     color: var(--amber); font-weight: var(--strong);
     & :is(.icon, .custom-symbol) {
       color: inherit; filter: drop-shadow(0 0 .5rem color-mix(in srgb, currentColor 53%, transparent));
@@ -130,7 +108,7 @@
   .service-selection > :where(.row) a { display: inline-flex; align-items: center; min-height: var(--touch); }
   .service-panel :where(.row) a, .recent .section-link { font-size: var(--small); }
   .projection {
-    --mint: #94e4cd; border-top: 1px solid var(--lamp-border);
+    border-top: 1px solid var(--lamp-border);
     background: var(--lamp-hover); font-size: var(--small); container-type: inline-size;
   }
   .projection-bar {
@@ -296,21 +274,18 @@
     main:has(.vehicle-page) { padding-top: var(--tight); }
     .vehicle-page { gap: var(--gap); }
     .fascia { padding-inline: .875rem; }
-    .vehicle-summary { padding-block: .8rem .125rem; }
-    .vehicle-identity { flex-basis: 100%; }
+    .vehicle-summary { padding-block: .875rem 1rem; }
     .vehicle-summary h1 { font-size: 1.25rem; }
     .vehicle-summary p { font-size: var(--meta-size); }
-    .vehicle-actions { flex: 1 0 100%; margin-inline: -.5rem; }
-    .vehicle-actions a { margin-right: auto; }
-    .vehicle-actions .quiet-action { font-size: var(--meta-size); font-weight: 500; padding-inline: .25rem; gap: .25rem; }
     .instrument-stats { margin-top: .85rem; gap: .25rem var(--gap); justify-content: space-between; }
     .instrument-stats small { font-size: var(--caption); }
     .instrument-stats strong { font-size: 1.125rem; }
     .instrument-stats .odo { font-size: .625rem; margin-right: .35rem; }
-    .lamps, .lamps.compact { padding-block: 0; }
-    .lamps .lamp { --icon-size: 1.8rem; min-height: 4rem; padding: .5rem .125rem; font-size: var(--caption); }
+    .lamps .lamp { --icon-size: 1.8rem; min-height: 3.5rem; padding: .4rem .125rem; gap: .25rem; font-size: var(--caption); }
+    .primary-lamps .lamp { --icon-size: 1.65rem; }
     .lamps.compact .lamp { min-height: var(--touch); padding-block: .25rem; }
-    .lamps .lamp :is(.icon, .custom-symbol) { height: 1.5rem; }
+    .lamps .lamp :is(.icon, .custom-symbol) { height: 1.375rem; }
+    .primary-lamps .lamp .icon { height: 1.25rem; }
     .lamps .lamp-mark { top: .1rem; right: .125rem; font-size: var(--caption); }
     .projection-drawer { font-size: var(--meta-size); padding: .5rem var(--gap); }
     .projection-drawer .fields { grid-template-columns: 1fr; gap: var(--tight); }
@@ -330,8 +305,6 @@
   @media (max-width: 23rem) {
     .wrap:has(.vehicle-page) { padding-inline: .5rem; }
     .fascia { padding-inline: .7rem; }
-    .vehicle-actions { gap: .125rem; margin-inline: -.375rem; }
-    .vehicle-actions .quiet-action { --icon-size: 1.125rem; font-size: var(--caption); padding-inline: .2rem; }
     .acquired-year { display: none; }
     .instrument-stats strong { font-size: 1rem; }
   }

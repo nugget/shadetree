@@ -364,14 +364,16 @@ async function viewer(invite) {
   if (!await evaluate(selector('#about-link') + '.hidden')) throw new Error('Viewer About link');
   await click('#vehicles a');
   await click('#files-link');
+  await visible('#files-link[aria-current=page]');
   await text('#files', 'b.txt');
-  await click('#vehicle');
+  if (await evaluate(selector('#attach') + '.offsetWidth')) throw new Error('Viewer offered document uploads');
+  await click('#logbook-link');
+  await visible('#logbook-link[aria-current=page]');
   await text('#entries', 'A note from the workshop');
-  await visible('main');
-  if (await evaluate(`['#attach', '#write', '#edit-vehicle', '#take-photo', '#log-fillup', '#add-measurement'].some(css => document.querySelector(css).offsetWidth)`)) {
+  if (await evaluate(`['#write', '#note', '#take-photo', '#log-fillup', '#add-measurement'].some(css => document.querySelector(css).offsetWidth)`)) {
     throw new Error('Viewer write control');
   }
-  const overview = await evaluate('location.href');
+  const overview = await evaluate(selector('#vehicle') + '.href');
   await click('#details-link');
   await text('#subject', 'Model year');
   if (await evaluate('!document.querySelector("#edit-vehicle").hidden')) throw new Error('Viewer offered vehicle edits');
@@ -390,13 +392,15 @@ async function viewer(invite) {
   await navigate(overview);
   await click('#last-work');
   await text('#activity', 'Winter service');
+  await visible('#timeline[aria-current=page]');
+  if (await evaluate(selector('#write') + '.offsetWidth')) throw new Error('Viewer offered timeline entry');
   await click('#activity a.activity-row');
   await text('#work-files', 'Workshop invoice');
   await text('#work-state', 'Complete');
   await checkPage('viewer work record');
   await click('#vehicle-link');
-  await visible('#fuel-history[href]');
-  await click('#fuel-history');
+  await click('#fuel-link');
+  await visible('#fuel-link[aria-current=page]');
   await text('#fills', 'CAD');
   await visible('main');
   if (!await evaluate(selector('#log-fillup') + '.hidden')) throw new Error('Viewer can log a fillup');

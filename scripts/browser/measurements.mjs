@@ -87,6 +87,7 @@ async function interruptedSave(suffix) {
 }
 
 async function vehicleReadings() {
+  await click('#logbook-link');
   await click('#write');
   await fill('#note textarea', 'Keep this draft');
   await evaluate(interceptOnce('/api/v1/metrics'));
@@ -102,8 +103,12 @@ async function vehicleReadings() {
   await checkPage('vehicle odometer');
   await interruptedSave('/odometer-readings');
   await text('#meter', '12,345.6 mi');
+  await visible('#logbook-link[aria-current=page]');
+  await visible('#note textarea');
   if (await evaluate(selector('#note textarea') + '.value !== "Keep this draft"')) throw new Error('Measurement erased a note');
+  await fill('#note textarea', '');
   await click('#write');
+  await click('#back-to-overview');
 }
 
 async function fourWheels(name) {
@@ -309,7 +314,8 @@ async function brakeFluid() {
 
 async function jobReadings() {
   await evaluate(`import('/app/shell.js').then(({creator}) => creator('services')({name: 'Rotor inspection'}))`);
-  await click('[data-key=work]');
+  await click('#primary-lamps [data-key=work]');
+  await visible('#primary-lamps [data-key=work][aria-current=page]');
   await click('#subject a.activity-row:last-child');
   await text('#work-state', 'Complete');
   await text('#work-measurements', 'Particles');

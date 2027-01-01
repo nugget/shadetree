@@ -452,7 +452,7 @@ await run(async () => {
   await postFiles();
   await phone();
   await navigate(vehicle);
-  await click('#lamps.compact [data-key=work]');
+  await click('#primary-lamps.compact [data-key=work]');
   await text('#open-jobs', 'Clunk at right rear');
   await checkPage('open jobs on phone');
   await click('#open-jobs a');

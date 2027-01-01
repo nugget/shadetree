@@ -1,20 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  coming, lampRows, recentGroups, registrationLamp, sameReminders, serviceIntervals, squawkState, vehicleInstruments, workLamps
+  coming, foldedPrimary, lampColumns, primaryLamps, recentGroups, registrationLamp, sameReminders, serviceIntervals,
+  squawkState, vehicleInstruments, workLamps
 } from '../../internal/api/app/indicators.js';
 
 const empty = {squawks: [], open_work_count: 0};
 const oil = {service_id: 'engine', service_name: 'Oil change', indicator: 'oil', status: 'upcoming', projected_status: 'due'};
 const filter = {service_id: 'filter', indicator: 'oil', status: 'overdue', projected_status: 'overdue'};
 
-test('dashboard lamps fill the fewest rows with at most one extra lamp per row', () => {
+test('dashboard lamps fill equal columns with empty cells at the end', () => {
   for (const [count, capacity, expected] of [
-    [9, 10, [9]], [10, 10, [10]], [11, 10, [6, 5]], [12, 10, [6, 6]], [13, 10, [7, 6]],
-    [13, 6, [5, 4, 4]], [14, 6, [5, 5, 4]], [13, 4, [4, 3, 3, 3]], [21, 10, [7, 7, 7]]
+    [5, 1, 1], [7, 3, 3], [9, 10, 9], [10, 10, 10], [11, 10, 6], [12, 10, 6], [13, 10, 7],
+    [13, 6, 5], [14, 6, 5], [13, 4, 4], [21, 10, 7]
   ]) {
-    assert.deepEqual(lampRows(count, capacity), expected);
+    assert.equal(lampColumns(count, capacity), expected);
   }
+});
+
+test('folding vehicle links keeps Squawks at the end of the first row without changing the wide order', () => {
+  const keys = ['details', 'fuel', 'costs', 'timeline', 'files', 'logbook', 'work', 'squawk'];
+  const links = keys.map(key => ({key}));
+  assert.deepEqual(foldedPrimary(links).map(item => item.key),
+    ['details', 'timeline', 'work', 'squawk', 'fuel', 'costs', 'files', 'logbook']);
+  assert.deepEqual(links.map(item => item.key), keys);
 });
 
 test('a projection can only add a comparison to the recorded reminders', () => {
@@ -139,7 +148,7 @@ test('custom links stay distinct from each other, fixed lamps and the optional w
 });
 
 test('a vehicle keeps its destinations while waiting for reminders', () => {
-  const waiting = vehicleInstruments({...empty, open_work_count: 1});
+  const waiting = vehicleInstruments({...empty, open_work_count: 1, in_progress_work_count: 1});
   assert.equal(waiting.reminders, undefined);
   assert.equal(waiting.outlook, undefined);
   assert.equal(waiting.work.state, 'open');
@@ -232,4 +241,19 @@ test('historical intervals stay with one service and wait for unambiguous consec
     assert.deepEqual(spans.get(recent), {days: 10, distance: null});
   }
   assert.equal(serviceIntervals([recent, {...first, reading: 100}]).get(recent).distance, 0);
+});
+
+test('work and squawks have independent warnings and a stable place among vehicle links', () => {
+  for (const [started, reports, work, squawk] of [
+    [0, [], 'idle', 'idle'], [1, [], 'open', 'idle'], [0, [{}], 'idle', 'open'],
+    [1, [{}], 'open', 'open'], [0, [{closed: true, impact: 'restricted'}], 'idle', 'hold']
+  ]) {
+    const panel = vehicleInstruments({open_work_count: 1, in_progress_work_count: started, squawks: reports});
+    const primary = primaryLamps('car', panel);
+    assert.deepEqual(primary.map(item => item.key), ['details', 'fuel', 'costs', 'timeline', 'files', 'logbook', 'work', 'squawk']);
+    assert.deepEqual(primary.slice(-2).map(item => item.state), [work, squawk]);
+    const all = [...primary, ...panel.lamps];
+    assert.equal(new Set(all.map(item => item.href)).size, all.length);
+    assert.equal(new Set(all.map(item => item.key)).size, all.length);
+  }
 });

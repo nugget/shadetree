@@ -124,6 +124,35 @@ func TestVehicleOverview(t *testing.T) {
 	}
 }
 
+func TestOverviewWorkCounts(t *testing.T) {
+	t.Parallel()
+	h, _, member, admin := adminFixture(t)
+	check := func(open, inProgress int) {
+		t.Helper()
+		// Both counts must be present even when there are no open visits.
+		view := store.Overview{OpenWorkCount: -1, InProgressWorkCount: -1}
+		if err := json.Unmarshal(request(t, h, 200, "GET", overviewPath, member, "", "").Body.Bytes(), &view); err != nil {
+			t.Fatal(err)
+		}
+		if view.OpenWorkCount != open || view.InProgressWorkCount != inProgress {
+			t.Fatalf("got %d open and %d in progress, want %d and %d", view.OpenWorkCount, view.InProgressWorkCount, open, inProgress)
+		}
+	}
+	const started = simpleVisit + `,"started_on":"2025-01-02"}`
+	createdID(t, h, workPath, member, workKey(1), simpleVisit+`,"started_on":"2025-01-01","completed_on":"2025-01-02"}`)
+	createdID(t, h, workPath, member, workKey(2), strings.Replace(started, carID, otherID, 1))
+	check(0, 0)
+	createdID(t, h, workPath, member, workKey(3), simpleVisit+"}")
+	check(1, 0)
+	id := createdID(t, h, workPath, member, workKey(4), started)
+	createdID(t, h, workPath, member, workKey(5), started)
+	createdID(t, h, workPath, member, workKey(6), simpleVisit+"}")
+	check(4, 2)
+	path := workPath + "/" + id
+	request(t, h, 204, "DELETE", path, admin, workTag(t, h, path, admin), "")
+	check(3, 1)
+}
+
 func TestOverviewRegistrationWarning(t *testing.T) {
 	t.Parallel()
 	h, db, viewer, member := historyFixture(t)

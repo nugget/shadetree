@@ -26,12 +26,17 @@ export const coming = rule => !due(rule.status) && due(rule.projected_status);
 export const missingHistory = rule => rule.status === 'unknown' && !rule.within_first_interval;
 export const hasHold = item => ['restricted', 'grounded'].includes(item.impact) && !(item.released && item.released_by);
 
-// Use the fewest rows that fit, giving the first rows any extra lamps.
-export function lampRows(count, capacity) {
+// Fill the fewest rows with equal columns. A short final row leaves its
+// last cells empty so each lamp lines up with the one above it.
+export function lampColumns(count, capacity) {
   const rows = Math.ceil(count / capacity);
-  const size = Math.floor(count / rows);
-  const extra = count % rows;
-  return Array.from({length: rows}, (_, index) => size + (index < extra ? 1 : 0));
+  return Math.ceil(count / rows);
+}
+
+// Keep Work and Squawks at the top right in both visual and tab order.
+export function foldedPrimary(lamps) {
+  const first = lamp => ['details', 'timeline', 'work', 'squawk'].includes(lamp.key);
+  return [...lamps.filter(first), ...lamps.filter(lamp => !first(lamp))];
 }
 
 // Both responses are ordered by vehicle, service and schedule. Every
@@ -195,6 +200,20 @@ function serviceLamp(group) {
   return lamp({...group, controls: 'reminders'}, serviceStatus(group.rules), serviceStatus(group.rules, true));
 }
 
+// The reference destinations share the vehicle panel with the two live
+// queues. Dedicated pages keep their own filters and pagination.
+export function primaryLamps(vehicleID, {work, squawks}) {
+  const base = '/app/vehicle/' + vehicleID;
+  return [
+    {key: 'details', id: 'details-link', label: 'Details', heading: 'Vehicle details', href: '#details', equipment: 'current'},
+    {key: 'fuel', id: 'fuel-link', label: 'Fuel', href: base + '/fuel'},
+    {key: 'costs', id: 'costs-link', label: 'Costs', heading: 'Recorded costs', href: '#costs'},
+    {key: 'timeline', id: 'timeline', label: 'Timeline', icon: 'journal', href: base + '/timeline'},
+    {key: 'files', id: 'files-link', label: 'Files', heading: 'Original files', href: '#originals'},
+    {key: 'logbook', id: 'logbook-link', label: 'Logbook', href: '#logbook'}
+  ].map(item => ({icon: item.key, title: item.heading || item.label, ...item})).concat(work, squawks);
+}
+
 // Before the reminder request completes, the other instruments and known
 // destinations still work. An empty response confirms there are no rules.
 export function vehicleInstruments(overview, {reminders, projected_on} = {}, travel = 0) {
@@ -208,7 +227,8 @@ export function vehicleInstruments(overview, {reminders, projected_on} = {}, tra
   }
   const plate = registrationLamp(overview, projected_on);
   const work = lamp({key: 'work', label: 'Work', history: {kind: 'work', label: 'Recent visits'}},
-    overview.open_work_count ? 'open' : 'idle');
+    overview.in_progress_work_count ? 'open' : 'idle');
+  work.title = join('Work', work.state === 'open' ? 'In progress' : 'None in progress');
   const squawks = lamp({...squawk, history: {kind: 'squawk', label: 'Report history'}},
     squawkState(overview.squawks));
   squawks.title = join(squawks.title, squawks.state === 'idle' ? 'View history' : 'Show active squawks');
@@ -216,8 +236,8 @@ export function vehicleInstruments(overview, {reminders, projected_on} = {}, tra
   const lamps = [...groups.values()].map(serviceLamp);
   const def = overview.def_report && defLamp(overview, travel);
   if (def) lamps.push(def);
-  lamps.push(plate, work, squawks);
-  nameLampLinks(lamps);
+  lamps.push(plate);
+  nameLampLinks([...lamps, work, squawks]);
   return {lamps, work, squawks, reminders, outlook: reminders && projectionSummary(reminders, plate, def)};
 }
 

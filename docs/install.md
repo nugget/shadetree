@@ -564,9 +564,8 @@ vehicle and select **Continue**. Check any suggested vehicle first.
   overview.
 
 Use the button with two rectangles in the header to show or hide labels
-on these actions, the vehicle banner controls, the instrument lamps
-and **Look ahead**. Phones start
-with icons only. Your choice applies at every screen size and across tabs
+on these actions, the document and logbook controls, the instrument
+lamps and **Look ahead**. Phones start with icons only. Your choice applies at every screen size and across tabs
 and accounts using this workshop in the same browser profile.
 
 In the vehicle picker, tap a row to open it or drag down from the
@@ -633,15 +632,16 @@ Select a vehicle to see open work, active squawks and recent history.
 The banner shows the garage name, the latest unambiguous odometer
 reading (**ODO**), when it was recorded and the distance since acquisition
 when known. On a small screen the model description drops details such
-as the generation and trim to fit. Tap the information icon (**Vehicle
-details**) for the full specifications, identifiers, notes and the wheels
+as the generation and trim to fit. Tap **Details** for the full
+specifications, identifiers, notes and the wheels
 and tires currently fitted. Use the copy icon beside the VIN, plate or a
 serial number to paste it into a parts search. If the browser blocks
 clipboard access, copy the selected text manually.
 
-When space is tight, the three banner controls move below the mileage.
-Their labels shorten to **Details**, **Document** and **Logbook**.
-Hover over an icon to see the full action name.
+The vehicle panel has eight links above the service and equipment
+lamps. On a phone the links wrap into two rows of four. **Work** and
+**Squawks** stay at the top right. You can switch directly between
+**Fuel**, **Timeline** and the other vehicle views from this panel.
 
 Choose **Measure** on the vehicle for a spot check or on a
 work record to keep the results with that job. Both save to the vehicle’s history.
@@ -750,8 +750,10 @@ active reminder, with separate counts for due and unknown services.
 A service lamp stays dark when the service is current, the first visit
 is still within its interval or there is no active reminder.
 
-Amber also marks open work and squawks. Red marks an unreleased driving
-restriction. These are archive reminders. Shadetree doesn't read the car's
+**Work** lights amber when a job has started and remains unfinished.
+A job without a start date stays in the queue with the lamp off.
+**Squawks** lights amber for open reports and red for an unreleased
+driving restriction. These are archive reminders. Shadetree doesn't read the car's
 sensors. You can toggle lamp labels in the [header](#workshop-dashboard).
 
 The license plate lights amber when it's time to renew the registration.
@@ -818,14 +820,17 @@ including disabled rules and manufacturer recommendations.
 records. Shadetree selects it automatically when the vehicle has history
 but no visits. Consecutive fillups on the latest page expand as a group.
 
-**Recorded costs** totals the vehicle's entire history by currency.
+**Fuel** shows all fillups, total spending in each currency and the
+number of purchases missing a price or currency. The totals include
+older fills even before you load the next page.
+
+**Costs** totals the vehicle's entire history by currency.
 Select a category to review its timeline. Each completed workshop bill
 counts once, even when split. Open jobs stay out of the totals. The
 overview counts records missing a price or currency separately.
 
-You can start a fillup, add a note or attach files while the sections
-load. Choose **Retry** in a failed section to fetch just that data.
-If a later page of files, notes, fillups or work details fails, the
+Choose **Retry** in a failed section to fetch just that data.
+If a later page of files, logbook entries, fillups or work details fails, the
 earlier results stay visible. If the retry fails, press Space or Enter
 again without tabbing back to the button. On success, focus moves to
 the first new result.
@@ -1048,8 +1053,7 @@ else edited the profile, copy your changes before reloading to review theirs.
 
 ### Original files
 
-On the vehicle overview, choose **Files** beside **View timeline** to
-browse all attachments. This includes files attached directly to the
+Choose **Files** in the vehicle panel to browse all attachments. This includes files attached directly to the
 vehicle without a dated record. Select the name in the vehicle banner to
 return.
 
@@ -1076,9 +1080,9 @@ that already has access to the workshop. The reference carries no token,
 session or file contents. The agent needs separate authentication. If
 clipboard access is blocked, copy the selected text manually.
 
-Members and administrators can use **Add logbook entry** in the vehicle banner
-to record a dated observation in the vehicle logbook. Use **Add document**
-beside it to keep photos, scans and exports. The vehicle form’s
+Members and administrators can choose **Add logbook entry** in **Logbook**
+or **Timeline** to record a dated observation. Choose **Add document**
+in **Files** to keep photos, scans and exports. The vehicle form’s
 source and caption apply to every selected file. An export from Road Trip
 or LubeLogger stays intact for later transcription or import. The dashboard
 does not parse it into individual records.

@@ -1,0 +1,56 @@
+{{define "vehicle-panel"}}
+  {{template "dashboard-icons"}}
+  <section class="instruments" aria-label="Vehicle overview" id="overview" tabindex="-1">
+    <div class="fascia">
+      <div class="vehicle-summary">
+        <div class="vehicle-identity">
+          <h1><a id="vehicle" class="home-link"></a></h1>
+          <p id="model"></p>
+          <div class="actions instrument-stats">
+            <a id="meter"></a>
+            <span id="ownership" hidden></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <a id="hold" class="driving-hold" hidden></a>
+    <nav class="lamps primary-lamps" id="primary-lamps" aria-label="Vehicle navigation" hidden></nav>
+    {{template "lamp-panel" "Vehicle indicators"}}
+    <section class="projection" aria-label="Look ahead" hidden>
+      <div class="projection-bar">
+        <button id="look-ahead" aria-label="Look ahead" title="Look ahead" aria-expanded="false"
+          aria-controls="projection" aria-describedby="projection-point">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 11a9 9 0 1 0-2 7M21 5v6h-6M12 7v5l3 2"/>
+          </svg>
+          <span class="control-label">Look ahead</span>
+          {{template "icon-next"}}
+        </button>
+        <p class="projection-offset" id="projection-offset" aria-hidden="true"></p>
+        <p class="projection-point" id="projection-point" aria-live="polite"></p>
+        <button class="projection-reset" id="end-projection" aria-label="Back to today" title="Back to today" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6"/>
+          </svg>
+          <span>Back to today</span>
+        </button>
+      </div>
+      <div id="projection" class="stack projection-drawer" hidden>
+        <div class="fields">
+          <div>
+            <div class="row"><label for="distance">Additional distance</label><strong id="travel"></strong></div>
+            <input id="distance" type="range" min="0" max="15000" step="50" value="0">
+          </div>
+          <div>
+            <div class="row"><label for="months">Time ahead</label><strong id="elapsed"></strong></div>
+            <input id="months" type="range" min="0" max="24" value="0">
+          </div>
+        </div>
+        <p id="outlook" aria-live="polite" tabindex="-1"></p>
+      </div>
+    </section>
+  </section>
+  <p role="status" id="service-status"></p>
+  <p role="status" id="overview-status"></p>
+  <p role="status" id="meter-refresh"></p>
+{{end}}

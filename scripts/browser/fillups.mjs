@@ -39,7 +39,11 @@ async function checkFuelHistory() {
   await text('#last-fill', 'US gal');
   await text('#last-fill', 'USD');
   await checkPage('vehicle with fuel');
-  await click('#fuel-history');
+  await click('#fuel-link');
+  await visible('#primary-lamps #fuel-link[aria-current=page]');
+  await text('#fuel-totals', '51 fillups');
+  await text('#fuel-totals', '1,525');
+  await text('#fuel-totals', '1 missing price or currency');
   await visible('#older-fills');
   await text('#context', 'Test coupe');
   await visible('#switcher .thumb img');
@@ -527,6 +531,9 @@ async function checkFuelEntry() {
   await text('#fills .fill-files', 'pump.jpg');
   await text('#fills .fill-files', 'gray.jpg');
   if (await evaluate('document.querySelectorAll("#fills .file-link").length') !== 2) throw new Error('Duplicate receipt');
+  await text('#fuel-totals', '52 fillups');
+  await text('#fuel-totals', 'CAD');
+  await text('#fuel-totals', 'USD');
   await text('#fills summary', '0 km');
   await text('#fills summary', 'CAD/L');
   await text('#fills summary', 'Partial');

@@ -1,22 +1,16 @@
-import {lampPanel, symbol} from './lamp-panel.js';
+import {symbol} from './lamp-panel.js';
 import {calendar, count, quantity} from './format.js';
-import {coming, due, indicator, missingHistory, sameReminders, stateLabels, vehicleInstruments} from './indicators.js';
+import {coming, due, indicator, missingHistory, stateLabels} from './indicators.js';
 import {refreshWheelNames} from './activity.js';
 import {fileThumbnails} from './media.js';
-import {showMeter} from './overview.js';
+import {overviewDetails} from './overview.js';
 import {wheelEditor} from './wheel-editor.js';
 import {workQueue} from './start-work.js';
 import {instrument} from './instrument.js';
 import {serviceSetup} from './service-setup.js';
-import {canEdit, $, element, Notice, pageSignal, plainClick, read, sectionLoader} from './shell.js';
+import {canEdit, $, element, pageSignal, plainClick} from './shell.js';
 
 const join = (...parts) => parts.filter(Boolean).join(' · ');
-const views = {
-  '#details': {key: 'details', label: 'Vehicle details', equipment: 'current'},
-  '#services': {key: 'all', label: 'All services'},
-  '#originals': {key: 'files', label: 'Original files'}
-};
-
 function reminderLabel(rule) {
   if (rule.projected_history_gap) return 'Check history at projection';
   if (rule.within_first_interval) return 'Within first interval';
@@ -109,89 +103,40 @@ function showSquawks(squawks) {
   reports.scrollIntoView({block: 'nearest'});
 }
 
-export function dashboard(vehicle, view, role, preferences, {loadFiles, recentActivity, measure}) {
+export function dashboard(vehicle, panel, role, preferences, {loadFiles, loadEntries, measure}) {
+  const {view, records} = panel;
+  overviewDetails(vehicle.id, view);
   const jobs = workQueue(vehicle, view, role);
-  const panel = $('#lamps');
-  const toggle = $('#look-ahead');
-  const drawer = $('#projection');
-  const reset = $('#end-projection');
-  const point = $('#projection-point');
-  const offset = $('#projection-offset');
-  const months = $('#months');
-  const distance = $('#distance');
   const setup = $('#manage-services');
   const all = $('#all-services');
-  const outlook = $('#outlook');
-  const path = 'service-reminders?vehicle_id=' + vehicle.id;
-  let selection, current, pending, updateInstrument;
-  // Folding the controls must not change the comparison or enable edits.
-  let projecting = false;
-  // The banner and active holds are usable during a reminder outage.
-  // Wait for the schedules before deciding a custom lamp has disappeared.
-  let instruments = vehicleInstruments(view);
-  showOpenWork(view, instruments.work);
-  $('#hold').href = instruments.squawks.href;
-  const controls = lampPanel(panel);
-
-  const title = document.title;
   const subject = $('#subject');
-  const details = $('#details-link');
-  const files = $('#files-link');
   const home = $('#vehicle');
+  const title = document.title;
+  let selection, updateInstrument;
+  showOpenWork(view, panel.instruments.work);
 
-  function refreshEquipment() {
-    if (selection?.equipment) showSelection(true);
-  }
-
-  // The vehicle already supplied this report. Keep it available even
-  // while the separate schedule request is pending or needs a retry.
-  function showReports() {
-    instruments = vehicleInstruments(view, current);
-    controls.render(current ? instruments.lamps : instruments.lamps.filter(item => !item.rules));
-  }
-
-  // A checkpoint may change the display unit. Use the new meter for
-  // mileage and the next change, even if the reminders load slowly.
-  const reloadMeter = sectionLoader($('#meter-refresh'), 'updated odometer',
-    () => read('vehicles/' + vehicle.id + '/overview'), ({data}) => {
-      for (const key of ['reading', 'unit', 'observed_on', 'as_of', 'def_report']) view[key] = data[key];
-      showMeter(data);
-      showPoint(data);
-      if (view.def_report || selection?.report) {
-        showReports();
-        showSelection(!!selection?.equipment);
-      } else refreshEquipment();
-      load(null, true);
-      return $('#meter');
-    }, refreshEquipment);
-  function meterChanged() {
-    recentActivity();
-    if (projecting) backToToday();
-    else reveal(false);
-    toggle.disabled = true;
-    if (selection?.equipment) {
-      fileThumbnails.clear(subject);
-      subject.replaceChildren();
-    }
-    reloadMeter();
-  }
   const editor = canEdit(role) && wheelEditor(vehicle, view, preferences, () => {
     refreshWheelNames();
-    meterChanged();
+    panel.meterChanged();
   });
 
   function showSelection(refresh = false) {
     const previous = selection?.key;
     const report = selection?.report;
     const slug = new URLSearchParams(location.hash.slice(1)).get('lamp');
+    const {instruments, projecting} = panel;
     const {lamps, reminders} = instruments;
-    const group = lamps.find(item => item.slug === slug);
-    selection = group || views[location.hash];
+    all.hidden = !reminders;
+    const group = [...lamps, ...records].find(item => item.slug === slug);
+    selection = group || records.find(item => item.href === location.hash);
+    if (location.hash === '#services') selection = {key: 'all', label: 'All services'};
     const selected = selection?.key;
     if (reminders && slug && !group) history.replaceState(null, '', home.href);
-    controls.select(selected);
-    if (selected === 'details') details.setAttribute('aria-current', 'page');
-    else details.removeAttribute('aria-current');
+    panel.select(selected);
+    $('#attach').hidden = selected !== 'files' || !canEdit(role);
+    $('#logbook-actions').hidden = selected !== 'logbook' || !canEdit(role);
+    $('#logbook-history').hidden = selected !== 'logbook';
+    $('#cost-history').hidden = selected !== 'costs';
     $('#edit-vehicle').hidden = selected !== 'details' || !canEdit(role);
     const label = selection?.heading || selection?.label;
     $('.service-selection').hidden = !selected;
@@ -213,11 +158,12 @@ export function dashboard(vehicle, view, role, preferences, {loadFiles, recentAc
     $('.record-links').hidden = $('#coverage').hidden && $('#last-work').hidden;
     $('#file-history').hidden = selected !== 'files';
     if (selected === 'files' && previous !== selected) loadFiles();
+    if (selected === 'logbook' && previous !== selected) loadEntries();
     if (refresh || previous !== selected || report !== selection?.report) {
       const refocus = document.activeElement === $('#record-def');
       fileThumbnails.clear(subject);
       subject.replaceChildren();
-      subject.hidden = !selected || selected === 'all' || selected === 'files';
+      subject.hidden = !selected || ['all', 'files', 'costs', 'logbook'].includes(selected);
       updateInstrument = subject.hidden ? undefined : instrument(subject, vehicle, view, selection, !projecting && editor, measure);
       if (refocus) $('#record-def')?.focus({preventScroll: true});
     }
@@ -238,8 +184,7 @@ export function dashboard(vehicle, view, role, preferences, {loadFiles, recentAc
       $('#service-title').focus({preventScroll: true});
       $('.service-selection').scrollIntoView({block: 'nearest'});
     } else {
-      const source = [...panel.children].find(link => link.dataset.key === previous) ||
-        {details, files, all}[previous];
+      const source = previous === 'all' ? all : [...document.querySelectorAll('.lamp')].find(link => link.dataset.key === previous);
       const target = !source || source.hidden ? home : source;
       target.focus({preventScroll: true});
       target.scrollIntoView({block: 'nearest'});
@@ -248,130 +193,29 @@ export function dashboard(vehicle, view, role, preferences, {loadFiles, recentAc
 
   function follow(event) {
     const link = event.target.closest('a');
-    if (!link || !plainClick(event)) return;
+    if (!link || link.pathname !== home.pathname || !plainClick(event)) return;
     event.preventDefault();
     navigate(link.href, link === home);
   }
-  for (const target of [panel, home, details, files, all, $('#hold')]) target.onclick = follow;
+  for (const target of [$('#overview'), $('#cost-summary'), all]) target.onclick = follow;
   if (view.open_work_count > 1) $('#open-work').onclick = follow;
   window.addEventListener('popstate', () => showSelection(), {signal: pageSignal});
 
-  function showPoint(data, ahead) {
-    if (!data.projected_on) {
-      point.textContent = join('Today', calendar(data.as_of));
-      offset.textContent = '';
-      return;
-    }
-    const meter = view.reading == null ? 'No reading' : quantity(view.reading + ahead.travel, view.unit);
-    point.textContent = join('Projected', calendar(data.projected_on), meter);
-    offset.textContent = join(ahead.months && '+' + quantity(ahead.months, 'mo'),
-      ahead.travel && '+' + quantity(ahead.travel, view.unit));
-  }
-
-  function show(data, refresh = false, ahead) {
-    instruments = vehicleInstruments(view, data, ahead?.travel);
-    showPoint(data, ahead);
-    outlook.textContent = instruments.outlook;
-    all.hidden = $('.projection').hidden = false;
-    controls.render(instruments.lamps);
-    showSelection(refresh);
-  }
-
-  const load = sectionLoader($('#service-status'), 'service reminders', async ahead => {
-    // Supersede the old load as soon as a slider moves, including during
-    // the pause before sending the next query.
-    const attempt = pending = {};
-    let url = path;
-    if (ahead) {
-      if (!ahead.travel && !ahead.months) return current;
-      outlook.textContent = 'Checking projection…';
-      await new Promise(resolve => setTimeout(resolve, 120));
-      if (attempt !== pending || pageSignal.aborted) return;
-      if (ahead.travel) url += '&distance=' + ahead.travel + '&unit=' + view.unit;
-      if (ahead.months) url += '&months=' + ahead.months;
-    }
-    const {data} = await read(url);
-    if (data.as_of !== view.as_of || data.reminders.some(r => r.reading !== view.reading ||
-      r.unit !== view.unit || r.observed_on !== view.observed_on)) {
-      throw new Notice('The odometer or workshop day changed. Reload to compare reminders.');
-    }
-    if (ahead && !sameReminders(current.reminders, data.reminders)) {
-      throw new Notice('Service reminders changed. Reload to compare the latest records.');
-    }
-    return data;
-  }, (data, ahead, meterOnly) => {
-    // Equipment already reloaded after the save. Keep the new controls
-    // and their focus intact when the reminder response catches up.
-    const refreshed = !ahead && !!current && !meterOnly;
-    if (!ahead) {
-      current = data;
-      distance.disabled = view.reading == null;
-      sliderLabels();
-      toggle.disabled = false;
-    }
-    show(data, refreshed, ahead);
-    if (ahead) return drawer.hidden ? toggle : outlook;
-    return selection ? $('#service-title') : all;
-  }, () => {
-    if (projecting) {
-      show(current);
-      outlook.textContent = 'Projection unavailable. Showing recorded status.';
-    }
-  });
-
-  function sliderLabels() {
-    $('#travel').textContent = distance.disabled ? 'No reading' : '+' + quantity(distance.valueAsNumber, view.unit);
-    $('#elapsed').textContent = '+' + count(months.valueAsNumber, 'month');
-    distance.setAttribute('aria-valuetext', $('#travel').textContent);
-    months.setAttribute('aria-valuetext', $('#elapsed').textContent);
-  }
-
-  function adjust() {
-    sliderLabels();
-    const ahead = {travel: distance.valueAsNumber, months: months.valueAsNumber};
-    const active = Boolean(ahead.travel || ahead.months);
-    if (projecting !== active) {
-      projecting = active;
-      reset.hidden = !active;
-      showSelection(selection?.equipment === 'inventory');
-    }
-    load(ahead);
-  }
-
-  function reveal(open) {
-    drawer.hidden = !open;
-    toggle.setAttribute('aria-expanded', String(open));
-  }
-
-  function backToToday() {
-    reveal(false);
-    distance.value = months.value = '0';
-    adjust();
-  }
-
-  distance.oninput = months.oninput = adjust;
-  toggle.onclick = () => reveal(drawer.hidden);
-  reset.onclick = () => {
-    backToToday();
-    toggle.focus({preventScroll: true});
-  };
-  $('.projection').onkeydown = event => {
-    if (event.key !== 'Escape' || drawer.hidden) return;
-    reveal(false);
-    toggle.focus({preventScroll: true});
-  };
   const overview = $('#back-to-overview');
   overview.href = home.href;
   overview.onclick = follow;
-  if (canEdit(role)) {
-    serviceSetup(vehicle, view, preferences, () => selection, () => {
-      reveal(false);
-      toggle.disabled = true;
-      load();
-    });
-  }
-  if (view.def_report) showReports();
-  showSelection();
-  load();
-  return {view, meterChanged};
+  if (canEdit(role)) serviceSetup(vehicle, view, preferences, () => selection, panel.reload);
+
+  return {
+    changed: showSelection,
+    target: () => selection ? $('#service-title') : all,
+    projectionChanged: () => showSelection(selection?.equipment === 'inventory'),
+    meterUpdating() {
+      if (selection?.equipment) {
+        fileThumbnails.clear(subject);
+        subject.replaceChildren();
+      }
+    },
+    meterUpdated: () => showSelection(!!selection?.equipment)
+  };
 }

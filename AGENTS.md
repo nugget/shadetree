@@ -377,7 +377,11 @@ commit messages, pull requests, issues, and release notes.
   catalog workshop-wide. List disabled rules on each vehicle's schedule
   and join reminders by schedule ID. Share the vehicle banner and lamp
   panel across vehicle and work pages. Measure the panel only when visible.
-  Rebalance the lamps when the shared label preference changes.
+  Share `app/vehicle-panel.html` and `app/vehicle-panel.js` across the
+  overview, Fuel and Timeline. Keep all eight primary links visible with
+  Work and Squawks at the upper right. Light Work only for started,
+  unfinished visits. Keep the other lamps in equal columns. Leave unused
+  cells at the end of the last row. Recalculate columns when labels change.
   Keep the header picker a single button, including the vehicle name.
   Link the vehicle name in the banner to the overview and lamps to their
   own views. Use service names for custom lamp links and service IDs for
@@ -386,7 +390,9 @@ commit messages, pull requests, issues, and release notes.
   `app/lamp-panel.js`. Derive squawk warnings from the vehicle's active
   queue or the job's loaded reports. Never read warning state from the DOM.
   Keep service reminder rows in lamp views and **All services**.
-  Load the vehicle's attachment list only when **Files** is open.
+  Load attachment and logbook lists only in **Files** and **Logbook**
+  respectively. Keep **Add document** in Files. Share **Add logbook entry**
+  between Logbook and Timeline.
   Group completed work by the current symbol. Compare historical intervals
   only within a single service ID. Keep overview costs separate by currency
   and count each completed visit once across its shares.

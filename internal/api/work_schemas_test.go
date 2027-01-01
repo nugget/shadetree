@@ -122,6 +122,10 @@ func describeWorkshopField(typ reflect.Type, name string, p map[string]any, dire
 		p["description"] = "Fill the empty intake or outgoing checkpoint on this visit."
 	case "recorded_costs":
 		p["description"] = "All recorded fuel, completed visits, registrations and standalone expenses by currency. A final row without currency counts records missing an amount or currency. Absent categories have no known total."
+	case "fuel_records":
+		p["description"] = "Fuel fills included in records for this row. Sum across all rows for the vehicle's fill count. The row without a currency counts fills missing a cost or currency."
+	case "fuel_total":
+		p["description"] = "Total cost of fuel fills in this currency. Omitted when the row contains no priced fills."
 	case "indicator":
 		p["enum"] = work.ServiceIndicators()
 		p["description"] = "Shared dashboard symbol. Omit both indicator fields for the service wrench."

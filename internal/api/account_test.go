@@ -126,6 +126,17 @@ func TestPersonalPreferences(t *testing.T) {
 	if read(viewer, defaultPreferences) != initial {
 		t.Fatal("reset did not restore the defaults")
 	}
+	request(t, h, 204, "PATCH", preferencesPath, viewer, initial, `{"date_format":"dmy_dot"}`)
+	request(t, h, 412, "PATCH", preferencesPath, second, initial, `{"time_format":"12h"}`)
+	tag = read(second, `{"appearance":"system","vehicle_sort":"alphabetical","vehicle_order":[],"date_format":"dmy_dot"}`)
+	request(t, h, 204, "PATCH", preferencesPath, second, tag, `{"time_format":"24h"}`)
+	tag = read(viewer, `{"appearance":"system","vehicle_sort":"alphabetical","vehicle_order":[],"date_format":"dmy_dot","time_format":"24h"}`)
+	request(t, h, 204, "PATCH", preferencesPath, viewer, tag, `{"date_format":null}`)
+	tag = read(second, `{"appearance":"system","vehicle_sort":"alphabetical","vehicle_order":[],"time_format":"24h"}`)
+	request(t, h, 204, "PATCH", preferencesPath, second, tag, `{"time_format":null}`)
+	if read(viewer, defaultPreferences) != initial {
+		t.Fatal("resetting both formats did not restore device defaults")
+	}
 	var ok bool
 	err = owner.QueryRow(ctx, `SELECT preferences=$1::jsonb AND changed_by=id AND role='viewer'
 		AND NOT EXISTS(SELECT FROM api_writes) FROM users WHERE username='tech'`, private).Scan(&ok)
@@ -152,6 +163,8 @@ func TestInvalidPreferenceEdits(t *testing.T) {
 		{400, `{"Appearance":"dark"}`}, {400, `{"role":"admin"}`}, {400, `{"id":"` + carID + `"}`},
 		{400, `{"vehicle_order":{}}`}, {400, `{"vehicle_order":[null]}`},
 		{400, `{"distance_unit":true}`}, {422, `{"distance_unit":""}`}, {422, `{"appearance":"dark","distance_unit":"m"}`},
+		{400, `{"date_format":[]}`}, {400, `{"time_format":24}`},
+		{422, `{"date_format":"invalid","time_format":"12h"}`}, {422, `{"date_format":"iso","time_format":"invalid"}`},
 		{400, `{"vehicle_order":["bad"]}`}, {400, `{"vehicle_order":["00000000000000000000000000000004"]}`},
 		{422, `{"appearance":"private"}`}, {422, `{"vehicle_sort":""}`},
 		{422, `{"vehicle_order":["00000000-0000-0000-0000-000000000000"]}`},

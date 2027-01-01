@@ -480,7 +480,8 @@ At widths up to 36 rem, labels start hidden. An explicit choice applies at every
 updates other open tabs. The browser profile shares both settings across
 accounts on this origin. Neither contains vehicle or account data.
 Only an explicit adjustment writes a key.
-Vehicle order, appearance and distance units are [personal preferences](#personal-preferences).
+Vehicle order, appearance, distance units and date and time formats are
+[personal preferences](#personal-preferences).
 
 The profile menu opens two groups of settings. Each section has its own URL.
 On wide screens the selected row joins the section pane. Opening a group
@@ -495,7 +496,7 @@ when the order changes. The engine outline has no data source yet.
 
 | Group | Section paths |
 | --- | --- |
-| Personal settings · `/app/preferences` | `/profile`, `/appearance`, `/units`, `/vehicles`, `/security` |
+| Personal settings · `/app/preferences` | `/profile`, `/appearance`, `/date-time`, `/units`, `/vehicles`, `/security` |
 | Site settings · `/app/settings` (administrators) | `/identity`, `/contact`, `/defaults`, `/accounts` |
 
 Append the section path to its group path. Accounts are at
@@ -644,6 +645,13 @@ takes the account ID only from the authenticated request.
 
 - `appearance` accepts `light`, `dark` or `system`. In system mode each
   device follows its own appearance setting.
+- `date_format` accepts `iso` (2026-03-14), `mdy` (03/14/2026), `dmy`
+  (14/03/2026), `dmy_dot` (14.03.2026), `mdy_text` (Mar 14, 2026) or
+  `dmy_text` (14 Mar 2026). Month names follow the browser language.
+- `time_format` accepts `12h` (4:05 PM) or `24h` (16:05). Midnight starts
+  at 00:00 on the 24-hour clock. Each format defaults to the device
+  independently. The response omits unset formats. These choices only
+  affect display. API dates, instants and offsets keep their original meaning.
 - `distance_unit` accepts `mi` or `km`. **Automatic** resets the preference
   with `null`. The response omits the key when no unit is set.
 - `vehicle_sort` accepts `alphabetical`, `recent` or `custom`. The fleet API

@@ -10,6 +10,7 @@ func TestOpenAPINullability(t *testing.T) {
 	schemas := readReference(t).Components.Schemas
 	textOrNull := []any{"string", "null"}
 	unitsOrNull := []any{"mi", "km", nil}
+	dates := []any{"iso", "mdy", "dmy", "dmy_dot", "mdy_text", "dmy_text"}
 	for _, tc := range []struct {
 		schema, field string
 		kind          any
@@ -21,8 +22,12 @@ func TestOpenAPINullability(t *testing.T) {
 		{"PreferencePatch", "vehicle_sort", textOrNull, "", []any{"alphabetical", "recent", "custom", nil}},
 		{"PreferencePatch", "vehicle_order", []any{"array", "null"}, "", nil},
 		{"PreferencePatch", "distance_unit", textOrNull, "", unitsOrNull},
+		{"PreferencePatch", "date_format", textOrNull, "", append(dates, nil)},
+		{"PreferencePatch", "time_format", textOrNull, "", []any{"12h", "24h", nil}},
 		{"Preferences", "vehicle_order", "array", "", nil},
 		{"Preferences", "distance_unit", "string", "", []any{"mi", "km"}},
+		{"Preferences", "date_format", "string", "", dates},
+		{"Preferences", "time_format", "string", "", []any{"12h", "24h"}},
 		{"RegistrationInput", "starts_on", textOrNull, "date", nil},
 		{"Registration", "expires_on", "string", "date", nil},
 		{"RegistrationRenewal", "days_until_renewal", "integer", "int32", nil},

@@ -17,6 +17,11 @@
   .sections .icon { margin-inline: .375rem; }
   .detail .artwork { margin-top: .5rem; }
   .profile-summary > span:last-child { flex: 1; }
+  .clock-format legend { font-size: var(--label); font-weight: var(--medium); padding: 0; margin-bottom: var(--tight); }
+  .format-example {
+    display: grid; gap: var(--tight); padding: var(--space); border-radius: var(--radius);
+    background: var(--subtle); font-variant-numeric: tabular-nums;
+  }
 
   .vehicle-editor .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vehicle-editor .sections { padding-top: var(--space); }

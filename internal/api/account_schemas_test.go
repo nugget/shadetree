@@ -40,8 +40,16 @@ func pictureResponses(t *testing.T, pattern string, op operation) int {
 func describeUserField(typ reflect.Type, name string, prop map[string]any) {
 	switch typ {
 	case reflect.TypeFor[account.Preferences](), reflect.TypeFor[account.Patch]():
-		if name == "distance_unit" {
+		switch name {
+		case "distance_unit":
 			prop["description"] = "Suggested unit for new entries when the vehicle has no configured odometer unit. Omitted when unset."
+		case "date_format":
+			prop["enum"] = []any{"iso", "mdy", "dmy", "dmy_dot", "mdy_text", "dmy_text"}
+			prop["description"] = "Date display. Use iso for 2026-03-14, mdy for 03/14/2026, dmy for 14/03/2026 or dmy_dot for 14.03.2026. " +
+				"Use mdy_text for Mar 14, 2026 or dmy_text for 14 Mar 2026 with month names in the device language. Unset follows the device."
+		case "time_format":
+			prop["enum"] = []any{"12h", "24h"}
+			prop["description"] = "Clock display. Use 12h for 2:05 PM or 24h for 14:05 (hours 00–23). Unset follows the device. The time zone stays the same."
 		}
 	case reflect.TypeFor[account.Profile](), reflect.TypeFor[account.User]():
 		switch name {

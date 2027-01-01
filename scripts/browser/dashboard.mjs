@@ -880,6 +880,10 @@ await run(async () => {
   await evaluate(`import('/app/shell.js').then(({creator}) => creator('squawks')({
     vehicle_id: location.pathname.split('/')[3], observed_on: '2025-12-09', summary: 'Check cabin light'
   }))`);
+  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const {version} = await read('me/preferences');
+    await request('me/preferences', {method: 'PATCH', version, value: {date_format: 'dmy_text'}});
+  })`);
   await call('Emulation.setEmulatedMedia', {features: [
     {name: 'prefers-color-scheme', value: 'dark'}, {name: 'prefers-reduced-motion', value: 'reduce'}
   ]});
@@ -919,7 +923,7 @@ await run(async () => {
   await evaluate(`import('/app/overview.js').then(({showMeter}) => showMeter({
     reading: 12000, unit: 'mi', observed_on: '2025-12-09', distance_owned: 9850, acquired_on: '2022-02-01'
   }))`);
-  await text('#meter small', 'Recorded Dec 9, 2025');
+  await text('#meter small', 'Recorded 9 Dec 2025');
   await text('#ownership small', 'Since acquisition · 2022');
   await checkPhoneComparison();
   await touch('touchStart', '#look-ahead');
@@ -1026,6 +1030,7 @@ await run(async () => {
   await click(work + '[data-state=open][aria-label="Work · In progress"]');
   await visible('#work-queue');
   await text('#open-jobs', 'Fit hitch');
+  await text('#open-jobs', 'Started 1 Dec 2025');
   await click('#vehicle');
   await visible('#overview:focus');
   await visible(plate + '[data-state=unset][title="Vehicle registration · No renewal date"]');

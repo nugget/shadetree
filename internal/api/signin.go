@@ -66,7 +66,7 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 	for _, section := range []string{"record", "photos", "measurements", "squawks"} {
 		routes["/app/work/{id}/"+section] = work
 	}
-	for _, section := range []string{"appearance", "units", "vehicles", "security"} {
+	for _, section := range []string{"appearance", "date-time", "units", "vehicles", "security"} {
 		routes["/app/preferences/"+section] = s.appPage("app/sections.html", "app/personal.html", "app/"+section+".html")
 	}
 	for _, section := range []string{"contact", "defaults"} {
@@ -79,7 +79,7 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 	for _, name := range []string{
 		"forms", "format", "timestamp", "distance", "records", "session", "shell", "capture", "vehicle-upload", "vehicles", "picker", "fleet", "vehicle", "vehicle-edit", "dashboard", "vehicle-panel", "logbook", "indicators", "service-setup", "service-editor", "services", "schedule",
 		"activity", "overview", "instrument", "related-services", "wheels", "wheel-set-edit", "wheel-editor", "wheel-layout", "timeline", "lamp-panel", "work", "work-header", "work-services", "start-work", "journal", "file", "reader", "media", "personal", "profile", "picture",
-		"appearance", "units", "preferences", "adaptive-text", "vehicle-order", "order", "reorder", "accounts", "about", "settings", "color", "image",
+		"appearance", "date-time", "units", "preferences", "adaptive-text", "vehicle-order", "order", "reorder", "accounts", "about", "settings", "color", "image",
 		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map",
 		"fill-distance", "street-map", "fill-checks", "fill-trip", "measurement", "measurement-values", "measurement-edit", "tire-pressure", "wheel-readings",
 	} {

@@ -120,7 +120,7 @@ Only enable it if you can share the entire fleet with that audience.
 - **Share the workshop.** Administrators can [invite people](docs/install.md#managing-users),
   edit names, roles and profile pictures, and set the workshop name and
   artwork. Each person signs in with a passkey and can choose their own
-  vehicle order and appearance.
+  vehicle order, appearance, date format and 12- or 24-hour clock.
 
 ### Where you still need the API
 

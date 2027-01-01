@@ -436,7 +436,7 @@ can decode. It draws the chosen region to a canvas and sends only the
 resulting PNG. Profile pictures are square up to 640 pixels per side.
 Vehicle thumbnails are square up to 512 pixels. Workshop artwork keeps up
 to 2048 pixels per side and preserves the logo's aspect ratio. The editor
-reduces large outputs to leave room for server re-encoding. **Add files**
+reduces large outputs to leave room for server re-encoding. **Add document**
 continues to send the original bytes without conversion.
 
 The canvas stays neutral in both color schemes. One workshop accent marks
@@ -902,9 +902,12 @@ currency. A missing category has no known total. Zero remains explicit.
 
 The entire header picker, including the vehicle name, opens the vehicle
 list. On `/app/vehicle/{id}`, the name in the banner opens the overview.
-**View details** links to `#details`. Members and administrators can open
-**Edit vehicle** there. **Add files** and **Add log entry** stay with
-the vehicle in the banner. Each lamp links to
+**Vehicle details** links to `#details`. Members and administrators can open
+**Edit vehicle** there. **Add document** and **Add logbook entry** sit
+beside **Vehicle details**. The group moves below the mileage when it
+cannot fit beside the garage name. Narrower banners shorten the visible
+labels and keep the full names for hover and screen readers.
+Each lamp links to
 `#lamp={slug}`. Built-in lamps use their symbol keys except for
 **Wheels**, which links to `#lamp=wheels` and queries credits for
 `tires`. A custom lamp uses the lowercased words in the service name

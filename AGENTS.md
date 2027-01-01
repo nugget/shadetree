@@ -290,7 +290,7 @@ commit messages, pull requests, issues, and release notes.
   Keep the full garage name independent of model details. Use
   `vehicleDescriptions` in `app/format.js` and `adaptiveText` for the
   secondary line. Drop generation, trim, year and make before dropping
-  the model. Show **Edit vehicle** under **View details** (`#details`)
+  the model. Show **Edit vehicle** under **Vehicle details** (`#details`)
   for members and administrators. Preserve factory
   specifications separately from later work. Keep codes as text.
   Stage vehicle edits and crops until the user saves the whole profile.

@@ -22,13 +22,17 @@ function addButton(button, form) {
     form.hidden = !form.hidden;
     button.setAttribute('aria-expanded', String(!form.hidden));
     if (form.hidden) return;
-    // Keep restrictions and lamps in view when they fit above the form.
+    // Round toward a fully visible restriction, or past its bottom edge
+    // to the lamps' top border when only the lamps fit above the form.
     const bottom = form.getBoundingClientRect().bottom;
     if (bottom + scrollY > innerHeight) {
-      const start = $('#hold').hidden ? $('#lamps') : $('#hold');
-      const top = start.getBoundingClientRect().top;
+      const hold = $('#hold');
+      const lamps = $('#lamps');
       const header = $('.masthead').getBoundingClientRect().bottom;
-      if (!start.hidden && bottom - top <= innerHeight - header) window.scrollBy(0, Math.floor(top - header));
+      const withHold = Math.floor(hold.getBoundingClientRect().top - header);
+      const withLamps = Math.ceil(lamps.getBoundingClientRect().top - header);
+      if (!hold.hidden && bottom - withHold <= innerHeight) window.scrollBy(0, withHold);
+      else if (!lamps.hidden && bottom - withLamps <= innerHeight) window.scrollBy(0, withLamps);
       else form.scrollIntoView();
     }
     form.querySelector('input').focus({preventScroll: true});
@@ -62,11 +66,11 @@ function notes(recentActivity) {
   const status = note.querySelector('[role=status]');
   onSave(note, status, async () => {
     const {title, body, occurred_on} = note.elements;
-    if (!body.value.trim()) throw new Notice('Enter a log entry.');
+    if (!body.value.trim()) throw new Notice('Enter a logbook entry.');
     await create({vehicle_id: id, occurred_on: occurred_on.value, title: title.value.trim() || undefined, body: body.value});
     create = creator('logbook-entries');
     note.reset();
-    setStatus(status, 'Log entry saved.');
+    setStatus(status, 'Logbook entry saved.');
     entries();
     recentActivity();
   });

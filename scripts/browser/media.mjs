@@ -301,7 +301,7 @@ async function checkDownloadRetry(href) {
 }
 
 async function checkNoteDraft() {
-  await click('#write[aria-label="Add log entry"]');
+  await click('#write[aria-label="Add logbook entry"]');
   await text('#note h2', 'New logbook entry');
   await fill('[name=occurred_on]', '2026-01-05');
   await fill('[name=body]', 'A note from the workshop');
@@ -314,7 +314,7 @@ async function checkNoteDraft() {
     throw new Error('Opening the editor discarded the note draft');
   }
   await click('#note button');
-  await text('#note [role=status]', 'Log entry saved.');
+  await text('#note [role=status]', 'Logbook entry saved.');
   await click('#back-to-overview');
   await text('#entries', 'A note from the workshop');
 }

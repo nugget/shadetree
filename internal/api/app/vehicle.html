@@ -14,23 +14,25 @@
   <section class="instruments" aria-label="Vehicle overview" id="overview" tabindex="-1">
     <div class="fascia">
       <div class="vehicle-summary">
-        <h1><a id="vehicle" class="home-link"></a></h1>
-        <p id="model"></p>
-        <div class="actions instrument-stats">
-          <a id="meter"></a>
-          <span id="ownership" hidden></span>
+        <div class="vehicle-identity">
+          <h1><a id="vehicle" class="home-link"></a></h1>
+          <p id="model"></p>
+          <div class="actions instrument-stats">
+            <a id="meter"></a>
+            <span id="ownership" hidden></span>
+          </div>
         </div>
         <div class="actions vehicle-actions">
-          <a class="quiet-action" id="details-link" href="#details" aria-label="View details" title="View vehicle details">
-            {{template "icon-details"}}<span class="control-label details-label"><span>View </span>details</span>
+          <a class="quiet-action" id="details-link" href="#details" aria-label="Vehicle details" title="Vehicle details">
+            {{template "icon-details"}}<span class="control-label"><span>Vehicle </span>details</span>
           </a>
-          <button class="quiet-action" id="attach" aria-label="Add files" title="Add files"
+          <button class="quiet-action" id="attach" aria-label="Add document" title="Add document"
             aria-controls="upload" aria-expanded="false" hidden>
-            {{template "icon-folder-plus"}}<span class="control-label">Add files</span>
+            {{template "icon-document-plus"}}<span class="control-label"><span>Add </span>document</span>
           </button>
-          <button class="quiet-action" id="write" aria-label="Add log entry" title="Add log entry"
+          <button class="quiet-action" id="write" aria-label="Add logbook entry" title="Add logbook entry"
             aria-controls="note" aria-expanded="false" hidden>
-            {{template "icon-log-plus"}}<span class="control-label">Add log entry</span>
+            {{template "icon-log-plus"}}<span class="control-label"><span>Add </span>logbook<span> entry</span></span>
           </button>
         </div>
       </div>
@@ -74,14 +76,14 @@
   <p role="status" id="service-status"></p>
   {{template "image-editor"}}
   {{template "vehicle-upload" .}}
-  <form class="panel stack" id="note" hidden>
+  <form class="panel stack compact-status" id="note" hidden>
     <h2>New logbook entry</h2>
     <div class="fields">
       <label>Date of observation<input type="date" name="occurred_on" required></label>
       <label>Title<input name="title" placeholder="Optional"></label>
     </div>
     <label>What happened or what did you notice about this vehicle?<textarea name="body" required rows="4"></textarea></label>
-    <div class="actions"><button>Save log entry</button><p role="status"></p></div>
+    <div class="actions"><button>Save logbook entry</button><p role="status"></p></div>
   </form>
   <p role="status" id="overview-status"></p>
   {{template "service-setup"}}

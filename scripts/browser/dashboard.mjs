@@ -99,6 +99,24 @@ async function checkBannerResize() {
 
 async function checkBannerPhoto() {
   await visible('.fascia .thumb img');
+  await call('Emulation.setDeviceMetricsOverride', {width: 1240, height: 960, deviceScaleFactor: 1, mobile: false});
+  await checkVehicleLabels(['Vehicle details', 'Add document', 'Add logbook entry']);
+  if (!await evaluate(`(() => {
+    const rect = css => document.querySelector(css).getBoundingClientRect();
+    const actions = rect('.vehicle-actions');
+    const summary = rect('.vehicle-summary');
+    const name = document.querySelector('#vehicle');
+    const saved = name.textContent;
+    try {
+      if (actions.top !== rect('.vehicle-identity').top || actions.right !== summary.right ||
+          actions.right >= rect('.fascia .thumb').left) return false;
+      name.textContent = 'Workshop pickup with an unusually long garage name';
+      return rect('.vehicle-actions').top >= rect('.instrument-stats').bottom &&
+        rect('.vehicle-identity').width === summary.width && rect('#vehicle').right <= summary.right;
+    } finally {
+      name.textContent = saved;
+    }
+  })()`)) throw new Error('Vehicle actions competed with the garage name or thumbnail');
   await checkBannerResize();
   if (!await evaluate(`(() => {
     const banner = document.querySelector('.fascia');
@@ -636,18 +654,29 @@ async function checkCustomLamp() {
   await visible('.lamp[data-key=oil][data-state=unset]');
 }
 
+async function checkVehicleLabels(visibleLabels) {
+  const valid = await evaluate(`[...document.querySelectorAll('.vehicle-actions > *')].every((control, index) => {
+    const full = ['Vehicle details', 'Add document', 'Add logbook entry'][index];
+    const caption = control.querySelector('.control-label');
+    return control.title === full && control.getAttribute('aria-label') === full &&
+      (caption.offsetHeight ? caption.innerText : '') === (${JSON.stringify(visibleLabels)}[index] || '');
+  })`);
+  if (!valid) throw new Error('Vehicle labels or accessible action names differ at ' + await evaluate('innerWidth'));
+}
+
 async function checkPhoneSummary(width, labels) {
+  await checkVehicleLabels(labels ? [width === 320 ? 'Details' : 'Vehicle details', 'Document', 'Logbook'] : []);
   if (!await evaluate(`(() => {
     const row = document.querySelector('.vehicle-actions');
     const controls = [...row.children];
     const captions = [...document.querySelectorAll('.instrument-stats small')];
     return captions.length === 2 && captions.every(caption => caption.offsetHeight > 0 && caption.offsetHeight < 22) &&
       Math.abs(document.querySelector('#ownership').offsetTop - document.querySelector('#meter').offsetTop) <= 1 &&
+      row.getBoundingClientRect().top >= document.querySelector('.instrument-stats').getBoundingClientRect().bottom &&
       row.offsetHeight === 44 && controls.length === 3 &&
       controls.every(item => item.offsetWidth >= 44 && item.offsetHeight === 44 &&
-        item.querySelector('.icon') && item.title && item.getAttribute('aria-label') &&
-        !!item.querySelector('.control-label').offsetHeight === ${labels} &&
-        item.querySelector('.control-label').offsetHeight < 24 && item.scrollWidth <= item.clientWidth);
+        item.querySelector('.icon') && item.querySelector('.control-label').offsetHeight < 24 &&
+        item.scrollWidth <= item.clientWidth);
   })()`)) {
     const bounds = await evaluate(`[...document.querySelectorAll('.vehicle-actions, .vehicle-actions > *, .instrument-stats > *, .instrument-stats small')]
       .map(node => [node.id || node.className, node.offsetTop, node.offsetHeight, node.offsetWidth, node.scrollWidth])`);
@@ -675,7 +704,11 @@ async function checkPhoneComparison(offset = '') {
           summary.offsetHeight < 24 && bar.scrollWidth === bar.clientWidth &&
           items.every((item, i) => item.offsetWidth >= 44 && item.scrollWidth <= item.clientWidth &&
             (!i || item.getBoundingClientRect().left >= items[i - 1].getBoundingClientRect().right));
-      })()`)) throw new Error('Look ahead did not fit one row at ' + width + 'px with labels ' + labels);
+      })()`)) {
+        const bounds = await evaluate(`[...document.querySelectorAll('.projection-bar, .projection-bar > *')]
+          .map(e => [e.id || e.className, e.offsetWidth, e.offsetHeight, e.scrollWidth])`);
+        throw new Error('Look ahead did not fit at ' + width + 'px with labels ' + labels + ' ' + JSON.stringify(bounds));
+      }
     }
   }
 }

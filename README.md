@@ -55,7 +55,7 @@ Only enable it if you can share the entire fleet with that audience.
   records behind it. The overview counts completed visits, fuel, registration
   and other expenses. It flags records missing a price or currency.
 - **Identify a vehicle.** The garage name comes first. The model description
-  shortens to fit the space available. Choose **View details** to look up
+  shortens to fit the space available. Choose **Vehicle details** to look up
   the engine code, brake package or paint code. From there, choose
   [**Edit vehicle**](docs/install.md#editing-a-vehicle) to record factory
   details or pick a photo and color. Keep later changes with the work

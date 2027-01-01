@@ -59,9 +59,9 @@
 {{end}}
 
 {{define "vehicle-upload"}}
-  <form class="panel stack" id="upload" hidden>
+  <form class="panel stack compact-status" id="upload" hidden>
     {{if .Guests}}<p>Anyone who can connect to this Shadetree server can download these files.</p>{{end}}
-    <p class="muted">Attach photos, scans or exports to this vehicle. Files stay intact. Uploading an export does not create fuel or service records.</p>
+    <p class="muted">Attach photos, scans or exports. Files stay intact. Exports don’t create fuel or service records.</p>
     <fieldset class="stack">
       {{template "attachment-picker"}}
       <div class="fields">

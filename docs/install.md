@@ -633,11 +633,15 @@ Select a vehicle to see open work, active squawks and recent history.
 The banner shows the garage name, the latest unambiguous odometer
 reading (**ODO**), when it was recorded and the distance since acquisition
 when known. On a small screen the model description drops details such
-as the generation and trim to fit. Tap the information icon (**View
+as the generation and trim to fit. Tap the information icon (**Vehicle
 details**) for the full specifications, identifiers, notes and the wheels
 and tires currently fitted. Use the copy icon beside the VIN, plate or a
 serial number to paste it into a parts search. If the browser blocks
 clipboard access, copy the selected text manually.
+
+When space is tight, the three banner controls move below the mileage.
+Their labels shorten to **Details**, **Document** and **Logbook**.
+Hover over an icon to see the full action name.
 
 Choose **Measure** on the vehicle for a spot check or on a
 work record to keep the results with that job. Both save to the vehicle’s history.
@@ -1003,7 +1007,7 @@ draft. It cannot undo a save that reached the server.
 
 ### Editing a vehicle
 
-Members and administrators can choose **View details → Edit vehicle**
+Members and administrators can choose **Vehicle details → Edit vehicle**
 on the vehicle dashboard.
 Only the garage name is required. Use **Identity** to preview the name,
 model year, marque, model, trim and generation in the fleet. Shortening
@@ -1035,7 +1039,7 @@ picker. It shows racing stripes if the photo is unavailable. Narrow windows
 hide both the photo and the stripes to leave room for the readings.
 Select **Choose thumbnail** or drop a picture on the button, then
 select **Use crop** to preview it. Saving attaches only the crop. Earlier
-thumbnails remain attached. Use **Add files** to keep the full photograph.
+thumbnails remain attached. Use **Add document** to keep the full photograph.
 
 A dot marks each section with unsaved changes. **Save changes** saves
 all sections and returns to the dashboard. **Cancel** discards the draft.
@@ -1072,8 +1076,8 @@ that already has access to the workshop. The reference carries no token,
 session or file contents. The agent needs separate authentication. If
 clipboard access is blocked, copy the selected text manually.
 
-Members and administrators can use **Add log entry** in the vehicle banner
-to record a dated observation in the vehicle logbook. Use **Add files**
+Members and administrators can use **Add logbook entry** in the vehicle banner
+to record a dated observation in the vehicle logbook. Use **Add document**
 beside it to keep photos, scans and exports. The vehicle form’s
 source and caption apply to every selected file. An export from Road Trip
 or LubeLogger stays intact for later transcription or import. The dashboard

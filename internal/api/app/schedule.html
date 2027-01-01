@@ -55,7 +55,10 @@
       </div>
       <p class="muted" id="kind-hint"></p>
       <div class="paired">
-        <label>Distance unit<select name="distance_unit"><option>mi</option><option>km</option></select></label>
+        <div>
+          <span id="distance_unit-label">Distance</span>
+          {{template "distance-units" "distance_unit"}}
+        </div>
         <label>Calendar start<input type="date" name="anchor_on"></label>
       </div>
       <p class="muted">Leave the start blank to use the vehicle’s first day in service.</p>

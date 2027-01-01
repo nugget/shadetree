@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {calendar, count, duration, fileSize, instant, meter, money, monthHeading, quantity, rangeLabel,
-  roles, sourceInstant, stopTime, unitPrice, volume} from '../../internal/api/app/format.js';
+  roles, sourceInstant, wallTime, unitPrice, volume} from '../../internal/api/app/format.js';
 
 test('zero is known and optional values stay absent', () => {
   assert.equal(meter({reading: 0, unit: 'mi'}), '0 mi');
@@ -41,7 +41,7 @@ test('filing times follow the browser, source dates and offsets follow the recor
   assert.match(sourceInstant(midnight, 'America/Chicago'), /Dec 31, 2025.*GMT-06:00/);
   assert.match(sourceInstant('2026-07-01T00:15:00Z', 'America/Chicago'), /Jun 30, 2026.*GMT-05:00/);
   assert.match(sourceInstant(midnight, 'Unknown/Zone'), /Jan 1, 2026.*UTC/);
-  assert.match(stopTime('2026-01-01', '2026-01-01T00:15:00+08:00'), /Jan 1, 2026.*12:15/);
+  assert.match(wallTime('2026-01-01', '2026-01-01T00:15:00+08:00'), /Jan 1, 2026.*12:15/);
 });
 
 test('uptime shows its two largest units', () => {

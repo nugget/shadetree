@@ -41,6 +41,22 @@ type Set struct {
 	Readings []Reading `json:"readings"`
 }
 
+// NewSet creates a [Set] with an optional new odometer observation and a
+// link to an uploaded original. Supply either Odometer or an existing
+// OdometerReadingID, or leave both absent if the meter was not recorded.
+type NewSet struct {
+	Set
+	Odometer *Meter       `json:"odometer,omitempty"`
+	MediaID  *pgtype.UUID `json:"media_id,omitempty"`
+}
+
+// Meter is an odometer reading observed in mi or km alongside a [NewSet].
+// It shares the vehicle, local day, optional instant and source zone.
+type Meter struct {
+	Reading pgtype.Numeric `json:"reading"`
+	Unit    string         `json:"unit"`
+}
+
 // Observation is the shared context of a [Set].
 // ObservedOn is the local observation or sample day, independent of the event dates.
 // Leave ObservedAt nil for date-only observations. TimeZone records the source
@@ -66,9 +82,16 @@ func (s Set) Validate() error {
 	if len(s.Readings) == 0 {
 		return validation.Error("include at least one reading")
 	}
+	var reported bool
 	for _, r := range s.Readings {
 		if !r.MetricID.Valid {
 			return validation.Error("each reading needs a metric_id")
+		}
+		if r.DEFReport != nil {
+			if reported {
+				return validation.Error("record only one DEF report per measurement set")
+			}
+			reported = true
 		}
 	}
 	return validation.ObservationTime(s.ObservedOn, s.ObservedAt, s.TimeZone)
@@ -83,6 +106,8 @@ type Reading struct {
 
 // Result is one measured quantity or yes/no finding. Omit unperformed checks.
 // A measured zero and a negative finding both survive JSON serialization.
+// DEFReport identifies a diesel exhaust fluid warning independently of the
+// workshop metric name. Leave it nil for ordinary measurements.
 type Result struct {
 	MetricID     pgtype.UUID     `json:"metric_id"`
 	Position     *string         `json:"position,omitempty"`
@@ -93,12 +118,15 @@ type Result struct {
 	Qualifier    *string         `json:"qualifier,omitempty"`
 	BooleanValue *bool           `json:"boolean_value,omitempty"`
 	Notes        string          `json:"notes,omitempty"`
+	DEFReport    *string         `json:"def_report,omitempty"`
 }
 
 // ValidateResult checks the result against the metric's declared kind.
 // Numeric metrics require a unit and a finite value unless the lab reported
 // only a trace. Comparisons such as < require the stated bound. Boolean
-// findings have no unit or qualifier. Unknown kinds return an error.
+// findings have no unit or qualifier. A DEF report must be a nonnegative
+// distance in mi or km, a percentage in [0, 100] or an affirmative finding.
+// Unknown kinds return an error.
 func (r Result) ValidateResult(kind string) error {
 	switch kind {
 	case "numeric":
@@ -109,10 +137,8 @@ func (r Result) ValidateResult(kind string) error {
 			if r.Value != nil {
 				return validation.Error("omit the value for a trace finding")
 			}
-			return nil
-		}
-		// Unconstrained PostgreSQL numeric permits 131072 whole and 16383 fractional digits.
-		if r.Value == nil || !validation.FitsDecimal(*r.Value, 131072+16383, 16383) {
+		} else if r.Value == nil || !validation.FitsDecimal(*r.Value, 131072+16383, 16383) {
+			// Unconstrained PostgreSQL numeric permits 131072 whole and 16383 fractional digits.
 			return validation.Error("supply a finite numeric value or a trace finding")
 		}
 	case "boolean":
@@ -122,7 +148,48 @@ func (r Result) ValidateResult(kind string) error {
 	default:
 		return validation.Error("unsupported result kind")
 	}
+	if r.DEFReport != nil {
+		return r.validateDEF()
+	}
 	return nil
+}
+
+// A countdown to a driving restriction is not a distance to empty.
+// Require an affirmative observation for both warnings and resolutions.
+func (r Result) validateDEF() error {
+	if r.Position != nil || r.Point != nil || r.TireID != nil || r.Qualifier != nil {
+		return validation.Error("omit position, point, tire_id and qualifier for a DEF report")
+	}
+	switch *r.DEFReport {
+	case "empty", "restriction":
+		if r.Value == nil || (*r.Unit != "mi" && *r.Unit != "km") ||
+			!validation.FitsDecimal(*r.Value, 14, 4) || r.Value.Int.Sign() < 0 {
+			return validation.Error("DEF range needs a nonnegative distance in mi or km with up to 10 whole digits and 4 decimal places")
+		}
+	case "level":
+		if r.Value == nil || *r.Unit != "%" || !percentage(*r.Value) {
+			return validation.Error("DEF level needs a percentage from 0 to 100 with up to 4 decimal places and unit %")
+		}
+	case "warning", "refill", "cleared":
+		if r.BooleanValue == nil || !*r.BooleanValue {
+			return validation.Error("confirm a DEF warning, refill or cleared message with boolean_value true")
+		}
+	default:
+		return validation.Error("def_report must be empty, restriction, level, warning, refill or cleared")
+	}
+	return nil
+}
+
+// Compare ten-thousandths of a percentage point without rounding.
+func percentage(n pgtype.Numeric) bool {
+	if !validation.FitsDecimal(n, 7, 4) {
+		return false
+	}
+	value := n.Int.Int64()
+	for exp := n.Exp; exp > -4; exp-- {
+		value *= 10
+	}
+	return value >= 0 && value <= 1000000
 }
 
 // Pads is an optional entry helper for the garage's complete four-corner check.

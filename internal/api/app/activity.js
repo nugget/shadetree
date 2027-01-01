@@ -106,6 +106,16 @@ function workLink(id, filters) {
   return '/app/work/' + id + (filters?.size ? '#' + filters : '');
 }
 
+export function originalLinks(ids = []) {
+  const links = element('div', null, 'actions');
+  for (const [index, id] of ids.entries()) {
+    const link = element('a', ids.length > 1 ? 'Original ' + (index + 1) : 'Open original');
+    link.href = '/app/media/' + id;
+    links.append(link);
+  }
+  return links;
+}
+
 async function detail(item, vehicle, filters) {
   const path = kinds[item.kind][2] + '/' + item.id;
   const data = item.kind === 'measurement' ? await measurementData(path) : (await read(path)).data;
@@ -175,12 +185,7 @@ async function detail(item, vehicle, filters) {
   add('Notes', data.body || data.notes);
   for (const update of data.updates || []) add(words(update.kind), join(instant(update.added), update.notes));
   add('Record ID', item.id);
-  const links = element('div', null, 'actions');
-  for (const [index, id] of (item.media_ids || []).entries()) {
-    const link = element('a', item.media_ids.length > 1 ? 'Original ' + (index + 1) : 'Open original');
-    link.href = '/app/media/' + id;
-    links.append(link);
-  }
+  const links = originalLinks(item.media_ids);
   if (data.work_record_id) {
     const work = element('a', 'Open work record');
     work.href = workLink(data.work_record_id, filters);

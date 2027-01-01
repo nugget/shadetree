@@ -127,5 +127,5 @@ await run(async () => {
   await click('#add-measurement');
   await visible('#measurement-meter');
   await text('#measurement-destination', 'Test van');
-  if (await evaluate(selector('#measurement-distance') + '.value') !== 'km') throw new Error('File lost the vehicle unit');
+  await visible('[name=measurement-distance][value=km]:checked');
 });

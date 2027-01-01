@@ -363,23 +363,23 @@ async function completeJob() {
   await checkPage('work header on phone');
   await click('#complete-work');
   await visible('#measurement-meter');
-  await text('#meter-label', 'Odometer out');
+  await text('#measurement-distance-label', 'Odometer out');
   if (await evaluate(`document.querySelector('#measurement-meter').value ||
       !document.querySelector('#same-as-in').hidden`)) throw new Error('Invented outgoing mileage');
   await click('#cancel-measurement');
   await evaluate(selector('#odometer-in') + '.focus()');
   await press('Enter', 13);
   await visible('#measurement-meter');
-  await text('#meter-label', 'Odometer in');
+  await text('#measurement-distance-label', 'Odometer in');
   await fill('#measurement-meter', '12210.125');
-  await fill('#measurement-distance', 'km');
+  await click('[name=measurement-distance][value=km]');
   await click('#save-measurement');
   await text('#odometer-in', '12,210.125 km');
   await click('#odometer-in');
   await visible('#measurement-meter');
   await text('#save-measurement', 'Save correction');
   if (!await evaluate(`document.querySelector('#measurement-meter').value === '12210.125' &&
-      document.querySelector('#measurement-distance').value === 'km'`)) throw new Error('Missing linked reading');
+      document.querySelector('[name=measurement-distance]:checked').value === 'km'`)) throw new Error('Missing linked reading');
   await fill('#measurement-meter', '12211');
   await click('#save-measurement');
   await text('#odometer-in', '12,211 km');

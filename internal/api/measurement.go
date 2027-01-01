@@ -17,6 +17,15 @@ type measurementsResponse struct {
 	NextOffset *int                     `json:"next_offset,omitempty"`
 }
 
+type defResponse struct {
+	Reports    []store.DEFReport `json:"def_reports"`
+	NextOffset *int              `json:"next_offset,omitempty"`
+}
+
+func defPage(rows []store.DEFReport, next *int) defResponse {
+	return defResponse{rows, next}
+}
+
 func metricList(rows []store.MetricEntry) metricsResponse { return metricsResponse{rows} }
 
 func measurementPage(rows []store.MeasurementEntry, next *int) measurementsResponse {

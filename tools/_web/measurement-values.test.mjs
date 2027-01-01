@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {decimalToken, measurementChoices, odometerValue, oilAnalysis, withinHundred} from '../../internal/api/app/measurement-values.js';
+import {
+  decimalToken, distanceToken, measurementChoices, odometerValue, oilAnalysis, withinHundred, workshopCheck
+} from '../../internal/api/app/measurement-values.js';
 
 test('moisture and Shore A readings include both ends of the scale', () => {
   for (const token of ['0', '0.5', '60', '99.9999', '100.000']) assert.ok(withinHundred(token));
@@ -19,6 +21,31 @@ test('the pad control prefers an active thickness definition and reuses depth ot
     assert.deepEqual(pads.map(item => item.id), expected);
     assert.ok(pads.every(item => item.four && item.unit === 'mm' && item.name === 'Brake pad thickness'));
   }
+});
+
+test('one DEF choice keeps ranges, levels and confirmations distinct', () => {
+  const {reports} = measurementChoices([]).find(item => item.key === 'def');
+  assert.deepEqual(reports.map(item => [item.def_report, item.result_kind, item.unit]), [
+    ['empty', 'numeric', undefined], ['restriction', 'numeric', undefined], ['level', 'numeric', '%'],
+    ['warning', 'boolean', undefined], ['refill', 'boolean', undefined], ['cleared', 'boolean', undefined]
+  ]);
+  for (const item of reports) assert.equal(workshopCheck(item.name).key, 'def');
+});
+
+test('DEF reuses compatible definitions and leaves unrelated workshop readings alone', () => {
+  const choices = measurementChoices([
+    {id: 'old', name: 'DEF range to empty', result_kind: 'numeric', inactive: true},
+    {id: 'range', name: ' DEF Range  TO EMPTY ', result_kind: 'numeric'},
+    {id: 'retired', name: 'DEF level', result_kind: 'numeric', inactive: true},
+    {id: 'liters', name: 'DEF refill', result_kind: 'numeric'},
+    {id: 'clear', name: 'DEF warning cleared', result_kind: 'boolean'},
+    {id: 'test', name: 'DEF concentration', result_kind: 'numeric'}
+  ]);
+  const {reports} = choices.find(item => item.key === 'def');
+  assert.equal(reports.find(item => item.def_report === 'empty').id, 'range');
+  assert.equal(reports.find(item => item.def_report === 'cleared').id, 'clear');
+  assert.ok(!reports.some(item => ['level', 'refill'].includes(item.def_report)));
+  assert.deepEqual(choices.filter(item => item.id).map(item => item.id), ['liters', 'test']);
 });
 
 test('exclude lab values from entry and keep distinct workshop checks', () => {
@@ -47,9 +74,14 @@ test('measurements keep all significant digits and fractional places', () => {
   }
 });
 
-test('odometer input respects the stored whole and fractional limits', () => {
+test('DEF preserves the reported scale within the odometer precision limits', () => {
+  assert.equal(distanceToken('0.0000'), '0.0000');
+  assert.equal(distanceToken('00500.20'), '500.20');
   assert.equal(odometerValue('0'), 0);
   assert.equal(odometerValue('00012.0500'), 12.05);
   assert.equal(odometerValue('9999999999.9999'), 9999999999.9999);
-  for (const input of ['', '10000000000', '-1', '0.00001', '1e2']) assert.equal(odometerValue(input), null);
+  for (const input of ['', '10000000000', '-1', '0.00001', '1e2']) {
+    assert.equal(distanceToken(input), null);
+    assert.equal(odometerValue(input), null);
+  }
 });

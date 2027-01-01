@@ -146,7 +146,7 @@ function completion(path, record, readings, refresh) {
   };
 }
 
-export function workHeader(vehicle, role, id, record, saved) {
+export function workHeader(vehicle, role, preferences, id, record, saved) {
   const path = 'work-records/' + id;
   vehicleBanner(vehicle);
   const sections = navigation();
@@ -208,7 +208,7 @@ export function workHeader(vehicle, role, id, record, saved) {
   });
   if (editable) {
     review = completion(path, record, readings, () => { render(); serviceRefresh(); });
-    edit = measurementEditor(vehicle, {work: {id, record, readings, lock}, saved(result) {
+    edit = measurementEditor(vehicle, {preferences, work: {id, record, readings, lock}, saved(result) {
       if (result.reading) {
         lock(null, true);
         reload(result);

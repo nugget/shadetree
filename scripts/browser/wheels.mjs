@@ -211,7 +211,7 @@ await run(async () => {
     await click(operation('install'));
     await text(save, 'Install wheels');
     await checkpoint(1, 0);
-    await change('unit', 'km');
+    await click(input('wheel-unit') + '[value=km]');
     await confirm(frontTires, front);
     await text(rearTires, rear);
     await text('#meter', '0 km');
@@ -222,7 +222,10 @@ await run(async () => {
     await text('.installed-set .set-wheels', '19 × 11 in · ET -10');
     await checkPage('phone ' + layout);
     await click(operation('replace'));
-    if (await evaluate(selector(input('unit')) + '.value') !== 'km') throw new Error('Stale odometer unit');
+    // The dashboard shows the recorded kilometers. A new reading still
+    // defaults to this vehicle's configured miles.
+    await visible(input('wheel-unit') + '[value=mi]:checked');
+    await click(input('wheel-unit') + '[value=km]');
     await change('tire_name', 'Replacement');
     if (await evaluate(selector(input('tire_size')) + '.value') !== front ||
         await evaluate(selector(input('rear_tire_size')) + '.value') !== rear) throw new Error('Lost staggered tire sizes');

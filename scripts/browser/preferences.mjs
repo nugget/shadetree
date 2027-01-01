@@ -200,7 +200,7 @@ async function checkPicker() {
   await click('#when');
   await text('#time-source', 'Asia/Kat');
   await click('#cancel-time');
-  await text('#distance-unit', 'km');
+  await visible('#fillup [name=unit][value=km]:checked');
   await text('#baseline', 'No earlier fillup');
   await checkPage('first fillup');
   await input('[name=volume_unit]', 'L');
@@ -476,6 +476,49 @@ async function checkComponents() {
   })()`)) throw new Error('Segmented controls or SVG sizing depend on the wrong container');
 }
 
+async function checkMeasurementUnit(vehicle, unit) {
+  await click('#add-measurement');
+  await visible('#capture-vehicle[open] #capture-target');
+  await evaluate(`{
+    const select = document.querySelector('#capture-target');
+    select.value = [...select.options].find(item => item.text === ${JSON.stringify(vehicle)}).value;
+  }`);
+  await click('#capture-vehicle .primary');
+  await visible('#measurement-meter');
+  await visible('[name="measurement-distance"][value="' + unit + '"]:checked');
+  await click('#cancel-measurement');
+}
+
+async function checkUnits() {
+  await section('units');
+  await checkJoined();
+  await visible('#units input[value=""]:checked');
+  await checkPage('distance unit preference');
+  await evaluate(interceptOnce('/me/preferences', {method: 'PATCH', hold: true}));
+  await click('#units input[value=mi]');
+  await visible('#units[inert]');
+  await evaluate('window.releaseRequest()');
+  await visible('#units-status.error');
+  await visible('#units input[value=""]:checked');
+
+  // The van has a configured unit. The coupe only has a prior reading
+  // in miles, so it uses the account choice as soon as the save finishes.
+  await evaluate('document.querySelector("#units input:checked").focus()');
+  await press('ArrowRight', 39);
+  await text('#units-summary', 'Distance · mi');
+  await checkMeasurementUnit('Test van', 'km');
+  await click('#units input[value=km]');
+  await text('#units-summary', 'Distance · km');
+  await checkMeasurementUnit('Test coupe', 'km');
+  await section('appearance');
+  await text('#units-summary', 'Distance · km');
+  await section('units');
+  await visible('#units input[value=km]:checked');
+  await click('#units input[value=""]');
+  await text('#units-summary', 'Distance · Automatic');
+  await checkMeasurementUnit('Test coupe', 'mi');
+}
+
 const grip = n => '#order-list li:nth-child(' + n + ') button';
 
 async function checkOrder() {
@@ -707,6 +750,7 @@ await run(async () => {
   await click('#appearance input[value=dark]');
   await text('#theme-summary', 'Dark');
   await until('document.documentElement.style.colorScheme === "dark"', 'dark appearance');
+  await checkUnits();
   await checkOrder();
   await evaluate("localStorage.removeItem('shadetree.picker.tint')");
   await profile('#logout');

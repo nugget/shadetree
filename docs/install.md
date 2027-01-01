@@ -596,6 +596,12 @@ Tap to center a subject, drag the image or use the arrow keys. Adjust
 restores the initial zoom. The browser converts the crop to PNG locally.
 If a phone photo won't open, export a JPEG and choose that copy.
 
+Under **Personal settings → Units**, choose **mi** or **km** for vehicles
+without a configured odometer unit. **Automatic** uses the latest clear
+odometer reading on those vehicles. If there’s no reading, choose a unit
+when you enter a distance. Switching units leaves the number you typed
+unchanged. Your preference follows your account across devices.
+
 **Vehicle order** controls both the picker and the fleet. Choose
 **Alphabetical**, **Recent** or **Custom**. The mode and custom order
 follow your account. **Recent** uses the vehicles you opened in this
@@ -630,8 +636,14 @@ currently fitted.
 
 Choose **Measure** on the vehicle for a spot check or on a
 work record to keep the results with that job. Both save to the vehicle’s history.
-Check **Measured on** before saving older readings. The form starts
-with the workshop day and records a date only.
+**Measure** shows the date and time you opened it, using your device's
+time zone. For a reading you just took, leave it as shown.
+
+Tap the pencil beside the time to make a change. Choose **Date only**
+if you don't know the time. Changing the day clears the clock. You can
+then choose **Use date** or enter a time and choose **Apply**. For a
+reading taken elsewhere, choose **Other UTC offset…** from the time
+zone menu. **Use now** updates the date and time to the present.
 
 - **Odometer** records miles or kilometers. Choose **Read directly** for
   the dashboard or **From another source** for a reading from a report.
@@ -639,6 +651,13 @@ with the workshop day and records a date only.
   record a reading. Tap a saved value to correct it everywhere it’s used.
   Use the [API](design.md#work-records) to link a different reading or
   change the date of a reading with an exact time.
+- **Diesel exhaust fluid (DEF)** records a dashboard warning. Choose
+  **Distance to empty** or **Distance to restriction** to match the
+  message. Enter the range and the **Odometer** shown at the same time.
+  Choose **mi** or **km** separately for each. The estimated limit
+  appears in the odometer’s unit. You can add a dashboard photo.
+  On a job the odometer stays with the measurement and leaves both job
+  checkpoints alone.
 - **Brake pad thickness** requires all four wheels. Tap a gauge size
   in millimeters to fill the highlighted position and advance to the
   next empty one. The colors match the Lisle 81850 blades. You can
@@ -661,7 +680,7 @@ in vehicle and job history.
 
 If a save is interrupted, reopen **Measure** on the same page
 and choose **Retry measurement**. Discarding a retry leaves any saved
-reading or new measurement type in the archive.
+reading, uploaded original or new measurement type in the archive.
 
 Select any lamp, even a dark one, for its own page. Choose another lamp to
 switch topics. Select the name in the vehicle banner or **Overview** to
@@ -683,6 +702,10 @@ after renaming a service or changing which lamps share a name.
   set, its installation date and tire mileage by axle. Compare the
   sets in one table. Wheel changes and related services follow the table.
   Members and administrators can [manage wheel sets](#managing-wheel-sets).
+- **DEF** appears after the first report. Open it to see the original
+  range, estimated limit, photos and earlier reports. Choose **Record DEF**
+  for an updated reading. **Refill confirmed** or **Warning cleared**
+  turns off the lamp and keeps its history.
 - Service lamps show the schedule and deadlines. **Related services**
   lists completed work with the same symbol, even without a schedule.
   Select a completion to open the visit. Bars compare days between
@@ -715,6 +738,14 @@ reminders. Without a known odometer, you can still advance the date.
 A dashed lamp with a plus marks a newly reached service deadline or
 registration warning. **Newly due** lists registration only when you
 reach the renewal deadline.
+
+For example, 500 miles of DEF range at 12,000 miles gives an estimated
+limit of 12,500 miles. At 12,120 miles, a 400-mile trip reaches that
+estimate. The lamp stays lit. Advancing the date alone uses no range.
+You can still save a warning without the odometer. If you only see a
+percentage, choose **Low level**. If there’s no number, choose **Warning
+without a reading**. These reports keep the warning visible without
+assuming how far you can drive.
 
 Choose **Look ahead** again or press Escape in the controls to hide the
 sliders and keep the projection. Return both sliders to zero to see
@@ -1030,13 +1061,14 @@ original without a link. Administrators can check the upload list through
 
 Members and administrators can choose **Fillup** in the header. Check
 the vehicle before entering a purchase. A new fillup starts at the
-time you opened the page in the device's time zone. Tap the date to
-correct it. Changing the day clears the clock. You can enter just the date
-or supply a time and UTC offset.
+time you opened the page in the device's time zone. Tap the pencil
+beside the time to edit it, just as in **Measure**. Changing the day
+clears the clock so an older receipt can have just a date.
 
-Enter the odometer. **Trip** shows the distance from the preceding
-fillup when the readings are comparable. Check an unusual distance
-before saving. You can still record a short trip or a gap in history.
+Enter the odometer and check **mi** or **km** beside it. **Trip** shows
+the distance from the preceding fillup when the readings are comparable.
+Check an unusual distance before saving. You can still record a short
+trip or a gap in history.
 
 If the form cannot check recent fillups, choose **Retry** below the
 odometer or enter the units and amounts manually. You can save without
@@ -1064,7 +1096,7 @@ While the pump runs, tap a suggestion or enter a grade, station or
 temperature. Once it stops, enter the volume and optional total.
 Compare the calculated unit price with the pump. Check **Partial fill**
 if you left space in the tank. Expand **Units, notes & more** to change
-the units or currency, mark a gap or add notes.
+the pump unit or currency, mark a gap or add notes.
 
 The strip at the bottom holds pump, receipt and other photos of the
 stop. The four spaces expand as you add more. Tap a thumbnail to

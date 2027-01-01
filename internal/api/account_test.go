@@ -73,7 +73,7 @@ func TestPersonalPreferences(t *testing.T) {
 	t.Parallel()
 	h, owner, viewer, other := historyFixture(t)
 	ctx := t.Context()
-	const private = `{"distance_unit":"mi","future":{"nested":null,"exact":1234567890123456789}}`
+	const private = `{"temperature_unit":"C","future":{"nested":null,"exact":1234567890123456789}}`
 	if _, err := owner.Exec(ctx, "UPDATE users SET role='viewer',preferences=$1::jsonb WHERE username='tech'", private); err != nil {
 		t.Fatal(err)
 	}
@@ -107,6 +107,9 @@ func TestPersonalPreferences(t *testing.T) {
 	if read(viewer, custom) != tag {
 		t.Fatal("an empty patch changed the version")
 	}
+	request(t, h, 204, "PATCH", preferencesPath, viewer, tag, `{"distance_unit":"km"}`)
+	request(t, h, 412, "PATCH", preferencesPath, second, tag, `{"distance_unit":"mi"}`)
+	tag = read(second, `{"appearance":"dark","vehicle_sort":"custom","vehicle_order":`+order+`,"distance_unit":"km"}`)
 	// The middle vehicle is retired. The client preserves its slot while
 	// reordering the visible IDs. A fleet change must not rewrite the order.
 	if _, err := owner.Exec(ctx, "INSERT INTO vehicles(id,display_name) VALUES ($1,'New')", testKey); err != nil {
@@ -114,8 +117,8 @@ func TestPersonalPreferences(t *testing.T) {
 	}
 	const reordered = `["` + testKey + `","` + carID + `","` + otherID + `"]`
 	request(t, h, 204, "PATCH", preferencesPath, second, tag, `{"vehicle_order":`+reordered+`}`)
-	tag = read(viewer, `{"appearance":"dark","vehicle_sort":"custom","vehicle_order":`+reordered+`}`)
-	request(t, h, 204, "PATCH", preferencesPath, viewer, tag, `{"appearance":null,"vehicle_sort":"recent"}`)
+	tag = read(viewer, `{"appearance":"dark","vehicle_sort":"custom","vehicle_order":`+reordered+`,"distance_unit":"km"}`)
+	request(t, h, 204, "PATCH", preferencesPath, viewer, tag, `{"appearance":null,"vehicle_sort":"recent","distance_unit":null}`)
 	tag = read(viewer, `{"appearance":"system","vehicle_sort":"recent","vehicle_order":`+reordered+`}`)
 	request(t, h, 204, "PATCH", preferencesPath, viewer, tag, `{"vehicle_order":[]}`)
 	tag = read(viewer, `{"appearance":"system","vehicle_sort":"recent","vehicle_order":[]}`)
@@ -148,6 +151,7 @@ func TestInvalidPreferenceEdits(t *testing.T) {
 		{400, `{"appearance":"dark","appearance":"light"}`},
 		{400, `{"Appearance":"dark"}`}, {400, `{"role":"admin"}`}, {400, `{"id":"` + carID + `"}`},
 		{400, `{"vehicle_order":{}}`}, {400, `{"vehicle_order":[null]}`},
+		{400, `{"distance_unit":true}`}, {422, `{"distance_unit":""}`}, {422, `{"appearance":"dark","distance_unit":"m"}`},
 		{400, `{"vehicle_order":["bad"]}`}, {400, `{"vehicle_order":["00000000000000000000000000000004"]}`},
 		{422, `{"appearance":"private"}`}, {422, `{"vehicle_sort":""}`},
 		{422, `{"vehicle_order":["00000000-0000-0000-0000-000000000000"]}`},

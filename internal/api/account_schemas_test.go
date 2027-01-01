@@ -39,6 +39,10 @@ func pictureResponses(t *testing.T, pattern string, op operation) int {
 
 func describeUserField(typ reflect.Type, name string, prop map[string]any) {
 	switch typ {
+	case reflect.TypeFor[account.Preferences](), reflect.TypeFor[account.Patch]():
+		if name == "distance_unit" {
+			prop["description"] = "Suggested unit for new entries when the vehicle has no configured odometer unit. Omitted when unset."
+		}
 	case reflect.TypeFor[account.Profile](), reflect.TypeFor[account.User]():
 		switch name {
 		case "username":

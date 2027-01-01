@@ -1,10 +1,17 @@
 import {refreshMetricNames} from './activity.js';
+import {distanceUnit, setDistanceUnit} from './distance.js';
 import {onSave} from './forms.js';
 import {meter} from './format.js';
-import {decimalToken, measurementChoices, metricName, odometerValue, oilAnalysis, withinHundred, workshopCheck} from './measurement-values.js';
+import {defLimit} from './indicators.js';
+import {
+  decimalToken, distanceToken, measurementChoices, metricName, odometerValue, oilAnalysis, withinHundred, workshopCheck
+} from './measurement-values.js';
+import {attachmentPicker, uploadOriginal} from './media.js';
 import {$, creator, Notice, pageSignal, read, request, sectionLoader, setStatus} from './shell.js';
+import {deviceTime, timestampChooser} from './timestamp.js';
 
 const corners = () => [...document.querySelectorAll('#wheel-values input')];
+const units = name => $('#measurement-kind').form.elements[name];
 
 function show(selector, visible) {
   const block = $(selector);
@@ -14,7 +21,11 @@ function show(selector, visible) {
 }
 
 function number(input, metric) {
-  const token = decimalToken(input.value);
+  const token = metric.def_report ? distanceToken(input.value) : decimalToken(input.value);
+  if (metric.def_report && token == null) {
+    if (metric.unit === '%') throw new Notice('Enter a percentage from 0 to 100 with up to four decimal places.');
+    throw new Notice('Enter a nonnegative distance with up to ten whole and four decimal places.');
+  }
   if (token == null) throw new Notice('Enter a number using a decimal point, without the unit.');
   if (metric.key && token.startsWith('-')) throw new Notice('Enter a nonnegative reading.');
   if ((metric.unit === '%' || metric.unit === 'Shore A') && !withinHundred(token)) {
@@ -26,6 +37,11 @@ function number(input, metric) {
 }
 
 function readings(metric) {
+  const {def_report} = metric;
+  if (def_report) {
+    if (metric.result_kind === 'boolean') return [{def_report, boolean_value: true}];
+    return [{def_report, value: number($('#def-value'), metric), unit: metric.unit || units('def-unit').value}];
+  }
   if (metric.result_kind === 'boolean') return [{boolean_value: $('#measurement-answer').value === 'yes'}];
   const unit = metric.key === 'pressure' ? $('#measurement-pressure').value : metric.unit || $('#measurement-unit').value.trim();
   if (!unit) throw new Notice('Enter the unit shown on your measuring tool.');
@@ -96,7 +112,47 @@ function numericFields(metric) {
   layout.onchange();
 }
 
-function options(metrics, job) {
+function defFields(reports, unit) {
+  const report = $('#def-report');
+  report.replaceChildren(...reports.map(item => new Option(item.label, item.def_report)));
+  const range = units('def-unit');
+  const meter = units('def-odometer-unit');
+  setDistanceUnit(range, unit);
+  setDistanceUnit(meter, unit);
+  range[0].required = true;
+  const current = () => reports[report.selectedIndex];
+  function preview() {
+    const hint = $('#def-hint');
+    const value = odometerValue($('#def-value').value);
+    const reading = odometerValue($('#def-odometer').value);
+    if (reading == null) hint.textContent = 'Add the odometer to check trips in Look ahead.';
+    else if (value == null) hint.textContent = 'Enter the distance left to see the estimated limit.';
+    else if (!range.value || !meter.value) hint.textContent = 'Choose mi or km for each distance.';
+    else {
+      const {endpoint} = defLimit({value, reported_unit: range.value, reading, unit: meter.value});
+      hint.textContent = 'Estimated limit · ' + endpoint;
+    }
+  }
+  report.onchange = () => {
+    const item = current();
+    const level = item.def_report === 'level';
+    const distance = !level && item.result_kind === 'numeric';
+    $('#def-value').value = '';
+    $('#def-unit-label').textContent = level ? 'Level (%)' : 'Distance left';
+    show('#def-reading', level || distance);
+    show('#def-unit-options', distance);
+    $('#new-metric-hint').hidden = Boolean(item.id);
+    $('#def-recommended').textContent = distance ? 'Recommended' : 'Optional';
+    $('#measure-def').oninput = distance ? preview : null;
+    if (distance) preview();
+    else $('#def-hint').textContent = level ? 'A percentage alone gives no distance estimate.' :
+      'Add the odometer to keep this report with its mileage.';
+  };
+  if (reports.length) report.onchange();
+  return current;
+}
+
+function options(metrics, job, unit, directDEF) {
   const kind = $('#measurement-kind');
   const checkpoint = $('#measurement-checkpoint');
   show('#checkpoint-label', Boolean(job));
@@ -107,19 +163,25 @@ function options(metrics, job) {
   odo.disabled = Boolean(full);
   kind.replaceChildren(odo);
   const choices = measurementChoices(metrics);
+  const reports = choices.find(item => item.key === 'def')?.reports || [];
+  if (directDEF && !reports.length) throw new Notice('No active DEF measurement types. Check the workshop catalog.');
+  const report = defFields(reports, unit);
   for (const item of choices) kind.append(new Option(item.name, item.key || item.id));
   kind.append(new Option('New measurement type…', 'new'));
   kind.selectedIndex = full ? 1 : 0;
+  if (directDEF) kind.value = 'def';
 
   const type = $('#metric-kind');
   function definition() {
     if (kind.value === 'new') return {name: $('#metric-name').value.trim(), result_kind: type.value};
+    if (kind.value === 'def') return report();
     return choices.find(item => (item.key || item.id) === kind.value);
   }
   type.onchange = () => {
-    const numeric = definition()?.result_kind === 'numeric';
-    show('#measure-numeric', numeric);
-    show('#measure-boolean', !numeric);
+    const metric = definition();
+    show('#measure-def', metric?.def_report);
+    show('#measure-numeric', !metric?.def_report && metric?.result_kind === 'numeric');
+    show('#measure-boolean', !metric?.def_report && metric?.result_kind === 'boolean');
   };
   kind.onchange = () => {
     const metric = definition();
@@ -148,7 +210,7 @@ function options(metrics, job) {
   }
   // If the observation is rejected, corrections must reuse the new type.
   function added(metric) {
-    if (!metric.key) {
+    if (!metric.key && !metric.def_report) {
       metrics.push(metric);
       choices.push(metric);
       kind.add(new Option(metric.name, metric.id), kind.selectedIndex);
@@ -181,7 +243,10 @@ function correction(work, checkpoint, original, changes) {
       checkOnly = true;
     }
     const current = await read(path);
-    if (Object.keys(value).some(key => current.data[key] !== value[key])) {
+    // PostgreSQL returns a newly supplied instant in UTC. For existing
+    // times, keep comparing the exact stored value, including microseconds.
+    if (Object.keys(value).some(key => key === 'observed_at' && !original.data.observed_at ?
+      Date.parse(current.data[key]) !== Date.parse(value[key]) : current.data[key] !== value[key])) {
       if (current.version === original.version) throw new Notice('The reading was not saved. Try again.');
       throw new Notice('This reading changed. Reload to review the latest value.');
     }
@@ -201,24 +266,22 @@ function odometerFields(work, target, closing) {
     slot.value = target;
     show('#checkpoint-label', false);
   }
-  $('#meter-label').textContent = target ? 'Odometer ' + target : 'Odometer';
+  $('#measurement-distance-label').textContent = target ? 'Odometer ' + target : 'Odometer';
   const input = $('#measurement-meter');
-  const unit = $('#measurement-distance');
+  const unit = units('measurement-distance');
+  unit[0].required = true;
   const origin = $('#measurement-origin');
   while (origin.options.length > 2) origin.remove(2);
-  const day = $('#measurement-day');
-  day.disabled = Boolean(original?.observed_at);
   const guidance = $('#measurement-guidance');
   guidance.textContent = [
     closing && 'Record the outgoing reading before completing this job.',
     original && 'A correction changes this reading everywhere it is linked.',
-    day.disabled && 'Use the API to change the date of a timed reading.'
+    original?.observed_at && 'The original date and time stay with this reading.'
   ].filter(Boolean).join(' ');
   guidance.hidden = !guidance.textContent;
   if (original) {
     input.value = original.reading;
     unit.value = original.unit;
-    day.value = original.observed_on;
     if (!original.origin) origin.add(new Option('Unknown', ''));
     if (original.origin === 'synthetic') origin.add(new Option('Synthetic', 'synthetic'));
     origin.value = original.origin || '';
@@ -239,17 +302,38 @@ function odometerFields(work, target, closing) {
   return original ? 'Save correction' : closing ? 'Save and review' : 'Save measurement';
 }
 
-// A new workshop definition and its first observation have separate
-// receipts. Keep both with the submitted values until the save is confirmed.
-function submission(vehicle, work, choices) {
+function odometer(input, unit) {
+  const reading = odometerValue(input);
+  if (reading == null) throw new Notice('Enter a nonnegative odometer reading with up to ten whole and four decimal places.');
+  if (!unit) throw new Notice('Choose the odometer unit.');
+  return {reading, unit};
+}
+
+// A rejected observation can be edited and submitted again. Reuse its
+// uploaded original while the same file remains selected.
+function dashboardPhoto(form, status) {
+  const files = attachmentPicker(form, status);
+  const originals = new WeakMap();
+  return () => {
+    const [file, extra] = files();
+    if (extra) throw new Notice('Choose one dashboard photo.');
+    if (!file) return;
+    if (!originals.has(file)) originals.set(file, {file, key: crypto.randomUUID()});
+    return originals.get(file);
+  };
+}
+
+// A new workshop definition, original and observation have separate receipts.
+// Keep them with the submitted values until the save is confirmed.
+function submission(vehicle, work, choices, selectedPhoto, {day, at, zone}) {
   const metric = choices.selection();
-  const base = {vehicle_id: vehicle.id, observed_on: $('#measurement-day').value};
+  const base = {vehicle_id: vehicle.id, observed_on: day};
+  if (at) Object.assign(base, {observed_at: at, time_zone: zone});
   if (!metric) {
-    const reading = odometerValue($('#measurement-meter').value);
-    if (reading == null) throw new Notice('Enter a nonnegative odometer reading with up to ten whole and four decimal places.');
+    const reading = odometer($('#measurement-meter').value, units('measurement-distance').value);
     const checkpoint = work && $('#measurement-checkpoint').value;
     const origin = $('#measurement-origin').value || undefined;
-    const changes = {...base, reading, unit: $('#measurement-distance').value, origin};
+    const changes = {...base, ...reading, origin};
     const original = work?.readings[checkpoint];
     if (original) return correction(work, checkpoint, original, changes);
     const value = {...changes, checkpoint};
@@ -257,6 +341,11 @@ function submission(vehicle, work, choices) {
     return async () => ({reading: value, id: await create(value), message: 'Odometer saved. ' + meter(value)});
   }
   const items = readings(metric);
+  const def = Boolean(metric.def_report);
+  if (def && $('#def-odometer').value.trim()) {
+    base.odometer = odometer($('#def-odometer').value, units('def-odometer-unit').value);
+  }
+  const photo = def && selectedPhoto();
   const notes = $('#measurement-notes').value.trim() || undefined;
   const define = creator('metrics');
   const create = creator('measurement-sets');
@@ -267,33 +356,42 @@ function submission(vehicle, work, choices) {
       choices.added(metric);
     }
     refreshMetricNames();
+    if (photo) {
+      photo.id ??= await uploadOriginal(photo.file, photo.key);
+      if (pageSignal.aborted) throw pageSignal.reason;
+      base.media_id = photo.id;
+    }
     const id = await create({...base, work_record_id: work?.id, notes,
       readings: items.map(item => ({metric_id: metric.id, ...item}))});
-    return {id, message: metric.name + ' saved.'};
+    return {id, def, message: metric.name + ' saved.'};
   };
 }
 
-export function measurementEditor(vehicle, {view, work, saved, choose}) {
+export function measurementEditor(vehicle, {preferences, view, work, saved, choose}) {
   const button = $('#add-measurement');
   const dialog = $('#measurement-editor');
   const form = dialog.querySelector('form');
   const fields = form.querySelector('fieldset');
   const status = $('#measurement-status');
+  const selectedPhoto = dashboardPhoto(form, status);
+  const time = timestampChooser($('#measurement-time'));
   const submit = $('#save-measurement');
   const discard = $('#discard-measurement');
   let choices, pending, closing, saveLabel;
   const load = sectionLoader($('#measurement-loading'), 'measurement choices', async target => {
-    const [catalog, current] = await Promise.all([target ? null : read('metrics'), view || read('vehicles/' + vehicle.id + '/overview').then(r => r.data)]);
-    return {metrics: catalog?.data.metrics || [], current};
-  }, ({metrics, current}, target) => {
+    const lookup = !view && !work?.readings[target] && !distanceUnit(vehicle, preferences);
+    const [catalog, latest] = await Promise.all([target && target !== 'def' ? null : read('metrics'),
+      lookup ? read('vehicles/' + vehicle.id + '/overview') : null]);
+    return {metrics: catalog?.data.metrics || [], unit: distanceUnit(vehicle, preferences, view || latest?.data)};
+  }, ({metrics, unit}, target) => {
     form.reset();
-    choices = options(metrics, work?.record.data);
-    $('#measurement-day').max = $('#measurement-day').value = current.as_of;
-    $('#measurement-distance').value = current.unit || vehicle.odometer_unit || '';
-    saveLabel = odometerFields(work, target, closing);
+    const directDEF = target === 'def';
+    choices = options(metrics, work?.record.data, unit, directDEF);
+    setDistanceUnit(units('measurement-distance'), unit);
+    saveLabel = odometerFields(work, directDEF ? null : target, closing);
     submit.textContent = saveLabel;
     fields.hidden = submit.disabled = false;
-    const first = target ? $('#measurement-meter') : $('#measurement-kind');
+    const first = directDEF ? $('#def-report') : target ? $('#measurement-meter') : $('#measurement-kind');
     if (document.activeElement === $('#measurement-title') && matchMedia('(pointer: fine)').matches) first.focus();
     return first;
   });
@@ -315,6 +413,9 @@ export function measurementEditor(vehicle, {view, work, saved, choose}) {
   function open(target, completing = false) {
     if (!pending) {
       closing = completing;
+      const original = work?.readings[target]?.data;
+      time.set(original ? {day: original.observed_on, at: original.observed_at, zone: original.time_zone} : deviceTime(),
+        Boolean(original?.observed_at));
       $('#measurement-destination').textContent = work ? vehicle.display_name + ' · ' + work.record.data.summary : vehicle.display_name;
       setStatus($('#measurement-saved'));
       setStatus(status);
@@ -324,8 +425,11 @@ export function measurementEditor(vehicle, {view, work, saved, choose}) {
     dialog.showModal();
   }
   $('#cancel-measurement').onclick = () => dialog.close();
+  dialog.onclose = () => {
+    if (!pending && !dialog.open) form.reset();
+  };
   discard.onclick = () => {
-    if (!confirm('Discard this retry? Any measurement or type already saved will stay in the archive.')) return;
+    if (!confirm('Discard this retry? Any measurement, photo or type already saved will stay in the archive.')) return;
     retry(null);
     dialog.close();
   };
@@ -334,7 +438,7 @@ export function measurementEditor(vehicle, {view, work, saved, choose}) {
     if (closing && $('#measurement-origin').value === 'synthetic') {
       throw new Notice('Check the actual reading and choose its source before completing work.');
     }
-    const attempt = pending || submission(vehicle, work, choices);
+    const attempt = pending || submission(vehicle, work, choices, selectedPhoto, time.value);
     let result;
     try {
       result = await attempt();

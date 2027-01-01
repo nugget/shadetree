@@ -387,6 +387,23 @@ until both writes succeed. **Measure** opens the shared measurement
 editor. **Fillup** always uses the vehicle, even on a job. On the
 fillup form it returns to the current draft.
 
+**Measure** and **Fillup** use the same [timestamp chooser](../internal/api/app/timestamp.js).
+Capture the device's local day, instant and zone when opening a new
+entry. Keep that instant through loading and retries. Changing the day
+clears the time. For a typed time, use the device offset on the chosen
+day unless the user selects a different offset. Ask which occurrence
+of a repeated hour to use and reject skipped local times. Keep midnight
+distinct from a date without a time.
+
+New distance entries use the vehicle's configured odometer unit, then
+the account's [distance preference](#personal-preferences), then the unit
+from `latest_odometer`. If all three are missing, require a choice only
+when recording a distance. The **mi** and **km** controls label the
+entered number without converting it. Each DEF range and its matching
+odometer can use different units. A service interval shares one unit
+across its first and repeating limits. Keep the original units when
+correcting readings, editing intervals or restoring drafts.
+
 Once the browser identifies the vehicle, the overview, activity, logbook
 and fuel summary load independently. The file list loads when the user
 opens **Files** (`#originals`). Uploads refresh it only while that view
@@ -454,7 +471,7 @@ labels start hidden. An explicit choice applies at every width and
 updates other open tabs. The browser profile shares both settings across
 accounts on this origin. Neither contains vehicle or account data.
 Only an explicit adjustment writes a key.
-Vehicle order and account appearance remain [personal preferences](#personal-preferences).
+Vehicle order, appearance and distance units are [personal preferences](#personal-preferences).
 
 The profile menu opens two groups of settings. Each section has its own URL.
 On wide screens the selected row joins the section pane. Opening a group
@@ -469,7 +486,7 @@ when the order changes. The engine outline has no data source yet.
 
 | Group | Section paths |
 | --- | --- |
-| Personal settings · `/app/preferences` | `/profile`, `/appearance`, `/vehicles`, `/security` |
+| Personal settings · `/app/preferences` | `/profile`, `/appearance`, `/units`, `/vehicles`, `/security` |
 | Site settings · `/app/settings` (administrators) | `/identity`, `/contact`, `/defaults`, `/accounts` |
 
 Append the section path to its group path. Accounts are at
@@ -618,6 +635,8 @@ takes the account ID only from the authenticated request.
 
 - `appearance` accepts `light`, `dark` or `system`. In system mode each
   device follows its own appearance setting.
+- `distance_unit` accepts `mi` or `km`. **Automatic** resets the preference
+  with `null`. The response omits the key when no unit is set.
 - `vehicle_sort` accepts `alphabetical`, `recent` or `custom`. The fleet API
   always returns display name and ID order. Apply the choice in the client.
 - `vehicle_order` holds the complete custom sequence of unique, nonzero
@@ -869,7 +888,7 @@ The banner links to `#configuration` and each lamp links to
 `tires`. A custom lamp uses the lowercased words in the service name
 joined by underscores, or
 `custom` if there are no words. If names on the panel collide with
-each other or a fixed key (including `service`), the browser numbers
+each other or a fixed key (including `service` and `def`), the browser numbers
 the custom links in service ID order, starting at `-1`. It still queries
 completed work by service ID.
 
@@ -1362,12 +1381,12 @@ commit together. File transfers and attachments can finish later.
 New drafts keep the device's local day, instant with offset and reported
 time zone at page entry. Resuming in another zone preserves all three.
 A selected photo time uses its own offset. A missing capture offset
-limits that choice to the day. GPS supplies no zone. A manual time
-correction records the supplied offset. A location request or history
-response must not replace a later user choice.
+limits that choice to the day. GPS supplies no zone. Inspecting a time
+without changing it preserves the source and precision. A location
+request or history response must not replace a later user choice.
 
-The browser uses the vehicle's expected odometer unit first, then the
-most recent linked reading. Pump units and currency come from recent
+Fillups use the same distance defaults as measurements. A late odometer
+lookup preserves a manual choice. Pump units and currency come from recent
 purchases when available. Suggestions for station and grade require a tap.
 Nearby history and the position overlay use the latest 50 purchases. The
 browser ignores known accuracy radii over 100 m for nearby matches.
@@ -2074,6 +2093,14 @@ earlier. See [events](#events-and-logbook).
 A measurement does not close a squawk, release a restriction or grant
 service credit.
 
+On POST, supply `odometer` with `reading` and `unit` instead of
+`odometer_reading_id` to record a new observed reading alongside the
+set. It shares the vehicle, local date, optional instant and source zone.
+An optional `media_id` links an uploaded original to the whole set.
+The set, new odometer and evidence link share a transaction and retry
+receipt. Creating a metric and uploading the original have their own
+receipts. A failed set can leave an uploaded original unattached.
+
 GET `/vehicles/{id}/measurement-sets` for up to 50 sets per page in
 `measurement_sets`. Follow `next_offset` as for [fuel fills](#vehicle-history-api).
 GET `/measurement-sets/{id}` for the editable record. PUT the complete
@@ -2087,6 +2114,33 @@ reading IDs. A larger request returns 413. Before saving either request,
 Shadetree checks that the individual GET response fits in 128 KiB. If it
 would exceed that limit, the API returns 422 and saves nothing. Shorten
 notes or split a large panel into smaller sets.
+
+### Diesel exhaust fluid reports
+
+At most one result per set can carry `def_report`. Its meaning stays
+with the observation even if someone renames or retires the metric.
+Use a numeric metric for `empty` or `restriction` with the remaining
+distance in `mi` or `km`, or for `level` with a low-level warning in
+`%`. Zero is a reading. Use a boolean metric with `boolean_value: true`
+for `warning` without a number, `refill` or `cleared`. Only the last two
+resolve the warning. Record each new observation in a new set.
+
+The vehicle overview includes the latest retained `def_report` through
+the workshop day. GET `/vehicles/{id}/def-reports` for the same report
+and earlier ones, including resolutions and links to visible evidence.
+Follow `next_offset` for older pages. Newer local dates come first.
+On a day with all times known the latest instant wins. Use filing order
+for equal instants or a day with any untimed reports.
+
+The **DEF** lamp at `#lamp=def` lights on a warning even without a
+schedule. **Look ahead** adds the reported distance to the linked
+odometer at the warning. The reading must be nonsynthetic, on the same
+day and at the same instant when both times are known. Compare the fixed
+estimate with the current meter and planned distance before rounding.
+A missing or ambiguous current reading or a decrease leaves the comparison
+unknown. Time alone leaves the range unchanged. A percentage gives no
+distance. Crossing the estimate creates no warning, clearance or service
+credit.
 
 ## Media and attachments
 

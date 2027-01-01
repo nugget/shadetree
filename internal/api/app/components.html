@@ -78,6 +78,48 @@
   </form>
 {{end}}
 
+{{define "distance-units"}}
+<fieldset class="segments distance-units" id="{{.}}-options" aria-labelledby="{{.}}-label {{.}}-caption">
+  <legend class="sr-only" id="{{.}}-caption">unit</legend>
+  <label><input type="radio" name="{{.}}" value="mi" aria-label="Miles (mi)">mi</label>
+  <label><input type="radio" name="{{.}}" value="km" aria-label="Kilometers (km)">km</label>
+</fieldset>
+{{end}}
+
+{{define "timestamp"}}
+<button class="quiet-action timestamp" id="{{.}}" type="button" aria-haspopup="dialog">
+  <span class="sr-only">Edit date and time</span>
+  <time></time>
+  {{template "icon-edit"}}
+</button>
+{{end}}
+
+{{define "timestamp-editor"}}
+<dialog id="edit-time" aria-labelledby="time-title">
+  <form method="dialog" class="stack">
+    <div class="row">
+      <h2 id="time-title">Date and time</h2>
+      <button type="button" id="now">Use now</button>
+    </div>
+    <div class="time-fields">
+      <label>Date<input name="day" type="date" min="1885-01-01" max="9999-12-31" required></label>
+      <label>Time (optional)<input name="clock" type="time"></label>
+    </div>
+    <div class="stack" id="time-zone">
+      <label><span class="sr-only">Time zone</span><select id="time-source" name="zone" required></select></label>
+      <label hidden>UTC offset<input name="offset" spellcheck="false" pattern="[+\-]((0\d|1[0-3]):[0-5]\d|14:00)" placeholder="-06:00" required disabled></label>
+    </div>
+    <div class="row">
+      <button type="button" id="date-only">Date only</button>
+      <div class="actions">
+        <button type="button" id="cancel-time">Cancel</button>
+        <button class="primary">Apply</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+{{end}}
+
 {{define "capture-editors"}}
 <dialog id="capture-vehicle" aria-labelledby="capture-title">
   <form class="stack" method="dialog">
@@ -98,16 +140,20 @@
     {{template "vehicle-upload" .}}
   </dialog>
 </template>
-{{template "measurement-editor"}}
+{{template "measurement-editor" .}}
+{{template "timestamp-editor"}}
 {{end}}
 
 {{define "measurement-editor"}}
 <dialog class="measurement-editor compact-status" id="measurement-editor" aria-labelledby="measurement-title">
   <form class="stack">
     <h2 id="measurement-title" tabindex="-1" autofocus>Record measurement</h2>
-    <p class="muted" id="measurement-destination"></p>
     <p role="status" id="measurement-loading"></p>
     <fieldset class="stack" hidden>
+      <div class="row timestamp-row">
+        <p class="muted" id="measurement-destination"></p>
+        {{template "timestamp" "measurement-time"}}
+      </div>
       <p id="measurement-guidance" class="muted" hidden></p>
       <label>What did you measure?<select id="measurement-kind" required></select></label>
       <fieldset class="measurement-pair" id="new-metric" hidden>
@@ -115,7 +161,6 @@
         <label>Result<select id="metric-kind"><option value="numeric">Number</option><option value="boolean">Yes or no</option></select></label>
       </fieldset>
       <small id="new-metric-hint" hidden>Saving adds this measurement type to the workshop catalog.</small>
-      <label>Measured on<input type="date" id="measurement-day" required></label>
       <fieldset class="stack" id="measure-odometer">
         <label id="checkpoint-label" hidden>Job checkpoint
           <select id="measurement-checkpoint">
@@ -123,11 +168,12 @@
             <option value="out">Odometer out</option>
           </select>
         </label>
-        <div class="measurement-pair">
-          <label><span id="meter-label">Odometer</span><input id="measurement-meter" inputmode="decimal" required></label>
-          <label>Unit<select id="measurement-distance" required>
-            <option value="">Choose unit</option><option value="mi">Miles</option><option value="km">Kilometers</option>
-          </select></label>
+        <div>
+          <label id="measurement-distance-label" for="measurement-meter">Odometer</label>
+          <div class="distance-input">
+            <input id="measurement-meter" inputmode="decimal" required>
+            {{template "distance-units" "measurement-distance"}}
+          </div>
         </div>
         <button type="button" id="same-as-in" hidden></button>
         <label>Source<select id="measurement-origin">
@@ -135,6 +181,34 @@
         </select></label>
       </fieldset>
       <fieldset class="stack" id="measure-results" hidden>
+        <fieldset class="stack" id="measure-def" hidden>
+          <label>DEF report<select id="def-report" required></select></label>
+          <fieldset id="def-reading">
+            <label id="def-unit-label" for="def-value">Distance left</label>
+            <div class="distance-input">
+              <input id="def-value" inputmode="decimal" required>
+              {{template "distance-units" "def-unit"}}
+            </div>
+          </fieldset>
+          <div>
+            <div class="row">
+              <label id="def-odometer-unit-label" for="def-odometer">Odometer</label>
+              <small id="def-recommended">Recommended</small>
+            </div>
+            <div class="distance-input">
+              <input id="def-odometer" inputmode="decimal" aria-describedby="def-hint">
+              {{template "distance-units" "def-odometer-unit"}}
+            </div>
+          </div>
+          <small id="def-hint" aria-live="polite"></small>
+          <div class="attachment-picker single">
+            {{if .Guests}}<small>Anyone who can connect to this Shadetree server can download the photo.</small>{{end}}
+            <label class="button file-button">
+              {{template "icon-camera"}} Add dashboard photo<input type="file" id="def-photo" accept="image/*">
+            </label>
+            <div class="selected-files" aria-live="polite" aria-relevant="additions removals"></div>
+          </div>
+        </fieldset>
         <fieldset class="stack" id="measure-numeric">
           <fieldset class="measurement-pair" id="reading-options">
             <label>Readings<select id="measurement-layout">

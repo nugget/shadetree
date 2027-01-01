@@ -157,7 +157,7 @@ start(async (user, preferences, crew) => {
     return row;
   });
   const measurements = collection('#work-measurements', 'measurement-sets', 'measurement_sets', observation, job);
-  const sections = workHeader(vehicle, user.role, id, record, () => { measurements(); activity(); });
+  const sections = workHeader(vehicle, user.role, preferences.data, id, record, () => { measurements(); activity(); });
   if (outcomes.size) {
     collection('#work-squawks', 'squawks', 'squawks', item => {
       if (!outcomes.has(item.id)) throw new Notice('The linked squawks changed. Reload the visit.');

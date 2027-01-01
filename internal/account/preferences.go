@@ -12,11 +12,14 @@ import (
 
 // Preferences contains the effective choices for one account. VehicleOrder
 // keeps the complete custom sequence even when the picker hides vehicles
-// or uses another sort mode. Recency stays on the device.
+// or uses another sort mode. Recency stays on the device. DistanceUnit
+// suggests mi or km for new entries when a vehicle has no configured
+// odometer unit. Nil leaves the choice open.
 type Preferences struct {
 	Appearance   string        `json:"appearance"`
 	VehicleSort  string        `json:"vehicle_sort"`
 	VehicleOrder []pgtype.UUID `json:"vehicle_order"`
+	DistanceUnit *string       `json:"distance_unit,omitempty"`
 }
 
 // Patch holds only the supported choices supplied in a JSON object.
@@ -26,6 +29,7 @@ type Patch struct {
 	Appearance   change[string]        `json:"appearance,omitzero"`
 	VehicleSort  change[string]        `json:"vehicle_sort,omitzero"`
 	VehicleOrder change[[]pgtype.UUID] `json:"vehicle_order,omitzero"`
+	DistanceUnit change[string]        `json:"distance_unit,omitzero"`
 }
 
 // A pointer alone loses the distinction between an omitted key and a reset.
@@ -54,12 +58,13 @@ func (c change[T]) or(fallback T) T {
 
 // Effective resolves absent and reset fields against the application defaults.
 // Use it on the saved choices to read the full preferences. The returned
-// order shares storage with the input.
+// order and distance unit share storage with the input.
 func (p Patch) Effective() Preferences {
 	return Preferences{
 		Appearance:   p.Appearance.or("system"),
 		VehicleSort:  p.VehicleSort.or("alphabetical"),
 		VehicleOrder: p.VehicleOrder.or([]pgtype.UUID{}),
+		DistanceUnit: p.DistanceUnit.value,
 	}
 }
 
@@ -76,6 +81,9 @@ func (p Patch) Validate() error {
 	case "alphabetical", "recent", "custom":
 	default:
 		return validation.Error("vehicle_sort must be alphabetical, recent or custom")
+	}
+	if unit := v.DistanceUnit; unit != nil && *unit != "mi" && *unit != "km" {
+		return validation.Error("distance_unit must be mi or km")
 	}
 	seen := make(map[pgtype.UUID]bool, len(v.VehicleOrder))
 	for _, id := range v.VehicleOrder {

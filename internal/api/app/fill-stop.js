@@ -1,75 +1,17 @@
-import {browserZone, count, quantity, stopTime} from './format.js';
+import {count, quantity} from './format.js';
 import {$, element} from './shell.js';
 import {describeFill} from './fuel.js';
 import {deselect, observations} from './fill-photos.js';
 import {neighbors} from './fill-distance.js';
 import {positionMap} from './fill-map.js';
+import {deviceTime, timestampChooser} from './timestamp.js';
 
-export function now() {
-  const date = new Date();
-  const offset = -date.getTimezoneOffset();
-  const pad = n => String(n).padStart(2, '0');
-  const suffix = (offset < 0 ? '-' : '+') + pad(Math.floor(Math.abs(offset) / 60)) + ':' + pad(Math.abs(offset) % 60);
-  const local = new Date(+date + offset * 60000).toISOString();
-  const zone = browserZone();
-  return {filled_on: local.slice(0, 10), filled_at: local.slice(0, 19) + suffix, time_zone: zone || suffix};
+function fillTime({day, at, zone}) {
+  return at ? {filled_on: day, filled_at: at, time_zone: zone} : {filled_on: day};
 }
 
-function setupTime(draft, changed) {
-  const dialog = $('#edit-time');
-  const form = dialog.querySelector('form');
-  const {day, clock, offset} = form.elements;
-  const display = $('#when time');
-  let original;
-  function apply(value) {
-    deselect(draft, 'date');
-    draft.when = value;
-    dialog.close();
-    changed();
-  }
-  function sync() {
-    const zone = original.time_zone;
-    const source = $('#time-source');
-    source.hidden = !zone || /^[+-]/.test(zone) || day.value !== original.filled_on || offset.value !== original.filled_at?.slice(-6);
-    source.textContent = source.hidden ? '' : 'Device time zone · ' + zone;
-    offset.required = !!clock.value;
-    offset.disabled = !clock.value;
-    offset.setCustomValidity(clock.value && offset.value === '-00:00' ? 'Use a known UTC offset.' : '');
-  }
-  $('#when').onclick = () => {
-    original = observations(draft);
-    day.value = original.filled_on;
-    clock.value = original.filled_at?.slice(11, 16) || '';
-    offset.value = original.filled_at?.slice(-6) || '';
-    sync();
-    dialog.showModal();
-  };
-  // Changing the day is often a transcription. Never carry today's
-  // clock and daylight saving offset onto an earlier receipt by accident.
-  day.onchange = () => {
-    clock.value = offset.value = '';
-    sync();
-  };
-  clock.oninput = offset.oninput = sync;
-  $('#cancel-time').onclick = () => dialog.close();
-  $('#now').onclick = () => apply(now());
-  form.onsubmit = event => {
-    event.preventDefault();
-    if (day.value === original.filled_on && clock.value === (original.filled_at?.slice(11, 16) || '') &&
-        offset.value === (original.filled_at?.slice(-6) || '')) return dialog.close();
-    const value = {filled_on: day.value};
-    if (clock.value) {
-      value.filled_at = day.value + 'T' + clock.value.slice(0, 5) + ':00' + offset.value;
-      value.time_zone = offset.value;
-    }
-    apply(value);
-  };
-  return ({filled_on, filled_at, time_zone}) => {
-    // Render the source's wall clock even if the browser is elsewhere.
-    display.dateTime = filled_at || filled_on;
-    display.textContent = stopTime(filled_on, filled_at);
-    display.title = !filled_at ? 'Date only' : /^[+-]/.test(time_zone) ? 'UTC' + time_zone : time_zone;
-  };
+export function now() {
+  return fillTime(deviceTime());
 }
 
 function details(fields, recent, changed) {
@@ -162,7 +104,11 @@ function history(matches, select) {
 }
 
 export function setupStop(fields, draft, recent, changed) {
-  const time = setupTime(draft, changed);
+  const time = timestampChooser($('#when'), value => {
+    deselect(draft, 'date');
+    draft.when = fillTime(value);
+    changed();
+  });
   const detail = details(fields, recent, changed);
   const locate = $('#here');
   const use = $('#use-photo');
@@ -203,7 +149,7 @@ export function setupStop(fields, draft, recent, changed) {
   const selectedPhoto = () => draft.photos.find(p => p.selected.includes('location'));
   function update() {
     const data = observations(draft);
-    time(data);
+    time.set({day: data.filled_on, at: data.filled_at, zone: data.time_zone});
     const fix = data.latitude != null;
     const photoFix = selectedPhoto();
     if (pending && photoFix !== pending.photo) pending = null;

@@ -59,7 +59,7 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 		"/app/maplibre-gl-worker.mjs": s.compressedScript(mapWorker, mapPolicy),
 		"/app/maplibre/LICENSE":       browserAsset("maplibre/LICENSE.txt", "text/plain; charset=utf-8"),
 	}
-	for _, section := range []string{"appearance", "vehicles", "security"} {
+	for _, section := range []string{"appearance", "units", "vehicles", "security"} {
 		routes["/app/preferences/"+section] = s.appPage("app/sections.html", "app/personal.html", "app/"+section+".html")
 	}
 	for _, section := range []string{"contact", "defaults"} {
@@ -70,9 +70,9 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 		routes["/"+path] = browserAsset(path, "text/css")
 	}
 	for _, name := range []string{
-		"forms", "format", "records", "session", "shell", "capture", "vehicle-upload", "vehicles", "picker", "fleet", "vehicle", "vehicle-edit", "dashboard", "indicators", "service-setup", "service-editor", "services", "schedule",
+		"forms", "format", "timestamp", "distance", "records", "session", "shell", "capture", "vehicle-upload", "vehicles", "picker", "fleet", "vehicle", "vehicle-edit", "dashboard", "indicators", "service-setup", "service-editor", "services", "schedule",
 		"activity", "overview", "instrument", "related-services", "wheels", "wheel-set-edit", "wheel-editor", "wheel-layout", "timeline", "lamp-panel", "work", "work-header", "work-services", "start-work", "journal", "file", "reader", "media", "personal", "profile", "picture",
-		"appearance", "preferences", "vehicle-order", "order", "reorder", "accounts", "about", "settings", "color", "image",
+		"appearance", "units", "preferences", "vehicle-order", "order", "reorder", "accounts", "about", "settings", "color", "image",
 		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map",
 		"fill-distance", "street-map", "fill-checks", "fill-trip", "measurement", "measurement-values",
 	} {

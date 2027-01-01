@@ -105,13 +105,13 @@ function links(container, list, user, className) {
   return rows;
 }
 
-export function displayFleet(user, list, status) {
+export function displayFleet(user, preferences, list, status) {
   links($('#vehicles'), list, user, 'tile panel framed');
   if (!list.length) $('#vehicles').textContent = 'No ' + status + ' vehicles on file.';
-  if (status === 'active') picker(user, list);
+  if (status === 'active') picker(user, preferences, list);
 }
 
-function picker(user, list, current, confirmed = false) {
+function picker(user, preferences, list, current, confirmed = false) {
   const button = $('#switcher');
   const check = $('#picker-check');
   const choices = $('#choices');
@@ -135,11 +135,11 @@ function picker(user, list, current, confirmed = false) {
     setupPicker();
     button.hidden = false;
   }
-  captureActions(user, confirmed && current ? {vehicle: current} : {choices: list, suggested: current});
+  captureActions(user, preferences, confirmed && current ? {vehicle: current} : {choices: list, suggested: current});
   // Keep decoded thumbnails and any retired selection when the order changes.
   return ordered => {
     choices.append(...ordered.map(v => rows.get(v.id)));
-    captureActions(user, {choices: ordered, suggested: current});
+    captureActions(user, preferences, {choices: ordered, suggested: current});
   };
 }
 
@@ -158,7 +158,7 @@ export async function contextPicker(user, preferences, selection) {
   const current = /^[a-f0-9-]{36}$/.test(id) ? await findVehicle(id, vehicles, user, preferences) : null;
   if (!$('#switcher')) return;
   if (selection && !current) rememberContext(user, '');
-  return {vehicles, reorderPicker: picker(user, vehicles, current, !!selection)};
+  return {vehicles, reorderPicker: picker(user, preferences, vehicles, current, !!selection)};
 }
 
 // Only Vehicle order needs to wait for the fleet. Other pages stay
@@ -176,7 +176,7 @@ export async function selectedVehicle(id, user, preferences) {
   const active = await fleet(user, preferences);
   const current = await findVehicle(id, active, user, preferences);
   if (!current) throw new Notice('This vehicle is no longer available.');
-  picker(user, active, current, true);
+  picker(user, preferences, active, current, true);
   rememberContext(user, id);
   return current;
 }
@@ -188,6 +188,6 @@ export function startVehiclePage(show) {
     document.title = $('h1').textContent + ' · ' + vehicle.display_name + ' · ' + $('.brand strong').textContent;
     $('#vehicle-link').href = '/app/vehicle/' + id;
     $('#vehicle-link span').textContent = vehicle.display_name;
-    await show(vehicle, user);
+    await show(vehicle, user, preferences.data);
   });
 }

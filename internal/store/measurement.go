@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/nugget/shadetree/internal/database"
 	"github.com/nugget/shadetree/internal/measurement"
+	"github.com/nugget/shadetree/internal/media"
 	"github.com/nugget/shadetree/internal/validation"
 	"github.com/nugget/shadetree/internal/vehicle"
 )
@@ -91,17 +93,26 @@ func observation(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (
 	return s, version, err
 }
 
-// CreateMeasurementSet records the context and all readings with one retry
-// receipt. The server assigns reading IDs. Only active metrics accept new uses.
-func CreateMeasurementSet(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, s measurement.Set) (pgtype.UUID, error) {
-	if err := s.Validate(); err != nil {
+// CreateMeasurementSet saves an observation, all results, an optional new
+// odometer reading and an optional evidence link with one retry receipt.
+// Replaying the same input and key returns the original set ID. Read
+// [MeasurementSet] for the assigned reading IDs.
+func CreateMeasurementSet(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.UUID, input measurement.NewSet) (pgtype.UUID, error) {
+	if err := input.Validate(); err != nil {
 		return pgtype.UUID{}, err
 	}
-	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/measurement-sets", s, func(tx pgx.Tx, id pgtype.UUID) error {
-		if err := lockVehicle(ctx, tx, s.VehicleID); err != nil {
+	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/measurement-sets", input, func(tx pgx.Tx, id pgtype.UUID) error {
+		if err := lockVehicle(ctx, tx, input.VehicleID); err != nil {
 			return err
 		}
-		return saveSet(ctx, tx, id, measurement.Set{}, s, observationInsert)
+		if err := saveSet(ctx, tx, id, measurement.Set{}, input.Set, input.Odometer, observationInsert); err != nil {
+			return err
+		}
+		if input.MediaID == nil {
+			return nil
+		}
+		link := media.HistoryAttachment{MediaID: *input.MediaID, MeasurementSetID: &id}
+		return insertAttachment(ctx, tx, pgtype.UUID{}, link)
 	})
 }
 
@@ -116,7 +127,7 @@ func ReplaceMeasurementSet(ctx context.Context, db *pgxpool.Pool, actor, id pgty
 		if s.VehicleID != old.VehicleID {
 			return validation.Error("use PATCH to change vehicle_id")
 		}
-		return saveSet(ctx, tx, id, old, s, observationUpdate)
+		return saveSet(ctx, tx, id, old, s, nil, observationUpdate)
 	})
 }
 
@@ -133,11 +144,27 @@ func changeSet(ctx context.Context, db *pgxpool.Pool, actor, id pgtype.UUID, ver
 	})
 }
 
-func saveSet(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, s measurement.Set, query string) error {
+func saveSet(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, s measurement.Set, meter *measurement.Meter, query string) error {
 	if err := checkActualDays(ctx, tx, actualDay{"observed_on", &s.ObservedOn}); err != nil {
 		return err
 	}
-	if err := checkReadingLink(ctx, tx, s.VehicleID, old.OdometerReadingID, s.OdometerReadingID, "odometer_reading_id"); err != nil {
+	s.TimeZone = sourceZone(s.ObservedAt, s.TimeZone)
+	if meter != nil {
+		if s.OdometerReadingID != nil {
+			return validation.Error("supply either odometer or odometer_reading_id")
+		}
+		origin := "observed"
+		r := vehicle.OdometerReading{VehicleID: s.VehicleID, ObservedOn: s.ObservedOn, ObservedAt: s.ObservedAt,
+			TimeZone: s.TimeZone, Reading: meter.Reading, Unit: meter.Unit, Origin: &origin}
+		if err := r.ValidateFields(); err != nil {
+			return err
+		}
+		readingID, err := insertReading(ctx, tx, pgtype.UUID{}, r)
+		if err != nil {
+			return err
+		}
+		s.OdometerReadingID = &readingID
+	} else if err := checkReadingLink(ctx, tx, s.VehicleID, old.OdometerReadingID, s.OdometerReadingID, "odometer_reading_id"); err != nil {
 		return err
 	}
 	if err := checkEventLink(ctx, tx, s.VehicleID, old.EventID, s.EventID); err != nil {
@@ -155,7 +182,6 @@ func saveSet(ctx context.Context, tx pgx.Tx, id pgtype.UUID, old, s measurement.
 			return err
 		}
 	}
-	s.TimeZone = sourceZone(s.ObservedAt, s.TimeZone)
 	if _, err := tx.Exec(ctx, query, observationArgs(id, s.Observation)...); err != nil {
 		return recordError(err)
 	}
@@ -180,6 +206,21 @@ func saveResults(ctx context.Context, tx pgx.Tx, setID pgtype.UUID, old, next []
 	remaining := make(map[pgtype.UUID]measurement.Result, len(old))
 	for _, r := range old {
 		remaining[*r.ID] = r.Result
+		if r.DEFReport == nil {
+			continue
+		}
+		// A correction may move the DEF report to another reading. Clear
+		// the former designation first, preserving the order of new rows.
+		i := slices.IndexFunc(next, func(n measurement.Reading) bool { return sameID(r.ID, n.ID) })
+		if i < 0 {
+			return validation.Error("include the existing DEF reading with its ID or withdraw it first")
+		}
+		if i > 0 && next[i].DEFReport == nil {
+			first := next[i]
+			next = slices.Clone(next)
+			copy(next[1:], next[:i])
+			next[0] = first
+		}
 	}
 	type definition struct {
 		kind     string

@@ -110,7 +110,7 @@ function showSquawks(squawks) {
   reports.scrollIntoView({block: 'nearest'});
 }
 
-export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
+export function dashboard(vehicle, view, role, preferences, loadFiles, recentActivity) {
   const jobs = workQueue(vehicle, view, role);
   const panel = $('#lamps');
   const toggle = $('#look-ahead');
@@ -123,7 +123,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   const all = $('#all-services');
   const outlook = $('#outlook');
   const path = 'service-reminders?vehicle_id=' + vehicle.id;
-  let selection, current, pending;
+  let selection, current, pending, updateInstrument;
   // Folding the controls must not change the comparison or enable edits.
   let projecting = false;
   // The banner and active holds are usable during a reminder outage.
@@ -143,14 +143,24 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     if (selection?.equipment) showSelection(true);
   }
 
+  // The vehicle already supplied this report. Keep it available even
+  // while the separate schedule request is pending or needs a retry.
+  function showReports() {
+    instruments = vehicleInstruments(view, current);
+    controls.render(current ? instruments.lamps : instruments.lamps.filter(item => !item.rules));
+  }
+
   // A checkpoint may change the display unit. Use the new meter for
   // mileage and the next change, even if the reminders load slowly.
   const reloadMeter = sectionLoader($('#meter-refresh'), 'updated odometer',
     () => read('vehicles/' + vehicle.id + '/overview'), ({data}) => {
-      for (const key of ['reading', 'unit', 'observed_on', 'as_of']) view[key] = data[key];
+      for (const key of ['reading', 'unit', 'observed_on', 'as_of', 'def_report']) view[key] = data[key];
       showMeter(data);
       showPoint(data);
-      refreshEquipment();
+      if (view.def_report || selection?.report) {
+        showReports();
+        showSelection(!!selection?.equipment);
+      } else refreshEquipment();
       load(null, true);
       return $('#meter');
     }, refreshEquipment);
@@ -165,13 +175,14 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     }
     reloadMeter();
   }
-  const editor = canEdit(role) && wheelEditor(view, () => {
+  const editor = canEdit(role) && wheelEditor(vehicle, view, preferences, () => {
     refreshWheelNames();
     meterChanged();
   });
 
   function showSelection(refresh = false) {
     const previous = selection?.key;
+    const report = selection?.report;
     const slug = new URLSearchParams(location.hash.slice(1)).get('lamp');
     const {lamps, reminders} = instruments;
     const group = lamps.find(item => item.slug === slug);
@@ -201,12 +212,15 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     $('.record-links').hidden = $('#coverage').hidden && $('#last-work').hidden;
     $('#file-history').hidden = selected !== 'files';
     if (selected === 'files' && previous !== selected) loadFiles();
-    if (refresh || previous !== selected) {
+    if (refresh || previous !== selected || report !== selection?.report) {
+      const refocus = document.activeElement === $('#record-def');
       fileThumbnails.clear(subject);
       subject.replaceChildren();
       subject.hidden = !selected || selected === 'all' || selected === 'files';
-      if (!subject.hidden) instrument(subject, vehicle, view, selection, !projecting && editor);
+      updateInstrument = subject.hidden ? undefined : instrument(subject, vehicle, view, selection, !projecting && editor, measure);
+      if (refocus) $('#record-def')?.focus({preventScroll: true});
     }
+    updateInstrument?.(selection, projecting);
   }
 
   function navigate(url, fromName = false) {
@@ -247,7 +261,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   }
 
   function show(data, refresh = false, travel = 0) {
-    instruments = vehicleInstruments(view, data);
+    instruments = vehicleInstruments(view, data, travel);
     showPoint(data, travel);
     outlook.textContent = instruments.outlook;
     all.hidden = $('.projection').hidden = false;
@@ -341,17 +355,19 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   const overview = $('#back-to-overview');
   overview.href = home.href;
   overview.onclick = follow;
+  let measure;
   if (canEdit(role)) {
-    measurementEditor(vehicle, {view, saved({reading}) {
-      if (reading) meterChanged();
+    measure = measurementEditor(vehicle, {preferences, view, saved({reading, def}) {
+      if (reading || def) meterChanged();
       else recentActivity();
     }});
-    serviceSetup(vehicle, view, () => selection, () => {
+    serviceSetup(vehicle, view, preferences, () => selection, () => {
       reveal(false);
       toggle.disabled = true;
       load();
     });
   }
+  if (view.def_report) showReports();
   showSelection();
   load();
 }

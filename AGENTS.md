@@ -228,6 +228,15 @@ commit messages, pull requests, issues, and release notes.
   Use `app/format.js` for dates, quantities, money, counts and role labels.
   Keep it independent of page code. Preserve the source day and offset
   for observations and use the browser zone for filing times.
+  Pair the shared `timestamp` button with `timestampChooser` in
+  `app/timestamp.js` for Measure and Fillup. Keep the device time
+  captured on opening through retries. Clear the clock on a day change.
+  Keep date-only observations distinct from midnight.
+  Pair distance inputs with the `distance-units` template and use
+  `distanceUnit` in `app/distance.js` for new values. Prefer the vehicle's
+  odometer unit, then the account preference, then the current reading.
+  Leave unknown units unselected. Preserve saved and draft units. Changing
+  a unit leaves the entered number alone.
   Render only public identity in embedded browser pages. Load private data
   through the protected API with the session ID discovered for that page.
   Stop pending work on a session change. Never replay it under a new login.
@@ -428,6 +437,12 @@ commit messages, pull requests, issues, and release notes.
   Keep retired metric definitions readable. Keep each saved set small
   enough to PUT the individual GET response with all assigned IDs.
   Recording a measurement never grants service credit.
+  Keep DEF reports on measurement results. Only an explicit `def_report`
+  affects the lamp. Save an optional observed odometer and evidence link
+  with the set, preserving job checkpoints. Use the same report order for
+  overview and history. Compare the original distance limit before rounding.
+  Keep warnings visible without mileage. Never turn percentages into range
+  or resolve a warning from a projection.
 - Require admin access for the upload list and withdrawals. Withdraw with
   the current ETag and an attributed update to `deleted`. Retain original
   bytes, links and retry receipts. Include new consumers of odometer values

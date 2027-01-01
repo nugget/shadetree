@@ -13,6 +13,7 @@
   .rule-info { padding: var(--tight) var(--gap) var(--space) 4.5rem; }
   .rule-info .record-fields { padding: 0; }
   .rule-editor { width: min(38rem, calc(100% - 1.5rem)); }
+  .rule-editor .distance-units { margin-top: var(--tight); }
   .paired { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
   .paired + .muted { margin-top: calc(var(--tight) - var(--space)); }
   @media (max-width: 46rem) {

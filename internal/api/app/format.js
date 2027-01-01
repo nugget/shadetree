@@ -28,8 +28,8 @@ export function recentTime(value, now = new Date()) {
   return label + ', ' + date({timeStyle: 'short'}).format(when);
 }
 
-// An unsaved fill still has its original wall clock and offset.
-export function stopTime(on, at) {
+// An unsaved observation still has its original wall clock and offset.
+export function wallTime(on, at) {
   return calendar(on) + (at ? ' · ' + clock.format(new Date(at.slice(0, 19) + 'Z')) : '');
 }
 

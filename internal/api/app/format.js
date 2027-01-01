@@ -33,6 +33,12 @@ export function wallTime(on, at) {
   return calendar(on) + (at ? ' · ' + clock.format(new Date(at.slice(0, 19) + 'Z')) : '');
 }
 
+// Read the UTC components of this shifted date as the source wall clock.
+export function offsetClock(when, offset) {
+  const minutes = Number(offset.slice(1, 3)) * 60 + Number(offset.slice(4));
+  return new Date(+when + (offset[0] === '-' ? -minutes : minutes) * 60000);
+}
+
 // The API returns instants in UTC. Recover the source clock independently
 // of the device, including daylight saving time on the observation date.
 export function sourceInstant(at, zone) {
@@ -40,9 +46,7 @@ export function sourceInstant(at, zone) {
   const when = new Date(at);
   const offset = zone || at.match(/[+-]\d\d:\d\d$/)?.[0] || 'UTC';
   if (/^[+-]\d\d:\d\d$/.test(offset)) {
-    const minutes = Number(offset.slice(1, 3)) * 60 + Number(offset.slice(4));
-    const local = +when + (offset[0] === '-' ? -minutes : minutes) * 60000;
-    return utcTime.format(local) + ' UTC' + offset;
+    return utcTime.format(offsetClock(when, offset)) + ' UTC' + offset;
   }
   if (offset !== 'UTC') {
     try {

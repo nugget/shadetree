@@ -1,4 +1,4 @@
-import {browserZone, sourceInstant, wallTime} from './format.js';
+import {browserZone, offsetClock, sourceInstant, wallTime} from './format.js';
 
 // Keep the local calendar day and subsecond ordering of quick successive
 // readings. The zone alone cannot distinguish two occurrences of a clock time.
@@ -8,6 +8,31 @@ export function deviceTime(date = new Date()) {
   const suffix = (offset < 0 ? '-' : '+') + pad(Math.floor(Math.abs(offset) / 60)) + ':' + pad(Math.abs(offset) % 60);
   const local = new Date(+date + offset * 60000).toISOString().slice(0, -1);
   return {day: local.slice(0, 10), at: local + suffix, zone: browserZone() || suffix};
+}
+
+function sourceOffset(when, zone) {
+  if (!zone) return '+00:00';
+  if (/^[+-]\d\d:\d\d$/.test(zone)) return zone;
+  try {
+    const format = new Intl.DateTimeFormat('en-US', {timeZone: zone, timeZoneName: 'longOffset'});
+    const name = format.formatToParts(when).find(part => part.type === 'timeZoneName')?.value;
+    return name === 'GMT' ? '+00:00' : name?.match(/^GMT([+-]\d\d:\d\d)$/)?.[1];
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    // A zone known to the workshop may be unavailable in this browser.
+  }
+}
+
+// Resolve the offset at the saved instant, including repeated hours.
+// Copy the original fraction because JavaScript dates lose microseconds.
+export function savedTime({observed_on: day, observed_at: at, time_zone: zone}) {
+  if (!at) return {day, zone};
+  const when = new Date(at);
+  const offset = sourceOffset(when, zone);
+  const local = offset && offsetClock(when, offset).toISOString().slice(0, 19);
+  if (!local || local.slice(0, 10) !== day) return {day, at, zone, locked: true};
+  const fraction = at.match(/\.\d+/)?.[0] || '';
+  return {day, at: local + fraction + offset, zone};
 }
 
 // Date normalizes a skipped wall time and picks the first occurrence of a
@@ -112,12 +137,12 @@ function editTime(original, commit) {
   dialog.showModal();
 }
 
-// Editable values carry the source clock and signed offset. A saved
-// checkpoint instead supplies its original API instant in UTC, read-only.
+// Editable values carry the source clock and signed offset. Read-only
+// values supply their original API instant in UTC.
 export function timestampChooser(button, changed) {
   const display = button.querySelector('time');
   let value;
-  function set(next, locked = false) {
+  function set(next, locked = Boolean(next.locked)) {
     value = next;
     const {day, at, zone} = value;
     button.disabled = locked;

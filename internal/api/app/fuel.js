@@ -1,7 +1,6 @@
 import {field} from './records.js';
 import {calendar, meter, money, unitPrice, volume} from './format.js';
-import {canEdit, $, element, read, sectionLoader} from './shell.js';
-import {hasDraft} from './fill-draft.js';
+import {$, element, read, sectionLoader} from './shell.js';
 
 export function describeFill(fill) {
   return {
@@ -12,18 +11,6 @@ export function describeFill(fill) {
     unitPrice: unitPrice(fill.unit_price, fill.currency, fill.volume_unit) || '—',
     total: money(fill.cost, fill.currency) || '—'
   };
-}
-
-export function logLink(id, user) {
-  if (!canEdit(user.role)) return;
-  const link = $('#log-fillup');
-  link.href = '/app/vehicle/' + id + '/fuel/new';
-  link.hidden = false;
-  hasDraft(user.id, id).then(found => {
-    if (found) link.textContent = 'Resume fillup';
-  }).catch(() => {
-    // The entry page explains if drafts are unavailable in this browser.
-  });
 }
 
 export function fillPage(id, offset = 0) {

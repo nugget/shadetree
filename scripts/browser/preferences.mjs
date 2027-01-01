@@ -4,6 +4,22 @@ import {atHome, call, checkPage, click, desktop, evaluate, interceptOnce, fill, 
 import {checkCurrentRow, checkEdge, checkMenuAlignment, checkTint, closeCrop, crop, mode, openSettingsPicker, ordered, saveCrop,
   savePicture, selectImage} from './controls.mjs';
 
+async function checkPickerOverflow(edge) {
+  await until(`(() => {
+    const list = document.querySelector('#choices');
+    const bounds = list.getBoundingClientRect();
+    const top = bounds.top + list.clientTop;
+    const bottom = bounds.bottom;
+    const rows = [...list.children].map(row => row.getBoundingClientRect());
+    const atStart = ${edge === 'bottom'};
+    const whole = atStart ? rows[0] : rows.at(-1);
+    return whole.top >= top - 1 && whole.bottom <= bottom + 1 && rows.some(row => {
+      const visible = atStart ? bottom - row.top : row.bottom - top;
+      return visible >= row.height * .4 && visible <= row.height * .6;
+    });
+  })()`, 'a partial vehicle row at the ' + edge + ' of the picker');
+}
+
 async function checkDrawer() {
   await click('#tune');
   await visible('#picker-drawer:not([inert]) #tint');
@@ -42,12 +58,17 @@ async function checkTouchPicker() {
   await touch('touchEnd');
   await visible('#picker:popover-open');
   await checkMenuAlignment();
+  // A short viewport would otherwise end exactly between two vehicles.
+  await call('Emulation.setDeviceMetricsOverride', {width: 375, height: 616, deviceScaleFactor: 1, mobile: true});
+  await checkPickerOverflow('bottom');
   await touch('touchStart', '#tune');
   await touch('touchEnd');
   await visible('#picker-drawer:not([inert]) #tint');
   await until('document.querySelector("#picker-drawer").offsetHeight >= 63', 'expanded drawer');
   await checkTint('All rows', 100, 'rgb(121, 77, 225)');
+  await checkPickerOverflow('bottom');
   await checkPage('touch picker');
+  await phone();
   await checkCurrentRow();
   if (!await evaluate(`(() => {
     const [, white, black] = document.querySelectorAll('#choices .colored');
@@ -119,6 +140,7 @@ async function checkPicker() {
   await visible('#picker .mark');
   await visible('#picker:popover-open .thumb img');
   await checkMenuAlignment();
+  await checkPickerOverflow('bottom');
   await checkPage('vehicle picker');
   if (!await evaluate(`[...document.querySelectorAll('#vehicles a')].every((link, i) =>
     link.href === document.querySelectorAll('#choices a')[i]?.href)`)) throw new Error('Picker order differs from fleet');
@@ -127,6 +149,7 @@ async function checkPicker() {
   await visible('#picker a[aria-current]:focus');
   await press('End', 35);
   await visible('#choices a:last-child:focus');
+  await checkPickerOverflow('top');
   await press('Home', 36);
   await visible('#picker a[href="/"]:focus');
   await click('#choices a:has(img)');
@@ -189,6 +212,7 @@ async function checkPicker() {
   await text('#draft-state', 'Draft saved');
   await call('Emulation.setTimezoneOverride', {timezoneId: 'America/Chicago'});
   await click('#cancel-fillup');
+  await visible('#fills');
   await text('#log-fillup', 'Resume');
   const unavailable = await call('Page.addScriptToEvaluateOnNewDocument', {
     source: interceptOnce('/fuel-fills?offset=0')
@@ -202,12 +226,18 @@ async function checkPicker() {
   await checkPage('manual entry without fuel history');
   await click('#fillup [type=submit]');
   await visible('#saved-fill a');
+  await text('#return-fillup', 'Back to fuel history');
+  if (!await evaluate(selector('#saved-history') + '.hidden')) throw new Error('Two return links to fuel history');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
     const {data: {fills: [fill]}} = await read('vehicles/' + location.pathname.split('/')[3] + '/fuel-fills');
     return Date.parse(fill.filled_at) === Date.parse(${JSON.stringify(arrival)}) &&
       ['Asia/Katmandu', 'Asia/Kathmandu'].includes(fill.time_zone) && fill.volume === 32.75 && fill.odometer_reading.unit === 'km' && fill.temperature_c === 0 && !fill.station &&
       !fill.fuel_grade && fill.latitude == null && fill.cost == null;
   })`)) throw new Error('Arrival time, optional fields or temperature changed');
+  await click('#another-fillup');
+  await visible('#fillup');
+  await click('#cancel-fillup');
+  await visible('#fills summary');
   await call('Emulation.setTimezoneOverride', {timezoneId: ''});
   await security();
   await openSettingsPicker('Test van', '.thumb');
@@ -262,6 +292,7 @@ async function checkRetired() {
   await text('#choices [aria-current] small', 'Retired');
   await checkCurrentRow();
   await visible('#choices .thumb img');
+  await checkPickerOverflow('bottom');
   await fits('retired vehicle picker');
   await profile('a[href="/app/preferences"]');
   await visible('.sections');

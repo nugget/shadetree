@@ -2,6 +2,10 @@ import {roles} from './format.js';
 import {discover, options} from './session.js';
 
 export const $ = selector => document.querySelector(selector);
+// Leave modified clicks and alternate mouse buttons to the browser.
+export const plainClick = event => !event.defaultPrevented && !event.button &&
+  !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+
 const status = $('#status');
 const publicTitle = document.title;
 const lifetime = new AbortController();
@@ -93,7 +97,7 @@ function lock(message) {
   document.querySelector(':popover-open')?.hidePopover();
   $('main').replaceChildren();
   document.title = publicTitle;
-  for (const group of [$('#workspace'), $('#identity')]) {
+  for (const group of [$('#workspace'), $('#capture'), $('#lamp-format'), $('#identity')]) {
     group.replaceChildren();
     group.hidden = true;
   }
@@ -178,6 +182,46 @@ export function applyAppearance(value) {
   document.documentElement.style.colorScheme = value === 'system' ? 'light dark' : value;
 }
 
+// An explicit choice applies at every width. Only the default follows the
+// viewport, so rotating a phone never changes the saved preference.
+function labelControl() {
+  const key = 'shadetree.lamps.compact';
+  const phone = matchMedia('(max-width: 36rem)');
+  const button = $('#lamp-format');
+  let choice;
+  function apply() {
+    const compact = choice ?? phone.matches;
+    document.documentElement.classList.toggle('compact-controls', compact);
+    button.setAttribute('aria-pressed', String(!compact));
+    button.title = compact ? 'Show labels' : 'Hide labels';
+    document.dispatchEvent(new Event('labelchange'));
+  }
+  function restore() {
+    try {
+      const saved = localStorage.getItem(key);
+      choice = saved === 'true' || saved === 'false' ? saved === 'true' : undefined;
+    } catch {
+      // Keep the page's own choice if the browser blocks storage.
+    }
+    apply();
+  }
+  button.addEventListener('click', () => {
+    choice = !(choice ?? phone.matches);
+    apply();
+    try {
+      localStorage.setItem(key, String(choice));
+    } catch {
+      // The choice still applies for this page.
+    }
+  }, {signal: pageSignal});
+  phone.addEventListener('change', apply, {signal: pageSignal});
+  window.addEventListener('storage', event => {
+    if (event.key === key || event.key === null) restore();
+  }, {signal: pageSignal});
+  restore();
+  button.hidden = false;
+}
+
 export function setPerson(name) {
   if (lifetime.signal.aborted) return;
   $('#person').textContent = name;
@@ -243,6 +287,7 @@ export function rememberedContext(user) {
 }
 
 function navigation(user) {
+  labelControl();
   if (location.pathname === '/') rememberContext(user, '');
   const settings = $('#settings-navigation');
   if (!settings) return;

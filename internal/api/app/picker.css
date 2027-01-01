@@ -18,7 +18,9 @@
   .picker-head a { flex: 1; min-height: 3.25rem; }
   .picker-check { flex: none; margin-left: auto; width: 1.5625rem; height: 1.5625rem; stroke-width: 2.8; }
   .vehicle-count { margin-left: .2rem; color: var(--quiet); font-size: var(--meta-size); font-weight: 400; white-space: nowrap; }
-  .vehicle-choices { overflow-y: auto; max-height: 26rem; overscroll-behavior: contain; scrollbar-width: thin; }
+  .vehicle-choices {
+    position: relative; max-height: 28rem; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  }
   .vehicle-choices:not(:empty) { margin-top: .25rem; border-top: 1px solid var(--line); padding-top: .2rem; }
   .vehicle-choices a { min-height: 3.5rem; color: var(--ink); background: transparent; }
   .vehicle-choices a + a { margin-top: .1875rem; }

@@ -273,7 +273,7 @@ function submission(vehicle, work, choices) {
   };
 }
 
-export function measurementEditor(vehicle, {view, work, saved}) {
+export function measurementEditor(vehicle, {view, work, saved, choose}) {
   const button = $('#add-measurement');
   const dialog = $('#measurement-editor');
   const form = dialog.querySelector('form');
@@ -305,10 +305,17 @@ export function measurementEditor(vehicle, {view, work, saved}) {
     work?.lock(button, Boolean(pending));
   }
   button.hidden = false;
-  button.onclick = () => open();
+  button.onclick = () => {
+    if (!choose || pending) return open();
+    choose(selected => {
+      vehicle = selected;
+      open();
+    });
+  };
   function open(target, completing = false) {
     if (!pending) {
       closing = completing;
+      $('#measurement-destination').textContent = work ? vehicle.display_name + ' · ' + work.record.data.summary : vehicle.display_name;
       setStatus($('#measurement-saved'));
       setStatus(status);
       fields.hidden = submit.disabled = true;
@@ -344,7 +351,7 @@ export function measurementEditor(vehicle, {view, work, saved}) {
     retry(null);
     dialog.close();
     setStatus($('#measurement-saved'), result.message);
-    saved({...result, closing});
+    saved?.({...result, closing});
   });
   return open;
 }

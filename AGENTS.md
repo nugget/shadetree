@@ -197,6 +197,19 @@ commit messages, pull requests, issues, and release notes.
   pages under `/app/` and enrollment links at `/api/v1/auth/`.
   Keep the workshop name linked to `/`. Use the same vehicle picker on
   every signed-in page. Keep the tab's selection and thumbnail in settings.
+  Use `app/capture.js` for **Photo**, **Measure** and **Fillup** in the
+  header. Show them only to members and administrators. Require a vehicle
+  choice when the page has no confirmed vehicle. A remembered selection
+  can suggest one. Route photos to the job update, open fillup draft or
+  vehicle upload. Keep measurements on the job when opened from work
+  and fillups on the vehicle. Reuse the destination's editor and save locks.
+  Return from Fillup to the view that opened or resumed it, including
+  the selected lamp and timeline filters. Keep that destination with the
+  browser history entry. Use the vehicle overview for direct entry.
+  Keep the label toggle in the shared header. Use `.control-label` for
+  optional captions and keep accessible names in both modes. Default to
+  icons only on phones. Honor an explicit choice across widths and tabs
+  in this workshop's browser profile.
   Keep **About Shadetree** at the bottom of the profile menu for members
   and administrators. Link the release tag in the build version and keep
   the exact commit separate.
@@ -339,18 +352,20 @@ commit messages, pull requests, issues, and release notes.
   from new and none has been exceeded. Keep
   reminders read-only. Use `work.Schedule.Project` for both current and
   projected comparisons. Keep the recorded day, meter, credits and targets
-  fixed during Look ahead. Reject projections that change the recorded
-  reminders. Keep date, mileage and renewal projections available with
+  fixed during Look ahead. Project only for nonzero time or distance.
+  Hiding the sliders keeps the projection. **Back to today** resets
+  both sliders and closes the controls. Reject projections that change
+  recorded reminders. Keep date, mileage and renewal projections available with
   no service schedules. Symbols belong to workshop services. Only the
   vehicle's enabled schedules supply service reminders. Keep the service
   catalog workshop-wide. List disabled rules on each vehicle's schedule
   and join reminders by schedule ID. Share the vehicle banner and lamp
   panel across vehicle and work pages. Measure the panel only when visible.
-  Keep the compact lamp preference local to the workshop's browser profile.
-  Keep the vehicle name linked to the overview and lamps linked to their
+  Rebalance the lamps when the shared label preference changes.
+  Keep the header picker a single button, including the vehicle name.
+  Link the vehicle name in the banner to the overview and lamps to their
   own views. Use service names for custom lamp links and service IDs for
-  their credit queries. Hide labels on phones without changing the saved
-  preference.
+  their credit queries.
   Keep service reminder rows in lamp views and **All services**.
   Load the vehicle's attachment list only when **Files** is open.
   Group completed work by the current symbol. Compare historical intervals

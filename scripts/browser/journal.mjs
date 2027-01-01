@@ -1,6 +1,6 @@
 import {checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, phone, press, run, selector,
   text, touch, until, visible} from './driver.mjs';
-import {checkPanelRows} from './controls.mjs';
+import {checkFillupTarget, checkPanelRows} from './controls.mjs';
 
 async function chooseFiles(...files) {
   await evaluate(`{
@@ -26,6 +26,7 @@ async function startJob() {
   await click('#create-job');
   await text('#create-job', 'Retry start');
   await click('#cancel-job');
+  await checkFillupTarget('_blank');
   await click('#start-work');
   await evaluate(selector('#create-job') + '.focus()');
   await press('Enter', 13);
@@ -33,12 +34,31 @@ async function startJob() {
   await text('#work-notes', 'Only over bumps');
   await text('#journal', 'No updates yet');
   await text('#provider', 'In-house');
+  await visible('#log-fillup');
+  if (!await evaluate(`document.querySelector('#log-fillup').pathname ===
+      document.querySelector('#vehicle-link').pathname + '/fuel/new'`)) throw new Error('Job fillup targets the wrong vehicle');
   // Resizing or changing label mode would mask a bad initial measurement.
   await visible('#lamps .lamp-name');
   await checkPanelRows([5]);
   await click('#lamp-format');
   await visible('#lamps.compact [data-key=journal]');
   await checkPanelRows([5]);
+}
+
+async function returnFromFillup() {
+  const job = await evaluate('location.pathname');
+  await click('#work-timeline');
+  await click('#kind-list a[href*="kind=work"]');
+  await click('#activity a[href="' + job + '#kind=work"]');
+  await click('#lamps [data-key=photos]');
+  await click('#log-fillup');
+  await visible('#fillup');
+  await click('#cancel-fillup');
+  await visible('#lamps [data-key=photos][aria-current=page]');
+  await visible('#photos');
+  if (await evaluate('location.pathname') !== job) throw new Error('Closing Fillup opened a different job');
+  await visible('#work-timeline[href$="#kind=work"]');
+  await click('#lamps [data-key=journal]');
 }
 
 const match = '#service-options > :not([hidden])';
@@ -154,10 +174,12 @@ async function creditServices() {
   await click('#save-services');
   await text('#service-save-status', 'Could not confirm');
   await click('#cancel-services');
+  await checkFillupTarget('_blank');
   await click('#edit-work-services');
   await text('#save-services', 'Check save');
   await click('#save-services');
   await text('#work-services', 'Milestone 1');
+  await checkFillupTarget('_self');
   await text('#work-services', 'Replaced filter');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
     const {data} = await read(jobPath);
@@ -218,13 +240,14 @@ async function postFiles() {
   }`);
   await click('#send-update');
   await text('#send-update', 'Retry update');
-  if (await evaluate('!!document.querySelector("#post-update fieldset :is(input,button):enabled")')) {
+  if (await evaluate('!!document.querySelector("#post-update fieldset :is(input,button):enabled, #take-photo:enabled")')) {
     throw new Error('Unconfirmed post allowed a change of files');
   }
   await click('#refresh-journal');
   await text('#journal', 'Loose bracket');
   await click('#send-update');
   await text('#update-status', 'Update posted');
+  await visible('#take-photo');
   await text('#work-files', 'before.pdf');
   await text('#work-files', 'after.pdf');
   await visible('#journal .avatar img');
@@ -237,25 +260,32 @@ async function postFiles() {
 }
 
 async function mixedAttachments() {
-  const camera = '.attachment-picker input[capture=environment]';
-  const library = '.attachment-picker input[accept][multiple]';
+  const camera = '#post-update input[capture=environment]';
+  const library = '#post-update input[accept][multiple]';
   await visible(camera);
   // Exercise the touch targets without opening the host's native chooser.
   await evaluate(`{
     window.pickers = [];
-    for (const input of document.querySelectorAll('.attachment-picker input')) {
+    for (const input of document.querySelectorAll('#post-update input[type=file]')) {
       input.onclick = event => {
         event.preventDefault();
         window.pickers.push(input.closest('label').textContent.trim());
       };
     }
   }`);
-  for (const input of [camera, library, '.attachment-picker input:not([accept])']) {
+  for (const input of [camera, library, '#post-update input[type=file]:not([accept])']) {
     await evaluate(selector(input) + '.scrollIntoView({block: "center"})');
     await touch('touchStart', input);
     await touch('touchEnd');
   }
   await until('window.pickers.join() === "Camera,Library,Files"', 'three independent touch targets');
+  await click('[data-key=photos]');
+  await visible('#photos');
+  await touch('touchStart', '#take-photo');
+  await touch('touchEnd');
+  await visible('#lamps [data-key=journal][aria-current]');
+  await visible(camera);
+  await until('window.pickers.join() === "Camera,Library,Files,Camera"', 'header camera opens the job composer');
 
   // Simulate two separate camera shots with the same name, cancelling the
   // next capture, a failed pick and a library selection in a single draft.
@@ -372,6 +402,11 @@ async function completeJob() {
   await click('#confirm-completion');
   await text('#completion-error', 'Could not confirm');
   await click('#cancel-completion');
+  // The completion retry must protect the tab even without the journal draft.
+  const draft = await evaluate(selector('#update-notes') + '.value');
+  await fill('#update-notes', '');
+  await checkFillupTarget('_blank');
+  await fill('#update-notes', draft);
   if (!await evaluate(`['#add-measurement','#odometer-in','#edit-work-services'].every(css =>
       document.querySelector(css).disabled)`)) throw new Error('Unconfirmed completion allowed competing edits');
   await click('#complete-work');
@@ -404,6 +439,7 @@ await run(async () => {
     await request(path, {method: 'PUT', version, body});
   })`);
   await startJob();
+  await returnFromFillup();
   await openServices();
   await postFiles();
   await phone();

@@ -1,4 +1,6 @@
-import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, phone, press, run, selector, text, until, visible} from './driver.mjs';
+import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, phone, press, run, selector,
+  text, until, visible, waitForTab, withTab} from './driver.mjs';
+import {checkFillupTarget} from './controls.mjs';
 
 async function select(css, value) {
   await fill(css, value);
@@ -39,6 +41,7 @@ await run(async () => {
   await click(rule + ' .primary');
   await text(rule + ' [role=status]', 'Could not confirm');
   await click('#cancel');
+  await checkFillupTarget('_blank');
   await click('#add-rule');
   await visible(rule + '[open]');
   if (await evaluate(picker + '.value') !== brake) throw new Error('Add interval lost the unconfirmed edit');
@@ -52,6 +55,8 @@ await run(async () => {
   await text('#rules', 'Disabled');
   if (await evaluate(picker + '.value') !== brake) throw new Error('Refresh cleared the interval service');
   await click('#cancel');
+  await checkFillupTarget('_self');
+  const fillup = await evaluate(selector('#log-fillup') + '.href');
   await input('#search', 'handbook');
   await text('#rules', '15,000 mi');
   await click('#rules summary');
@@ -75,6 +80,13 @@ await run(async () => {
   await click(service + ' .primary');
   await text(service + ' [role=status]', 'Could not confirm');
   await click('#cancel');
+  await click('#log-fillup');
+  await click('#capture-vehicle .primary');
+  const tab = await waitForTab(url => url === fillup, 'fillup alongside the unconfirmed service');
+  await withTab(tab.targetId, async () => {
+    await visible('#fillup');
+    await click('#cancel-fillup');
+  }, {expectClose: true});
   await input('#search', 'Brake inspection');
   await click('#catalog button');
   await visible(service + '[open]');

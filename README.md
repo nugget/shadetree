@@ -32,11 +32,17 @@ Only enable it if you can share the entire fleet with that audience.
 
 ### What you can do in the browser
 
+- **Record work as you go.** Members and administrators can use
+  **Photo**, **Measure** and **Fillup** in the
+  [header](docs/install.md#workshop-dashboard). Photograph worn pads
+  and record their thickness on the same brake job. At the pump,
+  **Photo** adds a receipt to the open fillup.
 - **Check a vehicle.** Start with outstanding problems, open work and recent
   visits. Bookmark any lamp for its history. **Squawks** shows problem
   reports and driving restrictions. **Wheels** shows the installed set,
   when it went on and the mileage on its tires. Open a related service
-  to see the original visit. Select the vehicle name to return to the overview.
+  to see the original visit. Select the name in the vehicle banner to return
+  to the overview.
 - **Manage wheel sets.** Every vehicle starts with a set. Choose **Set up
   wheels** to fill in its layout. Choose [**Swap wheels**](docs/install.md#managing-wheel-sets)
   to switch from street to track wheels in one step. The outgoing set
@@ -58,8 +64,9 @@ Only enable it if you can share the entire fleet with that audience.
   Select a [service lamp](docs/install.md#vehicle-history)
   to see the deadline, the visit that set it and how far apart earlier
   services were. **All services** lists every active reminder.
-  Try **Look ahead** on the overview to see what a 2,500-mile
-  trip would bring due. The license plate lights
+  Use **Look ahead** below the lamps to see what a 2,500-mile
+  trip would bring due. Hide the sliders to browse the projected
+  reminders. The license plate lights
   when registration renewal approaches, even before you set any service
   intervals. Select it to see the registration history.
 - **Manage service intervals.** Choose a name and dashboard symbol in the
@@ -84,8 +91,9 @@ Only enable it if you can share the entire fleet with that audience.
   are optional. Original downloads work without them.
 - **Record a stop.** [Log a fillup](docs/install.md#logging-a-fillup),
   check the trip distance and unit price, and attach photos. Resume an
-  unfinished entry in the same browser. You can also add a dated note or
-  attach a scan directly to a vehicle.
+  unfinished entry in the same browser. After a fuel stop, go straight
+  back to the job or vehicle view you were using. You can also add a
+  dated note or attach a scan directly to a vehicle.
 - **Share the workshop.** Administrators can [invite people](docs/install.md#managing-users),
   edit names, roles and profile pictures, and set the workshop name and
   artwork. Each person signs in with a passkey and can choose their own
@@ -136,7 +144,8 @@ There is no in-place upgrade from that application.
 The current milestone is a usable workshop in the browser. The vehicle
 dashboard, profile editor, wheel sets, service catalog, schedules, timeline,
 work records, journal, measurements, file viewer and fillup form use
-the same records as API clients.
+the same records as API clients. The shared header brings photo,
+measurement and fillup entry to the rest of the workshop.
 Day-to-day use in the garage will guide which entry forms come next.
 Every workflow needs to preserve the original evidence, allow corrections
 and let you retry a save if the connection drops.

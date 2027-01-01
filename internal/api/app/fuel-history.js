@@ -3,7 +3,7 @@ import {calendar, quantity, sourceInstant} from './format.js';
 import {startVehiclePage} from './vehicles.js';
 import {attachment, fileThumbnails} from './media.js';
 import {$, element, read} from './shell.js';
-import {describeFill, fillPage, logLink} from './fuel.js';
+import {describeFill, fillPage} from './fuel.js';
 
 function cell(label, value, detail) {
   const item = element('span');
@@ -71,8 +71,7 @@ function row(fill) {
   return item;
 }
 
-startVehiclePage(async ({id}, user) => {
-  logLink(id, user);
+startVehiclePage(async ({id}) => {
   const load = pagedList({
     list: $('#fills'), more: $('#older-fills'), status: $('#fuel-status'), label: 'fuel history',
     fetchPage: offset => fillPage(id, offset), rows: data => data.fills.map(row),

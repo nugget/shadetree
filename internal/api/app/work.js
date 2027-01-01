@@ -1,8 +1,9 @@
 import {journal} from './journal.js';
 import {workHeader} from './work-header.js';
+import {cameraAction} from './capture.js';
 import {field, pagedList} from './records.js';
 import {calendar, money, sourceInstant} from './format.js';
-import {$, element, Notice, pageSignal, read, start} from './shell.js';
+import {$, canEdit, element, Notice, pageSignal, read, start} from './shell.js';
 import {selectedVehicle} from './vehicles.js';
 import {directory, measurementData, readingResult, recordReference, wheelPositions} from './activity.js';
 import {hasHold} from './indicators.js';
@@ -149,7 +150,6 @@ start(async (user, preferences, crew) => {
   document.title = job.summary + ' · ' + vehicle.display_name + ' · ' + $('.brand strong').textContent;
   $('#vehicle-link').href = '/app/vehicle/' + vehicle.id;
   $('#vehicle-link span').textContent = vehicle.display_name;
-  $('#work-timeline').href = $('#vehicle-link').href + '/timeline' + location.hash;
   billing(job);
   const outcomes = new Map(job.squawks?.map(item => [item.squawk_id, item.outcome]));
   // Leave the visit usable while its independently paged lists load.
@@ -175,5 +175,6 @@ start(async (user, preferences, crew) => {
     collection('#work-mountings', 'tire-mountings', 'tire_mountings', mounting, job);
   }
   workHeader(vehicle, user.role, id, record, () => { measurements(); activity(); });
+  if (canEdit(user.role)) cameraAction($('#post-update'), () => $('#lamps [data-key=journal]').click());
   await details(job, crew);
 });

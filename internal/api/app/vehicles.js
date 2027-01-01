@@ -1,3 +1,4 @@
+import {captureActions} from './capture.js';
 import {sortVehicles} from './vehicle-order.js';
 import {quantity} from './format.js';
 import {
@@ -110,7 +111,7 @@ export function displayFleet(user, list, status) {
   if (status === 'active') picker(user, list);
 }
 
-function picker(user, list, current) {
+function picker(user, list, current, confirmed = false) {
   const button = $('#switcher');
   const check = $('#picker-check');
   const choices = $('#choices');
@@ -134,8 +135,12 @@ function picker(user, list, current) {
     setupPicker();
     button.hidden = false;
   }
+  captureActions(user, confirmed && current ? {vehicle: current} : {choices: list, suggested: current});
   // Keep decoded thumbnails and any retired selection when the order changes.
-  return ordered => choices.append(...ordered.map(v => rows.get(v.id)));
+  return ordered => {
+    choices.append(...ordered.map(v => rows.get(v.id)));
+    captureActions(user, {choices: ordered, suggested: current});
+  };
 }
 
 async function findVehicle(id, active, user, preferences) {
@@ -153,7 +158,7 @@ export async function contextPicker(user, preferences, selection) {
   const current = /^[a-f0-9-]{36}$/.test(id) ? await findVehicle(id, vehicles, user, preferences) : null;
   if (!$('#switcher')) return;
   if (selection && !current) rememberContext(user, '');
-  return {vehicles, reorderPicker: picker(user, vehicles, current)};
+  return {vehicles, reorderPicker: picker(user, vehicles, current, !!selection)};
 }
 
 // Only Vehicle order needs to wait for the fleet. Other pages stay
@@ -171,7 +176,7 @@ export async function selectedVehicle(id, user, preferences) {
   const active = await fleet(user, preferences);
   const current = await findVehicle(id, active, user, preferences);
   if (!current) throw new Notice('This vehicle is no longer available.');
-  picker(user, active, current);
+  picker(user, active, current, true);
   rememberContext(user, id);
   return current;
 }

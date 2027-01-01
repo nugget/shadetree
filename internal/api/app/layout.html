@@ -60,32 +60,48 @@
       <a class="brand" href="/" title="{{.Name}} home">
         <strong>{{.Name}}</strong><span>{{.ShortName}}</span>
       </a>
-      <div id="identity" class="identity" hidden>
-        <span class="notifications" role="img" aria-label="Notifications unavailable" title="Notifications aren’t available yet">
-          <svg class="icon" viewBox="0 0 32 24" aria-hidden="true"><path d="M10 3h10M15 3v4M2 10v8M2 14h4M6 10h3l3-3h9l3 3v2h2l2-3h2v11h-2l-2-3h-2v2l-2 2h-9l-4-4H6z"/></svg>
-        </span>
-        <button id="avatar" class="menu-trigger" popovertarget="user-menu" aria-label="Profile and settings"><span data-self-avatar class="avatar">…</span></button>
-        <nav id="user-menu" class="menu header-menu user-menu" popover aria-label="Profile">
-          <div class="menu-heading"><strong id="person"></strong><small id="role"></small></div>
-          <hr>
-          <a href="/app/preferences">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2"/></svg>
-            Personal settings
-          </a>
-          <a id="site-link" href="/app/settings" hidden>
-            {{template "icon-settings"}}
-            Site settings
-          </a>
-          <hr>
-          <button id="logout" class="menu-action">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>
-            Sign out
+      <div class="toolbar-actions">
+        <div id="capture" class="capture" role="group" aria-label="Quick actions" hidden>
+          <button type="button" id="take-photo" aria-label="Take photo" title="Take photo" hidden>
+            {{template "icon-camera-plus"}}<span class="control-label">Photo</span>
           </button>
-          <a id="about-link" href="/app/about" hidden>
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
-            About Shadetree
+          <button type="button" id="add-measurement" aria-label="Measure" title="Record measurement" aria-haspopup="dialog" hidden>
+            {{template "icon-measure"}}<span class="control-label">Measure</span>
+          </button>
+          <a id="log-fillup" aria-label="Log fillup" title="Log fillup" rel="noopener" hidden>
+            {{template "icon-pump-plus"}}<span class="control-label">Fillup</span>
           </a>
-        </nav>
+        </div>
+        <button type="button" id="lamp-format" class="label-toggle" aria-label="Show labels" aria-pressed="true" title="Hide labels" hidden>
+          {{template "icon-labels"}}
+        </button>
+        <div id="identity" class="identity" hidden>
+          <span class="notifications" role="img" aria-label="Notifications unavailable" title="Notifications aren’t available yet">
+            <svg class="icon" viewBox="0 0 32 24" aria-hidden="true"><path d="M10 3h10M15 3v4M2 10v8M2 14h4M6 10h3l3-3h9l3 3v2h2l2-3h2v11h-2l-2-3h-2v2l-2 2h-9l-4-4H6z"/></svg>
+          </span>
+          <button id="avatar" class="menu-trigger" popovertarget="user-menu" aria-label="Profile and settings"><span data-self-avatar class="avatar">…</span></button>
+          <nav id="user-menu" class="menu header-menu user-menu" popover aria-label="Profile">
+            <div class="menu-heading"><strong id="person"></strong><small id="role"></small></div>
+            <hr>
+            <a href="/app/preferences">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2"/></svg>
+              Personal settings
+            </a>
+            <a id="site-link" href="/app/settings" hidden>
+              {{template "icon-settings"}}
+              Site settings
+            </a>
+            <hr>
+            <button id="logout" class="menu-action">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>
+              Sign out
+            </button>
+            <a id="about-link" href="/app/about" hidden>
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>
+              About Shadetree
+            </a>
+          </nav>
+        </div>
       </div>
     </div>
   </header>
@@ -94,7 +110,11 @@
     <noscript>Enable JavaScript to sign in and use the workshop.</noscript>
     <p id="status" class="page-status" role="status">Checking this browser’s session…</p>
     <a id="continue" class="continue" hidden href="/">Check sign-in</a>
-    <main hidden>{{template "content" .}}</main>
+    <main hidden>
+      <p role="status" id="measurement-saved"></p>
+      {{template "content" .}}
+      {{template "capture-editors" .}}
+    </main>
   </div>
 </body>
 </html>

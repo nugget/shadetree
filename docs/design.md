@@ -372,9 +372,20 @@ role locks the page. Reconnecting never submits a write.
 The workshop name opens the fleet at `/`. Narrow screens use the short
 name. The picker at the left edge shows the workshop mark for the fleet
 and a thumbnail or initials for a vehicle. The fleet and header picker
-share vehicle order, thumbnails and selection history. The vehicle page at
-`/app/vehicle/{id}` keeps separate retry keys for each original and its
-attachment until both writes succeed.
+share vehicle order, thumbnails and selection history.
+
+The [header actions](../internal/api/app/capture.js) use the vehicle
+identified by the page, including a job's vehicle or the sole vehicle
+associated with a file. Otherwise the user must confirm a vehicle.
+The picker can suggest a remembered selection. Only members and
+administrators see these actions.
+
+**Photo** opens the camera input on the job update, open fillup or
+vehicle attachment form. The form owns the draft and retry keys. Each
+vehicle upload keeps separate keys for the original and its attachment
+until both writes succeed. **Measure** opens the shared measurement
+editor. **Fillup** always uses the vehicle, even on a job. On the
+fillup form it returns to the current draft.
 
 Once the browser identifies the vehicle, the overview, activity, logbook
 and fuel summary load independently. The file list loads when the user
@@ -432,10 +443,17 @@ The header, vehicle picker and settings each keep their layout rules there.
 The vehicle picker and profile buttons reach the screen edges. Each open
 menu shares its outside edge with the button's visible outline. The picker
 aligns its images and labels with the current selection in the header.
+When the vehicle list overflows, the picker shows part of the next row
+to signal that the list scrolls. It measures the rows again when the
+viewport changes or the appearance controls open or close.
 
 The picker saves its mode and two tint percentages in `localStorage` under
-`shadetree.picker.tint`. The browser profile shares these values across
-accounts on this origin. Only an explicit adjustment writes the key.
+`shadetree.picker.tint`. The shell uses `shadetree.lamps.compact` for the
+header actions, lamp labels and **Look ahead**. At widths up to 36 rem,
+labels start hidden. An explicit choice applies at every width and
+updates other open tabs. The browser profile shares both settings across
+accounts on this origin. Neither contains vehicle or account data.
+Only an explicit adjustment writes a key.
 Vehicle order and account appearance remain [personal preferences](#personal-preferences).
 
 The profile menu opens two groups of settings. Each section has its own URL.
@@ -843,8 +861,9 @@ It counts each completed visit once after summing its `work_costs` rows.
 The final row without a currency counts records missing an amount or
 currency. A missing category has no known total. Zero remains explicit.
 
-On `/app/vehicle/{id}`, the name in the header and banner opens the
-overview. The banner links to `#configuration` and each lamp links to
+The entire header picker, including the vehicle name, opens the vehicle
+list. On `/app/vehicle/{id}`, the name in the banner opens the overview.
+The banner links to `#configuration` and each lamp links to
 `#lamp={slug}`. Built-in lamps use their symbol keys. A custom lamp uses
 the lowercased words in the service name joined by underscores, or
 `custom` if there are no words. If names on the panel collide with
@@ -859,10 +878,6 @@ The overview shows open work and active squawks beside recent history.
 Service reminders appear on their lamp and in **All services** (`#services`).
 Recent history starts with work. **All activity** groups adjacent fillups
 within the latest page. Every record keeps its own timeline entry.
-
-The browser stores the icon-only display choice for this workshop alongside
-the picker tint. Neither setting contains vehicle or account data. At
-widths up to 36 rem, the panel hides labels regardless of that choice.
 
 `GET /api/v1/vehicles/{id}/activity` combines work records, events,
 measurement sets, squawks, logbook entries, odometer readings, fillups,
@@ -1776,6 +1791,11 @@ credited visit with a missing meter reading.
 
 ### Look ahead
 
+The vehicle panel keeps the comparison date and odometer visible below
+the lamps. A nonzero time or distance starts the projection. Collapsing
+the controls leaves the comparison active. Returning both sliders to
+zero restores today's reminders. **Back to today** also closes the controls.
+
 Use `GET /api/v1/service-reminders?months=3&distance=2500&unit=mi` to
 compare today's reminders with those after three months and 2,500 miles.
 Add `vehicle_id` to limit either view to one car. A filter with no matching
@@ -1986,10 +2006,10 @@ set of one. A later check gets its own set, even on the same day. Each
 URL below starts with `/api/v1`. Use the [usual creation key and version
 headers](#vehicle-profiles).
 
-The vehicle and work pages share **Record measurement**. Only the work
-page sends `work_record_id`. The form requires all four positions for
-brake pad thickness and tire pressure. The API accepts partial sets.
-The browser preserves decimal digits, including trailing zeros.
+The **Measure** action opens the same editor across the workshop. Only
+the work page sends `work_record_id` with a set. The form requires all
+four positions for brake pad thickness and tire pressure. The API accepts
+partial sets. The browser preserves decimal digits, including trailing zeros.
 
 The picker matches workshop checks to active numeric definitions by
 name. For brake pads it prefers **Brake pad thickness** and reuses

@@ -368,7 +368,7 @@ async function viewer(invite) {
   await click('#vehicle');
   await text('#entries', 'A note from the workshop');
   await visible('main');
-  if (await evaluate(`['#attach', '#write', '#edit-vehicle', '#log-fillup', '#add-measurement'].some(css => document.querySelector(css).offsetWidth)`)) {
+  if (await evaluate(`['#attach', '#write', '#edit-vehicle', '#take-photo', '#log-fillup', '#add-measurement'].some(css => document.querySelector(css).offsetWidth)`)) {
     throw new Error('Viewer write control');
   }
   const overview = await evaluate('location.href');

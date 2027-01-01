@@ -1,7 +1,6 @@
-import {setTimeout as delay} from 'node:timers/promises';
 import {atHome, call, checkPage, click, coupe, desktop, evaluate, interceptOnce, fill,
   navigate, origin, phone, press, profile, run, selector, text, touch, until,
-  visible, withTab} from './driver.mjs';
+  visible, waitForTab, withTab} from './driver.mjs';
 
 async function tapAttachment(name) {
   // Other sections can still move the file list after it first appears.
@@ -152,13 +151,7 @@ async function checkPDF() {
   }`);
   await click('#open-pdf');
   await visible('#open-pdf');
-  const deadline = Date.now() + 8000;
-  let tab;
-  while (!tab && Date.now() < deadline) {
-    tab = (await call('Target.getTargets')).targetInfos.find(t => t.type === 'page' && t.url.startsWith('blob:' + origin + '/'));
-    if (!tab) await delay(40);
-  }
-  if (!tab) throw new Error('Browser did not open the original as a private PDF');
+  const tab = await waitForTab(url => url.startsWith('blob:' + origin + '/'), 'original PDF in a private tab');
   await withTab(tab.targetId, async () => {
     await until('document.contentType === "application/pdf" && !window.opener', 'native PDF tab');
     await evaluate('window.beforeReload = true');
@@ -313,13 +306,7 @@ async function checkNoteDraft() {
   await fill('[name=body]', 'A note from the workshop');
   const editor = await evaluate(selector('#edit-vehicle') + '.href');
   await click('#edit-vehicle');
-  const deadline = Date.now() + 8000;
-  let tab;
-  while (!tab && Date.now() < deadline) {
-    tab = (await call('Target.getTargets')).targetInfos.find(t => t.type === 'page' && t.url === editor);
-    if (!tab) await delay(40);
-  }
-  if (!tab) throw new Error('Editor replaced the draft note');
+  const tab = await waitForTab(url => url === editor, 'vehicle editor in a separate tab');
   await withTab(tab.targetId, () => visible('[name=display_name]'));
   if (await evaluate(selector('#note textarea') + '.value') !== 'A note from the workshop') {
     throw new Error('Opening the editor discarded the note draft');
@@ -376,6 +363,12 @@ await run(async () => {
   await click('#attach');
   await click('#upload [type=submit]');
   await text('#upload [role=status]', 'Choose at least one file');
+  if (!await evaluate(`(() => {
+    const edge = document.querySelector('.masthead').getBoundingClientRect().bottom;
+    const hold = document.querySelector('#hold').getBoundingClientRect();
+    const upload = document.querySelector('#upload').getBoundingClientRect();
+    return (hold.bottom <= edge || hold.top >= edge) && upload.top >= edge && upload.bottom <= innerHeight;
+  })()`)) throw new Error('Upload validation clipped the driving restriction or file form');
   await checkPage('vehicle');
   await evaluate(`{
     const transfer = new DataTransfer();
@@ -398,7 +391,7 @@ await run(async () => {
   }`);
   await click('#upload [type=submit]');
   await text('#upload [role=status]', 'Retry');
-  if (await evaluate('!!document.querySelector("#upload fieldset :is(input,button):enabled")')) {
+  if (await evaluate('!!document.querySelector("#upload fieldset :is(input,button):enabled, #take-photo:enabled")')) {
     throw new Error('Attachment batch can change during a retry');
   }
   await text('#files', 'a.txt');
@@ -435,7 +428,13 @@ await run(async () => {
   await checkPDF();
   await navigate(car);
   await visible('#lamps');
-  await click('#attach');
+  await evaluate(`document.querySelector('#upload input[capture]').onclick = event => {
+    event.preventDefault();
+    window.cameraOpened = true;
+  }`);
+  await click('#take-photo');
+  await visible('#attach[aria-expanded=true]');
+  await until('window.cameraOpened', 'header camera opens vehicle upload');
   await evaluate(`{
     const transfer = new DataTransfer();
     transfer.items.add(new File(['synthetic'], 'overview.heic', {type: 'image/heic'}));
@@ -445,12 +444,12 @@ await run(async () => {
   }`);
   await text('#upload .selected-files', 'overview.heic');
   // Cleared native inputs must still leave the staged upload in this tab.
-  if (!await evaluate(`(() => {
-    const edit = document.querySelector('#edit-vehicle');
-    edit.addEventListener('click', event => event.preventDefault(), {once: true});
-    edit.click();
-    return edit.target === '_blank';
-  })()`)) throw new Error('Editing a vehicle would discard the selected file');
+  if (!await evaluate(`['#edit-vehicle', '#log-fillup'].every(css => {
+    const link = document.querySelector(css);
+    link.addEventListener('click', event => event.preventDefault(), {once: true});
+    link.click();
+    return link.target === '_blank';
+  })`)) throw new Error('Opening an editor would discard the selected file');
   await click('#upload [type=submit]');
   await text('#upload [role=status]', 'File attached.');
   if (await evaluate('!!document.querySelector("#upload .selected-files > *")')) throw new Error('Saved draft kept files');

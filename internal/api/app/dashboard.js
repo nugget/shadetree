@@ -9,7 +9,7 @@ import {wheelEditor} from './wheel-editor.js';
 import {workQueue} from './start-work.js';
 import {instrument} from './instrument.js';
 import {serviceSetup} from './service-setup.js';
-import {canEdit, $, element, Notice, pageSignal, read, sectionLoader} from './shell.js';
+import {canEdit, $, element, Notice, pageSignal, plainClick, read, sectionLoader} from './shell.js';
 
 const states = {
   due: 'Due now', future: 'Coming due', unknown: 'Incomplete history', upcoming: 'Upcoming',
@@ -139,9 +139,7 @@ function showSquawks(squawks) {
   reports.scrollIntoView({block: 'nearest'});
 }
 
-function projectionSummary(view, data, travel, plate) {
-  const date = data.projected_on ?? data.as_of;
-  const meter = view.reading != null && quantity(view.reading + travel, view.unit);
+function projectionSummary(data, plate) {
   const names = data.reminders.filter(coming).map(r => r.service_name);
   const gaps = data.reminders.filter(r => r.projected_history_gap).map(r => r.service_name);
   const renewal = plate.renewBy && calendar(plate.renewBy);
@@ -154,7 +152,7 @@ function projectionSummary(view, data, travel, plate) {
   let deadlines;
   if (names.length) deadlines = 'Newly due · ' + names.join(', ');
   else if (data.reminders.length && !reminder && !gaps.length) deadlines = 'No additional deadlines reached';
-  return join('Projection', calendar(date), meter, deadlines, reminder, gaps.length && 'Check history · ' + gaps.join(', '),
+  return join(deadlines, reminder, gaps.length && 'Check history · ' + gaps.join(', '),
     !data.reminders.length && 'No active service reminders');
 }
 
@@ -162,7 +160,9 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   const jobs = workQueue(vehicle, view, role);
   const panel = $('#lamps');
   const toggle = $('#look-ahead');
-  const projection = $('#projection');
+  const drawer = $('#projection');
+  const reset = $('#end-projection');
+  const point = $('#projection-point');
   const months = $('#months');
   const distance = $('#distance');
   const setup = $('#manage-services');
@@ -170,6 +170,8 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   const outlook = $('#outlook');
   const path = 'service-reminders?vehicle_id=' + vehicle.id;
   let selected, current, rows, pending;
+  // Folding the controls must not change the comparison or enable edits.
+  let projecting = false;
   // The banner and active holds are usable during a reminder outage.
   // Wait for the schedules before deciding a custom lamp has disappeared.
   let groups = lamps([], view);
@@ -192,13 +194,15 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     () => read('vehicles/' + vehicle.id + '/overview'), ({data}) => {
       for (const key of ['reading', 'unit', 'observed_on', 'as_of']) view[key] = data[key];
       showMeter(data);
+      showPoint(data);
       refreshEquipment();
       load(null, true);
       return $('#meter');
     }, refreshEquipment);
   function meterChanged() {
     recentActivity();
-    if (!projection.hidden) switchProjection(false);
+    if (projecting) backToToday();
+    else reveal(false);
     toggle.disabled = true;
     if (selected === 'tires' || selected === 'configuration') {
       fileThumbnails.clear(subject);
@@ -227,14 +231,14 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     $('#service-title').textContent = label || '';
     document.title = selected ? label + ' · ' + title : title;
     const rules = rows && (selected === 'all' ? rows : group?.rules);
-    setup.hidden = !rules || !canEdit(role) || !projection.hidden || !view.coverage_status;
+    setup.hidden = !rules || !canEdit(role) || projecting || !view.coverage_status;
     setup.textContent = selected === 'tires' ? 'Service setup' : 'Set up';
     serviceRows(selected === 'tires' && !rules?.length ? null : rules, !!group);
     $('.vehicle-activity').classList.toggle('detail-view', !!selected);
     $('.history-column').hidden = $('.overview-records').hidden = $('.lamp-tools').hidden = !!selected;
     $('#open-work').hidden = !view.open_work_count || !!selected;
     $('#work-queue').hidden = selected !== 'work';
-    $('#start-work').hidden = !canEdit(role) || !projection.hidden;
+    $('#start-work').hidden = !canEdit(role) || projecting;
     if (selected === 'work' && previous !== selected) jobs();
     $('#active-squawks').hidden = !!selected && selected !== 'squawk';
     $('#coverage').hidden = !!selected && selected !== 'registration';
@@ -246,7 +250,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
       fileThumbnails.clear(subject);
       subject.replaceChildren();
       subject.hidden = !selected || selected === 'all' || selected === 'files';
-      if (!subject.hidden) instrument(subject, vehicle, view, selected, projection.hidden && editor);
+      if (!subject.hidden) instrument(subject, vehicle, view, selected, !projecting && editor);
     }
   }
 
@@ -274,24 +278,27 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
 
   function follow(event) {
     const link = event.target.closest('a');
-    if (!link || event.button || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
+    if (!link || !plainClick(event)) return;
     event.preventDefault();
-    navigate(link.href, link.classList.contains('home-link'));
+    navigate(link.href, link === home);
   }
-  for (const target of [panel, home, $('.vehicle-home'), configuration, files, all, $('#hold')]) target.onclick = follow;
+  for (const target of [panel, home, configuration, files, all, $('#hold')]) target.onclick = follow;
   if (view.open_work_count > 1) $('#open-work').onclick = follow;
   window.addEventListener('popstate', () => showSelection(), {signal: pageSignal});
 
-  function render(refresh) {
-    all.hidden = toggle.hidden = false;
-    renderLamps(groups.map(lampLink));
-    showSelection(refresh);
+  function showPoint(data, travel = 0) {
+    const meter = view.reading == null ? 'No reading' : quantity(view.reading + travel, view.unit);
+    point.textContent = join(data.projected_on ? 'Projected' : 'Today', calendar(data.projected_on ?? data.as_of), meter);
   }
 
-  function show(data, refresh = false) {
+  function show(data, refresh = false, travel = 0) {
     rows = data.reminders;
     groups = lamps(rows, view, data.projected_on);
-    render(refresh);
+    showPoint(data, travel);
+    outlook.textContent = projectionSummary(data, groups.find(item => item.key === 'registration'));
+    all.hidden = $('.projection').hidden = false;
+    renderLamps(groups.map(lampLink));
+    showSelection(refresh);
   }
 
   const load = sectionLoader($('#service-status'), 'service reminders', async ahead => {
@@ -301,6 +308,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     let url = path;
     if (ahead) {
       if (!ahead.travel && !ahead.months) return current;
+      outlook.textContent = 'Checking projection…';
       await new Promise(resolve => setTimeout(resolve, 120));
       if (attempt !== pending || pageSignal.aborted) return;
       if (ahead.travel) url += '&distance=' + ahead.travel + '&unit=' + view.unit;
@@ -321,51 +329,61 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     const refreshed = !ahead && !!current && !meterOnly;
     if (!ahead) {
       current = data;
+      distance.disabled = view.reading == null;
+      sliderLabels();
       toggle.disabled = false;
     }
-    show(data, refreshed);
-    if (!projection.hidden) {
-      outlook.textContent = projectionSummary(view, data, ahead.travel, groups.find(item => item.key === 'registration'));
-    }
-    return selected ? $('#service-title') : projection.hidden ? all : outlook;
+    show(data, refreshed, ahead?.travel);
+    if (ahead) return drawer.hidden ? toggle : outlook;
+    return selected ? $('#service-title') : all;
   }, () => {
-    if (!projection.hidden) {
+    if (projecting) {
       show(current);
       outlook.textContent = 'Projection unavailable. Showing recorded status.';
     }
   });
 
-  function adjust() {
-    const travel = distance.valueAsNumber;
-    const time = months.valueAsNumber;
-    $('#travel').textContent = distance.disabled ? 'No reading' : '+' + quantity(travel, view.unit);
-    $('#elapsed').textContent = '+' + count(time, 'month');
+  function sliderLabels() {
+    $('#travel').textContent = distance.disabled ? 'No reading' : '+' + quantity(distance.valueAsNumber, view.unit);
+    $('#elapsed').textContent = '+' + count(months.valueAsNumber, 'month');
     distance.setAttribute('aria-valuetext', $('#travel').textContent);
     months.setAttribute('aria-valuetext', $('#elapsed').textContent);
-    outlook.textContent = 'Checking projection…';
-    load({travel, months: time});
   }
 
-  function switchProjection(on) {
-    projection.hidden = !on;
-    toggle.setAttribute('aria-expanded', String(on));
-    toggle.textContent = on ? 'End projection' : 'Look ahead';
-    distance.value = months.value = '0';
-    distance.disabled = view.reading == null;
-    if (on) {
-      render(selected === 'tires');
-      adjust();
-      projection.scrollIntoView({block: 'nearest'});
-    } else {
-      if (selected === 'tires') showSelection(true);
-      load({travel: 0, months: 0});
-      (selected ? $('#service-title') : toggle).focus({preventScroll: true});
+  function adjust() {
+    sliderLabels();
+    const ahead = {travel: distance.valueAsNumber, months: months.valueAsNumber};
+    const active = Boolean(ahead.travel || ahead.months);
+    if (projecting !== active) {
+      projecting = active;
+      reset.hidden = !active;
+      showSelection(selected === 'tires');
     }
+    load(ahead);
+  }
+
+  function reveal(open) {
+    drawer.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  }
+
+  function backToToday() {
+    reveal(false);
+    distance.value = months.value = '0';
+    adjust();
   }
 
   distance.oninput = months.oninput = adjust;
-  toggle.onclick = () => switchProjection(projection.hidden);
-  $('#end-projection').onclick = () => switchProjection(false);
+  toggle.onclick = () => reveal(drawer.hidden);
+  reset.onclick = () => {
+    backToToday();
+    toggle.focus({preventScroll: true});
+  };
+  $('.projection').onkeydown = event => {
+    if (event.key !== 'Escape' || drawer.hidden) return;
+    reveal(false);
+    toggle.focus({preventScroll: true});
+  };
   const overview = $('#back-to-overview');
   overview.href = home.href;
   overview.onclick = follow;
@@ -375,6 +393,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
       else recentActivity();
     }});
     serviceSetup(vehicle, view, () => groups.find(item => item.key === selected), () => {
+      reveal(false);
       toggle.disabled = true;
       load();
     });

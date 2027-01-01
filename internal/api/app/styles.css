@@ -127,6 +127,10 @@
   }
   .measurement-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
   .measurement-pair > [hidden] + :last-child { grid-column: 1 / -1; }
+  .reading-options { align-items: center; }
+  .reading-options select { padding-inline: .45rem; }
+  .layout-feedback { grid-column: 1 / -1; }
+  .layout-feedback:has(> [hidden]) { display: none; }
   .measurement-editor legend { font-size: var(--label); margin-bottom: var(--tight); }
   .measurement-editor .gauge-target { box-shadow: 0 0 0 2px var(--ink); }
   .cold-pressures {

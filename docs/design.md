@@ -2047,9 +2047,19 @@ URL below starts with `/api/v1`. Use the [usual creation key and version
 headers](#vehicle-profiles).
 
 The **Measure** action opens the same editor across the workshop. Only
-the work page sends `work_record_id` with a set. The form requires all
-four positions for brake pad thickness and tire pressure. The API accepts
-partial sets. The browser preserves decimal digits, including trailing zeros.
+the work page sends `work_record_id` with a set. The form requires four
+positions for brake pad thickness and every selected position for tire
+pressure. The API accepts partial sets. The browser preserves decimal
+digits, including trailing zeros.
+
+Pressure, durometer and tread depth share the position grid and one
+equipment lookup per open editor. Fitted positions take precedence,
+including mixed sets and custom layouts. With no installation, use a
+stored layout only when the complete position mappings agree. Otherwise
+start with the car layout. The driver can change the layout for this
+observation. Preserve a reading only at its original position. A position
+alone does not establish which tire was there on the observation date.
+The browser records `position` and leaves `tire_id` unset.
 
 Selecting **Tire pressure** loads the vehicle’s saved recommendations
 independently of the readings. Show the original values and, when the
@@ -2058,11 +2068,11 @@ from a recommendation. The check can proceed without a profile lookup.
 
 The picker matches workshop checks to active numeric definitions by
 name. For brake pads it prefers **Brake pad thickness** and reuses
-**Brake pad depth** if that is the existing name. Both remain readable
-under their original IDs. The picker omits engine oil lab tests. The
-API still accepts the whole panel. Creating a workshop metric and
-recording its first set use separate retry keys. The metric can remain
-even if the set fails validation.
+**Brake pad depth** if that is the existing name. **Tire tread depth**
+also matches **Tread depth**. Existing records keep their original IDs.
+The picker omits engine oil lab tests. The API still accepts the whole
+panel. Creating a workshop metric and recording its first set use separate
+retry keys. The metric can remain even if the set fails validation.
 
 GET `/metrics` for the site's definitions, including inactive ones.
 POST `/metrics` with a `name`, optional `description` and `result_kind`

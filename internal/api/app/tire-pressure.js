@@ -14,7 +14,7 @@ function reference(values, axle, value, unit, gauge) {
 }
 
 // Load the saved profile only when Tire pressure is selected. Keep this
-// optional lookup independent of the four readings and their save.
+// optional lookup independent of the gauge readings and their save.
 export function pressureReference(dialog, vehicleID) {
   const panel = $('#pressure-reference');
   const link = $('#edit-pressures');
@@ -46,7 +46,7 @@ export function pressureReference(dialog, vehicleID) {
   // A driver can switch between tabs several times before saving the
   // profile. Refresh only the reference and keep the gauge and readings.
   function refresh() {
-    if (dialog.open && !$('#pressure-unit').matches(':disabled')) load();
+    if (dialog.open && !units.matches(':disabled')) load();
   }
   link.onclick = () => window.addEventListener('focus', refresh, {signal: pageSignal});
   dialog.addEventListener('close', () => window.removeEventListener('focus', refresh));

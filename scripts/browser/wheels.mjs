@@ -32,6 +32,47 @@ async function firstSetup() {
   }
 }
 
+async function tireChecks(layout, treadID) {
+  const bike = layout === 'bike';
+  const positions = bike ? ['front', 'rear'] :
+    ['left_front', 'right_front', 'left_rear_inner', 'right_rear_inner', 'left_rear_outer', 'right_rear_outer'];
+  const checks = bike ? ['durometer', 'pressure', 'tread'] : ['durometer', 'tread', 'pressure'];
+  const kind = '#measurement-editor #measurement-kind';
+  const inputs = '#measurement-editor #wheel-values input';
+  const field = position => inputs + '[data-position=' + position + ']';
+  await click('#add-measurement');
+  await visible(kind);
+  for (const check of checks) {
+    await fill(kind, check);
+    await evaluate(selector(kind) + '.dispatchEvent(new Event("change", {bubbles:true}))');
+    await visible(field(positions[0]));
+    const fields = await evaluate(`[...document.querySelectorAll('${inputs}')].map(i => [i.dataset.position, i.required])`);
+    if (await evaluate(selector('#measurement-editor #measurement-layout') + '.value') !== layout ||
+        fields.map(([p]) => p).join() !== positions.join() ||
+        fields.some(([, required]) => required !== (check === 'pressure'))) {
+      throw new Error('Wrong ' + layout + ' fields for ' + check);
+    }
+  }
+
+  // Save one spot on the bike and a distinct pressure for each tire on the truck.
+  const values = bike ? [['rear', 5.5]] : positions.map((p, i) => [p, 50 + i]);
+  for (const [position, value] of values) await fill(field(position), value);
+  await checkPage('phone ' + layout + ' tire readings');
+  await click('#measurement-editor #save-measurement');
+  await text('#measurement-saved', 'saved.');
+  const sets = await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const vehicle = location.pathname.split('/').pop();
+    return (await read('vehicles/' + vehicle + '/measurement-sets')).data.measurement_sets;
+  })`);
+  const saved = sets.find(set => set.readings.length === values.length);
+  for (const [position, value] of values) {
+    const reading = saved?.readings.find(r => r.position === position);
+    if (reading?.value !== value || reading.unit !== (bike ? 'mm' : 'psi') || (bike && reading.metric_id !== treadID)) {
+      throw new Error('Wrong saved ' + layout + ' reading for ' + position);
+    }
+  }
+}
+
 await run(async () => {
   await coupe();
   const {previous, first} = await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
@@ -88,7 +129,7 @@ await run(async () => {
   await click('.installed-set .set-toggle');
   await visible('.wheel-members .edit-wheel-set[href$="/wheel-sets/' + first + '/edit"]');
   await text('.wheel-details', 'right rear outer');
-  await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
+  const treadID = await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
     const vehicle_id = location.pathname.split('/').pop();
     const {data} = await read('vehicles/' + vehicle_id + '/wheel-equipment');
     const metric_id = await creator('metrics')({name:'Tread depth', result_kind:'numeric'});
@@ -96,6 +137,7 @@ await run(async () => {
       {metric_id, tire_id:data.wheels[0].tire_id, value:5.25, unit:'mm'},
       {metric_id, tire_id:data.wheels[1].tire_id, value:7.25, unit:'mm'}
     ]});
+    return metric_id;
   })`);
   await click('.wheel-detail summary');
   await text('.wheel-detail', 'No files attached');
@@ -126,6 +168,7 @@ await run(async () => {
   await checkWheelTable(change);
   await phone();
   await checkPage('phone wheel storage');
+  await tireChecks('dually', treadID);
   const swap = operation('install');
   await visible(swap);
   await evaluate(selector(swap) + '.scrollIntoView({block:"center"})');
@@ -221,6 +264,7 @@ await run(async () => {
     await text('.installed-set .set-wheels', '19 × 8.5 in · ET +35');
     await text('.installed-set .set-wheels', '19 × 11 in · ET -10');
     await checkPage('phone ' + layout);
+    if (layout === 'bike') await tireChecks(layout, treadID);
     await click(operation('replace'));
     // The dashboard shows the recorded kilometers. A new reading still
     // defaults to this vehicle's configured miles.

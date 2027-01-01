@@ -664,13 +664,15 @@ zone menu. **Use now** updates the date and time to the present.
   also type a value in any position. Use **Measuring point** for inner
   or outer pads and save a separate set for each point.
 - **Tire pressure** shows the [recommended cold pressures](#editing-a-vehicle)
-  above the four readings. Choose **psi**, **bar** or **kPa** to match
+  above the readings. Choose **psi**, **bar** or **kPa** to match
   your gauge. If the label uses another unit, **≈** marks the conversion
-  and the original value appears below it. Enter all four readings.
+  and the original value appears below it. Enter a pressure for each tire.
   The pencil opens the vehicle editor in a new tab so you can add or
   correct the recommendation without losing the check.
-- **Tire durometer** records hardness on the Shore A scale. Enter
-  readings by wheel or choose **Single reading** for a spot check.
+- **Tire durometer** records hardness on the Shore A scale.
+- **Tire tread depth** accepts millimeters or 32nds of an inch. For
+  7/32 inch, select **32nds** and enter **7**. Use **Measuring point**
+  to distinguish the inner, center and outer grooves in separate checks.
 - **Brake fluid moisture** records water content as a percentage.
   **Brake fluid copper** records copper in parts per million. Choose
   **Less than** or **More than** if the tester shows a limit.
@@ -679,9 +681,16 @@ zone menu. **Use now** updates the date and time to the present.
   across the workshop. A job’s results appear in **Measurements** and
   **Activity**. Recording a measurement gives no service credit.
 
-Use the [measurement API](design.md#measurement-records) to record a
-complete oil analysis panel in one set. Existing lab results stay visible
-in vehicle and job history.
+All three tire checks start with the positions recorded in **Wheels**.
+Check the layout before entering readings, especially for an earlier
+date. Choose **Motorcycle**, **Car** or **Dually** to change the layout
+for this check. A dually has left and right readings for the front,
+inner rear and outer rear tires. For hardness and depth, leave unchecked
+positions blank or choose **Single reading** to omit the position.
+
+Use the [measurement API](design.md#measurement-records) to link readings
+to individual tires by ID or to record a complete oil analysis panel in
+one set. Existing lab results stay visible in vehicle and job history.
 
 If a save is interrupted, reopen **Measure** on the same page
 and choose **Retry measurement**. Discarding a retry leaves any saved

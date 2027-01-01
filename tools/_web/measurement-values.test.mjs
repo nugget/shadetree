@@ -29,8 +29,21 @@ test('the pad control prefers an active thickness definition and reuses depth ot
   ]) {
     const pads = measurementChoices(catalog).filter(item => /pad/i.test(item.name));
     assert.deepEqual(pads.map(item => item.id), expected);
-    assert.ok(pads.every(item => item.four && item.unit === 'mm' && item.name === 'Brake pad thickness'));
+    assert.ok(pads.every(item => item.complete && !item.tire && item.unit === 'mm' && item.name === 'Brake pad thickness'));
   }
+});
+
+test('tire checks share layouts and reuse active workshop definitions', () => {
+  const metric = name => ({id: name, name, result_kind: 'numeric'});
+  const catalog = ['Tire pressure', 'Tire hardness', ' Tread  Depth '].map(metric);
+  const choices = measurementChoices(catalog).filter(item => item.tire);
+  assert.deepEqual(choices.map(item => [item.id, !!item.complete]), [
+    ['Tire pressure', true], ['Tire hardness', false], [' Tread  Depth ', false]
+  ]);
+  const tread = metrics => measurementChoices(metrics).filter(item => /tread/i.test(item.name)).map(item => item.id);
+  assert.deepEqual(tread([]), [undefined]);
+  assert.deepEqual(tread([...catalog, metric('Tire tread depth')]), ['Tire tread depth']);
+  assert.deepEqual(tread([{...catalog[2], inactive: true}]), []);
 });
 
 test('one DEF choice keeps ranges, levels and confirmations distinct', () => {
@@ -68,7 +81,7 @@ test('exclude lab values from entry and keep distinct workshop checks', () => {
   assert.equal(choices.some(item => item.id === 'Engine Oil Copper'), false);
   assert.ok(choices.some(item => item.id === 'Engine oil pressure'));
   assert.ok(choices.some(item => item.id === 'Copper'));
-  assert.ok(choices.some(item => item.id === 'Tire Pressure' && item.four && item.unit === 'psi'));
+  assert.ok(choices.some(item => item.id === 'Tire Pressure' && item.complete && item.tire));
   assert.ok(choices.some(item => item.id === 'Durometer' && item.unit === 'Shore A'));
   assert.ok(choices.some(item => item.id === 'Brake fluid water content' && item.unit === '%'));
   assert.ok(choices.some(item => item.key === 'copper' && item.unit === 'ppm' && !item.id));

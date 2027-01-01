@@ -117,12 +117,16 @@ async function settingsPressures(van, coupe) {
     if (id === van) {
       await text('#pressure-values dt', 'Rear');
       await text('#pressure-values dd', '39 psi');
+      await fill('#measurement-layout', 'dually');
+      await evaluate(selector('#measurement-layout') + '.dispatchEvent(new Event("change"))');
+      await visible('[data-position=right_rear_outer]');
       await click('#cancel-measurement');
     }
   }
   await text('#pressure-heading', 'Add recommended cold pressures');
   if (await evaluate(selector('#pressure-values') + '.childElementCount')) throw new Error('Another vehicle’s pressures remained');
-  for (const position of ['left_front', 'right_front', 'left_rear', 'right_rear']) await fill('[name=' + position + ']', '31');
+  await visible('[data-position=right_rear]');
+  for (const position of ['left_front', 'right_front', 'left_rear', 'right_rear']) await fill('[data-position=' + position + ']', '31');
   await click('#save-measurement');
   await text('#measurement-saved', 'Tire pressure');
 }

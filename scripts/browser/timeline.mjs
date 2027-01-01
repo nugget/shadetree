@@ -122,8 +122,10 @@ async function checkActivityCorrection() {
   await text('#activity .record-body', 'Jan 4, 2025');
   await text('#activity .record-body', '11:30:00');
   await text('#activity .record-body', 'UTC-06:00');
+  // The shared header checks local drafts for Resume. The fillup editor
+  // and fuel history stay off the timeline.
   if (await evaluate(`performance.getEntriesByType('resource').some(entry =>
-    ['/app/fuel.css', '/app/fuel.js', '/app/fill-draft.js'].includes(new URL(entry.name).pathname))`)) {
+    ['/app/fuel.css', '/app/fuel.js', '/app/fillup.js', '/app/fill-photos.js', '/app/fill-map.js'].includes(new URL(entry.name).pathname))`)) {
     throw new Error('Timeline loaded fuel page resources');
   }
   await checkPage('wheel change in timeline');

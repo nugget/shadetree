@@ -244,6 +244,13 @@ async function checkPhotoDraft() {
   await text('#device', 'No location yet');
   await click('#here');
   await text('#device', '±7 m');
+  await evaluate(`document.querySelector('#camera').onclick = event => {
+    event.preventDefault();
+    window.fillupCamera = true;
+  }`);
+  await touch('touchStart', '#take-photo');
+  await touch('touchEnd');
+  await until('window.fillupCamera', 'header camera opens the fillup picker');
   await evaluate(`(async () => {
     const file = await new Promise(resolve => document.createElement('canvas').toBlob(resolve, 'image/jpeg'));
     const tags = Uint8Array.from(atob('${pumpExif}'), b => b.charCodeAt(0));
@@ -310,6 +317,10 @@ async function checkPhotoDraft() {
   await text('#device', 'Photo ±4.25 m');
   await text('#temp-value', '12.5 °C');
   await text('#draft-state', 'Draft saved');
+  await click('#log-fillup');
+  await visible('#reading:focus');
+  if (!await evaluate(`window.fillupCamera && document.querySelector('#reading').value === '0' &&
+      document.querySelectorAll('#photos button').length === 4`)) throw new Error('Fillup action replaced the open draft');
   await click('#cancel-fillup');
   await text('#log-fillup', 'Resume');
   await click('#log-fillup');
@@ -404,9 +415,13 @@ async function checkFuelEntry() {
   }`);
   await click('#fillup [type=submit]');
   await text('#fill-status', 'Could not confirm');
+  await until(selector('#take-photo') + '.disabled', 'camera locked for fillup retry');
   await navigate(origin + vehicle + '/fuel/new');
   await visible('#fillup');
   await text('#fillup [type=submit]', 'Retry save');
+  await click('#log-fillup');
+  await visible('#fillup [type=submit]:focus');
+  if (!await evaluate(selector('#take-photo') + '.disabled')) throw new Error('Restored retry allowed new photos');
   await evaluate(`{
     const send = window.fetch;
     window.fetch = async (url, options) => {
@@ -425,6 +440,14 @@ async function checkFuelEntry() {
   await text('#fillup [type=submit]', 'Resume attachments');
   await click('#fillup [type=submit]');
   await visible('#saved-fill a');
+  if (!await evaluate(`document.querySelector('#log-fillup').href === location.origin + location.pathname`)) {
+    throw new Error('Saved fillup retained the old draft link');
+  }
+  await evaluate("document.querySelector('#upload input[capture]').onclick = event => event.preventDefault()");
+  await click('#take-photo');
+  await visible('dialog[open] #upload');
+  await text('#photo-destination', 'Test coupe');
+  await press('Escape', 27);
   await checkPage('saved fillup');
   if (!await evaluate(`Promise.all([import('/app/shell.js'), import('/app/fill-draft.js')])
     .then(async ([{read}, {hasDraft}]) => !await hasDraft((await read('me')).data.id, location.pathname.split('/')[3]))`)) {

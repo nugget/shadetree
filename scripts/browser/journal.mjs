@@ -33,6 +33,9 @@ async function startJob() {
   await text('#work-notes', 'Only over bumps');
   await text('#journal', 'No updates yet');
   await text('#provider', 'In-house');
+  await visible('#log-fillup');
+  if (!await evaluate(`document.querySelector('#log-fillup').pathname ===
+      document.querySelector('#vehicle-link').pathname + '/fuel/new'`)) throw new Error('Job fillup targets the wrong vehicle');
   // Resizing or changing label mode would mask a bad initial measurement.
   await visible('#lamps .lamp-name');
   await checkPanelRows([5]);
@@ -218,13 +221,14 @@ async function postFiles() {
   }`);
   await click('#send-update');
   await text('#send-update', 'Retry update');
-  if (await evaluate('!!document.querySelector("#post-update fieldset :is(input,button):enabled")')) {
+  if (await evaluate('!!document.querySelector("#post-update fieldset :is(input,button):enabled, #take-photo:enabled")')) {
     throw new Error('Unconfirmed post allowed a change of files');
   }
   await click('#refresh-journal');
   await text('#journal', 'Loose bracket');
   await click('#send-update');
   await text('#update-status', 'Update posted');
+  await visible('#take-photo');
   await text('#work-files', 'before.pdf');
   await text('#work-files', 'after.pdf');
   await visible('#journal .avatar img');
@@ -237,25 +241,32 @@ async function postFiles() {
 }
 
 async function mixedAttachments() {
-  const camera = '.attachment-picker input[capture=environment]';
-  const library = '.attachment-picker input[accept][multiple]';
+  const camera = '#post-update input[capture=environment]';
+  const library = '#post-update input[accept][multiple]';
   await visible(camera);
   // Exercise the touch targets without opening the host's native chooser.
   await evaluate(`{
     window.pickers = [];
-    for (const input of document.querySelectorAll('.attachment-picker input')) {
+    for (const input of document.querySelectorAll('#post-update input[type=file]')) {
       input.onclick = event => {
         event.preventDefault();
         window.pickers.push(input.closest('label').textContent.trim());
       };
     }
   }`);
-  for (const input of [camera, library, '.attachment-picker input:not([accept])']) {
+  for (const input of [camera, library, '#post-update input[type=file]:not([accept])']) {
     await evaluate(selector(input) + '.scrollIntoView({block: "center"})');
     await touch('touchStart', input);
     await touch('touchEnd');
   }
   await until('window.pickers.join() === "Camera,Library,Files"', 'three independent touch targets');
+  await click('[data-key=photos]');
+  await visible('#photos');
+  await touch('touchStart', '#take-photo');
+  await touch('touchEnd');
+  await visible('#lamps [data-key=journal][aria-current]');
+  await visible(camera);
+  await until('window.pickers.join() === "Camera,Library,Files,Camera"', 'header camera opens the job composer');
 
   // Simulate two separate camera shots with the same name, cancelling the
   // next capture, a failed pick and a library selection in a single draft.

@@ -16,15 +16,11 @@
     --red: #ff796c;
     background: var(--glass); color: var(--digits);
   }
-  .vehicle-actions { display: grid; grid-template-columns: repeat(2, 1fr); gap: .5rem; }
-  .vehicle-actions .add-measurement {
-    grid-column: 1 / -1; display: flex; align-items: center; justify-content: center;
-    gap: .5rem; min-height: var(--touch);
-  }
+  .vehicle-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
   .vehicle-actions:not(:has(> :not([hidden]))) { display: none; }
   .vehicle-actions :is(button, .button) {
     color: var(--digits); background: var(--lamp-hover); border-color: var(--action-border);
-    padding-inline: .75rem; font-size: var(--small);
+    padding-inline: .75rem; font-size: var(--small); min-height: var(--touch);
   }
   .vehicle-actions :is(button, .button):hover { background: var(--lamp-divider); }
   .vehicle-actions .button { gap: .3rem; }
@@ -43,9 +39,9 @@
   .configuration .icon { --icon-size: .8rem; color: inherit; }
   .configuration[aria-current] { text-decoration: underline; }
   .driving-hold {
-    display: grid; padding: .65rem var(--space); font-size: var(--label); color: var(--danger);
-    background: color-mix(in srgb, var(--danger) 7%, var(--surface));
-    border-left: .25rem solid; border-radius: var(--radius); text-decoration: none;
+    display: grid; padding: .65rem var(--space); font-size: var(--label); color: var(--red);
+    background: color-mix(in srgb, var(--red) 7%, var(--glass));
+    border-left: .25rem solid; text-decoration: none;
   }
   .driving-hold:hover { text-decoration: underline; }
   .instruments {
@@ -125,20 +121,34 @@
   .lamp-tools { justify-content: space-between; gap: var(--tight); border-top: 1px solid var(--line); padding-top: var(--tight); }
   .lamp-tools a, .recent .section-link { display: inline-flex; align-items: center; min-height: var(--touch); }
   .lamp-tools a, .subject :where(.row) a { font-size: var(--small); }
-  .lamp-tools button, .projection button {
-    background: transparent; color: var(--ink); border: 0; padding: .45rem .2rem;
-    min-height: var(--touch); font-size: var(--small); font-weight: var(--strong);
-  }
-  .lamp-tools button:hover, .projection button:hover { text-decoration: underline; }
-  .service-selection > .row button { font-size: var(--small); }
+  .service-selection > :where(.row) button { font-size: var(--small); }
   .service-selection > :where(.row) a { display: inline-flex; align-items: center; min-height: var(--touch); }
   .service-panel :where(.row) a, .recent .section-link { font-size: var(--small); }
-  .projection { gap: var(--gap); }
-  .projection strong { font-size: var(--small); font-variant-numeric: tabular-nums; }
-  .projection input[type=range] {
-    padding: 0; min-height: var(--touch); margin: 0; border: none; cursor: pointer; accent-color: var(--ink);
+  .projection {
+    --mint: #94e4cd; border-top: 1px solid var(--lamp-border);
+    background: var(--lamp-hover); font-size: var(--small);
   }
-  .projection :where(p:last-child) { font-weight: var(--medium); font-size: var(--small); }
+  .projection-bar { display: flex; align-items: center; gap: var(--gap); padding-inline: .5rem; }
+  .projection-bar button {
+    display: inline-flex; align-items: center; gap: .5rem; flex: none; min-height: var(--touch);
+    color: var(--digits); background: transparent; border: 0; padding: .4rem .65rem;
+    font-size: inherit; font-weight: var(--strong);
+  }
+  .projection-bar button:hover { background: var(--lamp-hover); }
+  .projection-bar :where(.icon:last-child) { --icon-size: .9rem; transform: rotate(90deg); }
+  .projection-bar [aria-expanded=true] :where(.icon:last-child) { transform: rotate(-90deg); }
+  .projection-point { margin-left: auto; padding: .35rem .65rem; text-align: right; color: var(--mint); }
+  .projection-drawer { gap: var(--tight); padding: var(--gap) var(--inset); border-top: 1px solid var(--lamp-divider); }
+  .projection-drawer .fields { column-gap: 2rem; }
+  .projection-drawer label { font-size: var(--small); }
+  .projection-drawer strong { color: var(--mint); }
+  .projection input[type=range] {
+    padding: 0; min-height: var(--touch); margin: 0; border: none; background: transparent;
+    color-scheme: dark; accent-color: var(--mint);
+  }
+  .projection input:enabled { cursor: pointer; }
+  .projection-drawer p { color: var(--dial); }
+  .projection-drawer p:focus-visible { outline-offset: .25rem; }
   .vehicle-activity { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vehicle-activity.detail-view { grid-template-columns: 1fr; }
   .detail-view .active-reports .list { max-height: none; }
@@ -234,9 +244,6 @@
     .recent .section-link { text-decoration: underline; }
     .recent .section-link .icon { display: none; }
   }
-  @media (46rem < width <= 60rem) {
-    .lamp-tools a, .lamp-tools button { font-size: var(--meta-size); padding-inline: 0; }
-  }
   @media (max-width: 52rem) {
     .lamp { --icon-size: 2.25rem; min-height: 4.9rem; }
     .fascia { --banner-glow: transparent; grid-template-columns: 1fr auto; padding-inline: var(--space); min-height: 0; }
@@ -250,14 +257,10 @@
     main:has(.vehicle-page) { padding-top: var(--tight); }
     .vehicle-page { gap: var(--gap); }
     .fascia { grid-template-columns: 1fr; gap: 0; }
-    .vehicle-actions { width: 100%; gap: var(--tight); grid-template-columns: repeat(6, 1fr); }
-    .vehicle-actions > :nth-child(-n+3) { grid-column: span 2; }
-    .vehicle-actions > :nth-child(n+4) { grid-column: span 3; }
+    .vehicle-actions { width: 100%; gap: var(--tight); }
     .fascia .vehicle-actions { padding: 0 0 .6rem; }
-    .vehicle-actions :is(button, .button) {
-      font-size: var(--small); padding-inline: .375rem; flex: auto; justify-content: center;
-    }
-    .vehicle-actions .icon, .vehicle-actions a span, .lamp-format { display: none; }
+    .vehicle-actions :is(button, .button) { padding-inline: .375rem; }
+    .vehicle-actions a span { display: none; }
     .fascia > div { padding-block: .6rem; }
     .fascia p { font-size: var(--meta-size); margin: 0; }
     .banner-title { justify-content: space-between; gap: .125rem .5rem; }
@@ -269,15 +272,16 @@
     .instrument-stats .owned { display: inline; color: var(--dial); font-size: var(--meta-size); margin-right: .35rem; }
     .instrument-stats .odo { font-size: .625rem; margin-right: .35rem; }
     .lamps, .lamps.compact { padding-block: 0; }
-    .lamps .lamp { --icon-size: 1.8rem; min-height: 3rem; padding: .25rem .125rem; align-content: center; }
+    .lamps .lamp { --icon-size: 1.8rem; min-height: 4rem; padding: .5rem .125rem; font-size: var(--caption); }
+    .lamps.compact .lamp { min-height: var(--touch); padding-block: .25rem; }
     .lamps .lamp :is(.icon, .custom-symbol) { height: 1.5rem; }
     .lamps .lamp-mark { top: .1rem; right: .125rem; font-size: var(--caption); }
-    .lamp-name { display: none; }
-    .projection { gap: var(--tight); padding: .5rem var(--gap); }
-    .projection > .muted { display: none; }
-    .projection .fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .projection .fields .row { display: grid; gap: 0; }
-    .projection label, .projection strong { font-size: var(--meta-size); }
+    .projection { font-size: var(--meta-size); }
+    .projection-bar { flex-wrap: wrap; gap: 0; padding-inline: .25rem; justify-content: space-between; }
+    /* Reserve the same row when Back to today appears. */
+    .projection-point { order: 1; padding-block: 0 .55rem; text-align: center; flex-basis: 100%; }
+    .projection-drawer { padding: .5rem var(--gap); }
+    .projection-drawer .fields { grid-template-columns: 1fr; gap: var(--tight); }
     .driving-hold { padding: .5rem var(--gap); font-size: var(--small); }
     .credit { grid-template-columns: 1fr; gap: var(--tight); }
     .interval:empty { display: none; }

@@ -23,19 +23,16 @@
       </div>
       <div class="job-meters" id="checkpoints"></div>
       <div class="vehicle-actions job-actions">
-        {{template "add-measurement"}}
         <button id="complete-work" aria-haspopup="dialog" hidden>{{template "icon-check"}}<span>Complete work</span></button>
       </div>
     </div>
     {{template "lamp-panel" "Work record"}}
   </header>
   <template id="checkpoint-icons">{{template "icon-add"}}{{template "icon-edit"}}</template>
-  {{template "measurement-editor"}}
   <p role="status" id="checkpoint-status"></p>
   <p role="status" id="completion-status"></p>
   <div class="actions lamp-tools">
     <a id="work-timeline">Activity timeline</a>
-    {{template "lamp-format"}}
   </div>
   <div class="work-layout stack">
     <div class="stack" id="job" hidden>

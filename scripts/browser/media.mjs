@@ -398,7 +398,7 @@ await run(async () => {
   }`);
   await click('#upload [type=submit]');
   await text('#upload [role=status]', 'Retry');
-  if (await evaluate('!!document.querySelector("#upload fieldset :is(input,button):enabled")')) {
+  if (await evaluate('!!document.querySelector("#upload fieldset :is(input,button):enabled, #take-photo:enabled")')) {
     throw new Error('Attachment batch can change during a retry');
   }
   await text('#files', 'a.txt');
@@ -435,7 +435,13 @@ await run(async () => {
   await checkPDF();
   await navigate(car);
   await visible('#lamps');
-  await click('#attach');
+  await evaluate(`document.querySelector('#upload input[capture]').onclick = event => {
+    event.preventDefault();
+    window.cameraOpened = true;
+  }`);
+  await click('#take-photo');
+  await visible('#attach[aria-expanded=true]');
+  await until('window.cameraOpened', 'header camera opens vehicle upload');
   await evaluate(`{
     const transfer = new DataTransfer();
     transfer.items.add(new File(['synthetic'], 'overview.heic', {type: 'image/heic'}));
@@ -445,12 +451,12 @@ await run(async () => {
   }`);
   await text('#upload .selected-files', 'overview.heic');
   // Cleared native inputs must still leave the staged upload in this tab.
-  if (!await evaluate(`(() => {
-    const edit = document.querySelector('#edit-vehicle');
-    edit.addEventListener('click', event => event.preventDefault(), {once: true});
-    edit.click();
-    return edit.target === '_blank';
-  })()`)) throw new Error('Editing a vehicle would discard the selected file');
+  if (!await evaluate(`['#edit-vehicle', '#log-fillup'].every(css => {
+    const link = document.querySelector(css);
+    link.addEventListener('click', event => event.preventDefault(), {once: true});
+    link.click();
+    return link.target === '_blank';
+  })`)) throw new Error('Opening an editor would discard the selected file');
   await click('#upload [type=submit]');
   await text('#upload [role=status]', 'File attached.');
   if (await evaluate('!!document.querySelector("#upload .selected-files > *")')) throw new Error('Saved draft kept files');

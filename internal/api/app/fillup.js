@@ -1,4 +1,5 @@
 import {onSave, runSave} from './forms.js';
+import {cameraAction, fillupLabel, photoDialog} from './capture.js';
 import {count as formatCount} from './format.js';
 import {startVehiclePage} from './vehicles.js';
 import {canEdit, $, Notice, report, request, setStatus} from './shell.js';
@@ -175,6 +176,17 @@ startVehiclePage(async (vehicle, user) => {
     });
   }
   const clear = setupPhotos(draft, changed);
+  const disconnectCamera = cameraAction(form);
+  const link = $('#log-fillup');
+  fillupLabel('Fillup', 'Return to current fillup');
+  link.href = '#fillup';
+  link.hidden = false;
+  link.onclick = event => {
+    event.preventDefault();
+    const target = draft.submission ? button : fields.reading;
+    target.focus();
+    target.scrollIntoView({block: 'center'});
+  };
   refresh();
   // The operator can start typing while history is in flight. A late
   // default must never replace a choice, including a cleared currency.
@@ -254,6 +266,11 @@ startVehiclePage(async (vehicle, user) => {
     try {
       await submit(draft, async value => storage?.save(value), status);
       if (!form.isConnected) return;
+      disconnectCamera();
+      photoDialog(vehicle);
+      link.onclick = null;
+      link.href = location.pathname;
+      fillupLabel('Fillup', 'Log fillup');
       clear();
       stop.close();
       saved(vehicle, draft);

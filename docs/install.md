@@ -545,7 +545,26 @@ workshop name opens the fleet and uses the short name on narrow screens.
 The picker follows your saved order. Use **Retired vehicles** on the fleet
 page to view earlier history.
 
-Tap a row to open it, or drag down from the switcher and release on a row.
+Members and administrators can use three actions in the header. On narrow
+screens they appear in a second row. From the fleet or settings, choose a
+vehicle and select **Continue**. Check any suggested vehicle first.
+
+- **Photo** opens the camera or file picker. On a job, the photo goes
+  into the update under **Activity**. On an open fillup, it joins the
+  draft. Elsewhere, it goes into the vehicle's [file form](#original-files).
+  Review the selection before saving.
+- **Measure** records a spot check on the vehicle. Open a job first
+  to keep the [readings](#vehicle-history) with that job.
+- **Fillup** opens [fuel entry](#logging-a-fillup) for the vehicle,
+  even from a job. On the entry page it takes you back to the current form.
+
+Use the button with two rectangles in the header to show or hide labels
+on these actions, the instrument lamps and **Look ahead**. Phones start
+with icons only. Your choice applies at every screen size and across tabs
+and accounts using this workshop in the same browser profile.
+
+In the vehicle picker, tap a row to open it or drag down from the
+switcher and release on a row.
 Release outside the list to cancel. If a vehicle has a display color, the
 sliders button beside **All vehicles** opens the tint controls. Choose
 **On hover** or **All rows**, adjust **Tint**, then use the same button to
@@ -604,7 +623,7 @@ distance since acquisition when known. Choose **Configuration** to see
 identifiers, factory specifications, notes and the wheels and tires
 currently fitted.
 
-Choose **Record measurement** on the vehicle for a spot check or on a
+Choose **Measure** on the vehicle for a spot check or on a
 work record to keep the results with that job. Both save to the vehicle’s history.
 Check **Measured on** before saving older readings. The form starts
 with the workshop day and records a date only.
@@ -635,7 +654,7 @@ Use the [measurement API](design.md#measurement-records) to record a
 complete oil analysis panel in one set. Existing lab results stay visible
 in vehicle and job history.
 
-If a save is interrupted, reopen **Record measurement** on the same page
+If a save is interrupted, reopen **Measure** on the same page
 and choose **Retry measurement**. Discarding a retry leaves any saved
 reading or new measurement type in the archive.
 
@@ -673,9 +692,7 @@ is still within its interval or there is no active reminder.
 
 Amber also marks open work and squawks. Red marks an unreleased driving
 restriction. These are archive reminders. Shadetree doesn't read the car's
-sensors. On wider screens, choose **Icons only** or **Show labels** on
-the overview. This browser remembers the choice for all vehicles and
-accounts at this workshop. Phones always hide the labels and meter dates.
+sensors. You can toggle lamp labels in the [header](#workshop-dashboard).
 
 The license plate lights amber when it's time to renew the registration.
 Select it to see coverage, the renewal deadline and past terms. The warning starts on the term's
@@ -685,15 +702,20 @@ Enter 0 to wait until the deadline. The lamp follows the vehicle's
 registration deadline. Shadetree does not track a separate expiration
 for a personalized plate.
 
-Choose **Look ahead** to advance the workshop date or add distance to
-the latest reading. You can check mileage and registration renewal even
-before setting up service reminders. Without a known odometer, you can
-still advance the date. A dashed lamp with a plus marks a newly reached
-service deadline or registration warning. **Newly due** lists registration
-only when you reach the renewal deadline. The banner keeps the recorded
-meter. **Back to today** restores the original reminders. If the service
-records change during a projection, reload the page to start from the
-updated records.
+Choose **Look ahead** below the lamps. Move either slider to advance the
+workshop date or add distance to the latest reading. The bar shows the
+projected date and mileage. The banner keeps the recorded odometer.
+You can check mileage and registration renewal before setting up service
+reminders. Without a known odometer, you can still advance the date.
+A dashed lamp with a plus marks a newly reached service deadline or
+registration warning. **Newly due** lists registration only when you
+reach the renewal deadline.
+
+Choose **Look ahead** again or press Escape in the controls to hide the
+sliders and keep the projection. Return both sliders to zero to see
+today's reminders with the controls open. **Back to today** also closes
+the controls. If the service records change during a projection, reload
+the page to start from the updated records.
 
 From a service lamp or **All services**, members and administrators can
 choose **Set up** to select or create a workshop service. Pick a symbol
@@ -995,9 +1017,8 @@ original without a link. Administrators can check the upload list through
 
 ### Logging a fillup
 
-Choose **Fuel history** on a vehicle and open any row to see details
-and receipts. Members and administrators can choose **Log fillup** on
-either page. Check the vehicle in the header. A new fillup starts at the
+Members and administrators can choose **Fillup** in the header. Check
+the vehicle before entering a purchase. A new fillup starts at the
 time you opened the page in the device's time zone. Tap the date to
 correct it. Changing the day clears the clock. You can enter just the date
 or supply a time and UTC offset.
@@ -1040,9 +1061,10 @@ review the photo, remove it or choose its date, GPS or temperature
 independently. The browser controls which metadata reaches the page.
 Without a recorded UTC offset a photo supplies only the day.
 **Save fillup** saves the purchase and reading first, then uploads and
-attaches each original. Open **Fuel history** to check the result.
+attaches each original. Open any row in **Fuel history** to check the
+details and receipts.
 
-**Resume fillup** reopens the draft for this account and vehicle in the
+**Resume** reopens the draft for this account and vehicle in the
 same browser. Text and photos stay in browser storage across sign-out
 until saved or discarded. Use **Discard draft** before leaving a shared
 device if you do not want that local copy. Clearing site data or browser

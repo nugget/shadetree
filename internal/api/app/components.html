@@ -9,10 +9,6 @@
 <nav id="lamps" class="lamps" aria-label="{{.}}" hidden></nav>
 {{end}}
 
-{{define "lamp-format"}}
-<button id="lamp-format" class="lamp-format" hidden aria-controls="lamps">Icons only</button>
-{{end}}
-
 {{define "service-symbol"}}
   <div>
     <label for="service-symbol">Dashboard symbol</label>
@@ -62,15 +58,54 @@
   </div>
 {{end}}
 
-{{define "add-measurement"}}
-<button class="add-measurement" id="add-measurement" aria-haspopup="dialog" hidden>{{template "icon-measure"}}Record measurement</button>
+{{define "vehicle-upload"}}
+  <form class="panel stack" id="upload" hidden>
+    {{if .Guests}}<p>Anyone who can connect to this Shadetree server can download these files.</p>{{end}}
+    <p class="muted">Attach photos, scans or exports to this vehicle. Files stay intact. Uploading an export does not create fuel or service records.</p>
+    <fieldset class="stack">
+      {{template "attachment-picker"}}
+      <div class="fields">
+        <label>Source<input name="source" list="sources" placeholder="Photo library, shop records…"></label>
+        <datalist id="sources"><option>Road Trip</option><option>LubeLogger</option><option>Paperwork</option><option>Photo library</option></datalist>
+        <label>Caption<input name="caption" placeholder="For all selected files"></label>
+      </div>
+    </fieldset>
+    <div class="actions">
+      <button type="submit">Upload and attach</button>
+      <button type="button" id="discard" hidden>Stop batch</button>
+      <p role="status"></p>
+    </div>
+  </form>
+{{end}}
+
+{{define "capture-editors"}}
+<dialog id="capture-vehicle" aria-labelledby="capture-title">
+  <form class="stack" method="dialog">
+    <h2 id="capture-title"></h2>
+    <label>Vehicle<select id="capture-target" required></select></label>
+    <div class="actions">
+      <button class="primary">Continue</button>
+      <button value="cancel" formnovalidate>Cancel</button>
+    </div>
+  </form>
+</dialog>
+<template id="capture-photo">
+  <dialog aria-labelledby="photo-destination">
+    <div class="row">
+      <h2 id="photo-destination"></h2>
+      <button type="button">Close</button>
+    </div>
+    {{template "vehicle-upload" .}}
+  </dialog>
+</template>
+{{template "measurement-editor"}}
 {{end}}
 
 {{define "measurement-editor"}}
-<p role="status" id="measurement-saved"></p>
 <dialog class="measurement-editor compact-status" id="measurement-editor" aria-labelledby="measurement-title">
   <form class="stack">
     <h2 id="measurement-title" tabindex="-1" autofocus>Record measurement</h2>
+    <p class="muted" id="measurement-destination"></p>
     <p role="status" id="measurement-loading"></p>
     <fieldset class="stack" hidden>
       <p id="measurement-guidance" class="muted" hidden></p>

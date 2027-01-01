@@ -1,17 +1,9 @@
-{{define "log-link"}}
-<a class="button" id="log-fillup" hidden>
-  {{template "icon-add"}}
-  Log fillup
-</a>
-{{end}}
-
 {{define "fuel-summary"}}
 <section class="panel stack fuel-summary">
   <div class="row">
     <h2><a class="section-link" id="fuel-history">Fuel history
       {{template "icon-next"}}
     </a></h2>
-    {{if .}}{{template "log-link"}}{{end}}
   </div>
   <div id="last-fill"></div>
   <p id="summary-status" role="status"></p>

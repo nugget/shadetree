@@ -32,6 +32,11 @@ Only enable it if you can share the entire fleet with that audience.
 
 ### What you can do in the browser
 
+- **Record work as you go.** Members and administrators can use
+  **Photo**, **Measure** and **Fillup** in the
+  [header](docs/install.md#workshop-dashboard). Photograph worn pads
+  and record their thickness on the same brake job. At the pump,
+  **Photo** adds a receipt to the open fillup.
 - **Check a vehicle.** Start with outstanding problems, open work and recent
   visits. Bookmark any lamp for its history. **Squawks** shows problem
   reports and driving restrictions. **Wheels** shows the installed set,
@@ -58,8 +63,9 @@ Only enable it if you can share the entire fleet with that audience.
   Select a [service lamp](docs/install.md#vehicle-history)
   to see the deadline, the visit that set it and how far apart earlier
   services were. **All services** lists every active reminder.
-  Try **Look ahead** on the overview to see what a 2,500-mile
-  trip would bring due. The license plate lights
+  Use **Look ahead** below the lamps to see what a 2,500-mile
+  trip would bring due. Hide the sliders to browse the projected
+  reminders. The license plate lights
   when registration renewal approaches, even before you set any service
   intervals. Select it to see the registration history.
 - **Manage service intervals.** Choose a name and dashboard symbol in the
@@ -136,7 +142,8 @@ There is no in-place upgrade from that application.
 The current milestone is a usable workshop in the browser. The vehicle
 dashboard, profile editor, wheel sets, service catalog, schedules, timeline,
 work records, journal, measurements, file viewer and fillup form use
-the same records as API clients.
+the same records as API clients. The shared header brings photo,
+measurement and fillup entry to the rest of the workshop.
 Day-to-day use in the garage will guide which entry forms come next.
 Every workflow needs to preserve the original evidence, allow corrections
 and let you retry a save if the connection drops.

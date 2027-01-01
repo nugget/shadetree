@@ -1,10 +1,12 @@
 import {pagedList} from './records.js';
 import {onSave} from './forms.js';
-import {calendar, count} from './format.js';
-import {attachment, attachmentPicker, fileThumbnails, uploadOriginal} from './media.js';
+import {cameraAction, keepDraft} from './capture.js';
+import {vehicleUpload} from './vehicle-upload.js';
+import {calendar} from './format.js';
+import {attachment, fileThumbnails} from './media.js';
 import {canEdit, $, creator, element, Notice, read, setStatus, start} from './shell.js';
 import {selectedVehicle, vehicleBanner} from './vehicles.js';
-import {fuelSummary, logLink} from './fuel.js';
+import {fuelSummary} from './fuel.js';
 import {activityLoader, overview} from './overview.js';
 import {dashboard} from './dashboard.js';
 
@@ -18,7 +20,9 @@ function addButton(button, form) {
   button.onclick = () => {
     form.hidden = !form.hidden;
     button.setAttribute('aria-expanded', String(!form.hidden));
-    if (!form.hidden) form.querySelector('input').focus();
+    if (form.hidden) return;
+    form.scrollIntoView({block: 'nearest'});
+    form.querySelector('input').focus({preventScroll: true});
   };
 }
 
@@ -59,61 +63,6 @@ function notes(recentActivity) {
   });
 }
 
-// Uploads and attachments have separate retry receipts. Keep each original
-// at the head of the queue until its link has been confirmed too.
-async function attach(item, source, caption) {
-  item.mediaID ??= await uploadOriginal(item.file, item.key, source);
-  return item.link({vehicle_id: id, media_id: item.mediaID, caption: caption || undefined});
-}
-
-function uploads() {
-  addButton($('#attach'), upload);
-  let queue;
-  const status = upload.querySelector('[role=status]');
-  const selectedFiles = attachmentPicker(upload, status);
-  const button = upload.querySelector('[type=submit]');
-  const discard = $('#discard');
-  const fields = upload.querySelector('fieldset');
-  function reset() {
-    queue = null;
-    upload.reset();
-    fields.disabled = false;
-    button.textContent = 'Upload and attach';
-    discard.hidden = true;
-  }
-  discard.onclick = () => {
-    if (!confirm('Stop this batch? Files already saved will remain in the archive.')) return;
-    reset();
-    setStatus(status);
-  };
-  onSave(upload, status, async () => {
-    const {source, caption} = upload.elements;
-    const chosen = selectedFiles();
-    if (!chosen.length) throw new Notice('Choose at least one file.');
-    queue ??= chosen.map(file => ({file, key: crypto.randomUUID(), link: creator('media-attachments')}));
-    discard.hidden = true;
-    fields.disabled = true;
-    try {
-      while (queue.length) {
-        status.textContent = 'Attaching ' + (chosen.length - queue.length + 1) + ' of ' + chosen.length + '…';
-        await attach(queue[0], source.value.trim(), caption.value.trim());
-        queue.shift();
-      }
-      status.textContent = chosen.length === 1 ? 'File attached.' : count(chosen.length, 'file') + ' attached.';
-      reset();
-    } catch (error) {
-      const detail = error instanceof Notice ? error.message : 'Could not confirm the upload or attachment.';
-      const saved = queue[0].mediaID ? ' The current original is saved but its attachment is unconfirmed.' : '';
-      button.textContent = 'Retry remaining files';
-      discard.hidden = false;
-      throw new Notice((chosen.length - queue.length) + ' attached. ' + detail + saved + ' Retry here to resume.');
-    } finally {
-      if (!$('#file-history').hidden) files();
-    }
-  });
-  return selectedFiles;
-}
-
 start(async (user, preferences) => {
   const data = await selectedVehicle(id, user, preferences.data);
   document.title = data.display_name + ' · ' + $('.brand strong').textContent;
@@ -132,18 +81,20 @@ start(async (user, preferences) => {
   $('#schedule-link').href = location.pathname + '/schedule';
   const recentActivity = activityLoader(id);
   if (canEdit(user.role)) {
-    const selectedFiles = uploads();
+    const attach = $('#attach');
+    addButton(attach, upload);
+    cameraAction(upload, () => {
+      if (upload.hidden) attach.click();
+    });
+    vehicleUpload(upload, () => data, () => {
+      if (!$('#file-history').hidden) files();
+    });
     const edit = $('#edit-vehicle');
     edit.href = location.pathname + '/edit';
     edit.hidden = false;
-    // Keep an in-progress note or upload alive in its original tab.
-    edit.onclick = () => {
-      const draft = selectedFiles().length || [...note.elements, ...upload.elements].some(control => control.value);
-      edit.target = draft ? '_blank' : '_self';
-    };
+    edit.onclick = () => { edit.target = keepDraft() ? '_blank' : '_self'; };
     notes(recentActivity);
   }
-  logLink(id, user);
   overview(id, view => dashboard(data, view, user.role, files, recentActivity));
   recentActivity();
   entries();

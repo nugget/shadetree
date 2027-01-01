@@ -70,7 +70,7 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 		routes["/"+path] = browserAsset(path, "text/css")
 	}
 	for _, name := range []string{
-		"forms", "format", "records", "session", "shell", "vehicles", "picker", "fleet", "vehicle", "vehicle-edit", "dashboard", "indicators", "service-setup", "service-editor", "services", "schedule",
+		"forms", "format", "records", "session", "shell", "capture", "vehicle-upload", "vehicles", "picker", "fleet", "vehicle", "vehicle-edit", "dashboard", "indicators", "service-setup", "service-editor", "services", "schedule",
 		"activity", "overview", "instrument", "related-services", "wheels", "wheel-set-edit", "wheel-editor", "wheel-layout", "timeline", "lamp-panel", "work", "work-header", "work-services", "start-work", "journal", "file", "reader", "media", "personal", "profile", "picture",
 		"appearance", "preferences", "vehicle-order", "order", "reorder", "accounts", "about", "settings", "color", "image",
 		"fuel", "fuel-history", "fillup", "fill-draft", "fill-photos", "photo-data", "fill-stop", "fill-map",

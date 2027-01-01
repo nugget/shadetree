@@ -2,6 +2,7 @@
 const workflows = {
   guest: () => import('./guest.mjs'),
   preferences: () => import('./preferences.mjs'),
+  capture: () => import('./capture.mjs'),
   dashboard: () => import('./dashboard.mjs'),
   services: () => import('./services.mjs'),
   vehicle: () => import('./vehicle.mjs'),

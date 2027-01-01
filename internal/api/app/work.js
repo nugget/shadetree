@@ -1,8 +1,9 @@
 import {journal} from './journal.js';
 import {workHeader} from './work-header.js';
+import {cameraAction} from './capture.js';
 import {field, pagedList} from './records.js';
 import {calendar, money, sourceInstant} from './format.js';
-import {$, element, Notice, pageSignal, read, start} from './shell.js';
+import {$, canEdit, element, Notice, pageSignal, read, start} from './shell.js';
 import {selectedVehicle} from './vehicles.js';
 import {directory, measurementData, readingResult, recordReference, wheelPositions} from './activity.js';
 import {hasHold} from './indicators.js';
@@ -175,5 +176,6 @@ start(async (user, preferences, crew) => {
     collection('#work-mountings', 'tire-mountings', 'tire_mountings', mounting, job);
   }
   workHeader(vehicle, user.role, id, record, () => { measurements(); activity(); });
+  if (canEdit(user.role)) cameraAction($('#post-update'), () => $('#lamps [data-key=journal]').click());
   await details(job, crew);
 });

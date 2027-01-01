@@ -1,7 +1,6 @@
 # Shadetree release checklist
 
-**Preparing the next release from [v0.2.0](releases/v0.2.0.md).** Replace
-`vX.Y.Z` with the chosen version before running the commands below.
+**Preparing [v0.2.1](releases/v0.2.1.md) from [v0.2.0](releases/v0.2.0.md).**
 The maintainer signs the tag, publishes images and deploys. A merged PR
 does none of those things. Use [published releases](https://github.com/nugget/shadetree/releases)
 to check what has shipped.
@@ -24,10 +23,10 @@ risk. Git retains earlier runs.
 - [ ] Review changes to authorization, request bounds, log redaction,
   retries and shared browser routes. Check the impact of migrations on
   existing records, credentials and clients.
-- [ ] Finalize `docs/releases/vX.Y.Z.md` in a reviewed PR. Lead with what
+- [ ] Finalize `docs/releases/v0.2.1.md` in a reviewed PR. Lead with what
   a workshop can do, what still gets in the way and what guided the work.
-  Start with `# Shadetree vX.Y.Z`, a blank line and the body. Check the
-  committed copy with `just release-notes vX.Y.Z`. The workflow adds image
+  Start with `# Shadetree v0.2.1`, a blank line and the body. Check the
+  committed copy with `just release-notes v0.2.1`. The workflow adds image
   digests and generated changes.
 - [ ] Review changes from the last checked commit through the release
   candidate. Recheck affected documentation, contracts and release notes.
@@ -43,7 +42,9 @@ credentials, invitation links and private records out of the evidence.
 - [ ] Rehearse the [upgrade](install.md#upgrading-a-rewrite-database)
   from the verified v0.2.0 image. Record its digest, stop writers and
   take a backup before migrating. Compare history, links, original bytes,
-  account roles, token access and retry receipts after the upgrade.
+  account roles, token access and retry receipts after the upgrade from
+  `0026` to `0038`. Check event participants and checkpoint links, default
+  wheel sets, unknown reading origins and the absence of guest consent.
 - [ ] Restore the pre-upgrade dump to a separate database with fresh
   database credentials. Run the previous image against the restore.
   Compare records and original bytes. Reconcile credentials before
@@ -52,9 +53,14 @@ credentials, invitation links and private records out of the evidence.
   Enroll an administrator, invite a member and a viewer, then check
   their permissions. Confirm the viewer can read a fillup but cannot
   save one, open About or manage accounts.
+- [ ] Check that guests can read the fleet only after both opt-ins. Verify
+  original downloads, denied writes and revocation.
+- [ ] Start work from a due lamp, add a photo, correct a measurement and
+  complete the visit. Confirm that only the performed service earns credit.
+  Check a wheel swap, tire positions and a projected DEF warning.
 - [ ] Test the affected browser workflows with a keyboard, a screen reader
-  and Safari. Check retries and a multi-page PDF. Record browsers, devices
-  and assistive technology tested.
+  and Safari. Resize the header with the profile menu open. Check retries
+  and a multi-page PDF. Record browsers, devices and assistive technology tested.
 - [ ] On a physical phone, resume a fillup with a photo, check it in
   history and download the original.
 
@@ -72,21 +78,22 @@ credentials, invitation links and private records out of the evidence.
   newest main or weekly run for that commit passed. Run `just ci` locally.
   Confirm the browser and native renderer tests ran and passed. The gate
   includes offline publication checks.
-- [ ] **Maintainer only.** Run `just release --dry-run vX.Y.Z`. Check the
+- [ ] **Maintainer only.** Run `just release --dry-run v0.2.1`. Check the
   exact commit and version. Omitting the version selects the next patch.
   If main changes, recheck the candidate.
 
 ## 4. Publish and verify
 
-- [ ] **Maintainer only.** Run `just release vX.Y.Z` from the verified
+- [ ] **Maintainer only.** Run `just release v0.2.1` from the verified
   checkout. Record the signed tag, [workflow run](https://github.com/nugget/shadetree/actions/workflows/release.yml)
   and release URL. If the tag was pushed and a job failed, diagnose it
   and retry that run. Never move a published tag. A source fix needs a new
   version.
 - [ ] Check the GitHub release against the tagged Markdown. Confirm the
   deployment references, `image.txt`, `preview.txt` and generated changes.
-  Verify both images with `just verify-release vX.Y.Z` and
-  `just verify-release vX.Y.Z preview`. Record both verified digests.
+  Verify both images with `just verify-release v0.2.1` and
+  `just verify-release v0.2.1 preview`. Confirm both include Linux amd64
+  and arm64. Record both verified digests.
 - [ ] Check [promotion](design.md#release-boundary) for the archive and
   renderer. Only the newest version moves the release tags. The latest
   tags move only if the commit is still the tip of main.

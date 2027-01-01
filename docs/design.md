@@ -89,6 +89,8 @@ add one optional PNG per user and expose its availability in the technician dire
 sets the reporting day and updates renewal deadlines.
 [Current odometer](../internal/database/migrations/0025_latest_odometer.sql)
 shares one meter reading across the overview, reminders and tire mileage.
+[Squawk attempts](../internal/database/migrations/0026_squawk_attempts.sql)
+preserve the original vehicle when a visit and a report are unlinked.
 [Shared events](../internal/database/migrations/0027_shared_events.sql)
 keep the original event IDs and move participation into `event_vehicles`.
 [Event readings](../internal/database/migrations/0028_event_odometer_readings.sql)
@@ -98,6 +100,8 @@ optional origin to each independent reading.
 give each service an optional built-in symbol or custom lamp mask.
 [Vehicle details](../internal/database/migrations/0030_vehicle_details.sql)
 add optional factory specifications without rewriting imported names or notes.
+[Guest access](../internal/database/migrations/0031_guest_access.sql)
+starts with no consent for anonymous reads.
 [Starting tire distance](../internal/database/migrations/0032_tire_starting_distance.sql)
 adds documented prior use to each tire's measured distance.
 [Wheel set details](../internal/database/migrations/0033_wheel_set_details.sql)
@@ -108,6 +112,8 @@ give every retained vehicle without a set its own Road wheels.
 group unchanged starter services under the Wheels lamp.
 [Work journals](../internal/database/migrations/0036_work_journal.sql)
 group updates and their files under one visit.
+[DEF reports](../internal/database/migrations/0037_def_reports.sql)
+identify a diesel exhaust fluid report on at most one active reading per set.
 [Tire pressures](../internal/database/migrations/0038_tire_pressures.sql)
 keep recommended cold pressures on the vehicle profile.
 The server migrates before startup by default. The runner checks file
@@ -449,8 +455,8 @@ panel or lighter on a dark panel as needed to stay visible. Vehicle colors
 and warning symbols stay independent of the workshop accent.
 
 A vehicle's display color frames its thumbnail and tints its picker row
-and dashboard banner. The banner shares the picker's authenticated image
-request. If the image is unavailable, the banner shows racing stripes.
+and dashboard banner. The banner shares the picker's image request.
+If the image is unavailable, the banner shows racing stripes.
 The vehicle and work record panels follow the page's color scheme.
 The gradient scales with the full banner, even when the thumbnail is
 hidden. The banner limits lightness and chroma at the right edge to keep
@@ -573,7 +579,8 @@ characters without control characters.
 [HTTP middleware](../internal/auth/middleware.go) checks browser writes
 against the configured Host and Origin and Go's cross-origin protection.
 It resolves the current role on every protected request. Archive requests
-without the session header require a bearer token. Mixing schemes fails.
+without the session header require a bearer token except for explicitly
+enabled [guest reads](install.md#guest-access). Mixing schemes fails.
 Only browser sessions can manage the caller's own credentials and devices.
 A 401 on an archive route advertises `Bearer`. Browser-only routes advertise
 `ShadetreeBrowser` to direct clients to `/api/v1/auth/` for sign-in or
@@ -2238,9 +2245,9 @@ groups all links in one post. Fillups keep their own photo draft and
 metadata choices.
 
 Members and administrators can upload a file once and attach it to each
-record it supports. All three roles can retrieve an original by ID,
-even before the first attachment. Administrators can find a lost ID with
-`GET /api/v1/media`. The `media` array includes each active upload once,
+record it supports. All accounts and authorized guests can retrieve an
+original by ID, even before the first attachment. Administrators can find
+a lost ID with `GET /api/v1/media`. The `media` array includes each active upload once,
 newest first, with its ID, upload time (`added`) and `original` metadata.
 It includes unattached files and omits file contents. Follow `next_offset`
 as for vehicle history.
@@ -2279,7 +2286,7 @@ as for vehicle history.
    server sends a binary attachment without reflecting the submitted name
    or MIME type in the headers.
 
-### Authenticated previews
+### Photo and PDF previews
 
 Each original has a browser page at `/app/media/{id}`. The metadata
 response includes `X-Shadetree-Vehicle-ID` when the file appears in
@@ -2295,13 +2302,14 @@ Submitted text never becomes part of the agent reference.
 
 `X-Shadetree-Original-Format: pdf` on metadata identifies a PDF signature
 in the original bytes, independent of names, MIME types and preview
-availability. **Open PDF** fetches the original with the page's session,
+availability. **Open PDF** fetches the original,
 checks the signature again and opens a temporary PDF blob URL in a new
 tab. The file page keeps the URL available for reloads until the viewer
 closes or the file page's session ends. Leaving the file page can also
 release the URL. The content route still serves only binary attachments.
 
-All three roles can request `GET /api/v1/media/{id}/thumbnail` (320 pixels)
+Anyone allowed to read the original can request
+`GET /api/v1/media/{id}/thumbnail` (320 pixels)
 and `GET /api/v1/media/{id}/preview` (2048 pixels by default). The size
 limits the long edge of a JPEG with embedded metadata removed. PDF
 thumbnails always show page one. A preview can select a one-based page
@@ -2321,7 +2329,7 @@ A small photo keeps its dimensions. Original downloads stay byte for byte.
 - **503** indicates a temporary failure. A client can retry or download
   the original independently.
 
-Authenticate and check the original's visibility even on a cache hit.
+Check access and the original's visibility even on a cache hit.
 Cache successful JPEGs in the application by digest, page and size. Evict the
 oldest entries at 512 items or 32 MiB of buffers. Restart Shadetree to
 invalidate the cache after a renderer upgrade. Serialize misses before

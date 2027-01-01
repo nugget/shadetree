@@ -108,6 +108,8 @@ give every retained vehicle without a set its own Road wheels.
 group unchanged starter services under the Wheels lamp.
 [Work journals](../internal/database/migrations/0036_work_journal.sql)
 group updates and their files under one visit.
+[Tire pressures](../internal/database/migrations/0038_tire_pressures.sql)
+keep recommended cold pressures on the vehicle profile.
 The server migrates before startup by default. The runner checks file
 names and their sequence. The earlier application's first file has a different name.
 
@@ -754,6 +756,15 @@ Use `build_year` for the calendar year of manufacture. Add `build_month`
 only when known. Keep option codes, paint codes and component serials
 as text, including leading zeros. Use whole cubic centimeters for
 `displacement_cc`. Leave unknown values unset.
+
+Each vehicle can have one manufacturer recommendation for cold tire
+pressures. Supply `front_tire_pressure`, `rear_tire_pressure` or both as
+positive numbers with up to four whole and four fractional digits. Use
+one `tire_pressure_unit` (`psi`, `bar` or `kPa`) for both axles. The optional
+`tire_pressure_source` can identify the label, manual page, tire size or
+load in one nonblank line of up to 120 characters. Omit the unit and
+source when both pressures are unknown. Keep these fields out of the fleet
+summary. Editing the profile preserves the scale of the original values.
 
 At `/app/vehicle/{id}/edit`, members and administrators edit one draft
 across sections. Save from the full GET and its ETag. Keep untouched fields,
@@ -2039,6 +2050,11 @@ The **Measure** action opens the same editor across the workshop. Only
 the work page sends `work_record_id` with a set. The form requires all
 four positions for brake pad thickness and tire pressure. The API accepts
 partial sets. The browser preserves decimal digits, including trailing zeros.
+
+Selecting **Tire pressure** loads the vehicle’s saved recommendations
+independently of the readings. Show the original values and, when the
+gauge uses another unit, an approximate conversion. Never prefill a reading
+from a recommendation. The check can proceed without a profile lookup.
 
 The picker matches workshop checks to active numeric definitions by
 name. For brake pads it prefers **Brake pad thickness** and reuses

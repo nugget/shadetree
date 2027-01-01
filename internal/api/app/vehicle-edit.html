@@ -20,6 +20,7 @@
       <nav class="menu sections" aria-label="Vehicle details">
         <a href="#vehicle-identity"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6q0-2 2-2h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2zM6 10h4M6 14h4M14 9h4M14 13h4M14 16h2"/></svg>Identity</a>
         <a href="#build"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 8h8M8 12h3m3 0h2M8 16h6"/></svg>Factory build</a>
+        <a href="#tire-pressures"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M6 12a6 6 0 0 1 12 0m-6 2 3-4m-6 7h6"/></svg>Tire pressures</a>
         <a href="#powertrain"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10v6m0-3h3M5 8h4l2-3h4l2 3h2v3h3v6h-3v2H9l-4-4zM10 2h6m-3 0v3"/></svg>Powertrain</a>
         <a href="#paint"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3 3 11a2 2 0 0 0 0 3l6 6a2 2 0 0 0 3 0l8-8zM4 12h16M6 2l6 6M20 16q-4 5 0 6 4-1 0-6"/></svg>Paint &amp; trim</a>
         <a href="#identifiers"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v14M7 5v11M11 5v14M14 5v11M18 5v14M21 5v11"/></svg>Identifiers</a>
@@ -60,6 +61,21 @@
           </div>
           <label>Brake package<input name="brake_package"></label>
           <label>Factory option codes<textarea name="option_codes" rows="3" spellcheck="false"></textarea></label>
+        </section>
+        <section class="stack" id="tire-pressures" hidden>
+          <div class="row">
+            <h2>Cold tire pressures</h2>
+            {{template "pressure-units" "tire_pressure_unit"}}
+          </div>
+          <p class="muted">Copy the manufacturer’s recommended cold pressures from the door jamb label or owner’s manual. Leave unknown values blank.</p>
+          <div class="measurement-pair">
+            <label>Front<input name="front_tire_pressure" inputmode="decimal"></label>
+            <label>Rear<input name="rear_tire_pressure" inputmode="decimal"></label>
+          </div>
+          <label>Source and conditions (optional)
+            <input name="tire_pressure_source" list="pressure-sources" maxlength="120" placeholder="e.g. Owner’s manual, p. 54 · normal load">
+          </label>
+          <datalist id="pressure-sources"><option>Door jamb label</option><option>Owner’s manual</option></datalist>
         </section>
         <section class="stack" id="powertrain" hidden>
           <h2>Factory powertrain</h2>

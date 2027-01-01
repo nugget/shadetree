@@ -86,6 +86,15 @@
 </fieldset>
 {{end}}
 
+{{define "pressure-units"}}
+<fieldset class="segments pressure-units" id="{{.}}">
+  <legend class="sr-only">Pressure unit</legend>
+  <label><input type="radio" name="{{.}}" value="psi" checked>psi</label>
+  <label><input type="radio" name="{{.}}" value="bar">bar</label>
+  <label><input type="radio" name="{{.}}" value="kPa">kPa</label>
+</fieldset>
+{{end}}
+
 {{define "timestamp"}}
 <button class="quiet-action timestamp" id="{{.}}" type="button" aria-haspopup="dialog">
   <span class="sr-only">Edit date and time</span>
@@ -216,9 +225,21 @@
             </select></label>
             <label>Unit<input id="measurement-unit" placeholder="mm, psi, °C…" required></label>
           </fieldset>
-          <label id="pressure-unit" hidden>Pressure unit<select id="measurement-pressure">
-            <option>psi</option><option>bar</option><option>kPa</option>
-          </select></label>
+          <fieldset class="stack pressure-check" id="pressure-unit" hidden>
+            <div class="row">
+              <span>Gauge unit</span>
+              {{template "pressure-units" "measurement-pressure"}}
+            </div>
+            <p id="pressure-status" role="status"></p>
+            <div class="cold-pressures" id="pressure-reference" hidden>
+              <a id="edit-pressures" class="row" target="_blank" rel="noopener">
+                <span id="pressure-heading"></span>
+                {{template "icon-edit"}}
+              </a>
+              <dl id="pressure-values" aria-live="polite"></dl>
+              <small id="pressure-source"></small>
+            </div>
+          </fieldset>
           <fieldset class="measurement-pair" id="one-reading">
             <label id="fluid-comparison" hidden>Reading<select id="measurement-comparison">
               <option value="">Exact</option><option value="&lt;">Less than</option><option value="&gt;">More than</option>

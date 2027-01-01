@@ -101,6 +101,32 @@ async function settingsMeasurement(van, coupe) {
     (await read('vehicles/${coupe}/overview')).data.reading === 12345)`)) throw new Error('Measurement used the suggested vehicle');
 }
 
+async function settingsPressures(van, coupe) {
+  await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
+    const path = 'vehicles/${van}';
+    const {data, version} = await read(path);
+    await request(path, {method:'PUT', version, value:{...data, rear_tire_pressure:39, tire_pressure_unit:'psi'}});
+  })`);
+  for (const id of [van, coupe]) {
+    await click('#add-measurement');
+    await choose(id);
+    await visible('#measurement-kind');
+    await fill('#measurement-kind', 'pressure');
+    await evaluate(selector('#measurement-kind') + '.dispatchEvent(new Event("change"))');
+    await visible('#edit-pressures[href="/app/vehicle/' + id + '/edit#tire-pressures"]');
+    if (id === van) {
+      await text('#pressure-values dt', 'Rear');
+      await text('#pressure-values dd', '39 psi');
+      await click('#cancel-measurement');
+    }
+  }
+  await text('#pressure-heading', 'Add recommended cold pressures');
+  if (await evaluate(selector('#pressure-values') + '.childElementCount')) throw new Error('Another vehicle’s pressures remained');
+  for (const position of ['left_front', 'right_front', 'left_rear', 'right_rear']) await fill('[name=' + position + ']', '31');
+  await click('#save-measurement');
+  await text('#measurement-saved', 'Tire pressure');
+}
+
 await run(async () => {
   const [van, coupe] = await evaluate(`['Test van', 'Test coupe'].map(name =>
     [...document.querySelectorAll('#vehicles a')].find(a => a.querySelector('strong').textContent === name).pathname.split('/').pop())`);
@@ -121,6 +147,7 @@ await run(async () => {
     throw new Error('Fillup accepted a return outside the workshop');
   }
   await settingsMeasurement(van, coupe);
+  await settingsPressures(van, coupe);
   // A file unique to one vehicle supplies a confirmed target on a direct visit.
   await navigate(origin + '/app/media/' + file);
   await text('#filename', 'inspection.png');

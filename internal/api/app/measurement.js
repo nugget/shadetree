@@ -8,6 +8,7 @@ import {
 } from './measurement-values.js';
 import {attachmentPicker, uploadOriginal} from './media.js';
 import {$, creator, Notice, pageSignal, read, request, sectionLoader, setStatus} from './shell.js';
+import {pressureReference} from './tire-pressure.js';
 import {deviceTime, timestampChooser} from './timestamp.js';
 
 const corners = () => [...document.querySelectorAll('#wheel-values input')];
@@ -43,7 +44,7 @@ function readings(metric) {
     return [{def_report, value: number($('#def-value'), metric), unit: metric.unit || units('def-unit').value}];
   }
   if (metric.result_kind === 'boolean') return [{boolean_value: $('#measurement-answer').value === 'yes'}];
-  const unit = metric.key === 'pressure' ? $('#measurement-pressure').value : metric.unit || $('#measurement-unit').value.trim();
+  const unit = metric.key === 'pressure' ? units('measurement-pressure').value : metric.unit || $('#measurement-unit').value.trim();
   if (!unit) throw new Notice('Enter the unit shown on your measuring tool.');
   if (!metric.four && $('#measurement-layout').value === 'single') {
     const qualifier = metric.fluid ? $('#measurement-comparison').value || undefined : undefined;
@@ -94,8 +95,9 @@ function numericFields(metric) {
   $('#measurement-unit').readOnly = Boolean(metric?.unit);
   $('#measurement-value').value = '';
   $('#measurement-point').value = '';
+  $('#corner-hint').hidden = pressure;
   $('#corner-hint').textContent = pads ? 'Enter all four thicknesses in mm or tap the gauge sizes below.' :
-    pressure ? 'Enter the pressure at all four wheels.' : 'Leave any position you didn’t measure blank.';
+    'Leave any position you didn’t measure blank.';
   const inputs = corners();
   for (const input of inputs) {
     input.value = '';
@@ -152,7 +154,7 @@ function defFields(reports, unit) {
   return current;
 }
 
-function options(metrics, job, unit, directDEF) {
+function options(metrics, job, unit, directDEF, showPressures) {
   const kind = $('#measurement-kind');
   const checkpoint = $('#measurement-checkpoint');
   show('#checkpoint-label', Boolean(job));
@@ -191,6 +193,7 @@ function options(metrics, job, unit, directDEF) {
     show('#measure-results', Boolean(metric));
     $('#measurement-answer').value = '';
     numericFields(metric);
+    if (metric?.key === 'pressure') showPressures();
     type.onchange();
   };
   kind.onchange();
@@ -375,6 +378,7 @@ export function measurementEditor(vehicle, {preferences, view, work, saved, choo
   const status = $('#measurement-status');
   const selectedPhoto = dashboardPhoto(form, status);
   const time = timestampChooser($('#measurement-time'));
+  const showPressures = pressureReference(dialog, () => vehicle.id);
   const submit = $('#save-measurement');
   const discard = $('#discard-measurement');
   let choices, pending, closing, saveLabel;
@@ -386,7 +390,7 @@ export function measurementEditor(vehicle, {preferences, view, work, saved, choo
   }, ({metrics, unit}, target) => {
     form.reset();
     const directDEF = target === 'def';
-    choices = options(metrics, work?.record.data, unit, directDEF);
+    choices = options(metrics, work?.record.data, unit, directDEF, showPressures);
     setDistanceUnit(units('measurement-distance'), unit);
     saveLabel = odometerFields(work, directDEF ? null : target, closing);
     submit.textContent = saveLabel;

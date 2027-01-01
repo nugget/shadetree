@@ -122,10 +122,26 @@
   .timestamp:disabled :is(.icon, .sr-only) { display: none; }
   .time-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--gap); }
   .measurement-editor .stack { gap: var(--gap); }
+  @media (max-height: 52rem) {
+    .measurement-editor:has(.pressure-check:not([hidden])) .stack { gap: .5rem; }
+  }
   .measurement-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
   .measurement-pair > [hidden] + :last-child { grid-column: 1 / -1; }
   .measurement-editor legend { font-size: var(--label); margin-bottom: var(--tight); }
   .measurement-editor .gauge-target { box-shadow: 0 0 0 2px var(--ink); }
+  .cold-pressures {
+    background: var(--subtle); border-radius: var(--radius); padding: 0 var(--gap);
+    font-size: var(--small); font-variant-numeric: tabular-nums;
+  }
+  .cold-pressures a {
+    --icon-size: 1rem; min-height: var(--touch); text-decoration: none; font-weight: var(--medium);
+  }
+  .cold-pressures a:hover { text-decoration: underline; }
+  .cold-pressures dl { display: flex; gap: var(--gap); }
+  .cold-pressures :where(dl > div) { flex: 1; padding-bottom: var(--tight); }
+  .cold-pressures dt { color: var(--quiet); }
+  .cold-pressures dd { font-size: 1.125rem; font-weight: var(--strong); }
+  .cold-pressures > :where(small:not(:empty)) { padding-bottom: var(--gap); }
   .gauge-sizes { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--tight); }
   .gauge-sizes button { min-height: var(--touch); border-bottom: .3rem solid var(--gauge); font-weight: var(--strong); }
   .gauge-red { --gauge: #da4439; }
@@ -291,6 +307,7 @@
   .distance-input > input::-webkit-inner-spin-button { appearance: none; }
   .distance-units { flex: 0 0 6.125rem; border-radius: .4375rem; }
   .distance-units label { font-size: var(--small); border-radius: .3125rem; }
+  .pressure-units { flex: 0 0 10rem; }
   .segments input[type=radio] { position: absolute; inset: 0; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   .segments label:has(:checked) {
     background: var(--active); color: var(--ink); font-weight: var(--strong); box-shadow: var(--raised);

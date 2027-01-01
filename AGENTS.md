@@ -432,7 +432,10 @@ commit messages, pull requests, issues, and release notes.
   metric and set receipts separate. Save a new job odometer reading and
   its empty checkpoint together. Check the visit ETag after receipt lookup.
   Require four positions for browser pad thickness and tire pressure
-  checks. Reuse active metric IDs across pad depth and thickness labels.
+  checks. Keep recommended cold pressures, their unit and source on the
+  vehicle profile. Preserve decimal scale across profile edits. Convert
+  recommendations only for display and never prefill gauge readings.
+  Reuse active metric IDs across pad depth and thickness labels.
   Keep oil analysis entry in the API and retain lab results in history.
   Keep retired metric definitions readable. Keep each saved set small
   enough to PUT the individual GET response with all assigned IDs.

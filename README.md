@@ -9,12 +9,13 @@ fillup with the odometer reading and a photo of the receipt.
 [![Latest release](https://img.shields.io/github/v/release/nugget/shadetree?sort=semver)](https://github.com/nugget/shadetree/releases/latest)
 [![Apache 2.0 license](https://img.shields.io/github/license/nugget/shadetree)](LICENSE)
 
-[Set up a workshop](#getting-started) · [Use the dashboard](docs/install.md#workshop-dashboard) · [v0.2.0 notes](docs/releases/v0.2.0.md) · [Fleet API](docs/design.md#fleet-api)
+[Set up a workshop](#getting-started) · [Use the dashboard](docs/install.md#workshop-dashboard) · [v0.2.1 notes](docs/releases/v0.2.1.md) · [Fleet API](docs/design.md#fleet-api)
 
-**Early development.** This README follows `main`. The web UI targets
-v0.2.0. The v0.1.x images serve the API only. Check the
-[latest release](https://github.com/nugget/shadetree/releases/latest)
-or [build from source](docs/install.md#fresh-compose-install) to try the UI.
+**Early development.** This README follows `main`.
+The web UI first shipped in [v0.2.0](docs/releases/v0.2.0.md).
+Check the [latest release](https://github.com/nugget/shadetree/releases/latest)
+for what has shipped or [build from source](docs/install.md#fresh-compose-install)
+to try the changes below.
 Routes, request formats and the database schema can change between releases.
 
 ## Scope
@@ -58,7 +59,7 @@ Only enable it if you can share the entire fleet with that audience.
   and other expenses. **Fuel** shows how many times you filled up, what
   you spent and how many purchases lack a price or currency.
 - **Identify a vehicle.** The garage name comes first. The model description
-  shortens to fit the space available. Choose **Vehicle details** to look up
+  shortens to fit the space available. Choose **Details** to look up
   the engine code, brake package or paint code. From there, choose
   [**Edit vehicle**](docs/install.md#editing-a-vehicle) to record factory
   details or pick a photo and color. Keep later changes with the work
@@ -156,7 +157,8 @@ The API also works on loopback without enabling browser sign-in.
 2. [Configure HTTPS](docs/install.md#https-reverse-proxy), set
    `SHADETREE_WEB_ORIGIN` and [enroll your first passkey](docs/install.md#browser-sign-in).
 3. [Create your first vehicle](docs/install.md#first-vehicle) in the API
-   explorer. Return to the dashboard, select the vehicle and add a note.
+   explorer. Return to the dashboard, select the vehicle and choose
+   **Logbook → Add logbook entry**.
 
 **Already running Shadetree?** [Back up and check the upgrade instructions](docs/install.md#upgrading-a-rewrite-database)
 before changing images. All v0.0.x builds use a
@@ -197,7 +199,7 @@ See the [development setup](docs/install.md#development) and
 [design decisions](docs/design.md#fixed-decisions). Run `just ci` for
 the full gate, including PostgreSQL, browser and preview tests.
 `just install-check` [rehearses installation and restore](docs/install.md#rehearse-installation-and-restore)
-with disposable data and removes both stacks. It leaves no running workshop.
+with disposable data and removes all three test projects.
 
 The [release checklist](docs/release-checklist.md) covers release notes,
 verification and publication. [Choosing an image](docs/install.md#choosing-an-image)

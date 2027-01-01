@@ -96,8 +96,10 @@ For a private Compose deployment, follow these steps.
    the development stack. Remove `pull_policy: never` and replace
    `shadetree-preview:dev` with `ghcr.io/nugget/shadetree:preview-latest`
    for `:latest` or `:preview-release` for `:release`. For a pinned formal
-   release use `just verify-release vX.Y.Z preview`. Older published images
-   may only support Linux amd64. Check the tag before deploying on arm64.
+   release use `just verify-release vX.Y.Z preview`. The v0.2.0 images
+   require Linux amd64. The v0.2.1 archive and renderer support Linux
+   amd64 and arm64. Remove any `platform: linux/amd64` override on both
+   services to run natively on arm64.
 2. Connect Shadetree to `previews` in addition to its existing networks.
    Set `SHADETREE_PREVIEW_URL=http://preview:8081` on **Shadetree**. Use
    an HTTP or HTTPS origin with an explicit port and no trailing slash.
@@ -222,8 +224,10 @@ when guest access is enabled.** This includes API clients, even if you
 haven’t enabled the browser interface. Guests can see current restrictions,
 activity, VINs, locations, costs and technician names (including usernames
 when no display name exists). They can download original files with embedded
-metadata. There is no per-vehicle filtering or redaction. Review existing
-records and agree on what people can upload before enabling access.
+metadata. Anyone with a file ID can retrieve the original even before
+you attach it to a record. There is no per-vehicle filtering or redaction.
+Review existing records and agree on what people can upload before
+enabling access.
 
 Guests can choose **Sign in** to make changes. Signing out returns to the
 guest view. Account settings, profile pictures, private installation settings
@@ -924,7 +928,8 @@ details retain the original decimal digits, including trailing zeros.
 Older browsers that cannot preserve those digits ask you to upgrade.
 
 **Copy for agent** on a record copies the vehicle ID and its API address.
-The agent needs its own authenticated access.
+The reference carries no credentials. The agent needs its own access
+unless [guest access](#guest-access) permits the read.
 
 ### Managing wheel sets
 
@@ -1095,8 +1100,9 @@ original format. This also works for files without previews, such as exports.
 **Copy for agent** copies the media ID, SHA-256 digest and links to the
 file page, metadata and original. Paste this reference into a session
 that already has access to the workshop. The reference carries no token,
-session or file contents. The agent needs separate authentication. If
-clipboard access is blocked, copy the selected text manually.
+session or file contents. With [guest access](#guest-access) enabled,
+anyone who can reach the server can follow the links without signing in.
+If clipboard access is blocked, copy the selected text manually.
 
 Members and administrators can choose **Add logbook entry** in **Logbook**
 or **Timeline** to record a dated observation. Choose **Add document**
@@ -1356,7 +1362,8 @@ CREATE DATABASE shadetree OWNER shadetree_owner;
 Review the migration and access changes below for each version you cross.
 [The v0.1.0 rewrite](releases/v0.1.0.md) introduced the current archive,
 [v0.1.1](releases/v0.1.1.md) expanded account access and
-[v0.2.0](releases/v0.2.0.md) adds the web UI.
+[v0.2.0](releases/v0.2.0.md) added the web UI through migration `0026`.
+[v0.2.1](releases/v0.2.1.md) applies migrations `0027` through `0038`.
 [Back up and verify a restore](#backup-and-restore) before upgrading.
 Stop all older writers, then run the new image with `start` or
 [apply migrations separately](#separate-migrations). To roll back,
@@ -1370,15 +1377,32 @@ schedules, measurements, wheels, tires, expenses, work costs and attachments.
 Revoke tokens whose holders should have less access. There is no
 summary-only token scope.
 
+### From v0.2.0 to v0.2.1
+
+Update clients before switching images. Event requests and profile picture
+paths changed. Read a fresh copy and its ETag before replacing a record.
+Preserve fields you don't intend to change, including newly added fields.
+
 **Profile picture clients** must use `/api/v1/users/{id}/picture` for GET,
 PUT and DELETE. The `/api/v1/me/picture` route was removed. Get your ID from
 `/api/v1/me`. An empty picture now returns 204 with the ETag needed for
 the first upload. Existing administrator tokens can change pictures for
 any enabled account. See [profile pictures](design.md#profile-pictures).
 
+**Completing work** with `PUT /api/v1/work-records/{id}` now requires
+`odometer_out_id` to reference a retained, nonsynthetic reading on the
+vehicle. Otherwise the request returns 422. You can
+[record the outgoing mileage](design.md#work-records) first and then
+read the visit again for its new ETag. Previously completed visits and
+imports of completed work can retain gaps in mileage.
+
 Migration `0038` leaves recommended tire pressures unset on existing
 vehicles. Clients replacing a profile must preserve the pressure fields
 from GET unless they intend to change or clear them.
+
+Migration `0037` leaves existing measurements unmarked, even if the
+metric name mentions DEF. Only an explicit `def_report` affects the DEF
+lamp. Preserve that field on each reading when replacing a measurement set.
 
 Migration `0036` adds work journals. Existing vehicle logbook entries,
 job notes and attachments stay in place. The migration creates no posts
@@ -1394,7 +1418,14 @@ dimensions and set ownership. Each retained vehicle without an assigned
 set gets **Road wheels**. Existing sets, wheel markings and mileage
 history stay intact. The upgrade leaves the new specifications, layout
 and dates unknown. Clients replacing individual wheels, sets or tires
-must preserve new fields from GET when sending PUT.
+must preserve new fields from GET when sending PUT. Creating a vehicle
+now creates its first set. Supply `initial_wheel_set` with the vehicle
+or reuse **Road wheels** instead of creating a duplicate. An active
+vehicle must retain at least one owned set.
+
+Migration `0031` creates an empty guest consent table. The upgrade
+leaves the fleet private. [Guest access](#guest-access) requires both
+explicit consent through the CLI and `SHADETREE_GUEST_ACCESS=enabled`.
 
 Migration `0030` adds optional factory details to existing vehicles.
 Imported names, notes and identifiers stay as entered. Update clients
@@ -1420,6 +1451,12 @@ and PUT with the current ETag to edit the complete list and its links.
 The former event PATCH route is gone. To retry an
 earlier creation, submit the same fields in the [new shape](design.md#events-and-logbook)
 with the original key. Leave new fields unset to preserve the receipt.
+
+Preserve `origin` when replacing an odometer reading. Omitting it clears
+the origin. A synthetic reading could then count toward current mileage,
+service reminders and tire mileage.
+
+### Earlier upgrades through v0.2.0
 
 Migration `0026` preserves earlier squawk attempts when a visit or report
 moves to another vehicle. Allow time during startup for PostgreSQL to lock
@@ -1594,8 +1631,9 @@ GRANT shadetree TO shadetree_api WITH INHERIT TRUE, SET FALSE;
 ```
 
 Set `SHADETREE_DATABASE_URL` for each invocation. The server checks
-the schema and permissions without running migrations. All record routes
-require a valid bearer token or an authenticated browser session.
+the schema and permissions without running migrations. Record routes
+require a valid bearer token or an authenticated browser session except
+for the fleet reads allowed by [guest access](#guest-access).
 
 ## Development
 
@@ -1624,8 +1662,9 @@ or set `SHADETREE_TEST_CHROME` to its full path before running `just ci`.
 Each workflow uses its own temporary browser profile, virtual passkey,
 database and local test server. The check fails if it cannot find a browser.
 Run `just browser-area fillups` to check only fuel history and entry.
-The other areas are `guest`, `preferences`, `dashboard`, `services`, `vehicle`,
-`wheels`, `timeline`, `journal`, `media` and `administration`.
+The other areas are `guest`, `preferences`, `capture`, `dashboard`, `services`,
+`vehicle`, `wheels`, `timeline`, `journal`, `measurements`, `media` and
+`administration`.
 Run `just web-lint` for JavaScript and CSS linting or `just web-test` for
 formatting, indicator, vehicle order, distance and trip tests without launching a browser.
 

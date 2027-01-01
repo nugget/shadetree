@@ -96,7 +96,8 @@ commit messages, pull requests, issues, and release notes.
   do now. Use a concrete example to show why it matters and what we learned
   building it. Be candid about what still gets in the way and how that
   guides the next work. Avoid promises about future releases.
-- Update `docs/releases/vX.Y.Z.md` as the milestone takes shape. Mention
+- Update `docs/releases/vX.Y.Z.md` for the upcoming version. Keep new
+  work out of notes for published releases. Mention
   technical work through its effect on the workshop. Keep setup and upgrade
   instructions in `docs/install.md`. The generated change list comes last.
   Start with `# Shadetree vX.Y.Z`, a blank line and the authored body.
@@ -142,7 +143,8 @@ commit messages, pull requests, issues, and release notes.
   Keep the socket deadlines for original uploads and downloads separate
   from the database budget. Start the database write deadline after
   receiving the body.
-- Keep previews optional and authenticated. Check visibility before using
+- Keep previews optional. Apply the original's access rules, including both
+  guest opt-ins, to previews. Check visibility before using
   cached JPEGs and recheck access after rendering. Key previews by digest,
   size and page. Keep thumbnails on page one. Identify PDFs by signature.
   On a file page select the sole vehicle in whose visible history the file

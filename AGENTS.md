@@ -203,6 +203,9 @@ commit messages, pull requests, issues, and release notes.
   can suggest one. Route photos to the job update, open fillup draft or
   vehicle upload. Keep measurements on the job when opened from work
   and fillups on the vehicle. Reuse the destination's editor and save locks.
+  Return from Fillup to the view that opened or resumed it, including
+  the selected lamp and timeline filters. Keep that destination with the
+  browser history entry. Use the vehicle overview for direct entry.
   Keep the label toggle in the shared header. Use `.control-label` for
   optional captions and keep accessible names in both modes. Default to
   icons only on phones. Honor an explicit choice across widths and tabs

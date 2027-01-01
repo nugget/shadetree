@@ -212,6 +212,7 @@ async function checkPicker() {
   await text('#draft-state', 'Draft saved');
   await call('Emulation.setTimezoneOverride', {timezoneId: 'America/Chicago'});
   await click('#cancel-fillup');
+  await visible('#fills');
   await text('#log-fillup', 'Resume');
   const unavailable = await call('Page.addScriptToEvaluateOnNewDocument', {
     source: interceptOnce('/fuel-fills?offset=0')
@@ -225,12 +226,18 @@ async function checkPicker() {
   await checkPage('manual entry without fuel history');
   await click('#fillup [type=submit]');
   await visible('#saved-fill a');
+  await text('#return-fillup', 'Back to fuel history');
+  if (!await evaluate(selector('#saved-history') + '.hidden')) throw new Error('Two return links to fuel history');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
     const {data: {fills: [fill]}} = await read('vehicles/' + location.pathname.split('/')[3] + '/fuel-fills');
     return Date.parse(fill.filled_at) === Date.parse(${JSON.stringify(arrival)}) &&
       ['Asia/Katmandu', 'Asia/Kathmandu'].includes(fill.time_zone) && fill.volume === 32.75 && fill.odometer_reading.unit === 'km' && fill.temperature_c === 0 && !fill.station &&
       !fill.fuel_grade && fill.latitude == null && fill.cost == null;
   })`)) throw new Error('Arrival time, optional fields or temperature changed');
+  await click('#another-fillup');
+  await visible('#fillup');
+  await click('#cancel-fillup');
+  await visible('#fills summary');
   await call('Emulation.setTimezoneOverride', {timezoneId: ''});
   await security();
   await openSettingsPicker('Test van', '.thumb');

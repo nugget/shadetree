@@ -220,28 +220,34 @@ async function enroll() {
   await visible('#vehicles .thumb img');
 }
 
-// The new tab can have the same URL as the page that opened it.
-export async function waitForTab(matches, description) {
-  const {targetInfo} = await call('Target.getTargetInfo');
+async function waitForTargets(find, description) {
   const deadline = Date.now() + 8000;
   while (Date.now() < deadline) {
     const {targetInfos} = await call('Target.getTargets');
-    const tab = targetInfos.find(t => t.type === 'page' && t.targetId !== targetInfo.targetId && matches(t.url));
-    if (tab) return tab;
+    const result = find(targetInfos);
+    if (result) return result;
     await delay(40);
   }
   throw new Error('Timed out waiting for ' + description);
 }
 
-export async function withTab(targetId, check) {
+// The new tab can have the same URL as the page that opened it.
+export async function waitForTab(matches, description) {
+  const {targetInfo} = await call('Target.getTargetInfo');
+  return waitForTargets(tabs => tabs.find(t =>
+    t.type === 'page' && t.targetId !== targetInfo.targetId && matches(t.url)), description);
+}
+
+export async function withTab(targetId, check, {expectClose = false} = {}) {
   const workshop = sessionId;
   try {
     ({sessionId} = await call('Target.attachToTarget', {targetId, flatten: true}));
     await check();
   } finally {
     sessionId = workshop;
-    await call('Target.closeTarget', {targetId});
+    if (!expectClose) await call('Target.closeTarget', {targetId});
   }
+  if (expectClose) await waitForTargets(tabs => tabs.every(t => t.targetId !== targetId), 'the second tab to close');
 }
 
 export async function run(workflow, onRequest) {

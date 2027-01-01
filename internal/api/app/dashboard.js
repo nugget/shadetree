@@ -9,7 +9,7 @@ import {wheelEditor} from './wheel-editor.js';
 import {workQueue} from './start-work.js';
 import {instrument} from './instrument.js';
 import {serviceSetup} from './service-setup.js';
-import {canEdit, $, element, Notice, pageSignal, read, sectionLoader} from './shell.js';
+import {canEdit, $, element, Notice, pageSignal, plainClick, read, sectionLoader} from './shell.js';
 
 const states = {
   due: 'Due now', future: 'Coming due', unknown: 'Incomplete history', upcoming: 'Upcoming',
@@ -278,7 +278,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
 
   function follow(event) {
     const link = event.target.closest('a');
-    if (!link || event.button || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
+    if (!link || !plainClick(event)) return;
     event.preventDefault();
     navigate(link.href, link === home);
   }

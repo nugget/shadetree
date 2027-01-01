@@ -558,6 +558,10 @@ vehicle and select **Continue**. Check any suggested vehicle first.
 - **Fillup** opens [fuel entry](#logging-a-fillup) for the vehicle,
   even from a job. It opens a new tab if you have staged photos or a save
   awaiting confirmation. On an open fillup it returns to the current form.
+  Choose **Close** or use the return link after saving to go back to the
+  page where you opened or resumed the fillup. The selected lamp and
+  timeline filters stay in place. A direct link returns to the vehicle
+  overview.
 
 Use the button with two rectangles in the header to show or hide labels
 on these actions, the instrument lamps and **Look ahead**. Phones start

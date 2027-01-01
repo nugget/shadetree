@@ -150,7 +150,6 @@ start(async (user, preferences, crew) => {
   document.title = job.summary + ' · ' + vehicle.display_name + ' · ' + $('.brand strong').textContent;
   $('#vehicle-link').href = '/app/vehicle/' + vehicle.id;
   $('#vehicle-link span').textContent = vehicle.display_name;
-  $('#work-timeline').href = $('#vehicle-link').href + '/timeline' + location.hash;
   billing(job);
   const outcomes = new Map(job.squawks?.map(item => [item.squawk_id, item.outcome]));
   // Leave the visit usable while its independently paged lists load.

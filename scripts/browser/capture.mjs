@@ -113,6 +113,13 @@ await run(async () => {
   await choose(van);
   await visible('#fillup');
   await until(`location.pathname === '/app/vehicle/${van}/fuel/new'`, 'chosen vehicle fillup');
+  await click('#cancel-fillup');
+  await visible('#vehicles a');
+  await navigate(origin + '/app/vehicle/' + van + '/fuel/new#from=' + encodeURIComponent('//outside.example/'));
+  await visible('#fillup');
+  if (await evaluate(selector('#cancel-fillup') + '.href') !== origin + '/app/vehicle/' + van) {
+    throw new Error('Fillup accepted a return outside the workshop');
+  }
   await settingsMeasurement(van, coupe);
   // A file unique to one vehicle supplies a confirmed target on a direct visit.
   await navigate(origin + '/app/media/' + file);

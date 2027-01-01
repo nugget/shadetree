@@ -1,7 +1,7 @@
 import {hasDraft} from './fill-draft.js';
 import {measurementEditor} from './measurement.js';
 import {vehicleUpload} from './vehicle-upload.js';
-import {$, canEdit, pageSignal} from './shell.js';
+import {$, canEdit, pageSignal, plainClick} from './shell.js';
 
 // Open the native picker in the same gesture. The owning form keeps the
 // original bytes, metadata choices and retry keys, including on a job.
@@ -91,11 +91,34 @@ export function keepDraft() {
 
 const fillupPath = vehicle => '/app/vehicle/' + vehicle.id + '/fuel/new';
 
+// Read the current view at activation time. Lamp selections and timeline
+// filters can change without reloading the header. Keep them off the wire.
+function fillupDestination(vehicle) {
+  const path = fillupPath(vehicle);
+  const separate = keepDraft();
+  const from = location.pathname === path ? history.state?.fillupFrom || $('#vehicle-link').pathname :
+    location.pathname + location.search + location.hash;
+  const fragment = new URLSearchParams({[separate ? 'tab' : 'from']: from});
+  return {href: path + '#' + fragment, target: separate ? '_blank' : '_self'};
+}
+
 export function linkToFillup(vehicle) {
   const link = $('#log-fillup');
   fillupLabel('Fillup', 'Log fillup');
   link.href = fillupPath(vehicle);
-  link.onclick = () => { link.target = keepDraft() ? '_blank' : '_self'; };
+  link.onclick = event => {
+    const action = event.currentTarget;
+    const {href, target} = fillupDestination(vehicle);
+    action.target = target;
+    if (!plainClick(event)) return;
+    if (target === '_self' && location.pathname === fillupPath(vehicle)) {
+      // Logging another stop keeps this visit's return destination.
+      event.preventDefault();
+      location.reload();
+    } else action.href = href;
+  };
+  const another = $('#another-fillup');
+  if (another) another.onclick = link.onclick;
 }
 
 function fillupAction(user, vehicle) {
@@ -107,8 +130,9 @@ function fillupAction(user, vehicle) {
     link.onclick = event => {
       event.preventDefault();
       chooseVehicle('Log fillup', selected => {
-        if (keepDraft()) window.open(fillupPath(selected), '_blank', 'noopener');
-        else location.assign(fillupPath(selected));
+        const {href, target} = fillupDestination(selected);
+        if (target === '_blank') window.open(href, target, 'noopener');
+        else location.assign(href);
       });
     };
     return;

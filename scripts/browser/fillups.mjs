@@ -143,6 +143,8 @@ async function checkFuelHistory() {
     return !await hasDraft('one', 'car') && await stale(other);
   })`)) failures.add('Fillup draft isolation failed after clearing a draft');
   await click('#cancel-fillup');
+  await visible('#fills summary');
+  await click('#vehicle-link');
   await text('#vehicle', 'Test coupe');
   await click('#files-link');
   await visible('#files .file-link img');
@@ -444,6 +446,7 @@ async function checkFuelEntry() {
   await until(selector('#take-photo') + '.disabled', 'camera locked for fillup retry');
   await navigate(origin + vehicle + '/fuel/new');
   await visible('#fillup');
+  if (await evaluate(selector('#cancel-fillup') + '.pathname') !== vehicle) throw new Error('Direct fillup lost the vehicle fallback');
   await text('#fillup [type=submit]', 'Retry save');
   await click('#log-fillup');
   await visible('#fillup [type=submit]:focus');
@@ -461,7 +464,16 @@ async function checkFuelEntry() {
   }`);
   await click('#fillup [type=submit]');
   await text('#fillup [type=submit]', 'Resume attachments');
-  await navigate(origin + vehicle + '/fuel/new');
+  // A resumed draft returns to the view that resumed it, even after a reload.
+  await navigate(origin + vehicle + '#lamp=registration');
+  await visible('[data-key=registration][aria-current=page]');
+  await text('#log-fillup', 'Resume');
+  await click('#log-fillup');
+  await visible('#fillup');
+  await text('#fillup [type=submit]', 'Resume attachments');
+  await evaluate('window.beforeReload = true');
+  await call('Page.reload');
+  await until('!window.beforeReload', 'reload with the return destination');
   await visible('#fillup');
   await text('#fillup [type=submit]', 'Resume attachments');
   await click('#fillup [type=submit]');
@@ -475,7 +487,12 @@ async function checkFuelEntry() {
     .then(async ([{read}, {hasDraft}]) => !await hasDraft((await read('me')).data.id, location.pathname.split('/')[3]))`)) {
     throw new Error('Saved fillup retained a draft');
   }
-  await click('#saved-fill a');
+  await visible('#saved-history');
+  await visible('#another-fillup');
+  await click('#return-fillup');
+  await visible('[data-key=registration][aria-current=page]');
+  await click('#vehicle');
+  await click('#fuel-history');
   await visible('#fills summary');
   await click('#fills summary');
   await text('#fills details[open]', 'Paper receipt');

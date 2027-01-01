@@ -1,8 +1,8 @@
 import {onSave, runSave} from './forms.js';
-import {cameraAction, fillupLabel, linkToFillup, photoDialog} from './capture.js';
+import {cameraAction, fillupLabel, keepDraft, linkToFillup, photoDialog} from './capture.js';
 import {count as formatCount} from './format.js';
 import {startVehiclePage} from './vehicles.js';
-import {canEdit, $, Notice, report, request, setStatus} from './shell.js';
+import {canEdit, $, Notice, plainClick, report, request, setStatus} from './shell.js';
 import {describeFill, fuelSummary} from './fuel.js';
 import {openDraft} from './fill-draft.js';
 import {now, setupStop} from './fill-stop.js';
@@ -92,6 +92,51 @@ function restore(fields, draft, vehicle) {
   }
 }
 
+// Keep the return with the current history entry. Reloads retain it, while
+// copied links and drafts resumed from another page get their own return.
+function fillupOrigin(vehicle) {
+  const params = new URLSearchParams(location.hash.slice(1));
+  const from = location.hash ? params.get('from') || params.get('tab') : history.state?.fillupFrom;
+  const page = from?.split(/[?#]/, 1)[0];
+  // Accept only local workshop pages. A fillup cannot return to itself.
+  const local = page === '/' || (/^\/app\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(page) && !page.endsWith('/fuel/new'));
+  const dest = local ? from : vehicle;
+  const separate = local && (location.hash ? params.has('tab') : history.state?.fillupTab);
+  if (location.hash) history.replaceState({fillupFrom: dest, fillupTab: separate}, '', location.pathname);
+  return {dest, separate};
+}
+
+function returnFromFillup() {
+  const vehicle = $('#vehicle-link').pathname;
+  const {dest, separate} = fillupOrigin(vehicle);
+  const back = $('#return-fillup');
+  const historyLink = $('#saved-history');
+  back.href = $('#cancel-fillup').href = dest;
+  if (back.pathname === '/') back.textContent = 'Back to fleet';
+  else if (back.pathname === vehicle) back.textContent = 'Back to vehicle';
+  else if (back.pathname.startsWith('/app/work/')) back.textContent = 'Back to work record';
+  else if (back.pathname.endsWith('/timeline')) back.textContent = 'Back to timeline';
+  else if (back.href === historyLink.href) {
+    back.textContent = 'Back to fuel history';
+    historyLink.hidden = true;
+  }
+
+  function leave() {
+    // The original tab still owns its unsaved work. Some browsers may
+    // decline to close this tab, so retain a real link to the same view.
+    if (separate && history.length === 1) window.close();
+    if (!window.closed) location.replace(back.href);
+  }
+  back.onclick = event => {
+    back.target = keepDraft() ? '_blank' : '_self';
+    if (back.target === '_blank' || !plainClick(event)) return;
+    event.preventDefault();
+    leave();
+  };
+  historyLink.onclick = () => { historyLink.target = keepDraft() ? '_blank' : '_self'; };
+  return leave;
+}
+
 function saved(vehicle, draft) {
   $('.fill-layout').hidden = true;
   $('#draft-state').textContent = '';
@@ -101,7 +146,7 @@ function saved(vehicle, draft) {
   const count = draft.photos.length;
   const attached = count ? ' Attached ' + formatCount(count, 'photo') + '.' : '';
   box.querySelector('[role=status]').textContent = 'Saved ' + info.volume + ' for ' + vehicle.display_name + ' on ' + info.day + '.' + attached;
-  box.querySelector('a').focus();
+  $('#return-fillup').focus();
 }
 
 startVehiclePage(async (vehicle, user) => {
@@ -121,8 +166,7 @@ startVehiclePage(async (vehicle, user) => {
   const edited = new Set();
   if (!form.isConnected) return;
   restore(fields, draft, vehicle);
-  const close = $('#cancel-fillup');
-  close.href = $('#vehicle-link').href;
+  const leave = returnFromFillup();
   form.hidden = false;
 
   function stage() {
@@ -221,15 +265,16 @@ startVehiclePage(async (vehicle, user) => {
     if (event.target.closest('.fill-options')) $('.fill-options').open = true;
     if (event.target === fields.temperature && $('#temp-edit').hidden) $('[aria-controls=temp-edit]').click();
   }, true);
-  close.onclick = async event => {
-    if (!latest || draft.submission) return;
+  $('#cancel-fillup').onclick = async event => {
+    if (!plainClick(event)) return;
     event.preventDefault();
     try {
-      await latest;
-      if (form.isConnected) location.assign(close.href);
+      if (latest && !draft.submission) await latest;
     } catch {
       report(new Notice('The latest draft could not be saved. Keep this page open or discard your changes.'), status);
+      return;
     }
+    if (form.isConnected) leave();
   };
   form.oninput = event => {
     if (!event.target.name) return;

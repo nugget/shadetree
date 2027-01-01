@@ -83,7 +83,10 @@ await run(async () => {
   await click('#log-fillup');
   await click('#capture-vehicle .primary');
   const tab = await waitForTab(url => url === fillup, 'fillup alongside the unconfirmed service');
-  await withTab(tab.targetId, () => visible('#fillup'));
+  await withTab(tab.targetId, async () => {
+    await visible('#fillup');
+    await click('#cancel-fillup');
+  }, {expectClose: true});
   await input('#search', 'Brake inspection');
   await click('#catalog button');
   await visible(service + '[open]');

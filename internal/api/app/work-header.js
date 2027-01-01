@@ -12,6 +12,10 @@ const sections = {job: 'This job', journal: 'Activity', photos: 'Photos & files'
 function navigation() {
   const panel = $('#lamps');
   const renderLamps = lampPanel(panel);
+  const filters = new URLSearchParams(location.hash.slice(1));
+  const initial = filters.get('lamp');
+  filters.delete('lamp');
+  $('#work-timeline').href = $('#vehicle-link').href + '/timeline' + (filters.size ? '#' + filters : '');
   function select(current) {
     for (const lamp of panel.children) {
       const selected = lamp === current;
@@ -23,10 +27,16 @@ function navigation() {
   renderLamps(Object.entries(sections).map(([key, label]) => {
     const lamp = lampControl('button', {key, label, icon: key === 'job' ? 'work' : key});
     lamp.setAttribute('aria-controls', key === 'journal' ? 'activity' : key);
-    lamp.onclick = () => select(lamp);
+    lamp.onclick = () => {
+      select(lamp);
+      // Keep the job's view alongside the timeline filters that led here.
+      const view = new URLSearchParams(filters);
+      if (key !== 'journal') view.set('lamp', key);
+      history.replaceState(null, '', location.pathname + (view.size ? '#' + view : ''));
+    };
     return lamp;
   }));
-  select($('#lamps [data-key=journal]'));
+  select([...panel.children].find(lamp => lamp.dataset.key === initial) || $('#lamps [data-key=journal]'));
 }
 
 function phase(job) {

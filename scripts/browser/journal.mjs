@@ -45,6 +45,22 @@ async function startJob() {
   await checkPanelRows([5]);
 }
 
+async function returnFromFillup() {
+  const job = await evaluate('location.pathname');
+  await click('#work-timeline');
+  await click('#kind-list a[href*="kind=work"]');
+  await click('#activity a[href="' + job + '#kind=work"]');
+  await click('#lamps [data-key=photos]');
+  await click('#log-fillup');
+  await visible('#fillup');
+  await click('#cancel-fillup');
+  await visible('#lamps [data-key=photos][aria-current=page]');
+  await visible('#photos');
+  if (await evaluate('location.pathname') !== job) throw new Error('Closing Fillup opened a different job');
+  await visible('#work-timeline[href$="#kind=work"]');
+  await click('#lamps [data-key=journal]');
+}
+
 const match = '#service-options > :not([hidden])';
 const checked = match + ' input:checked';
 
@@ -423,6 +439,7 @@ await run(async () => {
     await request(path, {method: 'PUT', version, body});
   })`);
   await startJob();
+  await returnFromFillup();
   await openServices();
   await postFiles();
   await phone();

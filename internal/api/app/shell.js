@@ -2,6 +2,10 @@ import {roles} from './format.js';
 import {discover, options} from './session.js';
 
 export const $ = selector => document.querySelector(selector);
+// Leave modified clicks and alternate mouse buttons to the browser.
+export const plainClick = event => !event.defaultPrevented && !event.button &&
+  !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
+
 const status = $('#status');
 const publicTitle = document.title;
 const lifetime = new AbortController();

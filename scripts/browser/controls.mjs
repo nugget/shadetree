@@ -5,7 +5,7 @@ export async function checkFillupTarget(expected) {
   await visible('#log-fillup[href]');
   const target = await evaluate(`(() => {
     const link = document.querySelector('#log-fillup');
-    link.addEventListener('click', event => event.preventDefault(), {once: true});
+    link.addEventListener('click', event => event.preventDefault(), {once: true, capture: true});
     link.click();
     return link.target || '_self';
   })()`);

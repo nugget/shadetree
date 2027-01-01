@@ -41,7 +41,8 @@ Only enable it if you can share the entire fleet with that audience.
   visits. Bookmark any lamp for its history. **Squawks** shows problem
   reports and driving restrictions. **Wheels** shows the installed set,
   when it went on and the mileage on its tires. Open a related service
-  to see the original visit. Select the vehicle name to return to the overview.
+  to see the original visit. Select the name in the vehicle banner to return
+  to the overview.
 - **Manage wheel sets.** Every vehicle starts with a set. Choose **Set up
   wheels** to fill in its layout. Choose [**Swap wheels**](docs/install.md#managing-wheel-sets)
   to switch from street to track wheels in one step. The outgoing set

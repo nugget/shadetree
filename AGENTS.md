@@ -359,7 +359,8 @@ commit messages, pull requests, issues, and release notes.
   and join reminders by schedule ID. Share the vehicle banner and lamp
   panel across vehicle and work pages. Measure the panel only when visible.
   Rebalance the lamps when the shared label preference changes.
-  Keep the vehicle name linked to the overview and lamps linked to their
+  Keep the header picker a single button, including the vehicle name.
+  Link the vehicle name in the banner to the overview and lamps to their
   own views. Use service names for custom lamp links and service IDs for
   their credit queries.
   Keep service reminder rows in lamp views and **All services**.

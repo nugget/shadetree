@@ -280,9 +280,9 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     const link = event.target.closest('a');
     if (!link || event.button || event.ctrlKey || event.shiftKey || event.metaKey || event.altKey) return;
     event.preventDefault();
-    navigate(link.href, link.classList.contains('home-link'));
+    navigate(link.href, link === home);
   }
-  for (const target of [panel, home, $('.vehicle-home'), configuration, files, all, $('#hold')]) target.onclick = follow;
+  for (const target of [panel, home, configuration, files, all, $('#hold')]) target.onclick = follow;
   if (view.open_work_count > 1) $('#open-work').onclick = follow;
   window.addEventListener('popstate', () => showSelection(), {signal: pageSignal});
 

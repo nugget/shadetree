@@ -24,14 +24,6 @@
   }
   .vehicle-actions :is(button, .button):hover { background: var(--lamp-divider); }
   .vehicle-actions .button { gap: .3rem; }
-  .workspace:has(.vehicle-home) { position: relative; }
-  .vehicle-home {
-    position: absolute; z-index: 1; inset-block: 0; right: var(--touch);
-    left: calc(var(--menu-edge) + 1px + var(--tight) + var(--menu-indent) + var(--thumb-size, 2.25rem) + var(--menu-gap));
-    display: flex; align-items: center; font-weight: var(--strong);
-  }
-  .vehicle-home:focus-visible { outline-offset: -4px; }
-  .vehicle-home:has(+ .switcher .preview) { visibility: hidden; }
   .home-link { color: inherit; text-decoration: none; }
   .home-link:hover { text-decoration: underline; }
   .banner-title { gap: .25rem 1.25rem; }
@@ -251,7 +243,6 @@
   }
   @media (max-width: 46rem) {
     .vehicle-activity { grid-template-columns: 1fr; }
-    .vehicle-home { font-size: var(--small); }
   }
   @media (max-width: 36rem) {
     main:has(.vehicle-page) { padding-top: var(--tight); }

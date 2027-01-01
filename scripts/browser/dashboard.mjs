@@ -35,7 +35,7 @@ async function checkInitialReminders() {
   await until('document.querySelector("#all-services").hidden', 'service list hidden after load failure');
   await click('#configuration-link');
   await text('#subject', 'Keep this note');
-  await click('.vehicle-home');
+  await click('#vehicle');
   await visible('.recent');
   await click('#service-status + button');
   await click('#all-services');
@@ -68,14 +68,17 @@ async function checkBannerPosition(url) {
   await visible(oil + '[aria-current=page]');
   await text('.credits', 'Replaced filter');
   await check('Opening a lamp directly');
-  for (const link of ['.vehicle-home', '#vehicle']) {
-    await click(link);
-    await visible('#overview:focus');
-    await check('Returning through ' + link);
-    await click(oil);
-    await visible('#service-title:focus');
-    await check('Selecting oil');
-  }
+  await click('#switcher #context');
+  await visible('#picker:popover-open');
+  await press('Escape', 27);
+  await visible(oil + '[aria-current=page]');
+  await check('Opening the picker from the vehicle name');
+  await click('#vehicle');
+  await visible('#overview:focus');
+  await check('Returning through the vehicle banner');
+  await click(oil);
+  await visible('#service-title:focus');
+  await check('Selecting oil');
   await click('#back-to-overview');
   await visible(oil + ':focus');
   await check('Returning from oil');
@@ -179,7 +182,7 @@ async function checkSquawkLamp() {
   }
   await checkPage('active squawk detail');
   await click('#squawks summary');
-  await click('.vehicle-home');
+  await click('#vehicle');
   await visible('.recent');
 }
 
@@ -220,7 +223,7 @@ async function checkVehiclePages() {
   await text('#subject', 'No completed services');
   await evaluate('history.forward()');
   await text('#subject', 'Winter service');
-  await click('.vehicle-home');
+  await click('#vehicle');
   await visible('.recent');
   if (await evaluate(`location.hash || document.querySelector('#note textarea').value !== 'Keep this draft'`)) {
     throw new Error('Returning from a lamp lost the vehicle overview or draft');
@@ -681,13 +684,16 @@ await run(async () => {
   await touch('touchStart', '#configuration-link');
   await touch('touchEnd');
   await text('#subject', 'Keep this note');
-  await touch('touchStart', '.vehicle-home');
-  await touch('touchEnd');
-  await visible('.recent');
-  await touch('touchStart', '#switcher .icon');
+  await touch('touchStart', '#switcher #context');
   await touch('touchEnd');
   await visible('#picker:popover-open');
-  await press('Escape', 27);
+  await touch('touchStart', '#switcher .icon');
+  await touch('touchEnd');
+  await until('!document.querySelector("#picker:popover-open")', 'picker closed by the arrow');
+  await visible('#configuration-link[aria-current=page]');
+  await touch('touchStart', '#vehicle');
+  await touch('touchEnd');
+  await visible('.recent');
   await checkPhoneService();
   await touch('touchStart', '#look-ahead');
   await touch('touchEnd');

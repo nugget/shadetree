@@ -858,8 +858,9 @@ It counts each completed visit once after summing its `work_costs` rows.
 The final row without a currency counts records missing an amount or
 currency. A missing category has no known total. Zero remains explicit.
 
-On `/app/vehicle/{id}`, the name in the header and banner opens the
-overview. The banner links to `#configuration` and each lamp links to
+The entire header picker, including the vehicle name, opens the vehicle
+list. On `/app/vehicle/{id}`, the name in the banner opens the overview.
+The banner links to `#configuration` and each lamp links to
 `#lamp={slug}`. Built-in lamps use their symbol keys. A custom lamp uses
 the lowercased words in the service name joined by underscores, or
 `custom` if there are no words. If names on the panel collide with

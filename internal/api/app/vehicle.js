@@ -69,13 +69,6 @@ start(async (user, preferences) => {
   const home = $('#vehicle');
   home.textContent = data.display_name;
   home.href = location.pathname;
-  const link = element('a', null, 'vehicle-home home-link');
-  link.href = home.href;
-  link.title = data.display_name + ' overview';
-  link.append($('#context'));
-  const picker = $('#switcher');
-  picker.querySelector('.sr-only').textContent += data.display_name;
-  picker.before(link);
   vehicleBanner(data);
   $('#active-squawks').style.setProperty('--vehicle-color', data.display_color || '');
   $('#schedule-link').href = location.pathname + '/schedule';

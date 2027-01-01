@@ -538,8 +538,8 @@ installation dates are assumed.
 ### Workshop dashboard
 
 Open the workshop's HTTPS address at `/` with JavaScript enabled.
-Select the arrow in the upper left to switch vehicles. On the vehicle
-page, the name beside it takes you back to that vehicle's overview.
+Select the thumbnail, name or arrow in the upper left to switch vehicles.
+The vehicle name in the instrument panel opens that vehicle's overview.
 The workshop mark in the picker represents **All vehicles**. The centered
 workshop name opens the fleet and uses the short name on narrow screens.
 The picker follows your saved order. Use **Retired vehicles** on the fleet
@@ -659,11 +659,11 @@ and choose **Retry measurement**. Discarding a retry leaves any saved
 reading or new measurement type in the archive.
 
 Select any lamp, even a dark one, for its own page. Choose another lamp to
-switch topics. Select the vehicle name or **Overview** to return. You can
-bookmark a lamp or use the browser's Back button. A custom lamp's link
-uses the service name, such as `#lamp=spark_plug_replacement`. Shadetree
-numbers matching names on the same panel. Check your bookmarks after
-renaming a service or changing which lamps share a name.
+switch topics. Select the name in the vehicle banner or **Overview** to
+return. You can bookmark a lamp or use the browser's Back button. A custom
+lamp's link uses the service name, such as `#lamp=spark_plug_replacement`.
+Shadetree numbers matching names on the same panel. Check your bookmarks
+after renaming a service or changing which lamps share a name.
 
 - **Work** lists open jobs and recent visits. Check for an open job before
   choosing **Start work**. Members and administrators can describe either
@@ -966,7 +966,8 @@ else edited the profile, copy your changes before reloading to review theirs.
 
 On the vehicle overview, choose **Files** beside **View timeline** to
 browse all attachments. This includes files attached directly to the
-vehicle without a dated record. Select the vehicle name to return.
+vehicle without a dated record. Select the name in the vehicle banner to
+return.
 
 Select a file name or thumbnail to open its own page. The picker selects
 the vehicle if the file appears in exactly one vehicle's history. Otherwise

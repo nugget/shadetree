@@ -57,6 +57,7 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 		"/app/vehicle/{id}/wheel-sets/{setID}/edit": s.appPage("app/wheel-set-edit.html"),
 
 		"/api/v1/auth/auth.js":        browserAsset("signin/auth.js", "text/javascript"),
+		"/app/shadetree.png":          static("image/png", string(site.Logomark.Default())),
 		"/app/exifr.js":               browserAsset("exifr/lite.esm.js", "text/javascript"),
 		"/app/exifr/LICENSE":          browserAsset("exifr/LICENSE", "text/plain; charset=utf-8"),
 		"/app/maplibre-gl.mjs":        s.compressedScript(mapLibrary, referencePolicy),

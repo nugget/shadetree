@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/nugget/shadetree/internal/passkey"
+	"github.com/nugget/shadetree/internal/site"
 	"github.com/nugget/shadetree/internal/store"
 )
 
@@ -43,6 +45,12 @@ func TestBrowserPages(t *testing.T) {
 		}
 		if !strings.HasPrefix(h.Get("Content-Type"), "text/html") {
 			checkAssetCache(t, b.h, path, "", rec)
+		}
+		if path == "/app/shadetree.png" {
+			if h.Get("Content-Type") != "image/png" || !bytes.Equal(rec.Body.Bytes(), site.Logomark.Default()) {
+				t.Fatal("expected the bundled Shadetree icon")
+			}
+			continue
 		}
 		if strings.HasSuffix(path, ".mjs") {
 			want := "f99eb3be858d8282bb7d02c7b5523e733b5a1dbd2ed9fcd80ca0439d9ee2b2f5"

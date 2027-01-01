@@ -509,7 +509,9 @@ Each workshop form sends only the
 changed fields in its section with the version of the full settings record.
 
 Members and administrators can open **About Shadetree** at `/app/about`
-from the profile menu. `GET /api/v1/about` supplies the build and uptime.
+from the profile menu. The heading always shows the bundled Shadetree
+icon, even when the workshop uses its own artwork in the header.
+`GET /api/v1/about` supplies the build and uptime.
 Shadetree derives the release link from the tag in the build version
 and the source address without contacting the forge.
 

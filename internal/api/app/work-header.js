@@ -1,42 +1,44 @@
 import {calendar, meter, money, quantity} from './format.js';
 import {onSave} from './forms.js';
-import {lampControl, lampPanel} from './lamp-panel.js';
+import {squawkState, workLamps} from './indicators.js';
+import {lampPanel} from './lamp-panel.js';
 import {measurementEditor} from './measurement.js';
 import {field} from './records.js';
 import {$, canEdit, element, Notice, read, sectionLoader, setStatus} from './shell.js';
 import {vehicleBanner} from './vehicles.js';
 import {visitEdit, workServices, workSnapshot} from './work-services.js';
 
-const sections = {job: 'This job', journal: 'Activity', photos: 'Photos & files', odometer: 'Measurements', squawk: 'Squawks'};
-
 function navigation() {
-  const panel = $('#lamps');
-  const renderLamps = lampPanel(panel);
+  const panel = lampPanel($('#lamps'), activate);
+  const lamps = workLamps();
+  const activity = lamps.find(item => item.key === 'journal');
   const filters = new URLSearchParams(location.hash.slice(1));
   const initial = filters.get('lamp');
   filters.delete('lamp');
   $('#work-timeline').href = $('#vehicle-link').href + '/timeline' + (filters.size ? '#' + filters : '');
   function select(current) {
-    for (const lamp of panel.children) {
-      const selected = lamp === current;
-      if (selected) lamp.setAttribute('aria-current', 'page');
-      else lamp.removeAttribute('aria-current');
-      $('#' + lamp.getAttribute('aria-controls')).hidden = !selected;
-    }
+    panel.select(current.key);
+    for (const lamp of lamps) $('#' + lamp.controls).hidden = lamp.key !== current.key;
   }
-  renderLamps(Object.entries(sections).map(([key, label]) => {
-    const lamp = lampControl('button', {key, label, icon: key === 'job' ? 'work' : key});
-    lamp.setAttribute('aria-controls', key === 'journal' ? 'activity' : key);
-    lamp.onclick = () => {
-      select(lamp);
-      // Keep the job's view alongside the timeline filters that led here.
-      const view = new URLSearchParams(filters);
-      if (key !== 'journal') view.set('lamp', key);
-      history.replaceState(null, '', location.pathname + (view.size ? '#' + view : ''));
-    };
-    return lamp;
-  }));
-  select([...panel.children].find(lamp => lamp.dataset.key === initial) || $('#lamps [data-key=journal]'));
+  function activate(lamp) {
+    select(lamp);
+    // Keep the job's view alongside the timeline filters that led here.
+    const view = new URLSearchParams(filters);
+    if (lamp.key !== activity.key) view.set('lamp', lamp.key);
+    history.replaceState(null, '', location.pathname + (view.size ? '#' + view : ''));
+  }
+  panel.render(lamps);
+  select(lamps.find(item => item.key === initial) || activity);
+  let state = 'idle';
+  return {
+    showActivity: () => activate(activity),
+    showSquawks(reports, offset) {
+      const next = squawkState(reports, offset ? state : undefined);
+      if (state === next) return;
+      state = next;
+      panel.render(workLamps(state));
+    }
+  };
 }
 
 function phase(job) {
@@ -147,7 +149,7 @@ function completion(path, record, readings, refresh) {
 export function workHeader(vehicle, role, id, record, saved) {
   const path = 'work-records/' + id;
   vehicleBanner(vehicle);
-  navigation();
+  const sections = navigation();
   const readings = {};
   const serviceRefresh = workServices(path, record, role, lock);
   const finish = $('#complete-work');
@@ -217,4 +219,5 @@ export function workHeader(vehicle, role, id, record, saved) {
   phase(record.data);
   lock(null, true);
   reload();
+  return sections;
 }

@@ -779,6 +779,11 @@ The page opens on **Activity**. Switch between the lamps to see job
 details, files, measurements and linked squawks. **This job** includes
 the provider, technicians, services, notes, wheel work and bill when available.
 
+On a job, **Squawks** shows the strongest warning among the linked
+reports loaded so far. A driving restriction keeps the lamp red even
+after the report closes. Select the vehicle name to check all active
+restrictions on the vehicle.
+
 Record **Odometer in** when the vehicle arrives if you know the mileage.
 Choose **Complete work** when you’re ready to close the job. If you
 haven’t recorded **Odometer out**, enter it now. Choose **Same as in**

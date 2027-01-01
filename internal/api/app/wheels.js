@@ -1,5 +1,6 @@
 import {directory, measurementData, readingResult} from './activity.js';
 import {calendar, meter, quantity} from './format.js';
+import {wheelsLamp} from './indicators.js';
 import {attachment, fileThumbnails} from './media.js';
 import {pagedList} from './records.js';
 import {$, element, read, sectionLoader} from './shell.js';
@@ -309,8 +310,8 @@ export function fitment(container, vehicle, unit, configuration, editor) {
     section.replaceChildren();
     if (configuration) {
       const heading = element('div', null, 'row');
-      const link = element('a', 'Wheels and Tires');
-      link.href = '#lamp=wheels';
+      const link = element('a', wheelsLamp.heading);
+      link.href = wheelsLamp.href;
       heading.append(element('h3', 'Currently fitted'), link);
       section.append(heading);
     }

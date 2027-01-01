@@ -76,29 +76,26 @@ function configuration(container, id) {
 
 // Each load owns nodes inside this visit to a lamp. A late reply can
 // finish in the detached section without replacing the next lamp's data.
-export function instrument(container, vehicle, view, key, editor) {
+export function instrument(container, vehicle, view, selection, editor) {
   const id = vehicle.id;
   const body = element('div', null, 'stack timeline-page');
   container.append(body);
-  if (key === 'configuration') {
+  if (selection.key === 'configuration') {
     configuration(body, id);
     fitment(body, vehicle, view.unit || vehicle.odometer_unit || 'mi', true);
-  } else if (key === 'registration') {
+    return;
+  }
+  if (selection.key === 'registration') {
     if (view.current_expires_on) body.append(element('p', 'Current coverage ends ' + calendar(view.current_expires_on)));
     if (view.remind_on) body.append(element('p', 'Reminder set for ' + calendar(view.remind_on)));
-    recent(body, id, 'registration', 'Registration terms');
-  } else if (key === 'work') {
-    recent(body, id, 'work', 'Recent visits');
-  } else if (key === 'squawk') {
-    recent(body, id, 'squawk', 'Report history');
-  } else {
-    if (key === 'tires') {
-      body.classList.add('wheel-page');
-      fitment(body, vehicle, view.unit || vehicle.odometer_unit || 'mi', false, editor);
-      const changes = element('section', null, 'stack wheel-changes');
-      body.append(changes);
-      recent(changes, id, 'wheels', 'Wheel changes');
-    }
-    relatedServices(body, id, key);
   }
+  let history = body;
+  if (selection.equipment) {
+    body.classList.add('wheel-page');
+    fitment(body, vehicle, view.unit || vehicle.odometer_unit || 'mi', false, editor);
+    history = element('section', null, 'stack wheel-changes');
+    body.append(history);
+  }
+  if (selection.history) recent(history, id, selection.history.kind, selection.history.label);
+  if (selection.rules) relatedServices(body, id, selection.key);
 }

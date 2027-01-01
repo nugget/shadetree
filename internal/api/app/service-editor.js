@@ -1,5 +1,6 @@
 import {imagePicker} from './image.js';
-import {labels, symbol} from './indicators.js';
+import {labels} from './indicators.js';
+import {symbol} from './lamp-panel.js';
 import {$, creator, element, Notice, pageSignal, read, request} from './shell.js';
 
 // The preview and the upload share one crop. For opaque artwork, match

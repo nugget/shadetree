@@ -302,8 +302,10 @@ async function checkProjection() {
   if (await evaluate('document.querySelector("#distance").valueAsNumber !== 2500')) throw new Error('Lost projection distance');
   await click('#back-to-overview');
   await visible(battery + '[data-state=unknown][aria-label*="Check history at projection"] .lamp-mark');
+  await text(battery + ' .lamp-mark', '?');
   await text('#meter', '12,000 mi');
-  await visible('.compact ' + brakes + '[data-state=future] .lamp-mark');
+  await visible('.compact a' + brakes + '[href="#lamp=brakes"][aria-controls=reminders][data-state=future] .lamp-mark');
+  await text(brakes + '[aria-label="Brakes · Coming due"][title="Brakes · Coming due"] .lamp-mark', '+');
   await visible(plate + '[data-state=soon]');
   await visible(squawk + '[data-state=hold]');
   await checkPage('look ahead');
@@ -314,10 +316,10 @@ async function checkProjection() {
   await click('#end-projection');
   await visible('#look-ahead:focus[aria-expanded=false]');
   await text('#projection-point', today);
-  await visible(brakes + '[data-state=upcoming]');
-  await visible(battery + '[data-state=upcoming]');
+  await visible(brakes + '[data-state=upcoming][aria-label="Brakes · Upcoming"][title="Brakes · Upcoming"]');
+  await visible(battery + '[data-state=upcoming][aria-label="Battery · Upcoming"]');
   await evaluate('window.releaseRequest(); new Promise(resolve => requestAnimationFrame(() => resolve(true)))');
-  if (await evaluate('!!document.querySelector("#service-status.error, .lamp[data-state=future]")')) {
+  if (await evaluate('!!document.querySelector("#service-status.error, .lamp[data-state=future], .lamp[data-state=upcoming] .lamp-mark")')) {
     throw new Error('Stale projection survived return to today');
   }
   await click('#look-ahead');

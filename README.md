@@ -81,17 +81,18 @@ Only enable it if you can share the entire fleet with that audience.
   on the same job. Record the outgoing mileage and confirm the
   completion date. Only completed work counts toward reminders.
 - **Take measurements.** Record the odometer, brake pad thickness,
-  tire pressure, tire hardness or brake fluid test results. Start from
+  tire checks or brake fluid test results. Start from
   the vehicle for a spot check or from a job to keep the results with
   the work. **Measure** and **Fillup** start at the time you open
   them. Tap the pencil to correct it or record just the date.
   Tap **mi** or **km** beside a distance to match the display. Set
   a personal default for vehicles without an odometer unit. You can
   also add your own measurement types.
-- **Check tire pressures.** Save the manufacturer’s recommended cold
-  pressures from the door jamb label or owner’s manual. **Measure**
-  shows the front and rear recommendations in your gauge’s unit while
-  you record all four readings.
+- **Check tires.** Pressure, hardness and tread depth use the wheel
+  positions saved for the vehicle. A motorcycle has front and rear
+  readings. A dually has separate inner and outer rear readings on
+  each side. Save the recommended cold pressures from the door jamb
+  label or owner’s manual to see them in your gauge’s unit as you work.
 - **Check DEF range.** Record a diesel exhaust fluid warning in
   **Measure**. Add the odometer from the same display to see the
   estimated limit. You can also attach a photo.

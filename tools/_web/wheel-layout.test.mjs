@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {axle, axleRows, destinations, equipmentGroups, layoutOf, layouts, rimSize, tireMileage, wheelMileage} from '../../internal/api/app/wheel-layout.js';
+import {
+  axle, axleRows, destinations, equipmentGroups, layoutNames, layoutOf, layouts, rimSize, tireMileage, tirePositions, wheelMileage
+} from '../../internal/api/app/wheel-layout.js';
 
 test('positions identify a layout even after a rotation', () => {
   for (const [name, positions] of Object.entries(layouts)) {
@@ -20,6 +22,34 @@ test('positions identify a layout even after a rotation', () => {
     {positions: custom, reuse: false});
   const wheels = ['front', 'rear', 'rear'].map(last_position => ({last_position}));
   assert.deepEqual(destinations(wheels, custom.map(position => ({position}))), {positions: custom, reuse: false});
+});
+
+test('tire checks follow installed positions across sets and omit stored spares', () => {
+  const sets = [{wheel_set_id: 'road'}];
+  assert.deepEqual(Object.keys(layoutNames).sort(), Object.keys(layouts).sort());
+  for (const positions of Object.values(layouts)) {
+    const wheels = positions.toReversed().map((position, i) => ({position, wheel_set_id: i ? 'road' : 'loan'}));
+    wheels.push({wheel_set_id: 'road', preferred_position: 'spare'});
+    assert.deepEqual(tirePositions({sets, wheels}), positions);
+  }
+  const custom = ['front', 'rear', 'sidecar'];
+  assert.deepEqual(tirePositions({sets, wheels: custom.map(position => ({position}))}), custom);
+});
+
+test('unfitted tire checks use only unambiguous saved positions from owned sets in storage', () => {
+  const sets = ['road', 'track', 'away'].map(wheel_set_id => ({wheel_set_id}));
+  const positions = wheels => tirePositions({sets, wheels});
+  const road = layouts.bike.map(preferred_position => ({wheel_set_id: 'road', preferred_position}));
+  const track = layouts.bike.toReversed().map(last_position => ({wheel_set_id: 'track', last_position, preferred_position: 'spare'}));
+  const car = id => layouts.car.map(preferred_position => ({wheel_set_id: id, preferred_position}));
+  const away = car('away');
+  away[0].elsewhere = true;
+  assert.deepEqual(positions(road), layouts.bike);
+  assert.deepEqual(positions([...road, ...track, ...away, ...car('loan')]), layouts.bike);
+  assert.deepEqual(positions([...road, ...car('track')]), []);
+  assert.deepEqual(positions([road[0], road[0]]), []);
+  assert.deepEqual(positions([road[0], {wheel_set_id: 'road'}]), []);
+  assert.deepEqual(positions([]), []);
 });
 
 test('a spare, a split set and a wheel elsewhere never become a complete stored set', () => {

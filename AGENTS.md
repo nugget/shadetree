@@ -431,11 +431,15 @@ commit messages, pull requests, issues, and release notes.
   Share measurement entry between the vehicle and work pages. Keep new
   metric and set receipts separate. Save a new job odometer reading and
   its empty checkpoint together. Check the visit ETag after receipt lookup.
-  Require four positions for browser pad thickness and tire pressure
-  checks. Keep recommended cold pressures, their unit and source on the
-  vehicle profile. Preserve decimal scale across profile edits. Convert
-  recommendations only for display and never prefill gauge readings.
-  Reuse active metric IDs across pad depth and thickness labels.
+  Require four positions for brake pad thickness. Share the wheel layout
+  and reading grid across tire pressure, durometer and tread depth.
+  Use fitted positions first. Require every selected position for pressure
+  and allow spot checks for hardness and depth. Preserve readings by
+  position when changing layouts. Keep recommended cold pressures, their
+  unit and source on the vehicle profile. Preserve decimal scale across
+  profile edits. Convert recommendations only for display and never
+  prefill gauge readings. Reuse active metric IDs across pad depth and
+  thickness labels and across tread depth labels.
   Keep oil analysis entry in the API and retain lab results in history.
   Keep retired metric definitions readable. Keep each saved set small
   enough to PUT the individual GET response with all assigned IDs.

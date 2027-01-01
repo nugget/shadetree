@@ -10,9 +10,10 @@ export function pressureIn(value, from, to) {
 // Match only named workshop checks. In particular, a lab's copper result
 // and a brake fluid test are different observations even with the same unit.
 const checks = [
-  {key: 'pads', name: 'Brake pad thickness', aliases: ['Brake pad depth', 'Pad thickness', 'Remaining pad thickness'], unit: 'mm', four: true},
-  {key: 'pressure', name: 'Tire pressure', unit: 'psi', four: true},
-  {key: 'durometer', name: 'Tire durometer', aliases: ['Durometer', 'Tire hardness'], unit: 'Shore A'},
+  {key: 'pads', name: 'Brake pad thickness', aliases: ['Brake pad depth', 'Pad thickness', 'Remaining pad thickness'], unit: 'mm', complete: true},
+  {key: 'pressure', name: 'Tire pressure', tire: true, complete: true},
+  {key: 'durometer', name: 'Tire durometer', aliases: ['Durometer', 'Tire hardness'], tire: true, unit: 'Shore A'},
+  {key: 'tread', name: 'Tire tread depth', aliases: ['Tread depth'], tire: true},
   {key: 'moisture', name: 'Brake fluid moisture', aliases: ['Brake fluid water content', 'Brake fluid moisture content'], unit: '%', fluid: true},
   {key: 'copper', name: 'Brake fluid copper', aliases: ['Brake fluid copper content'], unit: 'ppm', fluid: true}
 ];

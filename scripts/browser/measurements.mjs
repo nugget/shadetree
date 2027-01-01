@@ -1,5 +1,5 @@
 import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, origin, phone, press, run, selector,
-  text, touch, visible, waitForTab, withTab} from './driver.mjs';
+  text, touch, until, visible, waitForTab, withTab} from './driver.mjs';
 
 async function choose(css, label) {
   await visible(css);
@@ -101,8 +101,8 @@ async function vehicleReadings() {
 
 async function fourWheels(name) {
   await open(name);
-  await visible('#corner-readings');
-  if (!await evaluate(`document.querySelector('#measurement-layout').matches(':disabled') &&
+  await visible('#wheel-readings');
+  if (!await evaluate(`!document.querySelector('#measurement-layout:not(:disabled) option[value=single]') &&
     document.querySelectorAll('#wheel-values input:required').length === 4 &&
     !document.querySelector('#one-reading').getClientRects().length`)) {
     throw new Error(name + ' allowed a partial check');
@@ -113,7 +113,7 @@ async function pressureCheck() {
   await fourWheels('Tire pressure');
   await text('#pressure-heading', 'Add recommended cold pressures');
   await click('#measurement-pressure [value=bar]');
-  await input('[name=left_front]', '2.20');
+  await input('[data-position=left_front]', '2.20');
   const original = await timestamp();
   await click('#edit-pressures');
   const tab = await waitForTab(url => url.endsWith('/edit#tire-pressures'), 'tire pressure editor');
@@ -147,13 +147,41 @@ async function pressureCheck() {
     throw new Error('Setting recommended pressures changed the open observation or filled a reading');
   }
   await checkPage('tire pressure with converted recommendations');
-  await fill('[name=right_front]', '2.30');
-  await fill('[name=left_rear]', '2.40');
+  await fill('[data-position=right_front]', '2.30');
+  await fill('[data-position=left_rear]', '2.40');
   await click('#save-measurement');
-  await visible('[name=right_rear]:invalid');
-  await fill('[name=right_rear]', '2.40');
+  await visible('[data-position=right_rear]:invalid');
+  await fill('[data-position=right_rear]', '2.40');
   await click('#save-measurement');
   await text('#measurement-saved', 'Tire pressure');
+}
+
+async function treadCheck() {
+  await evaluate(interceptOnce('/wheel-equipment'));
+  await open('Tire tread depth');
+  await text('#wheel-status', 'Could not check');
+  await evaluate(interceptOnce('/wheel-equipment', {hold: true, fail: false}));
+  await click('button[aria-label="Retry wheel positions"]');
+  await choose('#measurement-layout', '6 · Dually');
+  await click('#measurement-tread [value="32nds"]');
+  await input('[data-position=right_front]', '7.00');
+  await input('[data-position=left_rear_inner]', '0');
+  await evaluate('window.releaseRequest()');
+  await until('!document.querySelector("#wheel-status").textContent', 'wheel lookup');
+  await choose('#measurement-layout', '4 · Car');
+  if (!await evaluate(`document.querySelector('[data-position=right_front]').value === '7.00' &&
+    !document.querySelector('[data-position=left_rear]').value`)) throw new Error('Reassigned a tread reading');
+  await choose('#measurement-layout', '6 · Dually');
+  await input('#measurement-point', 'Center');
+  await click('#save-measurement');
+  await text('#measurement-saved', 'Tire tread depth');
+  if (!await evaluate(`import('/app/activity.js').then(async ({measurementData}) => {
+    const vehicle = location.pathname.split('/').pop();
+    const {measurement_sets: sets} = await measurementData('vehicles/' + vehicle + '/measurement-sets');
+    return sets.some(({readings}) => readings.length === 2 && readings.every(r => r.unit === '32nds' && r.point === 'Center') &&
+      readings.some(r => r.position === 'right_front' && r.value === '7.00') &&
+      readings.some(r => r.position === 'left_rear_inner' && r.value === '0'));
+  })`)) throw new Error('Lost manual layout, tread depth units or point');
 }
 
 async function shopChecks() {
@@ -172,12 +200,12 @@ async function shopChecks() {
   if (await evaluate(`/Engine Oil|Brake pad depth/i.test(document.querySelector('#measurement-kind').textContent)`)) {
     throw new Error('Lab panel or duplicate pad choice in measurement form');
   }
-  await fill('[name=left_front]', '0');
-  await fill('[name=right_front]', '8.050');
-  await fill('[name=left_rear]', '7');
+  await fill('[data-position=left_front]', '0');
+  await fill('[data-position=right_front]', '8.050');
+  await fill('[data-position=left_rear]', '7');
   await click('#save-measurement');
-  await visible('[name=right_rear]:invalid');
-  await fill('[name=right_rear]', '6');
+  await visible('[data-position=right_rear]:invalid');
+  await fill('[data-position=right_rear]', '6');
   await fill('#measurement-point', 'Outer');
   await fill('#measurement-notes', 'All four pads');
   await click('#save-measurement');
@@ -186,13 +214,15 @@ async function shopChecks() {
   await text('#recent-activity', 'All four pads');
 
   await pressureCheck();
+  await treadCheck();
 
   await open('Tire durometer');
+  await visible('[data-position=right_front]');
   if (await evaluate(selector('#pressure-reference') + '.getClientRects().length')) throw new Error('Pressure reference leaked');
-  await fill('[name=right_front]', '101');
+  await fill('[data-position=right_front]', '101');
   await click('#save-measurement');
   await text('#measurement-status', 'between 0 and 100');
-  await fill('[name=right_front]', '61');
+  await fill('[data-position=right_front]', '61');
   await interruptedSave('/metrics');
   await text('#measurement-saved', 'Tire durometer');
   if (!await evaluate(`import('/app/activity.js').then(async ({measurementData}) => {
@@ -272,13 +302,14 @@ async function jobReadings() {
   await evaluate(interceptOnce('/api/v1/vehicles/'));
   await choose('#measurement-kind', 'Tire pressure');
   await text('#pressure-status', 'Could not check');
-  await input('[name=left_rear]', '35');
+  await visible('[data-position=left_rear]');
+  await input('[data-position=left_rear]', '35');
   await click('button[aria-label="Retry recommended tire pressures"]');
   await text('#pressure-values', '36 psi');
   await touch('touchStart', '#measurement-pressure [value=kPa]');
   await touch('touchEnd');
   await text('#pressure-values', '≈ 248.2 kPa');
-  if (await evaluate(selector('[name=left_rear]') + '.value') !== '35') throw new Error('Retry replaced a reading');
+  if (await evaluate(selector('[data-position=left_rear]') + '.value') !== '35') throw new Error('Retry replaced a reading');
   await checkPage('job tire pressure on phone');
   if (!await evaluate(`document.querySelector('#save-measurement').getBoundingClientRect().bottom <=
     document.querySelector('#measurement-editor').getBoundingClientRect().bottom`)) {

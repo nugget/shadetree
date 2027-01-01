@@ -166,7 +166,7 @@
       <p id="measurement-guidance" class="muted" hidden></p>
       <label>What did you measure?<select id="measurement-kind" required></select></label>
       <fieldset class="measurement-pair" id="new-metric" hidden>
-        <label>Name<input id="metric-name" placeholder="Tire tread depth" required></label>
+        <label>Name<input id="metric-name" placeholder="Rotor thickness" required></label>
         <label>Result<select id="metric-kind"><option value="numeric">Number</option><option value="boolean">Yes or no</option></select></label>
       </fieldset>
       <small id="new-metric-hint" hidden>Saving adds this measurement type to the workshop catalog.</small>
@@ -219,17 +219,19 @@
           </div>
         </fieldset>
         <fieldset class="stack" id="measure-numeric">
-          <fieldset class="measurement-pair" id="reading-options">
-            <label>Readings<select id="measurement-layout">
-              <option value="single">Single reading</option><option value="corners">By wheel</option>
-            </select></label>
-            <label>Unit<input id="measurement-unit" placeholder="mm, psi, °C…" required></label>
+          <fieldset class="measurement-pair reading-options" id="reading-options">
+            <select id="measurement-layout" aria-label="Reading layout" required></select>
+            <input id="measurement-unit" aria-label="Unit" placeholder="Unit (mm, psi, °C…)" required>
+            {{template "pressure-units" "measurement-pressure"}}
+            <fieldset class="segments" id="measurement-tread" hidden>
+              <legend class="sr-only">Tread depth unit</legend>
+              <label><input type="radio" name="measurement-tread" value="mm" checked>mm</label>
+              <label><input type="radio" name="measurement-tread" value="32nds" aria-label="32nds of an inch">32nds</label>
+            </fieldset>
+            <span id="measurement-fixed-unit" hidden></span>
+            <div class="layout-feedback" id="wheel-feedback"><p id="wheel-status" role="status"></p></div>
           </fieldset>
-          <fieldset class="stack pressure-check" id="pressure-unit" hidden>
-            <div class="row">
-              <span>Gauge unit</span>
-              {{template "pressure-units" "measurement-pressure"}}
-            </div>
+          <fieldset class="stack pressure-check" id="pressure-check" hidden>
             <p id="pressure-status" role="status"></p>
             <div class="cold-pressures" id="pressure-reference" hidden>
               <a id="edit-pressures" class="row" target="_blank" rel="noopener">
@@ -246,14 +248,9 @@
             </select></label>
             <label><span id="measurement-label">Value</span><input inputmode="decimal" id="measurement-value" required></label>
           </fieldset>
-          <fieldset class="stack" id="corner-readings" hidden>
-            <small id="corner-hint"></small>
-            <div class="measurement-pair" id="wheel-values">
-              <label>Left front<input name="left_front" inputmode="decimal"></label>
-              <label>Right front<input name="right_front" inputmode="decimal"></label>
-              <label>Left rear<input name="left_rear" inputmode="decimal"></label>
-              <label>Right rear<input name="right_rear" inputmode="decimal"></label>
-            </div>
+          <fieldset class="stack" id="wheel-readings" hidden>
+            <small id="wheel-hint"></small>
+            <div class="measurement-pair" id="wheel-values"></div>
             <fieldset id="pad-gauge" hidden>
               <legend aria-live="polite">Gauge for <strong id="pad-position"></strong> (mm)</legend>
               <div class="gauge-sizes">

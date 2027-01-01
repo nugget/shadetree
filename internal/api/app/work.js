@@ -9,7 +9,7 @@ import {directory, measurementData, measurementReference, readingResult, recordR
 import {squawk} from './overview.js';
 import {fileLink, fileThumbnails} from './media.js';
 
-const id = location.pathname.split('/').pop();
+const id = location.pathname.split('/')[3];
 const path = 'work-records/' + id;
 const join = (...fields) => fields.filter(Boolean).join(' · ');
 
@@ -161,7 +161,7 @@ start(async (user, preferences, crew) => {
   const measurements = collection('#work-measurements', 'measurement-sets', 'measurement_sets', renderMeasurement, job);
   if (outcomes.size) {
     collection('#work-squawks', 'squawks', 'squawks', item => {
-      if (!outcomes.has(item.id)) throw new Notice('The linked squawks changed. Reload the visit.');
+      if (!outcomes.has(item.id)) throw new Notice('The linked squawks changed. Reload the work record.');
       return squawk(item, vehicle.id, outcomes.get(item.id));
     }, job, sections.showSquawks);
   } else {

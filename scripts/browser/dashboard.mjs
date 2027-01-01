@@ -12,7 +12,10 @@ const squawk = '.lamp[data-key=squawk]';
 async function checkOverview() {
   await visible('#active-squawks');
   await visible('.recent');
-  await visible('#all-services');
+  await visible('#all-services[href$="/services"]');
+  if (await evaluate(`location.href !== document.querySelector('h1 #vehicle').href || !!document.querySelector('#back-to-overview')`)) {
+    throw new Error('Vehicle overview lost its canonical path or retained the redundant breadcrumb');
+  }
   if (await evaluate(`document.querySelector('#reminders').childElementCount ||
     [...document.querySelectorAll('.service-selection, #cost-history, #logbook-history, #file-history, #write, #attach, .lamp[aria-current]')]
       .some(item => item.offsetHeight)`)) throw new Error('Overview retained a selected view or its controls');
@@ -45,8 +48,8 @@ async function checkInitialReminders() {
   await text('#service-title', 'All services');
   await text('#reminders', 'Battery check');
   await visible('#manage-services');
-  await click('#back-to-overview');
-  await visible('#all-services:focus');
+  await click('#vehicle');
+  await visible('#overview:focus');
   await checkOverview();
 }
 
@@ -67,7 +70,7 @@ async function checkBannerPosition(url) {
   }
   await navigate(origin + '/');
   await visible('#vehicles a');
-  await navigate(url + '#lamp=oil');
+  await navigate(url + '/oil');
   await visible(oil + '[aria-current=page]');
   await text('.credits', 'Replaced filter');
   await check('Opening a lamp directly');
@@ -82,8 +85,8 @@ async function checkBannerPosition(url) {
   await click(oil);
   await visible('#service-title:focus');
   await check('Selecting oil');
-  await click('#back-to-overview');
-  await visible(oil + ':focus');
+  await click('#vehicle');
+  await visible('#overview:focus');
   await check('Returning from oil');
 }
 
@@ -145,8 +148,10 @@ async function checkPrimary(folded = false) {
   if (!await evaluate(`(() => {
     const links = [...document.querySelectorAll('#primary-lamps > a[href]')];
     const labels = document.querySelector('#lamp-format').getAttribute('aria-pressed') === 'true';
+    const base = document.querySelector('#vehicle').href + '/';
     return links.map(link => link.dataset.key).join() === '${expected}' &&
-      links.every(link => link.title && link.getAttribute('aria-label') === link.title &&
+      links.every(link => link.href === base + (link.dataset.key === 'squawk' ? 'squawks' : link.dataset.key) &&
+        link.title && link.getAttribute('aria-label') === link.title &&
         !!link.querySelector('.lamp-name').offsetHeight === labels);
   })()`)) throw new Error('Incorrect primary lamp order or labels at ' + await evaluate('innerWidth'));
 }
@@ -244,8 +249,8 @@ async function checkVehiclePages() {
   await text('#costs', '2 records excluded');
   await visible('#costs a[href$="kind=work"]');
   await checkPage('recorded costs');
-  await click('#back-to-overview');
-  await visible('#costs-link:focus');
+  await click('#vehicle');
+  await visible('#overview:focus');
   await click('#costs-link');
   await visible('#cost-history');
   await click('#logbook-link');
@@ -263,7 +268,9 @@ async function checkVehiclePages() {
   }
   await text('#service-title', 'Vehicle details');
   await visible('#edit-vehicle[href]');
-  if (await evaluate('location.hash') !== '#details') throw new Error('Vehicle details link did not select its view');
+  if (!await evaluate(`location.href === document.querySelector('#vehicle').href + '/details'`)) {
+    throw new Error('Vehicle details link did not select its view');
+  }
   await text('#subject', 'Keep this note');
   await text('#subject', 'Model year');
   await checkPage('vehicle details');
@@ -274,9 +281,12 @@ async function checkVehiclePages() {
   await visible(squawk + '[data-state=hold]');
   await click(work + '[data-state=idle][aria-label="Work · None in progress"]');
   await visible(work + '[aria-current=page]');
+  await text('#subject h3', 'Recent work');
   await text('#subject', 'Winter service');
   await visible('#subject .activity-list a[href^="/app/work/"]');
   await evaluate('window.releaseRequest()');
+  await visible('#start-work[aria-label="Add work record"]');
+  await until('document.querySelector("#work-queue").hidden', 'empty work queue hidden');
   await checkPage('work lamp');
   if (await evaluate(`document.querySelector('.recent').offsetHeight ||
     document.querySelector('.overview-records').offsetHeight || document.querySelector('#subject .error')`)) {
@@ -289,15 +299,16 @@ async function checkVehiclePages() {
   await text('#subject', 'Winter service');
   await click('#vehicle');
   await visible('.recent');
-  if (await evaluate(`location.hash || document.querySelector('#note textarea').value !== 'Keep this draft'`)) {
+  if (await evaluate(`location.href !== document.querySelector('#vehicle').href ||
+    document.querySelector('#note textarea').value !== 'Keep this draft'`)) {
     throw new Error('Returning from a lamp lost the vehicle overview or draft');
   }
   await click('#logbook-link');
   await visible('#note textarea');
   await fill('#note textarea', '');
   await click('#write[aria-expanded=true]');
-  await click('#back-to-overview');
-  await visible('#logbook-link:focus');
+  await click('#vehicle');
+  await visible('#overview:focus');
 }
 
 async function checkProjection() {
@@ -318,6 +329,7 @@ async function checkProjection() {
   await visible(battery + '[data-state=upcoming]');
   await click(battery);
   await text('.service-row[open]', 'Within first interval');
+  if (await evaluate('!document.querySelector("#start-work").hidden')) throw new Error('Offered work for an upcoming reminder');
   await text('.service-row[open]', 'First interval ends at 13,000 mi');
   await evaluate('window.scrollTo(0, 0); document.querySelector(".lamp[data-key=oil]").focus()');
   await press('Enter', 13);
@@ -329,9 +341,10 @@ async function checkProjection() {
   await text('.credits', 'Replaced filter');
   await checkPage('credited oil service');
   await press('Tab', 9);
-  await visible('#back-to-overview:focus-visible');
+  await visible('#start-work:focus-visible[aria-label="Add work record"]');
+  await evaluate('document.querySelector("#vehicle").focus()');
   await press('Enter', 13);
-  await visible(oil + ':not([aria-current]):focus-visible');
+  await visible('#overview:focus-visible');
   await checkOverview();
   await visible('#lamps + .projection #look-ahead[aria-expanded=false][aria-label="Look ahead"]');
   await text('#projection-point', 'Today · ');
@@ -360,8 +373,11 @@ async function checkProjection() {
     throw new Error('Escape moved the dashboard or left Look ahead open');
   }
   await click(work);
-  await visible('#work-queue');
-  if (await evaluate('!document.querySelector("#start-work").hidden')) throw new Error('Offered to start work during projection');
+  await visible(work + '[aria-current=page]');
+  if (await evaluate('!document.querySelector("#start-work").hidden')) throw new Error('Offered work during projection');
+  await click(oil);
+  await visible(oil + '[aria-current=page][data-state=due]');
+  if (await evaluate('!document.querySelector("#start-work").hidden')) throw new Error('Offered oil service during projection');
   await click(battery);
   await text('.service-row[open]', 'Check history at projection');
   await text('#projection-point', '14,500 mi');
@@ -369,11 +385,11 @@ async function checkProjection() {
   await click('#look-ahead');
   await visible('#look-ahead[aria-expanded=true]');
   if (await evaluate('document.querySelector("#distance").valueAsNumber !== 2500')) throw new Error('Lost projection distance');
-  await click('#back-to-overview');
+  await click('#vehicle');
   await visible(battery + '[data-state=unknown][aria-label*="Check history at projection"] .lamp-mark');
   await text(battery + ' .lamp-mark', '?');
   await text('#meter', '12,000 mi');
-  await visible('.compact a' + brakes + '[href="#lamp=brakes"][aria-controls=reminders][data-state=future] .lamp-mark');
+  await visible('.compact a' + brakes + '[href$="/brakes"][aria-controls=reminders][data-state=future] .lamp-mark');
   await text(brakes + '[aria-label="Brakes · Coming due"][title="Brakes · Coming due"] .lamp-mark', '+');
   await visible(plate + '[data-state=soon]');
   await visible(squawk + '[data-state=hold]');
@@ -413,7 +429,7 @@ async function checkWheelServices() {
   // Neither service has a reminder or a matching wheel change. The shared
   // symbol places them together without using balancing as a mounting date.
   const visit = await evaluate(`import('/app/shell.js').then(async ({creator}) => {
-    const vehicle_id = location.pathname.split('/').pop();
+    const vehicle_id = location.pathname.split('/')[3];
     const service = creator('services');
     const mount = await service({name: 'Mount track tires', indicator: 'tires'});
     const balance = await service({name: 'Balance track wheels', indicator: 'tires'});
@@ -424,7 +440,7 @@ async function checkWheelServices() {
     await complete('2025-01-10', balance, 'All wheels');
     return complete('2025-02-01', mount, 'Front pair');
   })`);
-  await click('.lamp[data-key=tires][href="#lamp=wheels"]');
+  await click('.lamp[data-key=tires][href$="/wheels"]');
   await text('#subject .row:has(a[href$="kind=wheels"])', 'Wheel changes');
   await text('#subject .wheel-changes:has(.activity-list) ~ .related-services:last-child h3', 'Related services');
   await text('.credits .interval', '31 days');
@@ -447,13 +463,13 @@ async function checkChangedInterval() {
   await click('#all-services');
   await visible('.service-row');
   const recorded = await evaluate('document.querySelector("#reminders").textContent');
-  await click('#back-to-overview');
+  await click('#vehicle');
   await click('#look-ahead');
   await input('#distance', 2500);
   await text('#outlook', 'Brake inspection');
   // Simulate a second editor changing the interval without a new reading.
   await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
-    const id = location.pathname.split('/').pop();
+    const id = location.pathname.split('/')[3];
     const {data} = await read('vehicles/' + id + '/service-schedules');
     const path = 'service-schedules/' + data.schedules.find(s => s.source === 'owner').id;
     const rule = await read(path);
@@ -469,7 +485,7 @@ async function checkChangedInterval() {
   if (await evaluate('document.querySelector("#reminders").textContent') !== recorded) {
     throw new Error('Returning to today replaced the original reminders');
   }
-  await click('#back-to-overview');
+  await click('#vehicle');
   await navigate(await evaluate('location.href'));
   await visible('.lamp[data-key=oil][data-state=upcoming]');
 }
@@ -629,7 +645,7 @@ async function checkCustomLamp() {
   await checkFillupTarget('_self');
   await text('#reminders', '0 services due · 1 unknown');
   await text('#reminders', 'Track inspection');
-  await click('#back-to-overview');
+  await click('#vehicle');
   await checkLampRows(375, [4, 4], true);
   await checkUnknownLamp();
   await checkLampRows(950, [8]);
@@ -642,11 +658,11 @@ async function checkCustomLamp() {
   await checkPage('phone with a long custom service label');
   await checkLampRows(1280, [8]);
   await click('#lamp-format');
-  const fragment = '#lamp=track_inspection_and_brake_fluid_check';
-  await visible('.lamp[href="' + fragment + '"] .custom-symbol');
+  const custom = await evaluate('document.querySelector("#vehicle").pathname') + '/track_inspection_and_brake_fluid_check';
+  await visible('.lamp[href="' + custom + '"] .custom-symbol');
   const service = await evaluate('document.querySelector(".lamp:has(.custom-symbol)").dataset.key');
   await evaluate(`import('/app/shell.js').then(async ({creator}) => {
-    const vehicle_id = location.pathname.split('/').pop();
+    const vehicle_id = location.pathname.split('/')[3];
     for (const [completed_on, reading] of [['2025-03-01', 300], ['2025-04-01', 750]]) {
       const odometer_out_id = await creator('odometer-readings')({vehicle_id, observed_on: completed_on, reading, unit: 'mi'});
       await creator('work-records')({vehicle_id, completed_on, odometer_out_id, summary: 'Track check', provider_kind: 'in_house',
@@ -655,7 +671,7 @@ async function checkCustomLamp() {
   })`);
   await evaluate(interceptOnce('/service-credits?lamp=' + service));
   await click('.lamp:has(.custom-symbol)');
-  if (await evaluate('location.hash') !== fragment) throw new Error('Custom lamp lost its readable link');
+  if (await evaluate('location.href') !== origin + custom) throw new Error('Custom lamp lost its readable link');
   await visible('#subject .error + button');
   await click('#subject .error + button');
   await text('.credits .interval', '31 days · 450 mi');
@@ -665,6 +681,11 @@ async function checkCustomLamp() {
   await navigate(origin + '/');
   await visible('#vehicles a');
   await navigate(bookmark);
+  await visible('.lamp[aria-current=page] .custom-symbol');
+  await click('#log-fillup');
+  await visible('#cancel-fillup[href]');
+  if (await evaluate('document.querySelector("#cancel-fillup").href') !== bookmark) throw new Error('Fillup lost the custom lamp');
+  await click('#cancel-fillup');
   await visible('.lamp[aria-current=page] .custom-symbol');
   await text('#service-title', 'Track inspection and brake fluid check');
   await text('.credits .interval', '31 days · 450 mi');
@@ -761,14 +782,12 @@ async function checkPhoneService() {
     return rect('#service-title').top >= top && rect('.service-row[open]').bottom <= innerHeight;
   })()`)) throw new Error('Phone service details outside the viewport');
   await checkPage('phone service lamp');
-  await touch('touchStart', '#back-to-overview');
+  await evaluate('window.scrollTo(0, 0)');
+  await touch('touchStart', 'h1 #vehicle');
   await touch('touchEnd');
-  await visible(brakes + ':not([aria-current]):focus');
+  await visible('#overview:focus');
   await checkOverview();
-  if (!await evaluate(`document.activeElement.getBoundingClientRect().top >=
-    parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop)`)) {
-    throw new Error('Overview left the selected lamp behind the header');
-  }
+  if (await evaluate('scrollY')) throw new Error('Returning to the overview scrolled past the banner');
 }
 
 await run(async () => {
@@ -781,7 +800,7 @@ await run(async () => {
   await checkChangedInterval();
   await checkCustomLamp();
   await evaluate(`import('/app/shell.js').then(({creator}) => creator('squawks')({
-    vehicle_id: location.pathname.split('/').pop(), observed_on: '2025-12-09', summary: 'Check cabin light'
+    vehicle_id: location.pathname.split('/')[3], observed_on: '2025-12-09', summary: 'Check cabin light'
   }))`);
   await call('Emulation.setEmulatedMedia', {features: [
     {name: 'prefers-color-scheme', value: 'dark'}, {name: 'prefers-reduced-motion', value: 'reduce'}
@@ -926,10 +945,12 @@ await run(async () => {
   await navigate(origin + '/app/vehicle/' + truck);
   await text('#meter', 'Unknown');
   await visible(squawk + '[data-state=idle]');
+  await text('#open-work', '1 open work record');
   await click(work + '[data-state=open][aria-label="Work · In progress"]');
+  await visible('#work-queue');
   await text('#open-jobs', 'Fit hitch');
-  await click('#back-to-overview');
-  await visible(work + ':focus');
+  await click('#vehicle');
+  await visible('#overview:focus');
   await visible(plate + '[data-state=unset][title="Vehicle registration · No renewal date"]');
   await click('#look-ahead');
   await text('#travel', 'No reading');

@@ -1,6 +1,6 @@
 import {keepDraft} from './capture.js';
 import {calendar, count, quantity} from './format.js';
-import {primaryLamps, sameReminders, vehicleInstruments} from './indicators.js';
+import {sameReminders, vehicleInstruments} from './indicators.js';
 import {lampPanel} from './lamp-panel.js';
 import {measurementEditor} from './measurement.js';
 import {overview, showMeter} from './overview.js';
@@ -19,7 +19,6 @@ export function startVehicleView(section, prepare) {
     vehicleBanner(vehicle);
     const title = section ? $('#section-title').textContent + ' · ' : '';
     document.title = title + vehicle.display_name + ' · ' + $('.brand strong').textContent;
-    if (section) $('#vehicle-link').href = home.href;
 
     // Keep the page and editor usable during a status outage. A saved
     // reading also invalidates the comparison made by Look ahead.
@@ -43,7 +42,6 @@ export function startVehicleView(section, prepare) {
 const join = (...parts) => parts.filter(Boolean).join(' · ');
 
 function vehiclePanel(vehicle, view, section, refreshPage) {
-  const home = $('#vehicle');
   const primary = lampPanel($('#primary-lamps'));
   const controls = lampPanel($('#lamps'));
   const toggle = $('#look-ahead');
@@ -57,16 +55,12 @@ function vehiclePanel(vehicle, view, section, refreshPage) {
   const path = 'service-reminders?vehicle_id=' + vehicle.id;
   let current, pending, events;
   let projecting = false;
-  let instruments = vehicleInstruments(view);
+  let instruments = vehicleInstruments(vehicle.id, view);
 
-  const records = primaryLamps(vehicle.id, instruments);
   // Other documents link back to the vehicle. The target sections and
   // their aria-controls IDs exist only on the overview.
   function links(items) {
-    if (!section) return items;
-    return items.map(item => ({
-      ...item, controls: undefined, href: item.href.startsWith('#') ? home.pathname + item.href : item.href
-    }));
+    return section ? items.map(item => ({...item, controls: undefined})) : items;
   }
 
   function render() {
@@ -78,18 +72,19 @@ function vehiclePanel(vehicle, view, section, refreshPage) {
     controls.select(key);
   }
 
-  // A normal click must not replace a document that owns a pending write.
-  for (const nav of [$('#overview'), $('#vehicle-link')]) {
-    nav?.addEventListener('click', event => {
-      const link = event.target.closest('a');
-      if (!link) return;
-      if (section && link.pathname === location.pathname && plainClick(event)) {
-        // Stay on the current page, including timeline filters and drafts.
-        event.preventDefault();
-        $('#section-title').focus({preventScroll: true});
-        $('#section-title').scrollIntoView({block: 'nearest'});
-      } else if (link.pathname !== location.pathname) link.target = keepDraft() ? '_blank' : '_self';
-    });
+  // Reselecting the current page keeps filters and drafts. Links that
+  // replace the document leave any unconfirmed writes in the original tab.
+  function follow(event) {
+    const link = event.target.closest('a');
+    if (!link) return;
+    if (section && link.pathname === location.pathname) {
+      if (!plainClick(event)) return;
+      event.preventDefault();
+      $('#section-title').focus({preventScroll: true});
+      $('#section-title').scrollIntoView({block: 'nearest'});
+    } else if (section || instruments.primary.some(item => item.page && item.href === link.pathname)) {
+      link.target = keepDraft() ? '_blank' : '_self';
+    }
   }
 
   // A checkpoint may change the display unit. Use the new meter for
@@ -99,7 +94,7 @@ function vehiclePanel(vehicle, view, section, refreshPage) {
       for (const key of ['reading', 'unit', 'observed_on', 'as_of', 'def_report']) view[key] = data[key];
       showMeter(data);
       showPoint(data);
-      instruments = vehicleInstruments(view, current);
+      instruments = vehicleInstruments(vehicle.id, view, current);
       render();
       events?.meterUpdated();
       load(null, true);
@@ -126,7 +121,7 @@ function vehiclePanel(vehicle, view, section, refreshPage) {
   }
 
   function show(data, refresh = false, ahead) {
-    instruments = vehicleInstruments(view, data, ahead?.travel);
+    instruments = vehicleInstruments(vehicle.id, view, data, ahead?.travel);
     showPoint(data, ahead);
     outlook.textContent = instruments.outlook;
     $('.projection').hidden = false;
@@ -219,13 +214,14 @@ function vehiclePanel(vehicle, view, section, refreshPage) {
   };
 
   return {
-    view, records, select, meterChanged,
+    view, select, meterChanged,
     get instruments() { return instruments; },
     get projecting() { return projecting; },
     start(handlers) {
       events = handlers;
-      $('#hold').href = (section ? home.pathname : '') + instruments.squawks.href;
-      primary.render(links(records));
+      $('#overview').addEventListener('click', follow);
+      $('#hold').href = instruments.squawks.href;
+      primary.render(links(instruments.primary));
       render();
       select(section);
       events?.changed();

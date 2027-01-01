@@ -11,6 +11,24 @@ function openJob(job) {
   return row;
 }
 
+function suggestWork(suggestion) {
+  const options = $('#due-options');
+  options.replaceChildren();
+  $('#due-services').hidden = !suggestion;
+  if (!suggestion) return;
+  $('#job-summary').value = [...suggestion.services.values()].join(', ');
+  $('#milestone-hint').hidden = !suggestion.milestones;
+  // A suggested repair is a plan. Only the operator can say it was done.
+  for (const [id, name] of suggestion.services) {
+    const label = element('label', null, 'choice');
+    const checkbox = element('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = id;
+    label.append(checkbox, element('span', name));
+    options.append(label);
+  }
+}
+
 function startWork(vehicle, view, refresh) {
   const dialog = $('#new-job');
   const form = $('#new-work');
@@ -19,17 +37,16 @@ function startWork(vehicle, view, refresh) {
   const discard = $('#discard-start');
   const status = $('#new-work-status');
   let create = creator('work-records');
-  $('#new-job-title').textContent = 'Start work on ' + vehicle.display_name;
-  $('#job-start').max = $('#job-start').defaultValue = view.as_of;
-  $('#start-work').onclick = () => dialog.showModal();
+  $('#new-job-title').textContent = 'Add work record · ' + vehicle.display_name;
+  const button = $('#start-work');
   $('#cancel-job').onclick = () => dialog.close();
   function editable() {
     fields.disabled = false;
     discard.hidden = true;
-    submit.textContent = 'Start work';
+    submit.textContent = 'Create work record';
   }
   discard.onclick = () => {
-    if (!confirm('Discard this retry? A job already saved will stay in the archive.')) return;
+    if (!confirm('Discard this retry? A work record already saved will stay in the archive.')) return;
     create = creator('work-records');
     form.reset();
     editable();
@@ -41,10 +58,11 @@ function startWork(vehicle, view, refresh) {
     const summary = $('#job-summary').value.trim();
     if (!summary) throw new Notice('Describe the work or the symptom.');
     const notes = $('#job-notes').value.trim();
+    const services = [...form.querySelectorAll('#due-options input:checked')].map(input => ({service_id: input.value}));
     try {
       const id = await create({
         vehicle_id: vehicle.id, provider_kind: $('#job-provider').value,
-        started_on: $('#job-start').value, summary, ...(notes && {notes})
+        started_on: $('#job-start').value, summary, ...(notes && {notes}), ...(services.length && {services})
       });
       if (pageSignal.aborted) return;
       submit.disabled = true;
@@ -58,19 +76,49 @@ function startWork(vehicle, view, refresh) {
       }
       fields.disabled = true;
       discard.hidden = false;
-      submit.textContent = 'Retry start';
-      throw new Notice('Could not confirm the job. Retry to check the same save.');
+      submit.textContent = 'Retry save';
+      throw new Notice('Could not confirm the work record. Retry to check the same save.');
     }
   });
+  return (lamp, projecting) => {
+    button.hidden = projecting || (lamp?.key !== 'work' && !lamp?.suggestedWork);
+    button.onclick = () => {
+      if (!fields.disabled) {
+        form.reset();
+        setStatus(status);
+        $('#job-start').max = $('#job-start').value = view.as_of;
+        suggestWork(lamp.suggestedWork);
+      }
+      dialog.showModal();
+    };
+  };
 }
 
 export function workQueue(vehicle, view, role) {
+  const queue = $('#work-queue');
+  let showing = false;
   const load = pagedList({
-    list: $('#open-jobs'), status: $('#open-jobs-status'), more: $('#more-jobs'), label: 'open jobs',
+    list: $('#open-jobs'), status: $('#open-jobs-status'), more: $('#more-jobs'), label: 'open work records',
     fetchPage: offset => read('vehicles/' + vehicle.id + '/open-work-records?offset=' + offset),
     rows: data => data.work_records.map(openJob),
-    empty: 'No open jobs.'
+    rendered(data, hasRows) {
+      queue.hidden = !showing || !hasRows;
+      if (!hasRows) return $('#service-title');
+    },
+    unavailable() { queue.hidden = !showing; }
   });
-  if (canEdit(role)) startWork(vehicle, view, load);
-  return load;
+  function refresh() {
+    if (showing) load();
+  }
+  const action = canEdit(role) && startWork(vehicle, view, refresh);
+  return (selection, projecting) => {
+    if (action) action(selection, projecting);
+    const wasShowing = showing;
+    showing = selection?.key === 'work';
+    if (!showing) queue.hidden = true;
+    else if (!wasShowing) {
+      queue.hidden = !view.open_work_count;
+      load();
+    }
+  };
 }

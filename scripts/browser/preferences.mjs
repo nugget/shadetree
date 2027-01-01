@@ -187,7 +187,7 @@ async function checkPicker() {
   await click('#last-work');
   await text('#activity-range', 'No matching records');
   await checkPage('empty vehicle timeline');
-  await click('#vehicle-link');
+  await click('#vehicle');
   await text('#last-fill', 'No fillups');
   await click('#fuel-history');
   await text('#fills', 'No fillups');

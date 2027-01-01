@@ -26,7 +26,7 @@ export async function checkWheelSetEdit() {
     const {data} = await read('vehicles/' + vehicle + '/wheel-equipment');
     return {vehicle, road: data.sets[0].wheel_set_id};
   })`);
-  const inventory = origin + '/app/vehicle/' + vehicle + '#lamp=wheels';
+  const inventory = origin + '/app/vehicle/' + vehicle + '/wheels';
   await navigate(inventory);
   await open(road);
   await blocked('Add another set');

@@ -31,17 +31,21 @@ var mapPolicy = strings.Replace(referencePolicy, "connect-src 'self'", "connect-
 func (s server) browserRoutes() map[string]http.HandlerFunc {
 	profile := s.appPage("app/sections.html", "app/personal.html", "app/profile.html", "app/image.html")
 	identity := s.appPage("app/sections.html", "app/site.html", "app/settings.html", "app/identity.html", "app/color.html", "app/image.html")
+	// Literal routes such as fuel and edit take precedence over named lamps.
+	vehicle := s.guestPage("app/vehicle.html", "app/vehicle-panel.html", "app/service-setup.html", "app/image.html", "app/fuel.html")
+	work := s.guestPage("app/work.html")
 	routes := map[string]http.HandlerFunc{
 		"/{$}":                       s.guestPage("app/fleet.html"),
 		"/api/v1/auth/{$}":           s.browserPage(false, "signin/index.html", "signin/form.html"),
 		"/app/services":              s.guestPage("app/services.html", "app/image.html"),
 		"/app/vehicle/{id}/schedule": s.guestPage("app/schedule.html"),
-		"/app/vehicle/{id}":          s.guestPage("app/vehicle.html", "app/vehicle-panel.html", "app/service-setup.html", "app/image.html", "app/fuel.html"),
+		"/app/vehicle/{id}":          vehicle,
+		"/app/vehicle/{id}/{lamp}":   vehicle,
 		"/app/vehicle/{id}/edit":     s.appPage("app/vehicle-edit.html", "app/color.html", "app/image.html"),
 		"/app/vehicle/{id}/timeline": s.guestPage("app/timeline.html", "app/vehicle-panel.html"),
 		"/app/vehicle/{id}/fuel":     s.guestPage("app/fuel-history.html", "app/vehicle-panel.html"),
 		"/app/vehicle/{id}/fuel/new": s.appPage("app/fillup.html", "app/fuel.html"),
-		"/app/work/{id}":             s.guestPage("app/work.html"),
+		"/app/work/{id}":             work,
 		"/app/media/{id}":            s.guestPage("app/file.html"),
 		"/app/about":                 s.appPage("app/about.html"),
 		"/app/preferences":           profile,
@@ -58,6 +62,9 @@ func (s server) browserRoutes() map[string]http.HandlerFunc {
 		"/app/maplibre-gl.mjs":        s.compressedScript(mapLibrary, referencePolicy),
 		"/app/maplibre-gl-worker.mjs": s.compressedScript(mapWorker, mapPolicy),
 		"/app/maplibre/LICENSE":       browserAsset("maplibre/LICENSE.txt", "text/plain; charset=utf-8"),
+	}
+	for _, section := range []string{"record", "photos", "measurements", "squawks"} {
+		routes["/app/work/{id}/"+section] = work
 	}
 	for _, section := range []string{"appearance", "units", "vehicles", "security"} {
 		routes["/app/preferences/"+section] = s.appPage("app/sections.html", "app/personal.html", "app/"+section+".html")

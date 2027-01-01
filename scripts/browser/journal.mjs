@@ -15,16 +15,29 @@ async function chooseFiles(...files) {
 }
 
 async function startJob() {
-  await click('[data-key=work]');
-  await text('#open-jobs', 'No open jobs');
+  await click('[data-key=oil][data-state=due]');
   await click('#start-work');
+  await visible('#due-options input:not(:checked)');
+  if (await evaluate(selector('#job-summary') + '.value') !== 'Oil and filter') throw new Error('Missing oil suggestion');
+  await click('#cancel-job');
+  // An unavailable queue must still offer a retry, even with a zero count.
+  await evaluate(interceptOnce('/open-work-records?'));
+  await click('[data-key=work]');
+  await visible('#start-work[title="Add work record"] .control-label');
+  await click('#work-queue button[aria-label="Retry open work records"]');
+  await until(selector('#work-queue') + '.hidden', 'empty work queue hidden');
+  await click('#start-work[aria-label="Add work record"]');
   await text('#new-job-title', 'Test coupe');
-  await checkPage('start work');
+  await text('#create-job', 'Create work record');
+  if (await evaluate('document.querySelector("#job-summary").value || document.querySelector("#due-options input")')) {
+    throw new Error('Work kept suggestions from the previous lamp');
+  }
+  await checkPage('add work record');
   await fill('#job-summary', 'Clunk at right rear');
   await fill('#job-notes', 'Only over bumps');
   await evaluate(interceptOnce('/work-records', {method: 'POST'}));
   await click('#create-job');
-  await text('#create-job', 'Retry start');
+  await text('#create-job', 'Retry save');
   await click('#cancel-job');
   await checkFillupTarget('_blank');
   await click('#start-work');
@@ -52,18 +65,28 @@ async function returnFromFillup() {
   await click('#work-timeline');
   await click('#kind-list a[href*="kind=work"]');
   await click('#activity a[href="' + job + '#kind=work"]');
-  await click('#lamps [data-key=photos]');
+  for (const [key, section] of [['job', 'record'], ['odometer', 'measurements'], ['squawk', 'squawks'], ['photos', 'photos']]) {
+    await click('#lamps [data-key=' + key + ']');
+    if (await evaluate('location.pathname + location.hash') !== job + '/' + section + '#kind=work') {
+      throw new Error('Incorrect work record path or timeline filters for ' + section);
+    }
+  }
   await click('#log-fillup');
   await visible('#fillup');
   await click('#cancel-fillup');
   await visible('#lamps button[data-key=photos][aria-current=page][aria-controls=photos]');
   await visible('#photos');
-  if (await evaluate('location.pathname') !== job) throw new Error('Closing Fillup opened a different job');
+  if (await evaluate('location.pathname + location.hash') !== job + '/photos#kind=work') {
+    throw new Error('Closing Fillup lost the selected work section or timeline filters');
+  }
   await visible('#work-timeline[href$="#kind=work"]');
   await evaluate(selector('#lamps [data-key=journal]') + '.focus()');
   await press(' ', 32);
   await visible('#lamps [data-key=journal][aria-current=page]:focus');
   await visible('#activity');
+  if (await evaluate('location.pathname + location.hash') !== job + '#kind=work') {
+    throw new Error('Activity did not restore the work record path and timeline filters');
+  }
   if (await evaluate('document.querySelectorAll("#lamps [aria-current]").length !== 1 || !document.querySelector("#photos").hidden')) {
     throw new Error('Switching back to Activity left another job section selected');
   }
@@ -80,7 +103,8 @@ async function findService(name) {
 
 async function openServices() {
   await fill('#update-notes', 'Unsaved diagnosis');
-  await click('[data-key=job]');
+  await click('[data-key=job][aria-label="Work record"]');
+  await text('#job h2', 'Work record');
   await evaluate(`import('/app/shell.js').then(({creator}) => creator('services')({name: 'Bracket repair'}))`);
   await evaluate(interceptOnce('/service-reminders?'));
   await click('#edit-work-services');
@@ -113,7 +137,7 @@ async function openServices() {
   await text('#work-services', 'Bracket repair');
   await visible('#service-credit');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
-    const {data} = await read('work-records/' + location.pathname.split('/').pop());
+    const {data} = await read('work-records/' + location.pathname.split('/')[3]);
     const {data: {reminders}} = await read('service-reminders?vehicle_id=' + data.vehicle_id);
     return data.services.length === 3 && !data.completed_on &&
       reminders.some(rule => rule.service_name === 'Battery check' && !rule.work_record_id) &&
@@ -149,7 +173,7 @@ async function creditServices() {
   await click('[data-key=job]');
   await text('#work-services', 'Replaced filter');
   await evaluate(`import('/app/shell.js').then(async ({read, creator}) => {
-    window.jobPath = 'work-records/' + location.pathname.split('/').pop();
+    window.jobPath = 'work-records/' + location.pathname.split('/')[3];
     window.originalJob = (await read(jobPath)).data;
     const service_id = await creator('services')({name: 'Belt inspection'});
     await creator('service-schedules')({vehicle_id: originalJob.vehicle_id, service_id, source: 'owner',
@@ -357,7 +381,57 @@ async function mixedAttachments() {
   })`)) throw new Error('Files changed order or content, or the saved draft retained files');
 }
 
-async function completeJob() {
+async function startOilService(vehicle) {
+  // Two services share the symbol. Only the oil change has been performed.
+  await evaluate(`import('/app/shell.js').then(async ({creator}) => {
+    const service_id = await creator('services')({name: 'Oil screen inspection', indicator: 'oil'});
+    await creator('service-schedules')({vehicle_id: location.pathname.split('/')[3], service_id, source: 'owner',
+      schedule_kind: 'one_time', first_distance: 5000, distance_unit: 'mi', enabled: true});
+  })`);
+  await navigate(vehicle + '/oil');
+  await visible('[data-key=oil][aria-current=page][data-state=due]');
+  await click('#start-work');
+  await visible('#milestone-hint');
+  await text('#due-options', 'Oil screen inspection');
+  if (!await evaluate(`document.querySelector('#job-summary').value === 'Oil and filter, Oil screen inspection' &&
+    document.querySelectorAll('#due-options input').length === 2 && !document.querySelector('#due-options input:checked')`)) {
+    throw new Error('Incorrect services suggested or work assumed performed');
+  }
+  await checkPage('add work from an oil reminder');
+  await fill('#job-summary', 'Oil change');
+  await click('#due-options label');
+  const service = await evaluate(selector('#due-options input:checked') + '.value');
+  // Lose the receipt after the create, then reopen from a different lamp.
+  await evaluate(`{
+    const send = window.fetch;
+    window.fetch = async (path, options) => {
+      const response = await send(path, options);
+      if (path !== '/api/v1/work-records' || options.method !== 'POST' || !response.ok) return response;
+      window.fetch = send;
+      return new Response(null, {status: 503});
+    };
+  }`);
+  await click('#create-job');
+  await text('#create-job', 'Retry save');
+  await click('#cancel-job');
+  await click('[data-key=work]');
+  await click('#start-work');
+  await visible('#due-options input:checked:disabled');
+  if (await evaluate(selector('#job-summary') + '.value') !== 'Oil change') throw new Error('Retry replaced the work summary');
+  await click('#create-job');
+  await text('#work-title', 'Oil change');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const id = location.pathname.split('/')[3];
+    const {data} = await read('work-records/' + id);
+    return !data.completed_on && data.services.length === 1 && data.services[0].service_id === '${service}' &&
+      !data.services[0].service_schedule_id && !data.services[0].occurrence;
+  })`)) throw new Error('Work saved unconfirmed services or a milestone');
+  await navigate(vehicle);
+  await visible('[data-key=oil][data-state=due]');
+  return service;
+}
+
+async function completeJob(oil) {
   await click('#open-jobs a');
   await text('#odometer-out', 'Required to complete');
   await text('#odometer-in', 'Optional');
@@ -425,11 +499,11 @@ async function completeJob() {
   await until(selector('#service-credit') + '.hidden', 'completion updates service credit');
   await click('[data-key=journal]');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
-    const id = location.pathname.split('/').pop();
+    const id = location.pathname.split('/')[3];
     const {data: job} = await read('work-records/' + id);
     const {data: {credits}} = await read('vehicles/' + job.vehicle_id + '/service-credits');
     return job.completed_on && job.odometer_in_id !== job.odometer_out_id &&
-      credits.some(r => r.work_record_id === id && r.reading === 12211 && r.unit === 'km') &&
+      credits.some(r => r.work_record_id === id && r.service_id === '${oil}' && r.reading === 12211 && r.unit === 'km') &&
       document.querySelector('#update-notes').value === 'Draft diagnosis' && document.querySelector('#complete-work').hidden;
   })`)) throw new Error('Completion lost the draft, linked mileage or service credit');
   await checkPage('completed job on phone');
@@ -453,8 +527,11 @@ await run(async () => {
   await phone();
   await navigate(vehicle);
   await click('#primary-lamps.compact [data-key=work]');
+  await visible('#work-queue');
   await text('#open-jobs', 'Clunk at right rear');
-  await checkPage('open jobs on phone');
+  await visible('#start-work[aria-label="Add work record"] .icon');
+  if (await evaluate(selector('#start-work .control-label') + '.offsetWidth')) throw new Error('Compact Work kept its action label');
+  await checkPage('open work records on phone');
   await click('#open-jobs a');
   await text('#journal', 'Loose bracket');
   await checkPanelRows([5]);
@@ -492,17 +569,13 @@ await run(async () => {
   await click('#open-work');
   await text('#work-title', 'Clunk at right rear');
   await navigate(vehicle);
-  await click('[data-key=work]');
-  await click('#start-work');
-  await fill('#job-summary', 'Oil change');
-  await click('#create-job');
-  await text('#work-title', 'Oil change');
-  await navigate(vehicle);
+  await visible('#vehicle[href]');
+  const oil = await startOilService(vehicle);
   await click('#open-work');
   await text('#open-jobs', 'Oil change');
   await text('#open-jobs', 'Clunk at right rear');
   if (await evaluate('document.querySelectorAll("#open-jobs a").length !== 2')) {
     throw new Error('Open jobs must omit completed visits');
   }
-  await completeJob();
+  await completeJob(oil);
 });

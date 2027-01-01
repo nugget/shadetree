@@ -109,7 +109,7 @@ async function checkActivityCorrection() {
   await click('#work-mountings summary');
   await text('#work-mountings', 'Balanced');
   await checkPage('wheel service');
-  await navigate(origin + '/app/vehicle/' + vehicle + '#lamp=wheels');
+  await navigate(origin + '/app/vehicle/' + vehicle + '/wheels');
   await text('.fitment', 'Winter tire');
   await text('.fitment', 'Front rim');
   await text('.fitment', 'Mounted Jan 4, 2025');
@@ -147,6 +147,7 @@ async function checkActivity() {
   await text('#activity-range', '1–50 of 57');
   await visible('#timeline[aria-current=page]');
   await text('#context', 'Test coupe');
+  if (await evaluate('!!document.querySelector("#vehicle-link")')) throw new Error('Timeline retained the overview breadcrumb');
   await checkPage('activity timeline');
   await click('#next-page');
   await text('#activity-range', '51–57 of 57');
@@ -189,7 +190,7 @@ async function checkActivity() {
   await click('#work-reference button');
   await text('#work-reference [role=status]', 'copied');
   if (!await evaluate(`window.activityReference === 'Shadetree vehicle ID ' + document.querySelector('#vehicle-link').pathname.split('/')[3] +
-    '\\nRecord GET ' + location.origin + '/api/v1/work-records/' + location.pathname.split('/').pop()`)) {
+    '\\nRecord GET ' + location.origin + '/api/v1/work-records/' + location.pathname.split('/')[3]`)) {
     throw new Error('Unexpected record handoff');
   }
   const work = await evaluate('location.href');
@@ -199,6 +200,7 @@ async function checkActivity() {
   await text('#context', 'Test coupe');
   await navigate(work);
   await text('#work-title', 'Winter service');
+  await visible('#lamps [data-key=job][aria-current=page]');
   await click('#work-timeline');
   await text('#activity-range', '1–1 of 1');
   await text('#activity', 'Winter service');
@@ -211,7 +213,7 @@ async function checkActivity() {
   await text('#activity-range', '1–50 of 57');
   await chooseFilter('#activity-sort', 'oldest');
   await text('#activity h2', '2024');
-  const vehicle = await evaluate('document.querySelector("#vehicle-link").href');
+  const vehicle = await evaluate('document.querySelector("h1 #vehicle").href');
   await checkActivityCorrection();
   await navigate(vehicle);
   await text('#vehicle', 'Test coupe');
@@ -283,8 +285,8 @@ async function checkPhoneActivity() {
   await touch('touchEnd');
   await text('#activity .record-body', 'Crack observed');
   await until(`[...document.querySelectorAll('#activity dd')].some(dd => dd.textContent === 'No')`, 'explicit false result');
-  // Bring the expanded readings up from the bottom of the viewport.
-  await evaluate(selector('#activity details[open]') + '.scrollIntoView({block: "start", behavior: "instant"})');
+  // Keep the timeline heading and controls visible above the readings.
+  await evaluate(selector('#section-title') + '.scrollIntoView({block: "start", behavior: "instant"})');
   await checkPage('phone measurement detail');
   await correctFinding(filtered);
   await chooseFilter('#activity-year', '2024');
@@ -292,6 +294,7 @@ async function checkPhoneActivity() {
   await click('#activity summary');
   await text('#activity .record-body', '< 0.0000100 ppm');
   await text('#activity .record-body', '9007199254740993 particles');
+  await evaluate(selector('#section-title') + '.scrollIntoView({block: "start", behavior: "instant"})');
   await checkPage('exact measurement values');
   await click('#activity button[data-edit-measurement]');
   await visible('#saved-results input');

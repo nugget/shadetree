@@ -326,8 +326,8 @@ async function checkLogbookDraft() {
   await click('#note button');
   await text('#note [role=status]', 'Logbook entry saved.');
   await text('#entries', 'A note from the workshop');
-  await click('#back-to-overview');
-  await visible('#logbook-link:focus');
+  await click('#vehicle');
+  await visible('#overview:focus');
 }
 
 async function checkOverview() {
@@ -350,8 +350,8 @@ await run(async () => {
   await checkFilePage();
   await phone();
   await text('#files', 'Lab report');
-  await click('#back-to-overview');
-  await visible('#files-link:focus');
+  await click('#vehicle');
+  await visible('#overview:focus');
   if (!await evaluate(`(() => {
     const heading = document.querySelector('.recent h2').getBoundingClientRect();
     const link = document.querySelector('#recent-timeline');
@@ -445,7 +445,7 @@ await run(async () => {
   await text('#preview-status', 'No preview');
   await visible('#download');
   await checkPage('phone file without preview');
-  await navigate(car + '#originals');
+  await navigate(car + '/files');
   await visible('#files .file-link');
   await tapAttachment('receipt.bin');
   await checkPDF();
@@ -480,7 +480,7 @@ await run(async () => {
     link.click();
     return link.target === '_blank';
   })`)) throw new Error('Opening another vehicle page would discard the selected file');
-  await click('#back-to-overview');
+  await click('#vehicle');
   await click('#upload [type=submit]');
   await text('#upload [role=status]', 'File attached.');
   if (await evaluate('!!document.querySelector("#upload .selected-files > *")')) throw new Error('Saved draft kept files');

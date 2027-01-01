@@ -8,27 +8,25 @@ import {$, canEdit, element, Notice, read, sectionLoader, setStatus} from './she
 import {vehicleBanner} from './vehicles.js';
 import {visitEdit, workServices, workSnapshot} from './work-services.js';
 
-function navigation() {
+function navigation(id) {
   const panel = lampPanel($('#lamps'), activate);
   const lamps = workLamps();
   const activity = lamps.find(item => item.key === 'journal');
-  const filters = new URLSearchParams(location.hash.slice(1));
-  const initial = filters.get('lamp');
-  filters.delete('lamp');
-  $('#work-timeline').href = $('#vehicle-link').href + '/timeline' + (filters.size ? '#' + filters : '');
+  const base = '/app/work/' + id;
+  const path = lamp => lamp.slug ? base + '/' + lamp.slug : base;
+  const filters = location.hash;
+  $('#work-timeline').href = $('#vehicle-link').href + '/timeline' + filters;
   function select(current) {
     panel.select(current.key);
     for (const lamp of lamps) $('#' + lamp.controls).hidden = lamp.key !== current.key;
   }
   function activate(lamp) {
     select(lamp);
-    // Keep the job's view alongside the timeline filters that led here.
-    const view = new URLSearchParams(filters);
-    if (lamp.key !== activity.key) view.set('lamp', lamp.key);
-    history.replaceState(null, '', location.pathname + (view.size ? '#' + view : ''));
+    // Keep the timeline filters that led here when switching sections.
+    history.replaceState(null, '', path(lamp) + filters);
   }
   panel.render(lamps);
-  select(lamps.find(item => item.key === initial) || activity);
+  select(lamps.find(item => path(item) === location.pathname) || activity);
   let state = 'idle';
   return {
     showActivity: () => activate(activity),
@@ -149,7 +147,7 @@ function completion(path, record, readings, refresh) {
 export function workHeader(vehicle, role, preferences, id, record, saved) {
   const path = 'work-records/' + id;
   vehicleBanner(vehicle);
-  const sections = navigation();
+  const sections = navigation(id);
   const readings = {};
   const serviceRefresh = workServices(path, record, role, lock);
   const finish = $('#complete-work');
@@ -175,7 +173,7 @@ export function workHeader(vehicle, role, preferences, id, record, saved) {
   }
   // A checkpoint create changes the job version. Accept only that change,
   // including after an interrupted response or a delayed retry.
-  const reload = sectionLoader($('#checkpoint-status'), 'job odometer', async result => {
+  const reload = sectionLoader($('#checkpoint-status'), 'odometer readings', async result => {
     const current = result ? await read(path) : record;
     if (result) {
       const slot = 'odometer_' + result.reading.checkpoint + '_id';
@@ -183,7 +181,7 @@ export function workHeader(vehicle, role, preferences, id, record, saved) {
       const expected = {...record.data};
       delete expected[slot];
       if (linked !== result.id || workSnapshot(other) !== workSnapshot(expected)) {
-        throw new Notice('Reading saved. The job also changed. Reload to review the latest version.');
+        throw new Notice('Reading saved. The work record also changed. Reload to review the latest version.');
       }
     }
     const [intake, outgoing] = await Promise.all([readCheckpoint(current.data, 'in'), readCheckpoint(current.data, 'out')]);

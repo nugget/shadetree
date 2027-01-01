@@ -81,8 +81,8 @@ async function checkIdentifiers() {
   await click('button[aria-label="Copy Manufacturer serial"]');
   await until('window.getSelection().toString() === "00021"', 'manual serial number copy');
   await checkPage('vehicle identifiers');
-  await click('#back-to-overview');
-  await visible('#details-link:focus');
+  await click('#vehicle');
+  await visible('#overview:focus');
   await call('Emulation.setDeviceMetricsOverride', {width: 1360, height: 960, deviceScaleFactor: 1, mobile: false});
 }
 

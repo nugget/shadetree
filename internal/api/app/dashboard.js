@@ -1,6 +1,6 @@
 import {symbol} from './lamp-panel.js';
 import {calendar, count, quantity} from './format.js';
-import {coming, due, indicator, missingHistory, stateLabels} from './indicators.js';
+import {coming, due, indicator, missingHistory, stateLabels, vehiclePath} from './indicators.js';
 import {refreshWheelNames} from './activity.js';
 import {fileThumbnails} from './media.js';
 import {overviewDetails} from './overview.js';
@@ -35,7 +35,7 @@ function reminderRow(rule, expanded) {
   const head = element('summary', null, 'disclosure service-brief');
   head.dataset.tone = due(rule.status) ? 'due' : coming(rule) ? 'future' : rule.status;
   const title = element('span');
-  const credit = rule.completed_on ? 'Last done ' + calendar(rule.completed_on) : 'No credited visit';
+  const credit = rule.completed_on ? 'Last done ' + calendar(rule.completed_on) : 'No credited work';
   title.append(element('strong', rule.service_name), element('small', credit));
   head.append(symbol(indicator(rule), rule.indicator_png), title, element('span', reminderLabel(rule), 'rule-state'));
   const body = element('div', null, 'service-evidence');
@@ -90,7 +90,7 @@ function showOpenWork(view, lamp) {
   link.hidden = false;
   link.href = view.open_work_count === 1 ? '/app/work/' + view.open_work_id : lamp.href;
   const info = element('span');
-  info.append(element('strong', view.open_work_summary), element('small', count(view.open_work_count, 'open visit')));
+  info.append(element('strong', view.open_work_summary), element('small', count(view.open_work_count, 'open work record')));
   link.append(symbol(lamp.icon), info);
 }
 
@@ -104,11 +104,14 @@ function showSquawks(squawks) {
 }
 
 export function dashboard(vehicle, panel, role, preferences, {loadFiles, loadEntries, measure}) {
-  const {view, records} = panel;
+  const {view} = panel;
   overviewDetails(vehicle.id, view);
-  const jobs = workQueue(vehicle, view, role);
+  const showWork = workQueue(vehicle, view, role);
   const setup = $('#manage-services');
   const all = $('#all-services');
+  const services = {key: 'all', label: 'All services', href: vehiclePath(vehicle.id, 'services')};
+  all.href = services.href;
+  $('#cost-summary').href = vehiclePath(vehicle.id, 'costs');
   const subject = $('#subject');
   const home = $('#vehicle');
   const title = document.title;
@@ -120,18 +123,21 @@ export function dashboard(vehicle, panel, role, preferences, {loadFiles, loadEnt
     panel.meterChanged();
   });
 
+  function destination(path) {
+    const {primary, lamps} = panel.instruments;
+    return [...primary, ...lamps, services].find(item => item.href === path);
+  }
+
   function showSelection(refresh = false) {
     const previous = selection?.key;
     const report = selection?.report;
-    const slug = new URLSearchParams(location.hash.slice(1)).get('lamp');
-    const {instruments, projecting} = panel;
-    const {lamps, reminders} = instruments;
+    const {reminders} = panel.instruments;
+    const {projecting} = panel;
     all.hidden = !reminders;
-    const group = [...lamps, ...records].find(item => item.slug === slug);
-    selection = group || records.find(item => item.href === location.hash);
-    if (location.hash === '#services') selection = {key: 'all', label: 'All services'};
+    selection = destination(location.pathname);
     const selected = selection?.key;
-    if (reminders && slug && !group) history.replaceState(null, '', home.href);
+    // Custom lamps are known only once the schedule has loaded.
+    if (reminders && !selection && location.pathname !== home.pathname) history.replaceState(null, '', home.href);
     panel.select(selected);
     $('#attach').hidden = selected !== 'files' || !canEdit(role);
     $('#logbook-actions').hidden = selected !== 'logbook' || !canEdit(role);
@@ -142,16 +148,14 @@ export function dashboard(vehicle, panel, role, preferences, {loadFiles, loadEnt
     $('.service-selection').hidden = !selected;
     $('#service-title').textContent = label || '';
     document.title = selected ? label + ' · ' + title : title;
-    const rules = reminders && (selected === 'all' ? reminders : group?.rules);
+    const rules = reminders && (selected === 'all' ? reminders : selection?.rules);
     setup.hidden = !rules || !canEdit(role) || projecting || !view.coverage_status;
-    setup.textContent = group?.equipment ? 'Service setup' : 'Set up';
-    serviceRows(group?.equipment && !rules?.length ? null : rules, !!group);
+    setup.textContent = selection?.equipment ? 'Service setup' : 'Set up';
+    serviceRows(selection?.equipment && !rules?.length ? null : rules, selected !== 'all');
     $('.vehicle-activity').classList.toggle('detail-view', !!selected);
     $('.history-column').hidden = $('.overview-records').hidden = $('.lamp-tools').hidden = !!selected;
     $('#open-work').hidden = !view.open_work_count || !!selected;
-    $('#work-queue').hidden = selected !== 'work';
-    $('#start-work').hidden = !canEdit(role) || projecting;
-    if (selected === 'work' && previous !== selected) jobs();
+    showWork(selection, projecting);
     $('#active-squawks').hidden = !!selected && selected !== 'squawk';
     $('#coverage').hidden = !!selected && selected !== 'registration';
     $('#last-work').hidden = !!selected && selected !== 'work';
@@ -170,40 +174,27 @@ export function dashboard(vehicle, panel, role, preferences, {loadFiles, loadEnt
     updateInstrument?.(selection, projecting);
   }
 
-  function navigate(url, fromName = false) {
-    const previous = selection?.key;
-    if (url !== location.href) history.pushState(null, '', url);
-    showSelection();
-    if (fromName) {
-      $('#overview').focus({preventScroll: true});
-      // Restore the page's own top spacing, including any guest notice.
-      window.scrollTo(0, 0);
-    } else if (selection?.key === 'squawk') {
-      showSquawks(view.squawks);
-    } else if (selection) {
-      $('#service-title').focus({preventScroll: true});
-      $('.service-selection').scrollIntoView({block: 'nearest'});
-    } else {
-      const source = previous === 'all' ? all : [...document.querySelectorAll('.lamp')].find(link => link.dataset.key === previous);
-      const target = !source || source.hidden ? home : source;
-      target.focus({preventScroll: true});
-      target.scrollIntoView({block: 'nearest'});
-    }
-  }
-
   function follow(event) {
     const link = event.target.closest('a');
-    if (!link || link.pathname !== home.pathname || !plainClick(event)) return;
+    if (!link || !plainClick(event)) return;
+    const target = destination(link.pathname);
+    if (link !== home && (!target || target.page)) return;
     event.preventDefault();
-    navigate(link.href, link === home);
+    if (link.href !== location.href) history.pushState(null, '', link.href);
+    showSelection();
+    if (link === home) {
+      $('#overview').focus({preventScroll: true});
+      window.scrollTo(0, 0);
+    } else if (selection.key === 'squawk') {
+      showSquawks(view.squawks);
+    } else {
+      $('#service-title').focus({preventScroll: true});
+      $('.service-selection').scrollIntoView({block: 'nearest'});
+    }
   }
-  for (const target of [$('#overview'), $('#cost-summary'), all]) target.onclick = follow;
-  if (view.open_work_count > 1) $('#open-work').onclick = follow;
+  for (const target of [$('#overview'), $('#cost-summary'), $('#open-work'), all, subject]) target.onclick = follow;
   window.addEventListener('popstate', () => showSelection(), {signal: pageSignal});
 
-  const overview = $('#back-to-overview');
-  overview.href = home.href;
-  overview.onclick = follow;
   if (canEdit(role)) serviceSetup(vehicle, view, preferences, () => selection, panel.reload);
 
   return {

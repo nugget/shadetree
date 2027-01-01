@@ -10,7 +10,7 @@ import {fuelSummary} from './fuel.js';
 import {activityLoader} from './overview.js';
 import {dashboard} from './dashboard.js';
 
-const id = location.pathname.split('/').pop();
+const id = location.pathname.split('/')[3];
 const vehicle = 'vehicles/' + id;
 const upload = $('#upload');
 
@@ -62,7 +62,8 @@ const entries = history('logbook-entries', 'logbook_entries', 'logbook entries',
 
 startVehicleView('', ({vehicle: data, user, preferences, measure}) => {
   $('#active-squawks').style.setProperty('--vehicle-color', data.display_color || '');
-  $('#schedule-link').href = location.pathname + '/schedule';
+  const home = $('#vehicle').pathname;
+  $('#schedule-link').href = home + '/schedule';
   const recentActivity = activityLoader(id, {measure});
   if (canEdit(user.role)) {
     uploadAction($('#attach'), upload);
@@ -70,7 +71,7 @@ startVehicleView('', ({vehicle: data, user, preferences, measure}) => {
       if (!$('#file-history').hidden) files();
     });
     const edit = $('#edit-vehicle');
-    edit.href = location.pathname + '/edit';
+    edit.href = home + '/edit';
     edit.onclick = () => { edit.target = keepDraft() ? '_blank' : '_self'; };
     logbookEntry(id, () => {
       if (!$('#logbook-history').hidden) entries();

@@ -377,7 +377,7 @@ async function viewer(invite) {
   await click('#details-link');
   await text('#subject', 'Model year');
   if (await evaluate('!document.querySelector("#edit-vehicle").hidden')) throw new Error('Viewer offered vehicle edits');
-  await click('#back-to-overview');
+  await click('#vehicle');
   await click('#schedule-link');
   await text('#results', '0 intervals');
   if (!await evaluate(selector('#add-rule') + '.hidden')) throw new Error('Viewer can add an interval');

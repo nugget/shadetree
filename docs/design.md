@@ -408,7 +408,7 @@ correcting readings, editing intervals or restoring drafts.
 
 Once the browser identifies the vehicle, the overview, activity and
 fuel summary load independently. The file and logbook lists load when
-the user opens **Files** (`#originals`) or **Logbook** (`#logbook`).
+the user opens **Files** (`/files`) or **Logbook** (`/logbook`).
 Writes refresh each list only while its view is open. Each section
 owns its retry control. While a retry is pending,
 the button keeps keyboard focus and ignores repeat activation.
@@ -911,19 +911,18 @@ The overview, fuel history and timeline share the same vehicle panel.
 Its eight primary links fit in one row or two rows of four. **Work**
 and **Squawks** stay at the right end of the first row. The lamps below
 use equal columns and leave any spare cells at the end of the last row.
-**Details** opens `#details`, where members and administrators can choose
-**Edit vehicle**. **Costs** opens `#costs`. **Files** offers **Add document**.
+**Details** opens `/details`, where members and administrators can choose
+**Edit vehicle**. **Costs** opens `/costs`. **Files** offers **Add document**.
 **Logbook** and **Timeline** share the same logbook editor.
 
-Work, Squawks and the lamps below the primary links use `#lamp={slug}`.
-Built-in lamps use their symbol keys except for
-**Wheels**, which links to `#lamp=wheels` and queries credits for
+Every vehicle panel link has a path under `/app/vehicle/{id}/`, including
+`work`, `squawks`, `fuel` and `timeline`. Service lamps use their symbol keys
+except for **Wheels**, which links to `/wheels` and queries credits for
 `tires`. A custom lamp uses the lowercased words in the service name
-joined by underscores, or
-`custom` if there are no words. If names on the panel collide with
-each other or a fixed key (including `service` and `def`), the browser numbers
-the custom links in service ID order, starting at `-1`. It still queries
-completed work by service ID.
+joined by underscores, or `custom` if there are no words. Names that match
+each other or a fixed destination get numbers in service ID order, starting
+at `-1`. This reserves primary links, built-in symbols, `service`, `def`,
+`services`, `edit` and `schedule`. Credit queries still use the service ID.
 
 The [instrument model](../internal/api/app/indicators.js) gives each
 lamp its symbol, destination, warning and accessible name. The
@@ -938,9 +937,17 @@ logbook drafts and staged uploads. Panel links to other pages open a
 new tab when a draft needs to stay in place. The selected lamp loads
 its own records. A late response can only update its original view.
 The overview shows open work and active squawks beside recent history.
-Service reminders appear on their lamp and in **All services** (`#services`).
+Service reminders appear on their lamp and in **All services** (`/services`).
 Recent history starts with work. **All activity** groups adjacent fillups
 within the latest page. Every record keeps its own timeline entry.
+
+**Work** omits the open queue when empty. Members and administrators
+can choose **Add work record** there or on a service lamp with a due or
+overdue rule. The action stays hidden during a projection. Work opens
+a blank description. A service lamp suggests the names of the services
+due now, once per service ID. Only checked services save as performed.
+The description earns no credit. Completion and milestone selection use
+the same rules as any other work record.
 
 `GET /api/v1/vehicles/{id}/activity` combines work records, events,
 measurement sets, squawks, logbook entries, odometer readings, fillups,
@@ -974,8 +981,10 @@ An absent offset means there is no page in that direction. Zero returns
 to the first page, including from a bookmark partway through a page.
 The browser keeps the filters, order and offset in the URL fragment at
 `/app/vehicle/{id}/timeline`. Work rows link to `/app/work/{id}` and
-carry that fragment for the return trip. The work record supplies the
-vehicle. A completion date marks a visit complete. Otherwise a start
+carry that fragment for the return trip. The base path opens **Activity**.
+The other sections append `/record`, `/photos`, `/measurements` or `/squawks`
+and keep the fragment. The work record supplies the vehicle.
+A completion date marks a visit complete. Otherwise a start
 date means in progress and a visit without dates is pending.
 
 ### Events and logbook
@@ -1666,7 +1675,7 @@ service UUID for a custom symbol. The filter runs before pagination and
 includes completed work even without an enabled schedule. Changing a
 symbol regroups the display while preserving the original credits.
 Service lamps share the browser's **Related services** list. The Wheels
-lamp uses `#lamp=wheels` in the browser and `lamp=tires` on the API.
+lamp uses `/wheels` in the browser and `lamp=tires` on the API.
 A visit in the list does not establish a mounting or an installation.
 
 The browser compares consecutive completions of the same service ID.
@@ -1747,7 +1756,7 @@ GET `/api/v1/vehicles/{id}/work-costs` to total workshop spending. Each
 
 Follow `next_offset` even if a visit spans two pages. Sum known costs
 separately for each currency. Count distinct visit IDs to count jobs.
-Completed visits appear newest first. Open jobs come last and omit
+Completed visits appear newest first. Open work records come last and omit
 `completed_on`. Exclude those rows for a completed-work report.
 
 ## Service schedules
@@ -2192,7 +2201,7 @@ Follow `next_offset` for older pages. Newer local dates come first.
 On a day with all times known the latest instant wins. Use filing order
 for equal instants or a day with any untimed reports.
 
-The **DEF** lamp at `#lamp=def` lights on a warning even without a
+The **DEF** lamp at `/def` lights on a warning even without a
 schedule. **Look ahead** adds the reported distance to the linked
 odometer at the warning. The reading must be nonsynthetic, on the same
 day and at the same instant when both times are known. Compare the fixed

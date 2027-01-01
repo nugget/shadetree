@@ -65,7 +65,7 @@ export async function checkWheelTable(change) {
   const previous = await evaluate('location.href');
   const {vehicle, factory, track} = await staggeredSets();
   const path = '/app/vehicle/' + vehicle;
-  await navigate(origin + path + '#lamp=wheels');
+  await navigate(origin + path + '/wheels');
   await text('#vehicle', 'Inventory coupe');
   await visible('table.wheel-inventory .stored-set');
   const sections = await evaluate(`[...document.querySelectorAll('.wheel-page :is(.wheel-current, .wheel-sets, .wheel-changes, .related-services)')].map(section => {

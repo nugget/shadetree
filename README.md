@@ -78,11 +78,12 @@ Only enable it if you can share the entire fleet with that audience.
   and owner intervals side by side on each vehicle. Check the next target
   and the visit that set it, or disable a rule while keeping its notes.
 - **Start and complete work.** Open the vehicle’s [Work lamp](docs/install.md#vehicle-history)
-  to start a job or pick up where someone left off. Take a photo, choose
-  a video from your library and attach a receipt in the same update.
-  Each update shows who added it. Tag all the services you performed
-  on the same job. Record the outgoing mileage and confirm the
-  completion date. Only completed work counts toward reminders.
+  to add a work record or pick up where someone left off. If an oil change
+  is due, choose **Add work record** on the Oil lamp to start with the
+  service name filled in. Take a photo, choose a video from your library
+  and attach a receipt in the same update. Each update shows who added it.
+  Mark the services you performed, record the outgoing mileage and confirm
+  the completion date. Only completed work counts toward reminders.
 - **Take measurements.** Record the odometer, brake pad thickness,
   tire checks or brake fluid test results. Start from
   the vehicle for a spot check or from a job to keep the results with

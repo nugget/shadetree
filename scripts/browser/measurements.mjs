@@ -108,7 +108,7 @@ async function vehicleReadings() {
   if (await evaluate(selector('#note textarea') + '.value !== "Keep this draft"')) throw new Error('Measurement erased a note');
   await fill('#note textarea', '');
   await click('#write');
-  await click('#back-to-overview');
+  await click('#vehicle');
 }
 
 async function fourWheels(name) {
@@ -300,7 +300,7 @@ async function brakeFluid() {
   await click('#save-measurement');
   await text('#measurement-saved', 'Brake fluid copper');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
-    const path = 'work-records/' + location.pathname.split('/').pop();
+    const path = 'work-records/' + location.pathname.split('/')[3];
     const {data: {metrics}} = await read('metrics');
     const {data: {measurement_sets}} = await read(path + '/measurement-sets');
     const results = measurement_sets.flatMap(set => set.readings);
@@ -406,7 +406,7 @@ async function jobReadings() {
   await text('#work-measurements', 'Test count');
   await text('#work-measurements', '9007199254740993.00 particles');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
-    const path = 'work-records/' + location.pathname.split('/').pop();
+    const path = 'work-records/' + location.pathname.split('/')[3];
     const {data: job} = await read(path);
     const intake = (await read('odometer-readings/' + job.odometer_in_id)).data;
     const {data: {metrics}} = await read('metrics');
@@ -424,7 +424,7 @@ async function jobReadings() {
 
 async function correctPadCheck() {
   const sets = () => evaluate(`import('/app/activity.js').then(async ({measurementData}) => {
-    const path = 'work-records/' + location.pathname.split('/').pop() + '/measurement-sets';
+    const path = 'work-records/' + location.pathname.split('/')[3] + '/measurement-sets';
     return (await measurementData(path)).measurement_sets;
   })`);
   const before = await sets();
@@ -474,7 +474,7 @@ async function correctPadCheck() {
 
 async function correctReading() {
   const path = await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
-    const job = (await read('work-records/' + location.pathname.split('/').pop())).data;
+    const job = (await read('work-records/' + location.pathname.split('/')[3])).data;
     const path = 'odometer-readings/' + job.odometer_in_id;
     const {data, version} = await read(path);
     await request(path, {method: 'PUT', version, value: {...data, reading: 12300.5,
@@ -568,7 +568,7 @@ async function recordDEF() {
 
 async function checkDEFHistory(opened) {
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
-    const path = 'vehicles/' + location.pathname.split('/').pop();
+    const path = 'vehicles/' + location.pathname.split('/')[3];
     const {data: {measurement_sets}} = await read(path + '/measurement-sets');
     const reports = measurement_sets.filter(s => s.readings.some(r => r.def_report));
     const first = reports.find(s => s.readings.some(r => r.def_report === 'empty' && r.value === 500));
@@ -587,7 +587,7 @@ async function checkDEFHistory(opened) {
 }
 
 async function defWarning() {
-  const lamp = 'a.lamp[data-key=def][href="#lamp=def"]';
+  const lamp = 'a.lamp[data-key=def][href$="/def"]';
   const active = lamp + '[data-state=open][aria-current=page]';
   const job = await evaluate('location.href');
   await click('#vehicle-link');
@@ -674,7 +674,7 @@ async function defWarning() {
   await click('#save-measurement');
   await text('#measurement-saved', 'Measurement corrected.');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
-    const path = 'work-records/' + location.pathname.split('/').pop();
+    const path = 'work-records/' + location.pathname.split('/')[3];
     const {data: {measurement_sets}} = await read(path + '/measurement-sets');
     const report = measurement_sets.find(set => set.readings.some(r => r.def_report === 'restriction'));
     const {data: meter} = await read('odometer-readings/' + report.odometer_reading_id);

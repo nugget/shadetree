@@ -183,6 +183,8 @@
   .recorded-costs { gap: var(--gap); font-variant-numeric: tabular-nums; }
   .recorded-costs a { min-height: 2.25rem; font-size: var(--small); text-decoration: none; }
   .recorded-costs :where(a:hover) { text-decoration: underline; }
+  .due-services .choice { min-height: var(--touch); align-items: center; cursor: pointer; }
+  .due-services small + small { margin-top: var(--tight); }
   .service-panel, .service-selection, .recent { gap: var(--gap); }
   .service-selection { scroll-margin-block: var(--space); }
   .service-selection > .row, .recent > .row, .active-reports > .row { min-height: var(--touch); margin-block: -.5rem; }

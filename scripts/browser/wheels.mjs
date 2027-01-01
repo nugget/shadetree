@@ -61,7 +61,7 @@ async function tireChecks(layout, treadID) {
   await click('#measurement-editor #save-measurement');
   await text('#measurement-saved', 'saved.');
   const sets = await evaluate(`import('/app/shell.js').then(async ({read}) => {
-    const vehicle = location.pathname.split('/').pop();
+    const vehicle = location.pathname.split('/')[3];
     return (await read('vehicles/' + vehicle + '/measurement-sets')).data.measurement_sets;
   })`);
   const saved = sets.find(set => set.readings.length === values.length);
@@ -76,7 +76,7 @@ async function tireChecks(layout, treadID) {
 await run(async () => {
   await coupe();
   const {previous, first} = await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
-    const vehicle_id = location.pathname.split('/').pop();
+    const vehicle_id = location.pathname.split('/')[3];
     const equipment = await read('vehicles/' + vehicle_id + '/wheel-equipment');
     const {data} = await read('services');
     const service_id = data.entries.find(s => s.name === 'Tire Mounting').id;
@@ -130,7 +130,7 @@ await run(async () => {
   await visible('.wheel-members .edit-wheel-set[href$="/wheel-sets/' + first + '/edit"]');
   await text('.wheel-details', 'right rear outer');
   const treadID = await evaluate(`import('/app/shell.js').then(async ({creator, read}) => {
-    const vehicle_id = location.pathname.split('/').pop();
+    const vehicle_id = location.pathname.split('/')[3];
     const {data} = await read('vehicles/' + vehicle_id + '/wheel-equipment');
     const metric_id = await creator('metrics')({name:'Tread depth', result_kind:'numeric'});
     await creator('measurement-sets')({vehicle_id, observed_on:'2026-01-01', readings:[
@@ -213,7 +213,7 @@ await run(async () => {
   await checkPage('phone stored sets');
   await click('#details-link');
   await text('.fitment', 'No current wheel');
-  await text('.fitment a[href="#lamp=wheels"]', 'Wheels and Tires');
+  await text('.fitment a[href$="/wheels"]', 'Wheels and Tires');
   if (await evaluate('!!document.querySelector(".fitment button[data-operation]")')) throw new Error('Vehicle details showed wheel actions');
 
   // New vehicles can start from a stored set without any installed positions.
@@ -224,7 +224,7 @@ await run(async () => {
     const vehicle = {display_name: display, odometer_unit: 'mi'};
     if (layout === 'car') vehicle.initial_wheel_set = {name: 'Factory wheels', description: 'Orange OEM'};
     const id = await evaluate(`import('/app/shell.js').then(({creator}) => creator('vehicles')(${JSON.stringify(vehicle)}))`);
-    await navigate(origin + '/app/vehicle/' + id + '#lamp=wheels');
+    await navigate(origin + '/app/vehicle/' + id + '/wheels');
     await text('#vehicle', display);
     await firstSetup();
     if (vehicle.initial_wheel_set) await text('.fitment', vehicle.initial_wheel_set.description);

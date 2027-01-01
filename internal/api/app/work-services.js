@@ -139,7 +139,7 @@ export function visitEdit(path, record, confirmation) {
     if (workSnapshot(current.data) !== workSnapshot(attempted)) {
       confirmation(false);
       if (current.version === record.version) throw new Notice('Changes were not saved. Try again.');
-      throw new Notice('This job changed. Reload and review it before saving.');
+      throw new Notice('This work record changed. Reload and review it before saving.');
     }
     Object.assign(record, current);
     confirmation(false);
@@ -183,8 +183,8 @@ export function workServices(path, record, role, lock) {
   edit.onclick = () => {
     if (!pending) {
       $('#service-guidance').textContent = record.data.completed_on ?
-        'Rolling intervals use the latest completed service. Choose a milestone only if this job covered it.' :
-        'Services count when the job is complete. You can then credit fixed and one-time milestones.';
+        'Rolling intervals use the latest completed service. Choose a milestone only if the work covered it.' :
+        'Services count when you complete the work. You can then credit fixed and one-time milestones.';
       fields.hidden = true;
       save.disabled = true;
       setStatus(status);

@@ -6,7 +6,7 @@ const report = Object.freeze({kind: 'empty', observed_on: '2026-04-11', value: 5
 const vehicle = Object.freeze({squawks: [], observed_on: '2026-04-13', reading: 12120, unit: 'mi', def_report: report});
 
 function compare(view, travel = 0, reminders = []) {
-  const {lamps, outlook} = vehicleInstruments(view, {reminders, projected_on: '2026-08-26'}, travel);
+  const {lamps, outlook} = vehicleInstruments('car', view, {reminders, projected_on: '2026-08-26'}, travel);
   return {lamp: lamps.find(item => item.key === 'def'), outlook};
 }
 
@@ -61,14 +61,14 @@ test('only vehicles with reports have a DEF lamp and service links stay distinct
   const none = {...vehicle, def_report: undefined};
   assert.equal(compare(none).lamp, undefined);
   for (const view of [none, vehicle]) {
-    const panel = vehicleInstruments(view, {reminders: [custom]}, 400);
-    assert.equal(panel.lamps.find(item => item.key === 'service-id').href, '#lamp=def-1');
+    const panel = vehicleInstruments('car', view, {reminders: [custom]}, 400);
+    assert.equal(panel.lamps.find(item => item.key === 'service-id').href, '/app/vehicle/car/def-1');
     assert.match(panel.outlook, /Newly due · DEF/);
   }
   for (const kind of ['refill', 'cleared']) {
     const {lamp, outlook} = compare({...vehicle, def_report: {kind}}, 15000);
     assert.equal(lamp.state, 'idle');
-    assert.equal(lamp.href, '#lamp=def');
+    assert.equal(lamp.href, '/app/vehicle/car/def');
     assert.equal(lamp.estimate, undefined);
     assert.doesNotMatch(outlook, /DEF/);
   }

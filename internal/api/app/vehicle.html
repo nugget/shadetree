@@ -37,7 +37,7 @@
   </dialog>
   <dialog id="new-job" aria-labelledby="new-job-title">
     <form class="stack" id="new-work">
-      <h2 id="new-job-title">Start work</h2>
+      <h2 id="new-job-title">Add work record</h2>
       <fieldset class="stack">
         <label>What are you working on?
           <input id="job-summary" required autofocus placeholder="Oil change or a clunk at the right rear">
@@ -52,11 +52,17 @@
             </select>
           </label>
         </div>
-        <label>Job notes (optional)<textarea id="job-notes" rows="3"></textarea></label>
+        <fieldset class="due-services" id="due-services" hidden>
+          <legend>Services already performed</legend>
+          <div id="due-options"></div>
+          <small>Leave planned work unchecked. Add it under Work record when you’ve done it. Reminders update on completion.</small>
+          <small id="milestone-hint" hidden>After completion, use Edit services to credit fixed or one-time milestones.</small>
+        </fieldset>
+        <label>Notes (optional)<textarea id="job-notes" rows="3"></textarea></label>
       </fieldset>
       <p id="new-work-status" role="status"></p>
       <div class="actions">
-        <button class="primary" id="create-job">Start work</button>
+        <button class="primary" id="create-job">Create work record</button>
         <button type="button" id="cancel-job">Cancel</button>
         <button type="button" id="discard-start" hidden>Discard retry</button>
       </div>
@@ -68,13 +74,16 @@
         <div class="row">
           <h2 id="service-title" tabindex="-1"></h2>
           <div class="actions">
+            <button class="quiet-action" id="start-work" aria-label="Add work record" title="Add work record"
+              aria-haspopup="dialog" hidden>
+              {{template "icon-work-plus"}}<span class="control-label">Add work record</span>
+            </button>
             <button class="quiet-action" id="attach" aria-label="Add document" title="Add document"
               aria-controls="upload" aria-expanded="false" hidden>
               {{template "icon-document-plus"}}<span class="control-label">Add document</span>
             </button>
             <span id="logbook-actions" hidden>{{template "logbook-action"}}</span>
             <a class="section-link" id="edit-vehicle" rel="noopener" hidden>{{template "icon-edit"}} Edit vehicle</a>
-            <a id="back-to-overview">Overview</a>
             <button id="manage-services" aria-haspopup="dialog" hidden>Set up</button>
           </div>
         </div>
@@ -82,13 +91,10 @@
       </div>
       <a class="instrument-record" id="open-work" hidden></a>
       <section class="stack" id="work-queue" hidden>
-        <div class="row">
-          <h3>Open jobs</h3>
-          <button class="primary" id="start-work" aria-haspopup="dialog" hidden>Start work</button>
-        </div>
+        <h3>Open work records</h3>
         <div class="list" id="open-jobs"></div>
         <p role="status" id="open-jobs-status"></p>
-        <button id="more-jobs" hidden>Show more jobs</button>
+        <button id="more-jobs" hidden>Show more work records</button>
       </section>
       <section class="stack active-reports" id="active-squawks" aria-labelledby="squawk-title" tabindex="-1">
         <div class="row">
@@ -118,7 +124,7 @@
         <button id="older-files" hidden>Show older files</button>
       </div>
       <div class="actions lamp-tools">
-        <a id="all-services" href="#services" hidden>All services</a>
+        <a id="all-services" hidden>All services</a>
         <a id="schedule-link" aria-label="Service schedule">Schedule</a>
       </div>
     </section>
@@ -135,7 +141,7 @@
         <div id="recent-activity" class="activity-list"></div>
         <p role="status" id="activity-status"></p>
       </section>
-      <a class="panel row section-link" id="cost-summary" href="#costs" hidden>
+      <a class="panel row section-link" id="cost-summary" hidden>
         <span>Recorded costs</span><strong></strong>{{template "icon-next"}}
       </a>
     </div>

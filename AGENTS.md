@@ -290,7 +290,7 @@ commit messages, pull requests, issues, and release notes.
   Keep the full garage name independent of model details. Use
   `vehicleDescriptions` in `app/format.js` and `adaptiveText` for the
   secondary line. Drop generation, trim, year and make before dropping
-  the model. Show **Edit vehicle** under **Vehicle details** (`#details`)
+  the model. Show **Edit vehicle** under **Vehicle details** (`/details`)
   for members and administrators. Preserve factory
   specifications separately from later work. Keep codes as text.
   Stage vehicle edits and crops until the user saves the whole profile.
@@ -384,12 +384,17 @@ commit messages, pull requests, issues, and release notes.
   cells at the end of the last row. Recalculate columns when labels change.
   Keep the header picker a single button, including the vehicle name.
   Link the vehicle name in the banner to the overview and lamps to their
-  own views. Use service names for custom lamp links and service IDs for
-  their credit queries. Define lamps, warning precedence, destinations and
+  own paths under `/app/vehicle/{id}/` and `/app/work/{id}/`. Keep timeline
+  filters in the fragment. Reserve fixed routes when naming custom lamps.
+  Use service names for custom links and service IDs for credit queries. Define lamps, warning precedence, destinations and
   Look ahead summaries in `app/indicators.js`. Render and select lamps in
   `app/lamp-panel.js`. Derive squawk warnings from the vehicle's active
   queue or the job's loaded reports. Never read warning state from the DOM.
   Keep service reminder rows in lamp views and **All services**.
+  Hide the empty **Open work records** section. Share **Add work record**
+  between Work and service lamps due today or overdue. Hide it during
+  projections. Suggest each due service once. Require explicit selection
+  for performed work and never infer milestone credit.
   Load attachment and logbook lists only in **Files** and **Logbook**
   respectively. Keep **Add document** in Files. Share **Add logbook entry**
   between Logbook and Timeline.
@@ -435,7 +440,7 @@ commit messages, pull requests, issues, and release notes.
   Round only after adding measured periods for each tire and rim.
   Keep a rim's fitting date through rotations and tire replacements
   within the same change. Show distance per rim or a range across the
-  set. Keep the Wheels lamp at `#lamp=wheels` and the service symbol
+  set. Keep the Wheels lamp at `/wheels` and the service symbol
   at `tires`. Use `relatedServices` for completed work by symbol.
   Only explicit links identify the equipment involved in a visit.
 - Save an observation and its readings in one transaction. Use stable

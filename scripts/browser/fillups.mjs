@@ -41,6 +41,7 @@ async function checkFuelHistory() {
   await checkPage('vehicle with fuel');
   await click('#fuel-link');
   await visible('#primary-lamps #fuel-link[aria-current=page]');
+  if (await evaluate('!!document.querySelector("#vehicle-link")')) throw new Error('Fuel retained the overview breadcrumb');
   await text('#fuel-totals', '51 fillups');
   await text('#fuel-totals', '1,525');
   await text('#fuel-totals', '1 missing price or currency');
@@ -154,7 +155,8 @@ async function checkFuelHistory() {
   })`)) failures.add('Fillup draft isolation failed after clearing a draft');
   await click('#cancel-fillup');
   await visible('#fills summary');
-  await click('#vehicle-link');
+  await click('h1 #vehicle');
+  await visible('#recent-activity');
   await text('#vehicle', 'Test coupe');
   await click('#files-link');
   await visible('#files .file-link img');
@@ -497,7 +499,7 @@ async function checkFuelEntry() {
   await click('#fillup [type=submit]');
   await text('#fillup [type=submit]', 'Resume attachments');
   // A resumed draft returns to the view that resumed it, even after a reload.
-  await navigate(origin + vehicle + '#lamp=registration');
+  await navigate(origin + vehicle + '/registration');
   await visible('[data-key=registration][aria-current=page]');
   await text('#log-fillup', 'Resume');
   await click('#log-fillup');
@@ -523,6 +525,7 @@ async function checkFuelEntry() {
   await visible('#another-fillup');
   await click('#return-fillup');
   await visible('[data-key=registration][aria-current=page]');
+  if (await evaluate('location.href') !== origin + vehicle + '/registration') throw new Error('Lost the registration lamp path');
   await click('#vehicle');
   await click('#fuel-history');
   await visible('#fills summary');
@@ -549,7 +552,7 @@ async function checkFuelEntry() {
       saved.elevation_m === -3.5 && saved.location_accuracy_m === 4.25;
   })`)) throw new Error('Duplicate or incorrect fuel purchase');
   await checkPage('phone fuel history');
-  await click('#vehicle-link');
+  await click('#vehicle');
   await text('#last-fill', 'CAD');
   if (await evaluate('location.pathname') !== vehicle) throw new Error('Wrong vehicle after fillup');
 }

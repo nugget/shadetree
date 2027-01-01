@@ -27,7 +27,7 @@ func TestBrowserPages(t *testing.T) {
 	}
 	off := New(nil, slog.New(slog.DiscardHandler))
 	for pattern := range (server{}).browserRoutes() {
-		path := strings.NewReplacer("{id}", carID, "{setID}", otherID, "{$}", "").Replace(pattern)
+		path := strings.NewReplacer("{id}", carID, "{setID}", otherID, "{lamp}", "oil", "{$}", "").Replace(pattern)
 		request(t, off, 404, "GET", path, "", "", "")
 		rec := request(t, b.h, 200, "GET", path, "", "", "")
 		h := rec.Header()
@@ -69,7 +69,8 @@ func TestBrowserPages(t *testing.T) {
 		if strings.HasSuffix(path, ".js") || strings.HasSuffix(path, ".css") {
 			continue
 		}
-		fuel := pattern == "/app/vehicle/{id}" || strings.HasPrefix(pattern, "/app/vehicle/{id}/fuel")
+		fuel := pattern == "/app/vehicle/{id}" || pattern == "/app/vehicle/{id}/{lamp}" ||
+			strings.HasPrefix(pattern, "/app/vehicle/{id}/fuel")
 		if strings.Contains(rec.Body.String(), `href="/app/fuel.css"`) != fuel {
 			t.Fatalf("wrong fuel stylesheet dependency at %s", path)
 		}
@@ -85,6 +86,7 @@ func TestBrowserPages(t *testing.T) {
 	request(t, off, 404, "GET", "/app/accounts", "", "", "")
 	request(t, b.h, 404, "GET", "/app/accounts", "", "", "")
 	request(t, b.h, 404, "GET", "/app/settings/unknown", "", "", "")
+	request(t, b.h, 404, "GET", "/app/vehicle/"+carID+"/oil/extra", "", "", "")
 	request(t, b.h, 404, "GET", "/unknown", "", "", "")
 	request(t, b.h, 404, "GET", "/app/layout.html", "", "", "")
 	request(t, b.h, 400, "GET", "/?extra=1", "", "", "")

@@ -564,7 +564,8 @@ vehicle and select **Continue**. Check any suggested vehicle first.
   overview.
 
 Use the button with two rectangles in the header to show or hide labels
-on these actions, the instrument lamps and **Look ahead**. Phones start
+on these actions, the vehicle banner controls, the instrument lamps
+and **Look ahead**. Phones start
 with icons only. Your choice applies at every screen size and across tabs
 and accounts using this workshop in the same browser profile.
 
@@ -629,10 +630,14 @@ an ended session still requires you to check sign-in.
 ### Vehicle history
 
 Select a vehicle to see open work, active squawks and recent history.
-The banner shows the latest unambiguous odometer reading (**ODO**) and
-distance since acquisition when known. Choose **Configuration** to see
-identifiers, factory specifications, notes and the wheels and tires
-currently fitted.
+The banner shows the garage name, the latest unambiguous odometer
+reading (**ODO**), when it was recorded and the distance since acquisition
+when known. On a small screen the model description drops details such
+as the generation and trim to fit. Tap the information icon (**View
+details**) for the full specifications, identifiers, notes and the wheels
+and tires currently fitted. Use the copy icon beside the VIN, plate or a
+serial number to paste it into a parts search. If the browser blocks
+clipboard access, copy the selected text manually.
 
 Choose **Measure** on the vehicle for a spot check or on a
 work record to keep the results with that job. Both save to the vehicle’s history.
@@ -753,9 +758,11 @@ Enter 0 to wait until the deadline. The lamp follows the vehicle's
 registration deadline. Shadetree does not track a separate expiration
 for a personalized plate.
 
-Choose **Look ahead** below the lamps. Move either slider to advance the
-workshop date or add distance to the latest reading. The bar shows the
-projected date and mileage. The banner keeps the recorded odometer.
+**Look ahead** shows today's workshop date below the lamps. Open it and
+move either slider to advance the date or add distance to the latest
+reading. The banner keeps the recorded odometer. On a phone, the
+collapsed bar shows the time and distance you added. Reopen it to see
+the projected date and mileage.
 You can check mileage and registration renewal before setting up service
 reminders. Without a known odometer, you can still advance the date.
 A dashed lamp with a plus marks a newly reached service deadline or
@@ -996,7 +1003,8 @@ draft. It cannot undo a save that reached the server.
 
 ### Editing a vehicle
 
-Members and administrators can choose **Edit vehicle** on the dashboard.
+Members and administrators can choose **View details → Edit vehicle**
+on the vehicle dashboard.
 Only the garage name is required. Use **Identity** to preview the name,
 model year, marque, model, trim and generation in the fleet. Shortening
 an imported name leaves its records and links intact.
@@ -1013,7 +1021,7 @@ Under **Tire pressures**, copy the manufacturer’s recommended cold
 pressures from the door jamb label or owner’s manual. Choose the unit
 printed there. Enter **Front**, **Rear** or both. If the manual lists
 several combinations, save one and use **Source and conditions** to
-identify its tire size or load. **Configuration** shows the saved values.
+identify its tire size or load. **Vehicle details** shows the saved values.
 Clearing both pressures also removes the unit and source. Changes leave
 earlier measurements intact.
 
@@ -1064,8 +1072,9 @@ that already has access to the workshop. The reference carries no token,
 session or file contents. The agent needs separate authentication. If
 clipboard access is blocked, copy the selected text manually.
 
-Members and administrators can use **Add note** to record a dated observation
-or **Add files** to keep photos, scans and exports. The vehicle form’s
+Members and administrators can use **Add log entry** in the vehicle banner
+to record a dated observation in the vehicle logbook. Use **Add files**
+beside it to keep photos, scans and exports. The vehicle form’s
 source and caption apply to every selected file. An export from Road Trip
 or LubeLogger stays intact for later transcription or import. The dashboard
 does not parse it into individual records.

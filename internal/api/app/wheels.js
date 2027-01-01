@@ -117,11 +117,11 @@ function fittedSince(fitted) {
   return join('Installed at different times', dates);
 }
 
-function current({name, installed, fitted, candidates}, vehicle, unit, edit, configuration) {
+function current({name, installed, fitted, candidates}, vehicle, unit, edit, vehicleDetails) {
   const box = element('section', null, 'wheel-current');
   const summary = element('div', null, 'wheel-summary');
   const spec = element('div', null, 'wheel-spec');
-  if (!configuration) spec.append(element('h3', 'On ' + vehicle.display_name));
+  if (!vehicleDetails) spec.append(element('h3', 'On ' + vehicle.display_name));
   if (fitted.length) {
     spec.append(element('strong', name));
     if (installed?.description) spec.append(element('p', installed.description));
@@ -138,9 +138,9 @@ function current({name, installed, fitted, candidates}, vehicle, unit, edit, con
   }
   box.append(summary);
 
-  // Configuration has no inventory. A mixed fitment also has no single
+  // The details view omits inventory. A mixed fitment also has no single
   // set row where we can show all of the vehicle's fitted positions.
-  if (fitted.length && (configuration || !installed)) {
+  if (fitted.length && (vehicleDetails || !installed)) {
     const details = element('details', null, 'wheel-details');
     details.open = !installed;
     details.append(element('summary', 'Individual wheels and tires (' + quantity(fitted.length) + ')', 'disclosure'));
@@ -286,8 +286,8 @@ function inventoryTable(equipment, id, unit, edit) {
   return table;
 }
 
-// Configuration shares the current installation. Only Wheels manages sets.
-export function fitment(container, vehicle, unit, configuration, editor) {
+// Both views show the current installation. Only Wheels manages sets.
+export function fitment(container, vehicle, unit, vehicleDetails, editor) {
   const id = vehicle.id;
   const path = 'vehicles/' + id + '/wheel-equipment';
   const section = element('div', null, 'stack fitment');
@@ -305,10 +305,10 @@ export function fitment(container, vehicle, unit, configuration, editor) {
       button.onclick = () => editor({operation, title, wheels, fitted, installed, name, candidates, path, version, emptySet});
       return button;
     }
-    const edit = !configuration && editor && action;
+    const edit = !vehicleDetails && editor && action;
     fileThumbnails.clear(section);
     section.replaceChildren();
-    if (configuration) {
+    if (vehicleDetails) {
       const heading = element('div', null, 'row');
       const link = element('a', wheelsLamp.heading);
       link.href = wheelsLamp.href;
@@ -328,8 +328,8 @@ export function fitment(container, vehicle, unit, configuration, editor) {
       section.append(intro);
       return section;
     }
-    section.append(current(equipment, vehicle, unit, edit, configuration));
-    if (configuration) return section;
+    section.append(current(equipment, vehicle, unit, edit, vehicleDetails));
+    if (vehicleDetails) return section;
     const sets = element('section', null, 'stack wheel-sets');
     const heading = element('div', null, 'set-heading');
     heading.append(element('h3', 'Wheel sets'));

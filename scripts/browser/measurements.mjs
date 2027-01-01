@@ -134,8 +134,8 @@ async function pressureCheck() {
     await input('[name=rear_tire_pressure]', '36');
     await input('[name=tire_pressure_source]', 'Door jamb label · normal load');
     await click('#vehicle-editor .primary');
-    await visible('#edit-vehicle');
-    await click('#configuration-link');
+    await visible('#meter[href]');
+    await click('#details-link');
     await text('#subject', 'Recommended cold tire pressures');
     await text('#subject', '32 psi');
     await text('#subject', '36 psi');
@@ -613,7 +613,8 @@ async function defWarning() {
   await text('#subject', '13,000 mi');
   await checkPage('DEF limit during Look ahead on phone');
   await click('#end-projection');
-  await text('#projection-point', '12,620 mi');
+  await text('#projection-point', 'Today · ');
+  await text('#meter', '12,620 mi');
   await visible(active);
 
   await click('#record-def');

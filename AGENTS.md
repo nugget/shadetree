@@ -287,7 +287,11 @@ commit messages, pull requests, issues, and release notes.
 - Use `database.CreateRecord` for retryable creates and `database.Write`
   for attributed edits. A full vehicle replacement requires the current
   profile version. Never build a replacement from the fleet summary.
-  Keep the garage name independent of model details. Preserve factory
+  Keep the full garage name independent of model details. Use
+  `vehicleDescriptions` in `app/format.js` and `adaptiveText` for the
+  secondary line. Drop generation, trim, year and make before dropping
+  the model. Show **Edit vehicle** under **View details** (`#details`)
+  for members and administrators. Preserve factory
   specifications separately from later work. Keep codes as text.
   Stage vehicle edits and crops until the user saves the whole profile.
   Preserve untouched fields and both odometer checkpoint links.
@@ -364,8 +368,11 @@ commit messages, pull requests, issues, and release notes.
   fixed during Look ahead. Project only for nonzero time or distance.
   Hiding the sliders keeps the projection. **Back to today** resets
   both sliders and closes the controls. Reject projections that change
-  recorded reminders. Keep date, mileage and renewal projections available with
-  no service schedules. Symbols belong to workshop services. Only the
+  recorded reminders. Keep the collapsed bar on one line. Show today's
+  date without repeating the odometer, then the nonzero offsets on
+  narrow screens during projection. Keep date, mileage and renewal
+  projections available with no service schedules. Symbols belong to
+  workshop services. Only the
   vehicle's enabled schedules supply service reminders. Keep the service
   catalog workshop-wide. List disabled rules on each vehicle's schedule
   and join reminders by schedule ID. Share the vehicle banner and lamp

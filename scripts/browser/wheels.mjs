@@ -211,10 +211,10 @@ await run(async () => {
   await checkpoint(5, 13500);
   await confirm('.fitment', 'No current wheel');
   await checkPage('phone stored sets');
-  await click('#configuration-link');
+  await click('#details-link');
   await text('.fitment', 'No current wheel');
   await text('.fitment a[href="#lamp=wheels"]', 'Wheels and Tires');
-  if (await evaluate('!!document.querySelector(".fitment button[data-operation]")')) throw new Error('Configuration showed wheel actions');
+  if (await evaluate('!!document.querySelector(".fitment button[data-operation]")')) throw new Error('Vehicle details showed wheel actions');
 
   // New vehicles can start from a stored set without any installed positions.
   for (const [layout, display, front, rear] of [

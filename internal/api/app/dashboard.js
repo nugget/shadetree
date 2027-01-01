@@ -12,7 +12,7 @@ import {canEdit, $, element, Notice, pageSignal, plainClick, read, sectionLoader
 
 const join = (...parts) => parts.filter(Boolean).join(' · ');
 const views = {
-  '#configuration': {key: 'configuration', label: 'Configuration', equipment: 'current'},
+  '#details': {key: 'details', label: 'Vehicle details', equipment: 'current'},
   '#services': {key: 'all', label: 'All services'},
   '#originals': {key: 'files', label: 'Original files'}
 };
@@ -116,6 +116,7 @@ export function dashboard(vehicle, view, role, preferences, {loadFiles, recentAc
   const drawer = $('#projection');
   const reset = $('#end-projection');
   const point = $('#projection-point');
+  const offset = $('#projection-offset');
   const months = $('#months');
   const distance = $('#distance');
   const setup = $('#manage-services');
@@ -134,7 +135,7 @@ export function dashboard(vehicle, view, role, preferences, {loadFiles, recentAc
 
   const title = document.title;
   const subject = $('#subject');
-  const configuration = $('#configuration-link');
+  const details = $('#details-link');
   const files = $('#files-link');
   const home = $('#vehicle');
 
@@ -189,8 +190,9 @@ export function dashboard(vehicle, view, role, preferences, {loadFiles, recentAc
     const selected = selection?.key;
     if (reminders && slug && !group) history.replaceState(null, '', home.href);
     controls.select(selected);
-    if (selected === 'configuration') configuration.setAttribute('aria-current', 'page');
-    else configuration.removeAttribute('aria-current');
+    if (selected === 'details') details.setAttribute('aria-current', 'page');
+    else details.removeAttribute('aria-current');
+    $('#edit-vehicle').hidden = selected !== 'details' || !canEdit(role);
     const label = selection?.heading || selection?.label;
     $('.service-selection').hidden = !selected;
     $('#service-title').textContent = label || '';
@@ -237,7 +239,7 @@ export function dashboard(vehicle, view, role, preferences, {loadFiles, recentAc
       $('.service-selection').scrollIntoView({block: 'nearest'});
     } else {
       const source = [...panel.children].find(link => link.dataset.key === previous) ||
-        {configuration, files, all}[previous];
+        {details, files, all}[previous];
       const target = !source || source.hidden ? home : source;
       target.focus({preventScroll: true});
       target.scrollIntoView({block: 'nearest'});
@@ -250,18 +252,25 @@ export function dashboard(vehicle, view, role, preferences, {loadFiles, recentAc
     event.preventDefault();
     navigate(link.href, link === home);
   }
-  for (const target of [panel, home, configuration, files, all, $('#hold')]) target.onclick = follow;
+  for (const target of [panel, home, details, files, all, $('#hold')]) target.onclick = follow;
   if (view.open_work_count > 1) $('#open-work').onclick = follow;
   window.addEventListener('popstate', () => showSelection(), {signal: pageSignal});
 
-  function showPoint(data, travel = 0) {
-    const meter = view.reading == null ? 'No reading' : quantity(view.reading + travel, view.unit);
-    point.textContent = join(data.projected_on ? 'Projected' : 'Today', calendar(data.projected_on ?? data.as_of), meter);
+  function showPoint(data, ahead) {
+    if (!data.projected_on) {
+      point.textContent = join('Today', calendar(data.as_of));
+      offset.textContent = '';
+      return;
+    }
+    const meter = view.reading == null ? 'No reading' : quantity(view.reading + ahead.travel, view.unit);
+    point.textContent = join('Projected', calendar(data.projected_on), meter);
+    offset.textContent = join(ahead.months && '+' + quantity(ahead.months, 'mo'),
+      ahead.travel && '+' + quantity(ahead.travel, view.unit));
   }
 
-  function show(data, refresh = false, travel = 0) {
-    instruments = vehicleInstruments(view, data, travel);
-    showPoint(data, travel);
+  function show(data, refresh = false, ahead) {
+    instruments = vehicleInstruments(view, data, ahead?.travel);
+    showPoint(data, ahead);
     outlook.textContent = instruments.outlook;
     all.hidden = $('.projection').hidden = false;
     controls.render(instruments.lamps);
@@ -300,7 +309,7 @@ export function dashboard(vehicle, view, role, preferences, {loadFiles, recentAc
       sliderLabels();
       toggle.disabled = false;
     }
-    show(data, refreshed, ahead?.travel);
+    show(data, refreshed, ahead);
     if (ahead) return drawer.hidden ? toggle : outlook;
     return selection ? $('#service-title') : all;
   }, () => {

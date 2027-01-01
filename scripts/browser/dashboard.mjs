@@ -33,7 +33,7 @@ async function checkInitialReminders() {
   await evaluate('window.releaseRequest()');
   await visible('#service-status.error');
   await until('document.querySelector("#all-services").hidden', 'service list hidden after load failure');
-  await click('#configuration-link');
+  await click('#details-link');
   await text('#subject', 'Keep this note');
   await click('#vehicle');
   await visible('.recent');
@@ -201,14 +201,18 @@ async function checkVehiclePages() {
   await click('#write');
   await fill('#note textarea', 'Keep this draft');
   await click('#write');
-  await click('#configuration-link');
-  await visible('#configuration-link[aria-current=page]');
+  await click('#details-link');
+  await visible('#details-link[aria-current=page]');
+  await text('#service-title', 'Vehicle details');
+  await visible('#edit-vehicle[href]');
+  if (await evaluate('location.hash') !== '#details') throw new Error('Vehicle details link did not select its view');
   await text('#subject', 'Keep this note');
   await text('#subject', 'Model year');
-  await checkPage('vehicle configuration');
+  await checkPage('vehicle details');
   await evaluate(interceptOnce('/service-credits?lamp=brakes', {hold: true}));
   await click(brakes);
   await until('window.requestCount === 1', 'pending service credit request');
+  if (await evaluate('!document.querySelector("#edit-vehicle").hidden')) throw new Error('Edit vehicle remained on a lamp');
   await click('.lamp[data-key=work]');
   await text('#subject', 'Winter service');
   await visible('#subject .activity-list a[href^="/app/work/"]');
@@ -266,8 +270,8 @@ async function checkProjection() {
   await checkOverview();
   await visible('#lamps + .projection #look-ahead[aria-expanded=false][aria-label="Look ahead"]');
   await text('#projection-point', 'Today · ');
-  await text('#projection-point', '12,000 mi');
   const today = await evaluate('document.querySelector("#projection-point").textContent');
+  if (today.split(' · ').length !== 2) throw new Error('Look ahead repeated the recorded odometer');
   await evaluate('window.scrollTo(0, 0); document.querySelector("#look-ahead").focus()');
   await press('Enter', 13);
   await visible('#projection');
@@ -330,6 +334,9 @@ async function checkProjection() {
   await evaluate('window.releaseRequest()');
   await visible('#service-status.error');
   await text('#projection-point', today);
+  if (await evaluate('document.querySelector("#projection-offset").textContent')) {
+    throw new Error('Unavailable projection left a trip distance in the bar');
+  }
   await evaluate('document.querySelector("#service-status + button").focus()');
   await press('Enter', 13);
   await visible('#look-ahead:focus[aria-expanded=false]');
@@ -629,6 +636,50 @@ async function checkCustomLamp() {
   await visible('.lamp[data-key=oil][data-state=unset]');
 }
 
+async function checkPhoneSummary(width, labels) {
+  if (!await evaluate(`(() => {
+    const row = document.querySelector('.vehicle-actions');
+    const controls = [...row.children];
+    const captions = [...document.querySelectorAll('.instrument-stats small')];
+    return captions.length === 2 && captions.every(caption => caption.offsetHeight > 0 && caption.offsetHeight < 22) &&
+      Math.abs(document.querySelector('#ownership').offsetTop - document.querySelector('#meter').offsetTop) <= 1 &&
+      row.offsetHeight === 44 && controls.length === 3 &&
+      controls.every(item => item.offsetWidth >= 44 && item.offsetHeight === 44 &&
+        item.querySelector('.icon') && item.title && item.getAttribute('aria-label') &&
+        !!item.querySelector('.control-label').offsetHeight === ${labels} &&
+        item.querySelector('.control-label').offsetHeight < 24 && item.scrollWidth <= item.clientWidth);
+  })()`)) {
+    const bounds = await evaluate(`[...document.querySelectorAll('.vehicle-actions, .vehicle-actions > *, .instrument-stats > *, .instrument-stats small')]
+      .map(node => [node.id || node.className, node.offsetTop, node.offsetHeight, node.offsetWidth, node.scrollWidth])`);
+    throw new Error('Vehicle summary did not fit at ' + width + 'px with labels ' + labels + ' ' + JSON.stringify(bounds));
+  }
+}
+
+async function checkPhoneComparison(offset = '') {
+  await visible('#look-ahead[aria-expanded=false]');
+  if (offset) await visible('#end-projection[aria-label="Back to today"]');
+  for (const width of [320, 375]) {
+    await call('Emulation.setDeviceMetricsOverride', {width, height: 812, deviceScaleFactor: 1, mobile: true});
+    for (const labels of [true, false]) {
+      await click('#lamp-format');
+      await visible('#lamp-format[aria-pressed=' + labels + ']');
+      if (!offset) await checkPhoneSummary(width, labels);
+      if (!await evaluate(`(() => {
+        const bar = document.querySelector('.projection-bar');
+        const items = [...bar.children].filter(item => item.offsetHeight);
+        const summary = items[1];
+        const offset = ${JSON.stringify(offset)};
+        return bar.offsetHeight === 44 && items.length === (offset ? 3 : 2) &&
+          !!bar.querySelector('.control-label').offsetHeight === ${labels} &&
+          (offset ? summary.textContent === offset : summary.textContent.startsWith("Today · ")) &&
+          summary.offsetHeight < 24 && bar.scrollWidth === bar.clientWidth &&
+          items.every((item, i) => item.offsetWidth >= 44 && item.scrollWidth <= item.clientWidth &&
+            (!i || item.getBoundingClientRect().left >= items[i - 1].getBoundingClientRect().right));
+      })()`)) throw new Error('Look ahead did not fit one row at ' + width + 'px with labels ' + labels);
+    }
+  }
+}
+
 async function checkPhoneService() {
   await visible('.compact ' + brakes);
   await touch('touchStart', brakes);
@@ -672,8 +723,8 @@ await run(async () => {
   await text('#active-count', '(2)');
   await visible(brakes);
   await visible('#lamp-format[aria-pressed=false]');
-  if (await evaluate(`document.querySelector('.lamp-name').offsetHeight || document.querySelector('#meter small').offsetHeight`)) {
-    throw new Error('Compact phone dashboard retained lamp labels or meter date');
+  if (await evaluate(`document.querySelector('.lamp-name').offsetHeight || !document.querySelector('#meter small').offsetHeight`)) {
+    throw new Error('Compact phone dashboard retained lamp labels or hid the meter date');
   }
   await touch('touchStart', '#lamp-format');
   await touch('touchEnd');
@@ -685,7 +736,7 @@ await run(async () => {
   await touch('touchStart', '#lamp-format');
   await touch('touchEnd');
   await visible('#lamps.compact');
-  await touch('touchStart', '#configuration-link');
+  await touch('touchStart', '#details-link');
   await touch('touchEnd');
   await text('#subject', 'Keep this note');
   await touch('touchStart', '#switcher #context');
@@ -694,20 +745,37 @@ await run(async () => {
   await touch('touchStart', '#switcher .icon');
   await touch('touchEnd');
   await until('!document.querySelector("#picker:popover-open")', 'picker closed by the arrow');
-  await visible('#configuration-link[aria-current=page]');
+  await visible('#details-link[aria-current=page]');
   await touch('touchStart', '#vehicle');
   await touch('touchEnd');
   await visible('.recent');
   await checkPhoneService();
+  await evaluate(`import('/app/overview.js').then(({showMeter}) => showMeter({
+    reading: 12000, unit: 'mi', observed_on: '2025-12-09', distance_owned: 9850, acquired_on: '2022-02-01'
+  }))`);
+  await text('#meter small', 'Recorded Dec 9, 2025');
+  await text('#ownership small', 'Since acquisition · 2022');
+  await checkPhoneComparison();
   await touch('touchStart', '#look-ahead');
   await touch('touchEnd');
   await visible('#projection');
   await input('#distance', 2500);
   await text('#projection-point', '14,500 mi');
+  if (!await evaluate('document.querySelector("#projection-point").offsetHeight')) {
+    throw new Error('Opening Look ahead hid the full projected destination');
+  }
+  await text('#projection-offset', '+2,500 mi');
   await checkPage('phone Look ahead');
   await click('#look-ahead');
   await checkPhoneService();
+  await click('#look-ahead');
+  await input('#months', 24);
+  await input('#distance', 15000);
+  await text('#projection-point', '27,000 mi');
+  await click('#look-ahead');
+  await checkPhoneComparison('+24 mo · +15,000 mi');
   await click('#end-projection');
+  await text('#projection-point', 'Today · ');
   await visible(brakes + '[data-state=upcoming]');
   await touch('touchStart', squawk);
   await touch('touchEnd');
@@ -740,7 +808,7 @@ await run(async () => {
   await call('Emulation.setDeviceMetricsOverride', {width: 1280, height: 1150, deviceScaleFactor: 1, mobile: false});
   await visible(plate + '[data-state=upcoming][title*="Renew by"]');
   await click('#look-ahead');
-  await text('#projection-point', '8,000 km');
+  await text('#projection-point', 'Today · ');
   await text('#outlook', 'No active service reminders');
   const today = await evaluate('document.querySelector("#projection-point").textContent');
   await input('#distance', 1500);
@@ -790,10 +858,15 @@ await run(async () => {
   await text('#travel', 'No reading');
   if (!await evaluate('document.querySelector("#distance").disabled')) throw new Error('Enabled distance without a reading');
   await text('#outlook', 'No active service reminders');
-  await text('#projection-point', 'No reading');
+  await text('#projection-point', 'Today · ');
+  if (await evaluate('document.querySelector("#projection-point").textContent.includes("No reading")')) {
+    throw new Error('Idle Look ahead repeated the missing odometer');
+  }
   const start = await evaluate('document.querySelector("#projection-point").textContent.split(" · ")[1]');
   await input('#months', 2);
   await text('#projection-point', 'Projected · ');
+  await text('#projection-point', 'No reading');
+  await text('#projection-offset', '+2 mo');
   if (await evaluate(`document.querySelector("#projection-point").textContent.includes(${JSON.stringify(start)})`)) {
     throw new Error('Date did not advance without a reading');
   }

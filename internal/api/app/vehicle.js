@@ -22,9 +22,15 @@ function addButton(button, form) {
     form.hidden = !form.hidden;
     button.setAttribute('aria-expanded', String(!form.hidden));
     if (form.hidden) return;
-    // Keep the panel in view when it fits with the editor. Otherwise
-    // align the editor below the header before validation can move it.
-    if (form.getBoundingClientRect().bottom + scrollY > innerHeight) form.scrollIntoView();
+    // Keep restrictions and lamps in view when they fit above the form.
+    const bottom = form.getBoundingClientRect().bottom;
+    if (bottom + scrollY > innerHeight) {
+      const start = $('#hold').hidden ? $('#lamps') : $('#hold');
+      const top = start.getBoundingClientRect().top;
+      const header = $('.masthead').getBoundingClientRect().bottom;
+      if (!start.hidden && bottom - top <= innerHeight - header) window.scrollBy(0, Math.floor(top - header));
+      else form.scrollIntoView();
+    }
     form.querySelector('input').focus({preventScroll: true});
   };
 }
@@ -56,11 +62,11 @@ function notes(recentActivity) {
   const status = note.querySelector('[role=status]');
   onSave(note, status, async () => {
     const {title, body, occurred_on} = note.elements;
-    if (!body.value.trim()) throw new Notice('Enter a note.');
+    if (!body.value.trim()) throw new Notice('Enter a log entry.');
     await create({vehicle_id: id, occurred_on: occurred_on.value, title: title.value.trim() || undefined, body: body.value});
     create = creator('logbook-entries');
     note.reset();
-    setStatus(status, 'Note saved.');
+    setStatus(status, 'Log entry saved.');
     entries();
     recentActivity();
   });
@@ -97,7 +103,6 @@ start(async (user, preferences) => {
     });
     const edit = $('#edit-vehicle');
     edit.href = location.pathname + '/edit';
-    edit.hidden = false;
     edit.onclick = () => { edit.target = keepDraft() ? '_blank' : '_self'; };
     notes(recentActivity);
   }

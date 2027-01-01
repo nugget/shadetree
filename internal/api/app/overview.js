@@ -39,9 +39,9 @@ export function showMeter(data) {
   if (data.distance_owned != null || data.acquired_on) {
     const ownership = $('#ownership');
     ownership.hidden = false;
-    const when = data.acquired_on ? ' · ' + data.acquired_on.slice(0, 4) : '';
-    ownership.replaceChildren(element('span', 'Owned', 'owned'), element('strong', quantity(data.distance_owned, data.unit) || 'Unknown'),
-      element('small', 'Since acquisition' + when));
+    const since = element('small', 'Since acquisition');
+    if (data.acquired_on) since.append(element('span', ' · ' + data.acquired_on.slice(0, 4), 'acquired-year'));
+    ownership.replaceChildren(element('strong', quantity(data.distance_owned, data.unit) || 'Unknown'), since);
   }
 }
 

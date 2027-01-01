@@ -54,11 +54,12 @@ Only enable it if you can share the entire fleet with that audience.
 - **Check running costs.** See recorded spending by currency and open the
   records behind it. The overview counts completed visits, fuel, registration
   and other expenses. It flags records missing a price or currency.
-- **Edit a vehicle.** Preview its garage name in the fleet. Choose a photo
-  and color to recognize it in the picker and on its dashboard.
-  [Record factory details](docs/install.md#editing-a-vehicle)
-  such as its engine code, brake package and paint code. Keep later changes
-  with the work that made them.
+- **Identify a vehicle.** The garage name comes first. The model description
+  shortens to fit the space available. Choose **View details** to look up
+  the engine code, brake package or paint code. From there, choose
+  [**Edit vehicle**](docs/install.md#editing-a-vehicle) to record factory
+  details or pick a photo and color. Keep later changes with the work
+  that made them.
 - **Plan service.** A solid amber service lamp means work is due. An amber
   question mark flags incomplete history. On a new vehicle, the lamp stays
   dark while age and mileage are within the first interval.

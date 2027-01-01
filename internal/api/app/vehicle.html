@@ -9,24 +9,30 @@
 {{define "content"}}
 <div class="stack vehicle-page">
   {{template "dashboard-icons"}}
+  <template id="copy-identifier">{{template "icon-copy"}}</template>
   {{template "wheel-diagrams"}}
   <section class="instruments" aria-label="Vehicle overview" id="overview" tabindex="-1">
     <div class="fascia">
-      <div>
-        <div class="actions banner-title">
-          <h1><a id="vehicle" class="home-link"></a></h1>
-          <a class="section-link configuration" id="configuration-link" href="#configuration">Configuration {{template "icon-next"}}</a>
-        </div>
+      <div class="vehicle-summary">
+        <h1><a id="vehicle" class="home-link"></a></h1>
         <p id="model"></p>
         <div class="actions instrument-stats">
           <a id="meter"></a>
           <span id="ownership" hidden></span>
         </div>
-      </div>
-      <div class="actions vehicle-actions">
-        <button id="attach" aria-controls="upload" aria-expanded="false" hidden>Add files</button>
-        <button id="write" aria-controls="note" aria-expanded="false" hidden>Add note</button>
-        <a class="button" id="edit-vehicle" rel="noopener" hidden>Edit<span> vehicle</span></a>
+        <div class="actions vehicle-actions">
+          <a class="quiet-action" id="details-link" href="#details" aria-label="View details" title="View vehicle details">
+            {{template "icon-details"}}<span class="control-label details-label"><span>View </span>details</span>
+          </a>
+          <button class="quiet-action" id="attach" aria-label="Add files" title="Add files"
+            aria-controls="upload" aria-expanded="false" hidden>
+            {{template "icon-folder-plus"}}<span class="control-label">Add files</span>
+          </button>
+          <button class="quiet-action" id="write" aria-label="Add log entry" title="Add log entry"
+            aria-controls="note" aria-expanded="false" hidden>
+            {{template "icon-log-plus"}}<span class="control-label">Add log entry</span>
+          </button>
+        </div>
       </div>
     </div>
     <a id="hold" class="driving-hold" hidden></a>
@@ -41,8 +47,14 @@
           <span class="control-label">Look ahead</span>
           {{template "icon-next"}}
         </button>
+        <p class="projection-offset" id="projection-offset" aria-hidden="true"></p>
         <p class="projection-point" id="projection-point" aria-live="polite"></p>
-        <button id="end-projection" hidden>Back to today</button>
+        <button class="projection-reset" id="end-projection" aria-label="Back to today" title="Back to today" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 11a9 9 0 1 1 2 7M3 5v6h6"/>
+          </svg>
+          <span>Back to today</span>
+        </button>
       </div>
       <div id="projection" class="stack projection-drawer" hidden>
         <div class="fields">
@@ -63,12 +75,13 @@
   {{template "image-editor"}}
   {{template "vehicle-upload" .}}
   <form class="panel stack" id="note" hidden>
+    <h2>New logbook entry</h2>
     <div class="fields">
       <label>Date of observation<input type="date" name="occurred_on" required></label>
       <label>Title<input name="title" placeholder="Optional"></label>
     </div>
-    <label>Notes<textarea name="body" required rows="4"></textarea></label>
-    <div class="actions"><button>Save note</button><p role="status"></p></div>
+    <label>What happened or what did you notice about this vehicle?<textarea name="body" required rows="4"></textarea></label>
+    <div class="actions"><button>Save log entry</button><p role="status"></p></div>
   </form>
   <p role="status" id="overview-status"></p>
   {{template "service-setup"}}
@@ -127,6 +140,7 @@
         <div class="row">
           <h2 id="service-title" tabindex="-1"></h2>
           <div class="actions">
+            <a class="section-link" id="edit-vehicle" rel="noopener" hidden>{{template "icon-edit"}} Edit vehicle</a>
             <a id="back-to-overview">Overview</a>
             <button id="manage-services" aria-haspopup="dialog" hidden>Set up</button>
           </div>
@@ -201,7 +215,7 @@
       <h2>Logbook</h2>
       <div class="list" id="entries" tabindex="-1"></div>
       <p role="status" id="entries-status"></p>
-      <button id="older-entries" hidden>Show older notes</button>
+      <button id="older-entries" hidden>Show older entries</button>
     </section>
   </div>
 </div>

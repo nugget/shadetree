@@ -48,14 +48,16 @@ export function field(list, label, value, detail) {
   if (detail) content.append(element('small', detail));
   row.append(element('dt', label), content);
   list.append(row);
+  return content;
 }
 
-// Read one-time links from the live control. A clipboard permission prompt
-// may outlive the dialog, the link or the authenticated page.
-export function copyText(button, status, input, success, fallback, manual) {
+// Read from the live field or text span. A clipboard permission prompt
+// may outlive a dialog, a one-time link or the authenticated page.
+export function copyText(button, status, source, success, fallback, manual) {
+  const read = () => source.value ?? source.textContent;
   button.onclick = async () => {
-    const value = input.value;
-    const current = () => !pageSignal.aborted && input.isConnected && input.value === value;
+    const value = read();
+    const current = () => !pageSignal.aborted && source.isConnected && read() === value;
     try {
       await navigator.clipboard.writeText(value);
       if (!current()) return;
@@ -65,8 +67,12 @@ export function copyText(button, status, input, success, fallback, manual) {
       if (!current()) return;
       if (manual) manual.hidden = false;
       setStatus(status, fallback);
-      input.focus();
-      input.select();
+      if (source.select) {
+        source.focus();
+        source.select();
+      } else {
+        window.getSelection().selectAllChildren(source);
+      }
     }
   };
 }

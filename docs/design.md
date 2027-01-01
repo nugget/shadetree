@@ -468,8 +468,8 @@ viewport changes or the appearance controls open or close.
 
 The picker saves its mode and two tint percentages in `localStorage` under
 `shadetree.picker.tint`. The shell uses `shadetree.lamps.compact` for the
-header actions, lamp labels and **Look ahead**. At widths up to 36 rem,
-labels start hidden. An explicit choice applies at every width and
+header actions, vehicle banner controls, lamp labels and **Look ahead**.
+At widths up to 36 rem, labels start hidden. An explicit choice applies at every width and
 updates other open tabs. The browser profile shares both settings across
 accounts on this origin. Neither contains vehicle or account data.
 Only an explicit adjustment writes a key.
@@ -745,12 +745,21 @@ browser before shipping an update.
 All roles can read profiles. Members and administrators can create and
 replace them. Profiles include private identifiers and notes. Keep them out of logs. Vehicle profiles have no DELETE route.
 
-The garage name (`display_name`) is independent of model year, marque
-(`make`), model, trim and generation. The dashboard, fleet and picker
-use those fields for a second line. Of the new factory details, only
-`generation_code` appears in the fleet summary. Keep the factory build
-on the profile and record later modifications as dated work. An original
-brake package alone cannot identify the parts fitted today.
+The garage name (`display_name`) identifies the vehicle. A second line
+shows model year, make, model, trim and generation. As space shrinks,
+omit generation, trim, year and make in that order. Omit the line if
+the model cannot fit. Keep multiword fields intact. Skip empty fields
+and avoid repeating the garage name or a generation code already shown.
+
+`vehicleDescriptions` in `app/format.js` supplies the alternatives for
+the fleet, picker, vehicle order, editor preview and vehicle and job
+banners. The shared `adaptiveText` control measures them in the space
+and typeface of each line. The full description stays available to
+screen readers. **Vehicle details** lists the saved fields separately.
+
+Keep the factory build on the profile and record later modifications
+as dated work. An original brake package alone cannot identify the
+parts fitted today.
 
 Use `build_year` for the calendar year of manufacture. Add `build_month`
 only when known. Keep option codes, paint codes and component serials
@@ -893,7 +902,9 @@ currency. A missing category has no known total. Zero remains explicit.
 
 The entire header picker, including the vehicle name, opens the vehicle
 list. On `/app/vehicle/{id}`, the name in the banner opens the overview.
-The banner links to `#configuration` and each lamp links to
+**View details** links to `#details`. Members and administrators can open
+**Edit vehicle** there. **Add files** and **Add log entry** stay with
+the vehicle in the banner. Each lamp links to
 `#lamp={slug}`. Built-in lamps use their symbol keys except for
 **Wheels**, which links to `#lamp=wheels` and queries credits for
 `tires`. A custom lamp uses the lowercased words in the service name
@@ -1831,10 +1842,13 @@ credited visit with a missing meter reading.
 
 ### Look ahead
 
-The vehicle panel keeps the comparison date and odometer visible below
-the lamps. A nonzero time or distance starts the projection. Collapsing
-the controls leaves the comparison active. Returning both sliders to
-zero restores today's reminders. **Back to today** also closes the controls.
+The vehicle panel shows the workshop date below the lamps and the
+recorded odometer in the banner. A nonzero time or distance starts the
+projection. Wide panels show the target date and mileage. Narrow panels
+show only nonzero offsets in the collapsed bar and reveal the target
+when expanded. Collapsing the controls leaves the comparison active.
+Returning both sliders to zero restores today's reminders.
+**Back to today** also closes the controls.
 
 Use `GET /api/v1/service-reminders?months=3&distance=2500&unit=mi` to
 compare today's reminders with those after three months and 2,500 miles.

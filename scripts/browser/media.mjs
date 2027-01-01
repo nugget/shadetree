@@ -301,9 +301,11 @@ async function checkDownloadRetry(href) {
 }
 
 async function checkNoteDraft() {
-  await click('#write');
+  await click('#write[aria-label="Add log entry"]');
+  await text('#note h2', 'New logbook entry');
   await fill('[name=occurred_on]', '2026-01-05');
   await fill('[name=body]', 'A note from the workshop');
+  await click('#details-link');
   const editor = await evaluate(selector('#edit-vehicle') + '.href');
   await click('#edit-vehicle');
   const tab = await waitForTab(url => url === editor, 'vehicle editor in a separate tab');
@@ -312,6 +314,8 @@ async function checkNoteDraft() {
     throw new Error('Opening the editor discarded the note draft');
   }
   await click('#note button');
+  await text('#note [role=status]', 'Log entry saved.');
+  await click('#back-to-overview');
   await text('#entries', 'A note from the workshop');
 }
 
@@ -443,6 +447,8 @@ await run(async () => {
     picker.dispatchEvent(new Event('change'));
   }`);
   await text('#upload .selected-files', 'overview.heic');
+  await click('#details-link');
+  await visible('#edit-vehicle');
   // Cleared native inputs must still leave the staged upload in this tab.
   if (!await evaluate(`['#edit-vehicle', '#log-fillup'].every(css => {
     const link = document.querySelector(css);
@@ -450,6 +456,7 @@ await run(async () => {
     link.click();
     return link.target === '_blank';
   })`)) throw new Error('Opening an editor would discard the selected file');
+  await click('#back-to-overview');
   await click('#upload [type=submit]');
   await text('#upload [role=status]', 'File attached.');
   if (await evaluate('!!document.querySelector("#upload .selected-files > *")')) throw new Error('Saved draft kept files');

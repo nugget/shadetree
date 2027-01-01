@@ -15,6 +15,10 @@ await run(async () => {
     throw new Error('Guest offered a write');
   }
   await checkPage('guest vehicle');
+  await click('#details-link');
+  await text('#service-title', 'Vehicle details');
+  await text('#subject', 'Model year');
+  if (await evaluate('!document.querySelector("#edit-vehicle").hidden')) throw new Error('Guest offered vehicle edits');
   await click('[data-key=work]');
   await text('#open-jobs', 'No open jobs');
   if (await evaluate('!document.querySelector("#start-work").hidden')) throw new Error('Guest offered a new job');
@@ -62,5 +66,7 @@ await run(async () => {
   await click('#guest-signin');
   await visible('#personal');
   await click('form button');
+  await visible('#meter[href]');
+  await click('#details-link');
   await visible('#edit-vehicle');
 });

@@ -308,6 +308,7 @@ func (s server) archiveRoutes() map[string]archiveRoute {
 		"PUT /api/v1/metrics/{id}":    {store.Member, editRecord(s, metrics.Replace)},
 		"DELETE /api/v1/metrics/{id}": {store.Admin, withdrawRecord(s, metrics.Retire)},
 
+		"GET /api/v1/vehicles/{id}/def-reports":                      {store.Guest, listHistory(s, store.DEFHistory, defPage)},
 		"GET /api/v1/vehicles/{id}/measurement-sets":                 {store.Guest, listHistory(s, store.MeasurementHistory, measurementPage)},
 		"POST /api/v1/measurement-sets":                              {store.Member, createRecord(s, store.CreateMeasurementSet)},
 		"GET /api/v1/measurement-sets/{id}":                          {store.Guest, readRecord(s, store.MeasurementSet)},

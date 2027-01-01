@@ -10,8 +10,20 @@ const checks = [
   {key: 'copper', name: 'Brake fluid copper', aliases: ['Brake fluid copper content'], unit: 'ppm', fluid: true}
 ];
 
+// Catalog names help the editor reuse a metric. Only the explicit def_report
+// on a reading identifies a vehicle warning or a resolution in the archive.
+export const defReports = [
+  {def_report: 'empty', label: 'Distance to empty', name: 'DEF range to empty', result_kind: 'numeric'},
+  {def_report: 'restriction', label: 'Distance to restriction', name: 'DEF range to restriction', result_kind: 'numeric'},
+  {def_report: 'level', label: 'Low level', name: 'DEF level', result_kind: 'numeric', unit: '%'},
+  {def_report: 'warning', label: 'Warning without a reading', name: 'DEF warning', result_kind: 'boolean'},
+  {def_report: 'refill', label: 'Refill confirmed', name: 'DEF refill', result_kind: 'boolean'},
+  {def_report: 'cleared', label: 'Warning cleared', name: 'DEF warning cleared', result_kind: 'boolean'}
+];
+const def = {key: 'def', name: 'Diesel exhaust fluid (DEF)', aliases: defReports.map(report => report.name)};
+
 const names = check => [check.name, ...(check.aliases || [])].map(metricName);
-export const workshopCheck = name => checks.find(check => names(check).includes(metricName(name)));
+export const workshopCheck = name => [...checks, def].find(check => names(check).includes(metricName(name)));
 
 // Keep lab panels in the API. Do not hide unrelated shop checks such as
 // engine oil pressure or temperature just because they have the same prefix.
@@ -28,18 +40,28 @@ export function oilAnalysis(name) {
   return oilTests.has(test) || /^(viscosity|analysis)\b/.test(test);
 }
 
-export function measurementChoices(metrics) {
+function availableChecks(checks, metrics) {
   const choices = [];
   for (const check of checks) {
     // Prefer the canonical name when both it and an older label exist.
     // Never recreate a retired definition or change its result kind.
     const matches = names(check).flatMap(name => metrics.filter(item => metricName(item.name) === name));
-    const active = matches.find(item => !item.inactive && item.result_kind === 'numeric');
-    if (active || !matches.length) choices.push({...check, result_kind: 'numeric', id: active?.id});
+    const result_kind = check.result_kind || 'numeric';
+    const active = matches.find(item => !item.inactive && item.result_kind === result_kind);
+    if (active || !matches.length) choices.push({...check, result_kind, id: active?.id});
   }
+  return choices;
+}
+
+export function measurementChoices(metrics) {
+  const choices = availableChecks(checks, metrics);
+  const reports = availableChecks(defReports, metrics);
+  if (reports.length) choices.push({...def, reports});
   for (const metric of metrics) {
     if (metric.inactive || oilAnalysis(metric.name)) continue;
-    if (metric.result_kind === 'numeric' && workshopCheck(metric.name)) continue;
+    const check = workshopCheck(metric.name);
+    if (check === def && reports.some(item => item.id === metric.id)) continue;
+    if (check && check !== def && metric.result_kind === 'numeric') continue;
     choices.push(metric);
   }
   return choices;
@@ -60,9 +82,15 @@ export function withinHundred(token) {
   return !token.startsWith('-') && (whole.length < 3 || (whole === '100' && !/[1-9]/.test(fraction)));
 }
 
-export function odometerValue(input) {
+// DEF range and odometer inputs have the same precision limit. Keep the
+// original scale for measurement results, including reported zeroes.
+export function distanceToken(input) {
   const token = decimalToken(input);
-  if (!token || !/^\d{1,10}(?:\.\d{1,4})?$/.test(token)) return null;
+  return token && /^\d{1,10}(?:\.\d{1,4})?$/.test(token) ? token : null;
+}
+
+export function odometerValue(input) {
+  const token = distanceToken(input);
   // All 14 digits fit. The archive stores four places for every odometer.
-  return Number(token);
+  return token == null ? null : Number(token);
 }

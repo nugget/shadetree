@@ -20,12 +20,17 @@ func CreateAttachment(ctx context.Context, db *pgxpool.Pool, actor, key pgtype.U
 		return pgtype.UUID{}, err
 	}
 	return database.CreateRecord(ctx, db, actor, key, "POST /api/v1/media-attachments", a, func(tx pgx.Tx, id pgtype.UUID) error {
-		if err := lockEndpoints(ctx, tx, a); err != nil {
-			return err
-		}
-		_, err := tx.Exec(ctx, attachmentInsert, attachmentArgs(id, a)...)
-		return recordError(err)
+		return insertAttachment(ctx, tx, id, a)
 	})
+}
+
+// A link saved with its parent gets a separate ID from PostgreSQL.
+func insertAttachment(ctx context.Context, tx pgx.Tx, id pgtype.UUID, a media.HistoryAttachment) error {
+	if err := lockEndpoints(ctx, tx, a); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, attachmentInsert, attachmentArgs(id, a)...)
+	return recordError(err)
 }
 
 // Foreign keys survive withdrawal. Hold both endpoints and the vehicle

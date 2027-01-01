@@ -1,4 +1,5 @@
-import {calendar} from './format.js';
+import {calendar, quantity} from './format.js';
+import {defReports} from './measurement-values.js';
 
 const vehicleLink = slug => ({slug, href: '#lamp=' + encodeURIComponent(slug)});
 const squawk = {key: 'squawk', label: 'Squawks'};
@@ -104,10 +105,59 @@ export function registrationLamp(view, projectedOn) {
   return plate;
 }
 
+export function defDescription(report) {
+  const type = defReports.find(item => item.def_report === report.kind);
+  return join(type.label, quantity(report.value, report.reported_unit));
+}
+
+// Both inputs fit in 14 digits at four decimal places. Compare in integer
+// tenths of a micrometre (10^-10 km) so a converted endpoint cannot move
+// across a slider step when rounded for display.
+const scale = {mi: 1609344n, km: 1000000n};
+const distance = (value, unit) => BigInt(Math.round(value * 10000)) * scale[unit];
+function displayDistance(value, unit) {
+  const amount = Number(value) / Number(scale[unit]) / 10000;
+  return amount > 0 && amount < 0.0001 ? '<' + quantity(0.0001, unit) : quantity(amount, unit);
+}
+
+function defEstimate(view, travel) {
+  const report = view.def_report;
+  if (!['empty', 'restriction'].includes(report.kind)) return {reason: 'The vehicle did not report a distance.'};
+  if (report.reading == null) return {reason: 'This report has no matching odometer reading.'};
+  const start = distance(report.reading, report.unit);
+  const limit = start + distance(report.value, report.reported_unit);
+  const endpoint = displayDistance(limit, report.unit);
+  if (view.reading == null || view.observed_on < report.observed_on) return {endpoint, reason: 'No clear current odometer reading.'};
+  const current = distance(view.reading, view.unit);
+  if (current < start) return {endpoint, reason: 'The current odometer is below the reading at the warning.'};
+  const left = limit - current;
+  const remaining = displayDistance(left > 0n ? left : 0n, view.unit);
+  if (left <= 0n) return {endpoint, remaining, comparison: 'Estimated limit reached'};
+  const trip = distance(travel, view.unit);
+  if (trip >= left) {
+    return {endpoint, remaining, comparison: 'Trip reaches the estimated limit', crossing: true};
+  }
+  const after = displayDistance(left - trip, view.unit);
+  return {endpoint, remaining, comparison: travel ? after + ' left after trip' : remaining + ' remaining'};
+}
+
+function defLamp(view, travel) {
+  const report = view.def_report;
+  const active = !['refill', 'cleared'].includes(report.kind);
+  const result = lamp({key: 'def', label: 'DEF', heading: 'Diesel exhaust fluid', report}, active ? 'open' : 'idle');
+  result.title = join('DEF', active && 'Vehicle warning', defDescription(report));
+  if (active) {
+    result.estimate = defEstimate(view, travel);
+    result.outlook = join('DEF', result.estimate.comparison || 'Distance estimate unavailable');
+    result.title = join(result.title, result.estimate.comparison);
+  }
+  return result;
+}
+
 // A custom lamp keeps its service ID for credits. Only its link uses the
-// name. Reserve the wrench even on vehicles where it isn't currently shown.
+// name. Reserve optional destinations even when they aren't currently shown.
 function nameLampLinks(panel) {
-  const reserved = new Set(['service']);
+  const reserved = new Set(['service', 'def']);
   const custom = new Map();
   for (const lamp of panel) {
     if (!lamp.png) {
@@ -142,7 +192,7 @@ function serviceLamp(group) {
 
 // Before the reminder request completes, the other instruments and known
 // destinations still work. An empty response confirms there are no rules.
-export function vehicleInstruments(overview, {reminders, projected_on} = {}) {
+export function vehicleInstruments(overview, {reminders, projected_on} = {}, travel = 0) {
   const groups = new Map(serviceLamps.map(item => [item.key, {...item, rules: []}]));
   for (const rule of reminders || []) {
     const key = indicator(rule);
@@ -159,14 +209,16 @@ export function vehicleInstruments(overview, {reminders, projected_on} = {}) {
   squawks.title = join(squawks.title, squawks.state === 'idle' ? 'View history' : 'Show active squawks');
   if (squawks.state !== 'idle') squawks.controls = 'active-squawks';
   const lamps = [...groups.values()].map(serviceLamp);
+  const def = overview.def_report && defLamp(overview, travel);
+  if (def) lamps.push(def);
   lamps.push(plate, work, squawks);
   nameLampLinks(lamps);
-  return {lamps, work, squawks, reminders, outlook: reminders && projectionSummary(reminders, plate)};
+  return {lamps, work, squawks, reminders, outlook: reminders && projectionSummary(reminders, plate, def)};
 }
 
 // A shared symbol may be lit already when a second service comes due.
 // Preserve the individual schedules and their ordering in the summary.
-function projectionSummary(reminders, plate) {
+function projectionSummary(reminders, plate, def) {
   const names = reminders.filter(coming).map(r => r.service_name);
   const gaps = reminders.filter(r => r.projected_history_gap).map(r => r.service_name);
   const renewal = plate.renewBy && calendar(plate.renewBy);
@@ -178,8 +230,8 @@ function projectionSummary(reminders, plate) {
   }
   let deadlines;
   if (names.length) deadlines = 'Newly due · ' + names.join(', ');
-  else if (reminders.length && !reminder && !gaps.length) deadlines = 'No additional deadlines reached';
-  return join(deadlines, reminder, gaps.length && 'Check history · ' + gaps.join(', '),
+  else if (reminders.length && !reminder && !gaps.length && !def?.estimate?.crossing) deadlines = 'No additional deadlines reached';
+  return join(def?.outlook, deadlines, reminder, gaps.length && 'Check history · ' + gaps.join(', '),
     !reminders.length && 'No active service reminders');
 }
 

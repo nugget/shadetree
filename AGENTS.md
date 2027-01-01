@@ -428,6 +428,12 @@ commit messages, pull requests, issues, and release notes.
   Keep retired metric definitions readable. Keep each saved set small
   enough to PUT the individual GET response with all assigned IDs.
   Recording a measurement never grants service credit.
+  Keep DEF reports on measurement results. Only an explicit `def_report`
+  affects the lamp. Save an optional observed odometer and evidence link
+  with the set, preserving job checkpoints. Use the same report order for
+  overview and history. Compare the original distance limit before rounding.
+  Keep warnings visible without mileage. Never turn percentages into range
+  or resolve a warning from a projection.
 - Require admin access for the upload list and withdrawals. Withdraw with
   the current ETag and an attributed update to `deleted`. Retain original
   bytes, links and retry receipts. Include new consumers of odometer values

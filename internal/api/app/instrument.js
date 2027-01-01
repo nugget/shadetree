@@ -1,9 +1,10 @@
-import {activityRow} from './activity.js';
+import {activityRow, originalLinks} from './activity.js';
 import {fitment} from './wheels.js';
-import {calendar, monthHeading, quantity} from './format.js';
-import {field} from './records.js';
+import {calendar, meter, monthHeading, quantity, sourceInstant} from './format.js';
+import {defDescription} from './indicators.js';
+import {field, pagedList} from './records.js';
 import {relatedServices} from './related-services.js';
-import {element, read, sectionLoader} from './shell.js';
+import {element, Notice, read, sectionLoader} from './shell.js';
 
 const join = (...values) => values.filter(Boolean).join(' · ');
 
@@ -74,12 +75,66 @@ function configuration(container, id) {
   })();
 }
 
+function defObservation(report) {
+  const row = element('div', null, 'stack');
+  const day = sourceInstant(report.observed_at, report.time_zone) || calendar(report.observed_on);
+  const observed = report.reading != null && 'Odometer ' + meter(report);
+  row.append(element('strong', defDescription(report)), element('small', join(day, observed)));
+  if (report.notes) row.append(element('p', report.notes, 'entry'));
+  if (report.media_ids?.length) row.append(originalLinks(report.media_ids));
+  return row;
+}
+
+// Look ahead updates only the comparison. Leave the original reading,
+// attachments and any older pages in place while the sliders move.
+function defPanel(body, id, report, measure) {
+  const head = element('div', null, 'row');
+  head.append(element('h3', 'Vehicle report'));
+  const record = element('button', 'Record DEF', 'primary');
+  if (measure) {
+    record.id = 'record-def';
+    record.setAttribute('aria-haspopup', 'dialog');
+    record.onclick = () => measure('def');
+    head.append(record);
+  }
+  const comparison = element('dl', null, 'record-fields');
+  body.append(head, defObservation(report), comparison);
+  const earlier = element('h3', 'Earlier reports');
+  const list = element('div', null, 'list');
+  body.append(earlier, list);
+  const status = statusLine(body);
+  const more = element('button', 'Show older reports');
+  more.hidden = true;
+  body.append(more);
+  pagedList({
+    list, status, more, label: 'DEF reports', empty: 'No earlier reports.',
+    fetchPage: offset => read('vehicles/' + id + '/def-reports?offset=' + offset),
+    rows({def_reports}, offset) {
+      if (!offset && def_reports[0]?.measurement_set_id !== report.measurement_set_id) {
+        throw new Notice('The latest DEF report changed. Reload the vehicle.');
+      }
+      return def_reports.slice(offset ? 0 : 1).map(defObservation);
+    }
+  })();
+  return ({estimate}, projecting) => {
+    record.hidden = projecting;
+    comparison.hidden = !estimate;
+    if (!estimate) return;
+    comparison.replaceChildren();
+    field(comparison, 'Estimated limit', estimate.endpoint);
+    if (estimate.remaining) field(comparison, 'Remaining now', estimate.remaining);
+    if (!estimate.comparison) field(comparison, 'Range', 'Distance estimate unavailable', estimate.reason);
+    else if (projecting) field(comparison, 'Look ahead', estimate.comparison);
+  };
+}
+
 // Each load owns nodes inside this visit to a lamp. A late reply can
 // finish in the detached section without replacing the next lamp's data.
-export function instrument(container, vehicle, view, selection, editor) {
+export function instrument(container, vehicle, view, selection, editor, measure) {
   const id = vehicle.id;
   const body = element('div', null, 'stack timeline-page');
   container.append(body);
+  if (selection.report) return defPanel(body, id, selection.report, measure);
   if (selection.key === 'configuration') {
     configuration(body, id);
     fitment(body, vehicle, view.unit || vehicle.odometer_unit || 'mi', true);

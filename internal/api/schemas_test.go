@@ -60,6 +60,8 @@ func TestOpenAPISchemas(t *testing.T) {
 		"OdometerReading":          objectSchema(t, responseSchema, reflect.TypeFor[vehicle.OdometerReading]()),
 		"ReadingEntry":             objectSchema(t, responseSchema, reflect.TypeFor[store.ReadingEntry]()),
 		"VehicleOverview":          objectSchema(t, responseSchema, reflect.TypeFor[store.Overview]()),
+		"DEFReport":                objectSchema(t, responseSchema, reflect.TypeFor[store.DEFReport]()),
+		"DEFHistory":               objectSchema(t, responseSchema, reflect.TypeFor[defResponse]()),
 		"ActivityHistory":          objectSchema(t, responseSchema, reflect.TypeFor[store.ActivityPage]()),
 		"ActivityEntry":            objectSchema(t, responseSchema, reflect.TypeFor[store.ActivityEntry]()),
 		"ActivityCount":            objectSchema(t, responseSchema, reflect.TypeFor[store.ActivityCount]()),
@@ -189,7 +191,18 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		if typ == reflect.TypeFor[vehicle.Vehicle]() || typ == reflect.TypeFor[vehicle.NewVehicle]() || typ == reflect.TypeFor[vehicle.Summary]() {
 			describeVehicleField(name, prop)
 		}
+		if typ == reflect.TypeFor[store.DEFReport]() {
+			switch name {
+			case "kind":
+				prop["enum"] = []string{"empty", "restriction", "level", "warning", "refill", "cleared"}
+			case "reported_unit":
+				prop["enum"] = []string{"mi", "km", "%"}
+			case "reading":
+				prop["description"] = "Contemporaneous odometer in unit. Omitted if unlinked, synthetic or inconsistent with the observation time."
+			}
+		}
 		describeAboutField(typ, name, prop)
+		describeMeasurementField(typ, name, prop)
 		describeWorkshopField(typ, name, prop, direction)
 		describeEventField(typ, name, prop)
 		if name == "kind" && (typ == reflect.TypeFor[store.ActivityEntry]() || typ == reflect.TypeFor[store.ActivityCount]()) {
@@ -199,11 +212,6 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		if direction == requestSchema && actualDateField(typ, name) {
 			description, _ := prop["description"].(string)
 			prop["description"] = strings.TrimSpace(description + " Use 1885 through tomorrow on the workshop calendar.")
-		}
-		if name == "unit" && (typ == reflect.TypeFor[measurement.Result]() || typ == reflect.TypeFor[measurement.Reading]()) {
-			delete(prop, "enum")
-			prop["description"] = "Original unit for a numeric result, such as mm, ppm or Shore A."
-			prop["minLength"] = 1
 		}
 		if name == "odometer_reading_id" && typ == reflect.TypeFor[fuel.Replacement]() {
 			prop["description"] = "Keep the existing ID for a paired edit. Otherwise supply a reading on this vehicle or omit to unlink."
@@ -283,7 +291,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 		prop = map[string]any{"type": "boolean"}
 	case reflect.TypeFor[int]():
 		prop = map[string]any{"type": "integer", "minimum": 0}
-	case reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[fuel.Meter](), reflect.TypeFor[wheel.InitialSet]():
+	case reflect.TypeFor[vehicle.OdometerReading](), reflect.TypeFor[fuel.Meter](), reflect.TypeFor[measurement.Meter](), reflect.TypeFor[wheel.InitialSet]():
 		prop = objectSchema(t, requestSchema, typ)
 	case reflect.TypeFor[[]string]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"type": "string"}}
@@ -318,6 +326,10 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/RegistrationEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]vehicle.RegistrationRenewal]():
 		prop = map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/RegistrationRenewal"}}
+	case reflect.TypeFor[store.DEFReport]():
+		return map[string]any{"$ref": "#/components/schemas/DEFReport"}
+	case reflect.TypeFor[[]store.DEFReport]():
+		return map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/DEFReport"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]store.ActivityEntry]():
 		return map[string]any{"type": "array", "items": map[string]string{"$ref": "#/components/schemas/ActivityEntry"}, "maxItems": store.HistoryPageSize}
 	case reflect.TypeFor[[]store.ActivityCount]():

@@ -98,7 +98,7 @@
     {{template "vehicle-upload" .}}
   </dialog>
 </template>
-{{template "measurement-editor"}}
+{{template "measurement-editor" .}}
 {{end}}
 
 {{define "measurement-editor"}}
@@ -135,6 +135,33 @@
         </select></label>
       </fieldset>
       <fieldset class="stack" id="measure-results" hidden>
+        <fieldset class="stack" id="measure-def" hidden>
+          <label>DEF report<select id="def-report" required></select></label>
+          <fieldset class="measurement-pair" id="def-reading">
+            <label><span id="def-label">Distance left</span><input id="def-value" inputmode="decimal" required></label>
+            <label id="def-distance">Range unit<select id="def-unit" required>
+              <option value="">Choose unit</option><option value="mi">Miles</option><option value="km">Kilometers</option>
+            </select></label>
+          </fieldset>
+          <div class="measurement-pair">
+            <label>Odometer<input id="def-odometer" inputmode="decimal" aria-describedby="def-hint" placeholder="Recommended"></label>
+            <label>Odometer unit<select id="def-odometer-unit">
+              <option value="">Choose unit</option><option value="mi">Miles</option><option value="km">Kilometers</option>
+            </select></label>
+          </div>
+          <small id="def-hint"></small>
+          <div class="measurement-pair">
+            <label>Time (optional)<input type="time" id="def-time"></label>
+            <label>UTC offset<input id="def-offset" spellcheck="false" pattern="[+\-]((0\d|1[0-3]):[0-5]\d|14:00)" placeholder="-06:00"></label>
+          </div>
+          <div class="attachment-picker single">
+            {{if .Guests}}<small>Anyone who can connect to this Shadetree server can download the photo.</small>{{end}}
+            <label class="button file-button">
+              {{template "icon-camera"}} Add dashboard photo<input type="file" id="def-photo" accept="image/*">
+            </label>
+            <div class="selected-files" aria-live="polite" aria-relevant="additions removals"></div>
+          </div>
+        </fieldset>
         <fieldset class="stack" id="measure-numeric">
           <fieldset class="measurement-pair" id="reading-options">
             <label>Readings<select id="measurement-layout">

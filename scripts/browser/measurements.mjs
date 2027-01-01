@@ -1,4 +1,4 @@
-import {checkPage, click, coupe, evaluate, fill, interceptOnce, navigate, phone, press, run, selector,
+import {checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, phone, press, run, selector,
   text, touch, visible} from './driver.mjs';
 
 async function choose(css, label) {
@@ -283,10 +283,124 @@ async function correctReading() {
   })`)) throw new Error('Correction lost the original reading ID, time or source');
 }
 
+async function recordDEF() {
+  await open('Diesel exhaust fluid (DEF)');
+  await visible('#def-odometer');
+  await input('#def-value', '500');
+  await input('#def-odometer', '12500');
+  await evaluate(`(async () => {
+    const image = await new Promise(resolve => document.createElement('canvas').toBlob(resolve));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([image], 'dashboard.png', {type: image.type}));
+    const photo = document.querySelector('#def-photo');
+    photo.files = transfer.files;
+    photo.dispatchEvent(new Event('change'));
+  })()`);
+  await text('#measure-def .selected-files', 'dashboard.png');
+  await checkPage('DEF with odometer and dashboard photo on phone');
+  await interruptedSave('/measurement-sets');
+  await text('#meter', '12,500 mi');
+}
+
+async function checkDEFHistory() {
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const path = 'vehicles/' + location.pathname.split('/').pop();
+    const {data: {measurement_sets}} = await read(path + '/measurement-sets');
+    const reports = measurement_sets.filter(s => s.readings.some(r => r.def_report));
+    const first = reports.find(s => s.readings.some(r => r.def_report === 'empty' && r.value === 500));
+    const zero = reports.find(s => s.readings.some(r => r.def_report === 'empty' && r.value === 0));
+    const {data: {readings}} = await read(path + '/odometer-readings');
+    const meters = readings.filter(r => r.reading === 12500 && r.unit === 'mi');
+    const {data: {attachments}} = await read(path + '/media-attachments');
+    const photos = attachments.filter(a => a.original.original_filename === 'dashboard.png');
+    return reports.length === 3 && reports.some(s => s.readings.some(r => r.def_report === 'refill')) &&
+      zero && !zero.odometer_reading_id && meters.length === 1 && photos.length === 1 &&
+      first?.odometer_reading_id === meters[0].id && photos[0].measurement_set_id === first.id &&
+      document.querySelector('#subject a[href="/app/media/' + photos[0].media_id + '"]') !== null;
+  })`)) throw new Error('DEF history lost or duplicated a report, odometer or photo');
+}
+
+async function defWarning() {
+  const lamp = 'a.lamp[data-key=def][href="#lamp=def"]';
+  const active = lamp + '[data-state=open][aria-current=page]';
+  const job = await evaluate('location.href');
+  await click('#vehicle-link');
+  await visible('#look-ahead');
+  if (await evaluate('!!document.querySelector(".lamp[data-key=def]")')) throw new Error('DEF lamp without a report');
+  await recordDEF();
+  await click(lamp + '[data-state=open]');
+  await text('#subject', '500 mi');
+  await text('#subject', '13,000 mi');
+  await visible('#subject a[href*="/app/media/"]');
+
+  // With 120 miles already traveled, a 400-mile trip crosses the original
+  // limit. Look ahead must not start a new countdown from the latest meter.
+  await open('Odometer');
+  await fill('#measurement-meter', '12620');
+  await click('#save-measurement');
+  await text('#meter', '12,620 mi');
+  await click('#look-ahead');
+  const crossing = 'DEF · Trip reaches the estimated limit';
+  await input('#distance', 350);
+  await text('#projection-point', '12,970 mi');
+  if (await evaluate(`document.querySelector('#outlook').textContent.includes('${crossing}')`)) {
+    throw new Error('Short trip reached the DEF limit early');
+  }
+  await input('#distance', 400);
+  await text('#projection-point', '13,020 mi');
+  await text('#outlook', crossing);
+  await visible(active);
+  await text('#subject', '13,000 mi');
+  await checkPage('DEF limit during Look ahead on phone');
+  await click('#end-projection');
+  await text('#projection-point', '12,620 mi');
+  await visible(active);
+
+  await click('#record-def');
+  await visible('#def-odometer');
+  if (await evaluate(selector('#def-odometer') + '.value')) throw new Error('DEF prefilled an unobserved odometer');
+  await input('#def-value', '0');
+  await click('#save-measurement');
+  await text('#subject', 'Distance estimate unavailable');
+  await visible(active);
+  await click('#record-def');
+  await choose('#def-report', 'Refill confirmed');
+  await click('#save-measurement');
+  await visible(lamp + '[data-state=idle][aria-current=page]');
+  await text('#subject', 'Refill confirmed');
+  await text('#subject', '500 mi');
+  await visible('#subject a[href*="/app/media/"]');
+  await checkDEFHistory();
+  await navigate(job);
+  await open('Diesel exhaust fluid (DEF)');
+  await choose('#def-report', 'Distance to restriction');
+  await input('#def-value', '100.50');
+  await choose('#def-unit', 'Kilometers');
+  await input('#def-odometer', '12625');
+  await input('#def-time', '13:45');
+  await click('#save-measurement');
+  await visible('#def-offset:invalid');
+  await input('#def-offset', '-06:00');
+  await fill('#measurement-notes', 'Message on display');
+  await click('#save-measurement');
+  await text('#journal', 'Message on display');
+  await text('#odometer-in', '12,300.75 mi');
+  await text('#odometer-out', '12,301 mi');
+  if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const path = 'work-records/' + location.pathname.split('/').pop();
+    const {data: {measurement_sets}} = await read(path + '/measurement-sets');
+    const report = measurement_sets.find(set => set.readings.some(r => r.def_report === 'restriction'));
+    const {data: meter} = await read('odometer-readings/' + report.odometer_reading_id);
+    return report.readings[0].unit === 'km' && report.time_zone === '-06:00' &&
+      report.observed_at === meter.observed_at && meter.reading === 12625 && meter.unit === 'mi';
+  })`)) throw new Error('Job DEF report lost its unit, time or matching odometer');
+}
+
 await run(async () => {
   await coupe();
   await vehicleReadings();
   await shopChecks();
   await jobReadings();
   await correctReading();
+  await defWarning();
 });

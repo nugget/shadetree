@@ -631,7 +631,7 @@ currently fitted.
 Choose **Measure** on the vehicle for a spot check or on a
 work record to keep the results with that job. Both save to the vehicle’s history.
 Check **Measured on** before saving older readings. The form starts
-with the workshop day and records a date only.
+with the workshop day. Leave the time blank when you only know the date.
 
 - **Odometer** records miles or kilometers. Choose **Read directly** for
   the dashboard or **From another source** for a reading from a report.
@@ -639,6 +639,12 @@ with the workshop day and records a date only.
   record a reading. Tap a saved value to correct it everywhere it’s used.
   Use the [API](design.md#work-records) to link a different reading or
   change the date of a reading with an exact time.
+- **Diesel exhaust fluid (DEF)** records a dashboard warning. Choose
+  **Distance to empty** or **Distance to restriction** to match the
+  message. Enter the range and the **Odometer** shown at the same time.
+  Check both units. You can add a dashboard photo and, if known, the
+  local time with its UTC offset. On a job the odometer stays with the
+  measurement and leaves both job checkpoints alone.
 - **Brake pad thickness** requires all four wheels. Tap a gauge size
   in millimeters to fill the highlighted position and advance to the
   next empty one. The colors match the Lisle 81850 blades. You can
@@ -661,7 +667,7 @@ in vehicle and job history.
 
 If a save is interrupted, reopen **Measure** on the same page
 and choose **Retry measurement**. Discarding a retry leaves any saved
-reading or new measurement type in the archive.
+reading, uploaded original or new measurement type in the archive.
 
 Select any lamp, even a dark one, for its own page. Choose another lamp to
 switch topics. Select the name in the vehicle banner or **Overview** to
@@ -683,6 +689,10 @@ after renaming a service or changing which lamps share a name.
   set, its installation date and tire mileage by axle. Compare the
   sets in one table. Wheel changes and related services follow the table.
   Members and administrators can [manage wheel sets](#managing-wheel-sets).
+- **DEF** appears after the first report. Open it to see the original
+  range, estimated limit, photos and earlier reports. Choose **Record DEF**
+  for an updated reading. **Refill confirmed** or **Warning cleared**
+  turns off the lamp and keeps its history.
 - Service lamps show the schedule and deadlines. **Related services**
   lists completed work with the same symbol, even without a schedule.
   Select a completion to open the visit. Bars compare days between
@@ -715,6 +725,14 @@ reminders. Without a known odometer, you can still advance the date.
 A dashed lamp with a plus marks a newly reached service deadline or
 registration warning. **Newly due** lists registration only when you
 reach the renewal deadline.
+
+For example, 500 miles of DEF range at 12,000 miles gives an estimated
+limit of 12,500 miles. At 12,120 miles, a 400-mile trip reaches that
+estimate. The lamp stays lit. Advancing the date alone uses no range.
+You can still save a warning without the odometer. If you only see a
+percentage, choose **Low level**. If there’s no number, choose **Warning
+without a reading**. These reports keep the warning visible without
+assuming how far you can drive.
 
 Choose **Look ahead** again or press Escape in the controls to hide the
 sliders and keep the projection. Return both sliders to zero to see

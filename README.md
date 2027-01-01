@@ -84,6 +84,11 @@ Only enable it if you can share the entire fleet with that audience.
   tire pressure, tire hardness or brake fluid test results. Start from
   the vehicle for a spot check or from a job to keep the results with
   the work. You can add your own measurement types.
+- **Check DEF range.** Record a diesel exhaust fluid warning in
+  **Measure**. Add the odometer from the same display and a photo.
+  **Look ahead** can then show whether a trip would reach the
+  reported limit, even without a service schedule. The DEF lamp
+  keeps the earlier reports when you record a refill.
 - **Find the evidence.** [Filter the timeline](docs/install.md#vehicle-history)
   by year or record type. Open a shop visit to see the work, measurements,
   costs and attached files together. Choose [**Files**](docs/install.md#original-files)

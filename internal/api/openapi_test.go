@@ -260,6 +260,7 @@ func checkOperation(t *testing.T, doc referenceDoc, pattern string, op operation
 		"POST " + metricsPath:                                post("Metric"),
 		"PUT " + metricsPath + "/{id}":                       edit("Metric"),
 		"DELETE " + metricsPath + "/{id}":                    withdraw,
+		"GET " + fleetPath + "/{id}/def-reports":             {success: "200", output: "DEFHistory", errors: []int{404}},
 		"GET " + fleetPath + "/{id}/measurement-sets":        {success: "200", output: "MeasurementHistory", errors: []int{404}},
 		"GET " + setsPath + "/{id}":                          get("MeasurementSet"),
 		"POST " + setsPath:                                   post("NewMeasurementSet"),

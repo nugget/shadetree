@@ -1112,6 +1112,103 @@
         ],
         "type": "object"
       },
+      "DEFHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "def_reports": {
+            "items": {
+              "$ref": "#/components/schemas/DEFReport"
+            },
+            "maxItems": 50,
+            "type": "array"
+          },
+          "next_offset": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "def_reports"
+        ],
+        "type": "object"
+      },
+      "DEFReport": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "empty",
+              "restriction",
+              "level",
+              "warning",
+              "refill",
+              "cleared"
+            ],
+            "type": "string"
+          },
+          "measurement_set_id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "media_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          },
+          "notes": {
+            "type": "string"
+          },
+          "observed_at": {
+            "description": "Exact instant with up to six fractional digits. It must fall on the recorded day in the source zone. Omit for a date-only record.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "observed_on": {
+            "description": "Local calendar day at the vehicle.",
+            "format": "date",
+            "type": "string"
+          },
+          "reading": {
+            "description": "Contemporaneous odometer in unit. Omitted if unlinked, synthetic or inconsistent with the observation time.",
+            "exclusiveMaximum": 10000000000,
+            "minimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
+          "reported_unit": {
+            "enum": [
+              "mi",
+              "km",
+              "%"
+            ],
+            "type": "string"
+          },
+          "time_zone": {
+            "description": "Source IANA name or UTC offset such as -08:00. If omitted, the timestamp offset determines the local date. A nonzero offset is saved here.",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "mi",
+              "km"
+            ],
+            "type": "string"
+          },
+          "value": {
+            "description": "Exact decimal in the original unit. Keep the recorded precision, including zeros.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "measurement_set_id",
+          "kind",
+          "observed_on"
+        ],
+        "type": "object"
+      },
       "Directory": {
         "additionalProperties": false,
         "properties": {
@@ -3176,6 +3273,18 @@
           "boolean_value": {
             "type": "boolean"
           },
+          "def_report": {
+            "description": "One diesel exhaust fluid report per set. Use empty or restriction for remaining mi or km (0 to under 10 billion), level for a warning in % (0 to 100), or warning, refill or cleared with boolean_value true. Keep up to four decimal places. Omit qualifier, point, position and tire_id.",
+            "enum": [
+              "empty",
+              "restriction",
+              "level",
+              "warning",
+              "refill",
+              "cleared"
+            ],
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
@@ -3376,6 +3485,22 @@
               "null"
             ]
           },
+          "def_report": {
+            "description": "One diesel exhaust fluid report per set. Use empty or restriction for remaining mi or km (0 to under 10 billion), level for a warning in % (0 to 100), or warning, refill or cleared with boolean_value true. Keep up to four decimal places. Omit qualifier, point, position and tire_id.",
+            "enum": [
+              "empty",
+              "restriction",
+              "level",
+              "warning",
+              "refill",
+              "cleared",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "id": {
             "format": "uuid",
             "type": [
@@ -3485,9 +3610,21 @@
             ]
           },
           "readings": {
+            "contains": {
+              "properties": {
+                "def_report": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "def_report"
+              ]
+            },
             "items": {
               "$ref": "#/components/schemas/MeasurementInput"
             },
+            "maxContains": 1,
+            "minContains": 0,
             "minItems": 1,
             "type": "array"
           },
@@ -4074,6 +4211,22 @@
               "null"
             ]
           },
+          "def_report": {
+            "description": "One diesel exhaust fluid report per set. Use empty or restriction for remaining mi or km (0 to under 10 billion), level for a warning in % (0 to 100), or warning, refill or cleared with boolean_value true. Keep up to four decimal places. Omit qualifier, point, position and tire_id.",
+            "enum": [
+              "empty",
+              "restriction",
+              "level",
+              "warning",
+              "refill",
+              "cleared",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "metric_id": {
             "format": "uuid",
             "type": "string"
@@ -4130,9 +4283,50 @@
       },
       "NewMeasurementSet": {
         "additionalProperties": false,
+        "examples": [
+          {
+            "media_id": "01947b6a-cb00-7000-8000-000000000005",
+            "observed_on": "2026-06-14",
+            "odometer": {
+              "reading": 12000,
+              "unit": "mi"
+            },
+            "readings": [
+              {
+                "def_report": "empty",
+                "metric_id": "01947b6a-cb00-7000-8000-000000000044",
+                "unit": "mi",
+                "value": 500
+              }
+            ],
+            "vehicle_id": "01947b6a-cb00-7000-8000-000000000001"
+          }
+        ],
+        "not": {
+          "properties": {
+            "odometer": {
+              "type": "object"
+            },
+            "odometer_reading_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "odometer",
+            "odometer_reading_id"
+          ]
+        },
         "properties": {
           "event_id": {
             "description": "Explicit link to an event on the same vehicle. Dates need not overlap.",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "media_id": {
+            "description": "Attach this uploaded original to the set in the same transaction.",
             "format": "uuid",
             "type": [
               "string",
@@ -4155,6 +4349,33 @@
             "format": "date",
             "type": "string"
           },
+          "odometer": {
+            "additionalProperties": false,
+            "description": "Save a new observed reading at the same time as this set. Omit when supplying odometer_reading_id.",
+            "properties": {
+              "reading": {
+                "exclusiveMaximum": 10000000000,
+                "minimum": 0,
+                "multipleOf": 0.0001,
+                "type": "number"
+              },
+              "unit": {
+                "enum": [
+                  "mi",
+                  "km"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "reading",
+              "unit"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "odometer_reading_id": {
             "format": "uuid",
             "type": [
@@ -4163,9 +4384,21 @@
             ]
           },
           "readings": {
+            "contains": {
+              "properties": {
+                "def_report": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "def_report"
+              ]
+            },
             "items": {
               "$ref": "#/components/schemas/NewMeasurement"
             },
+            "maxContains": 1,
+            "minContains": 0,
             "minItems": 1,
             "type": "array"
           },
@@ -7873,6 +8106,9 @@
             "description": "Last day of the most recently started term covering today.",
             "format": "date",
             "type": "string"
+          },
+          "def_report": {
+            "$ref": "#/components/schemas/DEFReport"
           },
           "distance_owned": {
             "exclusiveMaximum": 10000000000,
@@ -23286,6 +23522,96 @@
         }
       }
     },
+    "/vehicles/{id}/def-reports": {
+      "get": {
+        "operationId": "listDEFReports",
+        "tags": [
+          "Measurements"
+        ],
+        "summary": "List diesel exhaust fluid reports",
+        "description": "Up to 50 observations through the workshop day, newest local day first. Within a day use the latest observation time if all times are known, otherwise the latest filing. A refill or clearance resolves the warning and leaves earlier reports in history. Use next_offset to continue.\\n\\nUp to 50 sets, newest local date first. Within each day, timed observations appear newest first, followed by date-only observations. Use next_offset to continue.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "x-shadetree-minimum-role": "guest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Vehicle ID from a fleet summary or creation receipt.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "01947b6a-cb00-7000-8000-000000000001"
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "description": "Start at this zero-based offset. Use next_offset from the preceding page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 2147483647,
+              "default": 0
+            },
+            "example": 0
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Vehicle reports and visible evidence.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DEFHistory"
+                },
+                "example": {
+                  "def_reports": [
+                    {
+                      "measurement_set_id": "01947b6a-cb00-7000-8000-000000000031",
+                      "kind": "empty",
+                      "observed_on": "2026-02-02",
+                      "value": 500,
+                      "reported_unit": "mi",
+                      "reading": 12000,
+                      "unit": "mi"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalError"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "session": [],
+            "sessionID": []
+          },
+          {}
+        ]
+      }
+    },
     "/vehicles/{id}/measurement-sets": {
       "get": {
         "operationId": "listMeasurementSets",
@@ -23410,7 +23736,7 @@
           "Measurements"
         ],
         "summary": "Record a measurement set",
-        "description": "Use the sample day, even when filing later. Enter one spot reading, a full pad check or a panel together. Omit reading IDs. Include value and unit for quantities, or boolean_value for findings. For a trace result supply unit and qualifier TR without value. Omit unchecked items. Supply IDs only for confirmed links. Use event_id even when the check takes place days after the event. No service credit is created.\n\nMinimum role is **member**.",
+        "description": "Use the sample day, even when filing later. Enter one spot reading, a full pad check or a panel together. Omit reading IDs. Include value and unit for quantities, or boolean_value for findings. For a trace result supply unit and qualifier TR without value. Omit unchecked items. Supply IDs only for confirmed links. Use event_id even when the check takes place days after the event. To record a DEF warning, include def_report on one result. Supply odometer to record the meter at the same time, or odometer_reading_id to link an existing observation. Include media_id to attach an uploaded original. The report, new meter and link save together. No service credit is created.\n\nMinimum role is **member**.",
         "x-shadetree-minimum-role": "member",
         "parameters": [
           {
@@ -25283,7 +25609,7 @@
           "Vehicles"
         ],
         "summary": "Read the current vehicle state and active squawks",
-        "description": "Current odometer when unambiguous, latest completed work date, registration coverage and open squawks including closed reports with unreleased holds. A renewal deadline includes the term's remind_on or, if absent, the workshop's registration_warning_days when configured.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "description": "Current odometer when unambiguous, latest diesel exhaust fluid report including refills and clearances, latest completed work date, registration coverage and open squawks including closed reports with unreleased holds. A renewal deadline includes the term's remind_on or, if absent, the workshop's registration_warning_days when configured.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
         "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
@@ -25307,6 +25633,18 @@
                   "$ref": "#/components/schemas/VehicleOverview"
                 },
                 "example": {
+                  "reading": 12120,
+                  "unit": "mi",
+                  "observed_on": "2026-02-06",
+                  "def_report": {
+                    "measurement_set_id": "01947b6a-cb00-7000-8000-000000000031",
+                    "kind": "empty",
+                    "observed_on": "2026-02-02",
+                    "value": 500,
+                    "reported_unit": "mi",
+                    "reading": 12000,
+                    "unit": "mi"
+                  },
                   "as_of": "2026-02-06",
                   "recorded_costs": [
                     {

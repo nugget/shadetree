@@ -50,6 +50,42 @@ var seed string
 //go:embed testdata/evidence.sql
 var evidence string
 
+func TestDEFResult(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		name, kind, input string
+		valid             bool
+	}{
+		{"zero distance", "numeric", `{"def_report":"empty","value":0.0000,"unit":"mi"}`, true},
+		{"kilometres", "numeric", `{"def_report":"restriction","value":10.2510,"unit":"km"}`, true},
+		{"zero percent", "numeric", `{"def_report":"level","value":0,"unit":"%"}`, true},
+		{"full", "numeric", `{"def_report":"level","value":100.00,"unit":"%"}`, true},
+		{"unspecified", "boolean", `{"def_report":"warning","boolean_value":true}`, true},
+		{"refill", "boolean", `{"def_report":"refill","boolean_value":true}`, true},
+		{"clear", "boolean", `{"def_report":"cleared","boolean_value":true}`, true},
+		{"negative level", "numeric", `{"def_report":"level","value":-1,"unit":"%"}`, false},
+		{"over full", "numeric", `{"def_report":"level","value":100.0001,"unit":"%"}`, false},
+		{"too precise", "numeric", `{"def_report":"level","value":0.00001,"unit":"%"}`, false},
+		{"no level", "boolean", `{"def_report":"level","boolean_value":true}`, false},
+		{"no distance", "boolean", `{"def_report":"empty","boolean_value":true}`, false},
+		{"percentage range", "numeric", `{"def_report":"empty","value":40,"unit":"%"}`, false},
+		{"qualifier", "numeric", `{"def_report":"empty","value":40,"unit":"mi","qualifier":"<"}`, false},
+		{"trace", "numeric", `{"def_report":"restriction","qualifier":"TR","unit":"km"}`, false},
+		{"oversized", "numeric", `{"def_report":"restriction","value":10000000000,"unit":"km"}`, false},
+		{"negative", "numeric", `{"def_report":"empty","value":-1,"unit":"mi"}`, false},
+		{"unconfirmed", "boolean", `{"def_report":"cleared","boolean_value":false}`, false},
+		{"corner", "boolean", `{"def_report":"warning","boolean_value":true,"position":"left_front"}`, false},
+		{"unknown", "boolean", `{"def_report":"test","boolean_value":true}`, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			result := decode[measurement.Result](t, tt.input)
+			if err := result.ValidateResult(tt.kind); (err == nil) != tt.valid {
+				t.Fatalf("want valid=%t, got %v", tt.valid, err)
+			}
+		})
+	}
+}
+
 func TestObservation(t *testing.T) {
 	ctx := t.Context()
 	conn := dbtest.NewPool(t)
@@ -70,7 +106,11 @@ func TestObservation(t *testing.T) {
 	roundTrip := func(t *testing.T, input measurement.Set, n int) pgtype.UUID {
 		t.Helper()
 		encoded := encode(t, input)
-		id, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, n), decode[measurement.Set](t, encoded))
+		create := decode[measurement.NewSet](t, encoded)
+		if encode(t, create) != encoded {
+			t.Fatal("new input fields changed earlier v1 receipt bytes")
+		}
+		id, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, n), create)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -106,7 +146,7 @@ func TestObservation(t *testing.T) {
 			t.Fatal("retry duplicated check")
 		}
 		s.Readings[0].Notes = "Corrected at source"
-		if _, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, 100), s); err == nil {
+		if _, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, 100), measurement.NewSet{Set: s}); err == nil {
 			t.Fatal("conflicting retry accepted")
 		}
 		s.Readings[0].Notes = ""
@@ -178,7 +218,7 @@ func TestObservation(t *testing.T) {
 	t.Run("rollback on invalid final result and cross-vehicle link", func(t *testing.T) {
 		before := count(t)
 		s := base
-		if _, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, 105), s); err == nil || count(t) != before {
+		if _, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, 105), measurement.NewSet{Set: s}); err == nil || count(t) != before {
 			t.Fatal("accepted empty observation")
 		}
 		p := decode[measurement.Pads](t, `{"lf":8,"rf":8,"lr":7,"rr":7}`)
@@ -196,14 +236,14 @@ func TestObservation(t *testing.T) {
 			`{"metric_id":"00000000-0000-0000-0000-000000000010","value":0}`,
 		} {
 			s.Readings[3] = decode[measurement.Reading](t, bad)
-			if _, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, 105), s); err == nil || count(t) != before {
+			if _, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, 105), measurement.NewSet{Set: s}); err == nil || count(t) != before {
 				t.Fatal("partial check or receipt persisted")
 			}
 		}
 		s.Readings[3] = original
 		s.VehicleID = sampleID(t, 3)
 		s.EventID = &event
-		if _, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, 105), s); err == nil || count(t) != before {
+		if _, err := store.CreateMeasurementSet(ctx, conn, actor, sampleID(t, 105), measurement.NewSet{Set: s}); err == nil || count(t) != before {
 			t.Fatal("cross-vehicle check persisted")
 		}
 		s.VehicleID = base.VehicleID

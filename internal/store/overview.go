@@ -38,6 +38,7 @@ type Overview struct {
 	RemindOn                *pgtype.Date    `json:"remind_on,omitempty"`
 	RegistrationWarningDays *int32          `json:"registration_warning_days,omitempty"`
 	Squawks                 []SquawkEntry   `json:"squawks"`
+	DEFReport               *DEFReport      `json:"def_report,omitempty"`
 }
 
 // VehicleOverview uses the service reminder's meter rules, confirmed
@@ -52,7 +53,7 @@ SELECT calendar.evaluated_on,m.reading,m.unit,m.observed_on,
     coalesce(j.total,0),j.id,coalesce(left(j.summary,100),''),
     w.completed_on,coalesce(left(w.summary,100),''),n.coverage_status,n.current_expires_on,n.renew_by,n.remind_on,
     CASE WHEN n.renew_by IS NOT NULL AND n.remind_on IS NULL
-        THEN (SELECT registration_warning_days FROM public.site_settings) END
+        THEN (SELECT registration_warning_days FROM public.site_settings) END, ` + latestDEF + `
 FROM public.vehicles v CROSS JOIN public.workshop_calendar calendar
 LEFT JOIN public.latest_odometer m ON m.vehicle_id=v.id
 LEFT JOIN public.odometer_readings a ON a.id=v.odometer_in_id AND a.deleted IS NULL AND a.origin IS DISTINCT FROM 'synthetic'
@@ -73,10 +74,11 @@ WHERE v.id=$1 AND v.deleted IS NULL`
 		&result.ObservedOn, &result.AcquiredOn, &result.DistanceOwned,
 		&result.OpenWorkCount, &result.OpenWorkID, &result.OpenWorkSummary,
 		&result.LastWorkOn, &result.LastWorkSummary, &result.CoverageStatus, &result.CurrentExpiresOn,
-		&result.RenewBy, &result.RemindOn, &result.RegistrationWarningDays)
+		&result.RenewBy, &result.RemindOn, &result.RegistrationWarningDays, &result.DEFReport)
 	if err != nil {
 		return Overview{}, recordError(err)
 	}
+	result.DEFReport.utc()
 	result.Squawks, err = activeQueue(ctx, db, id)
 	if err != nil {
 		return Overview{}, err

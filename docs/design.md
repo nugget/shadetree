@@ -450,8 +450,9 @@ A vehicle's display color frames its thumbnail and tints its picker row
 and dashboard banner. The banner shares the picker's authenticated image
 request. If the image is unavailable, the banner shows racing stripes.
 The vehicle and work record panels follow the page's color scheme.
-The strongest tint stays behind the artwork and disappears with it on
-small screens. The lamp strip keeps its own warning colors in each mode.
+The gradient scales with the full banner, even when the thumbnail is
+hidden. The banner limits lightness and chroma at the right edge to keep
+readings legible. The lamp strip keeps its own warning colors in each mode.
 The picker chooses text colors against the blended row background.
 A check identifies the current destination independently of color.
 

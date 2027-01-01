@@ -91,7 +91,9 @@ async function checkBannerPosition(url) {
 }
 
 async function checkBannerResize() {
+  const gradient = () => evaluate("getComputedStyle(document.querySelector('.fascia')).backgroundImage");
   await call('Emulation.setDeviceMetricsOverride', {width: 832, height: 960, deviceScaleFactor: 1, mobile: false});
+  const narrow = await gradient();
   if (!await evaluate(`(() => {
     const banner = document.querySelector('.fascia');
     const style = getComputedStyle(banner);
@@ -101,6 +103,9 @@ async function checkBannerResize() {
   })()`)) throw new Error('Narrow banner kept space for the vehicle artwork');
   await call('Emulation.setDeviceMetricsOverride', {width: 833, height: 960, deviceScaleFactor: 1, mobile: false});
   await visible('.fascia .thumb');
+  if (!narrow.includes('radial-gradient') || narrow !== await gradient()) {
+    throw new Error('Vehicle tint changed when the artwork appeared');
+  }
 }
 
 async function checkBannerPhoto() {
@@ -127,7 +132,6 @@ async function checkBannerPhoto() {
     return photo.src === document.querySelector('#switcher .thumb img').src &&
       photo.width === photo.height && photo.width === 144 &&
       getComputedStyle(photo.parentElement).boxShadow.includes('rgb(121, 77, 225)') &&
-      getComputedStyle(banner).backgroundImage.includes('radial-gradient') &&
       !getComputedStyle(document.querySelector('#lamps')).getPropertyValue('--vehicle-color');
   })()`)) throw new Error('Dashboard lost its shared square photo or vehicle tint');
 }

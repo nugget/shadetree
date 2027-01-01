@@ -1051,6 +1051,7 @@ code.
 The dashboard uses the same square thumbnail as the fleet and vehicle
 picker. It shows racing stripes if the photo is unavailable. Narrow windows
 hide both the photo and the stripes to leave room for the readings.
+The banner keeps the vehicle’s color at every width.
 Select **Choose thumbnail** or drop a picture on the button, then
 select **Use crop** to preview it. Saving attaches only the crop. Earlier
 thumbnails remain attached. Use **Add document** to keep the full photograph.

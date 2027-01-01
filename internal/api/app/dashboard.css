@@ -33,15 +33,17 @@
   .fascia {
     --artwork-width: 9rem;
     --banner-color: var(--vehicle-color, var(--unlit));
-    --banner-base: color-mix(in srgb, var(--banner-color) 4%, light-dark(white, #1c2227));
-    --banner-tint: color-mix(in srgb, var(--banner-color) 13%, var(--glass));
-    --banner-glow: color-mix(in srgb, var(--banner-color) 54%, transparent);
+    --banner-base: color-mix(in srgb, var(--banner-color) 8%, light-dark(white, #1c2227));
+    --banner-tint: color-mix(in srgb, var(--banner-color) 18%, var(--glass));
+    /* Readings can reach the right edge when the artwork is hidden.
+       Limit lightness and chroma there while keeping the vehicle hue. */
+    --banner-edge: color-mix(in srgb, var(--banner-color) 58%, var(--glass));
+    --banner-glow: light-dark(oklch(from var(--banner-edge) max(l, .86) min(c, .11) h),
+      oklch(from var(--banner-edge) min(l, .38) min(c, .14) h));
     display: grid; grid-template-columns: minmax(0, 1fr) var(--artwork-width); align-items: center;
     padding-inline: 1.5rem; gap: 1.25rem; min-height: 11.25rem;
-    /* Keep strong vehicle colors behind the artwork, clear of the readings. */
     background:
-      radial-gradient(ellipse calc(2 * var(--artwork-width)) 175% at right 105%, var(--banner-glow),
-        color-mix(in srgb, var(--banner-glow) 15%, transparent) 49%, transparent 95%),
+      radial-gradient(ellipse 50% 150% at right bottom, var(--banner-glow), transparent),
       linear-gradient(110deg, var(--banner-base), var(--banner-tint) 65%);
   }
   .vehicle-summary { padding-block: 1.25rem; }
@@ -269,7 +271,7 @@
   }
   @media (max-width: 52rem) {
     .lamp { --icon-size: 2.25rem; min-height: 4.9rem; }
-    .fascia { --banner-glow: transparent; grid-template-columns: 1fr; padding-inline: var(--space); min-height: 0; }
+    .fascia { grid-template-columns: 1fr; padding-inline: var(--space); min-height: 0; }
     .fascia .thumb { display: none; }
   }
   @media (max-width: 46rem) {

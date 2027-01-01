@@ -340,8 +340,9 @@ public. Publish each image separately. **Discard** cancels a preview.
 To try a workshop accent, select the swatch or type a hex color such as
 `#1f4a38`. **Save settings** previews the color with contrasting text.
 Select **Discard changes** to cancel your edits. Clear the accent and
-save to restore the default. The accent applies to primary actions in
-both light and dark mode.
+save to restore the default. In light and dark mode, the accent marks
+primary actions and frames the selected lamp. The symbol inside the
+frame keeps its warning color.
 
 To change settings through the API, use the following steps.
 

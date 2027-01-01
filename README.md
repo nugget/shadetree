@@ -39,8 +39,9 @@ Only enable it if you can share the entire fleet with that audience.
   **Photo** adds a receipt to the open fillup.
 - **Check a vehicle.** Start with outstanding problems, open work and recent
   visits. The vehicle panel follows your light or dark theme and stays
-  in place on **Fuel** and **Timeline**. **Work** lights for work in
-  progress. **Squawks** shows problem reports and driving restrictions.
+  in place on **Fuel** and **Timeline**. The workshop accent frames
+  the selected lamp. **Work** lights for work in progress. **Squawks**
+  shows problem reports and driving restrictions.
   On a work record, the lamp covers only the reports linked to that visit.
   **Wheels** shows the installed set, when it went on and the mileage
   on its tires. Open a related service to see the original visit.

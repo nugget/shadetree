@@ -440,11 +440,13 @@ to 2048 pixels per side and preserves the logo's aspect ratio. The editor
 reduces large outputs to leave room for server re-encoding. **Add document**
 continues to send the original bytes without conversion.
 
-The canvas stays neutral in both color schemes. One workshop accent marks
-primary actions. The public page templates pair `--accent` with black or
-white `--on-accent` text, whichever has higher contrast. The settings
-preview applies the same rule locally to the save button. Vehicle colors
-and status indicators stay independent of the workshop accent.
+The canvas stays neutral in both color schemes. For primary actions, the
+public page templates pair the workshop `--accent` with black or white
+`--on-accent` text, whichever has higher contrast. The settings preview
+applies the same rule locally to the save button. The workshop accent
+also frames and tints the selected lamp. The frame gets darker on a light
+panel or lighter on a dark panel as needed to stay visible. Vehicle colors
+and warning symbols stay independent of the workshop accent.
 
 A vehicle's display color frames its thumbnail and tints its picker row
 and dashboard banner. The banner shares the picker's authenticated image

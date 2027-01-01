@@ -145,6 +145,24 @@ async function checkBannerStripes() {
   })()`)) throw new Error('Missing full-height stripes for an unavailable photo');
 }
 
+async function checkLampAccent() {
+  if (!await evaluate(`(() => {
+    const lamp = document.querySelector('${oil}[aria-current=page]');
+    const frame = getComputedStyle(lamp, '::after');
+    const icon = getComputedStyle(lamp.querySelector('.icon'));
+    const panel = lamp.parentElement;
+    const {borderColor, backgroundColor} = frame;
+    const warning = icon.color;
+    try {
+      panel.style.setProperty('--accent', '#315bed');
+      return frame.borderStyle === 'solid' && frame.borderColor !== borderColor &&
+        frame.backgroundColor !== backgroundColor && icon.color === warning;
+    } finally {
+      panel.style.removeProperty('--accent');
+    }
+  })()`)) throw new Error('The workshop accent should change the selected lamp frame and tint while preserving its warning');
+}
+
 async function checkPanelAppearance() {
   const system = value => call('Emulation.setEmulatedMedia', {features: [{name: 'prefers-color-scheme', value}]});
   const palette = mode => evaluate(`import('/app/shell.js').then(({applyAppearance}) => {
@@ -162,9 +180,13 @@ async function checkPanelAppearance() {
     };
   })`);
   // An explicit account preference must win even on a device in the opposite mode.
+  await click(oil);
+  await visible(oil + '[aria-current=page][data-state=due]');
   await click('#look-ahead');
   const light = await palette('system');
+  await checkLampAccent();
   const dark = await palette('dark');
+  await checkLampAccent();
   await checkPage('dark instrument panel and Look ahead');
   await system('dark');
   const systemDark = await palette('system');
@@ -178,6 +200,8 @@ async function checkPanelAppearance() {
   await system('light');
   await palette('system');
   await click('#look-ahead');
+  await click('#vehicle');
+  await visible('.recent');
 }
 
 async function checkPrimary(folded = false) {
@@ -824,6 +848,11 @@ async function checkPhoneService() {
   await text('#service-title:focus', 'Brakes');
   await visible(brakes + '[aria-current=page]');
   await text('.service-row[open]', '14,500 mi');
+  if (!await evaluate(`(() => {
+    const lamp = document.querySelector('${brakes}');
+    const frame = getComputedStyle(lamp, '::after');
+    return frame.borderStyle === 'solid' && (frame.outlineStyle === 'dashed') === (lamp.dataset.state === 'future');
+  })()`)) throw new Error('The selected lamp lost its frame or displayed the wrong Look ahead outline');
   if (!await evaluate(`(() => {
     const rect = css => document.querySelector(css).getBoundingClientRect();
     const top = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop);

@@ -75,7 +75,7 @@
   }
   .lamp {
     text-align: center; text-decoration: none; display: grid; justify-items: center; position: relative; gap: .3rem;
-    align-content: start; background: transparent; border: none; border-radius: 0;
+    align-content: start; background: transparent; border: none; border-radius: 0; isolation: isolate;
     color: var(--dial); min-height: 4.5rem; padding: .65rem .25rem;
     font-weight: 450; font-size: var(--meta-size); --icon-size: 2.35rem;
   }
@@ -83,8 +83,19 @@
   .lamp::before {
     content: ''; position: absolute; inset: 15% auto 15% -1px; width: 1px; background: var(--lamp-divider); pointer-events: none;
   }
-  .lamp:hover, .lamp[aria-current] { background: var(--lamp-hover); }
-  .lamp[aria-current] { box-shadow: inset 0 -3px var(--mint); }
+  .lamp:hover { background: var(--lamp-hover); }
+  .lamp:focus-visible { outline-offset: -3px; }
+  /* Leave the outer edge for keyboard focus and the symbol for status. */
+  .lamp:is([aria-current], [data-state=future])::after {
+    content: ''; position: absolute; inset: 3px; border-radius: .5rem; z-index: -1;
+  }
+  .lamp[aria-current]::after {
+    /* Keep the frame visible even for a white or black workshop accent. */
+    --frame: light-dark(oklch(from var(--accent) min(l, .55) c h), oklch(from var(--accent) max(l, .7) c h));
+    background: color-mix(in srgb, var(--frame) 12%, var(--glass));
+    border: 1px solid var(--frame);
+  }
+  .lamp[data-state=future]::after { outline: 1px dashed currentColor; outline-offset: -3px; }
   .lamp .icon, .lamp .custom-symbol { height: 1.75rem; color: var(--unlit); stroke-width: 2; }
   .lamp-name { max-width: 100%; text-wrap: balance; }
   .lamp-mark { position: absolute; right: 12%; top: .55rem; font-weight: var(--strong); }
@@ -96,7 +107,6 @@
   .compact .lamp { align-content: center; min-height: 3.125rem; padding-block: .35rem; }
   .compact .lamp-name { display: none; }
   .compact .lamp-mark { right: max(.55rem, 12%); top: .35rem; }
-  .lamp[data-state=future] { outline: 1px dashed currentColor; outline-offset: -6px; }
   .lamp:is([data-state=due], [data-state=soon], [data-state=future], [data-state=open], [data-state=hold]),
   .lamp.service-lamp[data-state=unknown] {
     --glow: light-dark(#ffad00, currentColor);
@@ -291,7 +301,7 @@
     .lamps.compact .lamp { min-height: var(--touch); padding-block: .25rem; }
     .lamps .lamp :is(.icon, .custom-symbol) { height: 1.375rem; }
     .primary-lamps .lamp .icon { height: 1.25rem; }
-    .lamps .lamp-mark { top: .1rem; right: .125rem; font-size: var(--caption); }
+    .lamps .lamp-mark { top: .25rem; right: .5rem; font-size: var(--caption); }
     .projection-drawer { font-size: var(--meta-size); padding: .5rem var(--gap); }
     .projection-drawer .fields { grid-template-columns: 1fr; gap: var(--tight); }
     .driving-hold { padding: .5rem var(--gap); font-size: var(--small); }

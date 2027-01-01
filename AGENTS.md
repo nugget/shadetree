@@ -383,6 +383,8 @@ commit messages, pull requests, issues, and release notes.
   Work and Squawks at the upper right. Light Work only for started,
   unfinished visits. Keep the other lamps in equal columns. Leave unused
   cells at the end of the last row. Recalculate columns when labels change.
+  Frame the selected lamp with the workshop accent. Keep warning colors,
+  projected reminders and keyboard focus distinct from selection.
   Keep the header picker a single button, including the vehicle name.
   Link the vehicle name in the banner to the overview and lamps to their
   own paths under `/app/vehicle/{id}/` and `/app/work/{id}/`. Keep timeline

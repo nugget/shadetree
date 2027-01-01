@@ -49,6 +49,7 @@ func TestWritableShape(t *testing.T) {
 		"location_accuracy_m": "numeric(8,2)", "elevation_m": "numeric(8,2)",
 		"temperature_c": "numeric(5,2)",
 		"diameter_in":   "numeric", "width_in": "numeric", "offset_mm": "numeric", "starting_distance": "numeric",
+		"front_tire_pressure": "numeric", "rear_tire_pressure": "numeric",
 	}
 	for _, tt := range []struct {
 		table string

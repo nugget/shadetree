@@ -21,6 +21,9 @@ func decimalSchema(t *testing.T, name string) map[string]any {
 		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 10000000000
 	case "due_odometer":
 		prop["description"] = "Absolute target in distance_unit, rounded to four decimal places after conversion."
+	case "front_tire_pressure", "rear_tire_pressure":
+		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 10000
+		prop["description"] = "Manufacturer's recommended cold pressure for this axle in tire_pressure_unit. Preserve up to four decimal places. Omit when unknown."
 	case "diameter_in", "width_in":
 		prop["exclusiveMinimum"], prop["exclusiveMaximum"] = 0, 10000
 		prop["description"] = "Rim dimension in inches. Omit when unknown."

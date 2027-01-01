@@ -91,7 +91,7 @@ func profile(ctx context.Context, db rowReader, id pgtype.UUID, lock bool) (vehi
 	}
 	const query = "SELECT " + profileColumns + visibleVehicles + " AND v.id=$1"
 	var v vehicle.Vehicle
-	err := db.QueryRow(ctx, query, id).Scan(profileDest(&v)...)
+	err := db.QueryRow(ctx, query, numericText(), id).Scan(profileDest(&v)...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return vehicle.Vehicle{}, "", ErrRecordNotFound
 	}

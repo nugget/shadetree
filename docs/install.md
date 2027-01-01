@@ -663,7 +663,12 @@ zone menu. **Use now** updates the date and time to the present.
   next empty one. The colors match the Lisle 81850 blades. You can
   also type a value in any position. Use **Measuring point** for inner
   or outer pads and save a separate set for each point.
-- **Tire pressure** requires all four wheels. Choose psi, bar or kPa.
+- **Tire pressure** shows the [recommended cold pressures](#editing-a-vehicle)
+  above the four readings. Choose **psi**, **bar** or **kPa** to match
+  your gauge. If the label uses another unit, **≈** marks the conversion
+  and the original value appears below it. Enter all four readings.
+  The pencil opens the vehicle editor in a new tab so you can add or
+  correct the recommendation without losing the check.
 - **Tire durometer** records hardness on the Shore A scale. Enter
   readings by wheel or choose **Single reading** for a spot check.
 - **Brake fluid moisture** records water content as a percentage.
@@ -985,6 +990,14 @@ unknown fields blank. A build year is enough if the month is unknown.
 Ocean blue can sit alongside a code such as `031`. Under **Ownership**,
 you can change the default unit for future readings or retire the vehicle
 while keeping its history.
+
+Under **Tire pressures**, copy the manufacturer’s recommended cold
+pressures from the door jamb label or owner’s manual. Choose the unit
+printed there. Enter **Front**, **Rear** or both. If the manual lists
+several combinations, save one and use **Source and conditions** to
+identify its tire size or load. **Configuration** shows the saved values.
+Clearing both pressures also removes the unit and source. Changes leave
+earlier measurements intact.
 
 Under **Appearance**, select the swatch or enter a six-digit hex color.
 The display color tints the dashboard banner and frames the thumbnail.
@@ -1309,6 +1322,10 @@ PUT and DELETE. The `/api/v1/me/picture` route was removed. Get your ID from
 `/api/v1/me`. An empty picture now returns 204 with the ETag needed for
 the first upload. Existing administrator tokens can change pictures for
 any enabled account. See [profile pictures](design.md#profile-pictures).
+
+Migration `0038` leaves recommended tire pressures unset on existing
+vehicles. Clients replacing a profile must preserve the pressure fields
+from GET unless they intend to change or clear them.
 
 Migration `0036` adds work journals. Existing vehicle logbook entries,
 job notes and attachments stay in place. The migration creates no posts

@@ -71,6 +71,39 @@ func TestVehicleValidation(t *testing.T) {
 	}
 }
 
+func TestRecommendedTirePressures(t *testing.T) {
+	const front = `"front_tire_pressure":2.30,"tire_pressure_unit":"bar"`
+	for _, tt := range []struct {
+		name  string
+		input string
+		valid bool
+	}{
+		{"front only", front, true},
+		{"rear only", `"rear_tire_pressure":260,"tire_pressure_unit":"kPa"`, true},
+		{"both axles", `"front_tire_pressure":32.5,"rear_tire_pressure":36,"tire_pressure_unit":"psi"`, true},
+		{"source limit", front + `,"tire_pressure_source":"` + strings.Repeat("é", 120) + `"`, true},
+		{"unknown unit", `"front_tire_pressure":32`, false},
+		{"unsupported unit", `"rear_tire_pressure":2.3,"tire_pressure_unit":"atm"`, false},
+		{"unit alone", `"tire_pressure_unit":"psi"`, false},
+		{"source alone", `"tire_pressure_source":"Label"`, false},
+		{"zero", front + `,"rear_tire_pressure":0`, false},
+		{"negative", front + `,"rear_tire_pressure":-1`, false},
+		{"not finite", front + `,"rear_tire_pressure":"NaN"`, false},
+		{"too large", front + `,"rear_tire_pressure":10000`, false},
+		{"excess scale", front + `,"rear_tire_pressure":2.23456`, false},
+		{"blank source", front + `,"tire_pressure_source":" "`, false},
+		{"multiline source", front + `,"tire_pressure_source":"Door\nlabel"`, false},
+		{"long source", front + `,"tire_pressure_source":"` + strings.Repeat("é", 121) + `"`, false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			v := decode[Vehicle](t, `{"display_name":"Car",`+tt.input+`}`)
+			if err := v.Validate(); (err == nil) != tt.valid {
+				t.Fatalf("Validate() = %v, want valid %t", err, tt.valid)
+			}
+		})
+	}
+}
+
 func TestOdometerValidation(t *testing.T) {
 	base := decode[OdometerReading](t, `{
 		"vehicle_id":"00000000-0000-0000-0000-000000000001",

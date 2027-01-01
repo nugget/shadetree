@@ -1,8 +1,18 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  decimalToken, distanceToken, measurementChoices, odometerValue, oilAnalysis, withinHundred, workshopCheck
+  decimalToken, distanceToken, measurementChoices, odometerValue, oilAnalysis, pressureIn, withinHundred, workshopCheck
 } from '../../internal/api/app/measurement-values.js';
+
+test('convert the cold pressure reference from its original unit to the gauge unit', () => {
+  for (const [value, from, to, expected] of [
+    [32, 'psi', 'bar', 2.20632], [32, 'psi', 'kPa', 220.63223],
+    [2.50, 'bar', 'psi', 36.25943], [2.50, 'bar', 'kPa', 250],
+    [225, 'kPa', 'bar', 2.25], [225, 'kPa', 'psi', 32.63349]
+  ]) {
+    assert.equal(Number(pressureIn(value, from, to).toFixed(5)), expected);
+  }
+});
 
 test('moisture and Shore A readings include both ends of the scale', () => {
   for (const token of ['0', '0.5', '60', '99.9999', '100.000']) assert.ok(withinHundred(token));

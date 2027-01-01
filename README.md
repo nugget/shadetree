@@ -88,6 +88,10 @@ Only enable it if you can share the entire fleet with that audience.
   Tap **mi** or **km** beside a distance to match the display. Set
   a personal default for vehicles without an odometer unit. You can
   also add your own measurement types.
+- **Check tire pressures.** Save the manufacturer’s recommended cold
+  pressures from the door jamb label or owner’s manual. **Measure**
+  shows the front and rear recommendations in your gauge’s unit while
+  you record all four readings.
 - **Check DEF range.** Record a diesel exhaust fluid warning in
   **Measure**. Add the odometer from the same display to see the
   estimated limit. You can also attach a photo.

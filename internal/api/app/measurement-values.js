@@ -1,5 +1,12 @@
 export const metricName = name => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
+// Convert only the manufacturer's reference. A gauge reading always keeps
+// its own number and unit, regardless of the units printed on the label.
+const kPa = {psi: 6.894757293168, bar: 100, kPa: 1};
+export function pressureIn(value, from, to) {
+  return value * kPa[from] / kPa[to];
+}
+
 // Match only named workshop checks. In particular, a lab's copper result
 // and a brake fluid test are different observations even with the same unit.
 const checks = [

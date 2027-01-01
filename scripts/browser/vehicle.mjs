@@ -62,11 +62,69 @@ async function checkVehicleDetails() {
   }
 }
 
-async function openAppearance() {
+async function openSection(id) {
   await click('#edit-vehicle');
   await visible('#section');
-  await fill('#section', 'appearance');
+  await fill('#section', id);
   await evaluate(selector('#section') + '.dispatchEvent(new Event("change"))');
+  await visible('#' + id);
+}
+
+async function checkTirePressures() {
+  const front = '[name=front_tire_pressure]';
+  const rear = '[name=rear_tire_pressure]';
+  const source = '[name=tire_pressure_source]';
+  const bar = '[name=tire_pressure_unit][value=bar]:checked';
+  await click('#edit-vehicle');
+  await click('.sections [href="#tire-pressures"]');
+  await visible(front);
+  await evaluate(selector('[name=tire_pressure_unit]:checked') + '.focus()');
+  await press('ArrowRight', 39);
+  await visible(bar);
+  for (const pressure of ['0', '-1', '2.00001']) {
+    await input(front, pressure);
+    await click(submit);
+    await visible(front + ':invalid:focus');
+  }
+  await input(front, '2.20');
+  await input(rear, '2.500');
+  await input(source, 'Door jamb label');
+  await saved();
+  const profile = await record();
+  if (profile.front_tire_pressure !== 2.2 || profile.rear_tire_pressure !== 2.5 ||
+      profile.tire_pressure_unit !== 'bar' || profile.tire_pressure_source !== 'Door jamb label') {
+    throw new Error('Vehicle tire pressures did not round trip');
+  }
+
+  // A full replacement for an unrelated change must preserve both decimal scales.
+  await click('#edit-vehicle');
+  await visible('[name=trim]');
+  await input('[name=trim]', 'GT Limited');
+  await saved();
+  await phone();
+  await openSection('tire-pressures');
+  await visible(bar);
+  await checkPage('phone tire pressure recommendations');
+  if (await evaluate(selector(front) + '.value') !== '2.20' || await evaluate(selector(rear) + '.value') !== '2.500') {
+    throw new Error('Editing the vehicle changed the precision of a tire pressure');
+  }
+  await input(front, '');
+  await saved();
+  const partial = await record();
+  if ('front_tire_pressure' in partial || partial.rear_tire_pressure !== 2.5 ||
+      partial.tire_pressure_unit !== 'bar' || partial.tire_pressure_source !== 'Door jamb label') {
+    throw new Error('Clearing the front pressure changed the rear reference');
+  }
+  await openSection('tire-pressures');
+  await input(rear, '');
+  await saved();
+  if (Object.keys(await record()).some(key => key.includes('tire_pressure'))) {
+    throw new Error('Clearing the last pressure left a unit or source');
+  }
+}
+
+async function openAppearance() {
+  await openSection('appearance');
   await visible('#display_color');
 }
 
@@ -212,7 +270,7 @@ await run(async () => {
   await coupe();
   await call('Emulation.setDeviceMetricsOverride', {width: 1360, height: 960, deviceScaleFactor: 1, mobile: false});
   await checkVehicleDetails();
-  await phone();
+  await checkTirePressures();
   await checkVehicleColor();
   await checkThumbnail();
 });

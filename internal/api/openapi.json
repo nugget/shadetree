@@ -4713,6 +4713,16 @@
               "null"
             ]
           },
+          "front_tire_pressure": {
+            "description": "Manufacturer's recommended cold pressure for this axle in tire_pressure_unit. Preserve up to four decimal places. Omit when unknown.",
+            "exclusiveMaximum": 10000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "fuel_type": {
             "description": "Original fuel or energy source.",
             "type": [
@@ -4856,6 +4866,16 @@
               "null"
             ]
           },
+          "rear_tire_pressure": {
+            "description": "Manufacturer's recommended cold pressure for this axle in tire_pressure_unit. Preserve up to four decimal places. Omit when unknown.",
+            "exclusiveMaximum": 10000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "retired_on": {
             "description": "First day outside the active fleet, using the workshop calendar. Must be on or after acquisition.",
             "format": "date",
@@ -4880,6 +4900,28 @@
           },
           "steering_position": {
             "description": "Original steering position.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tire_pressure_source": {
+            "description": "Optional label or manual reference and applicable conditions. Use one nonblank line without control characters. Requires at least one recommended pressure.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tire_pressure_unit": {
+            "description": "Required when either recommended tire pressure is set. Both axles use this unit. Omit it when neither pressure is known.",
+            "enum": [
+              "psi",
+              "bar",
+              "kPa",
+              null
+            ],
             "type": [
               "string",
               "null"
@@ -7980,6 +8022,13 @@
             "format": "date",
             "type": "string"
           },
+          "front_tire_pressure": {
+            "description": "Manufacturer's recommended cold pressure for this axle in tire_pressure_unit. Preserve up to four decimal places. Omit when unknown.",
+            "exclusiveMaximum": 10000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
           "fuel_type": {
             "description": "Original fuel or energy source.",
             "type": "string"
@@ -8050,6 +8099,13 @@
           "plate": {
             "type": "string"
           },
+          "rear_tire_pressure": {
+            "description": "Manufacturer's recommended cold pressure for this axle in tire_pressure_unit. Preserve up to four decimal places. Omit when unknown.",
+            "exclusiveMaximum": 10000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": "number"
+          },
           "retired_on": {
             "description": "First day outside the active fleet, using the workshop calendar. Must be on or after acquisition.",
             "format": "date",
@@ -8070,6 +8126,21 @@
           "thumbnail_attachment_id": {
             "description": "ID of an active attachment directly on this vehicle. Select a JPEG or PNG up to 2 MiB and 1024 pixels on each side.",
             "format": "uuid",
+            "type": "string"
+          },
+          "tire_pressure_source": {
+            "description": "Optional label or manual reference and applicable conditions. Use one nonblank line without control characters. Requires at least one recommended pressure.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          },
+          "tire_pressure_unit": {
+            "description": "Required when either recommended tire pressure is set. Both axles use this unit. Omit it when neither pressure is known.",
+            "enum": [
+              "psi",
+              "bar",
+              "kPa"
+            ],
             "type": "string"
           },
           "transmission": {
@@ -8330,6 +8401,16 @@
               "null"
             ]
           },
+          "front_tire_pressure": {
+            "description": "Manufacturer's recommended cold pressure for this axle in tire_pressure_unit. Preserve up to four decimal places. Omit when unknown.",
+            "exclusiveMaximum": 10000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "fuel_type": {
             "description": "Original fuel or energy source.",
             "type": [
@@ -8449,6 +8530,16 @@
               "null"
             ]
           },
+          "rear_tire_pressure": {
+            "description": "Manufacturer's recommended cold pressure for this axle in tire_pressure_unit. Preserve up to four decimal places. Omit when unknown.",
+            "exclusiveMaximum": 10000,
+            "exclusiveMinimum": 0,
+            "multipleOf": 0.0001,
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "retired_on": {
             "description": "First day outside the active fleet, using the workshop calendar. Must be on or after acquisition.",
             "format": "date",
@@ -8481,6 +8572,28 @@
           "thumbnail_attachment_id": {
             "description": "ID of an active attachment directly on this vehicle. Select a JPEG or PNG up to 2 MiB and 1024 pixels on each side.",
             "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tire_pressure_source": {
+            "description": "Optional label or manual reference and applicable conditions. Use one nonblank line without control characters. Requires at least one recommended pressure.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tire_pressure_unit": {
+            "description": "Required when either recommended tire pressure is set. Both axles use this unit. Omit it when neither pressure is known.",
+            "enum": [
+              "psi",
+              "bar",
+              "kPa",
+              null
+            ],
             "type": [
               "string",
               "null"
@@ -12504,6 +12617,10 @@
                 "displacement_cc": 1998,
                 "paint_name": "Ocean blue",
                 "paint_code": "031",
+                "front_tire_pressure": 240,
+                "rear_tire_pressure": 260,
+                "tire_pressure_unit": "kPa",
+                "tire_pressure_source": "Door label, normal load",
                 "odometer_unit": "km",
                 "display_color": "#2764b2",
                 "initial_wheel_set": {
@@ -12624,6 +12741,10 @@
                   "displacement_cc": 1998,
                   "paint_name": "Ocean blue",
                   "paint_code": "031",
+                  "front_tire_pressure": 240,
+                  "rear_tire_pressure": 260,
+                  "tire_pressure_unit": "kPa",
+                  "tire_pressure_source": "Door label, normal load",
                   "odometer_unit": "km",
                   "acquired_on": "2025-01-18",
                   "notes": "Spare key in the office.",
@@ -12711,6 +12832,10 @@
                 "displacement_cc": 1998,
                 "paint_name": "Ocean blue",
                 "paint_code": "031",
+                "front_tire_pressure": 240,
+                "rear_tire_pressure": 260,
+                "tire_pressure_unit": "kPa",
+                "tire_pressure_source": "Door label, normal load",
                 "odometer_unit": "km",
                 "acquired_on": "2025-01-18",
                 "notes": "Spare key in the workshop.",

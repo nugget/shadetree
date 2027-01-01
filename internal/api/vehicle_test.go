@@ -72,6 +72,12 @@ func describeVehicleField(name string, prop map[string]any) {
 		prop["description"] = "Original roof or convertible top color."
 	case "roof_code":
 		prop["description"] = "Factory roof or convertible top code."
+	case "tire_pressure_unit":
+		prop["enum"] = []any{"psi", "bar", "kPa"}
+		prop["description"] = "Required when either recommended tire pressure is set. Both axles use this unit. Omit it when neither pressure is known."
+	case "tire_pressure_source":
+		prop["minLength"], prop["maxLength"] = 1, 120
+		prop["description"] = "Optional label or manual reference and applicable conditions. Use one nonblank line without control characters. Requires at least one recommended pressure."
 	}
 }
 
@@ -82,12 +88,14 @@ func TestVehicleBuildDetails(t *testing.T) {
 		`"build_year":2021,"build_month":12,"steering_position":"Right","brake_package":"HD","option_codes":"001\n021",` +
 		`"engine":"I4","engine_code":"E4","engine_serial":"private","displacement_cc":1998,"fuel_type":"petrol",` +
 		`"transmission":"6-speed","transmission_code":"M6","transmission_serial":"007","drive_type":"AWD","axle_code":"A",` +
-		`"paint_name":"Blue","paint_code":"031","interior_trim":"Grey","interior_trim_code":"C1","roof_color":"White","roof_code":"02"}`
+		`"paint_name":"Blue","paint_code":"031","interior_trim":"Grey","interior_trim_code":"C1","roof_color":"White","roof_code":"02",` +
+		`"front_tire_pressure":2.30,"rear_tire_pressure":2.5500,"tire_pressure_unit":"bar","tire_pressure_source":"Manual, normal load"}`
 	path := fleetPath + "/" + createdID(t, h, fleetPath, tech, testKey, details)
 	if retry := createdID(t, h, fleetPath, tech, testKey, details); path != fleetPath+"/"+retry {
 		t.Fatal("create retry lost vehicle identity")
 	}
 	request(t, h, 409, "POST", fleetPath, tech, testKey, strings.Replace(details, "1998", "1999", 1))
+	request(t, h, 409, "POST", fleetPath, tech, testKey, strings.Replace(details, "2.30", "2.40", 1))
 	check := func(want string) string {
 		t.Helper()
 		r := request(t, h, 200, "GET", path, editor, "", "")
@@ -98,15 +106,21 @@ func TestVehicleBuildDetails(t *testing.T) {
 	}
 	tag := check(details)
 	fleet := request(t, h, 200, "GET", fleetPath, tech, "", "").Body.String()
-	if !strings.Contains(fleet, `"generation_code":"V2"`) || strings.Contains(fleet, "private") || strings.Contains(fleet, "paint_code") {
+	if !strings.Contains(fleet, `"generation_code":"V2"`) || strings.Contains(fleet, "private") ||
+		strings.Contains(fleet, "paint_code") || strings.Contains(fleet, "tire_pressure") {
 		t.Fatal("expected only generation in fleet summary")
 	}
 	for _, invalid := range []string{
 		`"build_year":0`, `"build_year":10000`, `"build_month":1`, `"build_year":2000,"build_month":0`,
 		`"build_year":2000,"build_month":13`, `"displacement_cc":0`, `"displacement_cc":-1`,
+		`"front_tire_pressure":34`, `"rear_tire_pressure":0,"tire_pressure_unit":"psi"`, `"tire_pressure_source":"Label"`,
 	} {
 		request(t, h, 422, "PUT", path, editor, tag, `{"display_name":"Van",`+invalid+`}`)
 	}
+	frontOnly := strings.Replace(details, `"rear_tire_pressure":2.5500,`, "", 1)
+	request(t, h, 204, "PUT", path, editor, tag, frontOnly)
+	request(t, h, 412, "PUT", path, tech, tag, details)
+	tag = check(frontOnly)
 	const yearOnly = `{"display_name":"Van","build_year":2021}`
 	request(t, h, 204, "PUT", path, editor, tag, yearOnly)
 	next := check(yearOnly)

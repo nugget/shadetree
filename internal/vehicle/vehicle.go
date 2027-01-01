@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
@@ -51,6 +53,11 @@ type Summary struct {
 // with the work that made them. BuildYear can stand alone. BuildMonth
 // is 1 to 12 and requires a year. DisplacementCC is the total engine
 // displacement in cubic centimeters. Codes and serials retain leading zeros.
+//
+// FrontTirePressure and RearTirePressure are the manufacturer's recommended
+// cold pressures. Supply either or both in one TirePressureUnit (psi, bar
+// or kPa). TirePressureSource can identify the label, manual and applicable
+// load or tire size. Leave an unknown axle unset.
 type Vehicle struct {
 	DisplayName        string       `json:"display_name"`
 	VehicleType        *string      `json:"vehicle_type,omitempty"`
@@ -96,6 +103,11 @@ type Vehicle struct {
 	InteriorTrimCode   *string `json:"interior_trim_code,omitempty"`
 	RoofColor          *string `json:"roof_color,omitempty"`
 	RoofCode           *string `json:"roof_code,omitempty"`
+
+	FrontTirePressure  *pgtype.Numeric `json:"front_tire_pressure,omitempty"`
+	RearTirePressure   *pgtype.Numeric `json:"rear_tire_pressure,omitempty"`
+	TirePressureUnit   *string         `json:"tire_pressure_unit,omitempty"`
+	TirePressureSource *string         `json:"tire_pressure_source,omitempty"`
 }
 
 // Validate checks profile fields, including the six hexadecimal digits of
@@ -138,6 +150,28 @@ func (v Vehicle) Validate() error {
 	}
 	if (v.OdometerInID != nil && !v.OdometerInID.Valid) || (v.OdometerOutID != nil && !v.OdometerOutID.Valid) {
 		return validation.Error("invalid odometer checkpoint ID")
+	}
+	return v.validateTirePressures()
+}
+
+func (v Vehicle) validateTirePressures() error {
+	if v.FrontTirePressure == nil && v.RearTirePressure == nil {
+		if v.TirePressureUnit != nil || v.TirePressureSource != nil {
+			return validation.Error("tire pressure unit and source need a front or rear pressure")
+		}
+		return nil
+	}
+	if unit := v.TirePressureUnit; unit == nil || (*unit != "psi" && *unit != "bar" && *unit != "kPa") {
+		return validation.Error("tire_pressure_unit must be psi, bar or kPa")
+	}
+	for _, p := range []*pgtype.Numeric{v.FrontTirePressure, v.RearTirePressure} {
+		if p != nil && (!validation.FitsDecimal(*p, 8, 4) || p.Int.Sign() <= 0) {
+			return validation.Error("recommended tire pressure must be positive with up to four whole and four fractional digits")
+		}
+	}
+	if s := v.TirePressureSource; s != nil && (strings.TrimSpace(*s) == "" || utf8.RuneCountInString(*s) > 120 ||
+		strings.IndexFunc(*s, unicode.IsControl) >= 0 || strings.ContainsAny(*s, "\u2028\u2029")) {
+		return validation.Error("tire_pressure_source must be one nonblank line of up to 120 characters without control characters")
 	}
 	return nil
 }

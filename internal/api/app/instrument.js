@@ -64,6 +64,11 @@ function configuration(container, id) {
       ['Paint', join(v.paint_name, v.paint_code)], ['Interior', join(v.interior_trim, v.interior_trim_code)],
       ['Roof', join(v.roof_color, v.roof_code)]
     ]);
+    group('Recommended cold tire pressures', [
+      ['Front', quantity(v.front_tire_pressure, v.tire_pressure_unit)],
+      ['Rear', quantity(v.rear_tire_pressure, v.tire_pressure_unit)],
+      ['Source', v.tire_pressure_source]
+    ]);
     group('Factory powertrain', [
       ['Engine', join(v.engine, v.engine_code)], ['Engine serial', v.engine_serial],
       ['Displacement', quantity(v.displacement_cc, 'cm³')], ['Fuel', v.fuel_type],

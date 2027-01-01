@@ -56,7 +56,7 @@ function phase(job) {
 }
 
 function lock(owner, locked) {
-  for (const button of document.querySelectorAll('#checkpoints button, #complete-work, #edit-work-services, #add-measurement')) {
+  for (const button of document.querySelectorAll('#checkpoints button, #complete-work, #edit-work-services, #add-measurement, [data-edit-measurement]')) {
     if (button !== owner) button.disabled = locked;
   }
 }
@@ -171,7 +171,7 @@ export function workHeader(vehicle, role, preferences, id, record, saved) {
     summary.hidden = !summary.childElementCount;
     finish.hidden = !editable || Boolean(job.completed_on);
     finish.classList.toggle('ready', ready());
-    meters.replaceChildren(...['in', 'out'].map(key => checkpoint(key, readings[key]?.data, job.completed_on, edit)));
+    meters.replaceChildren(...['in', 'out'].map(key => checkpoint(key, readings[key]?.data, job.completed_on, edit?.open)));
   }
   // A checkpoint create changes the job version. Accept only that change,
   // including after an interrupted response or a delayed retry.
@@ -214,10 +214,10 @@ export function workHeader(vehicle, role, preferences, id, record, saved) {
         reload(result);
       } else saved();
     }});
-    finish.onclick = () => ready() ? review() : edit('out', true);
+    finish.onclick = () => ready() ? review() : edit.open('out', true);
   }
   phase(record.data);
   lock(null, true);
   reload();
-  return sections;
+  return {...sections, measure: edit};
 }

@@ -9,6 +9,7 @@ import {selectedVehicle, vehicleBanner} from './vehicles.js';
 import {fuelSummary} from './fuel.js';
 import {activityLoader, overview} from './overview.js';
 import {dashboard} from './dashboard.js';
+import {measurementEditor} from './measurement.js';
 
 const id = location.pathname.split('/').pop();
 const vehicle = 'vehicles/' + id;
@@ -74,7 +75,17 @@ start(async (user, preferences) => {
   vehicleBanner(data);
   $('#active-squawks').style.setProperty('--vehicle-color', data.display_color || '');
   $('#schedule-link').href = location.pathname + '/schedule';
-  const recentActivity = activityLoader(id);
+  // A saved check can be corrected even while the instrument panel is
+  // waiting for vehicle status or recovering from a failed request.
+  let instruments;
+  const measure = canEdit(user.role) && measurementEditor(data, {
+    preferences: preferences.data, overview: () => instruments?.view,
+    saved({reading, def}) {
+      if (instruments && (reading || def)) instruments.meterChanged();
+      else recentActivity();
+    }
+  });
+  const recentActivity = activityLoader(id, {measure});
   if (canEdit(user.role)) {
     const attach = $('#attach');
     addButton(attach, upload);
@@ -90,7 +101,9 @@ start(async (user, preferences) => {
     edit.onclick = () => { edit.target = keepDraft() ? '_blank' : '_self'; };
     notes(recentActivity);
   }
-  overview(id, view => dashboard(data, view, user.role, preferences.data, files, recentActivity));
+  overview(id, view => {
+    instruments = dashboard(data, view, user.role, preferences.data, {loadFiles: files, recentActivity, measure: measure?.open});
+  });
   recentActivity();
   entries();
   fuelSummary(id);

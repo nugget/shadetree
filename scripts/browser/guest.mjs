@@ -30,7 +30,15 @@ await run(async () => {
   if (await evaluate('!document.querySelector("#post-update").hidden || !!document.querySelector("#journal [data-author]")')) {
     throw new Error('Guest offered a post or account picture');
   }
+  await click('#journal article:last-child button');
+  await text('#journal details', 'Crack observed');
   await checkPage('guest work journal');
+  await click('[data-key=odometer]');
+  await click('#work-measurements summary');
+  await text('#work-measurements details[open]', 'Crack observed');
+  if (await evaluate('!!document.querySelector("#journal [data-edit-measurement], #work-measurements [data-edit-measurement]")')) {
+    throw new Error('Guest offered a measurement correction');
+  }
   await click('#vehicle-link');
   await click('[data-key=tires]');
   await text('.fitment', 'Wheel sets');

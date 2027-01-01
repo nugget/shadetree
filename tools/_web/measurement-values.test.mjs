@@ -1,8 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  decimalToken, distanceToken, measurementChoices, odometerValue, oilAnalysis, pressureIn, withinHundred, workshopCheck
+  correctedReadings, correctionMetric, decimalToken, distanceToken, measurementChoices, odometerValue, oilAnalysis,
+  pressureIn, withinHundred, workshopCheck
 } from '../../internal/api/app/measurement-values.js';
+
+test('corrections use the recorded metric and keep each reading ID with its original wheel', () => {
+  const metric = {name: 'Tread depth', id: 'depth', result_kind: 'numeric', inactive: true};
+  const metrics = new Map([[metric.id, metric]]);
+  const front = {metric_id: metric.id, id: 'first', position: 'front', unit: 'mm', value: '4.00'};
+  const rear = {...front, id: 'second', position: 'rear', value: '0'};
+  const grid = correctionMetric(metrics, [rear, front]);
+  assert.equal(grid.key, 'tread');
+  assert.equal(grid.id, metric.id);
+  assert.deepEqual(correctedReadings([rear, front], [
+    {position: 'front', value: '4.10'}, {position: 'rear', value: '0'}
+  ]), [rear, {...front, value: '4.10'}]);
+  assert.throws(() => correctedReadings([rear, front], [rear]), /Missing saved position/);
+  for (const other of [
+    {position: 'front'}, {point: 'Outer'}, {tire_id: 'linked'}, {unit: 'in'}, {notes: 'Inner edge'},
+    {qualifier: '<'}, {qualifier: 'trace', value: undefined}, {metric_id: 'another'}
+  ]) assert.equal(correctionMetric(metrics, [front, {...rear, ...other}]), undefined);
+});
 
 test('convert the cold pressure reference from its original unit to the gauge unit', () => {
   for (const [value, from, to, expected] of [

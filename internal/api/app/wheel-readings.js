@@ -56,9 +56,25 @@ function addCustom(layout, session) {
   if (session.suggested === 'custom') layout.add(new Option(session.positions.length + ' · Custom', 'custom'));
 }
 
-function layoutOptions(layout, metric, session) {
+function layoutOptions(layout, metric, session, original) {
   const draw = readingGrid(metric);
   const feedback = $('#wheel-feedback');
+  // Corrections must keep the original slots, including a partial check.
+  // Today's equipment may have changed since the observation.
+  layout.disabled = Boolean(original);
+  if (original) {
+    const positions = new Map(original.map(r => [r.position, r.value]));
+    const names = [...positions.keys()];
+    const key = !names[0] ? 'single' : layoutOf(names) || 'custom';
+    const title = key === 'single' ? 'Single reading' : layoutNames[key] || 'As recorded';
+    layout.replaceChildren(new Option(title, key));
+    feedback.hidden = true;
+    draw(key, names);
+    for (const input of document.querySelectorAll('#wheel-values input')) {
+      input.value = positions.get(input.dataset.position);
+    }
+    return;
+  }
   // Brake pads are measured at the four wheel ends, even with dual tires.
   let key = metric?.complete ? 'car' : 'single';
   if (metric?.tire) key = session.choice || session.suggested || '';
@@ -101,11 +117,11 @@ export function wheelReadings(dialog) {
 
   return id => {
     const session = active = {id};
-    return metric => {
+    return (metric, original) => {
       if (metric?.key === 'pressure') showPressures();
       session.metric = metric;
-      layoutOptions(layout, metric, session);
-      if (metric?.tire && !session.started) {
+      layoutOptions(layout, metric, session, original);
+      if (metric?.tire && !original && !session.started) {
         session.started = true;
         load(session);
       }

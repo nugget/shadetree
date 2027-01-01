@@ -164,6 +164,7 @@
         {{template "timestamp" "measurement-time"}}
       </div>
       <p id="measurement-guidance" class="muted" hidden></p>
+      <strong id="measurement-name" hidden></strong>
       <label>What did you measure?<select id="measurement-kind" required></select></label>
       <fieldset class="measurement-pair" id="new-metric" hidden>
         <label>Name<input id="metric-name" placeholder="Rotor thickness" required></label>
@@ -190,6 +191,7 @@
         </select></label>
       </fieldset>
       <fieldset class="stack" id="measure-results" hidden>
+        <fieldset class="stack" id="saved-results" hidden></fieldset>
         <fieldset class="stack" id="measure-def" hidden>
           <label>DEF report<select id="def-report" required></select></label>
           <fieldset id="def-reading">
@@ -199,24 +201,26 @@
               {{template "distance-units" "def-unit"}}
             </div>
           </fieldset>
-          <div>
-            <div class="row">
-              <label id="def-odometer-unit-label" for="def-odometer">Odometer</label>
-              <small id="def-recommended">Recommended</small>
+          <fieldset class="stack" id="def-extras">
+            <div>
+              <div class="row">
+                <label id="def-odometer-unit-label" for="def-odometer">Odometer</label>
+                <small id="def-recommended">Recommended</small>
+              </div>
+              <div class="distance-input">
+                <input id="def-odometer" inputmode="decimal" aria-describedby="def-hint">
+                {{template "distance-units" "def-odometer-unit"}}
+              </div>
             </div>
-            <div class="distance-input">
-              <input id="def-odometer" inputmode="decimal" aria-describedby="def-hint">
-              {{template "distance-units" "def-odometer-unit"}}
+            <small id="def-hint" aria-live="polite"></small>
+            <div class="attachment-picker single">
+              {{if .Guests}}<small>Anyone who can connect to this Shadetree server can download the photo.</small>{{end}}
+              <label class="button file-button">
+                {{template "icon-camera"}} Add dashboard photo<input type="file" id="def-photo" accept="image/*">
+              </label>
+              <div class="selected-files" aria-live="polite" aria-relevant="additions removals"></div>
             </div>
-          </div>
-          <small id="def-hint" aria-live="polite"></small>
-          <div class="attachment-picker single">
-            {{if .Guests}}<small>Anyone who can connect to this Shadetree server can download the photo.</small>{{end}}
-            <label class="button file-button">
-              {{template "icon-camera"}} Add dashboard photo<input type="file" id="def-photo" accept="image/*">
-            </label>
-            <div class="selected-files" aria-live="polite" aria-relevant="additions removals"></div>
-          </div>
+          </fieldset>
         </fieldset>
         <fieldset class="stack" id="measure-numeric">
           <fieldset class="measurement-pair reading-options" id="reading-options">

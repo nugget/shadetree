@@ -102,3 +102,44 @@ export function odometerValue(input) {
   // All 14 digits fit. The archive stores four places for every odometer.
   return token == null ? null : Number(token);
 }
+
+// Use the quick-entry controls only when they can represent every saved
+// result. A lab panel or several points on one wheel need individual rows.
+export function correctionMetric(metrics, readings) {
+  const [first] = readings;
+  const metric = metrics.get(first.metric_id);
+  if (!metric || oilAnalysis(metric.name)) return;
+  if (readings.length === 1 && first.def_report) {
+    const report = defReports.find(item => item.def_report === first.def_report);
+    return {...metric, ...report, key: 'def'};
+  }
+  if (readings.some(r => r.def_report || r.metric_id !== first.metric_id || r.unit !== first.unit ||
+      r.point !== first.point || r.notes || r.tire_id)) return;
+  const positioned = readings.every(r => r.position) && new Set(readings.map(r => r.position)).size === readings.length;
+  if (!positioned && (readings.length !== 1 || first.position != null || first.point != null)) return;
+  if (metric.result_kind === 'boolean') return positioned ? undefined : metric;
+  // Text fields normalize newlines and trim input on entry. Leave unusual
+  // source labels attached to their individual readings unchanged.
+  if ([first.point, first.unit].some(s => s != null && (!s || s.trim() !== s || /[\r\n]/.test(s)))) return;
+  const check = workshopCheck(metric.name);
+  if (check?.key === 'def' || (check?.unit && check.unit !== first.unit)) return;
+  if (check?.fluid && positioned) return;
+  if (readings.some(r => r.value == null || (r.qualifier != null && !(check?.fluid && ['<', '>'].includes(r.qualifier))))) return;
+  if (check && readings.some(r => r.value.startsWith('-') ||
+      (['%', 'Shore A'].includes(check.unit) && !withinHundred(r.value)))) return;
+  if (check?.key === 'pressure' && (first.point != null || !['psi', 'bar', 'kPa'].includes(first.unit))) return;
+  if (check?.key === 'tread' && !['mm', '32nds'].includes(first.unit)) return;
+  if (check?.key === 'pads' && !positioned) return;
+  return {...check, ...metric, complete: positioned};
+}
+
+// Corrections update only the original slots. The grid may display these
+// in axle order while the server returns the readings in ID order.
+export function correctedReadings(original, changes) {
+  const byPosition = new Map(changes.map(r => [r.position, r]));
+  return original.map(r => {
+    const change = byPosition.get(r.position);
+    if (!change) throw new Error('Missing saved position');
+    return {...r, ...change};
+  });
+}

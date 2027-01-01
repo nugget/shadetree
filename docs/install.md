@@ -688,9 +688,18 @@ for this check. A dually has left and right readings for the front,
 inner rear and outer rear tires. For hardness and depth, leave unchecked
 positions blank or choose **Single reading** to omit the position.
 
-Use the [measurement API](design.md#measurement-records) to link readings
-to individual tires by ID or to record a complete oil analysis panel in
-one set. Existing lab results stay visible in vehicle and job history.
+To fix a mistake, expand a measurement in recent activity, the vehicle
+timeline or a job’s **Measurements** or **Activity** section. Choose
+**Correct measurement**, change the reading, date, time or notes, then
+choose **Save correction**. A tire check shows just the positions you
+recorded, even if the wheels have changed. Photos stay attached. A
+linked odometer reading keeps its own mileage and time. If someone else
+saved a change first, reopen the measurement to review their changes.
+
+Use the [measurement API](design.md#measurement-records) to add a missed
+reading, change a position, type or link, or record an oil analysis panel.
+Lab results and trace findings stay visible when you correct the other
+readings in a set.
 
 If a save is interrupted, reopen **Measure** on the same page
 and choose **Retry measurement**. Discarding a retry leaves any saved

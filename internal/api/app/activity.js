@@ -24,13 +24,24 @@ export function total(counts, kind, year) {
 
 // Measurements can exceed Number's precision. Keep the archive's decimal
 // token, including trailing zeros, before formatting the reading as text.
-export async function measurementData(path) {
+export async function measurementRecord(path) {
   const response = await request(path);
-  return JSON.parse(await response.text(), (key, value, context) => {
+  const data = JSON.parse(await response.text(), (key, value, context) => {
     if (key !== 'value' || typeof value !== 'number') return value;
     if (!context?.source) throw new Notice('Use a newer browser to display exact measurement values.');
     return context.source;
   });
+  return {data, version: response.headers.get('ETag')};
+}
+
+export async function measurementData(path) {
+  return (await measurementRecord(path)).data;
+}
+
+export function measurementReference(id, vehicle, measure) {
+  const box = recordReference('measurement-sets/' + id, vehicle);
+  if (measure) box.prepend(measure.correctionButton(id));
+  return box;
 }
 
 export function readingResult(reading) {
@@ -116,7 +127,7 @@ export function originalLinks(ids = []) {
   return links;
 }
 
-async function detail(item, vehicle, filters) {
+async function detail(item, vehicle, {filters, measure} = {}) {
   const path = kinds[item.kind][2] + '/' + item.id;
   const data = item.kind === 'measurement' ? await measurementData(path) : (await read(path)).data;
   const local = item.kind === 'event' ? data.vehicles.find(row => row.vehicle_id === vehicle) : data;
@@ -191,11 +202,11 @@ async function detail(item, vehicle, filters) {
     work.href = workLink(data.work_record_id, filters);
     links.append(work);
   }
-  links.append(recordReference(path, vehicle));
+  links.append(item.kind === 'measurement' ? measurementReference(item.id, vehicle, measure) : recordReference(path, vehicle));
   return [fields, links];
 }
 
-export function disclosure(item, vehicle, summary, filters) {
+export function disclosure(item, vehicle, summary, options) {
   const row = element('details');
   row.append(summary);
   const body = element('div', null, 'record-body stack compact-status');
@@ -208,7 +219,7 @@ export function disclosure(item, vehicle, summary, filters) {
       return;
     }
     body.textContent = 'Loading record…';
-    const load = pending = detail(item, vehicle, filters);
+    const load = pending = detail(item, vehicle, options);
     try {
       const children = await load;
       if (load === pending && row.isConnected && row.open) body.replaceChildren(...children);
@@ -223,7 +234,8 @@ export function disclosure(item, vehicle, summary, filters) {
   return row;
 }
 
-export function activityRow(item, vehicle, added = false, filters) {
+export function activityRow(item, vehicle, options = {}) {
+  const {added, filters} = options;
   const work = item.kind === 'work';
   const summary = element(work ? 'a' : 'summary', null, 'activity-row disclosure');
   const when = element('span', added ? instant(item.recorded_at) : calendar(item.day), 'activity-date');
@@ -243,5 +255,5 @@ export function activityRow(item, vehicle, added = false, filters) {
     summary.href = workLink(item.id, filters);
     return summary;
   }
-  return disclosure(item, vehicle, summary, filters);
+  return disclosure(item, vehicle, summary, options);
 }

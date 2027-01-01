@@ -2135,6 +2135,14 @@ once. Keep IDs with their readings when reordering. Omit the ID to add
 a missed reading. The ETag covers all results. Only administrators can
 [withdraw](#withdrawing-records) one reading or the entire set.
 
+The browser reads the set and its ETag when **Correct measurement**
+opens. It reuses the **Measure** controls for the original metric and
+positions. Repeated points and mixed sets get one row per reading.
+Corrections preserve reading IDs, links, decimal scale and the source
+timestamp unless the user edits the time. If the PUT response is lost,
+the browser reads the whole set back to confirm the change. It never
+retries a write against a newer version.
+
 POST accepts up to 64 KiB. PUT accepts up to 128 KiB to make room for
 reading IDs. A larger request returns 413. Before saving either request,
 Shadetree checks that the individual GET response fits in 128 KiB. If it

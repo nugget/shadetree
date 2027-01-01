@@ -216,6 +216,31 @@ async function checkActivity() {
   await visible('#fuel-history[href]');
 }
 
+async function correctFinding(filtered) {
+  const finding = () => evaluate(`import('/app/shell.js').then(async ({read}) => {
+    const vehicle = location.pathname.split('/')[3];
+    const {data} = await read('vehicles/' + vehicle + '/measurement-sets');
+    return data.measurement_sets.find(set => set.observed_on === '2025-12-06');
+  })`);
+  const original = await finding();
+  await click('#activity button[data-edit-measurement]');
+  await visible('#measurement-answer');
+  if (await evaluate(selector('#measurement-answer') + '.value') !== 'no') throw new Error('Lost the negative finding');
+  await fill('#measurement-answer', 'yes');
+  await fill('#measurement-notes', 'Confirmed on inspection');
+  await checkPage('phone measurement correction');
+  await click('#save-measurement');
+  await text('#activity summary', 'Crack observed · Yes');
+  await text('#activity summary', 'Confirmed on inspection');
+  if (await evaluate('location.href') !== filtered) throw new Error('Correction lost timeline filters');
+  const saved = await finding();
+  if (saved.id !== original.id || saved.work_record_id !== original.work_record_id ||
+      saved.readings.length !== 1 || saved.readings[0].id !== original.readings[0].id ||
+      saved.readings[0].boolean_value !== true || saved.notes !== 'Confirmed on inspection') {
+    throw new Error('Timeline correction lost the measurement, reading or job link');
+  }
+}
+
 async function checkPhoneActivity() {
   await text('#squawks', 'No track use');
   await click('input[name=recent][value=""]');
@@ -254,12 +279,24 @@ async function checkPhoneActivity() {
   await text('#activity .record-body', 'Crack observed');
   await until(`[...document.querySelectorAll('#activity dd')].some(dd => dd.textContent === 'No')`, 'explicit false result');
   await checkPage('phone measurement detail');
+  await correctFinding(filtered);
   await chooseFilter('#activity-year', '2024');
   await text('#activity', '2 readings');
   await click('#activity summary');
   await text('#activity .record-body', '< 0.0000100 ppm');
   await text('#activity .record-body', '9007199254740993 particles');
   await checkPage('exact measurement values');
+  await click('#activity button[data-edit-measurement]');
+  await visible('#saved-results input');
+  await evaluate(`[...document.querySelectorAll('#saved-results input')]
+    .find(input => input.value === '9007199254740993').value = '9007199254740994.00'`);
+  await fill('#measurement-notes', 'Corrected count');
+  await checkPage('mixed measurement correction');
+  await click('#save-measurement');
+  await text('#activity summary', 'Corrected count');
+  await click('#activity summary');
+  await text('#activity .record-body', '9007199254740994.00 particles');
+  await text('#activity .record-body', '< 0.0000100 ppm');
   await click('#activity .record-body a[href^="/app/work/"]');
   await text('#work-state', 'Complete');
   await click('#vehicle-link');

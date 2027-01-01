@@ -5,7 +5,7 @@ import {field, pagedList} from './records.js';
 import {calendar, money, sourceInstant} from './format.js';
 import {$, canEdit, element, Notice, pageSignal, read, start} from './shell.js';
 import {selectedVehicle} from './vehicles.js';
-import {directory, measurementData, readingResult, recordReference, wheelPositions} from './activity.js';
+import {directory, measurementData, measurementReference, readingResult, recordReference, wheelPositions} from './activity.js';
 import {squawk} from './overview.js';
 import {fileLink, fileThumbnails} from './media.js';
 
@@ -67,14 +67,14 @@ function expandable(label, description, notes) {
   return row;
 }
 
-async function observation(set) {
+async function observation(set, measure) {
   const metrics = await directory('metrics');
   const names = set.readings.map(r => metrics.get(r.metric_id) || 'Reading');
   const row = expandable(calendar(set.observed_on), [...new Set(names)].join(', '), set.notes);
   const readings = element('dl', null, 'job-ledger');
   if (set.observed_at) field(readings, 'Instant', sourceInstant(set.observed_at, set.time_zone), set.time_zone);
   for (const [i, reading] of set.readings.entries()) field(readings, names[i], readingResult(reading));
-  row.append(readings, recordReference('measurement-sets/' + set.id, set.vehicle_id));
+  row.append(readings, measurementReference(set.id, set.vehicle_id, measure));
   return row;
 }
 
@@ -149,15 +149,16 @@ start(async (user, preferences, crew) => {
   const outcomes = new Map(job.squawks?.map(item => [item.squawk_id, item.outcome]));
   // Leave the visit usable while its independently paged lists load.
   const files = collection('#work-files', 'media-attachments', 'attachments', evidence, job);
+  const sections = workHeader(vehicle, user.role, preferences.data, id, record, () => { measurements(); activity(); });
+  const renderMeasurement = set => observation(set, sections.measure);
   const activity = journal(id, user, crew, files, async key => {
     const set = await measurementData('measurement-sets/' + key);
     if (set.work_record_id !== id) throw new Notice('This measurement moved. Refresh the activity.');
-    const row = await observation({...set, id: key, notes: undefined});
+    const row = await renderMeasurement({...set, id: key, notes: undefined});
     row.open = true;
     return row;
   });
-  const measurements = collection('#work-measurements', 'measurement-sets', 'measurement_sets', observation, job);
-  const sections = workHeader(vehicle, user.role, preferences.data, id, record, () => { measurements(); activity(); });
+  const measurements = collection('#work-measurements', 'measurement-sets', 'measurement_sets', renderMeasurement, job);
   if (outcomes.size) {
     collection('#work-squawks', 'squawks', 'squawks', item => {
       if (!outcomes.has(item.id)) throw new Notice('The linked squawks changed. Reload the visit.');

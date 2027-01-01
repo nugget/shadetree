@@ -1,8 +1,8 @@
 import {pagedList} from './records.js';
 import {monthHeading, quantity, rangeLabel} from './format.js';
-import {measurementEditor} from './measurement.js';
+import {logbookEntry} from './logbook.js';
 import {$, canEdit, element, pageSignal, read} from './shell.js';
-import {startVehiclePage} from './vehicles.js';
+import {startVehicleView} from './vehicle-panel.js';
 import {activityRow, kinds, total} from './activity.js';
 
 const year = $('#activity-year');
@@ -87,7 +87,7 @@ function show(data, hasRows, params) {
   }
 }
 
-startVehiclePage(async (vehicle, user, preferences) => {
+startVehicleView('timeline', ({vehicle, user, measure}) => {
   const {id} = vehicle;
   let showing;
   let moving;
@@ -118,14 +118,15 @@ startVehiclePage(async (vehicle, user, preferences) => {
     }
   });
   const load = () => page(filters());
-  const measure = canEdit(user.role) && measurementEditor(vehicle, {preferences, saved: load});
+  if (canEdit(user.role)) logbookEntry(id, load);
   for (const [select, key] of [[year, 'year'], [kind, 'kind'], [sort, 'sort']]) {
     select.onchange = () => { location.hash = link(filters(), key, select.value); };
   }
   refresh.onclick = load;
   window.addEventListener('hashchange', () => {
-    window.scrollTo(0, 0);
+    $('#section-title').scrollIntoView({block: 'nearest'});
     load();
   }, {signal: pageSignal});
-  await load();
+  load();
+  return {refresh: load};
 });

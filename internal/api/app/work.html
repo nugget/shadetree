@@ -22,7 +22,7 @@
         </div>
       </div>
       <div class="job-meters" id="checkpoints"></div>
-      <div class="vehicle-actions job-actions">
+      <div class="job-actions">
         <button id="complete-work" aria-haspopup="dialog" hidden>{{template "icon-check"}}<span>Complete work</span></button>
       </div>
     </div>
@@ -38,7 +38,7 @@
     <div class="stack" id="job" hidden>
       <section class="panel stack work-summary">
         <div class="row">
-          <h2>This job</h2>
+          <h2>Work record</h2>
           <div id="work-reference"></div>
         </div>
         <p id="provider"></p>
@@ -50,7 +50,7 @@
         </div>
         <p role="status" id="work-services-status"></p>
         <div class="list" id="work-services" tabindex="-1"></div>
-        <small id="service-credit" hidden>Services count toward reminders once this job is complete.</small>
+        <small id="service-credit" hidden>Services count toward reminders when you complete the work.</small>
       </section>
       <section class="panel stack" hidden>
         <h2>Wheel changes</h2>
@@ -127,7 +127,7 @@
         <label><span class="sr-only">Search services</span><input type="search" id="service-search" placeholder="Search services"></label>
         <div class="service-options" id="service-options"></div>
         <p id="service-empty" class="muted" hidden></p>
-        <small id="remove-service-notes" hidden>Removing a service also removes its notes from this job.</small>
+        <small id="remove-service-notes" hidden>Removing a service also removes its notes from this work record.</small>
       </fieldset>
       <p role="status" id="service-save-status"></p>
       <div class="row">

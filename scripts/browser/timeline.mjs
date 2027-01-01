@@ -109,7 +109,7 @@ async function checkActivityCorrection() {
   await click('#work-mountings summary');
   await text('#work-mountings', 'Balanced');
   await checkPage('wheel service');
-  await navigate(origin + '/app/vehicle/' + vehicle + '#lamp=wheels');
+  await navigate(origin + '/app/vehicle/' + vehicle + '/wheels');
   await text('.fitment', 'Winter tire');
   await text('.fitment', 'Front rim');
   await text('.fitment', 'Mounted Jan 4, 2025');
@@ -145,7 +145,9 @@ async function checkActivity() {
   await checkPage('active restriction');
   await click('#timeline');
   await text('#activity-range', '1–50 of 57');
+  await visible('#timeline[aria-current=page]');
   await text('#context', 'Test coupe');
+  if (await evaluate('!!document.querySelector("#vehicle-link")')) throw new Error('Timeline retained the overview breadcrumb');
   await checkPage('activity timeline');
   await click('#next-page');
   await text('#activity-range', '51–57 of 57');
@@ -188,7 +190,7 @@ async function checkActivity() {
   await click('#work-reference button');
   await text('#work-reference [role=status]', 'copied');
   if (!await evaluate(`window.activityReference === 'Shadetree vehicle ID ' + document.querySelector('#vehicle-link').pathname.split('/')[3] +
-    '\\nRecord GET ' + location.origin + '/api/v1/work-records/' + location.pathname.split('/').pop()`)) {
+    '\\nRecord GET ' + location.origin + '/api/v1/work-records/' + location.pathname.split('/')[3]`)) {
     throw new Error('Unexpected record handoff');
   }
   const work = await evaluate('location.href');
@@ -198,9 +200,11 @@ async function checkActivity() {
   await text('#context', 'Test coupe');
   await navigate(work);
   await text('#work-title', 'Winter service');
+  await visible('#lamps [data-key=job][aria-current=page]');
   await click('#work-timeline');
   await text('#activity-range', '1–1 of 1');
   await text('#activity', 'Winter service');
+  await visible('#timeline[aria-current=page]');
   if (await evaluate('location.href') !== filtered) throw new Error('Lost timeline filters');
   await chooseFilter('#activity-year', '2024');
   await text('#activity-range', 'No matching records');
@@ -209,7 +213,7 @@ async function checkActivity() {
   await text('#activity-range', '1–50 of 57');
   await chooseFilter('#activity-sort', 'oldest');
   await text('#activity h2', '2024');
-  const vehicle = await evaluate('document.querySelector("#vehicle-link").href');
+  const vehicle = await evaluate('document.querySelector("h1 #vehicle").href');
   await checkActivityCorrection();
   await navigate(vehicle);
   await text('#vehicle', 'Test coupe');
@@ -273,11 +277,16 @@ async function checkPhoneActivity() {
   await navigate(filtered);
   await text('#activity h2', 'Added in');
   await text('#activity-range', '1–1 of 1');
+  await visible('#timeline[aria-current=page]');
+  await visible('#look-ahead');
   await checkPage('phone timeline');
+  await evaluate(selector('#activity summary') + '.scrollIntoView({block: "center", behavior: "instant"})');
   await touch('touchStart', '#activity summary');
   await touch('touchEnd');
   await text('#activity .record-body', 'Crack observed');
   await until(`[...document.querySelectorAll('#activity dd')].some(dd => dd.textContent === 'No')`, 'explicit false result');
+  // Keep the timeline heading and controls visible above the readings.
+  await evaluate(selector('#section-title') + '.scrollIntoView({block: "start", behavior: "instant"})');
   await checkPage('phone measurement detail');
   await correctFinding(filtered);
   await chooseFilter('#activity-year', '2024');
@@ -285,6 +294,7 @@ async function checkPhoneActivity() {
   await click('#activity summary');
   await text('#activity .record-body', '< 0.0000100 ppm');
   await text('#activity .record-body', '9007199254740993 particles');
+  await evaluate(selector('#section-title') + '.scrollIntoView({block: "start", behavior: "instant"})');
   await checkPage('exact measurement values');
   await click('#activity button[data-edit-measurement]');
   await visible('#saved-results input');
@@ -303,8 +313,52 @@ async function checkPhoneActivity() {
   await text('#vehicle', 'Test coupe');
 }
 
-// Hold the logbook open until the other sections have recovered. Splitting a
-// real attachment page lets us fail the next page without seeding 50 files.
+async function checkTimelineEntry() {
+  await visible('#timeline[href]');
+  const filtered = await evaluate(selector('#timeline') + '.href') + '#year=2025&kind=logbook&sort=added';
+  await navigate(filtered);
+  await text('#activity-range', 'No matching records');
+  await click('#write[aria-label="Add logbook entry"]');
+  await visible('#note [name=occurred_on]:focus');
+  await fill('#note [name=occurred_on]', '2025-12-01');
+  await fill('#note [name=title]', 'Cold start');
+  await fill('#note textarea', 'Idle settled after a minute.');
+  await evaluate('window.scrollTo(0, 0)');
+  await touch('touchStart', '#timeline[aria-current=page]');
+  await touch('touchEnd');
+  await visible('#section-title:focus');
+  if (await evaluate('location.href') !== filtered || await evaluate(selector('#note textarea') + '.value') !== 'Idle settled after a minute.') {
+    throw new Error('Reselecting Timeline lost filters or a logbook draft');
+  }
+  await checkPage('phone timeline logbook entry');
+  // Lose the receipt after the server has saved the entry.
+  await evaluate(`{
+    const send = window.fetch;
+    window.fetch = async (path, options) => {
+      const result = await send(path, options);
+      if (path !== '/api/v1/logbook-entries' || options.method !== 'POST' || !result.ok) return result;
+      window.fetch = send;
+      return new Response(null, {status: 503});
+    };
+  }`);
+  await click('#note button');
+  await text('#note [role=status]', 'Could not confirm');
+  await click('#write[aria-expanded=true]');
+  await click('#write[aria-expanded=false]');
+  await click('#note button');
+  await text('#note [role=status]', 'Logbook entry saved.');
+  await text('#activity-range', '1–1 of 1');
+  await text('#activity summary', 'Cold start');
+  await click('#activity summary');
+  await text('#activity .record-body', 'Idle settled after a minute.');
+  if (await evaluate('location.href') !== filtered) throw new Error('Logbook entry changed timeline filters');
+  await click('#logbook-link');
+  await visible('#logbook-link[aria-current=page]');
+  await text('#entries', 'Idle settled after a minute.');
+}
+
+// Hold the first logbook page across a visit to Files. Splitting a real
+// attachment page lets us fail the next page without seeding 50 files.
 async function checkVehicleRecovery() {
   const vehicle = await evaluate('location.href');
   const {identifier} = await call('Page.addScriptToEvaluateOnNewDocument', {
@@ -313,9 +367,15 @@ async function checkVehicleRecovery() {
       const failed = new Set();
       window.fileRetries = 0;
       window.fetch = async (path, options) => {
-        if (path.endsWith('/logbook-entries?offset=0') && !window.releaseLogbook) {
-          await new Promise(resolve => { window.releaseLogbook = resolve; });
-          return new Response(null, {status: 503});
+        if (path.endsWith('/logbook-entries?offset=0')) {
+          if (!window.releaseLogbook) {
+            await new Promise(resolve => { window.releaseLogbook = resolve; });
+            return new Response(null, {status: 503});
+          }
+          if (!failed.has(path)) {
+            failed.add(path);
+            return new Response(null, {status: 503});
+          }
         }
         if (path.includes('/media-attachments?offset=') || path.endsWith('/overview')) {
           if (!failed.has(path)) {
@@ -340,12 +400,10 @@ async function checkVehicleRecovery() {
     }`
   });
   await navigate(vehicle);
-  await until('!!window.releaseLogbook', 'pending logbook');
+  await text('#overview-status.error', 'vehicle status');
   await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
   await visible('#log-fillup[href]');
   await text('#recent-activity', 'Winter service');
-  await text('#entries-status', 'Checking');
-  await text('#overview-status.error', 'vehicle status');
   await checkPage('vehicle with interrupted sections');
   await evaluate('document.querySelector("#overview-status + button").focus()');
   await press('Enter', 13);
@@ -354,6 +412,10 @@ async function checkVehicleRecovery() {
   await text('#meter', '12,000 mi');
   await text('#squawks', 'No track use');
   await visible('#log-fillup:focus');
+  if (await evaluate('!!window.releaseLogbook')) throw new Error('Vehicle loaded the logbook before selection');
+  await click('#logbook-link');
+  await until('!!window.releaseLogbook', 'pending logbook');
+  await text('#entries-status', 'Checking');
   await click('#files-link');
   await text('#files-status.error', 'original files');
   await evaluate('document.querySelector("#files-status + button").focus()');
@@ -380,16 +442,17 @@ async function checkVehicleRecovery() {
   await press(' ', 32);
   await until('window.linkCount > 1 && document.querySelectorAll("#files .file-link").length === window.linkCount', 'recovered file page');
   await visible('#files > :nth-child(2) .file-link:focus');
-  await click('#vehicle');
-  await evaluate('window.releaseLogbook()');
+  await click('#logbook-link');
   await text('#entries-status.error', 'logbook entries');
   await evaluate('document.querySelector("#entries-status + button").focus()');
   await press('Enter', 13);
   await text('#entries', 'Nothing recorded');
   await visible('#entries:focus');
+  await evaluate('window.releaseLogbook(); new Promise(resolve => requestAnimationFrame(() => resolve(true)))');
   if (await evaluate('document.querySelector(".error[role=status], #status:not(:empty), #older-files:not([hidden])") !== null')) {
     throw new Error('Vehicle retained a failed section after retry');
   }
+  await visible('#logbook-link[aria-current=page]');
   await checkPage('recovered vehicle sections');
 
   // Unlike an offline wake, a changed role or rejected session must lock.
@@ -417,4 +480,5 @@ await run(async () => {
   await phone();
   await navigate(await evaluate('location.href'));
   await checkPhoneActivity();
+  await checkTimelineEntry();
 });

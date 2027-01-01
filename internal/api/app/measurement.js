@@ -249,7 +249,7 @@ function correction(work, checkpoint, original, changes) {
   return async () => {
     if (!checkOnly) {
       const current = await read('work-records/' + work.id);
-      if (current.version !== job.version) throw new Notice('This job changed. Reload and review it before saving.');
+      if (current.version !== job.version) throw new Notice('This work record changed. Reload and review it before saving.');
       try {
         await request(path, {method: 'PUT', version: original.version, value});
       } catch (error) {
@@ -290,7 +290,7 @@ function odometerFields(work, target, closing) {
   while (origin.options.length > 2) origin.remove(2);
   const guidance = $('#measurement-guidance');
   guidance.textContent = [
-    closing && 'Record the outgoing reading before completing this job.',
+    closing && 'Record the outgoing reading before completing the work.',
     original && 'A correction changes this reading everywhere it is linked.',
     original?.observed_at && 'The original date and time stay with this reading.'
   ].filter(Boolean).join(' ');

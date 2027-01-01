@@ -376,6 +376,12 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 		prop["description"] = "Optional date to begin reminders. Otherwise use registration_warning_days from /site/settings when set, then the client's lead time."
 	case "as_of":
 		prop["description"] = "Workshop day in the configured site time zone, or UTC when unset."
+	case "open_work_count":
+		prop["description"] = "Visits without a completion date, including pending visits."
+	case "in_progress_work_count":
+		prop["description"] = "Open visits with a start date. These also count toward open_work_count."
+	case "open_work_id":
+		prop["description"] = "Most recently filed open visit, which may still be pending."
 	case "current_expires_on":
 		prop["description"] = "Last day of the most recently started term covering today."
 	case "next_starts_on":

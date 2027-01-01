@@ -1,5 +1,5 @@
 import {canEdit, $, creator, displayImage, element, Notice, pageSignal, request, sectionLoader, setStatus} from './shell.js';
-import {describeVehicle, startVehiclePage, vehicleModel} from './vehicles.js';
+import {describeVehicle, showModel, startVehiclePage} from './vehicles.js';
 import {colorField} from './color.js';
 import {imagePicker} from './image.js';
 import {uploadOriginal} from './media.js';
@@ -130,7 +130,7 @@ function fleetPreview(vehicle, data) {
   describeVehicle(row, {...data, thumbnail_media_id: selected && vehicle.thumbnail_media_id});
   return value => {
     row.querySelector('strong').textContent = value.display_name || 'Garage name';
-    row.querySelector('small').textContent = vehicleModel(value);
+    showModel(row.querySelector('small'), value);
     const color = form.elements.display_color.validity.valid && value.display_color;
     row.classList.toggle('colored', !!color);
     row.style.setProperty('--vehicle-color', color || '');

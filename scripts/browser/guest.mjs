@@ -1,4 +1,4 @@
-import {checkPage, click, coupe, evaluate, profile, run, text, visible} from './driver.mjs';
+import {checkPage, click, coupe, evaluate, profile, run, text, until, visible} from './driver.mjs';
 
 await run(async () => {
   await text('#guests', 'Anyone who can connect');
@@ -15,9 +15,18 @@ await run(async () => {
     throw new Error('Guest offered a write');
   }
   await checkPage('guest vehicle');
+  await click('#details-link');
+  await text('#service-title', 'Vehicle details');
+  await text('#subject', 'Model year');
+  if (await evaluate('!document.querySelector("#edit-vehicle").hidden')) throw new Error('Guest offered vehicle edits');
+  await visible('[data-key=oil][data-state=due]');
+  await click('[data-key=oil]');
+  await visible('[data-key=oil][aria-current=page]');
+  if (await evaluate('!document.querySelector("#start-work").hidden')) throw new Error('Guest offered a service write');
   await click('[data-key=work]');
-  await text('#open-jobs', 'No open jobs');
-  if (await evaluate('!document.querySelector("#start-work").hidden')) throw new Error('Guest offered a new job');
+  await visible('#subject a.activity-row');
+  await until('document.querySelector("#work-queue").hidden', 'empty guest work queue hidden');
+  if (await evaluate('!document.querySelector("#start-work").hidden')) throw new Error('Guest offered a new work record');
   await click('#subject a.activity-row');
   await text('#journal', 'View measurements');
   await text('#work-services', 'Oil and filter');
@@ -43,7 +52,7 @@ await run(async () => {
   await click('[data-key=tires]');
   await text('.fitment', 'Wheel sets');
   if (await evaluate('!!document.querySelector(".fitment [data-operation], .fitment .edit-wheel-set")')) throw new Error('Guest offered wheel changes');
-  await click('#back-to-overview');
+  await click('#vehicle');
   await click('#schedule-link');
   await text('#rules', 'Brake inspection');
   if (await evaluate('document.querySelector("#rules button, #add-rule:not([hidden])") !== null')) {
@@ -62,5 +71,7 @@ await run(async () => {
   await click('#guest-signin');
   await visible('#personal');
   await click('form button');
+  await visible('#meter[href]');
+  await click('#details-link');
   await visible('#edit-vehicle');
 });

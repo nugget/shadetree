@@ -249,6 +249,12 @@ func TestOverviewRecordedCosts(t *testing.T) {
 	add(8, workPath, strings.Replace(simpleVisit, carID, otherID, 1)+`,"completed_on":"2025-02-02","cost":120,"currency":"USD"}`)
 	path := workPath + "/" + add(9, workPath, simpleVisit+`,"completed_on":"2025-02-02","cost":42,"currency":"USD"}`)
 	request(t, h, 204, "DELETE", path, admin, workTag(t, h, path, member), "")
+	add(10, fillPath, minimalFill+`,"cost":11.125,"currency":"EUR"}`)
+	add(11, fillPath, minimalFill+`,"cost":8.50,"currency":"EUR"}`)
+	add(12, fillPath, minimalFill+`,"cost":42}`)
+	add(13, fillPath, strings.Replace(minimalFill, carID, otherID, 1)+"}")
+	path = fillPath + "/" + add(14, fillPath, minimalFill+`,"cost":24,"currency":"USD"}`)
+	request(t, h, 204, "DELETE", path, admin, workTag(t, h, path, member), "")
 	var view struct {
 		Costs []map[string]any `json:"recorded_costs"`
 	}
@@ -256,9 +262,10 @@ func TestOverviewRecordedCosts(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []map[string]any{
-		{"currency": "CAD", "records": 1.0, "fuel_total": 0.0, "recorded_total": 0.0},
-		{"currency": "USD", "records": 3.0, "work_total": 10.1125, "registration_total": 25.0, "expense_total": 4.0, "recorded_total": 39.1125},
-		{"records": 2.0},
+		{"currency": "CAD", "records": 1.0, "fuel_records": 1.0, "fuel_total": 0.0, "recorded_total": 0.0},
+		{"currency": "EUR", "records": 2.0, "fuel_records": 2.0, "fuel_total": 19.625, "recorded_total": 19.625},
+		{"currency": "USD", "records": 3.0, "fuel_records": 0.0, "work_total": 10.1125, "registration_total": 25.0, "expense_total": 4.0, "recorded_total": 39.1125},
+		{"records": 3.0, "fuel_records": 2.0},
 	}
 	if !reflect.DeepEqual(view.Costs, want) {
 		t.Fatalf("recorded costs = %v, want %v", view.Costs, want)

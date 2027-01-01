@@ -1,10 +1,12 @@
 {{define "title"}}Fuel history{{end}}
-{{define "styles"}}<link rel="stylesheet" href="/app/fuel.css">{{end}}
+{{define "styles"}}<link rel="stylesheet" href="/app/dashboard.css">
+<link rel="stylesheet" href="/app/fuel.css">{{end}}
 {{define "module"}}<script type="module" src="/app/fuel-history.js"></script>{{end}}
 {{define "content"}}
-<div class="stack">
-  {{template "vehicle-link"}}
-  <h1>Fuel history</h1>
+<div class="stack vehicle-page">
+  {{template "vehicle-panel"}}
+  <h2 id="section-title" tabindex="-1">Fuel history</h2>
+  <p id="fuel-totals" hidden></p>
   <section class="panel ledger" aria-label="Fillups">
     <div class="fill-row fill-heading" aria-hidden="true" hidden>
       <span>Date</span><span>Station</span><span>Odometer</span><span>Volume</span><span>Unit price</span><span>Total</span>

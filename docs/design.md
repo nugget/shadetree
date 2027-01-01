@@ -406,10 +406,11 @@ odometer can use different units. A service interval shares one unit
 across its first and repeating limits. Keep the original units when
 correcting readings, editing intervals or restoring drafts.
 
-Once the browser identifies the vehicle, the overview, activity, logbook
-and fuel summary load independently. The file list loads when the user
-opens **Files** (`#originals`). Uploads refresh it only while that view
-is open. Each section owns its retry control. While a retry is pending,
+Once the browser identifies the vehicle, the overview, activity and
+fuel summary load independently. The file and logbook lists load when
+the user opens **Files** (`/files`) or **Logbook** (`/logbook`).
+Writes refresh each list only while its view is open. Each section
+owns its retry control. While a retry is pending,
 the button keeps keyboard focus and ignores repeat activation.
 On success, focus moves to the recovered section
 only if it was still on the button. A refresh after a save supersedes an
@@ -436,21 +437,26 @@ can decode. It draws the chosen region to a canvas and sends only the
 resulting PNG. Profile pictures are square up to 640 pixels per side.
 Vehicle thumbnails are square up to 512 pixels. Workshop artwork keeps up
 to 2048 pixels per side and preserves the logo's aspect ratio. The editor
-reduces large outputs to leave room for server re-encoding. **Add files**
+reduces large outputs to leave room for server re-encoding. **Add document**
 continues to send the original bytes without conversion.
 
-The canvas stays neutral in both color schemes. One workshop accent marks
-primary actions. The public page templates pair `--accent` with black or
-white `--on-accent` text, whichever has higher contrast. The settings
-preview applies the same rule locally to the save button. Vehicle colors
-and status indicators stay independent of the workshop accent.
+The canvas stays neutral in both color schemes. For primary actions, the
+public page templates pair the workshop `--accent` with black or white
+`--on-accent` text, whichever has higher contrast. The settings preview
+applies the same rule locally to the save button. The workshop accent
+also frames and tints the selected lamp. The frame gets darker on a light
+panel or lighter on a dark panel as needed to stay visible. Vehicle colors
+and warning symbols stay independent of the workshop accent.
 
 A vehicle's display color frames its thumbnail and tints its picker row
 and dashboard banner. The banner shares the picker's authenticated image
 request. If the image is unavailable, the banner shows racing stripes.
-The lamp strip keeps its own warning colors. The picker chooses text
-colors against the blended row background. A check identifies the
-current destination independently of color.
+The vehicle and work record panels follow the page's color scheme.
+The gradient scales with the full banner, even when the thumbnail is
+hidden. The banner limits lightness and chroma at the right edge to keep
+readings legible. The lamp strip keeps its own warning colors in each mode.
+The picker chooses text colors against the blended row background.
+A check identifies the current destination independently of color.
 
 The [shared stylesheet](../internal/api/app/styles.css) orders the cascade
 in three layers. `base` sets named colors, type, spacing and native control
@@ -468,8 +474,8 @@ viewport changes or the appearance controls open or close.
 
 The picker saves its mode and two tint percentages in `localStorage` under
 `shadetree.picker.tint`. The shell uses `shadetree.lamps.compact` for the
-header actions, lamp labels and **Look ahead**. At widths up to 36 rem,
-labels start hidden. An explicit choice applies at every width and
+header actions, document and logbook controls, lamps and **Look ahead**.
+At widths up to 36 rem, labels start hidden. An explicit choice applies at every width and
 updates other open tabs. The browser profile shares both settings across
 accounts on this origin. Neither contains vehicle or account data.
 Only an explicit adjustment writes a key.
@@ -745,12 +751,21 @@ browser before shipping an update.
 All roles can read profiles. Members and administrators can create and
 replace them. Profiles include private identifiers and notes. Keep them out of logs. Vehicle profiles have no DELETE route.
 
-The garage name (`display_name`) is independent of model year, marque
-(`make`), model, trim and generation. The dashboard, fleet and picker
-use those fields for a second line. Of the new factory details, only
-`generation_code` appears in the fleet summary. Keep the factory build
-on the profile and record later modifications as dated work. An original
-brake package alone cannot identify the parts fitted today.
+The garage name (`display_name`) identifies the vehicle. A second line
+shows model year, make, model, trim and generation. As space shrinks,
+omit generation, trim, year and make in that order. Omit the line if
+the model cannot fit. Keep multiword fields intact. Skip empty fields
+and avoid repeating the garage name or a generation code already shown.
+
+`vehicleDescriptions` in `app/format.js` supplies the alternatives for
+the fleet, picker, vehicle order, editor preview and vehicle and job
+banners. The shared `adaptiveText` control measures them in the space
+and typeface of each line. The full description stays available to
+screen readers. **Vehicle details** lists the saved fields separately.
+
+Keep the factory build on the profile and record later modifications
+as dated work. An original brake package alone cannot identify the
+parts fitted today.
 
 Use `build_year` for the calendar year of manufacture. Add `build_month`
 only when known. Keep option codes, paint codes and component serials
@@ -880,7 +895,9 @@ deadline](#registration-renewals), the overview includes the term's
 Retired vehicles have no renewal projection. The vehicle's active squawks use
 the fleet queue order and include closed requests with unreleased holds.
 The overview counts open visits and gives the ID and summary of the most
-recently filed one. For an active vehicle, `distance_owned` subtracts the
+recently filed one. `in_progress_work_count` counts the open visits with
+a start date. Only those visits light **Work**. For an active vehicle,
+`distance_owned` subtracts the
 linked acquisition reading from the current odometer. The readings must
 use the same unit, be in date order and show no decrease. Neither can be
 synthetic. The overview never substitutes the oldest reading for acquisition.
@@ -889,19 +906,28 @@ The overview also returns `recorded_costs` when there are purchases or
 completed visits. It groups the entire archive for that vehicle by currency.
 It counts each completed visit once after summing its `work_costs` rows.
 The final row without a currency counts records missing an amount or
-currency. A missing category has no known total. Zero remains explicit.
+currency. Each group includes a `fuel_records` count. **Fuel** uses those
+counts and the priced groups’ `fuel_total` amounts across all pages of
+history. A missing category has no known total. Zero remains explicit.
 
 The entire header picker, including the vehicle name, opens the vehicle
 list. On `/app/vehicle/{id}`, the name in the banner opens the overview.
-The banner links to `#configuration` and each lamp links to
-`#lamp={slug}`. Built-in lamps use their symbol keys except for
-**Wheels**, which links to `#lamp=wheels` and queries credits for
+The overview, fuel history and timeline share the same vehicle panel.
+Its eight primary links fit in one row or two rows of four. **Work**
+and **Squawks** stay at the right end of the first row. The lamps below
+use equal columns and leave any spare cells at the end of the last row.
+**Details** opens `/details`, where members and administrators can choose
+**Edit vehicle**. **Costs** opens `/costs`. **Files** offers **Add document**.
+**Logbook** and **Timeline** share the same logbook editor.
+
+Every vehicle panel link has a path under `/app/vehicle/{id}/`, including
+`work`, `squawks`, `fuel` and `timeline`. Service lamps use their symbol keys
+except for **Wheels**, which links to `/wheels` and queries credits for
 `tires`. A custom lamp uses the lowercased words in the service name
-joined by underscores, or
-`custom` if there are no words. If names on the panel collide with
-each other or a fixed key (including `service` and `def`), the browser numbers
-the custom links in service ID order, starting at `-1`. It still queries
-completed work by service ID.
+joined by underscores, or `custom` if there are no words. Names that match
+each other or a fixed destination get numbers in service ID order, starting
+at `-1`. This reserves primary links, built-in symbols, `service`, `def`,
+`services`, `edit` and `schedule`. Credit queries still use the service ID.
 
 The [instrument model](../internal/api/app/indicators.js) gives each
 lamp its symbol, destination, warning and accessible name. The
@@ -911,13 +937,22 @@ when warnings change. The vehicle's **Squawks** lamp uses the active
 queue. A job uses the linked reports loaded so far. On both panels,
 an unreleased restriction takes priority over an open request.
 
-The vehicle views share the instrument panel, active driving
-restrictions and in-progress note and upload forms. The selected lamp
-loads its own records. A late response can only update its original view.
+Switching between views within the overview document preserves
+logbook drafts and staged uploads. Panel links to other pages open a
+new tab when a draft needs to stay in place. The selected lamp loads
+its own records. A late response can only update its original view.
 The overview shows open work and active squawks beside recent history.
-Service reminders appear on their lamp and in **All services** (`#services`).
+Service reminders appear on their lamp and in **All services** (`/services`).
 Recent history starts with work. **All activity** groups adjacent fillups
 within the latest page. Every record keeps its own timeline entry.
+
+**Work** omits the open queue when empty. Members and administrators
+can choose **Add work record** there or on a service lamp with a due or
+overdue rule. The action stays hidden during a projection. Work opens
+a blank description. A service lamp suggests the names of the services
+due now, once per service ID. Only checked services save as performed.
+The description earns no credit. Completion and milestone selection use
+the same rules as any other work record.
 
 `GET /api/v1/vehicles/{id}/activity` combines work records, events,
 measurement sets, squawks, logbook entries, odometer readings, fillups,
@@ -951,8 +986,10 @@ An absent offset means there is no page in that direction. Zero returns
 to the first page, including from a bookmark partway through a page.
 The browser keeps the filters, order and offset in the URL fragment at
 `/app/vehicle/{id}/timeline`. Work rows link to `/app/work/{id}` and
-carry that fragment for the return trip. The work record supplies the
-vehicle. A completion date marks a visit complete. Otherwise a start
+carry that fragment for the return trip. The base path opens **Activity**.
+The other sections append `/record`, `/photos`, `/measurements` or `/squawks`
+and keep the fragment. The work record supplies the vehicle.
+A completion date marks a visit complete. Otherwise a start
 date means in progress and a visit without dates is pending.
 
 ### Events and logbook
@@ -1643,7 +1680,7 @@ service UUID for a custom symbol. The filter runs before pagination and
 includes completed work even without an enabled schedule. Changing a
 symbol regroups the display while preserving the original credits.
 Service lamps share the browser's **Related services** list. The Wheels
-lamp uses `#lamp=wheels` in the browser and `lamp=tires` on the API.
+lamp uses `/wheels` in the browser and `lamp=tires` on the API.
 A visit in the list does not establish a mounting or an installation.
 
 The browser compares consecutive completions of the same service ID.
@@ -1724,7 +1761,7 @@ GET `/api/v1/vehicles/{id}/work-costs` to total workshop spending. Each
 
 Follow `next_offset` even if a visit spans two pages. Sum known costs
 separately for each currency. Count distinct visit IDs to count jobs.
-Completed visits appear newest first. Open jobs come last and omit
+Completed visits appear newest first. Open work records come last and omit
 `completed_on`. Exclude those rows for a completed-work report.
 
 ## Service schedules
@@ -1831,10 +1868,13 @@ credited visit with a missing meter reading.
 
 ### Look ahead
 
-The vehicle panel keeps the comparison date and odometer visible below
-the lamps. A nonzero time or distance starts the projection. Collapsing
-the controls leaves the comparison active. Returning both sliders to
-zero restores today's reminders. **Back to today** also closes the controls.
+The vehicle panel shows the workshop date below the lamps and the
+recorded odometer in the banner. A nonzero time or distance starts the
+projection. Wide panels show the target date and mileage. Narrow panels
+show only nonzero offsets in the collapsed bar and reveal the target
+when expanded. Collapsing the controls leaves the comparison active.
+Returning both sliders to zero restores today's reminders.
+**Back to today** also closes the controls.
 
 Use `GET /api/v1/service-reminders?months=3&distance=2500&unit=mi` to
 compare today's reminders with those after three months and 2,500 miles.
@@ -2166,7 +2206,7 @@ Follow `next_offset` for older pages. Newer local dates come first.
 On a day with all times known the latest instant wins. Use filing order
 for equal instants or a day with any untimed reports.
 
-The **DEF** lamp at `#lamp=def` lights on a warning even without a
+The **DEF** lamp at `/def` lights on a warning even without a
 schedule. **Look ahead** adds the reported distance to the linked
 odometer at the warning. The reading must be nonsynthetic, on the same
 day and at the same instant when both times are known. Compare the fixed

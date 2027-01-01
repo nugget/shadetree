@@ -8,71 +8,12 @@
 {{define "module"}}<script type="module" src="/app/vehicle.js"></script>{{end}}
 {{define "content"}}
 <div class="stack vehicle-page">
-  {{template "dashboard-icons"}}
+  {{template "vehicle-panel"}}
+  <template id="copy-identifier">{{template "icon-copy"}}</template>
   {{template "wheel-diagrams"}}
-  <section class="instruments" aria-label="Vehicle overview" id="overview" tabindex="-1">
-    <div class="fascia">
-      <div>
-        <div class="actions banner-title">
-          <h1><a id="vehicle" class="home-link"></a></h1>
-          <a class="section-link configuration" id="configuration-link" href="#configuration">Configuration {{template "icon-next"}}</a>
-        </div>
-        <p id="model"></p>
-        <div class="actions instrument-stats">
-          <a id="meter"></a>
-          <span id="ownership" hidden></span>
-        </div>
-      </div>
-      <div class="actions vehicle-actions">
-        <button id="attach" aria-controls="upload" aria-expanded="false" hidden>Add files</button>
-        <button id="write" aria-controls="note" aria-expanded="false" hidden>Add note</button>
-        <a class="button" id="edit-vehicle" rel="noopener" hidden>Edit<span> vehicle</span></a>
-      </div>
-    </div>
-    <a id="hold" class="driving-hold" hidden></a>
-    {{template "lamp-panel" "Vehicle indicators"}}
-    <section class="projection" aria-label="Look ahead" hidden>
-      <div class="projection-bar">
-        <button id="look-ahead" aria-label="Look ahead" title="Look ahead" aria-expanded="false"
-          aria-controls="projection" aria-describedby="projection-point">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M21 11a9 9 0 1 0-2 7M21 5v6h-6M12 7v5l3 2"/>
-          </svg>
-          <span class="control-label">Look ahead</span>
-          {{template "icon-next"}}
-        </button>
-        <p class="projection-point" id="projection-point" aria-live="polite"></p>
-        <button id="end-projection" hidden>Back to today</button>
-      </div>
-      <div id="projection" class="stack projection-drawer" hidden>
-        <div class="fields">
-          <div>
-            <div class="row"><label for="distance">Additional distance</label><strong id="travel"></strong></div>
-            <input id="distance" type="range" min="0" max="15000" step="50" value="0">
-          </div>
-          <div>
-            <div class="row"><label for="months">Time ahead</label><strong id="elapsed"></strong></div>
-            <input id="months" type="range" min="0" max="24" value="0">
-          </div>
-        </div>
-        <p id="outlook" aria-live="polite" tabindex="-1"></p>
-      </div>
-    </section>
-  </section>
-  <p role="status" id="service-status"></p>
   {{template "image-editor"}}
   {{template "vehicle-upload" .}}
-  <form class="panel stack" id="note" hidden>
-    <div class="fields">
-      <label>Date of observation<input type="date" name="occurred_on" required></label>
-      <label>Title<input name="title" placeholder="Optional"></label>
-    </div>
-    <label>Notes<textarea name="body" required rows="4"></textarea></label>
-    <div class="actions"><button>Save note</button><p role="status"></p></div>
-  </form>
-  <p role="status" id="overview-status"></p>
   {{template "service-setup"}}
-  <p role="status" id="meter-refresh"></p>
   <template id="wheel-odometer">
     <fieldset>
       <label id="wheel-unit-label" for="wheel-reading">Odometer (optional)</label>
@@ -96,7 +37,7 @@
   </dialog>
   <dialog id="new-job" aria-labelledby="new-job-title">
     <form class="stack" id="new-work">
-      <h2 id="new-job-title">Start work</h2>
+      <h2 id="new-job-title">Add work record</h2>
       <fieldset class="stack">
         <label>What are you working on?
           <input id="job-summary" required autofocus placeholder="Oil change or a clunk at the right rear">
@@ -111,11 +52,17 @@
             </select>
           </label>
         </div>
-        <label>Job notes (optional)<textarea id="job-notes" rows="3"></textarea></label>
+        <fieldset class="due-services" id="due-services" hidden>
+          <legend>Services already performed</legend>
+          <div id="due-options"></div>
+          <small>Leave planned work unchecked. Add it under Work record when you’ve done it. Reminders update on completion.</small>
+          <small id="milestone-hint" hidden>After completion, use Edit services to credit fixed or one-time milestones.</small>
+        </fieldset>
+        <label>Notes (optional)<textarea id="job-notes" rows="3"></textarea></label>
       </fieldset>
       <p id="new-work-status" role="status"></p>
       <div class="actions">
-        <button class="primary" id="create-job">Start work</button>
+        <button class="primary" id="create-job">Create work record</button>
         <button type="button" id="cancel-job">Cancel</button>
         <button type="button" id="discard-start" hidden>Discard retry</button>
       </div>
@@ -127,7 +74,16 @@
         <div class="row">
           <h2 id="service-title" tabindex="-1"></h2>
           <div class="actions">
-            <a id="back-to-overview">Overview</a>
+            <button class="quiet-action" id="start-work" aria-label="Add work record" title="Add work record"
+              aria-haspopup="dialog" hidden>
+              {{template "icon-work-plus"}}<span class="control-label">Add work record</span>
+            </button>
+            <button class="quiet-action" id="attach" aria-label="Add document" title="Add document"
+              aria-controls="upload" aria-expanded="false" hidden>
+              {{template "icon-document-plus"}}<span class="control-label">Add document</span>
+            </button>
+            <span id="logbook-actions" hidden>{{template "logbook-action"}}</span>
+            <a class="section-link" id="edit-vehicle" rel="noopener" hidden>{{template "icon-edit"}} Edit vehicle</a>
             <button id="manage-services" aria-haspopup="dialog" hidden>Set up</button>
           </div>
         </div>
@@ -135,13 +91,10 @@
       </div>
       <a class="instrument-record" id="open-work" hidden></a>
       <section class="stack" id="work-queue" hidden>
-        <div class="row">
-          <h3>Open jobs</h3>
-          <button class="primary" id="start-work" aria-haspopup="dialog" hidden>Start work</button>
-        </div>
+        <h3>Open work records</h3>
         <div class="list" id="open-jobs"></div>
         <p role="status" id="open-jobs-status"></p>
-        <button id="more-jobs" hidden>Show more jobs</button>
+        <button id="more-jobs" hidden>Show more work records</button>
       </section>
       <section class="stack active-reports" id="active-squawks" aria-labelledby="squawk-title" tabindex="-1">
         <div class="row">
@@ -155,13 +108,23 @@
         <a id="last-work"></a>
       </div>
       <div id="subject" class="stack subject" hidden></div>
+      <div id="cost-history" class="stack recorded-costs" hidden>
+        <p class="muted">All recorded costs by currency</p>
+        <div id="costs" class="list"></div>
+      </div>
+      <div id="logbook-history" class="stack" hidden>
+        {{template "logbook-form"}}
+        <div class="list" id="entries" tabindex="-1"></div>
+        <p role="status" id="entries-status"></p>
+        <button id="older-entries" hidden>Show older entries</button>
+      </div>
       <div id="file-history" class="stack" hidden>
         <div class="list" id="files" tabindex="-1"></div>
         <p role="status" id="files-status"></p>
         <button id="older-files" hidden>Show older files</button>
       </div>
       <div class="actions lamp-tools">
-        <a id="all-services" href="#services" hidden>All services</a>
+        <a id="all-services" hidden>All services</a>
         <a id="schedule-link" aria-label="Service schedule">Schedule</a>
       </div>
     </section>
@@ -169,10 +132,7 @@
       <section class="panel stack recent">
         <div class="row">
           <h2>Recent history</h2>
-          <div class="actions">
-            <a id="files-link" class="section-link" href="#originals">Files {{template "icon-next"}}</a>
-            <a id="timeline" class="section-link">View timeline {{template "icon-next"}}</a>
-          </div>
+          <a id="recent-timeline" class="section-link">View timeline {{template "icon-next"}}</a>
         </div>
         <div class="segments" role="group" aria-label="Recent history">
           <label><input type="radio" name="recent" value="work" checked>Work</label>
@@ -181,10 +141,9 @@
         <div id="recent-activity" class="activity-list"></div>
         <p role="status" id="activity-status"></p>
       </section>
-      <section class="panel stack recorded-costs" hidden>
-        <div class="row"><h2>Recorded costs</h2><small>All history</small></div>
-        <div id="costs" class="list"></div>
-      </section>
+      <a class="panel row section-link" id="cost-summary" hidden>
+        <span>Recorded costs</span><strong></strong>{{template "icon-next"}}
+      </a>
     </div>
   </div>
   <div class="stack overview-records">
@@ -197,12 +156,6 @@
       <nav id="years" aria-label="Records by year"></nav>
     </section>
     {{template "fuel-summary"}}
-    <section class="panel stack">
-      <h2>Logbook</h2>
-      <div class="list" id="entries" tabindex="-1"></div>
-      <p role="status" id="entries-status"></p>
-      <button id="older-entries" hidden>Show older notes</button>
-    </section>
   </div>
 </div>
 {{end}}

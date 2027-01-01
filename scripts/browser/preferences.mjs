@@ -187,7 +187,7 @@ async function checkPicker() {
   await click('#last-work');
   await text('#activity-range', 'No matching records');
   await checkPage('empty vehicle timeline');
-  await click('#vehicle-link');
+  await click('#vehicle');
   await text('#last-fill', 'No fillups');
   await click('#fuel-history');
   await text('#fills', 'No fillups');
@@ -540,6 +540,7 @@ async function checkOrder() {
   await ordered(1, 'Test coupe');
   await ordered(3, 'Truck 0');
   await checkWidths();
+  await text('#order-list li:first-child .model-description', '2020');
 
   await click(grip(1));
   await click('#positions:popover-open button:last-child');

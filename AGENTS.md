@@ -287,7 +287,11 @@ commit messages, pull requests, issues, and release notes.
 - Use `database.CreateRecord` for retryable creates and `database.Write`
   for attributed edits. A full vehicle replacement requires the current
   profile version. Never build a replacement from the fleet summary.
-  Keep the garage name independent of model details. Preserve factory
+  Keep the full garage name independent of model details. Use
+  `vehicleDescriptions` in `app/format.js` and `adaptiveText` for the
+  secondary line. Drop generation, trim, year and make before dropping
+  the model. Show **Edit vehicle** under **Vehicle details** (`/details`)
+  for members and administrators. Preserve factory
   specifications separately from later work. Keep codes as text.
   Stage vehicle edits and crops until the user saves the whole profile.
   Preserve untouched fields and both odometer checkpoint links.
@@ -364,22 +368,39 @@ commit messages, pull requests, issues, and release notes.
   fixed during Look ahead. Project only for nonzero time or distance.
   Hiding the sliders keeps the projection. **Back to today** resets
   both sliders and closes the controls. Reject projections that change
-  recorded reminders. Keep date, mileage and renewal projections available with
-  no service schedules. Symbols belong to workshop services. Only the
+  recorded reminders. Keep the collapsed bar on one line. Show today's
+  date without repeating the odometer. On narrow screens, show nonzero
+  offsets only in the collapsed bar. Show the projected date and mileage
+  above the sliders when expanded. Keep date, mileage and renewal
+  projections available with no service schedules. Symbols belong to
+  workshop services. Only the
   vehicle's enabled schedules supply service reminders. Keep the service
   catalog workshop-wide. List disabled rules on each vehicle's schedule
   and join reminders by schedule ID. Share the vehicle banner and lamp
   panel across vehicle and work pages. Measure the panel only when visible.
-  Rebalance the lamps when the shared label preference changes.
+  Share `app/vehicle-panel.html` and `app/vehicle-panel.js` across the
+  overview, Fuel and Timeline. Keep all eight primary links visible with
+  Work and Squawks at the upper right. Light Work only for started,
+  unfinished visits. Keep the other lamps in equal columns. Leave unused
+  cells at the end of the last row. Recalculate columns when labels change.
+  Frame the selected lamp with the workshop accent. Keep warning colors,
+  projected reminders and keyboard focus distinct from selection.
   Keep the header picker a single button, including the vehicle name.
   Link the vehicle name in the banner to the overview and lamps to their
-  own views. Use service names for custom lamp links and service IDs for
-  their credit queries. Define lamps, warning precedence, destinations and
+  own paths under `/app/vehicle/{id}/` and `/app/work/{id}/`. Keep timeline
+  filters in the fragment. Reserve fixed routes when naming custom lamps.
+  Use service names for custom links and service IDs for credit queries. Define lamps, warning precedence, destinations and
   Look ahead summaries in `app/indicators.js`. Render and select lamps in
   `app/lamp-panel.js`. Derive squawk warnings from the vehicle's active
   queue or the job's loaded reports. Never read warning state from the DOM.
   Keep service reminder rows in lamp views and **All services**.
-  Load the vehicle's attachment list only when **Files** is open.
+  Hide the empty **Open work records** section. Share **Add work record**
+  between Work and service lamps due today or overdue. Hide it during
+  projections. Suggest each due service once. Require explicit selection
+  for performed work and never infer milestone credit.
+  Load attachment and logbook lists only in **Files** and **Logbook**
+  respectively. Keep **Add document** in Files. Share **Add logbook entry**
+  between Logbook and Timeline.
   Group completed work by the current symbol. Compare historical intervals
   only within a single service ID. Keep overview costs separate by currency
   and count each completed visit once across its shares.
@@ -422,7 +443,7 @@ commit messages, pull requests, issues, and release notes.
   Round only after adding measured periods for each tire and rim.
   Keep a rim's fitting date through rotations and tire replacements
   within the same change. Show distance per rim or a range across the
-  set. Keep the Wheels lamp at `#lamp=wheels` and the service symbol
+  set. Keep the Wheels lamp at `/wheels` and the service symbol
   at `tires`. Use `relatedServices` for completed work by symbol.
   Only explicit links identify the equipment involved in a visit.
 - Save an observation and its readings in one transaction. Use stable

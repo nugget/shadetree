@@ -52,20 +52,21 @@
   .journal-files img { object-fit: contain; }
   .journal-content button { justify-self: start; }
   .work .fascia {
-    --complete: #8cdec1;
-    --recess: #090f1359;
-    --outline: #ffffff24;
-    --ready-hover: #d9edeb;
+    --complete: light-dark(#005b49, #8cdec1);
+    --recess: light-dark(#ffffff80, #090f1359);
+    --outline: light-dark(#13283629, #ffffff24);
+    --ready-hover: light-dark(#263f44, #d9edeb);
+    grid-template-columns: minmax(0, 1fr) auto var(--artwork-width);
     grid-template-areas: 'title actions photo' 'meters actions photo';
     gap: var(--space) 1.5rem; padding-block: 1.35rem;
   }
-  .work .fascia > :where(div) { padding-block: 0; }
   .work .fascia .thumb { grid-area: photo; }
   .work .fascia .thumb:empty { margin-block: -1.35rem; }
   .job-title { grid-area: title; gap: var(--tight); }
   .job-vehicle, .job-meta { color: var(--dial); font-size: var(--small); gap: .2rem .6rem; }
   .job-vehicle .section-link, .job-vehicle .icon { color: var(--digits); }
   .job-vehicle .section-link { min-height: 1.6rem; font-weight: var(--strong); }
+  .job-vehicle .model-description { flex: 1; }
   .job-reading strong span { font: var(--medium) var(--small) system-ui, sans-serif; color: var(--dial); letter-spacing: normal; }
   .job-meta span:empty { display: none; }
   .job-meta span::before { content: '·'; margin-right: .6rem; }
@@ -80,7 +81,9 @@
     display: grid; grid-template-rows: auto 1fr auto; gap: .25rem; align-items: center; text-align: left;
     background: var(--recess); border: 1px solid var(--outline); border-radius: .625rem; padding: .65rem .8rem;
   }
-  button.job-reading:hover { background: var(--lamp-hover); border-color: var(--action-border); }
+  button.job-reading:hover {
+    background: color-mix(in srgb, var(--recess), var(--glass) 35%); border-color: var(--action-border);
+  }
   .reading-label {
     display: flex; align-items: center; justify-content: space-between; gap: .25rem;
     color: var(--dial); font: 600 .75rem/1.2 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .05em;
@@ -88,24 +91,27 @@
   }
   .job-reading strong { font: 600 clamp(1.15rem, 2.4vw, 1.5rem)/1.25 ui-monospace, monospace; letter-spacing: -.045em; }
   .job-reading small { color: var(--dial); font-size: var(--caption); }
-  .job-actions { grid-area: actions; grid-template-columns: auto; }
-  .job-actions button { display: flex; align-items: center; gap: .5rem; min-height: var(--touch); justify-content: center; }
-  .job-actions button.ready { background: var(--digits); color: var(--glass); }
+  .job-actions { grid-area: actions; display: grid; }
+  .job-actions:not(:has(> :not([hidden]))) { display: none; }
+  .job-actions button {
+    display: flex; align-items: center; gap: .5rem; min-height: var(--touch); justify-content: center;
+    color: var(--digits); background: var(--lamp-hover); border-color: var(--action-border);
+    padding-inline: .75rem; font-size: var(--small);
+  }
+  .job-actions button:hover { background: var(--lamp-divider); }
+  .job-actions button.ready { background: var(--digits); color: var(--glass); outline-color: currentColor; }
   .job-actions button.ready:hover { background: var(--ready-hover); }
   .work .lamp[aria-current]:not([data-state]) .icon { color: var(--digits); }
   .work .lamp-tools { border: none; padding: 0; margin-block: -.6rem; }
   .job-state[data-phase=started], .job-reading.required small { color: var(--amber); }
   @media (max-width: 60rem) {
-    .work .fascia { grid-template-columns: 1fr auto 6rem; gap: var(--space); padding-inline: var(--space); }
+    .work .fascia { --artwork-width: 6rem; gap: var(--space); padding-inline: var(--space); }
     .work .fascia .thumb:empty { width: 3.25rem; }
     .job-actions button { padding-inline: .6rem; font-size: var(--meta-size); }
     .job-reading { padding: .625rem; }
   }
   @media (max-width: 52rem) {
-    .work .fascia {
-      grid-template-columns: 1fr auto; grid-template-areas: 'title title' 'meters actions';
-      --banner-glow: color-mix(in srgb, var(--banner-color) 35%, transparent);
-    }
+    .work .fascia { grid-template-columns: 1fr auto; grid-template-areas: 'title title' 'meters actions'; }
   }
   @media (max-width: 38rem) {
     .work .fascia { grid-template-columns: 1fr; grid-template-areas: 'title' 'meters' 'actions'; padding: var(--space); gap: .85rem; }

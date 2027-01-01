@@ -340,8 +340,9 @@ public. Publish each image separately. **Discard** cancels a preview.
 To try a workshop accent, select the swatch or type a hex color such as
 `#1f4a38`. **Save settings** previews the color with contrasting text.
 Select **Discard changes** to cancel your edits. Clear the accent and
-save to restore the default. The accent applies to primary actions in
-both light and dark mode.
+save to restore the default. In light and dark mode, the accent marks
+primary actions and frames the selected lamp. The symbol inside the
+frame keeps its warning color.
 
 To change settings through the API, use the following steps.
 
@@ -564,8 +565,8 @@ vehicle and select **Continue**. Check any suggested vehicle first.
   overview.
 
 Use the button with two rectangles in the header to show or hide labels
-on these actions, the instrument lamps and **Look ahead**. Phones start
-with icons only. Your choice applies at every screen size and across tabs
+on these actions, the document and logbook controls, the instrument
+lamps and **Look ahead**. Phones start with icons only. Your choice applies at every screen size and across tabs
 and accounts using this workshop in the same browser profile.
 
 In the vehicle picker, tap a row to open it or drag down from the
@@ -587,7 +588,9 @@ Open **Personal settings** and select your name to change your
 adjust the crop, then select **Save picture**. Anyone
 signed in to the workshop can see it. **Remove picture** restores your
 initial. Under **Appearance**, choose **Light**, **Dark** or **System**.
-**System** follows each device.
+**System** follows each device. The vehicle banner, lamps and **Look ahead**
+controls follow the same choice. The vehicle color tints the banner and
+leaves the warning colors alone.
 
 The same editor prepares profile pictures, workshop images and vehicle
 thumbnails. Use an image your browser can open, such as a JPEG or PNG.
@@ -629,10 +632,19 @@ an ended session still requires you to check sign-in.
 ### Vehicle history
 
 Select a vehicle to see open work, active squawks and recent history.
-The banner shows the latest unambiguous odometer reading (**ODO**) and
-distance since acquisition when known. Choose **Configuration** to see
-identifiers, factory specifications, notes and the wheels and tires
-currently fitted.
+The banner shows the garage name, the latest unambiguous odometer
+reading (**ODO**), when it was recorded and the distance since acquisition
+when known. On a small screen the model description drops details such
+as the generation and trim to fit. Tap **Details** for the full
+specifications, identifiers, notes and the wheels
+and tires currently fitted. Use the copy icon beside the VIN, plate or a
+serial number to paste it into a parts search. If the browser blocks
+clipboard access, copy the selected text manually.
+
+The vehicle panel has eight links above the service and equipment
+lamps. On a phone the links wrap into two rows of four. **Work** and
+**Squawks** stay at the top right. You can switch directly between
+**Fuel**, **Timeline** and the other vehicle views from this panel.
 
 Choose **Measure** on the vehicle for a spot check or on a
 work record to keep the results with that job. Both save to the vehicle’s history.
@@ -706,22 +718,21 @@ and choose **Retry measurement**. Discarding a retry leaves any saved
 reading, uploaded original or new measurement type in the archive.
 
 Select any lamp, even a dark one, for its own page. Choose another lamp to
-switch topics. Select the name in the vehicle banner or **Overview** to
-return. You can bookmark a lamp or use the browser's Back button. A custom
-lamp's link uses the service name, such as `#lamp=spark_plug_replacement`.
-Shadetree numbers matching names on the same panel. Check your bookmarks
-after renaming a service or changing which lamps share a name.
+switch topics. Select the garage name in the vehicle banner to return
+to the overview. You can bookmark any lamp or use the browser's Back
+button. Each page has a path under `/app/vehicle/{id}/`, such as `fuel`,
+`work` or `oil`. Custom lamps use the service name, such as
+`spark_plug_replacement`. Shadetree numbers matching names. Check your
+bookmarks after renaming a service or changing which lamps share a name.
 
-- **Work** lists open jobs and recent visits. Check for an open job before
-  choosing **Start work**. Members and administrators can describe either
-  a service or a symptom and start the job before picking up a tool.
-  Check the start date and who is doing the work. The defaults are the
-  current workshop day and **In-house**. Starting a job leaves the car’s
-  driving restrictions and service reminders alone.
+- **Work** shows recent work. **Open work records** appears when there
+  are records to pick up. To start a new one, choose **Add work record**
+  and describe the service or symptom. Check the start date and who is
+  doing the work. The defaults are the current workshop day and **In-house**.
 - **Squawks** shows active reports and their history. Selecting the lamp
   opens a single active report automatically. A closed report can still
   restrict or ground the vehicle until someone releases the hold.
-- **Wheels** opens **Wheels and Tires** at `#lamp=wheels`. Check the installed
+- **Wheels** opens **Wheels and Tires** at `/wheels`. Check the installed
   set, its installation date and tire mileage by axle. Compare the
   sets in one table. Wheel changes and related services follow the table.
   Members and administrators can [manage wheel sets](#managing-wheel-sets).
@@ -735,14 +746,24 @@ after renaming a service or changing which lamps share a name.
   consecutive visits for the same service. Distance appears when the
   checkpoints are comparable.
 
+When a service is due or overdue, members and administrators can also
+choose **Add work record** directly on its lamp. For example, **Oil**
+fills in the names of the oil services due now. Edit the description and
+check only services you’ve already performed. Choose **Create work record**.
+For work still to come, add the services under **Work record** when you
+finish. Creating the record leaves reminders and driving restrictions alone.
+During a projection, choose **Back to today** to add work.
+
 Solid amber means the service is due or overdue. Amber with a **?** means
 the records leave a deadline unknown. Choose **All services** to see every
 active reminder, with separate counts for due and unknown services.
 A service lamp stays dark when the service is current, the first visit
 is still within its interval or there is no active reminder.
 
-Amber also marks open work and squawks. Red marks an unreleased driving
-restriction. These are archive reminders. Shadetree doesn't read the car's
+**Work** lights amber for work in progress. A record without a start
+or completion date stays in the queue with the lamp off.
+**Squawks** lights amber for open reports and red for an unreleased
+driving restriction. These are archive reminders. Shadetree doesn't read the car's
 sensors. You can toggle lamp labels in the [header](#workshop-dashboard).
 
 The license plate lights amber when it's time to renew the registration.
@@ -753,9 +774,11 @@ Enter 0 to wait until the deadline. The lamp follows the vehicle's
 registration deadline. Shadetree does not track a separate expiration
 for a personalized plate.
 
-Choose **Look ahead** below the lamps. Move either slider to advance the
-workshop date or add distance to the latest reading. The bar shows the
-projected date and mileage. The banner keeps the recorded odometer.
+**Look ahead** shows today's workshop date below the lamps. Open it and
+move either slider to advance the date or add distance to the latest
+reading. The banner keeps the recorded odometer. On a phone, the
+collapsed bar shows the time and distance you added. Reopen it to see
+the projected date and mileage.
 You can check mileage and registration renewal before setting up service
 reminders. Without a known odometer, you can still advance the date.
 A dashed lamp with a plus marks a newly reached service deadline or
@@ -807,14 +830,17 @@ including disabled rules and manufacturer recommendations.
 records. Shadetree selects it automatically when the vehicle has history
 but no visits. Consecutive fillups on the latest page expand as a group.
 
-**Recorded costs** totals the vehicle's entire history by currency.
+**Fuel** shows all fillups, total spending in each currency and the
+number of purchases missing a price or currency. The totals include
+older fills even before you load the next page.
+
+**Costs** totals the vehicle's entire history by currency.
 Select a category to review its timeline. Each completed workshop bill
-counts once, even when split. Open jobs stay out of the totals. The
+counts once, even when split. Open work stays out of the totals. The
 overview counts records missing a price or currency separately.
 
-You can start a fillup, add a note or attach files while the sections
-load. Choose **Retry** in a failed section to fetch just that data.
-If a later page of files, notes, fillups or work details fails, the
+Choose **Retry** in a failed section to fetch just that data.
+If a later page of files, logbook entries, fillups or work details fails, the
 earlier results stay visible. If the retry fails, press Space or Enter
 again without tabbing back to the button. On success, focus moves to
 the first new result.
@@ -829,36 +855,36 @@ missing dates visible. Bookmark the filtered page to return to it.
 Select a work record in recent history or the timeline to open its own
 page. **Pending** means neither date is recorded. **In progress** means
 only the start date is known. Any completion date means **Complete**.
-The page opens on **Activity**. Switch between the lamps to see job
-details, files, measurements and linked squawks. **This job** includes
+The page opens on **Activity**. Switch between the lamps to see
+details, files, measurements and linked squawks. **Work record** includes
 the provider, technicians, services, notes, wheel work and bill when available.
 
-On a job, **Squawks** shows the strongest warning among the linked
+On a work record, **Squawks** shows the strongest warning among the linked
 reports loaded so far. A driving restriction keeps the lamp red even
 after the report closes. Select the vehicle name to check all active
 restrictions on the vehicle.
 
 Record **Odometer in** when the vehicle arrives if you know the mileage.
-Choose **Complete work** when you’re ready to close the job. If you
+Choose **Complete work** when you’re ready to finish. If you
 haven’t recorded **Odometer out**, enter it now. Choose **Same as in**
 only after checking the mileage is unchanged. Saving records a separate
-outgoing reading. A synthetic reading can’t close the job.
+outgoing reading. A synthetic reading can’t close a work record.
 
 Check the completion date and choose **Confirm completion**. Canceling
-at this point keeps the outgoing reading and leaves the job open.
+at this point keeps the outgoing reading and leaves the record open.
 If the connection drops, choose **Check completion** to see whether
-the save went through. Older completed jobs can keep missing mileage.
+the save went through. Older completed records can keep missing mileage.
 
-Under **This job**, choose **Add services** or **Edit services**. Check
+Under **Work record**, choose **Add services** or **Edit services**. Check
 each service you performed, then choose **Save services**. You can search
 the workshop catalog without losing earlier selections. A service can be
-on the job even if this vehicle has no reminder for it.
+on the record even if this vehicle has no reminder for it.
 
 Only completed work counts toward reminders. Rolling intervals use the
-latest completed service. On a completed job, use **Credit toward schedule**
-to select a fixed or one-time milestone the job covered. **No milestone**
-keeps the service on the job without claiming a milestone. Uncheck a
-service to remove it and its credit from this job.
+latest completed service. On a completed record, use **Credit toward schedule**
+to select a fixed or one-time milestone the work covered. **No milestone**
+keeps the service on the record without claiming a milestone. Uncheck a
+service to remove it and its credit from this record.
 
 Under **Activity**, add a note, [attach files](#original-files) or both.
 Choose **Post update** when you’re ready.
@@ -867,11 +893,11 @@ alongside the updates, newest filing first. Choose **Refresh** to see
 someone else’s updates and files. Use the vehicle logbook for a diary
 entry that belongs in the vehicle timeline on its own.
 
-If the connection drops, keep the page open. Choose **Retry start** or
+If the connection drops, keep the page open. Choose **Retry save** or
 **Retry update** to resume the same save. Leaving the page loses the retry.
 **Discard retry** leaves any uploaded originals in the archive. Check
 activity before posting again. Use the [API](design.md#work-records)
-to correct a post or edit other job details.
+to correct a post or edit other work record details.
 
 Expand a linked measurement, wheel change or tire mounting for details.
 A squawk shows the outcome of this visit alongside the current report.
@@ -996,7 +1022,8 @@ draft. It cannot undo a save that reached the server.
 
 ### Editing a vehicle
 
-Members and administrators can choose **Edit vehicle** on the dashboard.
+Members and administrators can choose **Vehicle details → Edit vehicle**
+on the vehicle dashboard.
 Only the garage name is required. Use **Identity** to preview the name,
 model year, marque, model, trim and generation in the fleet. Shortening
 an imported name leaves its records and links intact.
@@ -1013,7 +1040,7 @@ Under **Tire pressures**, copy the manufacturer’s recommended cold
 pressures from the door jamb label or owner’s manual. Choose the unit
 printed there. Enter **Front**, **Rear** or both. If the manual lists
 several combinations, save one and use **Source and conditions** to
-identify its tire size or load. **Configuration** shows the saved values.
+identify its tire size or load. **Vehicle details** shows the saved values.
 Clearing both pressures also removes the unit and source. Changes leave
 earlier measurements intact.
 
@@ -1025,9 +1052,10 @@ code.
 The dashboard uses the same square thumbnail as the fleet and vehicle
 picker. It shows racing stripes if the photo is unavailable. Narrow windows
 hide both the photo and the stripes to leave room for the readings.
+The banner keeps the vehicle’s color at every width.
 Select **Choose thumbnail** or drop a picture on the button, then
 select **Use crop** to preview it. Saving attaches only the crop. Earlier
-thumbnails remain attached. Use **Add files** to keep the full photograph.
+thumbnails remain attached. Use **Add document** to keep the full photograph.
 
 A dot marks each section with unsaved changes. **Save changes** saves
 all sections and returns to the dashboard. **Cancel** discards the draft.
@@ -1036,8 +1064,7 @@ else edited the profile, copy your changes before reloading to review theirs.
 
 ### Original files
 
-On the vehicle overview, choose **Files** beside **View timeline** to
-browse all attachments. This includes files attached directly to the
+Choose **Files** in the vehicle panel to browse all attachments. This includes files attached directly to the
 vehicle without a dated record. Select the name in the vehicle banner to
 return.
 
@@ -1064,8 +1091,9 @@ that already has access to the workshop. The reference carries no token,
 session or file contents. The agent needs separate authentication. If
 clipboard access is blocked, copy the selected text manually.
 
-Members and administrators can use **Add note** to record a dated observation
-or **Add files** to keep photos, scans and exports. The vehicle form’s
+Members and administrators can choose **Add logbook entry** in **Logbook**
+or **Timeline** to record a dated observation. Choose **Add document**
+in **Files** to keep photos, scans and exports. The vehicle form’s
 source and caption apply to every selected file. An export from Road Trip
 or LubeLogger stays intact for later transcription or import. The dashboard
 does not parse it into individual records.

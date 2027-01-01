@@ -1,20 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
-  coming, lampRows, recentGroups, registrationLamp, sameReminders, serviceIntervals, squawkState, vehicleInstruments, workLamps
+  coming, foldedPrimary, lampColumns, recentGroups, registrationLamp, sameReminders, serviceIntervals,
+  squawkState, vehicleInstruments, workLamps
 } from '../../internal/api/app/indicators.js';
 
 const empty = {squawks: [], open_work_count: 0};
 const oil = {service_id: 'engine', service_name: 'Oil change', indicator: 'oil', status: 'upcoming', projected_status: 'due'};
 const filter = {service_id: 'filter', indicator: 'oil', status: 'overdue', projected_status: 'overdue'};
 
-test('dashboard lamps fill the fewest rows with at most one extra lamp per row', () => {
+test('dashboard lamps fill equal columns with empty cells at the end', () => {
   for (const [count, capacity, expected] of [
-    [9, 10, [9]], [10, 10, [10]], [11, 10, [6, 5]], [12, 10, [6, 6]], [13, 10, [7, 6]],
-    [13, 6, [5, 4, 4]], [14, 6, [5, 5, 4]], [13, 4, [4, 3, 3, 3]], [21, 10, [7, 7, 7]]
+    [5, 1, 1], [7, 3, 3], [9, 10, 9], [10, 10, 10], [11, 10, 6], [12, 10, 6], [13, 10, 7],
+    [13, 6, 5], [14, 6, 5], [13, 4, 4], [21, 10, 7]
   ]) {
-    assert.deepEqual(lampRows(count, capacity), expected);
+    assert.equal(lampColumns(count, capacity), expected);
   }
+});
+
+test('folding vehicle links keeps Squawks at the end of the first row without changing the wide order', () => {
+  const keys = ['details', 'fuel', 'costs', 'timeline', 'files', 'logbook', 'work', 'squawk'];
+  const links = keys.map(key => ({key}));
+  assert.deepEqual(foldedPrimary(links).map(item => item.key),
+    ['details', 'timeline', 'work', 'squawk', 'fuel', 'costs', 'files', 'logbook']);
+  assert.deepEqual(links.map(item => item.key), keys);
 });
 
 test('a projection can only add a comparison to the recorded reminders', () => {
@@ -36,7 +45,7 @@ test('a first interval can project a history gap without counting work as due', 
   const rule = {indicator: 'oil', status: 'unknown', within_first_interval: true,
     first_interval_on: '2027-03-31', first_interval_odometer: 13000};
   const next = {...rule, projected_status: 'unknown', projected_history_gap: true};
-  const group = (...rows) => vehicleInstruments(empty, {reminders: rows}).lamps.find(lamp => lamp.key === 'oil');
+  const group = (...rows) => vehicleInstruments('car', empty, {reminders: rows}).lamps.find(lamp => lamp.key === 'oil');
   assert.equal(sameReminders([rule], [next]), true);
   assert.equal(sameReminders([rule], [{...next, within_first_interval: false}]), false);
   assert.equal(sameReminders([rule], [{...next, first_interval_odometer: 15000}]), false);
@@ -51,8 +60,27 @@ test('a first interval can project a history gap without counting work as due', 
   assert.equal(group(rule, filter).state, 'due');
 });
 
+test('a service lamp suggests each due service once even when two schedules share it', () => {
+  const reminders = [
+    {...filter, service_name: 'Filter', source: 'owner', schedule_kind: 'fixed'},
+    {...filter, service_name: 'Filter', source: 'manufacturer', schedule_kind: 'rolling'},
+    {...oil, service_id: 'oil', service_name: 'Oil change', status: 'due'},
+    {...oil, service_name: 'Future service', schedule_kind: 'one_time'},
+    {...oil, service_id: 'gap', service_name: 'Missing history', status: 'unknown'},
+    {...filter, service_id: 'pad', service_name: 'Pads', indicator: 'brakes'}
+  ];
+  const {lamps} = vehicleInstruments('car', empty, {reminders});
+  const suggestion = key => lamps.find(item => item.key === key).suggestedWork;
+  assert.deepEqual([...suggestion('oil').services], [['filter', 'Filter'], ['oil', 'Oil change']]);
+  assert.equal(suggestion('oil').milestones, true);
+  assert.deepEqual([...suggestion('brakes').services], [['pad', 'Pads']]);
+  assert.equal(suggestion('brakes').milestones, false);
+  assert.ok(!suggestion('coolant'));
+  assert.ok(!suggestion('registration'));
+});
+
 test('symbols aggregate independent rules and keep present warnings lit', () => {
-  const group = rules => vehicleInstruments(empty, {reminders: rules}).lamps.find(lamp => lamp.key === 'oil');
+  const group = rules => vehicleInstruments('car', empty, {reminders: rules}).lamps.find(lamp => lamp.key === 'oil');
   assert.equal(group([]).state, 'unset');
   assert.equal(group([oil]).state, 'future');
   assert.equal(group([oil, filter]).state, 'due');
@@ -75,7 +103,7 @@ test('registration follows the confirmed renewal and distinguishes a warning fro
     ['2027-01-31', 'future', 'due', true],
     ['2027-02-01', 'future', 'overdue', true]
   ]) {
-    const lamp = vehicleInstruments(car, {reminders: [], projected_on: date}).lamps.find(item => item.key === 'registration');
+    const lamp = vehicleInstruments('car', car, {reminders: [], projected_on: date}).lamps.find(item => item.key === 'registration');
     assert.equal(lamp.state, state, date);
     assert.equal(lamp.projected_status, status, date);
     assert.equal(coming(lamp), newlyDue, date);
@@ -107,7 +135,7 @@ test('registration uses the term reminder, then the workshop lead, then 30 calen
 test('a custom lamp follows the scheduled service on this vehicle', () => {
   const custom = {service_id: 'track', indicator_png: 'mask', service_name: 'Spark Plug Replacement', status: 'unknown'};
   const reminders = [custom, {...custom, status: 'due'}, {status: 'overdue'}];
-  const rows = vehicleInstruments(empty, {reminders}).lamps;
+  const rows = vehicleInstruments('car', empty, {reminders}).lamps;
   assert.equal(rows.filter(lamp => lamp.key === 'track').length, 1);
   const lamp = rows.find(lamp => lamp.slug === 'spark_plug_replacement');
   assert.equal(lamp.key, 'track');
@@ -115,48 +143,50 @@ test('a custom lamp follows the scheduled service on this vehicle', () => {
   assert.equal(lamp.rules.length, 2);
   for (const fixed of rows.filter(item => !item.png)) assert.equal(fixed.slug, fixed.key === 'tires' ? 'wheels' : fixed.key);
   assert.equal(rows.find(lamp => lamp.key === 'service').state, 'due');
-  assert.equal(vehicleInstruments(empty, {reminders: []}).lamps.some(lamp => lamp.key === 'track'), false);
+  assert.equal(vehicleInstruments('car', empty, {reminders: []}).lamps.some(lamp => lamp.key === 'track'), false);
 });
 
 test('custom links stay distinct from each other, fixed lamps and the optional wrench', () => {
   const cases = [
     ['Wheels', 'wheels-1'], ['Air filter', 'air_filter-1'], ['WORK', 'work-1'], ['Registration', 'registration-1'],
-    ['Squawk', 'squawk-1'], ['Service', 'service-1'], ['⚙️', 'custom'],
+    ['Squawks', 'squawks-1'], ['Service', 'service-1'], ['⚙️', 'custom'],
+    ['Fuel', 'fuel-1'], ['Timeline', 'timeline-1'], ['Schedule', 'schedule-1'], ['Edit', 'edit-1'],
+    ['Services', 'services-1'], ['Details', 'details-1'], ['Logbook', 'logbook-1'], ['Files', 'files-1'],
     ['Inspect & clean', 'inspect_clean-1'], ['Inspect / clean', 'inspect_clean-2'],
     ['Inspect & clean', 'inspect_clean-3'], ['Inspect-clean 1', 'inspect_clean_1'],
     ['Révision #2 + 点検', 'révision_2_点検']
   ];
-  const rules = cases.map(([service_name], i) => ({service_id: 'id-' + i, service_name, indicator_png: 'mask'}));
+  const rules = cases.map(([service_name], i) => ({service_id: 'id-' + String(i).padStart(2, '0'), service_name, indicator_png: 'mask'}));
   for (const input of [rules, [...rules].reverse()]) {
-    const panel = vehicleInstruments(empty, {reminders: input}).lamps;
+    const panel = vehicleInstruments('car', empty, {reminders: input}).lamps;
     assert.equal(new Set(panel.map(lamp => lamp.slug)).size, panel.length);
     for (const [i, rule] of rules.entries()) {
       const lamp = panel.find(item => item.key === rule.service_id);
       assert.equal(lamp.slug, cases[i][1], rule.service_name);
-      assert.equal(lamp.href, '#lamp=' + encodeURIComponent(cases[i][1]));
+      assert.equal(lamp.href, '/app/vehicle/car/' + encodeURIComponent(cases[i][1]));
     }
   }
 });
 
 test('a vehicle keeps its destinations while waiting for reminders', () => {
-  const waiting = vehicleInstruments({...empty, open_work_count: 1});
+  const waiting = vehicleInstruments('car', {...empty, open_work_count: 1, in_progress_work_count: 1});
   assert.equal(waiting.reminders, undefined);
   assert.equal(waiting.outlook, undefined);
   assert.equal(waiting.work.state, 'open');
-  assert.equal(waiting.work.href, '#lamp=work');
+  assert.equal(waiting.work.href, '/app/vehicle/car/work');
   assert.equal(waiting.squawks.controls, undefined);
   const wheels = waiting.lamps.find(item => item.key === 'tires');
-  assert.equal(wheels.href, '#lamp=wheels');
+  assert.equal(wheels.href, '/app/vehicle/car/wheels');
   assert.equal(wheels.heading, 'Wheels and Tires');
   assert.equal(wheels.history.kind, 'wheels');
-  const confirmed = vehicleInstruments(empty, {reminders: []});
+  const confirmed = vehicleInstruments('car', empty, {reminders: []});
   assert.equal(confirmed.outlook, 'No active service reminders');
   assert.deepEqual(confirmed.lamps.map(item => item.href), waiting.lamps.map(item => item.href));
 });
 
 test('look ahead lists newly due services even on a lamp that is already lit', () => {
   const reminders = Object.freeze([Object.freeze({...oil})]);
-  const panel = vehicleInstruments(empty, {reminders});
+  const panel = vehicleInstruments('car', empty, {reminders});
   const lamp = panel.lamps.find(item => item.key === 'oil');
   assert.equal(lamp.status, 'upcoming');
   assert.equal(lamp.projected_status, 'due');
@@ -164,7 +194,7 @@ test('look ahead lists newly due services even on a lamp that is already lit', (
   assert.equal(lamp.mark, '+');
   assert.equal(lamp.title, 'Oil · Coming due');
   assert.equal(lamp.controls, 'reminders');
-  const shared = vehicleInstruments(empty, {reminders: [...reminders, filter]});
+  const shared = vehicleInstruments('car', empty, {reminders: [...reminders, filter]});
   const current = shared.lamps.find(item => item.key === 'oil');
   assert.equal(current.title, 'Oil · Due now');
   assert.equal(current.mark, '');
@@ -174,7 +204,7 @@ test('look ahead lists newly due services even on a lamp that is already lit', (
 
 test('job lamps select local sections and use the same warning text as vehicle lamps', () => {
   const report = {impact: 'restricted', closed: 'yesterday'};
-  const vehicle = vehicleInstruments({squawks: [report]});
+  const vehicle = vehicleInstruments('car', {squawks: [report]});
   const lamps = workLamps(squawkState([report]));
   assert.deepEqual(lamps.map(item => [item.key, item.controls]), [
     ['job', 'job'], ['journal', 'activity'], ['photos', 'photos'], ['odometer', 'odometer'], ['squawk', 'squawk']
@@ -195,7 +225,7 @@ test('only an explicit release clears a restriction and only closure clears the 
     [[{...released, closed: 'yesterday'}], 'idle'], [[{impact: 'grounded'}], 'hold']
   ]) {
     assert.equal(squawkState(squawks), expected);
-    assert.equal(vehicleInstruments({squawks}).squawks.state, expected);
+    assert.equal(vehicleInstruments('car', {squawks}).squawks.state, expected);
   }
 });
 
@@ -232,4 +262,19 @@ test('historical intervals stay with one service and wait for unambiguous consec
     assert.deepEqual(spans.get(recent), {days: 10, distance: null});
   }
   assert.equal(serviceIntervals([recent, {...first, reading: 100}]).get(recent).distance, 0);
+});
+
+test('work and squawks have independent warnings and a stable place among vehicle links', () => {
+  for (const [started, reports, work, squawk] of [
+    [0, [], 'idle', 'idle'], [1, [], 'open', 'idle'], [0, [{}], 'idle', 'open'],
+    [1, [{}], 'open', 'open'], [0, [{closed: true, impact: 'restricted'}], 'idle', 'hold']
+  ]) {
+    const panel = vehicleInstruments('car', {open_work_count: 1, in_progress_work_count: started, squawks: reports});
+    const {primary} = panel;
+    assert.deepEqual(primary.map(item => item.key), ['details', 'fuel', 'costs', 'timeline', 'files', 'logbook', 'work', 'squawk']);
+    assert.deepEqual(primary.slice(-2).map(item => item.state), [work, squawk]);
+    const all = [...primary, ...panel.lamps];
+    assert.equal(new Set(all.map(item => item.href)).size, all.length);
+    assert.equal(new Set(all.map(item => item.key)).size, all.length);
+  }
 });

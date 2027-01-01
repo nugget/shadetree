@@ -1,32 +1,42 @@
 import {pagedList} from './records.js';
-import {onSave} from './forms.js';
+import {logbookEntry} from './logbook.js';
 import {cameraAction, keepDraft} from './capture.js';
 import {vehicleUpload} from './vehicle-upload.js';
 import {calendar} from './format.js';
 import {attachment, fileThumbnails} from './media.js';
-import {canEdit, $, creator, element, Notice, read, setStatus, start} from './shell.js';
-import {selectedVehicle, vehicleBanner} from './vehicles.js';
+import {canEdit, $, element, read} from './shell.js';
+import {startVehicleView} from './vehicle-panel.js';
 import {fuelSummary} from './fuel.js';
-import {activityLoader, overview} from './overview.js';
+import {activityLoader} from './overview.js';
 import {dashboard} from './dashboard.js';
-import {measurementEditor} from './measurement.js';
 
-const id = location.pathname.split('/').pop();
+const id = location.pathname.split('/')[3];
 const vehicle = 'vehicles/' + id;
-const note = $('#note');
 const upload = $('#upload');
 
-function addButton(button, form) {
-  button.hidden = false;
+function uploadAction(button, form) {
+  const close = $('#close-upload');
+  close.hidden = false;
+  function reveal(open) {
+    form.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  }
+  close.onclick = () => {
+    reveal(false);
+    (button.hidden ? $('#take-photo') : button).focus();
+  };
   button.onclick = () => {
-    form.hidden = !form.hidden;
-    button.setAttribute('aria-expanded', String(!form.hidden));
+    reveal(form.hidden);
     if (form.hidden) return;
-    // Keep the panel in view when it fits with the editor. Otherwise
-    // align the editor below the header before validation can move it.
-    if (form.getBoundingClientRect().bottom + scrollY > innerHeight) form.scrollIntoView();
+    form.scrollIntoView({block: 'center'});
     form.querySelector('input').focus({preventScroll: true});
   };
+  // Header photos and documents share one staged batch, including any
+  // unconfirmed uploads. Keep the camera available outside Files.
+  cameraAction(form, () => {
+    if ($('#file-history').hidden) $('.vehicle-activity').before(form);
+    reveal(true);
+  });
 }
 
 function entry(item) {
@@ -50,61 +60,34 @@ function history(path, field, label, name, render) {
 const files = history('media-attachments', 'attachments', 'original files', 'files', attachment);
 const entries = history('logbook-entries', 'logbook_entries', 'logbook entries', 'entries', entry);
 
-function notes(recentActivity) {
-  addButton($('#write'), note);
-  let create = creator('logbook-entries');
-  const status = note.querySelector('[role=status]');
-  onSave(note, status, async () => {
-    const {title, body, occurred_on} = note.elements;
-    if (!body.value.trim()) throw new Notice('Enter a note.');
-    await create({vehicle_id: id, occurred_on: occurred_on.value, title: title.value.trim() || undefined, body: body.value});
-    create = creator('logbook-entries');
-    note.reset();
-    setStatus(status, 'Note saved.');
-    entries();
-    recentActivity();
-  });
-}
-
-start(async (user, preferences) => {
-  const data = await selectedVehicle(id, user, preferences.data);
-  document.title = data.display_name + ' · ' + $('.brand strong').textContent;
-  const home = $('#vehicle');
-  home.textContent = data.display_name;
-  home.href = location.pathname;
-  vehicleBanner(data);
+startVehicleView('', ({vehicle: data, user, preferences, measure}) => {
   $('#active-squawks').style.setProperty('--vehicle-color', data.display_color || '');
-  $('#schedule-link').href = location.pathname + '/schedule';
-  // A saved check can be corrected even while the instrument panel is
-  // waiting for vehicle status or recovering from a failed request.
-  let instruments;
-  const measure = canEdit(user.role) && measurementEditor(data, {
-    preferences: preferences.data, overview: () => instruments?.view,
-    saved({reading, def}) {
-      if (instruments && (reading || def)) instruments.meterChanged();
-      else recentActivity();
-    }
-  });
+  const home = $('#vehicle').pathname;
+  $('#schedule-link').href = home + '/schedule';
   const recentActivity = activityLoader(id, {measure});
   if (canEdit(user.role)) {
-    const attach = $('#attach');
-    addButton(attach, upload);
-    cameraAction(upload, () => {
-      if (upload.hidden) attach.click();
-    });
+    uploadAction($('#attach'), upload);
     vehicleUpload(upload, () => data, () => {
       if (!$('#file-history').hidden) files();
     });
     const edit = $('#edit-vehicle');
-    edit.href = location.pathname + '/edit';
-    edit.hidden = false;
+    edit.href = home + '/edit';
     edit.onclick = () => { edit.target = keepDraft() ? '_blank' : '_self'; };
-    notes(recentActivity);
+    logbookEntry(id, () => {
+      if (!$('#logbook-history').hidden) entries();
+      recentActivity();
+    });
   }
-  overview(id, view => {
-    instruments = dashboard(data, view, user.role, preferences.data, {loadFiles: files, recentActivity, measure: measure?.open});
-  });
   recentActivity();
-  entries();
   fuelSummary(id);
+  return {
+    refresh: recentActivity,
+    ready: panel => dashboard(data, panel, user.role, preferences, {
+      loadEntries: entries, measure: measure?.open,
+      loadFiles() {
+        $('#file-history').prepend(upload);
+        files();
+      }
+    })
+  };
 });

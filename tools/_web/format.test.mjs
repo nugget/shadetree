@@ -1,7 +1,27 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {calendar, count, duration, fileSize, instant, meter, money, monthHeading, quantity, rangeLabel,
-  roles, sourceInstant, wallTime, unitPrice, volume} from '../../internal/api/app/format.js';
+  roles, sourceInstant, wallTime, unitPrice, vehicleDescriptions, volume} from '../../internal/api/app/format.js';
+
+test('vehicle descriptions shed whole fields in order of importance', () => {
+  const vehicle = {display_name: 'Shop truck', model_year: 2021, make: 'Example', model: 'Long Bed',
+    trim: 'Crew Cab', generation_code: 'X2'};
+  assert.deepEqual(vehicleDescriptions(vehicle), [
+    '2021 Example Long Bed Crew Cab · X2', '2021 Example Long Bed Crew Cab',
+    '2021 Example Long Bed', 'Example Long Bed', 'Long Bed'
+  ]);
+  for (const [fields, choices] of [
+    [{display_name: 'Shop truck'}, []],
+    [{model_year: 2021}, ['2021']],
+    [{generation_code: ' X2 '}, ['X2']],
+    [{make: 'Example', model: 'Long Bed', generation_code: ' X2 '}, ['Example Long Bed · X2', 'Example Long Bed', 'Long Bed']],
+    [{display_name: 'Shop X2', model: 'Example', generation_code: 'x2'}, ['Example']],
+    [{model: 'Example X2', generation_code: 'X2'}, ['Example X2']],
+    [{model: 'Example X20', generation_code: 'X2'}, ['Example X20 · X2', 'Example X20']],
+    [{display_name: 'Long bed', make: 'Example', model: 'Long Bed'}, ['Example Long Bed']],
+    [{display_name: ' EXAMPLE  Long Bed ', make: 'Example', model: 'Long Bed'}, []]
+  ]) assert.deepEqual(vehicleDescriptions(fields), choices);
+});
 
 test('zero is known and optional values stay absent', () => {
   assert.equal(meter({reading: 0, unit: 'mi'}), '0 mi');

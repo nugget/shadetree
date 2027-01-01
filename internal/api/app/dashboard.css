@@ -2,34 +2,23 @@
   :where(.recent-row .activity-row, .service-brief) small { font-size: var(--meta-size); }
   .custom-symbol { display: block; width: var(--icon-size); height: var(--icon-size); background: currentColor; mask: center / contain no-repeat; }
   .instruments, .symbol-preview {
-    --cluster-shadow: #0002;
-    --bezel: #33393d;
-    --lamp-border: #343a3e;
-    --lamp-divider: #ffffff14;
-    --lamp-hover: #ffffff0c;
-    --action-border: #ffffff38;
-    --glass: #101417;
-    --digits: #f4f7f8;
-    --dial: #b2bec5;
-    --unlit: #707c84;
-    --amber: #ffbb39;
-    --red: #ff796c;
+    --cluster-shadow: light-dark(#17253114, #0002);
+    --bezel: light-dark(#c5cfd5, #33393d);
+    --lamp-border: light-dark(#ccd5da, #343a3e);
+    --lamp-divider: light-dark(#1328361c, #ffffff14);
+    --lamp-hover: light-dark(#1328360f, #ffffff0c);
+    --action-border: light-dark(#13283647, #ffffff38);
+    --glass: light-dark(#f7f9fa, #101417);
+    --digits: light-dark(#152129, #f4f7f8);
+    --dial: light-dark(#3f515c, #b2bec5);
+    --unlit: light-dark(#62727c, #707c84);
+    --amber: light-dark(#894600, #ffbb39);
+    --red: light-dark(#a5261c, #ff796c);
+    --mint: light-dark(#006454, #94e4cd);
     background: var(--glass); color: var(--digits);
   }
-  .vehicle-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; }
-  .vehicle-actions:not(:has(> :not([hidden]))) { display: none; }
-  .vehicle-actions :is(button, .button) {
-    color: var(--digits); background: var(--lamp-hover); border-color: var(--action-border);
-    padding-inline: .75rem; font-size: var(--small); min-height: var(--touch);
-  }
-  .vehicle-actions :is(button, .button):hover { background: var(--lamp-divider); }
-  .vehicle-actions .button { gap: .3rem; }
   .home-link { color: inherit; text-decoration: none; }
   .home-link:hover { text-decoration: underline; }
-  .banner-title { gap: .25rem 1.25rem; }
-  .banner-title .configuration { color: var(--dial); font-size: var(--small); }
-  .configuration .icon { --icon-size: .8rem; color: inherit; }
-  .configuration[aria-current] { text-decoration: underline; }
   .driving-hold {
     display: grid; padding: .65rem var(--space); font-size: var(--label); color: var(--red);
     background: color-mix(in srgb, var(--red) 7%, var(--glass));
@@ -42,21 +31,26 @@
   }
   .instruments :focus-visible { outline-color: var(--digits); outline-offset: -4px; }
   .fascia {
+    --artwork-width: 9rem;
     --banner-color: var(--vehicle-color, var(--unlit));
-    --banner-base: color-mix(in srgb, var(--banner-color) 4%, #1c2227);
-    --banner-tint: color-mix(in srgb, var(--banner-color) 13%, var(--glass));
-    --banner-glow: color-mix(in srgb, var(--banner-color) 54%, transparent);
-    display: grid; grid-template-columns: minmax(0, 1fr) auto 9rem; align-items: center;
+    --banner-base: color-mix(in srgb, var(--banner-color) 8%, light-dark(white, #1c2227));
+    --banner-tint: color-mix(in srgb, var(--banner-color) 18%, var(--glass));
+    /* Readings can reach the right edge when the artwork is hidden.
+       Limit lightness and chroma there while keeping the vehicle hue. */
+    --banner-edge: color-mix(in srgb, var(--banner-color) 58%, var(--glass));
+    --banner-glow: light-dark(oklch(from var(--banner-edge) max(l, .86) min(c, .11) h),
+      oklch(from var(--banner-edge) min(l, .38) min(c, .14) h));
+    display: grid; grid-template-columns: minmax(0, 1fr) var(--artwork-width); align-items: center;
     padding-inline: 1.5rem; gap: 1.25rem; min-height: 11.25rem;
     background:
-      radial-gradient(ellipse 24rem 175% at right 105%, var(--banner-glow),
-        color-mix(in srgb, var(--banner-glow) 15%, transparent) 49%, transparent 95%),
+      radial-gradient(ellipse 50% 150% at right bottom, var(--banner-glow), transparent),
       linear-gradient(110deg, var(--banner-base), var(--banner-tint) 65%);
   }
-  .fascia > div { padding-block: var(--space); }
-  .fascia p { margin-top: .25rem; font-size: var(--small); color: var(--dial); }
+  .vehicle-summary { padding-block: 1.25rem; }
+  .vehicle-summary p { font-size: var(--small); color: var(--dial); }
+  .vehicle-summary p:where(:not(:empty)) { margin-top: .25rem; }
   .fascia .thumb {
-    grid-column: 3; width: 100%; height: auto; aspect-ratio: 1; border-radius: .8rem;
+    width: 100%; height: auto; aspect-ratio: 1; border-radius: .8rem;
     box-shadow: 0 0 0 2px var(--banner-color), 0 0 0 3px var(--lamp-divider), 0 .25rem .75rem var(--cluster-shadow);
   }
   .fascia .thumb:empty {
@@ -65,7 +59,7 @@
     transform: skewX(-20deg);
     background: linear-gradient(90deg, var(--stripe) 12%, transparent 12% 23%, var(--stripe) 23%);
   }
-  .instrument-stats { margin-top: 1.1rem; gap: .75rem 2.5rem; }
+  .instrument-stats { margin-top: var(--space); gap: .75rem 2.5rem; align-items: baseline; }
   .instrument-stats a { min-height: 1.5rem; color: inherit; text-decoration: none; }
   .instrument-stats :where(a:hover small) { text-decoration: underline; }
   .instrument-stats :where(a:focus-visible) { outline-offset: 4px; }
@@ -75,41 +69,53 @@
     font: 650 .75rem/1.15 ui-monospace, monospace; letter-spacing: .08em;
     color: var(--dial); border: 1px solid var(--unlit); border-radius: .25rem;
   }
-  .instrument-stats small { color: var(--dial); font-size: var(--meta-size); }
-  .instrument-stats .owned { display: none; }
+  .instrument-stats small { color: var(--dial); font-size: var(--meta-size); margin-top: .15rem; }
   .lamps {
-    display: grid; grid-template-columns: repeat(var(--lamp-tracks), minmax(0, 1fr));
-    padding: .25rem 0; border-top: 1px solid var(--lamp-border);
+    display: grid; grid-template-columns: repeat(var(--lamp-tracks), minmax(0, 1fr)); border-top: 1px solid var(--lamp-border);
   }
   .lamp {
-    text-align: center; text-decoration: none; grid-column: span 2; display: grid; justify-items: center; position: relative; gap: .36rem;
-    align-content: start; background: transparent; border: none; border-radius: 0;
-    color: var(--dial); min-height: 5.35rem; padding: .8rem .3rem;
-    font-weight: 450; font-size: var(--meta-size); --icon-size: 2.6rem;
+    text-align: center; text-decoration: none; display: grid; justify-items: center; position: relative; gap: .3rem;
+    align-content: start; background: transparent; border: none; border-radius: 0; isolation: isolate;
+    color: var(--dial); min-height: 4.5rem; padding: .65rem .25rem;
+    font-weight: 450; font-size: var(--meta-size); --icon-size: 2.35rem;
   }
-  .lamp[data-row-start=inset] { grid-column: 2 / span 2; }
-  .lamp:not([data-row-start])::before {
-    content: ''; position: absolute; inset: 15% auto 15% 0; width: 1px; background: var(--lamp-divider);
+  /* The bezel clips the first divider on each row. */
+  .lamp::before {
+    content: ''; position: absolute; inset: 15% auto 15% -1px; width: 1px; background: var(--lamp-divider); pointer-events: none;
   }
-  .lamp:hover, .lamp[aria-current] { background: var(--lamp-hover); }
-  .lamp[aria-current] { box-shadow: inset 0 -3px currentColor; }
-  .lamp .icon, .lamp .custom-symbol { height: 2rem; color: var(--unlit); stroke-width: 2; }
+  .lamp:hover { background: var(--lamp-hover); }
+  .lamp:focus-visible { outline-offset: -3px; }
+  /* Leave the outer edge for keyboard focus and the symbol for status. */
+  .lamp:is([aria-current], [data-state=future])::after {
+    content: ''; position: absolute; inset: 3px; border-radius: .5rem; z-index: -1;
+  }
+  .lamp[aria-current]::after {
+    /* Keep the frame visible even for a white or black workshop accent. */
+    --frame: light-dark(oklch(from var(--accent) min(l, .55) c h), oklch(from var(--accent) max(l, .7) c h));
+    background: color-mix(in srgb, var(--frame) 12%, var(--glass));
+    border: 1px solid var(--frame);
+  }
+  .lamp[data-state=future]::after { outline: 1px dashed currentColor; outline-offset: -3px; }
+  .lamp .icon, .lamp .custom-symbol { height: 1.75rem; color: var(--unlit); stroke-width: 2; }
   .lamp-name { max-width: 100%; text-wrap: balance; }
   .lamp-mark { position: absolute; right: 12%; top: .55rem; font-weight: var(--strong); }
-  .lamps.compact { padding-block: 0; }
-  .compact .lamp { align-content: center; min-height: 3.5rem; --icon-size: 2.35rem; }
+  .primary-lamps { background: color-mix(in srgb, var(--glass) 60%, var(--bezel)); }
+  .primary-lamps .lamp { min-height: 4rem; align-content: center; padding-block: .5rem; --icon-size: 1.95rem; }
+  .primary-lamps .icon { height: 1.375rem; stroke-width: 1.8; }
+  .primary-lamps .lamp:where(:not([data-state])) { color: var(--digits); }
+  .primary-lamps :where(.lamp:not([data-state])) .icon { color: inherit; }
+  .compact .lamp { align-content: center; min-height: 3.125rem; padding-block: .35rem; }
   .compact .lamp-name { display: none; }
   .compact .lamp-mark { right: max(.55rem, 12%); top: .35rem; }
-  .compact .lamp :is(.icon, .custom-symbol) { height: 1.8rem; }
-  .lamp[data-state=future] { outline: 1px dashed currentColor; outline-offset: -6px; }
   .lamp:is([data-state=due], [data-state=soon], [data-state=future], [data-state=open], [data-state=hold]),
-  .lamp[aria-controls=reminders][data-state=unknown] {
+  .lamp.service-lamp[data-state=unknown] {
+    --glow: light-dark(#ffad00, currentColor);
     color: var(--amber); font-weight: var(--strong);
     & :is(.icon, .custom-symbol) {
-      color: inherit; filter: drop-shadow(0 0 .5rem color-mix(in srgb, currentColor 53%, transparent));
+      color: inherit; filter: drop-shadow(0 0 .5rem color-mix(in srgb, var(--glow) 53%, transparent));
     }
   }
-  .lamp[data-state=hold] { color: var(--red); }
+  .lamp[data-state=hold] { color: var(--red); --glow: light-dark(#ff614b, currentColor); }
   .lamp-tools { justify-content: space-between; gap: var(--tight); border-top: 1px solid var(--line); padding-top: var(--tight); }
   .lamp-tools a, .recent .section-link { display: inline-flex; align-items: center; min-height: var(--touch); }
   .lamp-tools a, .subject :where(.row) a { font-size: var(--small); }
@@ -117,26 +123,49 @@
   .service-selection > :where(.row) a { display: inline-flex; align-items: center; min-height: var(--touch); }
   .service-panel :where(.row) a, .recent .section-link { font-size: var(--small); }
   .projection {
-    --mint: #94e4cd; border-top: 1px solid var(--lamp-border);
-    background: var(--lamp-hover); font-size: var(--small);
+    border-top: 1px solid var(--lamp-border);
+    background: var(--lamp-hover); font-size: var(--small); container-type: inline-size;
   }
-  .projection-bar { display: flex; align-items: center; gap: var(--gap); padding-inline: .5rem; }
+  .projection-bar {
+    display: grid; grid-template-columns: auto 1fr auto; align-items: center;
+    column-gap: var(--gap); padding-inline: .5rem;
+  }
   .projection-bar button {
-    display: inline-flex; align-items: center; gap: .5rem; flex: none; min-height: var(--touch);
+    display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: var(--touch);
     color: var(--digits); background: transparent; border: 0; padding: .4rem .65rem;
     font-size: inherit; font-weight: var(--strong);
   }
   .projection-bar button:hover { background: var(--lamp-hover); }
   .projection-bar :where(.icon:last-child) { --icon-size: .9rem; transform: rotate(90deg); }
   .projection-bar [aria-expanded=true] :where(.icon:last-child) { transform: rotate(-90deg); }
-  .projection-point { margin-left: auto; padding: .35rem .65rem; text-align: right; color: var(--mint); }
+  .projection-point, .projection-offset {
+    grid-area: 1 / 2; padding-inline: .65rem; text-align: right; color: var(--mint);
+  }
+  .projection-offset { display: none; }
+  @container (width < 42rem) {
+    .projection-bar { font-size: var(--meta-size); column-gap: 0; padding-inline: .25rem; }
+    .projection-bar button { gap: .25rem; padding-inline: .25rem; min-width: var(--touch); }
+    .projection-reset span { display: none; }
+    .projection-point, .projection-offset { padding-inline: var(--tight); }
+    .projection-point { text-wrap: pretty; }
+    [aria-expanded=false] + .projection-offset:not(:empty) {
+      display: block;
+      /* Keep the full comparison available to the toggle and live region. */
+      & + .projection-point { height: 0; overflow: hidden; padding: 0; }
+    }
+  }
+  @container (width < 22rem) {
+    .projection-bar { font-size: var(--caption); --icon-size: 1.125rem; padding-inline: 0; }
+    .projection-bar button { gap: .125rem; padding-inline: .125rem; font-weight: 500; }
+    .projection-point, .projection-offset { padding-inline: 0; }
+  }
   .projection-drawer { gap: var(--tight); padding: var(--gap) var(--inset); border-top: 1px solid var(--lamp-divider); }
   .projection-drawer .fields { column-gap: 2rem; }
   .projection-drawer label { font-size: var(--small); }
   .projection-drawer strong { color: var(--mint); }
   .projection input[type=range] {
     padding: 0; min-height: var(--touch); margin: 0; border: none; background: transparent;
-    color-scheme: dark; accent-color: var(--mint);
+    accent-color: var(--mint);
   }
   .projection input:enabled { cursor: pointer; }
   .projection-drawer p { color: var(--dial); }
@@ -145,6 +174,15 @@
   .vehicle-activity.detail-view { grid-template-columns: 1fr; }
   .detail-view .active-reports .list { max-height: none; }
   .subject .record-fields { grid-template-columns: minmax(5rem, 32%) 1fr; padding: 0; }
+  .record-fields .identifier {
+    display: block; grid-column: 1 / -1; position: relative;
+    min-height: var(--touch); padding-right: var(--touch);
+  }
+  .copy-identifier {
+    position: absolute; right: 0; top: 0; width: var(--touch); height: var(--touch);
+    justify-content: center; --icon-size: 1.125rem;
+  }
+  .identifier [role=status] { padding: 0; font-size: var(--small); color: var(--quiet); }
   .subject .fields { align-items: start; }
   .subject .timeline-page { gap: var(--gap); }
   .subject .related-services { gap: var(--gap); border-top: 1px solid var(--line); padding-top: var(--space); }
@@ -158,6 +196,8 @@
   .recorded-costs { gap: var(--gap); font-variant-numeric: tabular-nums; }
   .recorded-costs a { min-height: 2.25rem; font-size: var(--small); text-decoration: none; }
   .recorded-costs :where(a:hover) { text-decoration: underline; }
+  .due-services .choice { min-height: var(--touch); align-items: center; cursor: pointer; }
+  .due-services small + small { margin-top: var(--tight); }
   .service-panel, .service-selection, .recent { gap: var(--gap); }
   .service-selection { scroll-margin-block: var(--space); }
   .service-selection > .row, .recent > .row, .active-reports > .row { min-height: var(--touch); margin-block: -.5rem; }
@@ -239,7 +279,7 @@
   }
   @media (max-width: 52rem) {
     .lamp { --icon-size: 2.25rem; min-height: 4.9rem; }
-    .fascia { --banner-glow: transparent; grid-template-columns: 1fr auto; padding-inline: var(--space); min-height: 0; }
+    .fascia { grid-template-columns: 1fr; padding-inline: var(--space); min-height: 0; }
     .fascia .thumb { display: none; }
   }
   @media (max-width: 46rem) {
@@ -248,32 +288,21 @@
   @media (max-width: 36rem) {
     main:has(.vehicle-page) { padding-top: var(--tight); }
     .vehicle-page { gap: var(--gap); }
-    .vehicle-page > form { scroll-margin-block-start: var(--gap); }
-    .fascia { grid-template-columns: 1fr; gap: 0; }
-    .vehicle-actions { width: 100%; gap: var(--tight); }
-    .fascia .vehicle-actions { padding: 0 0 .6rem; }
-    .vehicle-actions :is(button, .button) { padding-inline: .375rem; }
-    .vehicle-actions a span { display: none; }
-    .fascia > div { padding-block: .6rem; }
-    .fascia p { font-size: var(--meta-size); margin: 0; }
-    .banner-title { justify-content: space-between; gap: .125rem .5rem; }
-    .banner-title h1 { font-size: 1.25rem; }
-    .banner-title .configuration { font-size: var(--meta-size); }
-    .instrument-stats { gap: .25rem var(--gap); margin-top: .4rem; }
-    .instrument-stats small { display: none; }
-    .instrument-stats strong { font-size: 1rem; }
-    .instrument-stats .owned { display: inline; color: var(--dial); font-size: var(--meta-size); margin-right: .35rem; }
+    .fascia { padding-inline: .875rem; }
+    .vehicle-summary { padding-block: .875rem 1rem; }
+    .vehicle-summary h1 { font-size: 1.25rem; }
+    .vehicle-summary p { font-size: var(--meta-size); }
+    .instrument-stats { margin-top: .85rem; gap: .25rem var(--gap); justify-content: space-between; }
+    .instrument-stats small { font-size: var(--caption); }
+    .instrument-stats strong { font-size: 1.125rem; }
     .instrument-stats .odo { font-size: .625rem; margin-right: .35rem; }
-    .lamps, .lamps.compact { padding-block: 0; }
-    .lamps .lamp { --icon-size: 1.8rem; min-height: 4rem; padding: .5rem .125rem; font-size: var(--caption); }
+    .lamps .lamp { --icon-size: 1.8rem; min-height: 3.5rem; padding: .4rem .125rem; gap: .25rem; font-size: var(--caption); }
+    .primary-lamps .lamp { --icon-size: 1.65rem; }
     .lamps.compact .lamp { min-height: var(--touch); padding-block: .25rem; }
-    .lamps .lamp :is(.icon, .custom-symbol) { height: 1.5rem; }
-    .lamps .lamp-mark { top: .1rem; right: .125rem; font-size: var(--caption); }
-    .projection { font-size: var(--meta-size); }
-    .projection-bar { flex-wrap: wrap; gap: 0; padding-inline: .25rem; justify-content: space-between; }
-    /* Reserve the same row when Back to today appears. */
-    .projection-point { order: 1; padding-block: 0 .55rem; text-align: center; flex-basis: 100%; }
-    .projection-drawer { padding: .5rem var(--gap); }
+    .lamps .lamp :is(.icon, .custom-symbol) { height: 1.375rem; }
+    .primary-lamps .lamp .icon { height: 1.25rem; }
+    .lamps .lamp-mark { top: .25rem; right: .5rem; font-size: var(--caption); }
+    .projection-drawer { font-size: var(--meta-size); padding: .5rem var(--gap); }
     .projection-drawer .fields { grid-template-columns: 1fr; gap: var(--tight); }
     .driving-hold { padding: .5rem var(--gap); font-size: var(--small); }
     .credit { grid-template-columns: 1fr; gap: var(--tight); }
@@ -287,5 +316,11 @@
     .symbol-picker .file-button { grid-column: 1/-1; }
     .recent-row .activity-row { gap: .125rem var(--tight); }
     .recent-row .activity-values { flex-wrap: wrap; gap: .15rem; }
+  }
+  @media (max-width: 23rem) {
+    .wrap:has(.vehicle-page) { padding-inline: .5rem; }
+    .fascia { padding-inline: .7rem; }
+    .acquired-year { display: none; }
+    .instrument-stats strong { font-size: 1rem; }
   }
 }

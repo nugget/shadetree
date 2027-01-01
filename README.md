@@ -38,12 +38,14 @@ Only enable it if you can share the entire fleet with that audience.
   and record their thickness on the same brake job. At the pump,
   **Photo** adds a receipt to the open fillup.
 - **Check a vehicle.** Start with outstanding problems, open work and recent
-  visits. Bookmark any lamp for its history. **Squawks** shows problem
-  reports and driving restrictions. On a job, the same lamp covers
-  only the reports linked to that visit. **Wheels** shows the installed set,
-  when it went on and the mileage on its tires. Open a related service
-  to see the original visit. Select the name in the vehicle banner to return
-  to the overview.
+  visits. The vehicle panel follows your light or dark theme and stays
+  in place on **Fuel** and **Timeline**. The workshop accent frames
+  the selected lamp. **Work** lights for work in progress. **Squawks**
+  shows problem reports and driving restrictions.
+  On a work record, the lamp covers only the reports linked to that visit.
+  **Wheels** shows the installed set, when it went on and the mileage
+  on its tires. Open a related service to see the original visit.
+  Select the name in the vehicle banner to return to the overview.
 - **Manage wheel sets.** Every vehicle starts with a set. Choose **Set up
   wheels** to fill in its layout. Choose [**Swap wheels**](docs/install.md#managing-wheel-sets)
   to switch from street to track wheels in one step. The outgoing set
@@ -53,12 +55,14 @@ Only enable it if you can share the entire fleet with that audience.
   Retire a set when you sell it and keep its history.
 - **Check running costs.** See recorded spending by currency and open the
   records behind it. The overview counts completed visits, fuel, registration
-  and other expenses. It flags records missing a price or currency.
-- **Edit a vehicle.** Preview its garage name in the fleet. Choose a photo
-  and color to recognize it in the picker and on its dashboard.
-  [Record factory details](docs/install.md#editing-a-vehicle)
-  such as its engine code, brake package and paint code. Keep later changes
-  with the work that made them.
+  and other expenses. **Fuel** shows how many times you filled up, what
+  you spent and how many purchases lack a price or currency.
+- **Identify a vehicle.** The garage name comes first. The model description
+  shortens to fit the space available. Choose **Vehicle details** to look up
+  the engine code, brake package or paint code. From there, choose
+  [**Edit vehicle**](docs/install.md#editing-a-vehicle) to record factory
+  details or pick a photo and color. Keep later changes with the work
+  that made them.
 - **Plan service.** A solid amber service lamp means work is due. An amber
   question mark flags incomplete history. On a new vehicle, the lamp stays
   dark while age and mileage are within the first interval.
@@ -75,11 +79,12 @@ Only enable it if you can share the entire fleet with that audience.
   and owner intervals side by side on each vehicle. Check the next target
   and the visit that set it, or disable a rule while keeping its notes.
 - **Start and complete work.** Open the vehicle’s [Work lamp](docs/install.md#vehicle-history)
-  to start a job or pick up where someone left off. Take a photo, choose
-  a video from your library and attach a receipt in the same update.
-  Each update shows who added it. Tag all the services you performed
-  on the same job. Record the outgoing mileage and confirm the
-  completion date. Only completed work counts toward reminders.
+  to add a work record or pick up where someone left off. If an oil change
+  is due, choose **Add work record** on the Oil lamp to start with the
+  service name filled in. Take a photo, choose a video from your library
+  and attach a receipt in the same update. Each update shows who added it.
+  Mark the services you performed, record the outgoing mileage and confirm
+  the completion date. Only completed work counts toward reminders.
 - **Take measurements.** Record the odometer, brake pad thickness,
   tire checks or brake fluid test results. Start from
   the vehicle for a spot check or from a job to keep the results with
@@ -110,8 +115,8 @@ Only enable it if you can share the entire fleet with that audience.
 - **Record a stop.** [Log a fillup](docs/install.md#logging-a-fillup),
   check the trip distance and unit price, and attach photos. Resume an
   unfinished entry in the same browser. After a fuel stop, go straight
-  back to the job or vehicle view you were using. You can also add a
-  dated note or attach a scan directly to a vehicle.
+  back to the job or vehicle view you were using. Record a dated observation
+  from **Logbook** or **Timeline**. Attach a scan from **Files**.
 - **Share the workshop.** Administrators can [invite people](docs/install.md#managing-users),
   edit names, roles and profile pictures, and set the workshop name and
   artwork. Each person signs in with a passkey and can choose their own

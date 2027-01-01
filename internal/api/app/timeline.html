@@ -1,13 +1,18 @@
 {{define "title"}}Activity timeline{{end}}
-{{define "styles"}}<link rel="stylesheet" href="/app/activity.css">{{end}}
+{{define "styles"}}<link rel="stylesheet" href="/app/dashboard.css">
+<link rel="stylesheet" href="/app/activity.css">{{end}}
 {{define "module"}}<script type="module" src="/app/timeline.js"></script>{{end}}
 {{define "content"}}
-<div class="stack timeline">
-  {{template "vehicle-link"}}
+<div class="stack timeline vehicle-page">
+  {{template "vehicle-panel"}}
   <div class="row">
-    <h1>Activity timeline</h1>
-    <button type="button" id="refresh-activity">Refresh</button>
+    <h2 id="section-title" tabindex="-1">Activity timeline</h2>
+    <div class="actions">
+      {{template "logbook-action"}}
+      <button type="button" id="refresh-activity">Refresh</button>
+    </div>
   </div>
+  {{template "logbook-form"}}
   <div class="timeline-layout">
     <nav class="stack" aria-label="Timeline filters">
       <label>Year<select id="activity-year"><option value="">All years</option></select></label>

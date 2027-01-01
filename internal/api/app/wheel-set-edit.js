@@ -1,5 +1,5 @@
 import {onSave, runSave} from './forms.js';
-import {wheelsLamp} from './indicators.js';
+import {vehiclePath, wheelsLamp} from './indicators.js';
 import {saveEdit} from './service-editor.js';
 import {canEdit, $, Notice, pageSignal, read, request, sectionLoader, setStatus} from './shell.js';
 import {startVehiclePage} from './vehicles.js';
@@ -121,7 +121,7 @@ function editor(path, user, {record, set, blocked}) {
 
 startVehiclePage((vehicle, user) => {
   if (!canEdit(user.role)) throw new Notice('Only members and administrators can edit wheel sets.');
-  $('#wheels-link').href = $('#vehicle-link').href + wheelsLamp.href;
+  $('#wheels-link').href = vehiclePath(vehicle.id, wheelsLamp.slug);
   const id = location.pathname.split('/')[5];
   if (!/^[a-f0-9-]{36}$/.test(id)) throw new Notice('Invalid wheel set.');
   const path = 'wheel-sets/' + id;

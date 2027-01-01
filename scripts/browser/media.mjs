@@ -300,43 +300,65 @@ async function checkDownloadRetry(href) {
   })()`)) throw new Error('Download retry cleared the wrong page error');
 }
 
-async function checkNoteDraft() {
-  await click('#write');
-  await fill('[name=occurred_on]', '2026-01-05');
-  await fill('[name=body]', 'A note from the workshop');
+async function checkLogbookDraft() {
+  await click('#logbook-link');
+  await visible('#logbook-link[aria-current=page]');
+  await text('#entries', 'Nothing recorded');
+  if (await evaluate(selector('#attach') + '.offsetWidth')) throw new Error('Logbook offered a document upload');
+  await click('#write[aria-label="Add logbook entry"]');
+  await text('#note h2', 'New logbook entry');
+  await fill('#note [name=occurred_on]', '2026-01-05');
+  await fill('#note [name=body]', 'A note from the workshop');
+  await click('#details-link');
+  if (await evaluate('document.querySelector("#note").offsetWidth || document.querySelector("#write").offsetWidth')) {
+    throw new Error('Vehicle details retained logbook controls');
+  }
   const editor = await evaluate(selector('#edit-vehicle') + '.href');
   await click('#edit-vehicle');
   const tab = await waitForTab(url => url === editor, 'vehicle editor in a separate tab');
   await withTab(tab.targetId, () => visible('[name=display_name]'));
+  await click('#logbook-link');
+  await visible('#write[aria-expanded=true]');
+  await visible('#note textarea');
   if (await evaluate(selector('#note textarea') + '.value') !== 'A note from the workshop') {
     throw new Error('Opening the editor discarded the note draft');
   }
   await click('#note button');
+  await text('#note [role=status]', 'Logbook entry saved.');
   await text('#entries', 'A note from the workshop');
+  await click('#vehicle');
+  await visible('#overview:focus');
 }
 
 async function checkOverview() {
-  await visible('#lamps');
-  if (await evaluate(`document.querySelector('#file-history').getClientRects().length || performance.getEntriesByType('resource')
-    .some(entry => entry.name.includes('/media-attachments?'))`)) throw new Error('Overview loaded the file list');
+  await visible('#primary-lamps');
+  if (await evaluate(`['#file-history', '#logbook-history', '#attach', '#write'].some(css => document.querySelector(css).offsetWidth) ||
+    performance.getEntriesByType('resource').some(entry =>
+      entry.name.includes('/media-attachments?') || entry.name.includes('/logbook-entries?'))`)) {
+    throw new Error('Overview loaded or displayed Files or Logbook');
+  }
 }
 
 await run(async () => {
   await coupe();
   await checkOverview();
   await click('#files-link');
+  await visible('#files-link[aria-current=page]');
+  await visible('#attach[aria-label="Add document"]');
+  if (await evaluate(selector('#write') + '.offsetWidth')) throw new Error('Files offered a logbook entry');
   await text('#service-title', 'Original files');
   await checkFilePage();
   await phone();
   await text('#files', 'Lab report');
-  await click('#back-to-overview');
-  await visible('#files-link:focus');
-  if (!await evaluate(`['#files-link', '#timeline'].every(link => {
+  await click('#vehicle');
+  await visible('#overview:focus');
+  if (!await evaluate(`(() => {
     const heading = document.querySelector('.recent h2').getBoundingClientRect();
-    const bounds = document.querySelector(link).getBoundingClientRect();
-    return bounds.top < heading.bottom && bounds.bottom > heading.top;
-  })`)) throw new Error('History links added a second row on the phone');
-  await checkNoteDraft();
+    const link = document.querySelector('#recent-timeline');
+    const bounds = link.getBoundingClientRect();
+    return bounds.top < heading.bottom && bounds.bottom > heading.top && link.href === document.querySelector('#timeline').href;
+  })()`)) throw new Error('Recent history lost its inline timeline link on the phone');
+  await checkLogbookDraft();
 
   const car = await evaluate('location.href');
   // Keep the original file list in flight until the upload refresh wins.
@@ -354,13 +376,14 @@ await run(async () => {
     }`
   });
   await navigate(car);
-  await visible('#lamps');
+  await click('#logbook-link');
+  await visible('#write[aria-expanded=false]');
+  await text('#entries', 'A note from the workshop');
   await click('#files-link');
   await until('!!window.releaseFiles', 'pending file page');
   await call('Page.removeScriptToEvaluateOnNewDocument', {identifier});
-  await click('#write[aria-expanded=false]');
-  await text('#entries', 'A note from the workshop');
   await click('#attach');
+  await visible('#attach[aria-expanded=true]');
   await click('#upload [type=submit]');
   await text('#upload [role=status]', 'Choose at least one file');
   if (!await evaluate(`(() => {
@@ -422,19 +445,24 @@ await run(async () => {
   await text('#preview-status', 'No preview');
   await visible('#download');
   await checkPage('phone file without preview');
-  await navigate(car + '#originals');
+  await navigate(car + '/files');
   await visible('#files .file-link');
   await tapAttachment('receipt.bin');
   await checkPDF();
   await navigate(car);
-  await visible('#lamps');
+  await visible('#primary-lamps');
   await evaluate(`document.querySelector('#upload input[capture]').onclick = event => {
     event.preventDefault();
     window.cameraOpened = true;
   }`);
   await click('#take-photo');
-  await visible('#attach[aria-expanded=true]');
+  await visible('#close-upload');
   await until('window.cameraOpened', 'header camera opens vehicle upload');
+  await click('#close-upload');
+  await visible('#take-photo:focus');
+  if (await evaluate(selector('#upload') + '.offsetWidth')) throw new Error('Photo form remained open');
+  await click('#take-photo');
+  await visible('#upload');
   await evaluate(`{
     const transfer = new DataTransfer();
     transfer.items.add(new File(['synthetic'], 'overview.heic', {type: 'image/heic'}));
@@ -443,13 +471,16 @@ await run(async () => {
     picker.dispatchEvent(new Event('change'));
   }`);
   await text('#upload .selected-files', 'overview.heic');
+  await click('#details-link');
+  await visible('#edit-vehicle');
   // Cleared native inputs must still leave the staged upload in this tab.
-  if (!await evaluate(`['#edit-vehicle', '#log-fillup'].every(css => {
+  if (!await evaluate(`['#edit-vehicle', '#log-fillup', '#timeline', '#fuel-link'].every(css => {
     const link = document.querySelector(css);
     link.addEventListener('click', event => event.preventDefault(), {once: true});
     link.click();
     return link.target === '_blank';
-  })`)) throw new Error('Opening an editor would discard the selected file');
+  })`)) throw new Error('Opening another vehicle page would discard the selected file');
+  await click('#vehicle');
   await click('#upload [type=submit]');
   await text('#upload [role=status]', 'File attached.');
   if (await evaluate('!!document.querySelector("#upload .selected-files > *")')) throw new Error('Saved draft kept files');

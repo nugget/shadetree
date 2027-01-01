@@ -39,26 +39,18 @@ export function showMeter(data) {
   if (data.distance_owned != null || data.acquired_on) {
     const ownership = $('#ownership');
     ownership.hidden = false;
-    const when = data.acquired_on ? ' · ' + data.acquired_on.slice(0, 4) : '';
-    ownership.replaceChildren(element('span', 'Owned', 'owned'), element('strong', quantity(data.distance_owned, data.unit) || 'Unknown'),
-      element('small', 'Since acquisition' + when));
+    const since = element('small', 'Since acquisition');
+    if (data.acquired_on) since.append(element('span', ' · ' + data.acquired_on.slice(0, 4), 'acquired-year'));
+    ownership.replaceChildren(element('strong', quantity(data.distance_owned, data.unit) || 'Unknown'), since);
   }
 }
 
 export function overview(id, show) {
   const timeline = '/app/vehicle/' + id + '/timeline';
   const status = $('#overview-status');
-  $('#squawk-history').href = timeline + '#kind=squawk';
   const load = sectionLoader(status, 'vehicle status and active squawks', () => read('vehicles/' + id + '/overview'), ({data}) => {
-    recordedCosts(data.recorded_costs, timeline);
     $('#meter').href = timeline;
     showMeter(data);
-    $('.service-panel').hidden = false;
-    stat('#last-work', 'Last completed work', data.last_work_on ? calendar(data.last_work_on) : 'None recorded',
-      data.last_work_summary || 'Work records', timeline + '#kind=work');
-    const coverage = {current: 'Current', expired: 'Expired', upcoming: 'Upcoming', unknown: 'Incomplete', no_record: 'None recorded'};
-    const renewal = data.renew_by ? 'Renew by ' + calendar(data.renew_by) : 'Registration history';
-    stat('#coverage', 'Registration', coverage[data.coverage_status] || 'Not tracked', renewal, timeline + '#kind=registration');
     const holds = data.squawks.filter(hasHold);
     if (holds.length) {
       const hold = $('#hold');
@@ -70,25 +62,42 @@ export function overview(id, show) {
         hold.append(line);
       }
     }
-    $('#active-count').textContent = '(' + quantity(data.squawks.length) + ')';
-    const queue = $('#squawks');
-    if (!data.squawks.length) queue.append(element('p', 'No open reports or active holds.', 'muted'));
-    else queue.replaceChildren(...data.squawks.map(item => squawk(item, id)));
     show(data);
     return $('#overview');
   });
   load();
 }
 
+export function overviewDetails(id, data) {
+  const timeline = '/app/vehicle/' + id + '/timeline';
+  $('#squawk-history').href = timeline + '#kind=squawk';
+  recordedCosts(data.recorded_costs, timeline);
+  $('.service-panel').hidden = false;
+  stat('#last-work', 'Last completed work', data.last_work_on ? calendar(data.last_work_on) : 'None recorded',
+    data.last_work_summary || 'Work records', timeline + '#kind=work');
+  const coverage = {current: 'Current', expired: 'Expired', upcoming: 'Upcoming', unknown: 'Incomplete', no_record: 'None recorded'};
+  const renewal = data.renew_by ? 'Renew by ' + calendar(data.renew_by) : 'Registration history';
+  stat('#coverage', 'Registration', coverage[data.coverage_status] || 'Not tracked', renewal, timeline + '#kind=registration');
+  $('#active-count').textContent = '(' + quantity(data.squawks.length) + ')';
+  const queue = $('#squawks');
+  if (!data.squawks.length) queue.append(element('p', 'No open reports or active holds.', 'muted'));
+  else queue.replaceChildren(...data.squawks.map(item => squawk(item, id)));
+}
+
 function recordedCosts(costs, timeline) {
-  if (!costs) return;
   const list = $('#costs');
+  if (!costs?.length) {
+    list.append(element('p', 'No recorded costs yet.', 'muted'));
+    return;
+  }
+  const totals = [];
   for (const row of costs) {
     if (!row.currency) {
       list.append(element('small', count(row.records, 'record') + ' excluded for missing price or currency.'));
       continue;
     }
     const group = element('div');
+    totals.push(money(row.recorded_total, row.currency));
     const total = element('div', null, 'row');
     total.append(element('strong', money(row.recorded_total, row.currency)), element('small', count(row.records, 'record')));
     group.append(total);
@@ -102,7 +111,8 @@ function recordedCosts(costs, timeline) {
     }
     list.append(group);
   }
-  $('.recorded-costs').hidden = false;
+  $('#cost-summary strong').textContent = totals.join(' · ') || 'Unpriced records';
+  $('#cost-summary').hidden = false;
 }
 
 function historyYears(counts, timeline) {
@@ -133,7 +143,7 @@ function historyYears(counts, timeline) {
 
 export function activityLoader(id, actions) {
   const timeline = '/app/vehicle/' + id + '/timeline';
-  $('#timeline').href = timeline;
+  $('#recent-timeline').href = timeline;
   const status = $('#activity-status');
   const recent = $('#recent-activity');
   const path = 'vehicles/' + id + '/activity';
@@ -153,7 +163,7 @@ export function activityLoader(id, actions) {
     if (!data.activity.length) {
       recent.append(element('p', n && kind ? 'No work recorded yet.' : 'No activity recorded yet.', 'muted'));
     }
-    return $('#timeline');
+    return $('#recent-timeline');
   });
   const refresh = () => load($('input[name=recent]:checked').value);
   for (const radio of document.querySelectorAll('input[name=recent]')) {

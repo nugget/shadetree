@@ -164,7 +164,7 @@ export function captureActions(user, preferences, {vehicle, choices, suggested})
   if (!$('#fillup')) fillupAction(user, vehicle);
   // These pages bind the same controls to their own editors and refreshes.
   if ($('#post-update, #upload')) return;
-  if (!$('#refresh-activity')) {
+  if (!$('#primary-lamps')) {
     const choose = vehicle ? null : proceed => chooseVehicle('Record measurement', proceed);
     measurementEditor(vehicle, {preferences, choose});
   }

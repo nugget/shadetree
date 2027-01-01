@@ -16,6 +16,33 @@ export const timestamp = value => value ? fullTime.format(new Date(value)) : '';
 export const browserZone = () => date().resolvedOptions().timeZone;
 export const timeZones = () => Intl.supportedValuesOf?.('timeZone') || [];
 
+// Keep the garage name separate. Each shorter description drops a whole
+// field, even when the model or trim contains several words.
+export function vehicleDescriptions(vehicle) {
+  const clean = value => String(value ?? '').trim().replace(/\s+/g, ' ');
+  const name = clean(vehicle.display_name).toLowerCase();
+  const year = clean(vehicle.model_year);
+  const make = clean(vehicle.make);
+  const model = clean(vehicle.model);
+  const trim = clean(vehicle.trim);
+  const code = clean(vehicle.generation_code);
+  const join = (...parts) => parts.filter(Boolean).join(' ');
+  const base = join(year, make, model);
+  const full = join(base, trim);
+  // Imported garage names and model fields may already include the code.
+  const containsCode = text => (' ' + text.toLowerCase() + ' ').includes(' ' + code.toLowerCase() + ' ');
+  const choices = [full, base, join(make, model), model];
+  if (code && !containsCode(name) && !containsCode(full)) {
+    choices.unshift(full ? full + ' · ' + code : code);
+  }
+  const descriptions = new Set();
+  for (const text of choices) {
+    if (text.toLowerCase() === name) break;
+    if (text) descriptions.add(text);
+  }
+  return [...descriptions];
+}
+
 export function monthHeading(value, filed) {
   return value ? (filed ? localMonth : sourceMonth).format(new Date(value)) : 'Undated';
 }

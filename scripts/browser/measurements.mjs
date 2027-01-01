@@ -87,6 +87,7 @@ async function interruptedSave(suffix) {
 }
 
 async function vehicleReadings() {
+  await click('#logbook-link');
   await click('#write');
   await fill('#note textarea', 'Keep this draft');
   await evaluate(interceptOnce('/api/v1/metrics'));
@@ -102,8 +103,12 @@ async function vehicleReadings() {
   await checkPage('vehicle odometer');
   await interruptedSave('/odometer-readings');
   await text('#meter', '12,345.6 mi');
+  await visible('#logbook-link[aria-current=page]');
+  await visible('#note textarea');
   if (await evaluate(selector('#note textarea') + '.value !== "Keep this draft"')) throw new Error('Measurement erased a note');
+  await fill('#note textarea', '');
   await click('#write');
+  await click('#vehicle');
 }
 
 async function fourWheels(name) {
@@ -134,8 +139,8 @@ async function pressureCheck() {
     await input('[name=rear_tire_pressure]', '36');
     await input('[name=tire_pressure_source]', 'Door jamb label · normal load');
     await click('#vehicle-editor .primary');
-    await visible('#edit-vehicle');
-    await click('#configuration-link');
+    await visible('#meter[href]');
+    await click('#details-link');
     await text('#subject', 'Recommended cold tire pressures');
     await text('#subject', '32 psi');
     await text('#subject', '36 psi');
@@ -295,7 +300,7 @@ async function brakeFluid() {
   await click('#save-measurement');
   await text('#measurement-saved', 'Brake fluid copper');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
-    const path = 'work-records/' + location.pathname.split('/').pop();
+    const path = 'work-records/' + location.pathname.split('/')[3];
     const {data: {metrics}} = await read('metrics');
     const {data: {measurement_sets}} = await read(path + '/measurement-sets');
     const results = measurement_sets.flatMap(set => set.readings);
@@ -309,7 +314,8 @@ async function brakeFluid() {
 
 async function jobReadings() {
   await evaluate(`import('/app/shell.js').then(({creator}) => creator('services')({name: 'Rotor inspection'}))`);
-  await click('[data-key=work]');
+  await click('#primary-lamps [data-key=work]');
+  await visible('#primary-lamps [data-key=work][aria-current=page]');
   await click('#subject a.activity-row:last-child');
   await text('#work-state', 'Complete');
   await text('#work-measurements', 'Particles');
@@ -400,7 +406,7 @@ async function jobReadings() {
   await text('#work-measurements', 'Test count');
   await text('#work-measurements', '9007199254740993.00 particles');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
-    const path = 'work-records/' + location.pathname.split('/').pop();
+    const path = 'work-records/' + location.pathname.split('/')[3];
     const {data: job} = await read(path);
     const intake = (await read('odometer-readings/' + job.odometer_in_id)).data;
     const {data: {metrics}} = await read('metrics');
@@ -418,7 +424,7 @@ async function jobReadings() {
 
 async function correctPadCheck() {
   const sets = () => evaluate(`import('/app/activity.js').then(async ({measurementData}) => {
-    const path = 'work-records/' + location.pathname.split('/').pop() + '/measurement-sets';
+    const path = 'work-records/' + location.pathname.split('/')[3] + '/measurement-sets';
     return (await measurementData(path)).measurement_sets;
   })`);
   const before = await sets();
@@ -468,7 +474,7 @@ async function correctPadCheck() {
 
 async function correctReading() {
   const path = await evaluate(`import('/app/shell.js').then(async ({read, request}) => {
-    const job = (await read('work-records/' + location.pathname.split('/').pop())).data;
+    const job = (await read('work-records/' + location.pathname.split('/')[3])).data;
     const path = 'odometer-readings/' + job.odometer_in_id;
     const {data, version} = await read(path);
     await request(path, {method: 'PUT', version, value: {...data, reading: 12300.5,
@@ -562,7 +568,7 @@ async function recordDEF() {
 
 async function checkDEFHistory(opened) {
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
-    const path = 'vehicles/' + location.pathname.split('/').pop();
+    const path = 'vehicles/' + location.pathname.split('/')[3];
     const {data: {measurement_sets}} = await read(path + '/measurement-sets');
     const reports = measurement_sets.filter(s => s.readings.some(r => r.def_report));
     const first = reports.find(s => s.readings.some(r => r.def_report === 'empty' && r.value === 500));
@@ -581,7 +587,7 @@ async function checkDEFHistory(opened) {
 }
 
 async function defWarning() {
-  const lamp = 'a.lamp[data-key=def][href="#lamp=def"]';
+  const lamp = 'a.lamp[data-key=def][href$="/def"]';
   const active = lamp + '[data-state=open][aria-current=page]';
   const job = await evaluate('location.href');
   await click('#vehicle-link');
@@ -613,7 +619,8 @@ async function defWarning() {
   await text('#subject', '13,000 mi');
   await checkPage('DEF limit during Look ahead on phone');
   await click('#end-projection');
-  await text('#projection-point', '12,620 mi');
+  await text('#projection-point', 'Today · ');
+  await text('#meter', '12,620 mi');
   await visible(active);
 
   await click('#record-def');
@@ -667,7 +674,7 @@ async function defWarning() {
   await click('#save-measurement');
   await text('#measurement-saved', 'Measurement corrected.');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
-    const path = 'work-records/' + location.pathname.split('/').pop();
+    const path = 'work-records/' + location.pathname.split('/')[3];
     const {data: {measurement_sets}} = await read(path + '/measurement-sets');
     const report = measurement_sets.find(set => set.readings.some(r => r.def_report === 'restriction'));
     const {data: meter} = await read('odometer-readings/' + report.odometer_reading_id);

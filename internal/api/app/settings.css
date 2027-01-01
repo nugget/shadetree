@@ -28,7 +28,6 @@
   }
   .vehicle-preview { margin-top: var(--space); border-top: 1px solid var(--line); padding-top: var(--space); }
   .vehicle-preview h3 { color: var(--quiet); font-size: var(--small); margin-bottom: var(--gap); }
-  .vehicle-preview .thumb + span { flex: 1; }
   .vehicle-preview small { margin-top: .25rem; }
 
   /* The active link covers one pixel of the pane border. Two quarter circles
@@ -101,8 +100,8 @@
     height: 1px; background: var(--row-divider);
   }
   .position { flex: 0 0 1.125rem; text-align: right; }
-  .order-row .thumb + span { flex: 1; font-size: var(--small); }
-  .order-row :is(strong, small) { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .order-row .vehicle-name { font-size: var(--small); }
+  .order-row strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .order-row small { font-size: var(--meta-size); margin-top: .1rem; }
   .handle {
     flex: none; width: var(--touch); height: var(--touch); padding: 0; display: grid; place-items: center;

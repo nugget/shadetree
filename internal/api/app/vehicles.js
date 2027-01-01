@@ -1,6 +1,7 @@
 import {captureActions} from './capture.js';
 import {sortVehicles} from './vehicle-order.js';
-import {quantity} from './format.js';
+import {quantity, vehicleDescriptions} from './format.js';
+import {adaptiveText, clearAdaptiveText} from './adaptive-text.js';
 import {
   $, displayImage, element, Notice, read, rememberContext, rememberedContext, report, request, start
 } from './shell.js';
@@ -41,34 +42,32 @@ function vehicleColor(target, color) {
   target.style.setProperty('--vehicle-color', color || '');
 }
 
-export function vehicleModel(vehicle) {
-  const model = [vehicle.model_year, vehicle.make, vehicle.model, vehicle.trim].filter(Boolean).join(' ');
-  const code = vehicle.generation_code?.trim();
-  // A garage name imported from a trip log can already contain the generation.
-  const words = ((vehicle.display_name || '') + ' ' + model).toLowerCase().split(/\s+/);
-  return code && !words.includes(code.toLowerCase()) ? [model, code].filter(Boolean).join(' · ') : model;
+export function showModel(target, vehicle) {
+  target.classList.add('model-description');
+  adaptiveText(target, vehicleDescriptions(vehicle));
 }
 
 export function vehicleBanner(vehicle) {
   const banner = $('.fascia');
   vehicleColor(banner, vehicle.display_color);
   banner.append(thumbnail(vehicle, ''));
-  $('#model').textContent = vehicleModel(vehicle);
+  showModel($('#model'), vehicle);
 }
 
-export function describeVehicle(target, vehicle) {
+export function describeVehicle(target, vehicle, status) {
   vehicleColor(target, vehicle.display_color);
-  const text = element('span');
-  text.append(element('strong', vehicle.display_name),
-    element('small', vehicleModel(vehicle)));
+  const text = element('span', null, 'vehicle-name');
+  const description = element('small', status);
+  text.append(element('strong', vehicle.display_name), description);
   target.append(thumbnail(vehicle), text);
+  if (!status) showModel(description, vehicle);
 }
 
-function vehicleLink(vehicle, user, className) {
+function vehicleLink(vehicle, user, className, status) {
   const historyKey = 'shadetree.recent.' + user.id;
   const link = element('a', null, className);
   link.href = '/app/vehicle/' + vehicle.id;
-  describeVehicle(link, vehicle);
+  describeVehicle(link, vehicle, status);
   link.onclick = () => {
     try {
       // Opening a vehicle in a new tab leaves this dashboard alive.
@@ -100,6 +99,7 @@ const images = new IntersectionObserver(entries => {
 
 function links(container, list, user, className) {
   for (const thumb of container.querySelectorAll('[data-media]')) images.unobserve(thumb);
+  clearAdaptiveText(container);
   const rows = new Map(list.map(v => [v.id, vehicleLink(v, user, className)]));
   container.replaceChildren(...rows.values());
   return rows;
@@ -122,8 +122,7 @@ function picker(user, preferences, list, current, confirmed = false) {
     $('#context').textContent = current.display_name;
     selected = rows.get(current.id);
     if (!selected) {
-      selected = vehicleLink(current, user);
-      selected.querySelector('small').textContent = 'Retired';
+      selected = vehicleLink(current, user, null, 'Retired');
       choices.prepend(selected);
     }
   }

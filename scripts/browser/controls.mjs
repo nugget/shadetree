@@ -12,21 +12,21 @@ export async function checkFillupTarget(expected) {
   if (target !== expected) throw new Error('Expected Fillup to target ' + expected + ', got ' + target);
 }
 
-export async function checkPanelRows(expected) {
+export async function checkPanelRows(expected, selector = '#lamps') {
   await until(`(() => {
-    const panel = document.querySelector('#lamps').getBoundingClientRect();
-    const lamps = [...document.querySelectorAll('.lamp')];
+    const panel = document.querySelector('${selector}');
+    const lamps = [...panel.children];
     const iconTop = lamp => lamp.querySelector('.icon, .custom-symbol').getBoundingClientRect().top;
     const rows = [...Map.groupBy(lamps, iconTop).values()];
-    const centered = row => {
-      const left = row[0].getBoundingClientRect().left - panel.left;
-      const right = panel.right - row.at(-1).getBoundingClientRect().right;
-      return Math.abs(left - right) < 1;
+    const bounds = panel.getBoundingClientRect();
+    const width = bounds.width / ${expected[0]};
+    const aligned = (lamp, column) => {
+      const rect = lamp.getBoundingClientRect();
+      return Math.abs(rect.left - bounds.left - column * width) < 1 && Math.abs(rect.width - width) < 1 &&
+        rect.width >= 44 && rect.height >= 44 && lamp.scrollWidth <= lamp.clientWidth;
     };
-    return panel.width > 0 && rows.map(row => row.length).join() === '${expected.join()}' &&
-      rows.every(centered) && lamps.every(lamp => lamp.scrollWidth <= lamp.clientWidth &&
-        Math.abs(lamp.offsetWidth - lamps[0].offsetWidth) <= 1);
-  })()`, 'balanced lamp rows of ' + expected.join(', '));
+    return rows.map(row => row.length).join() === '${expected.join()}' && rows.every(row => row.every(aligned));
+  })()`, selector + ' aligned lamp rows of ' + expected.join(', '));
 }
 
 export async function checkEdge() {

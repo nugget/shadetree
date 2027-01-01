@@ -5518,7 +5518,13 @@
             "multipleOf": 0.0001,
             "type": "number"
           },
+          "fuel_records": {
+            "description": "Fuel fills included in records for this row. Sum across all rows for the vehicle's fill count. The row without a currency counts fills missing a cost or currency.",
+            "minimum": 0,
+            "type": "integer"
+          },
           "fuel_total": {
+            "description": "Total cost of fuel fills in this currency. Omitted when the row contains no priced fills.",
             "minimum": 0,
             "multipleOf": 0.0001,
             "type": "number"
@@ -5544,7 +5550,8 @@
           }
         },
         "required": [
-          "records"
+          "records",
+          "fuel_records"
         ],
         "type": "object"
       },
@@ -8207,6 +8214,11 @@
             "multipleOf": 0.0001,
             "type": "number"
           },
+          "in_progress_work_count": {
+            "description": "Open visits with a start date. These also count toward open_work_count.",
+            "minimum": 0,
+            "type": "integer"
+          },
           "last_work_on": {
             "format": "date",
             "type": "string"
@@ -8220,10 +8232,12 @@
             "type": "string"
           },
           "open_work_count": {
+            "description": "Visits without a completion date, including pending visits.",
             "minimum": 0,
             "type": "integer"
           },
           "open_work_id": {
+            "description": "Most recently filed open visit, which may still be pending.",
             "format": "uuid",
             "type": "string"
           },
@@ -8276,6 +8290,7 @@
         "required": [
           "as_of",
           "open_work_count",
+          "in_progress_work_count",
           "squawks"
         ],
         "type": "object"
@@ -25755,7 +25770,7 @@
           "Vehicles"
         ],
         "summary": "Read the current vehicle state and active squawks",
-        "description": "Current odometer when unambiguous, latest diesel exhaust fluid report including refills and clearances, latest completed work date, registration coverage and open squawks including closed reports with unreleased holds. A renewal deadline includes the term's remind_on or, if absent, the workshop's registration_warning_days when configured.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "description": "Current odometer when unambiguous, latest diesel exhaust fluid report including refills and clearances, latest completed work date, registration coverage and open squawks including closed reports with unreleased holds. The overview counts all open visits and separately counts those already started. A renewal deadline includes the term's remind_on or, if absent, the workshop's registration_warning_days when configured.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
         "x-shadetree-minimum-role": "guest",
         "parameters": [
           {
@@ -25796,12 +25811,14 @@
                     {
                       "currency": "USD",
                       "records": 2,
+                      "fuel_records": 1,
                       "recorded_total": 105.25,
                       "fuel_total": 36.25,
                       "work_total": 69
                     },
                     {
-                      "records": 1
+                      "records": 1,
+                      "fuel_records": 1
                     }
                   ],
                   "last_work_on": "2026-01-03",
@@ -25810,7 +25827,10 @@
                   "renew_by": "2026-02-28",
                   "registration_warning_days": 30,
                   "squawks": [],
-                  "open_work_count": 0
+                  "open_work_count": 2,
+                  "in_progress_work_count": 1,
+                  "open_work_id": "01947b6a-cb00-7000-8000-000000000032",
+                  "open_work_summary": "Inspect steering wheel vibration"
                 }
               }
             }

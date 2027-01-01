@@ -2,9 +2,9 @@ import {activityRow, originalLinks} from './activity.js';
 import {fitment} from './wheels.js';
 import {calendar, meter, monthHeading, quantity, sourceInstant} from './format.js';
 import {defDescription} from './indicators.js';
-import {field, pagedList} from './records.js';
+import {copyText, field, pagedList} from './records.js';
 import {relatedServices} from './related-services.js';
-import {element, Notice, read, sectionLoader} from './shell.js';
+import {$, element, Notice, read, sectionLoader} from './shell.js';
 
 const join = (...values) => values.filter(Boolean).join(' · ');
 
@@ -36,24 +36,41 @@ function recent(container, id, kind, label) {
     })();
 }
 
-function configuration(container, id) {
+function identifier(list, label, value) {
+  const content = field(list, label, value);
+  if (!content) return;
+  content.parentElement.className = 'identifier';
+  const text = element('span', value);
+  const button = element('button', null, 'quiet-action copy-identifier');
+  button.title = 'Copy ' + label;
+  button.setAttribute('aria-label', button.title);
+  button.append($('#copy-identifier').content.cloneNode(true));
+  content.replaceChildren(text, button);
+  copyText(button, statusLine(content), text, label + ' copied.', 'Copy the selected text manually.');
+}
+
+function details(container, id) {
   const cards = element('div', null, 'fields');
   cards.tabIndex = -1;
   container.append(cards);
-  sectionLoader(statusLine(container), 'vehicle configuration', () => read('vehicles/' + id), ({data: v}) => {
-    function group(title, fields) {
+  sectionLoader(statusLine(container), 'vehicle details', () => read('vehicles/' + id), ({data: v}) => {
+    function group(title, fields, render = field) {
       const card = element('section', null, 'stack');
       const list = element('dl', null, 'record-fields');
-      for (const [label, value] of fields) field(list, label, value);
+      for (const [label, value] of fields) render(list, label, value);
       if (!list.childElementCount) return;
       card.append(element('h3', title), list);
       cards.append(card);
     }
     const build = v.build_month ?
       monthHeading(String(v.build_year).padStart(4, '0') + '-' + String(v.build_month).padStart(2, '0') + '-01') : v.build_year;
+    group('Identifiers', [
+      ['VIN', v.vin], ['Plate', v.plate], ['Manufacturer serial', v.manufacturer_serial],
+      ['Original engine serial', v.engine_serial], ['Original transmission serial', v.transmission_serial]
+    ], identifier);
     group('Vehicle', [
-      ['Type', v.vehicle_type], ['VIN', v.vin], ['Serial', v.manufacturer_serial], ['Plate', v.plate],
-      ['Odometer unit', v.odometer_unit], ['In service', v.first_in_service_on && calendar(v.first_in_service_on)],
+      ['Type', v.vehicle_type], ['Odometer unit', v.odometer_unit],
+      ['In service', v.first_in_service_on && calendar(v.first_in_service_on)],
       ['Acquired', v.acquired_on && calendar(v.acquired_on)], ['Retired', v.retired_on && calendar(v.retired_on)],
       ['Notes', v.notes]
     ]);
@@ -70,9 +87,9 @@ function configuration(container, id) {
       ['Source', v.tire_pressure_source]
     ]);
     group('Factory powertrain', [
-      ['Engine', join(v.engine, v.engine_code)], ['Engine serial', v.engine_serial],
+      ['Engine', join(v.engine, v.engine_code)],
       ['Displacement', quantity(v.displacement_cc, 'cm³')], ['Fuel', v.fuel_type],
-      ['Transmission', join(v.transmission, v.transmission_code)], ['Transmission serial', v.transmission_serial],
+      ['Transmission', join(v.transmission, v.transmission_code)],
       ['Drive', v.drive_type], ['Axle', v.axle_code]
     ]);
     if (!cards.childElementCount) cards.append(element('p', 'No specifications recorded yet.', 'muted'));
@@ -140,8 +157,8 @@ export function instrument(container, vehicle, view, selection, editor, measure)
   const body = element('div', null, 'stack timeline-page');
   container.append(body);
   if (selection.report) return defPanel(body, id, selection.report, measure);
-  if (selection.key === 'configuration') {
-    configuration(body, id);
+  if (selection.key === 'details') {
+    details(body, id);
     fitment(body, vehicle, view.unit || vehicle.odometer_unit || 'mi', true);
     return;
   }

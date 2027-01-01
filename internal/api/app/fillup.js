@@ -100,8 +100,9 @@ function fillupOrigin(vehicle) {
   const params = new URLSearchParams(location.hash.slice(1));
   const from = location.hash ? params.get('from') || params.get('tab') : history.state?.fillupFrom;
   const page = from?.split(/[?#]/, 1)[0];
-  // Accept only local workshop pages. A fillup cannot return to itself.
-  const local = page === '/' || (/^\/app\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(page) && !page.endsWith('/fuel/new'));
+  // Named lamps can contain underscores and percent-encoded UTF-8.
+  // Allow only local paths without encoded separators or dot segments.
+  const local = page === '/' || (/^\/app(?:\/(?:[a-z0-9_-]|%[89a-fA-F][a-fA-F0-9])+)+$/.test(page) && !page.endsWith('/fuel/new'));
   const dest = local ? from : vehicle;
   const separate = local && (location.hash ? params.has('tab') : history.state?.fillupTab);
   if (location.hash) history.replaceState({fillupFrom: dest, fillupTab: separate}, '', location.pathname);

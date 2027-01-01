@@ -31,6 +31,14 @@ export async function checkPanelRows(expected, selector = '#lamps') {
 
 export async function checkEdge() {
   await visible('#switcher');
+  if (!await evaluate(`(() => {
+    const box = css => document.querySelector(css).getBoundingClientRect();
+    const picker = box('#switcher :is(.mark, .thumb)');
+    const avatar = box('#avatar .avatar');
+    const inset = document.documentElement.clientWidth - avatar.right;
+    return inset > 0 && Math.abs(picker.left - inset) < 1 && picker.width === avatar.width &&
+      picker.height === avatar.height && box('#avatar').width >= 44;
+  })()`)) throw new Error('Header thumbnails differ in size or edge spacing at ' + await evaluate('innerWidth'));
   if (!await evaluate(`Math.abs(document.querySelector('.toolbar .brand').getBoundingClientRect().x * 2 +
       document.querySelector('.toolbar .brand').offsetWidth - document.documentElement.clientWidth) < 2`)) {
     throw new Error('Workshop name is off center');

@@ -465,7 +465,8 @@ defaults. `components` supplies classes such as `.stack`, `.fields`, `.panel`,
 equal column. Apply `.icon` to individual SVG icons so charts keep their
 own dimensions. The `views` layer positions these pieces on each page.
 The header, vehicle picker and settings each keep their layout rules there.
-The vehicle picker and profile buttons reach the screen edges. Each open
+The vehicle picker and profile buttons reach the screen edges. Their
+images share a size and sit equally far from opposite edges. Each open
 menu shares its outside edge with the button's visible outline. The picker
 aligns its images and labels with the current selection in the header.
 When the vehicle list overflows, the picker shows part of the next row

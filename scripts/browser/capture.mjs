@@ -10,8 +10,10 @@ async function labels() {
   await touch('touchStart', '#lamp-format');
   await touch('touchEnd');
   await visible('#take-photo .control-label');
-  for (const width of [320, 375, 832, 833, 992, 993, 1280]) {
-    await call('Emulation.setDeviceMetricsOverride', {width, height: 820, deviceScaleFactor: 1, mobile: width < 500});
+  for (const width of [320, 352, 353, 375, 672, 673, 832, 833, 992, 993, 1280]) {
+    // Keep the desktop scrollbar out of the right-edge hit test.
+    const mobile = width < 500;
+    await call('Emulation.setDeviceMetricsOverride', {width, height: mobile ? 820 : 1080, deviceScaleFactor: 1, mobile});
     await checkEdge();
     if (!await evaluate(`[...document.querySelectorAll('.capture > *, .label-toggle')].every(control => {
       const rect = control.getBoundingClientRect();

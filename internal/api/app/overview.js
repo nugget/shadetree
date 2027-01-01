@@ -1,7 +1,8 @@
 import {calendar, count, meter, money, quantity} from './format.js';
 import {$, element, read, sectionLoader} from './shell.js';
 import {activityRow, disclosure, total} from './activity.js';
-import {hasHold, recentGroups, symbol} from './indicators.js';
+import {hasHold, recentGroups} from './indicators.js';
+import {symbol} from './lamp-panel.js';
 
 function stat(target, label, value, detail, href) {
   const box = $(target);

@@ -1,20 +1,23 @@
-// Lamp selection groups services for display only. Credits and thresholds
-// always come from the schedule, even when two services share a symbol.
-export const labels = {
-  oil: 'Oil', brakes: 'Brakes', tires: 'Wheels', battery: 'Battery', coolant: 'Coolant', air_filter: 'Air filter'
+import {calendar} from './format.js';
+
+const vehicleLink = slug => ({slug, href: '#lamp=' + encodeURIComponent(slug)});
+const squawk = {key: 'squawk', label: 'Squawks'};
+export const wheelsLamp = {
+  key: 'tires', label: 'Wheels', ...vehicleLink('wheels'), heading: 'Wheels and Tires',
+  equipment: 'inventory', history: {kind: 'wheels', label: 'Wheel changes'}
 };
 
-export function symbol(key, png) {
-  if (png) {
-    const mask = document.createElement('span');
-    mask.className = 'custom-symbol';
-    mask.style.maskImage = 'url("data:image/png;base64,' + png + '")';
-    mask.setAttribute('aria-hidden', 'true');
-    return mask;
-  }
-  const icons = document.querySelector('#dashboard-icons').content;
-  return icons.querySelector('[data-symbol="' + key + '"]').cloneNode(true);
-}
+// Lamp selection groups services for display only. Credits and thresholds
+// always come from the schedule, even when two services share a symbol.
+const serviceLamps = [
+  {key: 'oil', label: 'Oil'},
+  {key: 'brakes', label: 'Brakes'},
+  wheelsLamp,
+  {key: 'battery', label: 'Battery'},
+  {key: 'coolant', label: 'Coolant'},
+  {key: 'air_filter', label: 'Air filter'}
+];
+export const labels = Object.fromEntries(serviceLamps.map(item => [item.key, item.label]));
 
 export const indicator = rule => rule.indicator_png ? rule.service_id : rule.indicator || 'service';
 export const due = state => state === 'due' || state === 'overdue';
@@ -40,26 +43,65 @@ export function sameReminders(current, projected) {
   });
 }
 
+export const stateLabels = {
+  due: 'Due now', future: 'Coming due', unknown: 'Incomplete history', upcoming: 'Upcoming',
+  unset: 'No active reminder', hold: 'Driving restriction', open: 'Open', idle: 'None open'
+};
+const join = (...parts) => parts.filter(Boolean).join(' · ');
+
+function registrationLabel(lamp) {
+  if (!lamp.renewBy) return lamp.state === 'unknown' ? 'Renewal date unknown' : 'No renewal date';
+  const date = calendar(lamp.renewBy);
+  if (lamp.status === 'overdue') return 'Overdue · Due ' + date;
+  if (lamp.status === 'due') return 'Due today · ' + date;
+  if (coming(lamp)) return 'Coming due · ' + date;
+  if (lamp.state === 'future') return 'Upcoming reminder · Renew by ' + date;
+  return join(lamp.state === 'soon' && 'Due soon', 'Renew by ' + date);
+}
+
+// Status describes the records at each point in time. State is what the
+// driver sees. An existing warning stays lit when looking ahead.
+function lamp(definition, status, projected_status = status) {
+  const state = due(status) ? 'due' : status === 'soon' ? 'soon' :
+    due(projected_status) || projected_status === 'soon' ? 'future' : projected_status;
+  const mark = state === 'future' ? '+' : state === 'unknown' ? '?' : '';
+  const explanation = state === 'unknown' && status !== 'unknown' ? 'Check history at projection' : stateLabels[state];
+  return {icon: definition.key, ...definition, status, projected_status, state, mark,
+    title: join(definition.label, explanation)};
+}
+
+// A linked visit can include closed reports. An unreleased hold outranks
+// every other report, including those on later pages.
+export function squawkState(reports, previous = 'idle') {
+  if (previous === 'hold' || reports.some(hasHold)) return 'hold';
+  return previous === 'open' || reports.some(item => !item.closed) ? 'open' : 'idle';
+}
+
+export function workLamps(squawkStatus) {
+  return [
+    lamp({key: 'job', icon: 'work', label: 'This job', controls: 'job'}),
+    lamp({key: 'journal', label: 'Activity', controls: 'activity'}),
+    lamp({key: 'photos', label: 'Photos & files', controls: 'photos'}),
+    lamp({key: 'odometer', label: 'Measurements', controls: 'odometer'}),
+    lamp({...squawk, controls: 'squawk'}, squawkStatus === 'idle' ? undefined : squawkStatus)
+  ];
+}
+
 // Use the confirmed renewal deadline even when a sticker leaves today's
 // coverage uncertain. ISO calendar days compare independently of browser time.
 export function registrationLamp(view, projectedOn) {
-  const lamp = {key: 'registration', label: 'Registration', renewBy: view.renew_by};
-  if (!view.renew_by) {
-    lamp.state = view.coverage_status === 'unknown' ? 'unknown' : 'unset';
-    return lamp;
-  }
   const deadline = Date.parse(view.renew_by);
   const warning = view.remind_on ? Date.parse(view.remind_on) :
     deadline - (view.registration_warning_days ?? 30) * 86400000;
   function status(day) {
+    if (!view.renew_by) return view.coverage_status === 'unknown' ? 'unknown' : 'unset';
     if (day >= view.renew_by) return day === view.renew_by ? 'due' : 'overdue';
     return Date.parse(day) >= warning ? 'soon' : 'upcoming';
   }
-  lamp.status = status(view.as_of);
-  lamp.projected_status = status(projectedOn ?? view.as_of);
-  lamp.state = due(lamp.status) ? 'due' : lamp.status === 'soon' ? 'soon' :
-    lamp.projected_status !== lamp.status ? 'future' : 'upcoming';
-  return lamp;
+  const plate = lamp({key: 'registration', label: 'Registration', renewBy: view.renew_by,
+    history: {kind: 'registration', label: 'Registration terms'}}, status(view.as_of), status(projectedOn ?? view.as_of));
+  plate.title = join('Vehicle registration', registrationLabel(plate));
+  return plate;
 }
 
 // A custom lamp keeps its service ID for credits. Only its link uses the
@@ -69,7 +111,7 @@ function nameLampLinks(panel) {
   const custom = new Map();
   for (const lamp of panel) {
     if (!lamp.png) {
-      lamp.slug = lamp.key === 'tires' ? 'wheels' : lamp.key;
+      if (!lamp.slug) Object.assign(lamp, vehicleLink(lamp.key));
       reserved.add(lamp.slug);
       continue;
     }
@@ -83,31 +125,62 @@ function nameLampLinks(panel) {
   for (const [slug, matches] of custom) {
     const numbered = matches.length > 1 || reserved.has(slug);
     matches.sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
-    matches.forEach((lamp, i) => { lamp.slug = numbered ? slug + '-' + (i + 1) : slug; });
+    matches.forEach((lamp, i) => Object.assign(lamp, vehicleLink(numbered ? slug + '-' + (i + 1) : slug)));
   }
 }
 
-export function lamps(rules, overview, projectedOn) {
-  const groups = new Map(Object.entries(labels).map(([key, label]) => [key, {key, label, rules: []}]));
-  for (const rule of rules) {
+function serviceStatus(rules, projected = false) {
+  if (!rules.length) return 'unset';
+  if (rules.some(rule => due(rule.status) || (projected && coming(rule)))) return 'due';
+  if (rules.some(rule => missingHistory(rule) || (projected && rule.projected_history_gap))) return 'unknown';
+  return 'upcoming';
+}
+
+function serviceLamp(group) {
+  return lamp({...group, controls: 'reminders'}, serviceStatus(group.rules), serviceStatus(group.rules, true));
+}
+
+// Before the reminder request completes, the other instruments and known
+// destinations still work. An empty response confirms there are no rules.
+export function vehicleInstruments(overview, {reminders, projected_on} = {}) {
+  const groups = new Map(serviceLamps.map(item => [item.key, {...item, rules: []}]));
+  for (const rule of reminders || []) {
     const key = indicator(rule);
     if (!groups.has(key)) {
       groups.set(key, {key, label: rule.indicator_png ? rule.service_name : 'Service', png: rule.indicator_png, rules: []});
     }
     groups.get(key).rules.push(rule);
   }
-  const result = [...groups.values()];
-  for (const lamp of result) {
-    const rows = lamp.rules;
-    lamp.state = rows.some(r => due(r.status)) ? 'due' : rows.some(coming) ? 'future' :
-      rows.some(r => missingHistory(r) || r.projected_history_gap) ? 'unknown' : rows.length ? 'upcoming' : 'unset';
+  const plate = registrationLamp(overview, projected_on);
+  const work = lamp({key: 'work', label: 'Work', history: {kind: 'work', label: 'Recent visits'}},
+    overview.open_work_count ? 'open' : 'idle');
+  const squawks = lamp({...squawk, history: {kind: 'squawk', label: 'Report history'}},
+    squawkState(overview.squawks));
+  squawks.title = join(squawks.title, squawks.state === 'idle' ? 'View history' : 'Show active squawks');
+  if (squawks.state !== 'idle') squawks.controls = 'active-squawks';
+  const lamps = [...groups.values()].map(serviceLamp);
+  lamps.push(plate, work, squawks);
+  nameLampLinks(lamps);
+  return {lamps, work, squawks, reminders, outlook: reminders && projectionSummary(reminders, plate)};
+}
+
+// A shared symbol may be lit already when a second service comes due.
+// Preserve the individual schedules and their ordering in the summary.
+function projectionSummary(reminders, plate) {
+  const names = reminders.filter(coming).map(r => r.service_name);
+  const gaps = reminders.filter(r => r.projected_history_gap).map(r => r.service_name);
+  const renewal = plate.renewBy && calendar(plate.renewBy);
+  let reminder;
+  if (coming(plate)) names.push('Registration (' + renewal + ')');
+  else if (plate.state === 'future') reminder = 'Registration reminder · Renew by ' + renewal;
+  else if (!reminders.length && renewal) {
+    reminder = plate.status === 'overdue' ? 'Registration overdue · ' + renewal : 'Registration due ' + renewal;
   }
-  result.push(registrationLamp(overview, projectedOn));
-  result.push({key: 'work', label: 'Work', state: overview.open_work_count ? 'open' : 'idle'});
-  const state = overview.squawks.some(hasHold) ? 'hold' : overview.squawks.length ? 'open' : 'idle';
-  result.push({key: 'squawk', label: 'Squawks', state});
-  nameLampLinks(result);
-  return result;
+  let deadlines;
+  if (names.length) deadlines = 'Newly due · ' + names.join(', ');
+  else if (reminders.length && !reminder && !gaps.length) deadlines = 'No additional deadlines reached';
+  return join(deadlines, reminder, gaps.length && 'Check history · ' + gaps.join(', '),
+    !reminders.length && 'No active service reminders');
 }
 
 // Group only consecutive fillups on the loaded page. The timeline retains

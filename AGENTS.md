@@ -365,7 +365,10 @@ commit messages, pull requests, issues, and release notes.
   Keep the header picker a single button, including the vehicle name.
   Link the vehicle name in the banner to the overview and lamps to their
   own views. Use service names for custom lamp links and service IDs for
-  their credit queries.
+  their credit queries. Define lamps, warning precedence, destinations and
+  Look ahead summaries in `app/indicators.js`. Render and select lamps in
+  `app/lamp-panel.js`. Derive squawk warnings from the vehicle's active
+  queue or the job's loaded reports. Never read warning state from the DOM.
   Keep service reminder rows in lamp views and **All services**.
   Load the vehicle's attachment list only when **Files** is open.
   Group completed work by the current symbol. Compare historical intervals

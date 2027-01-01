@@ -6,7 +6,6 @@ import {calendar, money, sourceInstant} from './format.js';
 import {$, canEdit, element, Notice, pageSignal, read, start} from './shell.js';
 import {selectedVehicle} from './vehicles.js';
 import {directory, measurementData, readingResult, recordReference, wheelPositions} from './activity.js';
-import {hasHold} from './indicators.js';
 import {squawk} from './overview.js';
 import {fileLink, fileThumbnails} from './media.js';
 
@@ -101,7 +100,7 @@ async function mounting(pair, vehicle) {
 
 // Keep failures and pagination local to each collection. A missing preview
 // or unavailable directory must not block access to the rest of the visit.
-function collection(target, route, key, render, job) {
+function collection(target, route, key, render, job, onPage) {
   const list = $(target);
   const section = list.parentElement;
   const empty = {attachments: 'No files attached.', measurement_sets: 'No other readings recorded.', squawks: 'No linked squawks.'}[key];
@@ -126,12 +125,8 @@ function collection(target, route, key, render, job) {
     },
     empty,
     ...(key === 'attachments' && fileThumbnails),
-    rendered(data, hasRows) {
-      if (key === 'squawks') {
-        const lamp = $('#lamps [data-key=squawk]');
-        if (data.squawks.some(hasHold)) lamp.dataset.state = 'hold';
-        else if (lamp.dataset.state !== 'hold' && data.squawks.some(item => !item.closed)) lamp.dataset.state = 'open';
-      }
+    rendered(data, hasRows, offset) {
+      onPage?.(data[key], offset);
       if (!empty) section.hidden = !hasRows;
       if (section.hidden) return $('#work-title');
     },
@@ -162,11 +157,12 @@ start(async (user, preferences, crew) => {
     return row;
   });
   const measurements = collection('#work-measurements', 'measurement-sets', 'measurement_sets', observation, job);
+  const sections = workHeader(vehicle, user.role, id, record, () => { measurements(); activity(); });
   if (outcomes.size) {
     collection('#work-squawks', 'squawks', 'squawks', item => {
       if (!outcomes.has(item.id)) throw new Notice('The linked squawks changed. Reload the visit.');
       return squawk(item, vehicle.id, outcomes.get(item.id));
-    }, job);
+    }, job, sections.showSquawks);
   } else {
     $('#work-squawks').append(element('p', 'No linked squawks.', 'muted'));
   }
@@ -174,7 +170,6 @@ start(async (user, preferences, crew) => {
     collection('#work-changes', 'wheel-changes', 'wheel_changes', wheelChange, job);
     collection('#work-mountings', 'tire-mountings', 'tire_mountings', mounting, job);
   }
-  workHeader(vehicle, user.role, id, record, () => { measurements(); activity(); });
-  if (canEdit(user.role)) cameraAction($('#post-update'), () => $('#lamps [data-key=journal]').click());
+  if (canEdit(user.role)) cameraAction($('#post-update'), sections.showActivity);
   await details(job, crew);
 });

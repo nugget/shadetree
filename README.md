@@ -39,7 +39,8 @@ Only enable it if you can share the entire fleet with that audience.
   **Photo** adds a receipt to the open fillup.
 - **Check a vehicle.** Start with outstanding problems, open work and recent
   visits. Bookmark any lamp for its history. **Squawks** shows problem
-  reports and driving restrictions. **Wheels** shows the installed set,
+  reports and driving restrictions. On a job, the same lamp covers
+  only the reports linked to that visit. **Wheels** shows the installed set,
   when it went on and the mileage on its tires. Open a related service
   to see the original visit. Select the name in the vehicle banner to return
   to the overview.

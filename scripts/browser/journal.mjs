@@ -1,4 +1,4 @@
-import {checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, phone, press, run, selector,
+import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, phone, press, run, selector,
   text, touch, until, visible} from './driver.mjs';
 import {checkFillupTarget, checkPanelRows} from './controls.mjs';
 
@@ -41,7 +41,7 @@ async function startJob() {
   await visible('#lamps .lamp-name');
   await checkPanelRows([5]);
   await click('#lamp-format');
-  await visible('#lamps.compact [data-key=journal]');
+  await visible('#lamps.compact button[data-key=journal][aria-label="Activity"][aria-current=page][aria-controls=activity]');
   await checkPanelRows([5]);
 }
 
@@ -54,11 +54,17 @@ async function returnFromFillup() {
   await click('#log-fillup');
   await visible('#fillup');
   await click('#cancel-fillup');
-  await visible('#lamps [data-key=photos][aria-current=page]');
+  await visible('#lamps button[data-key=photos][aria-current=page][aria-controls=photos]');
   await visible('#photos');
   if (await evaluate('location.pathname') !== job) throw new Error('Closing Fillup opened a different job');
   await visible('#work-timeline[href$="#kind=work"]');
-  await click('#lamps [data-key=journal]');
+  await evaluate(selector('#lamps [data-key=journal]') + '.focus()');
+  await press(' ', 32);
+  await visible('#lamps [data-key=journal][aria-current=page]:focus');
+  await visible('#activity');
+  if (await evaluate('document.querySelectorAll("#lamps [aria-current]").length !== 1 || !document.querySelector("#photos").hidden')) {
+    throw new Error('Switching back to Activity left another job section selected');
+  }
 }
 
 const match = '#service-options > :not([hidden])';
@@ -462,8 +468,20 @@ await run(async () => {
   await until('location.pathname.startsWith("/app/media/")', 'journal file');
   await navigate(vehicle);
   await click('[data-key=work]');
+  const held = await call('Page.addScriptToEvaluateOnNewDocument', {
+    source: interceptOnce('/squawks?offset=', {hold: true, fail: false})
+  });
   await click('#subject a.activity-row:last-child');
   await text('#work-state', 'Complete');
+  await call('Page.removeScriptToEvaluateOnNewDocument', {identifier: held.identifier});
+  await until('window.requestCount === 1', 'pending job squawks');
+  const reports = '#lamps button[data-key=squawk][aria-controls=squawk]';
+  await evaluate(selector(reports) + '.focus()');
+  await press('Enter', 13);
+  await visible('#squawk');
+  await evaluate('window.releaseRequest()');
+  await visible(reports + '[data-state=hold][aria-label*="Driving restriction"][aria-current=page]:focus');
+  await click('[data-key=journal]');
   await click('#journal button');
   await text('#journal details', '9007199254740993');
   await checkPage('measurements in completed work');

@@ -864,14 +864,24 @@ currency. A missing category has no known total. Zero remains explicit.
 The entire header picker, including the vehicle name, opens the vehicle
 list. On `/app/vehicle/{id}`, the name in the banner opens the overview.
 The banner links to `#configuration` and each lamp links to
-`#lamp={slug}`. Built-in lamps use their symbol keys. A custom lamp uses
-the lowercased words in the service name joined by underscores, or
+`#lamp={slug}`. Built-in lamps use their symbol keys except for
+**Wheels**, which links to `#lamp=wheels` and queries credits for
+`tires`. A custom lamp uses the lowercased words in the service name
+joined by underscores, or
 `custom` if there are no words. If names on the panel collide with
 each other or a fixed key (including `service`), the browser numbers
 the custom links in service ID order, starting at `-1`. It still queries
 completed work by service ID.
 
-These views share the instrument panel, active driving
+The [instrument model](../internal/api/app/indicators.js) gives each
+lamp its symbol, destination, warning and accessible name. The
+[shared panel](../internal/api/app/lamp-panel.js) renders vehicle links
+and job section buttons. It keeps selection and keyboard focus by key
+when warnings change. The vehicle's **Squawks** lamp uses the active
+queue. A job uses the linked reports loaded so far. On both panels,
+an unreleased restriction takes priority over an open request.
+
+The vehicle views share the instrument panel, active driving
 restrictions and in-progress note and upload forms. The selected lamp
 loads its own records. A late response can only update its original view.
 The overview shows open work and active squawks beside recent history.

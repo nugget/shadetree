@@ -1,6 +1,6 @@
-import {lampControl, lampPanel} from './lamp-panel.js';
+import {lampPanel, symbol} from './lamp-panel.js';
 import {calendar, count, quantity} from './format.js';
-import {coming, due, indicator, lamps, missingHistory, sameReminders, symbol} from './indicators.js';
+import {coming, due, indicator, missingHistory, sameReminders, stateLabels, vehicleInstruments} from './indicators.js';
 import {refreshWheelNames} from './activity.js';
 import {fileThumbnails} from './media.js';
 import {showMeter} from './overview.js';
@@ -11,41 +11,12 @@ import {instrument} from './instrument.js';
 import {serviceSetup} from './service-setup.js';
 import {canEdit, $, element, Notice, pageSignal, plainClick, read, sectionLoader} from './shell.js';
 
-const states = {
-  due: 'Due now', future: 'Coming due', unknown: 'Incomplete history', upcoming: 'Upcoming',
-  unset: 'No active reminder', hold: 'Driving restriction', open: 'Open', idle: 'None open'
-};
 const join = (...parts) => parts.filter(Boolean).join(' · ');
-
-function registrationLabel(lamp) {
-  if (!lamp.renewBy) return lamp.state === 'unknown' ? 'Renewal date unknown' : 'No renewal date';
-  const date = calendar(lamp.renewBy);
-  if (lamp.status === 'overdue') return 'Overdue · Due ' + date;
-  if (lamp.status === 'due') return 'Due today · ' + date;
-  if (coming(lamp)) return 'Coming due · ' + date;
-  if (lamp.state === 'future') return 'Upcoming reminder · Renew by ' + date;
-  return join(lamp.state === 'soon' && 'Due soon', 'Renew by ' + date);
-}
-
-function lampLink(lamp) {
-  let title = lamp.key === 'registration' ? join('Vehicle registration', registrationLabel(lamp)) :
-    join(lamp.label, states[lamp.state]);
-  if (lamp.state === 'unknown' && lamp.rules && !lamp.rules.some(missingHistory)) {
-    title = join(lamp.label, 'Check history at projection');
-  }
-  if (lamp.key === 'squawk') {
-    title = join(title, lamp.state === 'idle' ? 'View history' : 'Show active squawks');
-  }
-  const link = lampControl('a', lamp, title);
-  link.href = '#lamp=' + encodeURIComponent(lamp.slug);
-  link.dataset.state = lamp.state;
-  if (lamp.rules) link.setAttribute('aria-controls', 'reminders');
-  if (lamp.key === 'squawk' && lamp.state !== 'idle') link.setAttribute('aria-controls', 'active-squawks');
-  if (lamp.state === 'unknown' || lamp.state === 'future') {
-    link.append(element('span', lamp.state === 'future' ? '+' : '?', 'lamp-mark'));
-  }
-  return link;
-}
+const views = {
+  '#configuration': {key: 'configuration', label: 'Configuration', equipment: 'current'},
+  '#services': {key: 'all', label: 'All services'},
+  '#originals': {key: 'files', label: 'Original files'}
+};
 
 function reminderLabel(rule) {
   if (rule.projected_history_gap) return 'Check history at projection';
@@ -62,7 +33,7 @@ function reminderLabel(rule) {
     }
     return 'Overdue';
   }
-  return states[rule.status];
+  return stateLabels[rule.status];
 }
 
 function reminderRow(rule, expanded) {
@@ -90,7 +61,7 @@ function reminderRow(rule, expanded) {
   if (rule.projected_history_gap) {
     body.append(element('p', 'The projection passes the first interval without a recorded service.'));
   } else if (rule.projected_status && !rule.within_first_interval) {
-    const projected = {overdue: 'Overdue', due: 'Due'}[rule.projected_status] || states[rule.projected_status];
+    const projected = {overdue: 'Overdue', due: 'Due'}[rule.projected_status] || stateLabels[rule.projected_status];
     body.append(element('p', 'At projection · ' + projected));
   }
   if (rule.work_record_id) {
@@ -120,14 +91,14 @@ function serviceRows(rules, expanded) {
   list.append(...rules.map(row => reminderRow(row, expanded)));
 }
 
-function showOpenWork(view) {
+function showOpenWork(view, lamp) {
   const link = $('#open-work');
   if (!view.open_work_count) return;
   link.hidden = false;
-  link.href = view.open_work_count === 1 ? '/app/work/' + view.open_work_id : '#lamp=work';
+  link.href = view.open_work_count === 1 ? '/app/work/' + view.open_work_id : lamp.href;
   const info = element('span');
   info.append(element('strong', view.open_work_summary), element('small', count(view.open_work_count, 'open visit')));
-  link.append(symbol('work'), info);
+  link.append(symbol(lamp.icon), info);
 }
 
 function showSquawks(squawks) {
@@ -137,23 +108,6 @@ function showSquawks(squawks) {
   queue.scrollTop = 0;
   reports.focus({preventScroll: true});
   reports.scrollIntoView({block: 'nearest'});
-}
-
-function projectionSummary(data, plate) {
-  const names = data.reminders.filter(coming).map(r => r.service_name);
-  const gaps = data.reminders.filter(r => r.projected_history_gap).map(r => r.service_name);
-  const renewal = plate.renewBy && calendar(plate.renewBy);
-  let reminder;
-  if (coming(plate)) names.push('Registration (' + renewal + ')');
-  else if (plate.state === 'future') reminder = 'Registration reminder · Renew by ' + renewal;
-  else if (!data.reminders.length && renewal) {
-    reminder = plate.status === 'overdue' ? 'Registration overdue · ' + renewal : 'Registration due ' + renewal;
-  }
-  let deadlines;
-  if (names.length) deadlines = 'Newly due · ' + names.join(', ');
-  else if (data.reminders.length && !reminder && !gaps.length) deadlines = 'No additional deadlines reached';
-  return join(deadlines, reminder, gaps.length && 'Check history · ' + gaps.join(', '),
-    !data.reminders.length && 'No active service reminders');
 }
 
 export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
@@ -169,14 +123,15 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   const all = $('#all-services');
   const outlook = $('#outlook');
   const path = 'service-reminders?vehicle_id=' + vehicle.id;
-  let selected, current, rows, pending;
+  let selection, current, pending;
   // Folding the controls must not change the comparison or enable edits.
   let projecting = false;
   // The banner and active holds are usable during a reminder outage.
   // Wait for the schedules before deciding a custom lamp has disappeared.
-  let groups = lamps([], view);
-  showOpenWork(view);
-  const renderLamps = lampPanel(panel);
+  let instruments = vehicleInstruments(view);
+  showOpenWork(view, instruments.work);
+  $('#hold').href = instruments.squawks.href;
+  const controls = lampPanel(panel);
 
   const title = document.title;
   const subject = $('#subject');
@@ -185,7 +140,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   const home = $('#vehicle');
 
   function refreshEquipment() {
-    if (selected === 'tires' || selected === 'configuration') showSelection(true);
+    if (selection?.equipment) showSelection(true);
   }
 
   // A checkpoint may change the display unit. Use the new meter for
@@ -204,7 +159,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     if (projecting) backToToday();
     else reveal(false);
     toggle.disabled = true;
-    if (selected === 'tires' || selected === 'configuration') {
+    if (selection?.equipment) {
       fileThumbnails.clear(subject);
       subject.replaceChildren();
     }
@@ -216,24 +171,24 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   });
 
   function showSelection(refresh = false) {
-    const previous = selected;
+    const previous = selection?.key;
     const slug = new URLSearchParams(location.hash.slice(1)).get('lamp');
-    const group = groups.find(item => item.slug === slug);
-    selected = group?.key ?? ({'#configuration': 'configuration', '#services': 'all', '#originals': 'files'}[location.hash]);
-    if (rows && slug && !group) history.replaceState(null, '', home.href);
-    for (const link of [...panel.children, configuration]) {
-      if ((link.dataset.key || 'configuration') === selected) link.setAttribute('aria-current', 'page');
-      else link.removeAttribute('aria-current');
-    }
-    const label = selected === 'tires' ? 'Wheels and Tires' :
-      group?.label || {all: 'All services', configuration: 'Configuration', files: 'Original files'}[selected];
+    const {lamps, reminders} = instruments;
+    const group = lamps.find(item => item.slug === slug);
+    selection = group || views[location.hash];
+    const selected = selection?.key;
+    if (reminders && slug && !group) history.replaceState(null, '', home.href);
+    controls.select(selected);
+    if (selected === 'configuration') configuration.setAttribute('aria-current', 'page');
+    else configuration.removeAttribute('aria-current');
+    const label = selection?.heading || selection?.label;
     $('.service-selection').hidden = !selected;
     $('#service-title').textContent = label || '';
     document.title = selected ? label + ' · ' + title : title;
-    const rules = rows && (selected === 'all' ? rows : group?.rules);
+    const rules = reminders && (selected === 'all' ? reminders : group?.rules);
     setup.hidden = !rules || !canEdit(role) || projecting || !view.coverage_status;
-    setup.textContent = selected === 'tires' ? 'Service setup' : 'Set up';
-    serviceRows(selected === 'tires' && !rules?.length ? null : rules, !!group);
+    setup.textContent = group?.equipment ? 'Service setup' : 'Set up';
+    serviceRows(group?.equipment && !rules?.length ? null : rules, !!group);
     $('.vehicle-activity').classList.toggle('detail-view', !!selected);
     $('.history-column').hidden = $('.overview-records').hidden = $('.lamp-tools').hidden = !!selected;
     $('#open-work').hidden = !view.open_work_count || !!selected;
@@ -250,21 +205,21 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
       fileThumbnails.clear(subject);
       subject.replaceChildren();
       subject.hidden = !selected || selected === 'all' || selected === 'files';
-      if (!subject.hidden) instrument(subject, vehicle, view, selected, !projecting && editor);
+      if (!subject.hidden) instrument(subject, vehicle, view, selection, !projecting && editor);
     }
   }
 
   function navigate(url, fromName = false) {
-    const previous = selected;
+    const previous = selection?.key;
     if (url !== location.href) history.pushState(null, '', url);
     showSelection();
     if (fromName) {
       $('#overview').focus({preventScroll: true});
       // Restore the page's own top spacing, including any guest notice.
       window.scrollTo(0, 0);
-    } else if (selected === 'squawk') {
+    } else if (selection?.key === 'squawk') {
       showSquawks(view.squawks);
-    } else if (selected) {
+    } else if (selection) {
       $('#service-title').focus({preventScroll: true});
       $('.service-selection').scrollIntoView({block: 'nearest'});
     } else {
@@ -292,12 +247,11 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
   }
 
   function show(data, refresh = false, travel = 0) {
-    rows = data.reminders;
-    groups = lamps(rows, view, data.projected_on);
+    instruments = vehicleInstruments(view, data);
     showPoint(data, travel);
-    outlook.textContent = projectionSummary(data, groups.find(item => item.key === 'registration'));
+    outlook.textContent = instruments.outlook;
     all.hidden = $('.projection').hidden = false;
-    renderLamps(groups.map(lampLink));
+    controls.render(instruments.lamps);
     showSelection(refresh);
   }
 
@@ -335,7 +289,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     }
     show(data, refreshed, ahead?.travel);
     if (ahead) return drawer.hidden ? toggle : outlook;
-    return selected ? $('#service-title') : all;
+    return selection ? $('#service-title') : all;
   }, () => {
     if (projecting) {
       show(current);
@@ -357,7 +311,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
     if (projecting !== active) {
       projecting = active;
       reset.hidden = !active;
-      showSelection(selected === 'tires');
+      showSelection(selection?.equipment === 'inventory');
     }
     load(ahead);
   }
@@ -392,7 +346,7 @@ export function dashboard(vehicle, view, role, loadFiles, recentActivity) {
       if (reading) meterChanged();
       else recentActivity();
     }});
-    serviceSetup(vehicle, view, () => groups.find(item => item.key === selected), () => {
+    serviceSetup(vehicle, view, () => selection, () => {
       reveal(false);
       toggle.disabled = true;
       load();

@@ -369,8 +369,9 @@ commit messages, pull requests, issues, and release notes.
   Hiding the sliders keeps the projection. **Back to today** resets
   both sliders and closes the controls. Reject projections that change
   recorded reminders. Keep the collapsed bar on one line. Show today's
-  date without repeating the odometer, then the nonzero offsets on
-  narrow screens during projection. Keep date, mileage and renewal
+  date without repeating the odometer. On narrow screens, show nonzero
+  offsets only in the collapsed bar. Show the projected date and mileage
+  above the sliders when expanded. Keep date, mileage and renewal
   projections available with no service schedules. Symbols belong to
   workshop services. Only the
   vehicle's enabled schedules supply service reminders. Keep the service

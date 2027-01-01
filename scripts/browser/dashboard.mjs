@@ -804,6 +804,15 @@ async function checkPhoneComparison(offset = '') {
           .map(e => [e.id || e.className, e.offsetWidth, e.offsetHeight, e.scrollWidth])`);
         throw new Error('Look ahead did not fit at ' + width + 'px with labels ' + labels + ' ' + JSON.stringify(bounds));
       }
+      if (!offset) continue;
+      await click('#look-ahead');
+      await visible('#projection');
+      if (!await evaluate(`(() => {
+        const bar = document.querySelector('.projection-bar');
+        return !bar.querySelector('.projection-offset').offsetHeight && bar.querySelector('.projection-point').offsetHeight &&
+          bar.offsetHeight === 44 && bar.scrollWidth === bar.clientWidth;
+      })()`)) throw new Error('Expanded Look ahead repeated the sliders or lost the target at ' + width + 'px with labels ' + labels);
+      await click('#look-ahead');
     }
   }
 }
@@ -889,12 +898,11 @@ await run(async () => {
   await visible('#projection');
   await input('#distance', 2500);
   await text('#projection-point', '14,500 mi');
-  if (!await evaluate('document.querySelector("#projection-point").offsetHeight')) {
-    throw new Error('Opening Look ahead hid the full projected destination');
-  }
-  await text('#projection-offset', '+2,500 mi');
+  await text('#travel', '+2,500 mi');
   await checkPage('phone Look ahead');
   await click('#look-ahead');
+  await visible('#projection-offset');
+  await text('#projection-offset', '+2,500 mi');
   await checkPhoneService();
   await click('#look-ahead');
   await input('#months', 24);

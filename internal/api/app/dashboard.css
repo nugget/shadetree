@@ -137,13 +137,11 @@
     .projection-bar button { gap: .25rem; padding-inline: .25rem; min-width: var(--touch); }
     .projection-reset span { display: none; }
     .projection-point, .projection-offset { padding-inline: var(--tight); }
-    .projection-offset:not(:empty) { display: block; }
-    .projection-offset:not(:empty) + .projection-point {
-      grid-area: 2 / 1 / 3 / -1; text-align: center; padding-bottom: .5rem;
-    }
-    /* Keep the full comparison available to the toggle and live region. */
-    [aria-expanded=false] + .projection-offset:not(:empty) + .projection-point {
-      height: 0; overflow: hidden; padding: 0;
+    .projection-point { text-wrap: pretty; }
+    [aria-expanded=false] + .projection-offset:not(:empty) {
+      display: block;
+      /* Keep the full comparison available to the toggle and live region. */
+      & + .projection-point { height: 0; overflow: hidden; padding: 0; }
     }
   }
   @container (width < 22rem) {

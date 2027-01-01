@@ -5179,6 +5179,18 @@
               "null"
             ]
           },
+          "distance_unit": {
+            "description": "Suggested unit for new entries when the vehicle has no configured odometer unit. Omitted when unset.",
+            "enum": [
+              "mi",
+              "km",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "vehicle_order": {
             "description": "Complete custom sequence of unique nonzero UUIDs, including hidden vehicles.",
             "items": {
@@ -5218,6 +5230,14 @@
               "system",
               "light",
               "dark"
+            ],
+            "type": "string"
+          },
+          "distance_unit": {
+            "description": "Suggested unit for new entries when the vehicle has no configured odometer unit. Omitted when unset.",
+            "enum": [
+              "mi",
+              "km"
             ],
             "type": "string"
           },
@@ -12240,7 +12260,7 @@
         "tags": [
           "My account"
         ],
-        "summary": "Read my display preferences",
+        "summary": "Read my preferences",
         "description": "Includes defaults and the complete custom order even when sorting another way. Show only vehicles returned by the fleet list and append unranked vehicles in fleet order. Save the quoted ETag for changes.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "responses": {
@@ -12291,7 +12311,7 @@
         "tags": [
           "My account"
         ],
-        "summary": "Change my display preferences",
+        "summary": "Change my preferences",
         "description": "Save supplied choices together. Omit a field to keep it or send null to reset it. A vehicle_order array replaces the entire saved sequence. Preserve hidden IDs in place when reordering visible vehicles. Changing vehicle_sort alone keeps the sequence.\n\nMinimum role is **viewer**.",
         "x-shadetree-minimum-role": "viewer",
         "parameters": [
@@ -12320,7 +12340,8 @@
                 "vehicle_order": [
                   "01947b6a-cb00-7000-8000-000000000002",
                   "01947b6a-cb00-7000-8000-000000000001"
-                ]
+                ],
+                "distance_unit": "km"
               }
             }
           }

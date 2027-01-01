@@ -173,8 +173,6 @@ func describeWorkshopField(typ reflect.Type, name string, p map[string]any, dire
 		if typ == reflect.TypeFor[work.Schedule]() || typ == reflect.TypeFor[store.ScheduleEntry]() || typ == reflect.TypeFor[store.ServiceReminder]() {
 			p["enum"] = []any{"owner", "manufacturer"}
 		}
-	case "distance_unit":
-		p["enum"] = []any{"mi", "km"}
 	case "anchor_on":
 		p["description"] = "Calendar origin for the first limit. Otherwise use the vehicle’s first day in service."
 	case "services":

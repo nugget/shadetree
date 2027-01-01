@@ -168,10 +168,14 @@ func objectSchema(t *testing.T, direction schemaDirection, typ reflect.Type, omi
 		// Each patch field accepts the corresponding response value or a null reset.
 		if typ == reflect.TypeFor[account.Patch]() {
 			value, ok := reflect.TypeFor[account.Preferences]().FieldByName(field.Name)
-			if !ok || value.Tag.Get("json") != name || option != "omitzero" {
+			key, _, _ := strings.Cut(value.Tag.Get("json"), ",")
+			if !ok || key != name || option != "omitzero" {
 				t.Fatalf("review preference mapping for %s", field.Name)
 			}
-			field.Type, option = reflect.PointerTo(value.Type), "omitempty"
+			field.Type, option = value.Type, "omitempty"
+			if field.Type.Kind() != reflect.Pointer {
+				field.Type = reflect.PointerTo(field.Type)
+			}
 		}
 		if name == "" || name == "-" || !field.IsExported() || field.Anonymous ||
 			(option != "" && option != "omitempty") {
@@ -412,7 +416,7 @@ func propertySchema(t *testing.T, name string, typ reflect.Type, direction schem
 		prop["description"] = "Declared MIME type, such as image/jpeg."
 	case "sha256":
 		prop["pattern"] = "^[a-f0-9]{64}$"
-	case "unit":
+	case "unit", "distance_unit":
 		prop["enum"] = []any{"mi", "km"}
 	case "volume_unit":
 		prop["enum"] = []any{"L", "gal_us", "gal_imperial"}

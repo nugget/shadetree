@@ -23529,7 +23529,7 @@
           "Measurements"
         ],
         "summary": "List diesel exhaust fluid reports",
-        "description": "Up to 50 observations through the workshop day, newest local day first. Within a day use the latest observation time if all times are known, otherwise the latest filing. A refill or clearance resolves the warning and leaves earlier reports in history. Use next_offset to continue.\\n\\nUp to 50 sets, newest local date first. Within each day, timed observations appear newest first, followed by date-only observations. Use next_offset to continue.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
+        "description": "Up to 50 observations through the workshop day, newest local day first. On days with all times known, reports appear newest instant first. The latest filing comes first for equal instants or for the whole day if any time is missing. A refill or clearance resolves the warning and leaves earlier reports in history. Use next_offset to continue.\n\nAnyone who can connect to this Shadetree server can read this resource when guest access is enabled. Otherwise, sign in or use a bearer token.",
         "x-shadetree-minimum-role": "guest",
         "parameters": [
           {

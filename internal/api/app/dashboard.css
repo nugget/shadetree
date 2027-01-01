@@ -247,6 +247,7 @@
   @media (max-width: 36rem) {
     main:has(.vehicle-page) { padding-top: var(--tight); }
     .vehicle-page { gap: var(--gap); }
+    .vehicle-page > form { scroll-margin-block-start: var(--gap); }
     .fascia { grid-template-columns: 1fr; gap: 0; }
     .vehicle-actions { width: 100%; gap: var(--tight); }
     .fascia .vehicle-actions { padding: 0 0 .6rem; }

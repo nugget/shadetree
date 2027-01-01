@@ -376,6 +376,12 @@ await run(async () => {
   await click('#attach');
   await click('#upload [type=submit]');
   await text('#upload [role=status]', 'Choose at least one file');
+  if (!await evaluate(`(() => {
+    const edge = document.querySelector('.masthead').getBoundingClientRect().bottom;
+    const hold = document.querySelector('#hold').getBoundingClientRect();
+    const upload = document.querySelector('#upload').getBoundingClientRect();
+    return (hold.bottom <= edge || hold.top >= edge) && upload.top >= edge && upload.bottom <= innerHeight;
+  })()`)) throw new Error('Upload validation clipped the driving restriction or file form');
   await checkPage('vehicle');
   await evaluate(`{
     const transfer = new DataTransfer();

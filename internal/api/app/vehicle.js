@@ -21,7 +21,9 @@ function addButton(button, form) {
     form.hidden = !form.hidden;
     button.setAttribute('aria-expanded', String(!form.hidden));
     if (form.hidden) return;
-    form.scrollIntoView({block: 'nearest'});
+    // Keep the panel in view when it fits with the editor. Otherwise
+    // align the editor below the header before validation can move it.
+    if (form.getBoundingClientRect().bottom + scrollY > innerHeight) form.scrollIntoView();
     form.querySelector('input').focus({preventScroll: true});
   };
 }

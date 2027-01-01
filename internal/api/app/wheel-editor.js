@@ -2,7 +2,7 @@ import {distanceUnit, setDistanceUnit} from './distance.js';
 import {count} from './format.js';
 import {onSave} from './forms.js';
 import {$, element, Notice, pageSignal, request, setStatus} from './shell.js';
-import {axle, destinations, label, layoutOf, layouts, positionHint, rimSize, tireModel} from './wheel-layout.js';
+import {axle, destinations, label, layoutNames, layoutOf, layouts, positionHint, rimSize, tireModel} from './wheel-layout.js';
 
 function field(parent, name, title, options) {
   const input = element(options ? 'select' : 'input');
@@ -80,9 +80,7 @@ function newSet(parent, fitted, emptySet) {
   if (emptySet?.description) show(description, false);
   if (emptySet?.acquired_on) show(acquired, false);
   const location = !fitted.length && field(fields, 'location', 'Location', {installed: 'On the vehicle', stored: 'In storage'});
-  const layout = field(fields, 'layout', 'Wheel layout', {
-    car: '4 · Car', dually: '6 · Dual rear wheels', bike: '2 · Motorcycle', custom: 'Custom positions'
-  });
+  const layout = field(fields, 'layout', 'Wheel layout', {...layoutNames, custom: 'Custom positions'});
   const custom = field(fields, 'positions', 'Positions, separated by commas');
   custom.placeholder = 'left_front, right_front, left_rear, right_rear';
   custom.required = true;

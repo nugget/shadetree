@@ -1,5 +1,5 @@
 import {onSave, runSave} from './forms.js';
-import {cameraAction, fillupLabel, photoDialog} from './capture.js';
+import {cameraAction, fillupLabel, linkToFillup, photoDialog} from './capture.js';
 import {count as formatCount} from './format.js';
 import {startVehiclePage} from './vehicles.js';
 import {canEdit, $, Notice, report, request, setStatus} from './shell.js';
@@ -268,9 +268,7 @@ startVehiclePage(async (vehicle, user) => {
       if (!form.isConnected) return;
       disconnectCamera();
       photoDialog(vehicle);
-      link.onclick = null;
-      link.href = location.pathname;
-      fillupLabel('Fillup', 'Log fillup');
+      linkToFillup(vehicle);
       clear();
       stop.close();
       saved(vehicle, draft);

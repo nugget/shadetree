@@ -1,5 +1,17 @@
 import {click, evaluate, fits, selector, text, until, visible} from './driver.mjs';
 
+// Let the header choose the destination tab without leaving the workflow.
+export async function checkFillupTarget(expected) {
+  await visible('#log-fillup[href]');
+  const target = await evaluate(`(() => {
+    const link = document.querySelector('#log-fillup');
+    link.addEventListener('click', event => event.preventDefault(), {once: true});
+    link.click();
+    return link.target || '_self';
+  })()`);
+  if (target !== expected) throw new Error('Expected Fillup to target ' + expected + ', got ' + target);
+}
+
 export async function checkPanelRows(expected) {
   await until(`(() => {
     const panel = document.querySelector('#lamps').getBoundingClientRect();

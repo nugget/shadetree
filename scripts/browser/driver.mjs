@@ -220,6 +220,19 @@ async function enroll() {
   await visible('#vehicles .thumb img');
 }
 
+// The new tab can have the same URL as the page that opened it.
+export async function waitForTab(matches, description) {
+  const {targetInfo} = await call('Target.getTargetInfo');
+  const deadline = Date.now() + 8000;
+  while (Date.now() < deadline) {
+    const {targetInfos} = await call('Target.getTargets');
+    const tab = targetInfos.find(t => t.type === 'page' && t.targetId !== targetInfo.targetId && matches(t.url));
+    if (tab) return tab;
+    await delay(40);
+  }
+  throw new Error('Timed out waiting for ' + description);
+}
+
 export async function withTab(targetId, check) {
   const workshop = sessionId;
   try {

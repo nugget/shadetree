@@ -1,5 +1,6 @@
 import {call, checkPage, click, coupe, evaluate, interceptOnce, failures, fill, input, navigate,
-  origin, phone, press, run, selector, text, touch, until, visible} from './driver.mjs';
+  origin, phone, press, run, selector, text, touch, until, visible, waitForTab, withTab} from './driver.mjs';
+import {checkFillupTarget} from './controls.mjs';
 
 async function checkOfflineWake() {
   // Keep the operator's scroll position, focus and values across a failed
@@ -339,6 +340,31 @@ async function checkPhotoDraft() {
   await checkPage('restored photo draft');
 }
 
+async function checkPhotoAfterFillup() {
+  await evaluate(`document.querySelector('#upload input[capture]').onclick = event => {
+    event.preventDefault();
+    event.target.onclick = next => next.preventDefault();
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['synthetic'], 'inspection.heic', {type: 'image/heic'}));
+    event.target.files = transfer.files;
+    event.target.dispatchEvent(new Event('change'));
+  }`);
+  await click('#take-photo');
+  await visible('dialog[open] #upload');
+  await text('#photo-destination', 'Test coupe');
+  await text('#upload .selected-files', 'inspection.heic');
+  await press('Escape', 27);
+
+  const fillup = await evaluate('location.href');
+  await click('#log-fillup');
+  const tab = await waitForTab(url => url === fillup, 'new fillup alongside the staged photo');
+  await withTab(tab.targetId, () => visible('#fillup'));
+  await click('#take-photo');
+  await click('dialog[open] #upload [aria-label="Remove inspection.heic"]');
+  await press('Escape', 27);
+  await checkFillupTarget('_self');
+}
+
 async function checkFuelEntry() {
   await visible('#log-fillup');
   const vehicle = await evaluate('location.pathname');
@@ -443,11 +469,7 @@ async function checkFuelEntry() {
   if (!await evaluate(`document.querySelector('#log-fillup').href === location.origin + location.pathname`)) {
     throw new Error('Saved fillup retained the old draft link');
   }
-  await evaluate("document.querySelector('#upload input[capture]').onclick = event => event.preventDefault()");
-  await click('#take-photo');
-  await visible('dialog[open] #upload');
-  await text('#photo-destination', 'Test coupe');
-  await press('Escape', 27);
+  await checkPhotoAfterFillup();
   await checkPage('saved fillup');
   if (!await evaluate(`Promise.all([import('/app/shell.js'), import('/app/fill-draft.js')])
     .then(async ([{read}, {hasDraft}]) => !await hasDraft((await read('me')).data.id, location.pathname.split('/')[3]))`)) {

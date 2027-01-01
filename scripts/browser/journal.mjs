@@ -1,6 +1,6 @@
 import {checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, phone, press, run, selector,
   text, touch, until, visible} from './driver.mjs';
-import {checkPanelRows} from './controls.mjs';
+import {checkFillupTarget, checkPanelRows} from './controls.mjs';
 
 async function chooseFiles(...files) {
   await evaluate(`{
@@ -26,6 +26,7 @@ async function startJob() {
   await click('#create-job');
   await text('#create-job', 'Retry start');
   await click('#cancel-job');
+  await checkFillupTarget('_blank');
   await click('#start-work');
   await evaluate(selector('#create-job') + '.focus()');
   await press('Enter', 13);
@@ -157,10 +158,12 @@ async function creditServices() {
   await click('#save-services');
   await text('#service-save-status', 'Could not confirm');
   await click('#cancel-services');
+  await checkFillupTarget('_blank');
   await click('#edit-work-services');
   await text('#save-services', 'Check save');
   await click('#save-services');
   await text('#work-services', 'Milestone 1');
+  await checkFillupTarget('_self');
   await text('#work-services', 'Replaced filter');
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
     const {data} = await read(jobPath);
@@ -383,6 +386,11 @@ async function completeJob() {
   await click('#confirm-completion');
   await text('#completion-error', 'Could not confirm');
   await click('#cancel-completion');
+  // The completion retry must protect the tab even without the journal draft.
+  const draft = await evaluate(selector('#update-notes') + '.value');
+  await fill('#update-notes', '');
+  await checkFillupTarget('_blank');
+  await fill('#update-notes', draft);
   if (!await evaluate(`['#add-measurement','#odometer-in','#edit-work-services'].every(css =>
       document.querySelector(css).disabled)`)) throw new Error('Unconfirmed completion allowed competing edits');
   await click('#complete-work');

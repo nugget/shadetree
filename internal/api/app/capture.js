@@ -81,12 +81,22 @@ export function photoDialog(vehicle) {
 // Keep in-memory edits and unconfirmed writes in their original tab.
 // Full-page editors may also hold changes outside the form (such as crops).
 export function keepDraft() {
-  if ($('.settings, #wheel-set-editor, main form[inert], .selected-files > *, #discard-measurement:not([hidden])')) return true;
+  if ($('.settings, #wheel-set-editor, main form[inert], .selected-files > *')) return true;
+  // Even when closed, a dialog locks its outer fieldset for a retry.
+  // Service editors signal the same state with their discard button.
+  if ($('dialog form > fieldset:disabled, dialog #discard-draft:not([hidden])')) return true;
   const fields = document.querySelectorAll('#note input, #note textarea, #upload input, #update-notes');
   return [...fields].some(field => field.value);
 }
 
 const fillupPath = vehicle => '/app/vehicle/' + vehicle.id + '/fuel/new';
+
+export function linkToFillup(vehicle) {
+  const link = $('#log-fillup');
+  fillupLabel('Fillup', 'Log fillup');
+  link.href = fillupPath(vehicle);
+  link.onclick = () => { link.target = keepDraft() ? '_blank' : '_self'; };
+}
 
 function fillupAction(user, vehicle) {
   const link = $('#log-fillup');
@@ -103,8 +113,7 @@ function fillupAction(user, vehicle) {
     };
     return;
   }
-  link.href = fillupPath(vehicle);
-  link.onclick = () => { link.target = keepDraft() ? '_blank' : '_self'; };
+  linkToFillup(vehicle);
   hasDraft(user.id, vehicle.id).then(found => {
     if (found && !pageSignal.aborted) fillupLabel('Resume', 'Resume fillup');
   }).catch(() => {

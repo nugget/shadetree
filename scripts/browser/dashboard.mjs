@@ -1,6 +1,6 @@
 import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, origin, phone,
   press, run, text, touch, until, visible} from './driver.mjs';
-import {checkPanelRows, closeCrop, saveCrop, selectImage} from './controls.mjs';
+import {checkFillupTarget, checkPanelRows, closeCrop, saveCrop, selectImage} from './controls.mjs';
 
 const brakes = '.lamp[data-key=brakes]';
 const oil = '.lamp[data-key=oil]';
@@ -522,6 +522,7 @@ async function retryCreate(form, delivered) {
   await click(form + ' button');
   await text(form + ' [role=status]', 'Could not confirm the save');
   await click('#close-setup');
+  await checkFillupTarget('_blank');
   await click('#manage-services');
   await visible('#discard-draft');
   if (await evaluate('!!document.querySelector("#service-setup :is(input, select):enabled")')) {
@@ -551,6 +552,7 @@ async function checkCustomLamp() {
   await checkPage('set owner interval');
   await retryCreate('#interval-form', true);
   await visible('.compact .lamp[data-state=unknown] .custom-symbol');
+  await checkFillupTarget('_self');
   await text('#reminders', '0 services due · 1 unknown');
   await text('#reminders', 'Track inspection');
   await click('#back-to-overview');

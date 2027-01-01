@@ -556,7 +556,8 @@ vehicle and select **Continue**. Check any suggested vehicle first.
 - **Measure** records a spot check on the vehicle. Open a job first
   to keep the [readings](#vehicle-history) with that job.
 - **Fillup** opens [fuel entry](#logging-a-fillup) for the vehicle,
-  even from a job. On the entry page it takes you back to the current form.
+  even from a job. It opens a new tab if you have staged photos or a save
+  awaiting confirmation. On an open fillup it returns to the current form.
 
 Use the button with two rectangles in the header to show or hide labels
 on these actions, the instrument lamps and **Look ahead**. Phones start

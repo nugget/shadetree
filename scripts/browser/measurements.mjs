@@ -1,4 +1,4 @@
-import {checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, phone, press, run, selector,
+import {call, checkPage, click, coupe, evaluate, fill, input, interceptOnce, navigate, phone, press, run, selector,
   text, touch, visible} from './driver.mjs';
 
 async function choose(css, label) {
@@ -15,9 +15,49 @@ async function open(label) {
   await choose('#measurement-kind', label);
 }
 
+const timestamp = () => evaluate(selector('#measurement-time time') + '.dateTime');
+
+async function dateOnly(day) {
+  await click('#measurement-time');
+  await input('#edit-time [name=day]', day);
+  if (await evaluate(selector('#edit-time [name=clock]') + '.value')) throw new Error('Changed day kept the current clock');
+  await click('#edit-time .primary');
+  if (await timestamp() !== day) throw new Error('Date-only entry acquired a time');
+}
+
+async function editTime() {
+  const opened = await timestamp();
+  await evaluate(selector('#measurement-time') + '.focus()');
+  await press('Enter', 13);
+  await visible('#edit-time[open]');
+  await checkPage('measurement date and time on phone');
+  await input('#edit-time [name=day]', '2025-12-01');
+  await press('Escape', 27);
+  await visible('#measurement-time:focus');
+  if (await timestamp() !== opened) throw new Error('Cancel changed the measurement time');
+  await click('#measurement-time');
+  await click('#date-only');
+  if (await timestamp() !== opened.slice(0, 10)) throw new Error('Date only kept the clock');
+  await click('#measurement-time');
+  for (const [day, clock] of [['2026-03-08', '02:30'], ['2026-11-01', '01:30']]) {
+    await input('#edit-time [name=day]', day);
+    await input('#edit-time [name=clock]', clock);
+    await click('#edit-time .primary');
+    await visible('#time-source:invalid');
+  }
+  await choose('#time-source', 'Second · UTC-06:00');
+  await click('#edit-time .primary');
+  if (Date.parse(await timestamp()) !== Date.parse('2026-11-01T07:30:00Z')) throw new Error('Wrong repeated hour');
+  await click('#measurement-time');
+  const before = await evaluate('Date.now()');
+  await click('#now');
+  if (!(Date.parse(await timestamp()) >= before)) throw new Error('Use now did not refresh the timestamp');
+}
+
 // Commit the request, then lose its response. Close and reopen the dialog
 // to make sure a retry continues the original submission.
 async function interruptedSave(suffix) {
+  const original = await timestamp();
   await evaluate(`{
     const send = window.fetch;
     window.fetch = async (url, options) => {
@@ -33,6 +73,9 @@ async function interruptedSave(suffix) {
   await click('#add-measurement');
   await text('#save-measurement', 'Retry measurement');
   if (!await evaluate(selector('#measurement-kind') + '.matches(":disabled")')) throw new Error('Retry allowed changing the type');
+  if (!await evaluate(selector('#measurement-time') + '.matches(":disabled")') || await timestamp() !== original) {
+    throw new Error('Retry changed or unlocked the measurement time');
+  }
   await click('#save-measurement');
 }
 
@@ -48,7 +91,7 @@ async function vehicleReadings() {
   await click('#save-measurement');
   await text('#measurement-status', 'nonnegative');
   await fill('#measurement-meter', '12345.6');
-  await fill('#measurement-day', '2026-01-02');
+  await dateOnly('2026-01-02');
   await checkPage('vehicle odometer');
   await interruptedSave('/odometer-readings');
   await text('#meter', '12,345.6 mi');
@@ -163,7 +206,8 @@ async function jobReadings() {
   await touch('touchStart', '#add-measurement');
   await touch('touchEnd');
   await visible('#measurement-checkpoint');
-  await fill('#measurement-day', '2025-12-04');
+  await editTime();
+  await dateOnly('2025-12-04');
   await fill('#measurement-meter', '12300');
   await choose('#measurement-origin', 'From another source');
   await checkPage('work checkpoint on phone');
@@ -179,7 +223,7 @@ async function jobReadings() {
   await open('Odometer');
   if (!await evaluate(`document.querySelector('#measurement-checkpoint').value === 'out' &&
     document.querySelector('#measurement-checkpoint option[value=in]').disabled`)) throw new Error('Intake could be overwritten');
-  await fill('#measurement-day', '2025-12-05');
+  await dateOnly('2025-12-05');
   await fill('#measurement-meter', '12301');
   await click('#save-measurement');
   await text('#odometer-out', '12,301 mi');
@@ -231,6 +275,7 @@ async function jobReadings() {
     const {data: {measurement_sets: sets}} = await read(path + '/measurement-sets');
     return metrics.filter(m => /^brake pad (depth|thickness)$/i.test(m.name)).length === 1 && job.services.length === 2 &&
       intake.origin === 'reported' && intake.reading === 12300 &&
+      intake.observed_on === '2025-12-04' && !intake.observed_at && !intake.time_zone &&
       sets.filter(s => s.notes === 'Gauge check').length === 1 && !sets.some(s => s.notes === 'All four pads') &&
       sets.some(s => s.notes === 'Rear rotor' && s.readings[0].boolean_value === false);
   })`)) throw new Error('Mismatched readings, catalog or job links');
@@ -249,6 +294,8 @@ async function correctReading() {
   })`);
   await click('#odometer-in');
   await visible('#measurement-meter');
+  await visible('#measurement-time:enabled');
+  if (await timestamp() !== '2025-12-04') throw new Error('Correction replaced the original day');
   await fill('#measurement-meter', '12300.75');
   await click('#save-measurement');
   await text('#measurement-status', 'changed');
@@ -257,7 +304,8 @@ async function correctReading() {
   await text('#odometer-in', '12,300.5 mi');
   await click('#odometer-in');
   await visible('#measurement-meter');
-  if (!await evaluate(`document.querySelector('#measurement-day').disabled &&
+  if (!await evaluate(`document.querySelector('#measurement-time').disabled &&
+      Date.parse(document.querySelector('#measurement-time time').dateTime) === Date.parse('2025-12-04T14:30:00-06:00') &&
       document.querySelector('#measurement-origin').value === 'reported'`)) throw new Error('Lost time or source');
   await fill('#measurement-meter', '12300.75');
   await evaluate(`{
@@ -281,11 +329,31 @@ async function correctReading() {
     return data.reading === 12300.75 && data.origin === 'reported' && data.time_zone === '-06:00' &&
       Date.parse(data.observed_at) === Date.parse('2025-12-04T14:30:00-06:00');
   })`)) throw new Error('Correction lost the original reading ID, time or source');
+
+  // A date-only reading can gain a time. Saving explicit local midnight
+  // must accept the equivalent UTC instant returned by the API.
+  await click('#odometer-out');
+  await visible('#measurement-time:enabled');
+  await click('#measurement-time');
+  await input('#edit-time [name=clock]', '00:00');
+  await click('#edit-time .primary');
+  await click('#save-measurement');
+  await text('#measurement-saved', 'Odometer corrected');
+  await visible('#odometer-out:enabled');
+  await click('#odometer-out');
+  await visible('#measurement-time:disabled time');
+  if (Date.parse(await timestamp()) !== Date.parse('2025-12-05T06:00:00Z')) throw new Error('Midnight lost on correction');
+  await click('#cancel-measurement');
 }
 
 async function recordDEF() {
+  const before = await evaluate('Date.now()');
   await open('Diesel exhaust fluid (DEF)');
   await visible('#def-odometer');
+  const opened = await timestamp();
+  if (!(Date.parse(opened) >= before && Date.parse(opened) <= await evaluate('Date.now()'))) {
+    throw new Error('DEF did not start at the opening time');
+  }
   await input('#def-value', '500');
   await input('#def-odometer', '12500');
   await evaluate(`(async () => {
@@ -300,9 +368,10 @@ async function recordDEF() {
   await checkPage('DEF with odometer and dashboard photo on phone');
   await interruptedSave('/measurement-sets');
   await text('#meter', '12,500 mi');
+  return opened;
 }
 
-async function checkDEFHistory() {
+async function checkDEFHistory(opened) {
   if (!await evaluate(`import('/app/shell.js').then(async ({read}) => {
     const path = 'vehicles/' + location.pathname.split('/').pop();
     const {data: {measurement_sets}} = await read(path + '/measurement-sets');
@@ -316,6 +385,8 @@ async function checkDEFHistory() {
     return reports.length === 3 && reports.some(s => s.readings.some(r => r.def_report === 'refill')) &&
       zero && !zero.odometer_reading_id && meters.length === 1 && photos.length === 1 &&
       first?.odometer_reading_id === meters[0].id && photos[0].measurement_set_id === first.id &&
+      Date.parse(first.observed_at) === ${Date.parse(opened)} && first.observed_at === meters[0].observed_at &&
+      first.time_zone === 'America/Chicago' && meters[0].time_zone === first.time_zone &&
       document.querySelector('#subject a[href="/app/media/' + photos[0].media_id + '"]') !== null;
   })`)) throw new Error('DEF history lost or duplicated a report, odometer or photo');
 }
@@ -327,7 +398,7 @@ async function defWarning() {
   await click('#vehicle-link');
   await visible('#look-ahead');
   if (await evaluate('!!document.querySelector(".lamp[data-key=def]")')) throw new Error('DEF lamp without a report');
-  await recordDEF();
+  const opened = await recordDEF();
   await click(lamp + '[data-state=open]');
   await text('#subject', '500 mi');
   await text('#subject', '13,000 mi');
@@ -370,17 +441,17 @@ async function defWarning() {
   await text('#subject', 'Refill confirmed');
   await text('#subject', '500 mi');
   await visible('#subject a[href*="/app/media/"]');
-  await checkDEFHistory();
+  await checkDEFHistory(opened);
   await navigate(job);
   await open('Diesel exhaust fluid (DEF)');
   await choose('#def-report', 'Distance to restriction');
   await input('#def-value', '100.50');
   await choose('#def-unit', 'Kilometers');
   await input('#def-odometer', '12625');
-  await input('#def-time', '13:45');
-  await click('#save-measurement');
-  await visible('#def-offset:invalid');
-  await input('#def-offset', '-06:00');
+  await click('#measurement-time');
+  await input('#edit-time [name=day]', '2025-12-06');
+  await input('#edit-time [name=clock]', '23:45');
+  await click('#edit-time .primary');
   await fill('#measurement-notes', 'Message on display');
   await click('#save-measurement');
   await text('#journal', 'Message on display');
@@ -391,12 +462,14 @@ async function defWarning() {
     const {data: {measurement_sets}} = await read(path + '/measurement-sets');
     const report = measurement_sets.find(set => set.readings.some(r => r.def_report === 'restriction'));
     const {data: meter} = await read('odometer-readings/' + report.odometer_reading_id);
-    return report.readings[0].unit === 'km' && report.time_zone === '-06:00' &&
+    return report.readings[0].unit === 'km' && report.time_zone === 'America/Chicago' &&
+      report.observed_on === '2025-12-06' && Date.parse(report.observed_at) === Date.parse('2025-12-07T05:45:00Z') &&
       report.observed_at === meter.observed_at && meter.reading === 12625 && meter.unit === 'mi';
   })`)) throw new Error('Job DEF report lost its unit, time or matching odometer');
 }
 
 await run(async () => {
+  await call('Emulation.setTimezoneOverride', {timezoneId: 'America/Chicago'});
   await coupe();
   await vehicleReadings();
   await shopChecks();

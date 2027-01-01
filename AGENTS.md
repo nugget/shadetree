@@ -228,6 +228,10 @@ commit messages, pull requests, issues, and release notes.
   Use `app/format.js` for dates, quantities, money, counts and role labels.
   Keep it independent of page code. Preserve the source day and offset
   for observations and use the browser zone for filing times.
+  Pair the shared `timestamp` button with `timestampChooser` in
+  `app/timestamp.js` for Measure and Fillup. Keep the device time
+  captured on opening through retries. Clear the clock on a day change.
+  Keep date-only observations distinct from midnight.
   Render only public identity in embedded browser pages. Load private data
   through the protected API with the session ID discovered for that page.
   Stop pending work on a session change. Never replay it under a new login.

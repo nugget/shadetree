@@ -6,6 +6,7 @@ import {
 } from './measurement-values.js';
 import {attachmentPicker, uploadOriginal} from './media.js';
 import {$, creator, Notice, pageSignal, read, request, sectionLoader, setStatus} from './shell.js';
+import {deviceTime, timestampChooser} from './timestamp.js';
 
 const corners = () => [...document.querySelectorAll('#wheel-values input')];
 
@@ -112,14 +113,6 @@ function defFields(reports, unit) {
   const report = $('#def-report');
   report.replaceChildren(...reports.map(item => new Option(item.label, item.def_report)));
   $('#def-unit').value = $('#def-odometer-unit').value = unit;
-  const clock = $('#def-time');
-  const offset = $('#def-offset');
-  clock.oninput = offset.oninput = () => {
-    offset.required = Boolean(clock.value);
-    offset.disabled = !clock.value;
-    offset.setCustomValidity(clock.value && offset.value === '-00:00' ? 'Use a known UTC offset.' : '');
-  };
-  clock.oninput();
   const current = () => reports[report.selectedIndex];
   report.onchange = () => {
     const item = current();
@@ -230,7 +223,10 @@ function correction(work, checkpoint, original, changes) {
       checkOnly = true;
     }
     const current = await read(path);
-    if (Object.keys(value).some(key => current.data[key] !== value[key])) {
+    // PostgreSQL returns a newly supplied instant in UTC. For existing
+    // times, keep comparing the exact stored value, including microseconds.
+    if (Object.keys(value).some(key => key === 'observed_at' && !original.data.observed_at ?
+      Date.parse(current.data[key]) !== Date.parse(value[key]) : current.data[key] !== value[key])) {
       if (current.version === original.version) throw new Notice('The reading was not saved. Try again.');
       throw new Notice('This reading changed. Reload to review the latest value.');
     }
@@ -255,19 +251,16 @@ function odometerFields(work, target, closing) {
   const unit = $('#measurement-distance');
   const origin = $('#measurement-origin');
   while (origin.options.length > 2) origin.remove(2);
-  const day = $('#measurement-day');
-  day.disabled = Boolean(original?.observed_at);
   const guidance = $('#measurement-guidance');
   guidance.textContent = [
     closing && 'Record the outgoing reading before completing this job.',
     original && 'A correction changes this reading everywhere it is linked.',
-    day.disabled && 'Use the API to change the date of a timed reading.'
+    original?.observed_at && 'The original date and time stay with this reading.'
   ].filter(Boolean).join(' ');
   guidance.hidden = !guidance.textContent;
   if (original) {
     input.value = original.reading;
     unit.value = original.unit;
-    day.value = original.observed_on;
     if (!original.origin) origin.add(new Option('Unknown', ''));
     if (original.origin === 'synthetic') origin.add(new Option('Synthetic', 'synthetic'));
     origin.value = original.origin || '';
@@ -295,16 +288,6 @@ function odometer(input, unit) {
   return {reading, unit};
 }
 
-function defContext(base) {
-  const input = $('#def-odometer').value.trim();
-  if (input) base.odometer = odometer(input, $('#def-odometer-unit').value);
-  const clock = $('#def-time').value;
-  if (clock) {
-    base.time_zone = $('#def-offset').value;
-    base.observed_at = base.observed_on + 'T' + clock.slice(0, 5) + ':00' + base.time_zone;
-  }
-}
-
 // A rejected observation can be edited and submitted again. Reuse its
 // uploaded original while the same file remains selected.
 function dashboardPhoto(form, status) {
@@ -321,9 +304,10 @@ function dashboardPhoto(form, status) {
 
 // A new workshop definition, original and observation have separate receipts.
 // Keep them with the submitted values until the save is confirmed.
-function submission(vehicle, work, choices, selectedPhoto) {
+function submission(vehicle, work, choices, selectedPhoto, {day, at, zone}) {
   const metric = choices.selection();
-  const base = {vehicle_id: vehicle.id, observed_on: $('#measurement-day').value};
+  const base = {vehicle_id: vehicle.id, observed_on: day};
+  if (at) Object.assign(base, {observed_at: at, time_zone: zone});
   if (!metric) {
     const reading = odometer($('#measurement-meter').value, $('#measurement-distance').value);
     const checkpoint = work && $('#measurement-checkpoint').value;
@@ -337,7 +321,9 @@ function submission(vehicle, work, choices, selectedPhoto) {
   }
   const items = readings(metric);
   const def = Boolean(metric.def_report);
-  if (def) defContext(base);
+  if (def && $('#def-odometer').value.trim()) {
+    base.odometer = odometer($('#def-odometer').value, $('#def-odometer-unit').value);
+  }
   const photo = def && selectedPhoto();
   const notes = $('#measurement-notes').value.trim() || undefined;
   const define = creator('metrics');
@@ -367,6 +353,7 @@ export function measurementEditor(vehicle, {view, work, saved, choose}) {
   const fields = form.querySelector('fieldset');
   const status = $('#measurement-status');
   const selectedPhoto = dashboardPhoto(form, status);
+  const time = timestampChooser($('#measurement-time'));
   const submit = $('#save-measurement');
   const discard = $('#discard-measurement');
   let choices, pending, closing, saveLabel;
@@ -379,7 +366,6 @@ export function measurementEditor(vehicle, {view, work, saved, choose}) {
     const unit = current.unit || vehicle.odometer_unit || '';
     const directDEF = target === 'def';
     choices = options(metrics, work?.record.data, unit, directDEF);
-    $('#measurement-day').max = $('#measurement-day').value = current.as_of;
     $('#measurement-distance').value = unit;
     saveLabel = odometerFields(work, directDEF ? null : target, closing);
     submit.textContent = saveLabel;
@@ -406,6 +392,9 @@ export function measurementEditor(vehicle, {view, work, saved, choose}) {
   function open(target, completing = false) {
     if (!pending) {
       closing = completing;
+      const original = work?.readings[target]?.data;
+      time.set(original ? {day: original.observed_on, at: original.observed_at, zone: original.time_zone} : deviceTime(),
+        Boolean(original?.observed_at));
       $('#measurement-destination').textContent = work ? vehicle.display_name + ' · ' + work.record.data.summary : vehicle.display_name;
       setStatus($('#measurement-saved'));
       setStatus(status);
@@ -428,7 +417,7 @@ export function measurementEditor(vehicle, {view, work, saved, choose}) {
     if (closing && $('#measurement-origin').value === 'synthetic') {
       throw new Notice('Check the actual reading and choose its source before completing work.');
     }
-    const attempt = pending || submission(vehicle, work, choices, selectedPhoto);
+    const attempt = pending || submission(vehicle, work, choices, selectedPhoto, time.value);
     let result;
     try {
       result = await attempt();

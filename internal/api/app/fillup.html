@@ -18,13 +18,9 @@
   <div class="fill-layout">
     <form class="stack" id="fillup" autocomplete="off" hidden>
       <fieldset class="stack" id="purchase">
-        <div class="row fill-title">
+        <div class="row timestamp-row">
           <h1>Log fillup</h1>
-          <button type="button" class="timestamp" id="when" aria-haspopup="dialog">
-            <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
-            <span class="sr-only">Change date and time</span>
-            <time></time>
-          </button>
+          {{template "timestamp" "when"}}
         </div>
         <div class="panel stack instruments">
           <div class="pair">
@@ -184,23 +180,6 @@
     {{template "fuel-summary"}}
   </div>
   {{template "photo-preview"}}
-  <dialog id="edit-time" aria-labelledby="time-title">
-    <form method="dialog" class="stack">
-      <h2 id="time-title">Fillup date and time</h2>
-      <small id="time-source"></small>
-      <label>Date<input name="day" type="date" min="0001-01-01" max="9999-12-31" required></label>
-      <div class="pair">
-        <label>Time<input name="clock" type="time"></label>
-        <label>UTC offset<input name="offset" spellcheck="false" pattern="[+\-]((0\d|1[0-3]):[0-5]\d|14:00)" placeholder="-06:00"></label>
-      </div>
-      <small>Leave the time blank to record just the date.</small>
-      <div class="actions">
-        <button class="primary">Apply</button>
-        <button type="button" id="now">Use now</button>
-        <button type="button" id="cancel-time">Cancel</button>
-      </div>
-    </form>
-  </dialog>
   <dialog id="edit-position" aria-labelledby="position-title">
     <div class="stack">
       <h2 id="position-title">Adjust position</h2>

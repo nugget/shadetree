@@ -78,6 +78,40 @@
   </form>
 {{end}}
 
+{{define "timestamp"}}
+<button class="quiet-action timestamp" id="{{.}}" type="button" aria-haspopup="dialog">
+  <span class="sr-only">Edit date and time</span>
+  <time></time>
+  {{template "icon-edit"}}
+</button>
+{{end}}
+
+{{define "timestamp-editor"}}
+<dialog id="edit-time" aria-labelledby="time-title">
+  <form method="dialog" class="stack">
+    <div class="row">
+      <h2 id="time-title">Date and time</h2>
+      <button type="button" id="now">Use now</button>
+    </div>
+    <div class="time-fields">
+      <label>Date<input name="day" type="date" min="1885-01-01" max="9999-12-31" required></label>
+      <label>Time (optional)<input name="clock" type="time"></label>
+    </div>
+    <div class="stack" id="time-zone">
+      <label><span class="sr-only">Time zone</span><select id="time-source" name="zone" required></select></label>
+      <label hidden>UTC offset<input name="offset" spellcheck="false" pattern="[+\-]((0\d|1[0-3]):[0-5]\d|14:00)" placeholder="-06:00" required disabled></label>
+    </div>
+    <div class="row">
+      <button type="button" id="date-only">Date only</button>
+      <div class="actions">
+        <button type="button" id="cancel-time">Cancel</button>
+        <button class="primary">Apply</button>
+      </div>
+    </div>
+  </form>
+</dialog>
+{{end}}
+
 {{define "capture-editors"}}
 <dialog id="capture-vehicle" aria-labelledby="capture-title">
   <form class="stack" method="dialog">
@@ -99,15 +133,19 @@
   </dialog>
 </template>
 {{template "measurement-editor" .}}
+{{template "timestamp-editor"}}
 {{end}}
 
 {{define "measurement-editor"}}
 <dialog class="measurement-editor compact-status" id="measurement-editor" aria-labelledby="measurement-title">
   <form class="stack">
     <h2 id="measurement-title" tabindex="-1" autofocus>Record measurement</h2>
-    <p class="muted" id="measurement-destination"></p>
     <p role="status" id="measurement-loading"></p>
     <fieldset class="stack" hidden>
+      <div class="row timestamp-row">
+        <p class="muted" id="measurement-destination"></p>
+        {{template "timestamp" "measurement-time"}}
+      </div>
       <p id="measurement-guidance" class="muted" hidden></p>
       <label>What did you measure?<select id="measurement-kind" required></select></label>
       <fieldset class="measurement-pair" id="new-metric" hidden>
@@ -115,7 +153,6 @@
         <label>Result<select id="metric-kind"><option value="numeric">Number</option><option value="boolean">Yes or no</option></select></label>
       </fieldset>
       <small id="new-metric-hint" hidden>Saving adds this measurement type to the workshop catalog.</small>
-      <label>Measured on<input type="date" id="measurement-day" required></label>
       <fieldset class="stack" id="measure-odometer">
         <label id="checkpoint-label" hidden>Job checkpoint
           <select id="measurement-checkpoint">
@@ -150,10 +187,6 @@
             </select></label>
           </div>
           <small id="def-hint"></small>
-          <div class="measurement-pair">
-            <label>Time (optional)<input type="time" id="def-time"></label>
-            <label>UTC offset<input id="def-offset" spellcheck="false" pattern="[+\-]((0\d|1[0-3]):[0-5]\d|14:00)" placeholder="-06:00"></label>
-          </div>
           <div class="attachment-picker single">
             {{if .Guests}}<small>Anyone who can connect to this Shadetree server can download the photo.</small>{{end}}
             <label class="button file-button">

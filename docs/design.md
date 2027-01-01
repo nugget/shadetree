@@ -387,6 +387,14 @@ until both writes succeed. **Measure** opens the shared measurement
 editor. **Fillup** always uses the vehicle, even on a job. On the
 fillup form it returns to the current draft.
 
+**Measure** and **Fillup** use the same [timestamp chooser](../internal/api/app/timestamp.js).
+Capture the device's local day, instant and zone when opening a new
+entry. Keep that instant through loading and retries. Changing the day
+clears the time. For a typed time, use the device offset on the chosen
+day unless the user selects a different offset. Ask which occurrence
+of a repeated hour to use and reject skipped local times. Keep midnight
+distinct from a date without a time.
+
 Once the browser identifies the vehicle, the overview, activity, logbook
 and fuel summary load independently. The file list loads when the user
 opens **Files** (`#originals`). Uploads refresh it only while that view
@@ -1362,9 +1370,9 @@ commit together. File transfers and attachments can finish later.
 New drafts keep the device's local day, instant with offset and reported
 time zone at page entry. Resuming in another zone preserves all three.
 A selected photo time uses its own offset. A missing capture offset
-limits that choice to the day. GPS supplies no zone. A manual time
-correction records the supplied offset. A location request or history
-response must not replace a later user choice.
+limits that choice to the day. GPS supplies no zone. Inspecting a time
+without changing it preserves the source and precision. A location
+request or history response must not replace a later user choice.
 
 The browser uses the vehicle's expected odometer unit first, then the
 most recent linked reading. Pump units and currency come from recent

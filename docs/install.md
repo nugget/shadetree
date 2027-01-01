@@ -630,8 +630,14 @@ currently fitted.
 
 Choose **Measure** on the vehicle for a spot check or on a
 work record to keep the results with that job. Both save to the vehicle’s history.
-Check **Measured on** before saving older readings. The form starts
-with the workshop day. Leave the time blank when you only know the date.
+**Measure** shows the date and time you opened it, using your device's
+time zone. For a reading you just took, leave it as shown.
+
+Tap the pencil beside the time to make a change. Choose **Date only**
+if you don't know the time. Changing the day clears the clock. You can
+then choose **Use date** or enter a time and choose **Apply**. For a
+reading taken elsewhere, choose **Other UTC offset…** from the time
+zone menu. **Use now** updates the date and time to the present.
 
 - **Odometer** records miles or kilometers. Choose **Read directly** for
   the dashboard or **From another source** for a reading from a report.
@@ -642,9 +648,9 @@ with the workshop day. Leave the time blank when you only know the date.
 - **Diesel exhaust fluid (DEF)** records a dashboard warning. Choose
   **Distance to empty** or **Distance to restriction** to match the
   message. Enter the range and the **Odometer** shown at the same time.
-  Check both units. You can add a dashboard photo and, if known, the
-  local time with its UTC offset. On a job the odometer stays with the
-  measurement and leaves both job checkpoints alone.
+  Check both units. You can add a dashboard photo. On a job the
+  odometer stays with the measurement and leaves both job checkpoints
+  alone.
 - **Brake pad thickness** requires all four wheels. Tap a gauge size
   in millimeters to fill the highlighted position and advance to the
   next empty one. The colors match the Lisle 81850 blades. You can
@@ -1048,9 +1054,9 @@ original without a link. Administrators can check the upload list through
 
 Members and administrators can choose **Fillup** in the header. Check
 the vehicle before entering a purchase. A new fillup starts at the
-time you opened the page in the device's time zone. Tap the date to
-correct it. Changing the day clears the clock. You can enter just the date
-or supply a time and UTC offset.
+time you opened the page in the device's time zone. Tap the pencil
+beside the time to edit it, just as in **Measure**. Changing the day
+clears the clock so an older receipt can have just a date.
 
 Enter the odometer. **Trip** shows the distance from the preceding
 fillup when the readings are comparable. Check an unusual distance

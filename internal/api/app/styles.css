@@ -110,6 +110,17 @@
   .row { justify-content: space-between; }
   .stack, .fields, .tiles { display: grid; gap: var(--space); }
   .fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); }
+  .quiet-action {
+    display: inline-flex; align-items: center; gap: var(--tight);
+    background: transparent; border-color: transparent; padding: .25rem 0;
+    font-size: var(--small); color: var(--quiet);
+  }
+  .quiet-action:enabled:hover { color: var(--ink); text-decoration: underline; }
+  .timestamp-row { gap: var(--tight); }
+  .timestamp { --icon-size: 1rem; font-variant-numeric: tabular-nums; }
+  .timestamp:disabled { opacity: 1; }
+  .timestamp:disabled :is(.icon, .sr-only) { display: none; }
+  .time-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--gap); }
   .measurement-editor .stack { gap: var(--gap); }
   .measurement-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
   .measurement-pair > [hidden] + :last-child { grid-column: 1 / -1; }

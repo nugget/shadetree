@@ -101,12 +101,17 @@ async function checkFuelHistory() {
   if (await evaluate(selector('#when time') + '.dateTime') !== opened) throw new Error('Cancel changed stop time');
   await click('#when');
   await input('[name=day]', '2025-11-30');
-  await evaluate(`document.querySelector('[name=day]').dispatchEvent(new Event('change'))`);
   await click('#edit-time .primary');
   await text('#baseline', 'Same-day');
   await click('#when');
   await input('[name=day]', '2025-12-02');
   await input('[name=clock]', '13:10');
+  if (!await evaluate(selector('[name=offset]') + '.disabled')) throw new Error('Time required a manual offset');
+  await input('#time-source', 'other');
+  await visible('[name=offset]');
+  await input('[name=offset]', '-00:00');
+  await click('#edit-time .primary');
+  await visible('[name=offset]:invalid');
   await input('[name=offset]', '-06:00');
   await click('#edit-time .primary');
   await until(selector('#when time') + '.dateTime === "2025-12-02T13:10:00-06:00"', 'manual timestamp');
@@ -329,6 +334,10 @@ async function checkPhotoDraft() {
   await click('#log-fillup');
   await visible('#fillup');
   await text('#draft-state', 'restored');
+  // Inspecting a photo's timestamp and applying it unchanged keeps both
+  // the original seconds and the explicit link to that photo.
+  await click('#when');
+  await click('#edit-time .primary');
   await click('#photos button');
   if (!await evaluate(`document.querySelectorAll('#metadata :checked').length === 3 &&
       document.querySelector('#when time').dateTime === '2026-01-02T23:12:04-06:00' &&

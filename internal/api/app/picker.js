@@ -57,6 +57,23 @@ function paintRows(picker, fraction) {
   }
 }
 
+// Leave half a row visible at the edge of a scrolling list. Measure the
+// actual rows because names and model descriptions can wrap.
+function fitChoices(choices) {
+  const offset = choices.scrollTop;
+  choices.style.maxHeight = '';
+  const limit = choices.clientHeight;
+  if (!limit || choices.scrollHeight <= limit) return;
+  let height;
+  for (const row of choices.children) {
+    const middle = row.offsetTop + row.offsetHeight / 2;
+    if (middle > limit) break;
+    if (row !== choices.firstElementChild) height = middle;
+  }
+  if (height) choices.style.maxHeight = height + choices.clientTop + 'px';
+  choices.scrollTop = offset;
+}
+
 export function setupPicker() {
   const picker = $('#picker');
   const choices = $('#choices');
@@ -133,20 +150,28 @@ export function setupPicker() {
       tune.focus({preventScroll: true});
     }
   }
+  function layout() {
+    fitChoices(choices);
+    const focused = document.activeElement;
+    const current = picker.contains(focused) ? focused : choices.querySelector('[aria-current]');
+    if (choices.contains(current)) current.scrollIntoView({block: 'nearest'});
+  }
+  // Observing the drawer also gives us the first layout after opening.
+  // Changing the list height cannot resize the drawer.
+  const resize = new ResizeObserver(layout);
   picker.onbeforetoggle = event => {
     if (event.newState === 'open') {
       render();
+      resize.observe(drawer);
+      window.addEventListener('resize', layout);
       scheme.addEventListener('change', render);
       document.addEventListener('keydown', escape);
     } else {
+      resize.disconnect();
+      window.removeEventListener('resize', layout);
       expand(false);
       scheme.removeEventListener('change', render);
       document.removeEventListener('keydown', escape);
-    }
-  };
-  picker.ontoggle = () => {
-    if (picker.matches(':popover-open') && !picker.contains(document.activeElement)) {
-      choices.querySelector('[aria-current]')?.scrollIntoView({block: 'nearest'});
     }
   };
 }

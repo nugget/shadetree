@@ -443,6 +443,9 @@ The header, vehicle picker and settings each keep their layout rules there.
 The vehicle picker and profile buttons reach the screen edges. Each open
 menu shares its outside edge with the button's visible outline. The picker
 aligns its images and labels with the current selection in the header.
+When the vehicle list overflows, the picker shows part of the next row
+to signal that the list scrolls. It measures the rows again when the
+viewport changes or the appearance controls open or close.
 
 The picker saves its mode and two tint percentages in `localStorage` under
 `shadetree.picker.tint`. The shell uses `shadetree.lamps.compact` for the

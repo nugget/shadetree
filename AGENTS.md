@@ -20,6 +20,17 @@ scope and read existing code before making changes.
 - Ask before changing a fixed decision or expanding a milestone. When a smaller
   choice is ambiguous, make a reasonable one and say why.
 
+## UI principles
+
+- **Reward curiosity.** Make interesting facts easy to discover. Let people
+  follow a summary to individual records, related history and original evidence.
+- **Present facts and preserve context.** Distinguish when something happened
+  from when someone recorded it. Make uncertainty and projections clear.
+  Let each workshop decide what deserves attention.
+- **Keep the focus on the vehicles and the work.** Organize activity around
+  vehicles and jobs. Preserve authorship and credit people for their work.
+  Do not use activity feeds to monitor people or rate their productivity.
+
 ## Go and dependencies
 
 - Prefer the standard library: `net/http` with `ServeMux`, `html/template`,
